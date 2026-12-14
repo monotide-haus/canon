@@ -1,0 +1,31 @@
+{
+  "actor": {
+    "agent_id": "impl-staleness-off",
+    "role": "implementer",
+    "session_id": "ses_d215f81f4e5952b8f0c47c49"
+  },
+  "at": "2026-12-14T14:40:23.357454Z",
+  "attachments": [
+    {
+      "case": "gate_staleness_off_10_canon_context_prints_the_staleness_mode",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "5c18e908196128719eba042f0dd4acf8c4a59bc3be8f086508ac5c1e3a3a0b40"
+    }
+  ],
+  "code_tree": "24c29bfca405f31ec384ec2b59947b39c329fd44",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "6bb300f0ec5d0402d8690173a7654ee708b656a6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 11,
+  "scenario_id": "gate.staleness-off.10",
+  "schema": 1,
+  "staging_id": "0a380968",
+  "verdict": "faithful",
+  "worktree_dirty": true
+}
