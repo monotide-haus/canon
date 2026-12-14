@@ -225,10 +225,36 @@ pub enum PolicyResolveError {
     },
 }
 
-/// `staleness.max_commits_behind`/`staleness.surface_scoped`, each
+/// What `canon gate check` does with the commit-based staleness check (`staleness.mode`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StalenessMode {
+    /// The check does not run: no violation, no advisory, no git process.
+    Off,
+    /// The check runs; each cell it would degrade is an item of the `stale_evidence` advisory, never a violation.
+    Warn,
+    /// The check runs and a stale cell is a `stale-evidence` violation. The default when `mode` is absent.
+    Require,
+}
+
+impl StalenessMode {
+    /// The values `mode` takes, in the order of the documentation.
+    pub const NAMES: &'static [&'static str] = &["off", "warn", "require"];
+
+    /// The name `policy.yaml` and `canon context` spell the mode with.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Warn => "warn",
+            Self::Require => "require",
+        }
+    }
+}
+
+/// `staleness.mode`, `staleness.max_commits_behind` and `staleness.surface_scoped`, the last two each
 /// independently flat-or-CEL (module doc).
 #[derive(Debug, Clone)]
 pub struct StalenessPolicy {
+    pub mode: StalenessMode,
     pub max_commits_behind: PolicyField<u32>,
     pub surface_scoped: PolicyField<bool>,
 }
@@ -345,6 +371,12 @@ struct RawStaleness {
     max_commits_behind: Option<RawField<u32>>,
     #[serde(default)]
     surface_scoped: Option<RawField<bool>>,
+    /// Untyped so a wrong value is diagnosed by [`resolve_staleness_mode`] and never discards the rest of the file.
+    #[serde(default)]
+    mode: Option<serde_yaml::Value>,
+    /// Every key above is known; any other is refused, never ignored.
+    #[serde(flatten)]
+    unknown: BTreeMap<String, serde_yaml::Value>,
 }
 
 /// `policy.yaml`'s raw on-disk schema (design decisions 3/7). Every
@@ -1154,6 +1186,58 @@ fn resolve_evidence_binding(
     })
 }
 
+/// The keys `staleness:` takes, for the refusal of an unknown one.
+const STALENESS_KEYS: &[&str] = &["max_commits_behind", "mode", "surface_scoped"];
+
+/// Parse `staleness.mode`. An absent mode is `require` (the check has been on for every repo since it shipped); a
+/// wrong value or an unknown key is recorded as a [`PolicyDiagnostic::InvalidSection`] and the check stays on, so a
+/// typo fails closed ([`crate::staleness::StalenessCheck`] turns the diagnostic into a violation).
+fn resolve_staleness_mode(
+    mode: Option<serde_yaml::Value>,
+    unknown: &BTreeMap<String, serde_yaml::Value>,
+    diagnostics: &mut Vec<PolicyDiagnostic>,
+) -> StalenessMode {
+    const SECTION: &str = "staleness";
+    if !unknown.is_empty() {
+        let keys = unknown
+            .keys()
+            .map(|key| format!("`{key}`"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        diagnostics.push(PolicyDiagnostic::InvalidSection {
+            section: SECTION,
+            detail: format!(
+                "unknown key {keys} under `staleness` (expected keys: {})",
+                STALENESS_KEYS.join(", ")
+            ),
+        });
+    }
+    let wrong = |shown: String, diagnostics: &mut Vec<PolicyDiagnostic>| {
+        diagnostics.push(PolicyDiagnostic::InvalidSection {
+            section: SECTION,
+            detail: format!(
+                "`{shown}` is not a valid value for `mode` (expected one of: {})",
+                StalenessMode::NAMES.join(", ")
+            ),
+        });
+        StalenessMode::Require
+    };
+    match mode {
+        None => StalenessMode::Require,
+        Some(serde_yaml::Value::String(name)) => match name.as_str() {
+            "off" => StalenessMode::Off,
+            "warn" => StalenessMode::Warn,
+            "require" => StalenessMode::Require,
+            _ => wrong(name, diagnostics),
+        },
+        Some(other) => {
+            let shown = serde_yaml::to_string(&other)
+                .map_or_else(|_| "?".to_string(), |text| text.trim().to_string());
+            wrong(shown, diagnostics)
+        }
+    }
+}
+
 /// Validate a lane/case slug's shape before policy resolution accepts it.
 fn is_kebab_slug(s: &str) -> bool {
     !s.is_empty()
@@ -1283,6 +1367,11 @@ impl PolicyResolution {
         let trust_sample =
             compile_map(raw.trust_sample, "trust_sample", bindings, &mut diagnostics);
         let staleness = StalenessPolicy {
+            mode: resolve_staleness_mode(
+                raw.staleness.mode,
+                &raw.staleness.unknown,
+                &mut diagnostics,
+            ),
             max_commits_behind: compile_single(
                 raw.staleness.max_commits_behind,
                 "staleness.max_commits_behind",
@@ -1766,6 +1855,59 @@ staleness:
         assert!(!resolution
             .surface_scoped(&fixture_record("divergent", now), now)
             .unwrap());
+    }
+
+    #[test]
+    fn staleness_mode_defaults_to_require_and_a_wrong_mode_or_key_is_diagnosed_without_losing_the_rest(
+    ) {
+        let registry = SchemaRegistry::load();
+        let resolve = |yaml: &str| {
+            let dir = TempDir::new().unwrap();
+            write_policy(&dir, yaml);
+            PolicyResolution::resolve(dir.path(), &registry)
+        };
+        let absent = resolve("staleness:\n  max_commits_behind: 7\n");
+        assert_eq!(absent.staleness.mode, StalenessMode::Require);
+        assert!(absent.is_clean(), "{:?}", absent.diagnostics);
+        for (name, mode) in [
+            ("off", StalenessMode::Off),
+            ("warn", StalenessMode::Warn),
+            ("require", StalenessMode::Require),
+        ] {
+            let resolved = resolve(&format!(
+                "staleness:\n  mode: {name}\n  max_commits_behind:\n    cel: \"true ? 3 : 4\"\n"
+            ));
+            assert_eq!(resolved.staleness.mode, mode);
+            assert!(resolved.is_clean(), "{:?}", resolved.diagnostics);
+        }
+
+        let wrong = resolve("staleness:\n  mode: sometimes\n  max_commits_behind: 7\n");
+        assert_eq!(
+            wrong.staleness.mode,
+            StalenessMode::Require,
+            "a typo keeps the check on"
+        );
+        assert!(wrong.diagnostics.iter().any(|d| matches!(
+            d,
+            PolicyDiagnostic::InvalidSection { section: "staleness", detail }
+                if detail.contains("`sometimes`") && detail.contains("off, warn, require")
+        )));
+        let now = Utc::now();
+        assert_eq!(
+            wrong
+                .max_commits_behind(&fixture_record("faithful", now), now)
+                .unwrap(),
+            7,
+            "the other keys still resolve"
+        );
+
+        let unknown = resolve("staleness:\n  enabled: false\n  mode: off\n");
+        assert_eq!(unknown.staleness.mode, StalenessMode::Off);
+        assert!(unknown.diagnostics.iter().any(|d| matches!(
+            d,
+            PolicyDiagnostic::InvalidSection { section: "staleness", detail }
+                if detail.contains("`enabled`") && detail.contains("max_commits_behind, mode, surface_scoped")
+        )));
     }
 
     #[test]

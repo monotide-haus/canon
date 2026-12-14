@@ -377,6 +377,7 @@ mod tests {
                 trust_required: BTreeMap::new(),
                 trust_sample: BTreeMap::new(),
                 staleness: StalenessPolicy {
+                    mode: crate::policy::StalenessMode::Require,
                     max_commits_behind: PolicyField::Flat(50),
                     surface_scoped: PolicyField::Flat(true),
                 },

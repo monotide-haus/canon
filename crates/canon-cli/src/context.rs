@@ -183,6 +183,8 @@ pub enum PolicyFlatValue {
 
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct StalenessSurface {
+    /// `off`, `warn` or `require` (`staleness.mode`; `require` when absent).
+    pub mode: String,
     pub max_commits_behind: PolicyFieldSurface,
     pub surface_scoped: PolicyFieldSurface,
 }
@@ -926,6 +928,7 @@ fn summarize_policy(policy: &PolicyResolution) -> PolicySurface {
             .map(|(k, v)| (k.clone(), summarize_field(v)))
             .collect(),
         staleness: StalenessSurface {
+            mode: policy.staleness.mode.as_str().to_string(),
             max_commits_behind: summarize_field(&policy.staleness.max_commits_behind),
             surface_scoped: summarize_field(&policy.staleness.surface_scoped),
         },
@@ -1170,7 +1173,8 @@ pub fn render_outline(surface: &ContextReport, fields: Option<&[String]>) -> Str
         write_field_map(&mut out, "trust_sample", &surface.policy.trust_sample);
         let _ = writeln!(
             out,
-            "  staleness: max_commits_behind={} surface_scoped={}",
+            "  staleness: mode={} max_commits_behind={} surface_scoped={}",
+            surface.policy.staleness.mode,
             render_field_compact(&surface.policy.staleness.max_commits_behind),
             render_field_compact(&surface.policy.staleness.surface_scoped),
         );

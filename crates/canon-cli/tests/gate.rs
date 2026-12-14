@@ -2547,3 +2547,82 @@ fn canons_own_policy_enables_spec_coverage_against_its_own_corpus() {
         "spec_coverage is only meaningful against a corpus that describes canon; without the `canon` spec root it would measure the platformer demo"
     );
 }
+
+/// A repository where two distinct signers approved the `auth_sha` change, under `staleness.mode` `mode`; the gate is clean. Then a commit changes
+/// the paths the approval covers, and the gate's output is returned.
+fn risk_gate_after_a_commit_changed_the_approved_paths(mode: &str) -> String {
+    let repo = RiskRepo::new();
+    let policy = repo.root.path().join(".canon/policy.yaml");
+    let mut text = std::fs::read_to_string(&policy).unwrap();
+    text.push_str(&format!("staleness:\n  mode: {mode}\n"));
+    std::fs::write(&policy, text).unwrap();
+    git(repo.root.path(), &["add", ".canon/policy.yaml"]);
+    git(repo.root.path(), &["commit", "-q", "-m", "staleness mode"]);
+
+    let task = "risk-auth#1";
+    let run = RunId::parse("01ARZ3NDEKTSV4RRFFQ69G5FAV").unwrap();
+    let paths = changed_paths(repo.root.path(), &repo.auth_sha);
+    let signed_paths = normalized_for_signature(&paths);
+    repo.reset_ledger();
+    let at = Utc::now();
+    let stamp = || Stamp {
+        task,
+        artifact: &repo.auth_sha,
+        run_id: run,
+        at,
+    };
+    let alice = repo.approval("alice", &repo.alice, stamp(), &signed_paths);
+    let bob = repo.approval("bob", &repo.bob, stamp(), &signed_paths);
+    repo.write_record(stamp(), EvidenceVerdict::Faithful, paths, vec![alice, bob]);
+    let before = repo.gate();
+    assert!(
+        before.status.success(),
+        "the two approvals count while nothing moved: {}",
+        stdout(&before)
+    );
+
+    std::fs::write(
+        repo.root.path().join("src/auth/login.rs"),
+        "pub fn login() { /* changed after the approvals */ }\n",
+    )
+    .unwrap();
+    git(repo.root.path(), &["add", "src/auth/login.rs"]);
+    git(
+        repo.root.path(),
+        &["commit", "-q", "-m", "auth changed again"],
+    );
+    let after = repo.gate();
+    assert_eq!(after.status.code(), Some(1), "{}", stdout(&after));
+    stdout(&after)
+}
+
+/// gate.staleness-off.05 (F1, failure path): with `risk_tiers` declared and `mode: off`, an approval made before a commit that changed its paths does not count: the
+/// gate fails through the risk check, and the staleness check reports nothing.
+#[test]
+fn gate_staleness_off_05_an_approval_older_than_a_commit_that_changed_its_paths_does_not_count_under_off(
+) {
+    let out = risk_gate_after_a_commit_changed_the_approved_paths("off");
+    assert!(
+        out.contains("uncovered-cell") && out.contains("risk tier `high` requires at least 2"),
+        "{out}"
+    );
+    assert!(!out.contains("stale-evidence"), "{out}");
+}
+
+/// gate.staleness-off.06 (F2, failure path): the same repository under `mode: warn` fails the gate through the risk check, as under `require`.
+#[test]
+fn gate_staleness_off_06_an_approval_older_than_a_commit_that_changed_its_paths_does_not_count_under_warn(
+) {
+    let out = risk_gate_after_a_commit_changed_the_approved_paths("warn");
+    assert!(
+        out.contains("uncovered-cell") && out.contains("risk tier `high` requires at least 2"),
+        "{out}"
+    );
+    assert!(!out.contains("stale-evidence"), "{out}");
+    let required = risk_gate_after_a_commit_changed_the_approved_paths("require");
+    assert!(
+        required.contains("risk tier `high` requires at least 2")
+            && required.contains("stale-evidence"),
+        "{required}"
+    );
+}

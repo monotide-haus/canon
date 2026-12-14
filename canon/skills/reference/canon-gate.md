@@ -24,7 +24,7 @@ Every violation carries one of these stable, grep-able strings:
 | `uncovered-cell` | Either a policy-required evidence cell (role × artifact) with no matching record, or — with `spec_coverage` enabled — a spec scenario that is unimplemented or mismatched, or a feature surface missing a `require_cases` case. The detail string distinguishes them. Coverage means "a test exists", not "a test passed": even a `Divergent` verdict satisfies the role-cell form. At `verifying → shipped`, a `Divergent` latest verdict is `uncovered-cell` unless a reviewer accepted it (see Accepted divergence below), and a chore's approval, like a blocker closed `fixed`, needs every evidenced scenario evidenced again afterwards (see Re-verification below). |
 | `unreviewed-promotion` | An artifact tagged `reviewed` has no matching ledger review record — or, with `spec_coverage.require_review` set, an in-scope scenario has no qualifying `Review`: none at all, only self-reviews, only stale reviews (the spec or evidence it pinned changed since), or only `indeterminate`/`unavailable` ones. Also, subject `policy`: the policy changed since its approval or its approval is unreadable (fails closed; see `canon-policy`). See `canon-review`. |
 | `trust-below-required` | Achieved trust level is below `policy.yaml`'s `trust_required` for its class — RELEASE-scoped only (`canon gate check --release`); never fires on an ordinary run. |
-| `stale-evidence` | A passing record degraded to stale: a path that changed since its `evidence_sha` matches its declared surface (`--surface-ref`, a path pattern read from the repository root; the detail names the declarations and paths that matched), or HEAD moved past `staleness.max_commits_behind`. Only degrades an already-green record. Also: a file bound to a latest evidence record whose bytes are gone — no intact blob in `.canon/artifacts/sha256/` and no working-tree copy with the recorded digest — or a file bound to an in-effect review with no intact blob (see Bound evidence stays provable below). |
+| `stale-evidence` | A passing record degraded to stale: a path that changed since its `evidence_sha` matches its declared surface (`--surface-ref`, a path pattern read from the repository root; the detail names the declarations and paths that matched), or HEAD moved past `staleness.max_commits_behind` (both only while `staleness.mode` is `require`, the default; under `warn` they are the `stale_evidence` advisory, under `off` they are not checked: see `canon-policy`). Only degrades an already-green record. Also, in every mode: a file bound to a latest evidence record whose bytes are gone — no intact blob in `.canon/artifacts/sha256/` and no working-tree copy with the recorded digest — or a file bound to an in-effect review with no intact blob (see Bound evidence stays provable below). |
 | `malformed-evidence` | A candidate record doesn't parse, is misfiled, or carries an unparseable interim tag. Malformed evidence is no evidence. |
 | `flagged` | The human-only `flagged` overlay is set — never green regardless of passing evidence. |
 | `unevidenced-flip` | `canon tasks done <n> --parent <change>` was asked to flip a checkbox with no matching, non-`Divergent` evidence record. |
@@ -662,7 +662,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0           # staleness and the code tree read history
+          fetch-depth: 0           # history readers: staleness (none under `staleness.mode: off`), the risk-tier check, remote mode, `canon migrate`, and the code tree
       # 0. canon on the runner: the npm package carries the binary (`bunx @journeykit/canon` works the same).
       - run: npm install --global @journeykit/canon
       # 1. The tests write JUnit to a gitignored path (`target/` here), never beside the sources.
@@ -833,6 +833,10 @@ a squash merge; `git_unavailable`: git did not answer), the first three
 subjects, and `git fetch --unshallow` in a shallow clone. Verdicts and the
 exit status do not change: a `base_missing` or `git_unavailable` cell adds
 nothing, a `base_not_ancestor` cell is judged from `<base>..HEAD`.
+
+Under `staleness.mode: off` neither is said: the staleness check starts no git process, so no cell is unread. Under
+`warn` the check runs, and `canon gate check` adds one `stale_evidence` advisory listing the cells a `require` run
+would fail on (the first 20 items; the message has the total) while the exit status stays that of green cells.
 
 Approval identity is separate from attestation text. An approval counts
 only when it carries a detached SSH signature (`ssh-keygen -Y sign -n
