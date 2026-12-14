@@ -1,6 +1,6 @@
 {
   "name": "@journeykit/canon",
-  "version": "0.53.0",
+  "version": "0.54.0",
   "description": "canon \u2014 harness knowledge substrate. JS launcher: platform detection + native binary resolution.",
   "license": "MIT",
   "type": "module",

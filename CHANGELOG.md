@@ -2,7 +2,7 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## Unreleased
+## 0.54.0 (2026-12-15)
 
 - The repository moved to `monotide-haus/canon`, and the server image and the Helm chart are now published to `ghcr.io/monotide-haus/canon-server` and `oci://ghcr.io/monotide-haus/charts/canon-remote`
 
