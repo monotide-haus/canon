@@ -1,0 +1,26 @@
+{
+  "actor": {
+    "agent_id": "review-staleness-off-code-r1",
+    "role": "reviewer",
+    "session_id": "ses_d215f81f4e5952b8f0c47c49"
+  },
+  "at": "2026-12-14T14:45:49.322314Z",
+  "change_id": "canon-staleness-off",
+  "code_tree": "ae02fd7e272e031924f8c32ab379b0f6d79cbff6",
+  "disposition": "fixed",
+  "file_ref": "packages/website/src/content/docs/concepts/trust-spine.mdx:33",
+  "introduced_by": "2d6afba8c5bbde215bdecd17b3eea86a36aef64b",
+  "kind": "finding",
+  "resolution_code_tree": "1540e3d8440c575596383d07015e50002c6c1625",
+  "resolution_sha": "6bb300f0ec5d0402d8690173a7654ee708b656a6",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9TF6FSH04ENQY81FAGW6JS2",
+  "reviewed_sha": "7ca5b5cc4f18e1d3bdec601a977269b3ed5262d3",
+  "reviewer": "review-staleness-off-code-r1",
+  "round": 1,
+  "schema": 2,
+  "seq": 11,
+  "severity": "note",
+  "summary": "P3 (standards pass) The website concept page rows for stale-evidence still say a record goes stale from its surface or from HEAD moving past staleness.max_commits_behind, with no mention of staleness.mode: packages/website/src/content/docs/concepts/trust-spine.mdx:33 and ko/concepts/trust-spine.mdx:31, the same row that canon/skills/reference/canon-gate.md:27 changed in 2d6afba8c. Under off and warn the commit-based reasons produce no violation. Fix: add 'only while staleness.mode is require, the default' to both rows. Nothing generates or lints these pages, so no check fails; the brief's Materials did not list them.",
+  "worktree_dirty": false
+}
