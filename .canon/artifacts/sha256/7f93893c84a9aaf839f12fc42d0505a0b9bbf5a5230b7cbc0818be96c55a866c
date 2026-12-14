@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="10" skipped="0" failures="0" errors="0" uuid="b9dffec3-ae8a-4961-9f37-95ca8b69b591" timestamp="2026-12-14T22:53:08.551+09:00" time="6.321">
+    <testsuite name="canon-cli::gate" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="gate_staleness_off_05_an_approval_older_than_a_commit_that_changed_its_paths_does_not_count_under_off" classname="canon-cli::gate" timestamp="2026-12-14T22:53:08.553+09:00" time="2.710"/>
+        <testcase name="gate_staleness_off_06_an_approval_older_than_a_commit_that_changed_its_paths_does_not_count_under_warn" classname="canon-cli::gate" timestamp="2026-12-14T22:53:08.553+09:00" time="4.779"/>
+    </testsuite>
+    <testsuite name="canon-cli::staleness_mode" tests="8" skipped="0" errors="0" failures="0">
+        <testcase name="gate_staleness_off_01_mode_off_reports_no_stale_evidence_and_needs_no_git" classname="canon-cli::staleness_mode" timestamp="2026-12-14T22:53:08.553+09:00" time="2.843"/>
+        <testcase name="gate_staleness_off_03_a_bound_file_whose_bytes_are_gone_is_still_stale_evidence_under_off" classname="canon-cli::staleness_mode" timestamp="2026-12-14T22:53:11.263+09:00" time="1.081"/>
+        <testcase name="gate_staleness_off_02_the_same_repository_with_mode_absent_or_require_reports_stale_evidence" classname="canon-cli::staleness_mode" timestamp="2026-12-14T22:53:08.553+09:00" time="4.153"/>
+        <testcase name="gate_staleness_off_04_status_in_a_shallow_clone_prints_no_unresolvable_warning_under_off" classname="canon-cli::staleness_mode" timestamp="2026-12-14T22:53:11.395+09:00" time="1.403"/>
+        <testcase name="gate_staleness_off_07_mode_warn_lists_the_stale_cell_in_one_advisory_and_exits_zero" classname="canon-cli::staleness_mode" timestamp="2026-12-14T22:53:12.344+09:00" time="1.392"/>
+        <testcase name="gate_staleness_off_08_a_bound_file_whose_bytes_are_gone_still_fails_the_gate_under_warn" classname="canon-cli::staleness_mode" timestamp="2026-12-14T22:53:12.706+09:00" time="1.052"/>
+        <testcase name="gate_staleness_off_10_canon_context_prints_the_staleness_mode" classname="canon-cli::staleness_mode" timestamp="2026-12-14T22:53:13.332+09:00" time="1.416"/>
+        <testcase name="gate_staleness_off_09_a_wrong_mode_and_an_unknown_key_fail_the_gate_as_uncovered_cell" classname="canon-cli::staleness_mode" timestamp="2026-12-14T22:53:12.798+09:00" time="2.073"/>
+    </testsuite>
+</testsuites>

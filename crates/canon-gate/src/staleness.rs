@@ -84,7 +84,9 @@ use chrono::{DateTime, Utc};
 use crate::context::{GateCheck, GateContext};
 use crate::coverage::CellSubject;
 use crate::failure_class::{FailureClass, Violation};
-use crate::policy::{DEFAULT_MAX_COMMITS_BEHIND, DEFAULT_SURFACE_SCOPED};
+use crate::policy::{
+    PolicyDiagnostic, StalenessMode, DEFAULT_MAX_COMMITS_BEHIND, DEFAULT_SURFACE_SCOPED,
+};
 use crate::spec_coverage::latest_scenario;
 
 /// One (subject, role) cell's LATEST record's native staleness
@@ -266,6 +268,18 @@ pub struct Unresolvable {
 }
 
 impl Unresolvable {
+    /// Nothing unread: what `staleness.mode: off` reports, having read nothing.
+    pub const fn none() -> Self {
+        Self {
+            base_missing: 0,
+            base_not_ancestor: 0,
+            git_unavailable: 0,
+            subjects: 0,
+            first: Vec::new(),
+            shallow: false,
+        }
+    }
+
     /// The cells counted, whatever the reason.
     pub const fn total(&self) -> usize {
         self.base_missing + self.base_not_ancestor + self.git_unavailable
@@ -547,7 +561,24 @@ impl GateCheck for StalenessCheck {
     }
 
     fn run(&self, ctx: &GateContext) -> Vec<Violation> {
-        ctx.staleness_violations().to_vec()
+        let mut violations: Vec<Violation> = ctx
+            .policy
+            .diagnostics
+            .iter()
+            .filter_map(|diagnostic| match diagnostic {
+                PolicyDiagnostic::InvalidSection {
+                    section: "staleness",
+                    detail,
+                } => Some(Violation::new(
+                    FailureClass::UncoveredCell,
+                    "staleness",
+                    format!("`staleness` is present but invalid ({detail}); fix it or remove it — a broken section never reads as off"),
+                )),
+                _ => None,
+            })
+            .collect();
+        violations.extend_from_slice(ctx.staleness_violations());
+        violations
     }
 }
 
@@ -566,6 +597,10 @@ pub fn unresolvable_cells(
     ctx: &GateContext,
     code_tree: impl FnOnce() -> Option<String>,
 ) -> Unresolvable {
+    // `off` asks git nothing, here and in `canon gate check` alike.
+    if ctx.policy.staleness.mode == StalenessMode::Off {
+        return Unresolvable::none();
+    }
     let without = evaluate(ctx, None).unresolvable;
     if without.is_empty() {
         return without;
@@ -820,6 +855,7 @@ mod tests {
             trust_required: std::collections::BTreeMap::default(),
             trust_sample: std::collections::BTreeMap::default(),
             staleness: StalenessPolicy {
+                mode: crate::policy::StalenessMode::Require,
                 max_commits_behind: PolicyField::Flat(max_commits_behind),
                 surface_scoped: PolicyField::Flat(surface_scoped),
             },

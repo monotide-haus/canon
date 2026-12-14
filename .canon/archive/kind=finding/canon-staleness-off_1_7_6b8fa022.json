@@ -1,0 +1,22 @@
+{
+  "actor": {
+    "agent_id": "review-staleness-off-r1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-14T11:16:03.738784Z",
+  "change_id": "canon-staleness-off",
+  "code_tree": "dd05cef356723be69ec08b9c2266eb82d22cc8c5",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/src/context.rs:186-187",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9T44NB450CZ60K3Y23A5RFE",
+  "reviewed_sha": "7e8d3dcb53ca521a74f2f7b83aaa03b43f8e40c2",
+  "reviewer": "review-staleness-off-r1",
+  "round": 1,
+  "schema": 2,
+  "seq": 7,
+  "severity": "should_fix",
+  "summary": "P2 The brief names no docs or surfaces to change, and one is wrong. canon status has no staleness line: PolicyStatus is {present, spec_coverage, level} (status.rs:1310-1317, render at 2370-2443); the line staleness: max_commits_behind=... is canon context (context.rs:186-187,929,1173), whose JSON surface needs mode. canon-policy.md has no staleness section at all (only the key lists at lines 14 and 21) and the brief's Materials omit it. Also to change: canon-gate.md:27 (stale-evidence row), :665 (fetch-depth comment), :826-835 (unresolvable paragraph), the STALENESS_UNRESOLVABLE entry (cli_error.rs:857), the advisory kind list (gate.rs:124), the many StalenessPolicy literals in test fixtures, CHANGELOG. Fix: add a Docs and surfaces list to the Step detail and move the policy line to canon context, or add a staleness field to status --json deliberately.",
+  "worktree_dirty": false
+}

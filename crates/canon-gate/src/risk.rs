@@ -69,7 +69,7 @@ impl GateCheck for RiskApprovalCheck {
         };
 
         let stale_subjects: BTreeSet<String> = ctx
-            .staleness_violations()
+            .commit_staleness()
             .iter()
             .filter(|violation| violation.class == FailureClass::StaleEvidence)
             .map(|violation| violation.subject.clone())
@@ -550,6 +550,7 @@ mod tests {
                 trust_required: BTreeMap::new(),
                 trust_sample: BTreeMap::new(),
                 staleness: StalenessPolicy {
+                    mode: crate::policy::StalenessMode::Require,
                     max_commits_behind: PolicyField::Flat(50),
                     surface_scoped: PolicyField::Flat(true),
                 },

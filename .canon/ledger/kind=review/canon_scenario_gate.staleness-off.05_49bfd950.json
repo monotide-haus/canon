@@ -1,0 +1,35 @@
+{
+  "actor": {
+    "agent_id": "review-staleness-off-code-r1",
+    "role": "reviewer",
+    "session_id": "ses_d215f81f4e5952b8f0c47c49"
+  },
+  "at": "2026-12-14T14:27:08.209598Z",
+  "code_tree": "ae02fd7e272e031924f8c32ab379b0f6d79cbff6",
+  "kind": "review",
+  "pin": "7ca5b5cc4f18e1d3bdec601a977269b3ed5262d3",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_staleness_off_05_an_approval_older_than_a_commit_that_changed_its_paths_does_not_count_under_off"
+        ],
+        "role": "implementer",
+        "verdict": "faithful"
+      }
+    ],
+    "scenario_digest": "9f0289e9dcddb2926fbddb6b7aca50beca1d7b5a2f3337e592bb2c9194b0ba35",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-staleness-off/brief.md"
+  },
+  "review_id": "01M9TF6FSH04ENQY81FAGW6JS2",
+  "reviewer": "review-staleness-off-code-r1",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-5",
+  "scenario_id": "gate.staleness-off.05",
+  "schema": 2,
+  "worktree_dirty": false
+}

@@ -121,7 +121,7 @@ pub struct GateViolation<'a> {
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateAdvisory {
-    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `brief_overrides` or `unstored_attachments`.
+    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `brief_overrides` or `unstored_attachments`.
     pub kind: String,
     pub message: String,
     pub items: Vec<String>,
@@ -303,6 +303,32 @@ pub fn run_check(
             message,
             unresolvable.items(),
         ));
+    }
+    // `staleness.mode: warn`: the cells the check would degrade, listed and never failing the gate.
+    let would_degrade = gate_context.staleness_advisories();
+    if !would_degrade.is_empty() {
+        const LISTED: usize = 20;
+        let total = would_degrade.len();
+        let items: Vec<String> = would_degrade
+            .iter()
+            .take(LISTED)
+            .map(|v| format!("{} — {}", v.subject, v.detail))
+            .collect();
+        let message = if total > LISTED {
+            format!("{total} cell(s) are stale by commits (staleness.mode: warn), the first {LISTED} are listed — not failing the gate")
+        } else {
+            format!("{total} cell(s) are stale by commits (staleness.mode: warn) — not failing the gate")
+        };
+        crate::say_raw!(
+            json,
+            "\nadvisory: {message}:\n{}\n",
+            items
+                .iter()
+                .map(|l| format!("  {l}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        advisories.push(advisory("stale_evidence", message, items));
     }
     if let Some(summary) = canon_gate::binding_summary(&gate_context) {
         crate::say_raw!(json, "{}", format_binding_summary(&summary));

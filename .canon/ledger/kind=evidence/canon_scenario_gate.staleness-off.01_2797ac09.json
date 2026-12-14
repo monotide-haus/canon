@@ -1,0 +1,30 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-14T13:53:49.878267Z",
+  "attachments": [
+    {
+      "case": "gate_staleness_off_01_mode_off_reports_no_stale_evidence_and_needs_no_git",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "7f93893c84a9aaf839f12fc42d0505a0b9bbf5a5230b7cbc0818be96c55a866c"
+    }
+  ],
+  "code_tree": "ae02fd7e272e031924f8c32ab379b0f6d79cbff6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli -E 'test(gate_staleness_off)' (10 tests, 0 failed)"
+  },
+  "evidence_sha": "19418d5992319e363564a3b6f6e213b9b2a75240",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1,
+  "scenario_id": "gate.staleness-off.01",
+  "schema": 1,
+  "staging_id": "17f435d4",
+  "verdict": "faithful",
+  "worktree_dirty": false
+}

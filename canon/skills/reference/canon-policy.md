@@ -392,6 +392,36 @@ against the signers pinned by `approval.allowed_signers`, and
 `--approval-role human`. `CANON_ACTOR`, arbitrary caller strings, and
 agent roles do not count.
 
+## `staleness:` (commit-based staleness)
+
+```yaml
+staleness:
+  mode: require             # off | warn | require; absent means require
+  max_commits_behind: 300   # a number or {cel: ...}
+  surface_scoped: true      # a boolean or {cel: ...}
+```
+
+`canon gate check` degrades green evidence to `stale-evidence` once the code moves under it: a changed path that
+matches the record's surface, or HEAD more than `max_commits_behind` commits past the record. `mode` says what
+the gate does with that check:
+
+| `mode` | The check | `canon gate check` |
+|---|---|---|
+| `require` (the default) | runs | each stale cell is a `stale-evidence` violation |
+| `warn` | runs | the stale cells are one `stale_evidence` advisory (the first 20 items and the total, in `advisories[]` of `--json`); the exit status is as if they were green |
+| `off` | does not run: no violation, no advisory, no git process | no `stale-evidence` from commits |
+
+Under `off`, `canon status` asks git nothing for staleness either and prints no `STALENESS_UNRESOLVABLE`;
+`max_commits_behind` and `surface_scoped` may stay in the file and are ignored. The mode does not change the
+`stale-evidence` that is not about commits (a bound file whose bytes are gone, `spec_coverage.require_ci_run`'s
+`other_code_tree`), and it does not change the risk-tier check: with `risk_tiers` declared, an approval older than
+a commit that changed its paths does not count in any mode, and that check still reads git.
+
+A `mode` other than `off`, `warn` or `require`, or an unknown key under `staleness:` (`enabled`, say), is an
+`uncovered-cell staleness — ...` violation naming the allowed values or keys, and the check keeps running as
+under `require`: a typo never reads as off. Setting the mode is a policy change, so run `canon policy approve`
+as for any other edit. `canon context` shows `mode` beside `max_commits_behind` and `surface_scoped`.
+
 ## Experimental: `experimental.evidence_binding`
 
 Off by default. Holds scenario evidence to a minimum strength —

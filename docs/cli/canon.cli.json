@@ -20857,11 +20857,16 @@
             "max_commits_behind": {
               "$ref": "#/schemas/PolicyFieldSurface"
             },
+            "mode": {
+              "description": "`off`, `warn` or `require` (`staleness.mode`; `require` when absent).",
+              "type": "string"
+            },
             "surface_scoped": {
               "$ref": "#/schemas/PolicyFieldSurface"
             }
           },
           "required": [
+            "mode",
             "max_commits_behind",
             "surface_scoped"
           ],
@@ -27243,7 +27248,7 @@
               "type": "array"
             },
             "kind": {
-              "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `brief_overrides` or `unstored_attachments`.",
+              "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `brief_overrides` or `unstored_attachments`.",
               "type": "string"
             },
             "message": {
@@ -42305,7 +42310,7 @@
       {
         "code": "STALENESS_UNRESOLVABLE",
         "fix": "Read the base commits: in a shallow clone run `git fetch --unshallow`, and check that `git` runs in this repository; a base that is not an ancestor of HEAD (a squash merge, a rebase) is judged as `<base>..HEAD`, so record fresh evidence on the code as it stands to clear it.",
-        "meaning": "some (subject, role) cells of passing evidence could not be checked for staleness against their base commit: it is not in this repository (`base_missing`: a shallow clone, a pruned commit), it is not an ancestor of HEAD (`base_not_ancestor`), or git did not answer (`git_unavailable`); the message counts the cells of each reason and names the first subjects. `canon gate check` says the same as its `staleness_unresolvable` advisory; verdicts and exit statuses are unchanged"
+        "meaning": "some (subject, role) cells of passing evidence could not be checked for staleness against their base commit: it is not in this repository (`base_missing`: a shallow clone, a pruned commit), it is not an ancestor of HEAD (`base_not_ancestor`), or git did not answer (`git_unavailable`); the message counts the cells of each reason and names the first subjects. `canon gate check` says the same as its `staleness_unresolvable` advisory; verdicts and exit statuses are unchanged. `staleness.mode: off` in `.canon/policy.yaml` asks git nothing, so neither is printed"
       },
       {
         "code": "STORAGE_ROWS_NOT_CARRIED",

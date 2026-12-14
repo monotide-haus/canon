@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="16" skipped="0" failures="0" errors="0" uuid="ea9dca95-8c1f-4f6e-b76c-14aa647c8a79" timestamp="2026-12-14T14:36:13.224+00:00" time="97.052">
+    <testsuite name="canon-cli::conformance" tests="5" skipped="0" errors="0" failures="0">
+        <testcase name="mismatch_diff_is_unified_with_context" classname="canon-cli::conformance" timestamp="2026-12-14T14:36:13.228+00:00" time="0.029"/>
+        <testcase name="the_inputs_digest_rule_rewrites_that_digest_and_no_other" classname="canon-cli::conformance" timestamp="2026-12-14T14:36:13.228+00:00" time="0.030"/>
+        <testcase name="normalization_rules_rewrite_only_the_documented_values" classname="canon-cli::conformance" timestamp="2026-12-14T14:36:13.228+00:00" time="0.030"/>
+        <testcase name="ledger_digest_rule_rewrites_only_ledger_record_paths" classname="canon-cli::conformance" timestamp="2026-12-14T14:36:13.228+00:00" time="0.030"/>
+        <testcase name="conformance_corpus_replays" classname="canon-cli::conformance" timestamp="2026-12-14T14:36:13.228+00:00" time="97.045"/>
+    </testsuite>
+    <testsuite name="canon-cli::conformance_schema_validation" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="every_json_expectation_of_the_corpus_validates_against_its_leafs_schema" classname="canon-cli::conformance_schema_validation" timestamp="2026-12-14T14:36:13.228+00:00" time="0.551"/>
+    </testsuite>
+    <testsuite name="canon-cli::staleness_mode" tests="8" skipped="0" errors="0" failures="0">
+        <testcase name="gate_staleness_off_03_a_bound_file_whose_bytes_are_gone_is_still_stale_evidence_under_off" classname="canon-cli::staleness_mode" timestamp="2026-12-14T14:36:13.228+00:00" time="3.004"/>
+        <testcase name="gate_staleness_off_08_a_bound_file_whose_bytes_are_gone_still_fails_the_gate_under_warn" classname="canon-cli::staleness_mode" timestamp="2026-12-14T14:36:13.263+00:00" time="3.161"/>
+        <testcase name="gate_staleness_off_01_mode_off_reports_no_stale_evidence_and_needs_no_git" classname="canon-cli::staleness_mode" timestamp="2026-12-14T14:36:13.228+00:00" time="3.300"/>
+        <testcase name="gate_staleness_off_04_status_in_a_shallow_clone_prints_no_unresolvable_warning_under_off" classname="canon-cli::staleness_mode" timestamp="2026-12-14T14:36:13.228+00:00" time="3.498"/>
+        <testcase name="gate_staleness_off_07_mode_warn_lists_the_stale_cell_in_one_advisory_and_exits_zero" classname="canon-cli::staleness_mode" timestamp="2026-12-14T14:36:13.263+00:00" time="3.635"/>
+        <testcase name="gate_staleness_off_10_canon_context_prints_the_staleness_mode" classname="canon-cli::staleness_mode" timestamp="2026-12-14T14:36:13.263+00:00" time="4.053"/>
+        <testcase name="gate_staleness_off_02_the_same_repository_with_mode_absent_or_require_reports_stale_evidence" classname="canon-cli::staleness_mode" timestamp="2026-12-14T14:36:13.228+00:00" time="4.471"/>
+        <testcase name="gate_staleness_off_09_a_wrong_mode_and_an_unknown_key_fail_the_gate_as_uncovered_cell" classname="canon-cli::staleness_mode" timestamp="2026-12-14T14:36:13.263+00:00" time="4.455"/>
+    </testsuite>
+    <testsuite name="canon-cli::gate" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="gate_staleness_off_05_an_approval_older_than_a_commit_that_changed_its_paths_does_not_count_under_off" classname="canon-cli::gate" timestamp="2026-12-14T14:36:13.228+00:00" time="3.192"/>
+        <testcase name="gate_staleness_off_06_an_approval_older_than_a_commit_that_changed_its_paths_does_not_count_under_warn" classname="canon-cli::gate" timestamp="2026-12-14T14:36:13.228+00:00" time="4.344"/>
+    </testsuite>
+</testsuites>

@@ -37,6 +37,7 @@ use chrono::{DateTime, Utc};
 use crate::context::GateContext;
 use crate::failure_class::Violation;
 use crate::ledger::{CellKey, LedgerEntry};
+use crate::policy::StalenessMode;
 
 /// The three values the store's supersession rule orders a record by: its
 /// `at`, its envelope `schema`, and the digest of its JSON body (module doc of
@@ -405,17 +406,40 @@ impl GateContext {
         self.derived.archive.get_or_init(|| Archive::build(self))
     }
 
-    /// What [`crate::staleness::StalenessCheck`] reports for this context,
-    /// computed once: the check itself and the risk check, which needs the
-    /// stale subjects, share it.
+    /// What [`crate::staleness::StalenessCheck`] reports for this context under `staleness.mode`: the cells it
+    /// degrades under `require`, nothing under `warn` (see [`Self::staleness_advisories`]) and `off`, which does not
+    /// run the check at all.
     pub fn staleness_violations(&self) -> &[Violation] {
-        &self.staleness().violations
+        match self.policy.staleness.mode {
+            StalenessMode::Require => self.commit_staleness(),
+            StalenessMode::Warn | StalenessMode::Off => &[],
+        }
+    }
+
+    /// What `staleness.mode: warn` reports as an advisory instead of violations; empty in the other modes.
+    pub fn staleness_advisories(&self) -> &[Violation] {
+        match self.policy.staleness.mode {
+            StalenessMode::Warn => self.commit_staleness(),
+            StalenessMode::Require | StalenessMode::Off => &[],
+        }
     }
 
     /// The cells of passing evidence whose base commit git could not read, counted by reason (0.39): the same
-    /// computation as [`Self::staleness_violations`], so a report of it and the violations never disagree.
+    /// computation as [`Self::staleness_violations`], so a report of it and the violations never disagree. Under
+    /// `off` nothing is read, so nothing is unread.
     pub fn staleness_unresolvable(&self) -> &crate::staleness::Unresolvable {
+        static NONE: crate::staleness::Unresolvable = crate::staleness::Unresolvable::none();
+        if self.policy.staleness.mode == StalenessMode::Off {
+            return &NONE;
+        }
         &self.staleness().unresolvable
+    }
+
+    /// The stale cells by commits whatever `staleness.mode` says, computed once. For the risk check, which judges an
+    /// approval against the commits in every mode: it never reads the mode-filtered
+    /// [`Self::staleness_violations`].
+    pub(crate) fn commit_staleness(&self) -> &[Violation] {
+        &self.staleness().violations
     }
 
     fn staleness(&self) -> &crate::staleness::Staleness {
