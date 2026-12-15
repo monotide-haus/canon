@@ -27,7 +27,7 @@ pub const SITES: &[Site] = &[
     site("evidence.rs:run_add:EVIDENCE_APPROVAL_INVALID#5", Kind::Precondition("verifies the signature against the policy's allowed_signers (exit 1)")),
     site("evidence.rs:run_add:EVIDENCE_APPROVAL_INVALID#6", Kind::Precondition("reads the signature file's bytes: they must be UTF-8 armored text")),
     site("evidence.rs:check_artifact_scopes:EVIDENCE_ARGUMENT_CONFLICT#1", Kind::Validator { command: "evidence add", arguments: &["artifact", "scenario"] }),
-    site("evidence.rs:check_proof:EVIDENCE_ARGUMENT_REQUIRED#1", Kind::Validator { command: "evidence add", arguments: &["proof", "environment"] }),
+    site("evidence.rs:check_proof:EVIDENCE_ARGUMENT_REQUIRED#1", Kind::Rule { command: "evidence add", rule: "requires", arguments: &["proof", "environment"] }),
     site("evidence.rs:check_proof:EVIDENCE_ARGUMENT_INVALID#1", Kind::Validator { command: "evidence add", arguments: &["environment"] }),
     site("evidence.rs:check_proof:EVIDENCE_ARGUMENT_INVALID#2", Kind::Validator { command: "evidence add", arguments: &["environment"] }),
     site("evidence.rs:check_proof:EVIDENCE_ARGUMENT_CONFLICT#1", Kind::Validator { command: "evidence add", arguments: &["proof", "environment"] }),

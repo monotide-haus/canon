@@ -6082,6 +6082,20 @@
           "rule": "requires"
         },
         {
+          "code": "EVIDENCE_ARGUMENT_REQUIRED",
+          "help": "`--proof live` needs `--environment`: one line naming the host or device and the build the run was on.",
+          "if": {
+            "in": [
+              "live"
+            ],
+            "name": "proof"
+          },
+          "require": [
+            "environment"
+          ],
+          "rule": "requires"
+        },
+        {
           "code": "EVIDENCE_APPROVAL_REQUIRED",
           "help": "The four approval options (`--approver`, `--approval-role`, `--signature-file`, `--approval-at`) go together: giving one needs the other three.",
           "if": {
@@ -6265,14 +6279,6 @@
           ],
           "code": "EVIDENCE_ARGUMENT_CONFLICT",
           "description": "An `--artifact` binds to one record: a scoped `--artifact <scenario-id>=<path>` must name the record's own `--scenario`. The part before the first `=` is a scope only when it is shaped like a scenario id."
-        },
-        {
-          "arguments": [
-            "proof",
-            "environment"
-          ],
-          "code": "EVIDENCE_ARGUMENT_REQUIRED",
-          "description": "`--proof live` needs `--environment`: one line naming the host or device and the build the run was on."
         },
         {
           "arguments": [
@@ -6493,6 +6499,20 @@
             "summary"
           ],
           "rule": "requires"
+        },
+        {
+          "code": "EVIDENCE_ARGUMENT_REQUIRED",
+          "help": "`--proof live` needs `--environment`: one line naming the host or device and the build the run was on.",
+          "if": {
+            "in": [
+              "live"
+            ],
+            "name": "proof"
+          },
+          "require": [
+            "environment"
+          ],
+          "rule": "requires"
         }
       ],
       "effect": "write",
@@ -6612,14 +6632,6 @@
           ],
           "code": "EVIDENCE_ARGUMENT_CONFLICT",
           "description": "An `--artifact` binds to one record, so every `--artifact` of a batch is scoped, `<scenario-id>=<path>` (a bare path would bind to every record of the batch). The part before the first `=` is a scope only when it is shaped like a scenario id."
-        },
-        {
-          "arguments": [
-            "proof",
-            "environment"
-          ],
-          "code": "EVIDENCE_ARGUMENT_REQUIRED",
-          "description": "`--proof live` needs `--environment`: one line naming the host or device and the build the run was on."
         },
         {
           "arguments": [
@@ -23737,15 +23749,6 @@
         [
           {
             "class": "test-run",
-            "proof": "live",
-            "ref": "npm test",
-            "role": "implementer",
-            "scenario": "auth.login.01"
-          }
-        ],
-        [
-          {
-            "class": "test-run",
             "environment": " ",
             "proof": "live",
             "ref": "npm test",
@@ -24391,15 +24394,6 @@
             "artifact": [
               "shot.png"
             ],
-            "report": [
-              "junit:report.xml"
-            ],
-            "role": "implementer"
-          }
-        ],
-        [
-          {
-            "proof": "live",
             "report": [
               "junit:report.xml"
             ],

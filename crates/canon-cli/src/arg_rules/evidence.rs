@@ -48,6 +48,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Rule::at_least_one(&["task", "scenario"]).code("EVIDENCE_REQUIRED").help("A record needs a coverage subject: a task or a scenario (one record per scenario of a report is `evidence add-all`)."),
                 Rule::requires("report-case", &["report"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("--report-case names a case of a --report."),
                 Rule::requires("command-result", &["summary"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("The captured output backs a --summary."),
+                Rule::requires_in("proof", &["live"], &["environment"]).code("EVIDENCE_ARGUMENT_REQUIRED").help(PROOF_LIVE_NEEDS_ENVIRONMENT),
                 Rule::requires("approver", &["approval-role", "signature-file", "approval-at"]).code("EVIDENCE_APPROVAL_REQUIRED").help(APPROVAL_TOGETHER),
                 Rule::requires("approval-role", &["approver", "signature-file", "approval-at"]).code("EVIDENCE_APPROVAL_REQUIRED").help(APPROVAL_TOGETHER),
                 Rule::requires("signature-file", &["approver", "approval-role", "approval-at"]).code("EVIDENCE_APPROVAL_REQUIRED").help(APPROVAL_TOGETHER),
@@ -62,6 +63,7 @@ pub(crate) static TABLES: Tables = Tables {
                     .code("EVIDENCE_ARGUMENT_CONFLICT")
                     .help("--from-ci records the work tree the tests ran in and the verdicts of the report's own cases."),
                 Rule::requires("command-result", &["summary"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("The captured output backs a --summary."),
+                Rule::requires_in("proof", &["live"], &["environment"]).code("EVIDENCE_ARGUMENT_REQUIRED").help(PROOF_LIVE_NEEDS_ENVIRONMENT),
             ],
         ),
         (
@@ -179,12 +181,6 @@ pub(crate) static TABLES: Tables = Tables {
                     rejects: &["canon evidence add --scenario auth.login.01 --class test-run --ref \"npm test\" --role implementer --artifact auth.login.02=shot.png"],
                 },
                 Validator {
-                    arguments: &["proof", "environment"],
-                    code: "EVIDENCE_ARGUMENT_REQUIRED",
-                    description: PROOF_LIVE_NEEDS_ENVIRONMENT,
-                    rejects: &["canon evidence add --scenario auth.login.01 --class test-run --ref \"npm test\" --role implementer --proof live"],
-                },
-                Validator {
                     arguments: &["environment"],
                     code: "EVIDENCE_ARGUMENT_INVALID",
                     description: ENVIRONMENT_ONE_LINE,
@@ -206,12 +202,6 @@ pub(crate) static TABLES: Tables = Tables {
                     code: "EVIDENCE_ARGUMENT_CONFLICT",
                     description: "An `--artifact` binds to one record, so every `--artifact` of a batch is scoped, `<scenario-id>=<path>` (a bare path would bind to every record of the batch). The part before the first `=` is a scope only when it is shaped like a scenario id.",
                     rejects: &["canon evidence add-all --report junit:report.xml --role implementer --artifact shot.png"],
-                },
-                Validator {
-                    arguments: &["proof", "environment"],
-                    code: "EVIDENCE_ARGUMENT_REQUIRED",
-                    description: PROOF_LIVE_NEEDS_ENVIRONMENT,
-                    rejects: &["canon evidence add-all --report junit:report.xml --role implementer --proof live"],
                 },
                 Validator {
                     arguments: &["environment"],
