@@ -1,0 +1,36 @@
+{
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "reviewer",
+    "session_id": "ses_d215f81f4e5952b8f0c47c49"
+  },
+  "at": "2026-12-15T14:41:38.721952Z",
+  "code_tree": "ce8216960bd1deff75c5deba4c5c960c71bb683e",
+  "kind": "review",
+  "pin": "20936c4532c63e9a38bd55a49d6e30acc92402ee",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_self_approval_11_the_harness_session_fills_in_and_a_different_one_is_refused"
+        ],
+        "role": "implementer",
+        "verdict": "faithful"
+      }
+    ],
+    "scenario_digest": "20f1ccd5626b592afe79b26109b0cd4c2b81105d69e8ad7ea4dcc378a5d353f3",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-56-self-approval/brief.md"
+  },
+  "review_id": "01M9X2DRX1S1E36HTTM67JBRQD",
+  "reviewer": "canon-owner",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-opus-5-5",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "gate.self-approval.11",
+  "schema": 2,
+  "worktree_dirty": false
+}
