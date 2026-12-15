@@ -1,0 +1,44 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-15T03:34:38.259982Z",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-ledger-naming",
+    "canon-0-30-spec-backfill",
+    "canon-0-31-fixes",
+    "canon-0-31-brief-format",
+    "canon-0-31-cli-ids",
+    "canon-0-33-atip-l0",
+    "canon-0-38-test-determinism",
+    "canon-0-47-storage-local-mode",
+    "canon-0-55-japanese"
+  ],
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "reopen": {
+    "actor": {
+      "agent_id": "impl-0-49",
+      "role": "implementer",
+      "session_id": "s-0-49-impl"
+    },
+    "change": "canon-0-47-storage-local-mode",
+    "reason": "canon-0-49-atip-2: its scenarios move to the atip/2 codes, error.field pointers and registry members in the crate bump (brief approved via 단두대 #135)"
+  },
+  "schema": 1,
+  "status": "verifying",
+  "status_reason": {
+    "actor": {
+      "agent_id": "impl-0-49",
+      "role": "implementer",
+      "session_id": "s-0-49-impl"
+    },
+    "reason": "canon-0-49-atip-2: its scenarios move to the atip/2 codes, error.field pointers and registry members in the crate bump (brief approved via 단두대 #135)"
+  },
+  "subject_id": "authoring-scaffold",
+  "summary": "",
+  "title": "Authoring: feature and scenario scaffolding"
+}
