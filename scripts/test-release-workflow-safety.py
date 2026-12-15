@@ -1568,7 +1568,7 @@ class CiCallTests(unittest.TestCase):
     """test.yml's call of monotide-haus/ci's rust.yml: a full SHA, an allowed runner, `cache: github`, the two read permissions, and `record` waits for it."""
 
     NAME = "test.yml"
-    SHA = "ee5feb60cc2c583763addfccea6e8dc88e6b8ac3"
+    SHA = "0a34021529d13af0a562d7862bfeb34c495e46ec"
 
     def check(self, text: str) -> list[str]:
         return CHECKER.ci_call_errors(text, self.NAME)

@@ -166,7 +166,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: monotide-haus/ci/.github/workflows/rust.yml@ee5feb60cc2c583763addfccea6e8dc88e6b8ac3 # v1.3.0
+    uses: monotide-haus/ci/.github/workflows/rust.yml@0a34021529d13af0a562d7862bfeb34c495e46ec # v1.3.1
     with:
       runs-on: '["ubuntu-26.04"]'
       cache: github
