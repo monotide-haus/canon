@@ -1,0 +1,23 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-agy-proof",
+    "role": "reviewer",
+    "session_id": "10d61f65-4b12-4ff5-9fc4-1088258bd3d5"
+  },
+  "at": "2026-12-15T06:41:32.979495Z",
+  "change_id": "canon-0-56-live-proof",
+  "code_tree": "a887fde3c5c0f76c7297a67fe0ed817d3cf707e7",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-56-live-proof/brief.md:58",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9W6W1P3PDK3FDXTAT22G144",
+  "reviewed_sha": "0be5e68caabba1f6697bac396cdc3a969865737a",
+  "reviewer": "canon-reviewer-agy-proof",
+  "round": 1,
+  "schema": 2,
+  "seq": 3,
+  "severity": "blocker",
+  "summary": "P1: F1 acceptance inverts failure path (passing with live evidence) and omits invalid @proof tag scaffold refusal",
+  "worktree_dirty": false
+}
