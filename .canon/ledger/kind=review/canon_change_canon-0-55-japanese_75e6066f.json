@@ -1,0 +1,26 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-agy-ja",
+    "role": "reviewer",
+    "session_id": "4b56d0f2-4648-4321-bd55-4dd5c14b2ec6"
+  },
+  "at": "2026-12-15T03:45:06.569099Z",
+  "change_id": "canon-0-55-japanese",
+  "kind": "review",
+  "pin": "74f969270d26a6172009c447cbb6b3aa392ef88f",
+  "plan": {
+    "digest": "sha256:04038fd744b6ace2403f59e6c1ae06c4866737459daeb7145883547182061beb",
+    "round": 2,
+    "verdict": "approve"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-55-japanese/brief.md"
+  },
+  "review_id": "01M9VWVM09TVEP5T4KXED9AY9R",
+  "reviewer": "canon-reviewer-agy-ja",
+  "reviewer_harness": "antigravity",
+  "reviewer_model": "gemini-4-neon",
+  "reviewer_provider": "google",
+  "schema": 2
+}
