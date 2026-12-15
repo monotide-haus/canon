@@ -195,7 +195,7 @@ pub fn run_attribute(
     if recorded {
         crate::say!(
             json,
-            "{command}: recorded `{actor}` (session `{session}`) as an author of {rel}"
+            "{command}: recorded `{actor}` as an author of {rel}"
         );
     } else {
         crate::json_out::mark_unchanged();
