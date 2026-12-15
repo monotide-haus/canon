@@ -26,13 +26,12 @@ A team that keeps a design document wants every brief to say which part of the d
 ## Desired outcome
 
 ==**With `briefs.require_refs` in `canon.yaml`, `canon briefs check` reports a blocker for a brief that does not cite an existing design anchor, a module from the map, and its imported code or `none`.**==
-
-- `canon.yaml` takes `briefs.require_refs` with three optional parts: `design` (`paths` globs, `anchor: true`), `modules` (`map`: a file and anchor whose fenced `yaml` block lists the modules), and `imports` (`required: true`). Absent, nothing changes.
-- `design`: the brief's `Source:` line or Materials section must link at least one file matching `paths`; with `anchor: true` the link carries `#anchor` and that anchor exists in the file (an explicit `{#id}`, an `<a id>`, or a heading slug). Missing or broken: blocker `brief.design-ref`, naming the link.
+- `canon.yaml` takes `briefs.require_refs` with three optional parts: `design` (`paths` globs, `anchor` default `false`), `modules` (`map`: a file and anchor whose fenced `yaml` block lists the modules), and `imports` (`required` default `true`). Absent, nothing changes. The check applies to `kind: feature` briefs; `kind: chore` briefs are exempt.
+- `design`: the brief's `Source:` line or its `## Materials` section must link at least one file matching `paths`, as a markdown link `[text](path#anchor)` or a bare `path#anchor` token. With `anchor: true` the link carries `#anchor` and that anchor exists in the file (an explicit `{#id}`, an `<a id>`, or a GitHub-style heading slug). Missing or broken: blocker `brief.design-ref`, naming the link. `## Materials` becomes a recognised optional trailing section.
 - `modules`: the brief's frontmatter `modules:` lists one or more names, each a module in the map's YAML block. Missing or unknown: blocker `brief.module-place`, naming the unknown name and the map.
-- `imports`: the frontmatter `imports:` lists `<repo>@<sha>:<path>` entries, or is `none` with a `reason`. Missing or empty: blocker `brief.imports`. canon does not read the other repository.
-- The rule ids join the waive list like the others, so a brief can waive one with a reason a reviewer reads.
-- A brief approved before the setting existed is not re-judged; a brief edited after its approval is.
+- `imports`: the frontmatter `imports:` is a non-empty list of `<repo>@<sha>:<path>` strings (`<sha>` at least 7 lowercase hex characters), or the mapping `{ none: "<one-line reason>" }`. Missing, empty, a bare `none`, or an empty reason: blocker `brief.imports`. canon does not read the other repository.
+- The three findings are whole-brief findings, waived with `section: brief` in `waive:`, and `modules` and `imports` join the allowed frontmatter keys. Like the other `brief.*` blockers, they also stop `canon briefs approve`.
+- On an approved, unedited brief the check never blocks: missing citations are skipped, so briefs approved before the setting stay clean, and a cited anchor or module that later disappears is an advisory. Editing the brief voids its approval and turns every configured blocker back on.
 
 ## User flow
 
@@ -43,28 +42,25 @@ A team that keeps a design document wants every brief to say which part of the d
 ## Step detail
 
 ### F1 Setting
-
-The section is validated when read: an unknown key or a `map` whose file or anchor does not exist is a config error naming the key, so a typo fails closed.
+The section is validated when read: an unknown key, an empty `paths` list, or a `map` whose file or anchor does not exist fails with `CONFIG_INVALID` naming the key, so a typo fails closed.
 
 ### F2 Citations
 
 The module map is read from the first fenced `yaml` block after the anchor. Module names are its `modules[].name` (or the map's top-level keys when it is a mapping of names); the brief's `modules:` matches by name.
 
 ### F3 Drift
-
-Anchors are checked at every `canon briefs check`, so renaming an anchor shows on the briefs that cite it. An approved, unedited brief reports it as an advisory, not a blocker.
+Anchors are checked at every `canon briefs check`, so renaming an anchor shows on the briefs that cite it: a blocker on an unapproved or edited brief, an advisory on an approved, unedited one.
 
 ## Acceptance
-
-- F1 Scenario: with all three parts set, a brief with none of the citations reports `brief.design-ref`, `brief.module-place` and `brief.imports` as blockers. Failure path: with no `briefs.require_refs`, the same brief has none of them.
-- F2 Scenario: a brief linking `docs/design/x.md#layer` (anchor present), `modules: [records]` (in the map) and `imports: none` with a reason is clean. Failure path: `modules: [recrods]` reports `brief.module-place` naming `recrods`.
-- F2 Scenario: `imports: [forca@abc1234:packages/launcher]` passes; `imports: none` with no reason reports `brief.imports`.
-- F3 Scenario: after the cited anchor is removed from the design file, an unapproved brief reports `brief.design-ref` as a blocker and an approved one reports it as an advisory.
-- F1 Scenario: `briefs.require_refs.modules.map` naming a missing anchor is a config error naming the key.
+- F1 Scenario: with all three parts set, a brief with none of the citations reports `brief.design-ref`, `brief.module-place` and `brief.imports` as blockers, and `canon briefs approve` refuses it. Failure path: `briefs.require_refs.modules.map` naming a missing anchor fails with `CONFIG_INVALID` naming the key.
+- F1 Scenario: with no `briefs.require_refs`, or on a `kind: chore` brief, none of the three is reported.
+- F2 Scenario: a brief linking `docs/design/x.md#layer` (anchor present), `modules: [records]` (in the map) and `imports: { none: "greenfield; no donor code" }` is clean. Failure path: `modules: [recrods]` reports `brief.module-place` naming `recrods`.
+- F2 Scenario: `imports: [forca@abc1234:packages/launcher]` passes. Failure path: `imports: none` and `imports: { none: "" }` report `brief.imports`.
+- F3 Scenario: after the cited anchor is removed from the design file, an unapproved brief reports `brief.design-ref` as a blocker and an approved, unedited one reports it as an advisory. Failure path: an approved brief with no `modules:` stays clean until it is edited, then reports `brief.module-place`.
 
 ## Questions and assumptions
 
-- Assumption: the citations live where briefs already put sources (`Source:`, Materials) and in frontmatter, so no new section heading is needed.
+- Assumption: the citations live where briefs already put sources (`Source:`, `## Materials`) and in frontmatter, so no new required section is needed.
 - Assumption: pelago's map is `docs/design/pelago/spec/architecture.md#module-structure`, whose yaml block already exists.
 
 ## Out of scope
