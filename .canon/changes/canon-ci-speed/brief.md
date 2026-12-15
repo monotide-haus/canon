@@ -48,3 +48,5 @@ ci
 - Assumption: the shared workflow at its pinned commit has no input that skips or narrows its tests (its inputs are the runner, cache, working directory, features, sparse checkout and mise). `rust` keeps its nextest run, so its 14 to 21 minutes become the floor of the run; removing that run needs an input added in monotide-haus/ci first.
 - Assumption: nextest alone is a small gain (the `rust` job's nextest took 799 to 1193 s against 1152 to 1224 s for cargo test); the gain is the two partitions.
 - Assumption: the install action is the one `rust.yml` already pins, and the nextest version is the newest in that action's manifest at its pinned commit.
+
+Approved: journey 2026-12-15T16:09:00Z — "clean plan review: round 1 approve, no open blocker (review 01M9X7AT3A76E2JSNPD9TXXWE1)" (delegated to orchestrator secretariat-SEN under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01M9X7AT3A76E2JSNPD9TXXWE1) (code tree 256326c84b2b2d9ef7fcca5f89068d3533e7a6e8) (brief sha256:f78aa02e6aaca35bdd21c2d67e857142ea788e5888b53edc556e43d11656c79e)
