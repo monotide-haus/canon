@@ -2,6 +2,21 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.55.0 (2026-12-15)
+
+Briefs can be written in Japanese (`canon-0-55-japanese`, #240).
+
+### Added
+
+- `language: ja` (and `canon init --language ja`) ships Japanese section guidance: `canon briefs check`, `canon briefs get` and the brief-shape skill show it under the English headings. A brief whose text is Japanese is judged by Japanese prose rules whether `language:` says so or kana in the text does.
+- Japanese prose rules reuse the existing rule ids (evaluative phrases, opening connectives, contrast, degree words, AI vocabulary, decision history, parentheticals, sentence, section and total length, paragraph length, key sentence, code citation). Two rules are Japanese only: `prose.ja-ending` reports the sentences of the smaller style in a section that mixes the plain style (`だ`, `である`, a verb's plain form) with the polite style (`です`, `ます`), and `prose.ja-wording` reports weak phrases (`かもしれない`, `と思われる`) and redundant phrases (`することができる`). Both are advisories.
+- `。`, `！` and `？` end a sentence whatever follows, so Japanese sentences written without a space are counted one by one. A Japanese sentence's limit is 100 characters; section and total budgets for `ja` use the `ko` numbers.
+- `なし`, `特になし` and `該当なし` are none answers, and a decision note recognises `2026年12月15日`, `12月15日` and `2026年12月`.
+
+### Changed
+
+- A Chinese-script brief (`zh`) still gets the structure rules and no prose rules; `ja` is no longer in that group.
+
 ## 0.54.0 (2026-12-15)
 
 - The repository moved to `monotide-haus/canon`, and the server image and the Helm chart are now published to `ghcr.io/monotide-haus/canon-server` and `oci://ghcr.io/monotide-haus/charts/canon-remote`
