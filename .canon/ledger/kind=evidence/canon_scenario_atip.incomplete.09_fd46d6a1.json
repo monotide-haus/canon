@@ -1,0 +1,46 @@
+{
+  "actor": {
+    "agent_id": "canon-implementer-designrefs",
+    "role": "implementer",
+    "session_id": "01a278c1-8c2e-753a-8698-992e4ef240d0"
+  },
+  "at": "2026-12-15T09:17:51.111569Z",
+  "attachments": [
+    {
+      "case": "atip_incomplete_09_a_store_failure_after_an_earlier_root_was_indexed_is_incomplete_and_one_before_any_is_inventory_failed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    },
+    {
+      "case": "atip_incomplete_09_a_spec_root_left_unindexed_after_an_earlier_one_was_indexed_is_incomplete_with_its_reason",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    },
+    {
+      "case": "atip_incomplete_09_a_sync_that_indexed_nothing_answers_the_corpus_refusal_and_a_preview_never_answers_incomplete",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    }
+  ],
+  "code_tree": "85eae2be5b6f1f5eb3c6188c920a106e4356d670",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "66e427a5fdfa524d7bccde49e7e2a6d9c7b2b3d6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 480,
+  "scenario_id": "atip.incomplete.09",
+  "schema": 1,
+  "staging_id": "933fe21e",
+  "verdict": "faithful",
+  "worktree_dirty": false
+}

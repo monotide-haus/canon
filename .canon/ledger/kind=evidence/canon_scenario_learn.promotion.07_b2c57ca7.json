@@ -1,0 +1,32 @@
+{
+  "actor": {
+    "agent_id": "canon-implementer-designrefs",
+    "role": "implementer",
+    "session_id": "01a278c1-8c2e-753a-8698-992e4ef240d0"
+  },
+  "at": "2026-12-15T09:17:51.111569Z",
+  "attachments": [
+    {
+      "case": "config::tests::learn_promotion_07_a_role_with_no_promotion_entry_gets_the_conservative_occurrence_default",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    }
+  ],
+  "code_tree": "85eae2be5b6f1f5eb3c6188c920a106e4356d670",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "66e427a5fdfa524d7bccde49e7e2a6d9c7b2b3d6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 440,
+  "scenario_id": "learn.promotion.07",
+  "schema": 1,
+  "staging_id": "08e6fe04",
+  "verdict": "faithful",
+  "worktree_dirty": false
+}
