@@ -31,6 +31,9 @@ A delegation lets an agent approve a brief after another session reviewed it, so
 - Two write commands add records: `canon changes create` and a new `canon briefs attribute <id>`, both taking `--actor` (or `CANON_ACTOR`) and `--session` (or a new `CANON_SESSION`), both required. `canon briefs attribute` appends a record when the brief's digest differs from the last record and writes nothing otherwise. `canon briefs check` stays read-only.
 - `canon briefs approve --delegated` takes `--session` (or `CANON_SESSION`), required, and is refused with `INPUT_INVALID` without one. It refuses with `SELF_APPROVAL` when its actor or its session matches any author record of the change, naming the record; the hint says another session holding the delegated role must approve.
 - When the brief's current digest has no author record, `--delegated` is refused with `UNATTRIBUTED`, and `canon briefs get <id>` and `canon status` show `UNATTRIBUTED` with the planner's next step `canon briefs attribute`. `SELF_APPROVAL` depends on the caller, so, like `SAME_ACTOR`, it shows only at approval time.
+- The plan review the approval rests on must not be by an author: when the latest plan review's reviewer actor or session matches an author record, `--delegated` is refused with `SELF_REVIEW`, naming the review and the record. Otherwise an author could review their own brief and let any third session approve it.
+- `--session` defaults to the harness session variable when one is set (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`), on `changes create`, `briefs attribute` and `briefs approve --delegated`; an explicit `--session` or `CANON_SESSION` that differs from it is refused with `INPUT_INVALID`, so a session cannot record under another session's id by mistake.
+- An `authors.jsonl` line that does not parse (for example a merge conflict) refuses `--delegated` with `UNATTRIBUTED`, naming the line, so a lost author cannot approve.
 - A human approval (no `--delegated`) is not affected.
 
 ## User flow
@@ -47,7 +50,7 @@ Records accumulate; a later author never removes an earlier one, so every sessio
 
 ### F2 Refusal
 
-The match is on actor id or session id, either one, so renaming the actor in the same session does not pass. In `delegation::check` the order is: `UNATTRIBUTED` right after the policy conditions and before `NO_REVIEW`, so an unattributed brief is caught before anyone reviews it; `SELF_APPROVAL` right after `SAME_ACTOR` and before `OPEN_BLOCKER`. A refusal writes nothing.
+The match is on actor id or session id, either one, so renaming the actor in the same session does not pass. In `delegation::check` the order is: `UNATTRIBUTED` right after the policy conditions, then `SELF_APPROVAL` (it depends on no review, so an author is told at once), then `NO_REVIEW`, `REVIEW_REVISE`, `SAME_ACTOR`, `SELF_REVIEW` and `OPEN_BLOCKER`. A refusal writes nothing.
 
 ### F3 Approval
 
@@ -59,6 +62,8 @@ An approver whose actor and session are both absent from the author records pass
 - F1 Scenario: `canon briefs attribute` on an unchanged brief writes no second record, and `canon briefs check` never writes.
 - F2 Scenario: `--delegated` as `a1` in session `s9` is refused with `SELF_APPROVAL` naming the record. Failure path: actor `o2` in session `s1` is refused the same way, and `--delegated` without `--session` is refused with `INPUT_INVALID`.
 - F2 Scenario: a brief edited after its last author record is refused with `UNATTRIBUTED`, and `canon briefs get` shows `UNATTRIBUTED` with `canon briefs attribute` as the next step.
+- F2 Scenario: author `a1`/`s1` records the plan review that approves; `o2`/`s2` then runs `--delegated` and is refused with `SELF_REVIEW` naming the review. Failure path: the same with a review by `r3`/`s3` approves.
+- F2 Scenario: with `PI_SESSION_ID=s1` set, `canon briefs attribute --session s9` is refused with `INPUT_INVALID`, and without `--session` it records `s1`. Failure path: an `authors.jsonl` line that does not parse refuses `--delegated` with `UNATTRIBUTED` naming the line.
 - F3 Scenario: `o2`/`s2`, after an approving review by `r3`, approves an attributed brief. Failure path: the same call with an open blocker is refused with `OPEN_BLOCKER` as today.
 - F3 Scenario: a human approval without `--delegated` is written as today with no author check.
 
@@ -73,7 +78,6 @@ An approver whose actor and session are both absent from the author records pass
 
 - GitHub merge rules (approval on the head commit); pelago enforces that with a required review check.
 - Comparing sessions in `SAME_ACTOR` (reviewer against approver).
-- Refusing the author as the plan reviewer.
 
 ## Materials
 
