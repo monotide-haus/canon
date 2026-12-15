@@ -71,3 +71,5 @@ Anchors are checked at every `canon briefs check`, so renaming an anchor shows o
 ## Materials
 
 - Read: `crates/canon-cli/src/brief_check.rs` (rules, waive list, frontmatter), `crates/canon-ingest/src/brief.rs` (sections, `Source:` line), `crates/canon-cli/src/language.rs` (`declared_from_yaml`, how canon.yaml keys are read), `canon/skills/reference/brief-polish.md`.
+
+Approved: journey 2026-12-15T06:53:41Z — "clean plan review: round 2 approve, no open blocker (review 01M9W7FQE4YK3JK6NE5W4AF915)" (delegated to orchestrator secretariat-SEN under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01M9W7FQE4YK3JK6NE5W4AF915) (code tree a887fde3c5c0f76c7297a67fe0ed817d3cf707e7) (brief sha256:df2737edd7e48393402f888f27502d3bac7f83110cbae640a90e12ada6c1a778)
