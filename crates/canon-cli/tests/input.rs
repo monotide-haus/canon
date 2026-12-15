@@ -100,6 +100,10 @@ fn fixture(home: &Path, second: bool) -> TempDir {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",

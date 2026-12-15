@@ -325,6 +325,10 @@ fn repo_with_change() -> tempfile::TempDir {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",
@@ -385,6 +389,10 @@ fn context_capability_16_a_removed_flag_spelling_is_refused_with_the_flag_that_r
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-search",
             "--subject-id",
@@ -407,7 +415,7 @@ fn context_capability_16_a_removed_flag_spelling_is_refused_with_the_flag_that_r
         ),
         (
             Some("changes.create"),
-            &serde_json::json!({"id": "add-search", "subject": "demo", "title": "Add search"})
+            &serde_json::json!({"actor": "test-author", "id": "add-search", "session": "test-author-session", "subject": "demo", "title": "Add search"})
         ),
         "{body}"
     );
@@ -432,6 +440,10 @@ fn context_capability_16_a_removed_flag_spelling_is_refused_with_the_flag_that_r
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-cart",
             "--subject",
@@ -646,7 +658,18 @@ fn context_capability_18_help_and_schema_show_only_the_one_name() {
     let dir = tempfile::tempdir().unwrap();
     for (args, canonical) in [
         (&["briefs", "approve", "--help"][..], "CHANGE_ID"),
-        (&["changes", "create", "--help"], "--subject <SUBJECT_ID>"),
+        (
+            &[
+                "changes",
+                "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
+                "--help",
+            ],
+            "--subject <SUBJECT_ID>",
+        ),
         (&["query", "--help"], "--kind <KIND>"),
         (&["scenarios", "create", "--help"], "--subject <SUBJECT_ID>"),
     ] {
@@ -763,6 +786,10 @@ fn context_capability_19_a_token_after_the_separator_or_an_option_value_is_never
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-search",
             "--subject",

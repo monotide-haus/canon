@@ -126,6 +126,10 @@ fn brief_check_16_blockers_exit_1_with_the_report_and_a_refusal_exits_2() {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",

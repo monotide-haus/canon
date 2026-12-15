@@ -119,6 +119,10 @@ fn repo_with_unapproved_brief() -> TempDir {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",

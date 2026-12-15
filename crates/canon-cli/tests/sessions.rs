@@ -325,6 +325,10 @@ fn every_write_command_stages_or_writes_directly_as_its_mode_says() {
     direct(&[
         "changes",
         "create",
+        "--actor",
+        "test-author",
+        "--session",
+        "test-author-session",
         "--id",
         "runs-boss",
         "--subject",

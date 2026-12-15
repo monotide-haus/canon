@@ -1,6 +1,6 @@
 description: "0.25 D1 (#96): `canon change new b --subject s` into a building subject whose change `a` is approved adopts the draft brief (exit 0) with one warning on stderr and in JSON `meta.warnings`: existing scenarios keep accepting evidence, while no scenario is tagged `@flow:b.*` s can still be reopened and shipped for its approved scope (once one is, it cannot ship until b is approved), and `canon subject unadopt b --subject s` takes it back; the unadopt removes the link (exit 0) and a rerun is a no-op (exit 0)"
 steps:
-  - args: [changes, create, --id, b, --subject, s, --title, B, --json]
+  - args: [changes, create, --actor, planner-1, --session, planner-session, --id, b, --subject, s, --title, B, --json]
     exit: 0
   - args: [subjects, unadopt, s, --change, b]
     exit: 0

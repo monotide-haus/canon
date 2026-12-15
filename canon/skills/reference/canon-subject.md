@@ -478,7 +478,7 @@ For a change that does not exist yet, one command writes it and records
 it adopted:
 
 ```bash
-canon changes create --id add-login --subject auth --title "Add login"
+canon changes create --id add-login --subject auth --title "Add login" --actor planner-1 --session 0f3a9c
 ```
 
 ```output
@@ -486,8 +486,14 @@ output: canon changes create: wrote .canon/changes/add-login/brief.md
 output: canon changes create: recorded change `add-login` adopted into subject `auth` — written directly; nothing to promote
 ```
 
+- **Records the author.** `--actor` and `--session` (or `CANON_ACTOR` and
+  `CANON_SESSION`) are required: the first record of
+  `.canon/changes/<slug>/authors.jsonl` is written with the skeleton's digest.
+  After every edit of the brief the planner runs `canon briefs attribute <slug>`
+  with the same flags; a delegated approval (`canon-policy`) is refused to the
+  actor and session of every record.
 - **Writes** canon's own change dir, `.canon/changes/<slug>/`, holding
-  `brief.md` only: the PRD skeleton (`# <title>`, then the sections intent,
+  `brief.md` and `authors.jsonl`: the PRD skeleton (`# <title>`, then the sections intent,
   desired outcome, user flow, step detail, acceptance, questions and
   assumptions, out of scope, each an empty `##` section under its English
   heading; no comment, no hint: `canon briefs get` and the brief-shape skill

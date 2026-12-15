@@ -207,6 +207,8 @@ fn tier_local_01_a_removed_key_is_refused_and_canon_migrate_rewrites_it() {
                 "orchestrator",
                 "--actor",
                 "orchestrator-1",
+                "--session",
+                "orchestrator-session",
             ],
         ];
         for args in &refused {

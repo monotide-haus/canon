@@ -14,6 +14,11 @@ pub enum BriefCommand {
     Show(BriefShowArgs),
     /// Read the brief against the rules: blocker and advisory findings (exit 0 clean, 1 blockers, 2 refused)
     Check(BriefCheckArgs),
+    /// Record who wrote the brief as it is now (an author record in the change's `authors.jsonl`); a delegated approval is refused to its authors
+    #[command(
+        after_help = "Examples:\n  canon briefs attribute add-login --actor planner-1 --session 0f3a9c\n\nAppends `{actor, session, digest, time}` to .canon/changes/<slug>/authors.jsonl when the brief's approval digest\n(without its `Approved:` lines) differs from the last record's, and writes nothing otherwise. Run it after every edit of the\nbrief; `canon changes create` records the first author. `canon briefs approve --delegated` is refused (SELF_APPROVAL) to the\nactor or the session of any record, and (UNATTRIBUTED) while the brief's digest has none. `--actor` and `--session` are\nrequired (INPUT_INVALID without), from the flags or CANON_ACTOR and CANON_SESSION."
+    )]
+    Attribute(BriefAttributeArgs),
     /// Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy
     #[command(
         after_help = "Examples:\n  canon briefs approve add-login --approver Ana --note 'Go. Ship the failure flow too.'\n  canon briefs approve add-login add-search fix-sync --approver Ana --note 'All three, go.'\n  canon briefs approve add-login --as orchestrator --actor impl-1 --delegated\n\nSeveral ids take one name, one answer and one timestamp. Every id is checked\nfirst; one refused id refuses the call (the first refused id's code, with a\ndetail for each) and nothing is\nwritten. Writes `Approved: <who> <when> — \"<words>\" (code tree <id>) (brief sha256:<digest>)` into the\nbrief (the digest covers the brief without its `Approved:` lines; the code tree is the work\ntree's as it is now, uncommitted code included, and is left out outside git or with no commit: a\nchore whose approval saw the code tree that is still the current one asks for no evidence) and records\n`canon policy approve` in the same call. Edit the brief afterwards and it reads as\nnot approved (BRIEF_APPROVAL_STALE) until a human answers again and this\nruns again. Run it only from the human's answer, with their words as --note.\n\n--delegated is the one call an agent makes when the owner delegated the approval in\n.canon/policy.yaml (`delegation:`): canon checks the entry, that the policy is approved, and that\nthe brief's latest plan review is an approve by another actor with no open blocker, then writes\n`Approved: <owner> <when> — \"<canon's words>\" (delegated to <role> <actor> under policy <digest> after review <id>) …`.\nIt records no policy approval."
@@ -48,6 +53,20 @@ pub struct BriefCheckArgs {
     pub json: bool,
 }
 
+/// The flags of `briefs attribute`.
+#[derive(Debug, Args)]
+pub struct BriefAttributeArgs {
+    /// The change whose brief was written (default: the repo's only live change)
+    #[arg(id = "id", value_name = "ID", value_parser = crate::subject::parse_change_id)]
+    pub change_id: Option<ChangeId>,
+    #[command(flatten)]
+    pub author: crate::cli::AuthorArgs,
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
 /// The flags of `briefs approve`.
 #[derive(Debug, Args)]
 pub struct BriefApproveArgs {
@@ -72,6 +91,9 @@ pub struct BriefApproveArgs {
     /// Approve under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a human's answer: the declared role (--as or CANON_ROLE) must hold a `brief-approve` entry, and the latest plan review of each brief (`canon reviews brief`) must be an `approve` by another actor with no open blocker finding. Takes no --approver, --note, --relayed-via or --digest; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written
     #[arg(long)]
     pub delegated: bool,
+    /// With --delegated, the approving session (default: the CANON_SESSION environment variable); required. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief
+    #[arg(long = "session", env = "CANON_SESSION", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
+    pub session_id: Option<canon_model::SessionId>,
     /// The changes to approve, one answer for all, none written unless every one is approvable (default: the repo's only live change)
     #[arg(id = "changes", value_name = "CHANGE_ID", value_parser = crate::subject::parse_change_id)]
     pub change_ids: Vec<ChangeId>,

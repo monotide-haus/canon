@@ -159,6 +159,10 @@ fn world() -> World {
     world.ok(&[
         "changes",
         "create",
+        "--actor",
+        "test-author",
+        "--session",
+        "test-author-session",
         "--id",
         "add-login",
         "--subject",

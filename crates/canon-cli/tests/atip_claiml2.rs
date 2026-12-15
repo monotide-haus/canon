@@ -121,6 +121,10 @@ fn repo_with_a_finding() -> tempfile::TempDir {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",

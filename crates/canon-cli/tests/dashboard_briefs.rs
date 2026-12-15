@@ -81,6 +81,10 @@ fn repo_with_briefs() -> TempDir {
             &[
                 "changes",
                 "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
                 "--id",
                 change,
                 "--subject",
@@ -328,6 +332,10 @@ fn report_dashboard_05_lists_only_live_unapproved_briefs_with_sections_and_findi
             &[
                 "changes",
                 "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
                 "--id",
                 change,
                 "--subject",
@@ -798,6 +806,10 @@ fn repo_with_more_briefs() -> TempDir {
             &[
                 "changes",
                 "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
                 "--id",
                 change,
                 "--subject",

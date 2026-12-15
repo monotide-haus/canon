@@ -42,9 +42,9 @@ delegation:
 
 The four keys `approver`, `to`, `acts` and `requires` are required; `kinds`, `untouched` and `when` (0.53) are optional; any other
 key is refused. With the entry and an approved policy the role may run
-`canon briefs approve <slug> --as <role> --actor <id> --delegated`, which canon grants when the brief is inside the entry's scope
-(below) and the latest plan review of the brief as it is now (`canon reviews brief`) is an `approve` by another actor with no open
-`blocker` finding. An entry that is invalid
+`canon briefs approve <slug> --as <role> --actor <id> --session <id> --delegated`, which canon grants when the brief is inside the entry's scope
+(below), an author record carries the brief as it is now, the latest plan review of the brief as it is now (`canon reviews brief`) is an
+`approve` by another actor, the approving actor and session wrote no version of the brief (below), and no `blocker` finding of the review is open. An entry that is invalid
 (a key missing or unknown, an act this release does not know, a `to` that is no canon role, a blank `approver`, two entries
 for one role, a key that is not a list, or a scope key with a wrong value) gives no authority and `canon status` and `canon init-check` say
 `DELEGATION_INVALID`, with the entry's position in the list (from 0) as the `field`. Editing the policy undoes its approval,
@@ -75,6 +75,28 @@ A brief outside the scope is refused with `DELEGATION_REQUIRED` and the reason o
 and `canon status` judge each entry on its own scope: a brief outside an entry gets no delegated step from it and the human's approval
 stays; the human approves it with `canon briefs approve --approver <name> --note <words>`. The scope is part of `delegation:`: editing it
 changes the policy's digest, so the owner runs `canon policy approve` again before the new scope stands.
+
+### The authors of a brief (0.56)
+
+A delegation lets an agent approve a brief that another session reviewed, so two parties stand behind the approval. Since 0.56 the
+author is a third party to it too. canon keeps who wrote each brief in `.canon/changes/<slug>/authors.jsonl`, one line per author
+record `{actor, session, digest, at}`: the brief's approval digest (the digest without its `Approved:` lines) and the time. The file sits beside
+`brief.md`, so the brief's digest does not move when a record is added; in remote mode it is a record file of the records commit.
+
+- `canon changes create --actor <id> --session <id>` writes the first record, and `canon briefs attribute <slug> --actor <id> --session <id>`
+  appends one when the brief's digest differs from the last record's (nothing otherwise). Both take `--actor` and `--session` (or
+  `CANON_ACTOR` and `CANON_SESSION`), both required: without either the call is `INPUT_INVALID` and writes nothing. The planner
+  runs `briefs attribute` after each edit of the brief; `canon briefs check` stays read-only and never writes it.
+- Records only accumulate. A later author removes no earlier one, so every session that wrote any version of the brief is excluded.
+- `canon briefs approve --delegated` takes `--session` (or `CANON_SESSION`), required (`INPUT_INVALID` without). It is refused with
+  `DELEGATION_REQUIRED` and the reason `SELF_APPROVAL` when its actor **or** its session matches any author record of the change; the message
+  names the record. Renaming the actor inside one session does not pass. The reason is read after `SAME_ACTOR` and before `OPEN_BLOCKER`.
+- A brief whose current digest no record carries is refused with `UNATTRIBUTED`, read after the policy conditions and before
+  `NO_REVIEW`. It was edited without `canon briefs attribute`, or the change was created before 0.56 and has no record. `canon briefs get` and
+  `canon status` show `UNATTRIBUTED` with the planner's next step `canon briefs attribute`. `SELF_APPROVAL` depends on the caller, so, like
+  `SAME_ACTOR`, it shows only at approval time.
+- A human approval (no `--delegated`) is not affected, and a brief approved before 0.56 keeps its approval: the check runs only when a
+  delegated approval is made. canon does not prove an actor or a session; the independent review does.
 
 ## The starter policy `canon init` writes
 

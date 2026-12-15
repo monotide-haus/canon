@@ -52,8 +52,9 @@ struct EnvVar {
 /// `crates/` that is neither here nor in [`INTERNAL_ENV`] fails
 /// `tests/cli_spec.rs`.
 const ENV_VARS: &[EnvVar] = &[
-    EnvVar { name: "CANON_ACTOR", about: "Default actor id (`--actor`) of `features create` and `scenarios create`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop` and `changes reopen`, and the actor of `query` and `export` audit lines; falls back to `USER`" },
+    EnvVar { name: "CANON_ACTOR", about: "Default actor id (`--actor`) of `features create` and `scenarios create`, the author (`--actor`) recorded by `changes create` and `briefs attribute`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop` and `changes reopen`, and the actor of `query` and `export` audit lines; falls back to `USER`" },
     EnvVar { name: "CANON_ROLE", about: "The role you act as: planner, implementer, reviewer or orchestrator; `--as` overrides it. Never filters or fails `context` or `skills get`; `schema` does not read it" },
+    EnvVar { name: "CANON_SESSION", about: "Default session id (`--session`) of `changes create` and `briefs attribute` (the author's session, required) and of `briefs approve --delegated` (the approving session, required): a delegated approval is refused when the actor or the session wrote the brief" },
     EnvVar { name: "CANON_SKILLS_SOURCE", about: "Developer override: a directory `skills-install`, `skills-check` and `skills-doctor` read `SKILL.src.md` and `scripts/` from, when `--skills-source` is not given (default: the text built into the binary)" },
 ];
 
@@ -199,6 +200,7 @@ pub const COLLECTIONS: &[(&str, bool, Option<&str>)] = &[
 /// The actions that act on one item, named by the reserved `id` (ATIP-0018 1.5); every other action of a collection acts
 /// on the collection.
 pub const ITEM_ACTIONS: &[&str] = &[
+    "briefs attribute",
     "briefs check",
     "changes defer",
     "changes drop",
@@ -222,9 +224,13 @@ pub const ITEM_ACTIONS: &[&str] = &[
 pub const REQUIRED: &[(&str, &[&str])] = &[
     ("adapter-authorize", &["response"]),
     ("adapter-validate", &["response"]),
+    ("briefs attribute", &["id", "actor", "session"]),
     ("briefs check", &["id"]),
     ("briefs get", &["id"]),
-    ("changes create", &["id", "subject", "title"]),
+    (
+        "changes create",
+        &["id", "subject", "title", "actor", "session"],
+    ),
     ("changes defer", &["id", "reason", "ref", "approver"]),
     ("changes drop", &["id", "reason", "ref", "approver"]),
     ("changes reopen", &["id", "reason", "approver"]),

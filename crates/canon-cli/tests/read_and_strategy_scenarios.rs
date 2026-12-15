@@ -632,6 +632,10 @@ fn context_capability_45_brief_show_of_a_change_with_no_brief_or_in_a_repo_with_
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "a",
             "--subject",
@@ -647,6 +651,10 @@ fn context_capability_45_brief_show_of_a_change_with_no_brief_or_in_a_repo_with_
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "b",
             "--subject",

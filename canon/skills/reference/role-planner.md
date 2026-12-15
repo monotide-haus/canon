@@ -26,10 +26,17 @@ A `usage:` line shows the syntax and is not itself a command to run (the runnabl
 
 ```text
 # Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers
-usage: canon briefs approve [<CHANGE_ID>]* (--approver <NAME> | --delegated) (--note <TEXT> | --delegated) [--relayed-via <NAME>] [--relay-ref <REF> (with --relayed-via)] [--actor <ACTOR_ID>] [--digest <DIGEST> (with --relayed-via)]*
+usage: canon briefs approve [<CHANGE_ID>]* (--approver <NAME> | --delegated) (--note <TEXT> | --delegated) [--relayed-via <NAME>] [--relay-ref <REF> (with --relayed-via)] [--actor <ACTOR_ID>] [--digest <DIGEST> (with --relayed-via)]* [--session <SESSION_ID>]
 ```
 ```bash
 canon briefs approve add-search --approver alice --note "approved as written" --json
+```
+```text
+# Record who wrote the brief as it is now (an author record in the change's `authors.jsonl`); a delegated approval is refused to its authors
+usage: canon briefs attribute <ID> --actor <ACTOR_ID> --session <SESSION_ID>
+```
+```bash
+canon briefs attribute add-login --actor planner-1 --session 0f3a9c --json
 ```
 ```text
 # Read the brief against the rules
@@ -47,10 +54,10 @@ canon briefs get add-login --json
 ```
 ```text
 # Write .canon/changes/<slug>/brief.md, import it, and adopt it into a subject
-usage: canon changes create --id <ID> --subject <SUBJECT_ID> --title <TEXT> [--change-kind <feature|chore>]
+usage: canon changes create --id <ID> --subject <SUBJECT_ID> --title <TEXT> --actor <ACTOR_ID> --session <SESSION_ID> [--change-kind <feature|chore>]
 ```
 ```bash
-canon changes create --id add-search --subject demo --title "Add search" --json
+canon changes create --id add-search --subject demo --title "Add search" --actor planner-1 --session 0f3a9c --json
 ```
 ```text
 # Write the shell completion script for canon (bash, zsh or fish)
@@ -255,7 +262,12 @@ ids); the human step comes after it. A policy that no longer matches its approva
 
 ## Steps
 
-1. **Subject and change.** `subjects create`, then `changes create`. The change
+1. **Subject and change.** `subjects create`, then `changes create --actor <your actor id> --session <your session id>`
+   (or CANON_ACTOR and CANON_SESSION; both are required). It records you as the first author of the brief in
+   `.canon/changes/<slug>/authors.jsonl`. After every edit of the brief run `briefs attribute <slug>` (same flags): it appends
+   an author record when the brief's digest changed and writes nothing otherwise; `briefs check` never writes it. A delegated
+   approval is refused to the actor and the session of every author record (`SELF_APPROVAL`), and while the brief's current text has
+   no record (`UNATTRIBUTED`; `briefs get` names `canon briefs attribute` as your next step). The change
    writes the brief skeleton `.canon/changes/<slug>/brief.md` and no
    `tasks.md` (`tasks.md` is an optional work note nothing gates on). A
    change that also serves another subject is adopted there too

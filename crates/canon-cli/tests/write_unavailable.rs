@@ -117,6 +117,10 @@ fn scratch_repo() -> TempDir {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",
@@ -308,6 +312,10 @@ fn atip_l0_24_change_new_refuses_a_read_only_change_store_before_creating_the_ch
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "second",
             "--subject",

@@ -5,9 +5,9 @@ steps:
     exit: 0
   - args: [subjects, create, --id, auth, --domain, dev, --title, Auth]
     exit: 0
-  - args: [changes, create, --id, add-login, --subject-id, auth, --title, "Add login", --json]
+  - args: [changes, create, --actor, planner-1, --session, planner-session, --id, add-login, --subject-id, auth, --title, "Add login", --json]
     exit: 2
-  - args: [changes, create, --id, add-login, --subject, auth, --title, "Add login", --json]
+  - args: [changes, create, --actor, planner-1, --session, planner-session, --id, add-login, --subject, auth, --title, "Add login", --json]
     exit: 0
   - args: [findings, list, "--change-id=add-login", --json]
     exit: 2

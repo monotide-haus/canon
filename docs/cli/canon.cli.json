@@ -42,6 +42,12 @@
           "summary": "Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy"
         },
         {
+          "effect": "write",
+          "on": "item",
+          "operation": "briefs.attribute",
+          "summary": "Record who wrote the brief as it is now (an author record in the change's `authors.jsonl`); a delegated approval is refused to its authors"
+        },
+        {
           "effect": "read",
           "on": "item",
           "operation": "briefs.check",
@@ -569,12 +575,16 @@
   "contractVersion": "2.0",
   "envVars": [
     {
-      "about": "Default actor id (`--actor`) of `features create` and `scenarios create`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop` and `changes reopen`, and the actor of `query` and `export` audit lines; falls back to `USER`",
+      "about": "Default actor id (`--actor`) of `features create` and `scenarios create`, the author (`--actor`) recorded by `changes create` and `briefs attribute`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop` and `changes reopen`, and the actor of `query` and `export` audit lines; falls back to `USER`",
       "name": "CANON_ACTOR"
     },
     {
       "about": "The role you act as: planner, implementer, reviewer or orchestrator; `--as` overrides it. Never filters or fails `context` or `skills get`; `schema` does not read it",
       "name": "CANON_ROLE"
+    },
+    {
+      "about": "Default session id (`--session`) of `changes create` and `briefs attribute` (the author's session, required) and of `briefs approve --delegated` (the approving session, required): a delegated approval is refused when the actor or the session wrote the brief",
+      "name": "CANON_SESSION"
     },
     {
       "about": "Developer override: a directory `skills-install`, `skills-check` and `skills-doctor` read `SKILL.src.md` and `scripts/` from, when `--skills-source` is not given (default: the text built into the binary)",
@@ -1242,6 +1252,16 @@
             "fix": "A human approves the brief, or the owner edits `when` of the entry (it reads `record.change_id` and `record.subject_ids`) and approves the policy again (`canon policy approve`).",
             "meaning": "the `when` of the role's entry is false for the brief's latest `Change` record, or it gave an error, a value that is not a bool, ran past its time limit, or the ledger holds no `Change` record of the brief",
             "reason": "SCOPE_WHEN"
+          },
+          {
+            "fix": "Have another session that holds the delegated role approve the brief: its actor and its session must both be absent from the author records.",
+            "meaning": "the approving actor (`--actor`) or session (`--session`) matches an author record of the change (`.canon/changes/<slug>/authors.jsonl`, written by `canon changes create` and `canon briefs attribute`): whoever wrote any version of the brief cannot approve it under a delegation; the message names the record",
+            "reason": "SELF_APPROVAL"
+          },
+          {
+            "fix": "The planner who wrote the brief runs `canon briefs attribute <change> --actor <planner id> --session <its session>`; the brief's text does not change, so a plan review bound to it stays valid.",
+            "meaning": "no author record of the change carries the brief's current digest (it was edited without `canon briefs attribute`, or the change was created before 0.56 and has no record)",
+            "reason": "UNATTRIBUTED"
           }
         ],
         "refused": true,
@@ -3422,6 +3442,7 @@
           "name": "delegated",
           "valueType": "boolean"
         },
+        "session",
         {
           "cli": {
             "position": 0,
@@ -3648,6 +3669,14 @@
         },
         {
           "arguments": [
+            "delegated",
+            "session"
+          ],
+          "code": "INPUT_INVALID",
+          "description": "A delegated approval names the session that approves: `--session`, else the `CANON_SESSION` variable, is given; it is compared with the author records of the change (`SELF_APPROVAL`)."
+        },
+        {
+          "arguments": [
             "actor",
             "relayedVia",
             "delegated"
@@ -3660,6 +3689,132 @@
         "roles": [
           "planner",
           "orchestrator"
+        ]
+      }
+    },
+    "briefs.attribute": {
+      "arguments": [
+        {
+          "cli": {
+            "position": 0
+          },
+          "domain": {
+            "pattern": "^[A-Za-z0-9._~:@-]+$"
+          },
+          "help": "The change whose brief was written (default: the repo's only live change)",
+          "name": "id",
+          "required": true
+        },
+        {
+          "cli": {
+            "env": "CANON_ACTOR",
+            "valueName": "ACTOR_ID"
+          },
+          "domain": {
+            "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+          },
+          "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+          "name": "actor",
+          "required": true
+        },
+        {
+          "cli": {
+            "env": "CANON_SESSION",
+            "valueName": "SESSION_ID"
+          },
+          "domain": {
+            "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+          },
+          "help": "The author's session (default: the CANON_SESSION environment variable); required. A delegated approval is refused when its actor or its session wrote the brief",
+          "name": "session",
+          "required": true
+        },
+        "repo",
+        "as"
+      ],
+      "effect": "write",
+      "effectNote": "appends an author record only when the brief's approval digest differs from the last record's; a refused call writes nothing; in remote mode (`storage.mode: remote`) the write is one records commit, pushed to the canon server's records repository before the command answers",
+      "errors": [
+        "BRIEF_DENIED",
+        "BRIEF_INVALID",
+        "BRIEF_NOT_FOUND",
+        "BRIEF_REQUIRED",
+        "BRIEF_UNAVAILABLE",
+        "CHANGE_REQUIRED",
+        "CONFIG_DENIED",
+        "CONFIG_INVALID",
+        "CONFIG_REQUIRED",
+        "CONFIG_UNAVAILABLE",
+        "LAYOUT_MIGRATION_REQUIRED",
+        "OWNER_DENIED",
+        "REMOTE_BRANCH_DENIED",
+        "REMOTE_BRANCH_REQUIRED",
+        "REMOTE_CREDENTIAL_EXPIRED",
+        "REMOTE_CREDENTIAL_REQUIRED",
+        "REMOTE_DENIED",
+        "REMOTE_DRAFT_CONFLICT",
+        "REMOTE_FORGE_UNSUPPORTED",
+        "REMOTE_LAYOUT_UNSUPPORTED",
+        "REMOTE_PUSH_FAILED",
+        "REMOTE_PUSH_INCOMPLETE",
+        "REMOTE_SERVER_UNSUPPORTED",
+        "REMOTE_TREE_CONFLICT",
+        "REMOTE_UNAVAILABLE",
+        "REMOTE_WORKTREE_CONFLICT",
+        "REPOSITORY_NOT_FOUND",
+        "REPO_DENIED",
+        "REPO_INVALID",
+        "REPO_LOCK_UNAVAILABLE",
+        "REPO_UNAVAILABLE",
+        "ROLE_INVALID",
+        "STORAGE_FILE_CONFLICT",
+        "STORAGE_MIGRATION_REQUIRED",
+        "UPSTREAM_UNAVAILABLE",
+        "WRITE_DENIED",
+        "WRITE_FAILED",
+        "WRITE_INVALID"
+      ],
+      "examples": [
+        {
+          "actor": "planner-1",
+          "id": "add-login",
+          "session": "0f3a9c"
+        }
+      ],
+      "idempotency": "replay-safe",
+      "input": {
+        "batch": true,
+        "maxBytes": 8388608,
+        "maxItems": 10000
+      },
+      "kind": "operation",
+      "on": "item",
+      "operation": "briefs.attribute",
+      "outputs": [
+        {
+          "schemaRef": "#/schemas/BriefAttributeReport",
+          "schemaVersion": "1.1"
+        },
+        {
+          "batch": true,
+          "schemaRef": "#/schemas/BatchBriefAttributeReport",
+          "schemaVersion": "2.1",
+          "when": "--input is an array or NDJSON"
+        }
+      ],
+      "summary": "Record who wrote the brief as it is now (an author record in the change's `authors.jsonl`); a delegated approval is refused to its authors",
+      "validators": [
+        {
+          "arguments": [
+            "actor"
+          ],
+          "code": "INPUT_INVALID",
+          "description": "The author of the brief is named by one word, `--actor` or the `CANON_ACTOR` variable (both it and the session are required by the catalog), since a delegated approval is refused to the actor of any author record."
+        }
+      ],
+      "x-canon": {
+        "roles": [
+          "planner"
         ]
       }
     },
@@ -3858,6 +4013,30 @@
           "name": "title",
           "required": true
         },
+        {
+          "cli": {
+            "env": "CANON_ACTOR",
+            "valueName": "ACTOR_ID"
+          },
+          "domain": {
+            "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+          },
+          "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+          "name": "actor",
+          "required": true
+        },
+        {
+          "cli": {
+            "env": "CANON_SESSION",
+            "valueName": "SESSION_ID"
+          },
+          "domain": {
+            "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+          },
+          "help": "The author's session (default: the CANON_SESSION environment variable); required. A delegated approval is refused when its actor or its session wrote the brief",
+          "name": "session",
+          "required": true
+        },
         "repo",
         "as"
       ],
@@ -3903,7 +4082,9 @@
       ],
       "examples": [
         {
+          "actor": "planner-1",
           "id": "add-search",
+          "session": "0f3a9c",
           "subject": "demo",
           "title": "Add search"
         }
@@ -3936,6 +4117,13 @@
           ],
           "code": "INPUT_INVALID",
           "description": "the id is not a verb of the changes or briefs collection."
+        },
+        {
+          "arguments": [
+            "actor"
+          ],
+          "code": "INPUT_INVALID",
+          "description": "The author of the brief is named by one word, `--actor` or the `CANON_ACTOR` variable (both it and the session are required by the catalog), since a delegated approval is refused to the actor of any author record."
         }
       ],
       "x-canon": {
@@ -5026,7 +5214,16 @@
           "required": true
         },
         "role",
-        "session",
+        {
+          "cli": {
+            "valueName": "SESSION_ID"
+          },
+          "domain": {
+            "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+          },
+          "help": "The accepting session (recorded as actor.session_id); it must not be one that attested the scenario's evidence",
+          "name": "session"
+        },
         {
           "cli": {
             "valueName": "NAME"
@@ -17538,6 +17735,16 @@
         [
           {
             "actor": "impl",
+            "as": "orchestrator",
+            "changes": [
+              "add-login"
+            ],
+            "delegated": true
+          }
+        ],
+        [
+          {
+            "actor": "impl",
             "approver": "alice",
             "changes": [
               "add-login"
@@ -17938,6 +18145,11 @@
             "repo": {
               "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
               "type": "string"
+            },
+            "session": {
+              "description": "With --delegated, the approving session (default: the CANON_SESSION environment variable); required. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief",
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+              "type": "string"
             }
           },
           "type": "object"
@@ -18034,6 +18246,248 @@
             "tool"
           ],
           "type": "object"
+        }
+      }
+    },
+    "briefs.attribute": {
+      "kind": "schemas",
+      "operation": "briefs.attribute",
+      "rejects": [
+        [
+          {
+            "actor": "a b",
+            "id": "add-login",
+            "session": "s1"
+          }
+        ]
+      ],
+      "schemas": {
+        "AttributeReport": {
+          "description": "What `canon briefs attribute` reports.",
+          "properties": {
+            "actor": {
+              "type": "string"
+            },
+            "authors": {
+              "description": "How many author records the change has now.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "brief": {
+              "description": "The brief, relative to the repo.",
+              "type": "string"
+            },
+            "change": {
+              "type": "string"
+            },
+            "digest": {
+              "description": "The brief's approval digest the record carries.",
+              "type": "string"
+            },
+            "id": {
+              "description": "The item's id: the change's slug.",
+              "type": "string"
+            },
+            "recorded": {
+              "description": "Whether this call appended a record (`false`: the last record already carries the digest).",
+              "type": "boolean"
+            },
+            "session": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "change",
+            "brief",
+            "digest",
+            "actor",
+            "session",
+            "recorded",
+            "authors"
+          ],
+          "type": "object"
+        },
+        "BatchBriefAttributeReport": {
+          "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+          "properties": {
+            "items": {
+              "items": {
+                "$ref": "#/schemas/BatchItem"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "title": "BatchReport",
+          "type": "object"
+        },
+        "BatchItem": {
+          "description": "One element of a batch, in input order.",
+          "properties": {
+            "data": {
+              "anyOf": [
+                {
+                  "$ref": "#/schemas/AttributeReport"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+            },
+            "error": {
+              "$ref": "https://atip.chorok.dev/2/error.schema.json",
+              "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+            },
+            "index": {
+              "description": "0-based position in the input.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "status": {
+              "$ref": "#/schemas/ItemStatus"
+            }
+          },
+          "required": [
+            "index",
+            "status"
+          ],
+          "type": "object"
+        },
+        "BriefAttributeReport": {
+          "description": "What `canon briefs attribute` reports.",
+          "properties": {
+            "actor": {
+              "type": "string"
+            },
+            "authors": {
+              "description": "How many author records the change has now.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "brief": {
+              "description": "The brief, relative to the repo.",
+              "type": "string"
+            },
+            "change": {
+              "type": "string"
+            },
+            "digest": {
+              "description": "The brief's approval digest the record carries.",
+              "type": "string"
+            },
+            "id": {
+              "description": "The item's id: the change's slug.",
+              "type": "string"
+            },
+            "nextOmitted": {
+              "description": "How many further `meta.next` steps were left out past the limit",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "recorded": {
+              "description": "Whether this call appended a record (`false`: the last record already carries the digest).",
+              "type": "boolean"
+            },
+            "session": {
+              "type": "string"
+            },
+            "unchanged": {
+              "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+              "type": "boolean"
+            },
+            "waitingOn": {
+              "additionalProperties": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+              "type": "object"
+            }
+          },
+          "required": [
+            "id",
+            "change",
+            "brief",
+            "digest",
+            "actor",
+            "session",
+            "recorded",
+            "authors"
+          ],
+          "title": "AttributeReport",
+          "type": "object"
+        },
+        "Input": {
+          "additionalProperties": false,
+          "properties": {
+            "actor": {
+              "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+              "type": "string"
+            },
+            "as": {
+              "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+              "enum": [
+                "planner",
+                "implementer",
+                "reviewer",
+                "orchestrator"
+              ],
+              "type": "string"
+            },
+            "id": {
+              "description": "The change whose brief was written (default: the repo's only live change)",
+              "pattern": "^[A-Za-z0-9._~:@-]+$",
+              "type": "string"
+            },
+            "repo": {
+              "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+              "type": "string"
+            },
+            "session": {
+              "description": "The author's session (default: the CANON_SESSION environment variable); required. A delegated approval is refused when its actor or its session wrote the brief",
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "actor",
+            "session"
+          ],
+          "type": "object"
+        },
+        "ItemStatus": {
+          "description": "What happened to one element of a batch.",
+          "oneOf": [
+            {
+              "const": "written",
+              "description": "The element ran and wrote.",
+              "type": "string"
+            },
+            {
+              "const": "unchanged",
+              "description": "The element ran and found its record already present with identical content.",
+              "type": "string"
+            },
+            {
+              "const": "failed",
+              "description": "The element ran and failed; `error` says why.",
+              "type": "string"
+            },
+            {
+              "const": "skipped",
+              "description": "An earlier element failed, so this one never ran.",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -18569,7 +19023,18 @@
       "rejects": [
         [
           {
+            "actor": "planner",
             "id": "approve",
+            "session": "s1",
+            "subject": "example",
+            "title": "Example"
+          }
+        ],
+        [
+          {
+            "actor": "a b",
+            "id": "add-login",
+            "session": "s1",
             "subject": "example",
             "title": "Example"
           }
@@ -18699,6 +19164,11 @@
         "Input": {
           "additionalProperties": false,
           "properties": {
+            "actor": {
+              "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+              "type": "string"
+            },
             "as": {
               "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
               "enum": [
@@ -18727,6 +19197,11 @@
               "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
               "type": "string"
             },
+            "session": {
+              "description": "The author's session (default: the CANON_SESSION environment variable); required. A delegated approval is refused when its actor or its session wrote the brief",
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+              "type": "string"
+            },
             "subject": {
               "description": "The existing subject to adopt the change under",
               "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
@@ -18740,7 +19215,9 @@
           "required": [
             "id",
             "subject",
-            "title"
+            "title",
+            "actor",
+            "session"
           ],
           "type": "object"
         },
@@ -41609,12 +42086,13 @@
       },
       {
         "cli": {
+          "env": "CANON_SESSION",
           "valueName": "SESSION_ID"
         },
         "domain": {
           "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
         },
-        "help": "The accepting session (recorded as actor.session_id); it must not be one that attested the scenario's evidence",
+        "help": "With --delegated, the approving session (default: the CANON_SESSION environment variable); required. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief",
         "name": "session"
       },
       {
@@ -41975,6 +42453,12 @@
         "on": "collection",
         "operation": "briefs.approve",
         "summary": "Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy"
+      },
+      {
+        "effect": "write",
+        "on": "item",
+        "operation": "briefs.attribute",
+        "summary": "Record who wrote the brief as it is now (an author record in the change's `authors.jsonl`); a delegated approval is refused to its authors"
       },
       {
         "effect": "read",

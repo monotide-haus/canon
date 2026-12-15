@@ -116,7 +116,9 @@
       "arguments": {
         "id": "add-login",
         "subject": "alpha",
-        "title": "Add login"
+        "title": "Add login",
+        "actor": "fixture-planner",
+        "session": "fixture-planner-session"
       }
     },
     {
@@ -188,9 +190,9 @@
     },
     {"operation": "scenarios.create", "arguments": {"id": "fixture.probe.01", "title": "Exercise fixture behavior"}},
     {"operation": "evidence.add", "arguments": {"scenario": "fixture.probe.01", "class": "test-run", "ref": "fixture failing test", "role": "implementer", "verdict": "divergent"}},
-    {"operation": "changes.create", "arguments": {"id": "fixture-deferred", "subject": "alpha", "title": "Deferred fixture change"}},
+    {"operation": "changes.create", "arguments": {"id": "fixture-deferred", "subject": "alpha", "title": "Deferred fixture change", "actor": "fixture-planner", "session": "fixture-planner-session"}},
     {"operation": "changes.defer", "arguments": {"id": "fixture-deferred", "reason": "Fixture setup", "ref": ["fixture decision"], "approver": "Fixture owner"}},
-    {"operation": "changes.create", "arguments": {"id": "fixture-chore", "subject": "alpha", "title": "Fixture chore", "changeKind": "chore"}},
+    {"operation": "changes.create", "arguments": {"id": "fixture-chore", "subject": "alpha", "title": "Fixture chore", "changeKind": "chore", "actor": "fixture-planner", "session": "fixture-planner-session"}},
     {"operation": "demo-init", "arguments": {"repo": "fixture-review-demo"}},
     {"operation": "inventory.sync", "arguments": {}},
     {"operation": "evidence.add", "arguments": {"repo": "task-seed", "task": "fixture-task#1", "class": "test-run", "ref": "fixture evidence", "role": "implementer", "promote": true}}
@@ -213,9 +215,13 @@
       "batchFailsAt": [{"input":[{"changes":["fixture-approval"],"approver":"Fixture owner","note":"Reviewed the fixture"},{"changes":["fixture-approval"],"approver":"Fixture owner","note":"Reviewed the fixture","repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "briefs.approve", "arguments": {"changes": ["fixture-approval"], "approver": "Fixture owner", "note": "Reviewed the fixture"}}]
     },
+    "briefs.attribute": {
+      "batchFailsAt": [{"input":[{"id":"add-login","actor":"fixture-planner","session":"fixture-planner-session"},{"id":"add-login","actor":"fixture-planner","session":"fixture-planner-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "briefs.attribute", "arguments": {"id": "add-login", "actor": "fixture-planner", "session": "fixture-planner-session"}}]
+    },
     "changes.create": {
-      "batchFailsAt": [{"input":[{"id":"fixture-new-change","subject":"alpha","title":"Fixture change"},{"id":"fixture-new-change","subject":"alpha","title":"Fixture change","repo":"fixture-doc.md"}],"index":1}],
-      "ok": [{"operation": "changes.create", "arguments": {"id": "fixture-new-change", "subject": "alpha", "title": "Fixture change"}}]
+      "batchFailsAt": [{"input":[{"id":"fixture-new-change","subject":"alpha","title":"Fixture change","actor":"fixture-planner","session":"fixture-planner-session"},{"id":"fixture-new-change","subject":"alpha","title":"Fixture change","actor":"fixture-planner","session":"fixture-planner-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "changes.create", "arguments": {"id": "fixture-new-change", "subject": "alpha", "title": "Fixture change", "actor": "fixture-planner", "session": "fixture-planner-session"}}]
     },
     "changes.defer": {
       "batchFailsAt": [{"input":[{"id":"add-login","reason":"Defer the fixture","ref":["fixture decision"],"approver":"Fixture owner"},{"id":"add-login","reason":"Defer the fixture","ref":["fixture decision"],"approver":"Fixture owner","repo":"fixture-doc.md"}],"index":1}],

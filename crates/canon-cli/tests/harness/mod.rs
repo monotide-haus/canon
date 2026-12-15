@@ -340,6 +340,10 @@ pub fn fixture(home: &Path) -> TempDir {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",
@@ -761,6 +765,10 @@ pub fn case(name: &str, base: &Path, home: &Path) -> Case {
                 &[
                     "changes",
                     "create",
+                    "--actor",
+                    "test-author",
+                    "--session",
+                    "test-author-session",
                     "--id",
                     "tidy",
                     "--subject",

@@ -69,6 +69,10 @@ fn repo() -> TempDir {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",
@@ -385,6 +389,10 @@ fn usage_errors_name_the_argument_and_its_possible_values() {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "x",
             "--subject",

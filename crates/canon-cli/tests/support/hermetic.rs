@@ -8,7 +8,7 @@
 use std::process::Command;
 
 /// The environment variables that declare who runs canon; a test sets what it needs and inherits nothing.
-pub const CALLER_ENV: [&str; 2] = ["CANON_ROLE", "CANON_ACTOR"];
+pub const CALLER_ENV: [&str; 3] = ["CANON_ROLE", "CANON_ACTOR", "CANON_SESSION"];
 
 /// `command` without the caller's role or actor: for a process that starts canon itself (a pty, a hook script).
 pub fn scrub(command: &mut Command) -> &mut Command {

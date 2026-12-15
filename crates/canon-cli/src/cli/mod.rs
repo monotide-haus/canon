@@ -248,7 +248,7 @@ pub enum Command {
     /// Write a plan change (.canon/changes/<slug>/brief.md) and adopt it into a subject; a human can defer, drop or reopen it
     #[command(
         name = "changes",
-        after_help = "Examples:\n  canon changes create --id add-login --subject auth --title 'Add login'\n  canon changes defer add-login --reason 'waiting on the vendor' --ref 'chat 2026-11-16' --approver Ana\n  canon changes drop add-login --reason 'not building it' --ref 'chat 2026-11-16' --approver Ana\n  canon changes reopen add-login --reason 'the vendor answered' --approver Ana\n\n`defer`, `drop` and `reopen` record a human's decision (`change_state`), like `briefs approve`: an agent\nrole is refused (ACTOR_DENIED) unless it relays the human's explicit answer with --relayed-via. A closed\n(deferred or dropped) change is no longer required by `gate check`, `status` or the ship guard, and the\nscenarios only it made are set aside; nothing is deleted."
+        after_help = "Examples:\n  canon changes create --id add-login --subject auth --title 'Add login' --actor planner-1 --session 0f3a9c\n  canon changes defer add-login --reason 'waiting on the vendor' --ref 'chat 2026-11-16' --approver Ana\n  canon changes drop add-login --reason 'not building it' --ref 'chat 2026-11-16' --approver Ana\n  canon changes reopen add-login --reason 'the vendor answered' --approver Ana\n\n`create` records its author (`--actor`, `--session`, or CANON_ACTOR and CANON_SESSION) in the change's `authors.jsonl`: a delegated approval is refused to the actor and the session of any author record.\n`defer`, `drop` and `reopen` record a human's decision (`change_state`), like `briefs approve`: an agent\nrole is refused (ACTOR_DENIED) unless it relays the human's explicit answer with --relayed-via. A closed\n(deferred or dropped) change is no longer required by `gate check`, `status` or the ship guard, and the\nscenarios only it made are set aside; nothing is deleted."
     )]
     Change {
         #[command(subcommand)]
@@ -530,6 +530,17 @@ pub struct RevArgs {
 pub struct SessionArgs {
     /// The acting session (recorded as actor.session_id); optional
     #[arg(long = "session", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
+    pub session_id: Option<canon_model::SessionId>,
+}
+
+/// `--actor` and `--session` of a leaf that records who wrote a brief (0.56): both required, from the flag or the environment.
+#[derive(clap::Args, Clone, Debug, Default)]
+pub struct AuthorArgs {
+    /// The author's actor id (default: the CANON_ACTOR environment variable); required, one word
+    #[arg(long, env = "CANON_ACTOR", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
+    pub actor: Option<String>,
+    /// The author's session (default: the CANON_SESSION environment variable); required. A delegated approval is refused when its actor or its session wrote the brief
+    #[arg(long = "session", env = "CANON_SESSION", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
     pub session_id: Option<canon_model::SessionId>,
 }
 

@@ -87,6 +87,10 @@ fn repo(config: &str) -> TempDir {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",
@@ -444,6 +448,10 @@ fn authoring_brief_refs_08_a_renamed_design_anchor_is_a_blocker_on_an_unapproved
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-search",
             "--subject",

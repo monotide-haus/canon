@@ -132,6 +132,10 @@ fn change(repo: &Path, subject: &str, change: &str, approve: bool) {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             change,
             "--subject",
@@ -464,6 +468,10 @@ fn subject_lifecycle_45_a_chore_that_is_not_approved_now_refuses_reopen_and_ship
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "bump",
             "--subject",
@@ -603,6 +611,10 @@ fn context_status_86_status_lists_a_brief_per_governing_change_with_state_and_re
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "bump",
             "--subject",
@@ -765,6 +777,10 @@ fn evidence_add_125_an_unapproved_chore_and_a_never_approved_brief_do_not_block_
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "bump",
             "--subject",

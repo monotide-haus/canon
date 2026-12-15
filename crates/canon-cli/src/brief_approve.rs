@@ -244,23 +244,25 @@ pub struct Opts<'a> {
     pub delegated: Option<&'a DelegatedCall>,
 }
 
-/// What `canon briefs approve --delegated` is called as: the declared role and the actor, with the policy and the ledger the conditions
+/// What `canon briefs approve --delegated` is called as: the declared role, the actor and its session, with the policy and the ledger the conditions
 /// ([`crate::delegation::check`]) are read from, loaded once for every id of the call.
 #[derive(Debug)]
 pub struct DelegatedCall {
     role: Role,
     actor: String,
+    session: String,
     standing: crate::delegation::Standing,
     ctx: GateContext,
 }
 
 impl DelegatedCall {
-    /// The call as `role` and `actor`, reading the policy and the ledger under `repo` (a resolved repo root).
-    pub fn load(repo: &Path, role: Role, actor: &str) -> Result<Self, CliError> {
+    /// The call as `role`, `actor` and `session`, reading the policy and the ledger under `repo` (a resolved repo root).
+    pub fn load(repo: &Path, role: Role, actor: &str, session: &str) -> Result<Self, CliError> {
         let ctx = crate::delegation::load_context(repo)?;
         Ok(Self {
             role,
             actor: actor.to_string(),
+            session: session.to_string(),
             standing: crate::delegation::Standing::read(repo),
             ctx,
         })
@@ -369,6 +371,7 @@ fn check_one(
             &crate::delegation::BriefFacts::of(&text),
             call.role,
             &call.actor,
+            &call.session,
         )?),
         None => None,
     };
@@ -913,7 +916,7 @@ pub(crate) fn check_approve(
     given: &serde_json::Map<String, serde_json::Value>,
 ) -> Result<(), CliError> {
     if args.delegated {
-        return crate::delegation::check_arguments(args.actor.as_deref());
+        return crate::delegation::check_arguments(args.actor.as_deref(), args.session_id.as_ref());
     }
     if given.contains_key("actor") && args.relayed_via.is_none() {
         return Err(crate::cli_error::refused("INPUT_INVALID", "--actor names the agent that records a relayed or a delegated approval: pass it with --relayed-via or --delegated").reason("VALIDATOR").field("--actor").hint(atip::Hint::text("drop --actor in the human's own shell, or add --relayed-via <the question tool> (a human's answer) or --delegated (the policy's delegation)")));
