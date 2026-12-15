@@ -80,3 +80,5 @@ The tag is read from the scenario's tags at `canon inventory sync`, refused at t
 ## Materials
 
 - Read: `crates/canon-cli/src/evidence.rs` (record fields, `--class`), `crates/canon-gate/src/ci_run.rs` (the `require_ci_run` check this mirrors), `crates/canon-gate/src/policy.rs` (`spec_coverage` parsing), `canon/skills/reference/canon-authoring.md` (lanes), `canon-policy.md`, `canon-gate.md`.
+
+Approved: journey 2026-12-15T06:51:06Z — "clean plan review: round 2 approve, no open blocker (review 01M9W74SGMJK5TXYYGN0NC5DBE)" (delegated to orchestrator secretariat-SEN under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01M9W74SGMJK5TXYYGN0NC5DBE) (code tree a887fde3c5c0f76c7297a67fe0ed817d3cf707e7) (brief sha256:a1c40cddbca148303f90572158dcb328ed709f42b7afe849abb1127d31b070c9)
