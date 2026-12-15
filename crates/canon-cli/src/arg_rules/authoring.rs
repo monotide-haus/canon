@@ -9,7 +9,8 @@ use super::{
 };
 
 /// The author of a brief (0.56): the actor is one word, since it is compared with the approving actor of a delegated approval.
-const AUTHOR_ACTOR: &str = "The author of the brief is named by one word, `--actor` or the `CANON_ACTOR` variable (both it and the session are required by the catalog), since a delegated approval is refused to the actor of any author record.";
+const AUTHOR_ACTOR: &str = "The author of the brief is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog), since a delegated approval is refused to the actor of any author record.";
+const AUTHOR_SESSION: &str = "The author's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set), since a delegated approval is refused to the session of any author record; a `--session` that differs from the harness's is refused.";
 /// The item ids below have the reserved shape of `id` (ATIP-0019 8), which no operation narrows: the form an operation reads
 /// beyond it is a validator over `id`, refused as `INPUT_INVALID` with the reason `INVALID_VALUE` (ATIP-0020 1.2).
 const SCENARIO_TAG: &str = "the id is a scenario tag `<area>.<surface>.<nn>` (two `[a-z0-9-]+` words and two or more digits), with at most one leading `@`.";
@@ -233,9 +234,11 @@ pub(crate) static TABLES: Tables = Tables {
         ("changes create", &[
             Validator { arguments: &["id"], code: "INPUT_INVALID", description: "the id is not a verb of the changes or briefs collection.", rejects: &["canon changes create --id approve --subject example --title Example --actor planner --session s1"] },
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: AUTHOR_ACTOR, rejects: &["canon changes create --id add-login --subject example --title Example --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: AUTHOR_SESSION, rejects: &["canon changes create --id add-login --subject example --title Example --actor planner"] },
         ]),
         ("briefs attribute", &[
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: AUTHOR_ACTOR, rejects: &["canon briefs attribute add-login --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: AUTHOR_SESSION, rejects: &["canon briefs attribute add-login --actor planner"] },
         ]),
         ("tasks done", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: TASK_NUMBER, rejects: &["canon tasks done 1.x --parent add-login", "canon tasks done 3..1 --parent add-login"] }]),
         ("scenarios create", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: SCENARIO_TAG, rejects: &["canon scenarios create --id auth.login.1 --title Login", "canon scenarios create --id Auth.login.01 --title Login"] }]),

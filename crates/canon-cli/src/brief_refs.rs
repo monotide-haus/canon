@@ -488,11 +488,39 @@ pub fn anchors_of(text: &str) -> Vec<(String, usize)> {
     anchors
 }
 
-/// The first fenced `yaml` block after line `after` (0-based) of `text`; other fences are skipped whole.
+/// The level of an ATX heading line (`##` is 2), `None` for any other line.
+fn heading_level(line: &str) -> Option<usize> {
+    heading_of(line)?;
+    let body = line.trim_start_matches(' ');
+    Some(body.len() - body.trim_start_matches('#').len())
+}
+
+/// The first fenced `yaml` block after line `after` (0-based) of `text`, within the anchor's section: the search ends at the next heading of
+/// the same or a higher level than the anchor's own (the heading at `after`, or the one an `<a id>` line above it names); other fences are
+/// skipped whole.
 fn yaml_block_after(text: &str, after: usize) -> Option<String> {
-    let mut lines = text.lines().skip(after + 1);
+    let all: Vec<&str> = text.lines().collect();
+    let (start, level) = match all.get(after).copied().and_then(heading_level) {
+        Some(level) => (after + 1, Some(level)),
+        None => match all
+            .iter()
+            .enumerate()
+            .skip(after + 1)
+            .find(|(_, line)| !line.trim().is_empty())
+        {
+            Some((index, line)) => match heading_level(line) {
+                Some(level) => (index + 1, Some(level)),
+                None => (after + 1, None),
+            },
+            None => (after + 1, None),
+        },
+    };
+    let mut lines = all.into_iter().skip(start);
     while let Some(line) = lines.next() {
         let Some((ch, run, _)) = canon_ingest::markdown::fence_of(line) else {
+            if level.is_some_and(|own| heading_level(line).is_some_and(|next| next <= own)) {
+                return None;
+            }
             continue;
         };
         let info = line.trim_start().trim_start_matches(ch).trim();
@@ -934,6 +962,28 @@ mod tests {
         assert_eq!(
             found,
             ["top", "module-structure", "모듈-구조", "old-name", "top-1"]
+        );
+    }
+
+    #[test]
+    fn a_map_block_is_looked_for_in_the_anchors_section_only() {
+        let later = "## Map {#map}\n\nNo block here.\n\n### Detail\n\n```yaml\nmodules: [a]\n```\n\n## Other\n\n```yaml\nmodules:\n  - name: elsewhere\n```\n";
+        // A deeper heading stays inside the section; the next heading of the same level ends it.
+        assert_eq!(
+            yaml_block_after(later, 0).as_deref(),
+            Some("modules: [a]\n")
+        );
+        let none = "## Map {#map}\n\nNo block here.\n\n## Other\n\n```yaml\nmodules:\n  - name: elsewhere\n```\n";
+        assert_eq!(yaml_block_after(none, 0), None);
+        // An `<a id>` line above its heading anchors that heading's section.
+        let html = "<a id=\"map\"></a>\n## Map\n\n```yaml\nmodules: [a]\n```\n";
+        assert_eq!(yaml_block_after(html, 0).as_deref(), Some("modules: [a]\n"));
+        // A heading inside a fence ends nothing.
+        let fenced =
+            "## Map {#map}\n\n```md\n## Not a heading\n```\n\n```yaml\nmodules: [a]\n```\n";
+        assert_eq!(
+            yaml_block_after(fenced, 0).as_deref(),
+            Some("modules: [a]\n")
         );
     }
 

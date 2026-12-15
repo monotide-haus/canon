@@ -539,7 +539,7 @@ pub struct AuthorArgs {
     /// The author's actor id (default: the CANON_ACTOR environment variable); required, one word
     #[arg(long, env = "CANON_ACTOR", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
     pub actor: Option<String>,
-    /// The author's session (default: the CANON_SESSION environment variable); required. A delegated approval is refused when its actor or its session wrote the brief
+    /// The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief
     #[arg(long = "session", env = "CANON_SESSION", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
     pub session_id: Option<canon_model::SessionId>,
 }

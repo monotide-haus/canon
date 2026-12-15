@@ -90,3 +90,33 @@ Feature: gate self-approval
     Given an attributed brief and a human approver who is also the author's actor and session
     When canon briefs approve runs without --delegated
     Then the approval line is written as before and no author record is read
+
+  # canon: {"schema":1,"at":"2026-12-15T13:25:36Z","actor":{"agent_id":"canon-implementer-selfapp","role":"implementer","session_id":"01a27942-95f2-74df-b6b9-9c8cb59f60fd"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-56-self-approval.F2
+  @gate.self-approval.10
+  Scenario: briefs approve --delegated as o2 in session s2 is refused with SELF_REVIEW naming the plan review when the author a1 in session s1 recorded the approving review
+    Given a change authored by a1 in session s1 whose approving plan review, round 1, was recorded by a1 in session s1, under an approved delegation to the orchestrator
+    When canon briefs approve --delegated runs as actor o2 in session s2, and canon briefs get runs
+    Then it is refused with DELEGATION_REQUIRED and reason SELF_REVIEW naming the review and the a1/s1 record, canon briefs get shows SELF_REVIEW with a new plan review by an independent reviewer as the next step, nothing is written, and a review by r3 in session s3 instead lets the same call approve
+
+  # canon: {"schema":1,"at":"2026-12-15T13:26:01Z","actor":{"agent_id":"canon-implementer-selfapp","role":"implementer","session_id":"01a27942-95f2-74df-b6b9-9c8cb59f60fd"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-56-self-approval.F2
+  @gate.self-approval.11
+  Scenario: with PI_SESSION_ID=s1 set, briefs attribute --session s9 is refused with INPUT_INVALID, and without --session it records s1
+    Given a change authored by a1 in session s1 and a harness session variable PI_SESSION_ID set to s1
+    When canon briefs attribute runs as actor p2 with --session s9, then without --session, and once more with PI_SESSION_ID, CLAUDE_SESSION_ID and ANTIGRAVITY_CONVERSATION_ID all set
+    Then the first is refused with INPUT_INVALID and writes nothing, the second records session s1, the third records the session of PI_SESSION_ID, and a delegated approval with only the harness variable and no --session is accepted as that session
+
+  # canon: {"schema":1,"at":"2026-12-15T13:26:26Z","actor":{"agent_id":"canon-implementer-selfapp","role":"implementer","session_id":"01a27942-95f2-74df-b6b9-9c8cb59f60fd"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-56-self-approval.F2
+  @gate.self-approval.12
+  Scenario: an authors.jsonl line that does not parse refuses briefs approve --delegated with UNATTRIBUTED naming the line
+    Given an attributed brief whose authors.jsonl holds, besides its records, a line that does not parse, and an approving plan review by r3
+    When canon briefs approve --delegated runs as actor o2 in session s2, canon briefs get runs, and canon briefs attribute runs
+    Then the approval is refused with UNATTRIBUTED naming the line and the hint says to fix or remove the line in the file, canon briefs get shows UNATTRIBUTED, canon briefs attribute does not repair the line, and nothing is written by the refused call

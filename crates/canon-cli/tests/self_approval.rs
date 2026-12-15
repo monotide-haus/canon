@@ -41,6 +41,16 @@ fn run(repo: &Path, args: &[&str]) -> Output {
         .expect("spawn canon binary")
 }
 
+/// `run` with `env` set on the command: the harness session variables the author records are defaulted from.
+fn run_env(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> Output {
+    hermetic::canon()
+        .args(args)
+        .envs(env.iter().copied())
+        .current_dir(repo)
+        .output()
+        .expect("spawn canon binary")
+}
+
 fn text(o: &Output) -> String {
     format!(
         "{}{}",
@@ -196,8 +206,13 @@ fn repo() -> TempDir {
     dir
 }
 
-/// One plan review of `change` by `actor`, round 1, approving; its review id.
+/// One plan review of `change` by `actor`, in session `s-<actor>`, round 1, approving; its review id.
 fn review(r: &Path, change: &str, actor: &str) -> String {
+    review_in(r, change, actor, &format!("s-{actor}"))
+}
+
+/// One plan review of `change` by `actor` in `session`, round 1, approving; its review id.
+fn review_in(r: &Path, change: &str, actor: &str, session: &str) -> String {
     let digest = format!("{change}={}", digest(r, change));
     let out = run(
         r,
@@ -210,7 +225,7 @@ fn review(r: &Path, change: &str, actor: &str) -> String {
             "--actor",
             actor,
             "--session",
-            &format!("s-{actor}"),
+            session,
             "--round",
             "1",
             "--verdict",
@@ -434,10 +449,15 @@ fn gate_self_approval_06_an_edit_without_attribute_is_unattributed_and_briefs_ge
         "{show}"
     );
 
-    // The planner records it; the refusal moves on to the review.
+    // The planner records it; the refusal moves on: that planner's own session is `SELF_APPROVAL` (it reads no review), another one `NO_REVIEW`.
     assert!(attribute(r, "a", "p2", "s2").status.success());
     refused(
         &approve(r, "o2", Some("s2")),
+        "DELEGATION_REQUIRED",
+        "SELF_APPROVAL",
+    );
+    refused(
+        &approve(r, "o2", Some("s3")),
         "DELEGATION_REQUIRED",
         "NO_REVIEW",
     );
@@ -537,4 +557,199 @@ fn gate_self_approval_09_a_human_approval_has_no_author_check() {
         line.starts_with("Approved: a1 ") && !line.contains("delegated"),
         "{line}"
     );
+}
+
+/// gate.self-approval.10 (F2, failure path): a plan review by an author (by actor or by session) is refused with `SELF_REVIEW` naming the review,
+/// `briefs get` shows it without a caller, and a review by a third party approves.
+#[test]
+fn gate_self_approval_10_a_plan_review_by_an_author_is_refused_as_self_review() {
+    let dir = repo();
+    let r = dir.path();
+    let id = review_in(r, "a", "a1", "s1");
+    let before = state(r);
+    let out = approve(r, "o2", Some("s2"));
+    refused(&out, "DELEGATION_REQUIRED", "SELF_REVIEW");
+    assert!(
+        error_of(&out, "message").contains(&id),
+        "the refusal names the review: {}",
+        text(&out)
+    );
+    assert!(
+        error_of(&out, "message").contains(authors(r, "a")[0]["digest"].as_str().unwrap()),
+        "and the record: {}",
+        text(&out)
+    );
+    assert_eq!(state(r), before, "a refused call writes nothing");
+
+    // `briefs get` reads no caller and shows it, with a new review as the next step.
+    let show = json(&ok(r, &["briefs", "get", "a", "--json"]));
+    assert_eq!(
+        show["data"]["delegation"][0]["unmet"], "SELF_REVIEW",
+        "{show}"
+    );
+    assert!(
+        show["data"]["next"]
+            .to_string()
+            .contains("canon reviews brief a"),
+        "{show}"
+    );
+
+    // The session alone matches, under another actor id.
+    let dir = repo();
+    let r = dir.path();
+    review_in(r, "a", "r3", "s1");
+    refused(
+        &approve(r, "o2", Some("s2")),
+        "DELEGATION_REQUIRED",
+        "SELF_REVIEW",
+    );
+
+    // A review by r3 in session s3 is by no author: the same call approves.
+    let dir = repo();
+    let r = dir.path();
+    review_in(r, "a", "r3", "s3");
+    let out = approve(r, "o2", Some("s2"));
+    assert!(out.status.success(), "{}", text(&out));
+}
+
+/// gate.self-approval.11 (F2, failure path): `--session` defaults to the harness variable (the first set of `PI_SESSION_ID`, `CLAUDE_SESSION_ID`,
+/// `ANTIGRAVITY_CONVERSATION_ID`) on `briefs attribute` and `briefs approve --delegated`, and an explicit one that differs is `INPUT_INVALID`.
+#[test]
+fn gate_self_approval_11_the_harness_session_fills_in_and_a_different_one_is_refused() {
+    let dir = repo();
+    let r = dir.path();
+    let edit = |more: &str| {
+        std::fs::write(
+            brief_path(r, "a"),
+            format!(
+                "{}\n{more}\n",
+                std::fs::read_to_string(brief_path(r, "a")).unwrap()
+            ),
+        )
+        .unwrap();
+    };
+    edit("One.");
+    let before = state(r);
+    for env in [
+        &[("PI_SESSION_ID", "s1"), ("CANON_SESSION", "s9")][..],
+        &[("PI_SESSION_ID", "s1")][..],
+    ] {
+        let args: &[&str] = if env.len() == 1 {
+            &[
+                "briefs",
+                "attribute",
+                "a",
+                "--actor",
+                "p2",
+                "--session",
+                "s9",
+                "--json",
+            ]
+        } else {
+            &["briefs", "attribute", "a", "--actor", "p2", "--json"]
+        };
+        let out = run_env(r, args, env);
+        assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+        assert_eq!(error_of(&out, "code"), "INPUT_INVALID", "{}", text(&out));
+        assert_eq!(state(r), before, "a refused attribute writes nothing");
+    }
+
+    // Only the harness variable: it fills in.
+    let out = run_env(
+        r,
+        &["briefs", "attribute", "a", "--actor", "p2", "--json"],
+        &[("PI_SESSION_ID", "s1")],
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(authors(r, "a")[2]["session"].as_str(), Some("s1"));
+
+    // The first of the three that is set wins.
+    edit("Two.");
+    let out = run_env(
+        r,
+        &["briefs", "attribute", "a", "--actor", "p2", "--json"],
+        &[
+            ("CLAUDE_SESSION_ID", "s5"),
+            ("ANTIGRAVITY_CONVERSATION_ID", "s6"),
+            ("PI_SESSION_ID", "s4"),
+        ],
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(authors(r, "a")[3]["session"].as_str(), Some("s4"));
+    edit("Three.");
+    let out = run_env(
+        r,
+        &["briefs", "attribute", "a", "--actor", "p2", "--json"],
+        &[
+            ("CLAUDE_SESSION_ID", "s5"),
+            ("ANTIGRAVITY_CONVERSATION_ID", "s6"),
+        ],
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(authors(r, "a")[4]["session"].as_str(), Some("s5"));
+
+    // A delegated approval takes the session from the harness too, and refuses an explicit one that differs.
+    review_in(r, "a", "r3", "s3");
+    let delegated = |extra: &[&str], env: &[(&str, &str)]| {
+        let mut args = vec![
+            "briefs",
+            "approve",
+            "a",
+            "--as",
+            "orchestrator",
+            "--actor",
+            "o2",
+        ];
+        args.extend(extra);
+        args.extend(["--delegated", "--json"]);
+        run_env(r, &args, env)
+    };
+    let before = state(r);
+    let out = delegated(&["--session", "s9"], &[("PI_SESSION_ID", "s2")]);
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert_eq!(error_of(&out, "code"), "INPUT_INVALID", "{}", text(&out));
+    assert_eq!(state(r), before);
+    let out = delegated(&[], &[("PI_SESSION_ID", "s1")]);
+    refused(&out, "DELEGATION_REQUIRED", "SELF_APPROVAL");
+    let out = delegated(&[], &[("PI_SESSION_ID", "s2")]);
+    assert!(out.status.success(), "{}", text(&out));
+}
+
+/// gate.self-approval.12 (F2, failure path): an `authors.jsonl` line that does not parse refuses `--delegated` with `UNATTRIBUTED` naming the line;
+/// `briefs get` shows it and `briefs attribute` does not repair it, until the line is removed.
+#[test]
+fn gate_self_approval_12_an_unparsable_author_line_is_unattributed_naming_the_line() {
+    let dir = repo();
+    let r = dir.path();
+    review_in(r, "a", "r3", "s3");
+    let good = std::fs::read_to_string(authors_path(r, "a")).unwrap();
+    std::fs::write(authors_path(r, "a"), format!("{good}<<<<<<< HEAD\n")).unwrap();
+    let before = state(r);
+    let out = approve(r, "o2", Some("s2"));
+    refused(&out, "DELEGATION_REQUIRED", "UNATTRIBUTED");
+    assert!(
+        error_of(&out, "message").contains("line 3"),
+        "the refusal names the line: {}",
+        text(&out)
+    );
+    assert_eq!(state(r), before, "a refused call writes nothing");
+
+    let show = json(&ok(r, &["briefs", "get", "a", "--json"]));
+    assert_eq!(
+        show["data"]["delegation"][0]["unmet"], "UNATTRIBUTED",
+        "{show}"
+    );
+
+    // `briefs attribute` appends a record only for a new digest and does not touch the line: the refusal stays.
+    assert!(attribute(r, "a", "p2", "s2").status.success());
+    refused(
+        &approve(r, "o2", Some("s2")),
+        "DELEGATION_REQUIRED",
+        "UNATTRIBUTED",
+    );
+
+    // Removing the line is the repair.
+    std::fs::write(authors_path(r, "a"), good).unwrap();
+    let out = approve(r, "o2", Some("s2"));
+    assert!(out.status.success(), "{}", text(&out));
 }

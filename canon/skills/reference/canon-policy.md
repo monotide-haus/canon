@@ -84,17 +84,27 @@ record `{actor, session, digest, at}`: the brief's approval digest (the digest w
 `brief.md`, so the brief's digest does not move when a record is added; in remote mode it is a record file of the records commit.
 
 - `canon changes create --actor <id> --session <id>` writes the first record, and `canon briefs attribute <slug> --actor <id> --session <id>`
-  appends one when the brief's digest differs from the last record's (nothing otherwise). Both take `--actor` and `--session` (or
-  `CANON_ACTOR` and `CANON_SESSION`), both required: without either the call is `INPUT_INVALID` and writes nothing. The planner
-  runs `briefs attribute` after each edit of the brief; `canon briefs check` stays read-only and never writes it.
+  appends one when the brief's digest differs from the last record's (nothing otherwise). Both take `--actor` (or `CANON_ACTOR`),
+  required, and `--session` (or `CANON_SESSION`). The session defaults to the variable the harness sets (`PI_SESSION_ID`, else
+  `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`; the first one set wins), and an explicit `--session` or `CANON_SESSION` that
+  differs from it is `INPUT_INVALID`, so a session cannot record under another session's id by mistake. Without an actor, or without a
+  session from any of these, the call is `INPUT_INVALID` and writes nothing. The planner runs `briefs attribute` after each edit of
+  the brief; `canon briefs check` stays read-only and never writes it.
 - Records only accumulate. A later author removes no earlier one, so every session that wrote any version of the brief is excluded.
-- `canon briefs approve --delegated` takes `--session` (or `CANON_SESSION`), required (`INPUT_INVALID` without). It is refused with
+- `canon briefs approve --delegated` takes `--session` the same way (`INPUT_INVALID` without one). It is refused with
   `DELEGATION_REQUIRED` and the reason `SELF_APPROVAL` when its actor **or** its session matches any author record of the change; the message
-  names the record. Renaming the actor inside one session does not pass. The reason is read after `SAME_ACTOR` and before `OPEN_BLOCKER`.
-- A brief whose current digest no record carries is refused with `UNATTRIBUTED`, read after the policy conditions and before
-  `NO_REVIEW`. It was edited without `canon briefs attribute`, or the change was created before 0.56 and has no record. `canon briefs get` and
-  `canon status` show `UNATTRIBUTED` with the planner's next step `canon briefs attribute`. `SELF_APPROVAL` depends on the caller, so, like
-  `SAME_ACTOR`, it shows only at approval time.
+  names the record. Renaming the actor inside one session does not pass.
+- `SELF_REVIEW`: the same refusal when the latest plan review the approval rests on is by an author, that is, its reviewer actor or its
+  session matches an author record; the message names the review and the record. Otherwise an author could review their own brief and let
+  any third session approve it. It does not depend on the caller, so `canon briefs get` and `canon status` show it, with the next step
+  that an independent reviewer records a new plan review.
+- The order is: `UNATTRIBUTED`, `SELF_APPROVAL` (it needs no review, so an author is told at once), `NO_REVIEW`, `REVIEW_REVISE`,
+  `SAME_ACTOR`, `SELF_REVIEW`, `OPEN_BLOCKER`.
+- A brief whose current digest no record carries is refused with `UNATTRIBUTED`, read right after the policy conditions. It was edited
+  without `canon briefs attribute`, or the change was created before 0.56 and has no record. A line of `authors.jsonl` that does not
+  parse (a merge conflict, a truncated write) is `UNATTRIBUTED` too, naming the line: a lost author cannot approve, and `canon briefs
+  attribute` cannot repair it, so the line is fixed or removed in the file. `canon briefs get` and `canon status` show `UNATTRIBUTED`
+  with the planner's next step. `SELF_APPROVAL` depends on the caller, so, like `SAME_ACTOR`, it shows only at approval time.
 - A human approval (no `--delegated`) is not affected, and a brief approved before 0.56 keeps its approval: the check runs only when a
   delegated approval is made. canon does not prove an actor or a session; the independent review does.
 

@@ -850,6 +850,7 @@ fn f5_policy_unapproved_and_a_brief_check_blocker_come_in_their_order() {
             "SCOPE_UNTOUCHED",
             "SCOPE_WHEN",
             "SELF_APPROVAL",
+            "SELF_REVIEW",
             "UNATTRIBUTED"
         ]
     );

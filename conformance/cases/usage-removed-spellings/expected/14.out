@@ -18,7 +18,7 @@ Options:
       --actor <ACTOR_ID>      With --relayed-via or --delegated, the agent's actor id (default: the CANON_ACTOR environment variable) [env: CANON_ACTOR=canon]
       --digest <DIGEST>       With --relayed-via, the digest `canon briefs get --body` showed the human, as `<change>=<sha256:digest>`, once per change; a brief whose digest differs is refused
       --delegated             Approve under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a human's answer: the declared role (--as or CANON_ROLE) must hold a `brief-approve` entry, and the latest plan review of each brief (`canon reviews brief`) must be an `approve` by another actor with no open blocker finding. Takes no --approver, --note, --relayed-via or --digest; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written
-      --session <SESSION_ID>  With --delegated, the approving session (default: the CANON_SESSION environment variable); required. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief [env: CANON_SESSION=]
+      --session <SESSION_ID>  With --delegated, the approving session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief [env: CANON_SESSION=]
       --repo <DIR>            The repo to act on (default: the nearest ancestor directory holding a canon.yaml)
   -h, --help                  Print help
   -V, --version               Print version

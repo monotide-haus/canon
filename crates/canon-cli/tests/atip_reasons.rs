@@ -186,6 +186,7 @@ const AUDIT: &[Row] = &[
     ("DELEGATION_REQUIRED", "SCOPE_UNTOUCHED", "have a human approve the brief"),
     ("DELEGATION_REQUIRED", "SCOPE_WHEN", "have a human approve the brief or the owner fix when and approve the policy"),
     ("DELEGATION_REQUIRED", "SELF_APPROVAL", "have another session that holds the delegated role approve the brief"),
+    ("DELEGATION_REQUIRED", "SELF_REVIEW", "have an independent reviewer who wrote no version of the brief record a new plan review"),
     ("DELEGATION_REQUIRED", "UNATTRIBUTED", "have the planner record the brief's authorship with briefs attribute"),
     ("DISPATCH_CONFLICT", "ALREADY_ENDED", "nothing: the run is closed"),
     ("DISPATCH_CONFLICT", "NOT_RUNNING", "close only a run that is running"),

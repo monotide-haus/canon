@@ -33,7 +33,7 @@ canon briefs approve add-search --approver alice --note "approved as written" --
 ```
 ```text
 # Record who wrote the brief as it is now (an author record in the change's `authors.jsonl`); a delegated approval is refused to its authors
-usage: canon briefs attribute <ID> --actor <ACTOR_ID> --session <SESSION_ID>
+usage: canon briefs attribute <ID> --actor <ACTOR_ID> [--session <SESSION_ID>]
 ```
 ```bash
 canon briefs attribute add-login --actor planner-1 --session 0f3a9c --json
@@ -54,7 +54,7 @@ canon briefs get add-login --json
 ```
 ```text
 # Write .canon/changes/<slug>/brief.md, import it, and adopt it into a subject
-usage: canon changes create --id <ID> --subject <SUBJECT_ID> --title <TEXT> --actor <ACTOR_ID> --session <SESSION_ID> [--change-kind <feature|chore>]
+usage: canon changes create --id <ID> --subject <SUBJECT_ID> --title <TEXT> --actor <ACTOR_ID> [--change-kind <feature|chore>] [--session <SESSION_ID>]
 ```
 ```bash
 canon changes create --id add-search --subject demo --title "Add search" --actor planner-1 --session 0f3a9c --json
@@ -263,11 +263,13 @@ ids); the human step comes after it. A policy that no longer matches its approva
 ## Steps
 
 1. **Subject and change.** `subjects create`, then `changes create --actor <your actor id> --session <your session id>`
-   (or CANON_ACTOR and CANON_SESSION; both are required). It records you as the first author of the brief in
+   (or CANON_ACTOR and CANON_SESSION; the session also defaults to the variable your harness sets, `PI_SESSION_ID`,
+   `CLAUDE_SESSION_ID` or `ANTIGRAVITY_CONVERSATION_ID`, and a `--session` that differs from it is refused). It records you as the first author of the brief in
    `.canon/changes/<slug>/authors.jsonl`. After every edit of the brief run `briefs attribute <slug>` (same flags): it appends
    an author record when the brief's digest changed and writes nothing otherwise; `briefs check` never writes it. A delegated
-   approval is refused to the actor and the session of every author record (`SELF_APPROVAL`), and while the brief's current text has
-   no record (`UNATTRIBUTED`; `briefs get` names `canon briefs attribute` as your next step). The change
+   approval is refused to the actor and the session of every author record (`SELF_APPROVAL`) and when the plan review it rests on is by
+   one of them (`SELF_REVIEW`), and while the brief's current text has no record, or a line of `authors.jsonl` does not parse
+   (`UNATTRIBUTED`; `briefs get` names `canon briefs attribute` as your next step, or the line to fix). The change
    writes the brief skeleton `.canon/changes/<slug>/brief.md` and no
    `tasks.md` (`tasks.md` is an optional work note nothing gates on). A
    change that also serves another subject is adopted there too

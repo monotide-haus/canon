@@ -143,7 +143,10 @@ pub fn refusal(
             action: BriefCommand::Attribute(args),
         } => (
             crate::authors::COMMAND,
-            crate::authors::check_arguments(args.author.actor.as_deref()),
+            crate::authors::check_arguments(
+                args.author.actor.as_deref(),
+                args.author.session_id.as_ref(),
+            ),
         ),
         Command::Policy {
             action: PolicyCommand::Approve(args),
@@ -226,8 +229,12 @@ pub fn refusal(
             ),
             ChangeCommand::New(args) => (
                 "canon changes create",
-                check_change_slug(args.slug.as_str())
-                    .and_then(|()| crate::authors::check_arguments(args.author.actor.as_deref())),
+                check_change_slug(args.slug.as_str()).and_then(|()| {
+                    crate::authors::check_arguments(
+                        args.author.actor.as_deref(),
+                        args.author.session_id.as_ref(),
+                    )
+                }),
             ),
         },
         Command::Evidence { action } => match &**action {

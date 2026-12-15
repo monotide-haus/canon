@@ -35,7 +35,7 @@ pub fn run(cmd: BriefCommand) -> ExitCode {
         }) => {
             // The actor and the session were checked by `validators::check` before this ran.
             let actor = author.actor.unwrap_or_default();
-            let session = author.session_id.map_or_default(|id| id.to_string());
+            let session = crate::authors::session_of(author.session_id.as_ref());
             crate::authors::run_attribute(&repo, change_id.as_ref(), actor.trim(), &session, json)
         }
         BriefCommand::Approve(BriefApproveArgs {
@@ -58,7 +58,7 @@ pub fn run(cmd: BriefCommand) -> ExitCode {
                 let role = crate::role::Role::current(None)
                     .expect("`validators::check` refuses --delegated with no declared role");
                 let actor = actor.unwrap_or_default();
-                let session = session_id.map_or_default(|id| id.to_string());
+                let session = crate::authors::session_of(session_id.as_ref());
                 let call = match crate::brief_approve::DelegatedCall::load(
                     &root,
                     role,

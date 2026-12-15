@@ -23,7 +23,7 @@ pub fn run(cmd: ChangeCommand) -> ExitCode {
             &title,
             (
                 author.actor.unwrap_or_default().trim(),
-                &author.session_id.map_or_default(|id| id.to_string()),
+                &crate::authors::session_of(author.session_id.as_ref()),
             ),
             json,
         )),

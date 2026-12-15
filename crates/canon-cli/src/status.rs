@@ -1820,7 +1820,7 @@ fn gate_red(
     for violation in violations {
         let class = violation.class.as_str();
         let reason = canon_gate::ci_run::reason_of(&violation.detail)
-            .or_else(|| canon_gate::proof::reason_of(&violation.detail))
+            .or(violation.reason.as_deref())
             .map(str::to_string);
         match classes
             .iter_mut()

@@ -68,15 +68,6 @@ pub fn active_require_proof(ctx: &GateContext) -> Option<(&RequireProof, &[Strin
     }
 }
 
-/// The reason name (`live_proof_missing`, …) a violation `detail` of [`scenario_violation`] starts
-/// with, `None` for any other violation.
-pub fn reason_of(detail: &str) -> Option<&str> {
-    detail
-        .strip_prefix("spec_coverage.require_proof: ")?
-        .split(' ')
-        .next()
-}
-
 /// What `record` proves: its `proof`, except that a `live` record naming no environment proves only
 /// `package` (a hand-written record; `canon evidence add` refuses one).
 pub fn proved_level(record: &EvidenceRecord) -> ProofLevel {
@@ -115,14 +106,17 @@ pub fn wanted_level(scenario: &Scenario) -> ProofLevel {
 /// tag asks. `None` for a scenario with no declared evidence.
 pub fn scenario_violation(ctx: &GateContext, scenario: &Scenario) -> Option<Violation> {
     if let Some(raw) = &scenario.proof_invalid {
-        return Some(Violation::new(
-            FailureClass::UncoveredCell,
-            scenario.scenario_id.as_str(),
-            format!(
-                "spec_coverage.require_proof: proof_tag_invalid — the scenario carries `@proof:{raw}`, which is not one of {}; fix the tag (a typo must not read as `package`)",
-                ProofLevel::allowed()
-            ),
-        ));
+        return Some(
+            Violation::new(
+                FailureClass::UncoveredCell,
+                scenario.scenario_id.as_str(),
+                format!(
+                    "spec_coverage.require_proof: proof_tag_invalid — the scenario carries `@proof:{raw}`, which is not one of {}; fix the tag (a typo must not read as `package`)",
+                    ProofLevel::allowed()
+                ),
+            )
+            .with_reason("proof_tag_invalid"),
+        );
     }
     let wanted = wanted_level(scenario);
     if wanted == ProofLevel::Package {
@@ -165,11 +159,14 @@ pub fn scenario_violation(ctx: &GateContext, scenario: &Scenario) -> Option<Viol
         scenario.project_id.as_str(),
         scenario.scenario_id.as_str(),
     );
-    Some(Violation::new(
-        FailureClass::UncoveredCell,
-        scenario.scenario_id.as_str(),
-        detail,
-    ))
+    Some(
+        Violation::new(
+            FailureClass::UncoveredCell,
+            scenario.scenario_id.as_str(),
+            detail,
+        )
+        .with_reason(gap.reason()),
+    )
 }
 
 /// Every in-scope scenario's violation, whatever the mode: the cells `canon gate check` fails on
@@ -312,17 +309,5 @@ mod tests {
             assert_eq!(gap_of(&r, ProofLevel::Live), Some(Gap::LiveProofMissing));
             assert_eq!(gap_of(&r, ProofLevel::Stack), Some(Gap::StackProofMissing));
         }
-    }
-
-    #[test]
-    fn the_reason_is_read_back_from_the_detail() {
-        assert_eq!(
-            reason_of("spec_coverage.require_proof: live_proof_missing — x"),
-            Some("live_proof_missing")
-        );
-        assert_eq!(
-            reason_of("spec_coverage.require_ci_run: no_ci_run — x"),
-            None
-        );
     }
 }

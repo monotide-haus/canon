@@ -583,7 +583,7 @@
       "name": "CANON_ROLE"
     },
     {
-      "about": "Default session id (`--session`) of `changes create` and `briefs attribute` (the author's session, required) and of `briefs approve --delegated` (the approving session, required): a delegated approval is refused when the actor or the session wrote the brief",
+      "about": "Default session id (`--session`) of `changes create` and `briefs attribute` (the author's session) and of `briefs approve --delegated` (the approving session); when it is unset, the harness's own variable fills it (`PI_SESSION_ID`, else `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`, the first one set), and a `--session` or `CANON_SESSION` that differs from it is refused. A delegated approval is refused when the actor or the session wrote the brief",
       "name": "CANON_SESSION"
     },
     {
@@ -1259,8 +1259,13 @@
             "reason": "SELF_APPROVAL"
           },
           {
-            "fix": "The planner who wrote the brief runs `canon briefs attribute <change> --actor <planner id> --session <its session>`; the brief's text does not change, so a plan review bound to it stays valid.",
-            "meaning": "no author record of the change carries the brief's current digest (it was edited without `canon briefs attribute`, or the change was created before 0.56 and has no record)",
+            "fix": "An independent reviewer, whose actor and session wrote no version of the brief, records a new plan review (`canon reviews brief <change> --actor <reviewer id> --session <its session> --round <n> --verdict approve --digest <change>=<digest>`).",
+            "meaning": "the latest plan review the approval rests on is by an author of the brief: its reviewer actor or its session matches an author record of the change (`authors.jsonl`); the message names the review and the record. `canon briefs get` and `canon status` show it too, since it does not depend on the caller",
+            "reason": "SELF_REVIEW"
+          },
+          {
+            "fix": "The planner who wrote the brief runs `canon briefs attribute <change> --actor <planner id> --session <its session>`; the brief's text does not change, so a plan review bound to it stays valid. For a line that does not parse, fix or remove it in the file: `canon briefs attribute` cannot repair it.",
+            "meaning": "no author record of the change carries the brief's current digest (it was edited without `canon briefs attribute`, or the change was created before 0.56 and has no record), or a line of `authors.jsonl` does not parse (a merge conflict, a truncated write) so an author may be lost; the message names the line",
             "reason": "UNATTRIBUTED"
           }
         ],
@@ -3725,9 +3730,8 @@
           "domain": {
             "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
           },
-          "help": "The author's session (default: the CANON_SESSION environment variable); required. A delegated approval is refused when its actor or its session wrote the brief",
-          "name": "session",
-          "required": true
+          "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+          "name": "session"
         },
         "repo",
         "as"
@@ -3809,7 +3813,15 @@
             "actor"
           ],
           "code": "INPUT_INVALID",
-          "description": "The author of the brief is named by one word, `--actor` or the `CANON_ACTOR` variable (both it and the session are required by the catalog), since a delegated approval is refused to the actor of any author record."
+          "description": "The author of the brief is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog), since a delegated approval is refused to the actor of any author record."
+        },
+        {
+          "arguments": [
+            "actor",
+            "session"
+          ],
+          "code": "INPUT_INVALID",
+          "description": "The author's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set), since a delegated approval is refused to the session of any author record; a `--session` that differs from the harness's is refused."
         }
       ],
       "x-canon": {
@@ -4033,9 +4045,8 @@
           "domain": {
             "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
           },
-          "help": "The author's session (default: the CANON_SESSION environment variable); required. A delegated approval is refused when its actor or its session wrote the brief",
-          "name": "session",
-          "required": true
+          "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+          "name": "session"
         },
         "repo",
         "as"
@@ -4123,7 +4134,15 @@
             "actor"
           ],
           "code": "INPUT_INVALID",
-          "description": "The author of the brief is named by one word, `--actor` or the `CANON_ACTOR` variable (both it and the session are required by the catalog), since a delegated approval is refused to the actor of any author record."
+          "description": "The author of the brief is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog), since a delegated approval is refused to the actor of any author record."
+        },
+        {
+          "arguments": [
+            "actor",
+            "session"
+          ],
+          "code": "INPUT_INVALID",
+          "description": "The author's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set), since a delegated approval is refused to the session of any author record; a `--session` that differs from the harness's is refused."
         }
       ],
       "x-canon": {
@@ -18147,7 +18166,7 @@
               "type": "string"
             },
             "session": {
-              "description": "With --delegated, the approving session (default: the CANON_SESSION environment variable); required. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief",
+              "description": "With --delegated, the approving session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief",
               "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
               "type": "string"
             }
@@ -18258,6 +18277,12 @@
             "actor": "a b",
             "id": "add-login",
             "session": "s1"
+          }
+        ],
+        [
+          {
+            "actor": "planner",
+            "id": "add-login"
           }
         ]
       ],
@@ -18452,15 +18477,14 @@
               "type": "string"
             },
             "session": {
-              "description": "The author's session (default: the CANON_SESSION environment variable); required. A delegated approval is refused when its actor or its session wrote the brief",
+              "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
               "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
               "type": "string"
             }
           },
           "required": [
             "id",
-            "actor",
-            "session"
+            "actor"
           ],
           "type": "object"
         },
@@ -19038,6 +19062,14 @@
             "subject": "example",
             "title": "Example"
           }
+        ],
+        [
+          {
+            "actor": "planner",
+            "id": "add-login",
+            "subject": "example",
+            "title": "Example"
+          }
         ]
       ],
       "schemas": {
@@ -19198,7 +19230,7 @@
               "type": "string"
             },
             "session": {
-              "description": "The author's session (default: the CANON_SESSION environment variable); required. A delegated approval is refused when its actor or its session wrote the brief",
+              "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
               "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
               "type": "string"
             },
@@ -19216,8 +19248,7 @@
             "id",
             "subject",
             "title",
-            "actor",
-            "session"
+            "actor"
           ],
           "type": "object"
         },
@@ -42092,7 +42123,7 @@
         "domain": {
           "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
         },
-        "help": "With --delegated, the approving session (default: the CANON_SESSION environment variable); required. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief",
+        "help": "With --delegated, the approving session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief",
         "name": "session"
       },
       {
