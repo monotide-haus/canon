@@ -127,6 +127,7 @@ const SPLIT: &[(&str, i64, bool, &[&str])] = &[
         false,
         &[
             "ARTIFACTS",
+            "BRIEFS",
             "CANON_YAML",
             "DASHBOARD",
             "PLANS",

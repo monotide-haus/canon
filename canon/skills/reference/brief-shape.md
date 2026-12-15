@@ -4,7 +4,9 @@ Make the brief's structure what `canon briefs check` expects. Run it when the
 check reports `brief.section-missing`, `brief.section-duplicate`,
 `brief.section-order`, `brief.placeholder`, `brief.flow-no-steps`,
 `brief.waiver-invalid`, or (chore) `brief.chore-section`,
-`brief.chore-category`, `brief.chore-empty`.
+`brief.chore-category`, `brief.chore-empty`; or, when `canon.yaml` sets
+`briefs.require_refs`, `brief.design-ref`, `brief.module-place` or
+`brief.imports` (`canon skills get brief-polish`, "Citations the repo requires").
 
 ## Scope
 
@@ -29,6 +31,7 @@ guidance.
 | category (chore) | `## Category` | context | Exactly one of `refactor`, `dependency`, `build`, `ci`, `infra`. |
 | invariants (chore) | `## Invariants` | normative | What must not change: behavior, public interfaces, data, outputs. A change that alters any of them is a feature, not a chore. |
 | checks (chore) | `## Checks` | normative | How you show the invariants held: the suite that is run again at the chore commit, and anything else you compare. |
+| materials (optional) | `## Materials` | context | The sources this change rests on, as links: the design file and anchor (`[text](docs/design/x.md#anchor)`), the code it reads. Last; a brief without it is complete. |
 
 `canon changes create` writes the brief with these headings and nothing under
 them: an empty section is a section not yet written, and `canon briefs get`

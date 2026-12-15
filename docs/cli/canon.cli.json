@@ -992,13 +992,18 @@
       },
       {
         "code": "CONFIG_INVALID",
-        "fix": "Fix canon.yaml (`canon init-check` names the problem), or the section the reason names (`DASHBOARD`: the dashboard section of canon.yaml; `POLICY`: the adapter policy in .canon/policy.yaml; `SPECS`: the `specs:` section; `PLANS`: a removed plan dialect in `plans.sources`; `ARTIFACTS`: a removed key of the `artifacts:` section; `SKILLS`: the `skills:` section; `STORAGE`: the key the message names in the `storage:` section, or a removed key, which `canon migrate` rewrites), then run the command again.",
+        "fix": "Fix canon.yaml (`canon init-check` names the problem), or the section the reason names (`DASHBOARD`: the dashboard section of canon.yaml; `POLICY`: the adapter policy in .canon/policy.yaml; `SPECS`: the `specs:` section; `PLANS`: a removed plan dialect in `plans.sources`; `ARTIFACTS`: a removed key of the `artifacts:` section; `BRIEFS`: the key the message names in the `briefs.require_refs` section; `SKILLS`: the `skills:` section; `STORAGE`: the key the message names in the `storage:` section, or a removed key, which `canon migrate` rewrites), then run the command again.",
         "meaning": "canon.yaml or a policy file a person edits is present but unusable: it does not parse, it is a directory, or a section of it is malformed (the reason, when there is one, names which); a file this user may not read is CONFIG_DENIED",
         "reasons": [
           {
             "fix": "Remove the key from the `artifacts:` section; nothing replaces it.",
             "meaning": "the `artifacts:` section of canon.yaml holds a key canon removed (`openspec_root`, removed in 0.54.0): a removed key is refused, never read as absent",
             "reason": "ARTIFACTS"
+          },
+          {
+            "fix": "Fix or remove the key the message names (`design`: `paths` and `anchor`; `modules`: `map`, `<file>#<anchor>`; `imports`: `required`), then run the command again.",
+            "meaning": "the `briefs.require_refs` section of canon.yaml is present but unusable: a key canon does not read, an empty `design.paths`, a flag that is not true or false, or a `modules.map` whose file, anchor or fenced `yaml` block is not there; the message names the key and nothing was checked",
+            "reason": "BRIEFS"
           },
           {
             "fix": "Fix canon.yaml so it parses (`canon init-check` names the problem), then run the command again.",

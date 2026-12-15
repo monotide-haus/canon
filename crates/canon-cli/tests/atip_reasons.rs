@@ -159,6 +159,7 @@ const AUDIT: &[Row] = &[
     ("BRIEF_INVALID", "UNREADABLE", "put the brief.md, a UTF-8 file, where the message says"),
     ("CHANGE_ADOPTION_INCOMPLETE", "WRITE_FAILED", "finish the write the message names, then adopt again"),
     ("CONFIG_INVALID", "ARTIFACTS", "remove the removed key from the artifacts: section"),
+    ("CONFIG_INVALID", "BRIEFS", "fix the briefs.require_refs section the message names"),
     ("CONFIG_INVALID", "CANON_YAML", "fix canon.yaml so it parses"),
     ("CONFIG_INVALID", "DASHBOARD", "fix the dashboard section"),
     ("CONFIG_INVALID", "PLANS", "remove the plans.sources entry that names a removed plan dialect"),

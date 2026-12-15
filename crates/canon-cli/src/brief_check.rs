@@ -17,7 +17,10 @@
 //!   (`brief.flow-no-failure`); a waiver that is malformed; a frontmatter
 //!   that does not read (`brief.frontmatter-invalid`); a brief in the old
 //!   format (`brief.old-format`), which gets that one blocker and no other
-//!   rule: `canon migrate` rewrites it, and its waiver comments are not read.
+//!   rule: `canon migrate` rewrites it, and its waiver comments are not read; once the repo sets
+//!   `briefs.require_refs` (0.56, [`crate::brief_refs`]), a feature brief that does not cite a design
+//!   anchor (`brief.design-ref`), a module of the map (`brief.module-place`) or its imported code
+//!   (`brief.imports`): whole-brief findings, an advisory instead on an approved, unedited brief.
 //! - **Advisories (prose, `prose.*`)**: closed per-language phrase lists
 //!   (evaluative, connective, contrast, colloquial, degree, and the stock
 //!   AI vocabulary `prose.ai-vocabulary`), sentence and paragraph length,
@@ -107,6 +110,7 @@ use canon_model::{paths, ChangeId, SubjectStatus};
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use crate::brief_refs::{RefFinding, Refs};
 use crate::brief_template::{guidance, heading_of, ChangeKind, Role, CHORE_CATEGORIES};
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -134,7 +138,7 @@ impl Severity {
 }
 
 /// Every rule id and its severity. A waiver names one of these.
-pub const RULES: [(&str, Severity); 32] = [
+pub const RULES: [(&str, Severity); 35] = [
     ("brief.section-missing", Severity::Blocker),
     ("brief.section-duplicate", Severity::Blocker),
     ("brief.section-order", Severity::Blocker),
@@ -150,6 +154,9 @@ pub const RULES: [(&str, Severity); 32] = [
     ("brief.waiver-invalid", Severity::Blocker),
     ("brief.frontmatter-invalid", Severity::Blocker),
     ("brief.old-format", Severity::Blocker),
+    ("brief.design-ref", Severity::Blocker),
+    ("brief.module-place", Severity::Blocker),
+    ("brief.imports", Severity::Blocker),
     ("brief.legacy", Severity::Advisory),
     ("prose.evaluative", Severity::Advisory),
     ("prose.connective", Severity::Advisory),
@@ -652,6 +659,24 @@ impl Out {
         });
     }
 
+    /// A finding of [`crate::brief_refs`]: a blocker, or an advisory for a citation of an approved brief that no longer holds.
+    fn push_ref(&mut self, found: RefFinding) {
+        let severity = if found.advisory {
+            Severity::Advisory
+        } else {
+            severity_of(found.rule).expect("every emitted rule is in RULES")
+        };
+        self.findings.push(Finding {
+            rule: found.rule.to_string(),
+            severity,
+            section: None,
+            line: found.line,
+            excerpt: found.excerpt,
+            hint: found.hint,
+            matched: found.matched,
+        });
+    }
+
     fn push_hit(&mut self, hit: Hit, section: Option<&str>, line: usize, excerpt: String) {
         self.push(hit.rule, section, line, excerpt, hit.hint);
         if let Some(finding) = self.findings.last_mut() {
@@ -665,7 +690,12 @@ pub const OLD_FORMAT_RULE: &str = "brief.old-format";
 
 /// Reads `text` against the rules. `flows` is `Some` once the subject is
 /// `building` or later: only then do the flow-coverage rules apply.
-pub fn evaluate(text: &str, resolved: &Resolved, flows: Option<&FlowIndex>) -> Evaluation {
+pub fn evaluate(
+    text: &str,
+    resolved: &Resolved,
+    flows: Option<&FlowIndex>,
+    refs: Option<&Refs>,
+) -> Evaluation {
     let language = &resolved.language;
     let brief = canon_ingest::brief::parse(text);
     let approval = crate::brief::approval_of(text);
@@ -751,6 +781,13 @@ pub fn evaluate(text: &str, resolved: &Resolved, flows: Option<&FlowIndex>) -> E
         prose(&mut out, section, shipped, scope);
     }
     lengths(&mut out, &judged, resolved);
+    if kind == ChangeKind::Feature {
+        if let Some(refs) = refs {
+            for found in refs.check(text, &brief) {
+                out.push_ref(found);
+            }
+        }
+    }
     let open_questions = secs.iter().find(|s| s.key == "questions").map_or(0, |s| {
         s.body().iter().filter(|l| !is_none_answer(&l.text)).count()
     });
@@ -848,6 +885,17 @@ fn structure(out: &mut Out, secs: &[Section], other_h2: &[(usize, String)], kind
                     .join(" → ")
             ),
         );
+    }
+    if let Some(at) = secs.iter().position(|s| s.key == "materials") {
+        for extra in secs[at + 1..].iter().filter(|s| s.key == "materials") {
+            out.push(
+                "brief.section-duplicate",
+                Some("materials"),
+                extra.marker_line,
+                format!("second `{}` heading", heading_of("materials")),
+                "keep one section per key".to_string(),
+            );
+        }
     }
 }
 
@@ -1066,7 +1114,7 @@ fn apply_waivers(
             line: *line,
             excerpt: excerpt(message),
             matched: None,
-            hint: "the frontmatter is YAML with the keys `kind` (`chore`), `waive` (a list of `rule`, `section`, `reason`, optionally `match`) and `touches` (a list of `deletion`, `contact`, `hands`, `money`; `[]` for none); fix it, and no waiver is read until it parses"
+            hint: "the frontmatter is YAML with the keys `kind` (`chore`), `waive` (a list of `rule`, `section`, `reason`, optionally `match`), `touches` (a list of `deletion`, `contact`, `hands`, `money`; `[]` for none), `modules` (a list of module names) and `imports` (a list of `<repo>@<sha>:<path>`, or `{ none: \"<reason>\" }`); fix it, and no waiver is read until it parses"
                 .to_string(),
         });
     }
@@ -2690,9 +2738,10 @@ pub fn check_text(
         }
         _ => None,
     };
-    let mut evaluation = evaluate(text, &resolved, flows.as_ref());
     // 0.42: an approval written no later than the change's reopening is void (`canon changes reopen`).
     let approval = crate::brief::approval_in(repo, &change, text);
+    let refs = Refs::load(repo, path, approval.approved())?;
+    let mut evaluation = evaluate(text, &resolved, flows.as_ref(), refs.as_ref());
     if matches!(approval, crate::brief::Approval::Reopened { .. }) {
         evaluation.approved = false;
         evaluation.approval = approval;
@@ -2807,9 +2856,17 @@ pub fn guard_blockers(repo: &Path, change: &ChangeId) -> Vec<Finding> {
     let language = crate::language::for_brief(repo, &text)
         .unwrap_or_else(|_| crate::language::resolve(None, &crate::language::Tally::default()));
     let flows = flow_scenarios(repo, change).ok();
-    let mut findings = evaluate(&text, &language, flows.as_ref()).findings;
+    let refs = refs_soft(repo, change, &path, &text);
+    let mut findings = evaluate(&text, &language, flows.as_ref(), refs.as_ref()).findings;
     findings.retain(|f| f.severity == Severity::Blocker);
     findings
+}
+
+/// The `briefs.require_refs` setting for a caller that cannot refuse (the ship guard, `canon status`): a setting that cannot be read
+/// checks nothing here, and `canon briefs check` and `canon briefs approve` refuse it with `CONFIG_INVALID`.
+fn refs_soft(repo: &Path, change: &ChangeId, path: &Path, text: &str) -> Option<Refs> {
+    let approved = crate::brief::approval_in(repo, change, text).approved();
+    Refs::load(repo, path, approved).ok().flatten()
 }
 
 /// The finding counts `canon status` shows for `change`'s brief, with the
@@ -2829,7 +2886,8 @@ pub fn status_report(
     } else {
         None
     };
-    let evaluation = evaluate(&text, &language, flows.as_ref());
+    let refs = refs_soft(repo, change, &path, &text);
+    let evaluation = evaluate(&text, &language, flows.as_ref(), refs.as_ref());
     if evaluation.legacy || evaluation.old_format {
         return None;
     }
@@ -3003,7 +3061,7 @@ fn next_steps(ev: &Evaluation, delegated: Vec<Step>) -> Vec<Step> {
         }
         return steps;
     }
-    if ev.has(&[
+    let structural = ev.has(&[
         "brief.section-missing",
         "brief.section-duplicate",
         "brief.section-order",
@@ -3014,11 +3072,25 @@ fn next_steps(ev: &Evaluation, delegated: Vec<Step>) -> Vec<Step> {
         "brief.chore-section",
         "brief.chore-category",
         "brief.chore-empty",
-    ]) {
+    ]);
+    let cited = ev.findings.iter().any(|f| {
+        f.severity == Severity::Blocker
+            && ["brief.design-ref", "brief.module-place", "brief.imports"]
+                .contains(&f.rule.as_str())
+    });
+    if structural || cited {
+        let mut why = Vec::new();
+        if structural {
+            why.push(
+                "sections are missing, out of order or still hold the template's placeholders",
+            );
+        }
+        if cited {
+            why.push("the brief does not cite the design, module or imported code the repo requires (`briefs.require_refs`)");
+        }
         steps.push(Step {
             step: "shape",
-            why: "sections are missing, out of order or still hold the template's placeholders"
-                .to_string(),
+            why: why.join("; "),
         });
     }
     if ev.open_questions > 0 {

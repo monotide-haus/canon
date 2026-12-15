@@ -1,0 +1,978 @@
+//! `briefs.require_refs` (0.56 `canon-0-56-brief-design-refs`): a feature brief must cite the part of the design it builds, the
+//! module of the module map it belongs to, and the code it brings over.
+//!
+//! # The setting
+//! `canon.yaml`'s `briefs.require_refs` has three optional parts; a part that is absent checks nothing:
+//!
+//! - `design`: `paths` (a non-empty list of path globs, matched at the repository root) and `anchor` (default `false`).
+//! - `modules`: `map`, `<file>#<anchor>`: the first fenced `yaml` block after that anchor lists the modules, as
+//!   `modules[].name` or, for a mapping of names, its top-level keys.
+//! - `imports`: `required` (default `true`).
+//!
+//! The section is validated when it is read: an unknown key, an empty `paths`, a `map` whose file, anchor or block is not there is
+//! `CONFIG_INVALID` (reason `BRIEFS`) naming the key, so a typo fails closed ([`RequireRefs::load`]).
+//!
+//! # The three rules
+//! Read by [`Refs::check`] over a `kind: feature` brief; the findings are whole-brief findings (`section: brief` in `waive:`):
+//!
+//! - `brief.design-ref`: a link in the `Source:` line or the `## Materials` section, as a markdown link `[text](path#anchor)` or a
+//!   bare `path#anchor`, to a file matching `design.paths`; with `anchor: true` the link carries `#anchor` and the file has it
+//!   (an explicit `{#id}` on a heading, an `<a id>` or `<a name>`, or the GitHub slug of a heading, Unicode letters kept).
+//! - `brief.module-place`: the frontmatter `modules:` lists at least one name, each a module of the map.
+//! - `brief.imports`: the frontmatter `imports:` is a non-empty list of `<repo>@<sha>:<path>` (`<sha>` seven or more lowercase hex
+//!   characters) or `{ none: "<one-line reason>" }`. canon does not read the other repository.
+//!
+//! # An approved brief
+//! On an approved, unedited brief nothing blocks: a missing citation is skipped, so a brief approved before the setting stays
+//! clean, and a citation that is there and no longer holds (a file or anchor gone, a module gone from the map, a malformed
+//! `imports:`) is an advisory. Editing the brief voids the approval and every configured blocker is on again.
+
+use std::path::{Path, PathBuf};
+
+use canon_ingest::brief::{Brief, Frontmatter, Imports};
+use canon_model::path_glob;
+use serde_yaml::Value;
+
+use crate::cli_error::CliError;
+
+/// The key of the section, as the messages name it.
+const SECTION: &str = "briefs.require_refs";
+
+// ───────────────────────────── the setting ─────────────────────────────
+
+/// `briefs.require_refs.design`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Design {
+    pub paths: Vec<String>,
+    pub anchor: bool,
+}
+
+/// `briefs.require_refs.modules`, with the module names read from the map.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModuleMap {
+    pub file: String,
+    pub anchor: String,
+    pub names: Vec<String>,
+}
+
+/// The validated `briefs.require_refs` section.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct RequireRefs {
+    pub design: Option<Design>,
+    pub modules: Option<ModuleMap>,
+    /// `imports.required`: the part is present and not switched off.
+    pub imports: bool,
+}
+
+/// What is wrong with the section: the key and the problem, in one line.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("canon.yaml `{key}`: {problem}")]
+pub struct Problem {
+    pub key: String,
+    pub problem: String,
+}
+
+fn problem(key: impl Into<String>, problem: impl Into<String>) -> Problem {
+    Problem {
+        key: key.into(),
+        problem: problem.into(),
+    }
+}
+
+impl Problem {
+    /// The refusal: `CONFIG_INVALID`, reason `BRIEFS`; nothing was read of any brief.
+    fn refusal(&self) -> CliError {
+        crate::cli_error::refused("CONFIG_INVALID", self.to_string())
+            .reason("BRIEFS")
+            .hint(atip::Hint::text(format!("fix `{}` in canon.yaml (`{SECTION}` takes `design` {{ paths, anchor }}, `modules` {{ map }} and `imports` {{ required }}), then run the command again", self.key)))
+    }
+}
+
+/// The keys of `map`, each of which must be in `allowed`.
+fn only_keys(map: &serde_yaml::Mapping, key: &str, allowed: &[&str]) -> Result<(), Problem> {
+    for name in map.keys() {
+        match name.as_str() {
+            Some(name) if allowed.contains(&name) => {}
+            Some(name) => {
+                return Err(problem(
+                    format!("{key}.{name}"),
+                    format!(
+                        "is not a key canon reads; the keys of `{key}` are {}",
+                        allowed
+                            .iter()
+                            .map(|a| format!("`{a}`"))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                ))
+            }
+            None => return Err(problem(key, "has a key that is not text")),
+        }
+    }
+    Ok(())
+}
+
+fn mapping<'v>(value: &'v Value, key: &str) -> Result<&'v serde_yaml::Mapping, Problem> {
+    value
+        .as_mapping()
+        .ok_or_else(|| problem(key, "must be a mapping"))
+}
+
+fn flag(map: &serde_yaml::Mapping, key: &str, name: &str, default: bool) -> Result<bool, Problem> {
+    match map.get(name) {
+        None => Ok(default),
+        Some(Value::Bool(flag)) => Ok(*flag),
+        Some(_) => Err(problem(
+            format!("{key}.{name}"),
+            "must be `true` or `false`",
+        )),
+    }
+}
+
+/// `file#anchor` split at the first `#`; both parts must say something.
+fn file_and_anchor(raw: &str) -> Option<(&str, &str)> {
+    let (file, anchor) = raw.split_once('#')?;
+    (!file.trim().is_empty() && !anchor.trim().is_empty()).then_some((file.trim(), anchor.trim()))
+}
+
+impl RequireRefs {
+    /// The section of `canon.yaml` under `repo`: `None` when the file or the section is not there.
+    pub fn load(repo: &Path) -> Result<Option<RequireRefs>, CliError> {
+        let path = repo.join("canon.yaml");
+        let text = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => {
+                return Err(crate::read_cause::config_error(format!(
+                    "cannot read `{}`: {e}",
+                    path.display()
+                )))
+            }
+        };
+        let doc: Value = serde_yaml::from_str(&text).map_err(|e| {
+            crate::read_cause::config_error(format!("canon.yaml does not parse: {e}"))
+        })?;
+        Self::from_value(repo, &doc).map_err(|p| p.refusal())
+    }
+
+    /// [`Self::load`] over the parsed `canon.yaml`; the files the section names are read from `repo`.
+    pub fn from_value(repo: &Path, doc: &Value) -> Result<Option<RequireRefs>, Problem> {
+        let briefs = match doc.get("briefs") {
+            None | Some(Value::Null) => return Ok(None),
+            Some(briefs) => mapping(briefs, "briefs")?,
+        };
+        only_keys(briefs, "briefs", &["require_refs"])?;
+        let section = match briefs.get("require_refs") {
+            None | Some(Value::Null) => return Ok(None),
+            Some(section) => mapping(section, SECTION)?,
+        };
+        only_keys(section, SECTION, &["design", "modules", "imports"])?;
+        let mut refs = RequireRefs::default();
+        if let Some(design) = section.get("design") {
+            refs.design = Some(design_of(design)?);
+        }
+        if let Some(modules) = section.get("modules") {
+            refs.modules = Some(module_map_of(repo, modules)?);
+        }
+        if let Some(imports) = section.get("imports") {
+            let key = format!("{SECTION}.imports");
+            refs.imports = match imports {
+                Value::Null => true,
+                other => {
+                    let map = mapping(other, &key)?;
+                    only_keys(map, &key, &["required"])?;
+                    flag(map, &key, "required", true)?
+                }
+            };
+        }
+        Ok(Some(refs))
+    }
+}
+
+fn design_of(value: &Value) -> Result<Design, Problem> {
+    let key = format!("{SECTION}.design");
+    let map = mapping(value, &key)?;
+    only_keys(map, &key, &["paths", "anchor"])?;
+    let paths_key = format!("{key}.paths");
+    let paths = match map.get("paths") {
+        None | Some(Value::Null) => {
+            return Err(problem(
+                paths_key,
+                "is required: a list of path globs of the design files",
+            ))
+        }
+        Some(Value::Sequence(items)) => items
+            .iter()
+            .map(|item| {
+                item.as_str()
+                    .map(str::trim)
+                    .filter(|glob| !glob.is_empty())
+                    .map(str::to_string)
+            })
+            .collect::<Option<Vec<String>>>()
+            .ok_or_else(|| {
+                problem(
+                    paths_key.clone(),
+                    "must be a list of path globs, none of them empty",
+                )
+            })?,
+        Some(_) => return Err(problem(paths_key, "must be a list of path globs")),
+    };
+    if paths.is_empty() {
+        return Err(problem(
+            paths_key,
+            "is empty: list at least one path glob of the design files",
+        ));
+    }
+    Ok(Design {
+        paths,
+        anchor: flag(map, &key, "anchor", false)?,
+    })
+}
+
+fn module_map_of(repo: &Path, value: &Value) -> Result<ModuleMap, Problem> {
+    let key = format!("{SECTION}.modules");
+    let map = mapping(value, &key)?;
+    only_keys(map, &key, &["map"])?;
+    let map_key = format!("{key}.map");
+    let raw = match map.get("map") {
+        Some(Value::String(raw)) => raw,
+        None | Some(Value::Null) => {
+            return Err(problem(
+                map_key,
+                "is required: `<file>#<anchor>` of the module map",
+            ))
+        }
+        Some(_) => return Err(problem(map_key, "must be text, `<file>#<anchor>`")),
+    };
+    let Some((file, anchor)) = file_and_anchor(raw) else {
+        return Err(problem(
+            map_key,
+            format!("`{raw}` is not `<file>#<anchor>`"),
+        ));
+    };
+    let Some(resolved) = normalize(file) else {
+        return Err(problem(
+            map_key,
+            format!("`{file}` is outside the repository"),
+        ));
+    };
+    let text = std::fs::read_to_string(repo.join(&resolved)).map_err(|e| {
+        problem(
+            map_key.clone(),
+            format!("the file `{file}` cannot be read: {e}"),
+        )
+    })?;
+    let anchors = anchors_of(&text);
+    let Some(at) = anchors
+        .iter()
+        .find(|(id, _)| id == anchor)
+        .map(|(_, at)| *at)
+    else {
+        return Err(problem(
+            map_key,
+            format!("the anchor `#{anchor}` is not in `{file}`"),
+        ));
+    };
+    let Some(block) = yaml_block_after(&text, at) else {
+        return Err(problem(
+            map_key,
+            format!("no fenced `yaml` block follows `#{anchor}` in `{file}`"),
+        ));
+    };
+    let doc: Value = serde_yaml::from_str(&block).map_err(|e| {
+        problem(
+            map_key.clone(),
+            format!("the `yaml` block after `#{anchor}` in `{file}` does not parse: {e}"),
+        )
+    })?;
+    let names = module_names(&doc);
+    if names.is_empty() {
+        return Err(problem(map_key, format!("the `yaml` block after `#{anchor}` in `{file}` lists no module (`modules[].name`, or a mapping of names)")));
+    }
+    Ok(ModuleMap {
+        file: file.to_string(),
+        anchor: anchor.to_string(),
+        names,
+    })
+}
+
+/// The module names a map block lists: `modules[].name`, or the top-level keys of a mapping of names.
+fn module_names(doc: &Value) -> Vec<String> {
+    let Some(top) = doc.as_mapping() else {
+        return Vec::new();
+    };
+    match top.get("modules") {
+        Some(Value::Sequence(items)) => items
+            .iter()
+            .filter_map(|item| item.get("name").and_then(Value::as_str))
+            .map(str::to_string)
+            .collect(),
+        _ => top
+            .keys()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect(),
+    }
+}
+
+// ───────────────────────────── files and anchors ─────────────────────────────
+
+/// A repository-relative path with `/` separators and no `.` or `..` part; `None` when it climbs out of the repository.
+fn normalize(path: &str) -> Option<String> {
+    let mut parts: Vec<&str> = Vec::new();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            other => parts.push(other),
+        }
+    }
+    Some(parts.join("/"))
+}
+
+/// The GitHub slug of a heading's text: inline links and tags dropped, lowercased, letters, digits, `_` and `-` kept, a space is a `-`.
+fn slug(heading: &str) -> String {
+    let mut plain = String::with_capacity(heading.len());
+    let mut rest = heading;
+    while let Some(open) = rest.find('[') {
+        let after = &rest[open + 1..];
+        let link = after
+            .find("](")
+            .and_then(|mid| after[mid + 2..].find(')').map(|end| (mid, mid + 2 + end)));
+        if let Some((mid, end)) = link {
+            plain.push_str(&rest[..open]);
+            plain.push_str(&after[..mid]);
+            rest = &after[end + 1..];
+        } else {
+            plain.push_str(&rest[..=open]);
+            rest = after;
+        }
+    }
+    plain.push_str(rest);
+    let mut tagless = String::with_capacity(plain.len());
+    let mut in_tag = false;
+    for c in plain.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' if in_tag => in_tag = false,
+            c if !in_tag => tagless.push(c),
+            _ => {}
+        }
+    }
+    let mut out = String::with_capacity(tagless.len());
+    for c in tagless.chars().flat_map(char::to_lowercase) {
+        if c.is_alphanumeric() || c == '_' || c == '-' {
+            out.push(c);
+        } else if c.is_whitespace() {
+            out.push('-');
+        }
+    }
+    out
+}
+
+/// A heading line's text and its explicit `{#id}`: `## Title {#id}` is `("Title", Some("id"))`.
+fn heading_of(line: &str) -> Option<(String, Option<String>)> {
+    let trimmed = line.trim_end();
+    let indent = trimmed.len() - trimmed.trim_start_matches(' ').len();
+    if indent > 3 {
+        return None;
+    }
+    let body = &trimmed[indent..];
+    let hashes = body.len() - body.trim_start_matches('#').len();
+    if !(1..=6).contains(&hashes) {
+        return None;
+    }
+    let rest = &body[hashes..];
+    if !rest.is_empty() && !rest.starts_with([' ', '\t']) {
+        return None;
+    }
+    let mut text = rest.trim();
+    let closing = text.trim_end_matches('#');
+    if closing.len() < text.len() && (closing.is_empty() || closing.ends_with([' ', '\t'])) {
+        text = closing.trim_end();
+    }
+    if let Some(open) = text.rfind("{#") {
+        if let Some(id) = text[open + 2..].strip_suffix('}') {
+            if !id.is_empty() && !id.contains(char::is_whitespace) {
+                return Some((text[..open].trim_end().to_string(), Some(id.to_string())));
+            }
+        }
+    }
+    Some((text.to_string(), None))
+}
+
+/// The values of the `id` and `name` attributes of the `<a ...>` tags of a line.
+fn html_anchors(line: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let lower = line.to_ascii_lowercase();
+    let mut from = 0;
+    while let Some(at) = lower[from..].find("<a") {
+        let start = from + at + 2;
+        from = start;
+        if !lower[start..].starts_with(char::is_whitespace) {
+            continue;
+        }
+        let end = lower[start..].find('>').map_or(line.len(), |e| start + e);
+        let tag = &line[start..end];
+        let tag_lower = &lower[start..end];
+        for attr in ["id", "name"] {
+            let mut search = 0;
+            while let Some(hit) = tag_lower[search..].find(attr) {
+                let at = search + hit;
+                search = at + attr.len();
+                let before_ok = tag_lower[..at].ends_with(char::is_whitespace);
+                let after = tag[at + attr.len()..].trim_start();
+                if !before_ok {
+                    continue;
+                }
+                let Some(value) = after.strip_prefix('=').map(str::trim_start) else {
+                    continue;
+                };
+                let Some(quote) = value.chars().next().filter(|c| *c == '"' || *c == '\'') else {
+                    continue;
+                };
+                if let Some(close) = value[1..].find(quote) {
+                    found.push(value[1..=close].to_string());
+                }
+            }
+        }
+    }
+    found
+}
+
+/// The anchors of a markdown file with the 0-based line each is on: an explicit `{#id}` and the GitHub slug of every heading outside
+/// a fence (a repeated slug gets `-1`, `-2`, ... as GitHub gives it), and the `id` or `name` of an `<a>` tag.
+pub fn anchors_of(text: &str) -> Vec<(String, usize)> {
+    let mut anchors: Vec<(String, usize)> = Vec::new();
+    let mut slugs: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut fence: Option<(char, usize)> = None;
+    for (index, line) in text.lines().enumerate() {
+        match (fence, canon_ingest::markdown::fence_of(line)) {
+            (None, Some((ch, run, _))) => {
+                fence = Some((ch, run));
+                continue;
+            }
+            (Some((open_ch, open_run)), Some((ch, run, true)))
+                if ch == open_ch && run >= open_run =>
+            {
+                fence = None;
+                continue;
+            }
+            (Some(_), _) => continue,
+            (None, None) => {}
+        }
+        if let Some((heading, explicit)) = heading_of(line) {
+            if let Some(id) = explicit {
+                anchors.push((id, index));
+            }
+            let base = slug(&heading);
+            if base.is_empty() {
+                continue;
+            }
+            let seen = slugs.entry(base.clone()).or_insert(0);
+            let unique = if *seen == 0 {
+                base
+            } else {
+                format!("{base}-{seen}")
+            };
+            *seen += 1;
+            anchors.push((unique, index));
+        }
+        for id in html_anchors(line) {
+            anchors.push((id, index));
+        }
+    }
+    anchors
+}
+
+/// The first fenced `yaml` block after line `after` (0-based) of `text`; other fences are skipped whole.
+fn yaml_block_after(text: &str, after: usize) -> Option<String> {
+    let mut lines = text.lines().skip(after + 1);
+    while let Some(line) = lines.next() {
+        let Some((ch, run, _)) = canon_ingest::markdown::fence_of(line) else {
+            continue;
+        };
+        let info = line.trim_start().trim_start_matches(ch).trim();
+        let is_yaml = info.split_whitespace().next() == Some("yaml");
+        let mut block = String::new();
+        for inner in lines.by_ref() {
+            if canon_ingest::markdown::fence_of(inner)
+                .is_some_and(|(c, r, closing)| closing && c == ch && r >= run)
+            {
+                break;
+            }
+            if is_yaml {
+                block.push_str(inner);
+                block.push('\n');
+            }
+        }
+        if is_yaml {
+            return Some(block);
+        }
+    }
+    None
+}
+
+/// `%XX` escapes of a link fragment decoded (a Korean anchor copied from a browser's address bar is written that way).
+fn percent_decoded(raw: &str) -> String {
+    if !raw.contains('%') {
+        return raw.to_string();
+    }
+    let bytes = raw.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let escaped = (bytes[i] == b'%')
+            .then(|| {
+                raw.get(i + 1..i + 3)
+                    .and_then(|hex| u8::from_str_radix(hex, 16).ok())
+            })
+            .flatten();
+        if let Some(byte) = escaped {
+            out.push(byte);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| raw.to_string())
+}
+
+// ───────────────────────────── the check ─────────────────────────────
+
+/// What a rule found, before [`crate::brief_check`] gives it a severity: a blocker, or an advisory when the brief is approved and the
+/// citation is there but no longer holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RefFinding {
+    pub rule: &'static str,
+    pub advisory: bool,
+    pub line: usize,
+    pub excerpt: String,
+    pub hint: String,
+    pub matched: Option<String>,
+}
+
+/// The setting, and what it is checked against: the repository, the directory of the brief (for `../` links) and whether the brief is
+/// approved and unedited.
+#[derive(Debug, Clone)]
+pub struct Refs {
+    config: RequireRefs,
+    repo: PathBuf,
+    /// The brief's directory, relative to the repository, `/`-separated.
+    brief_dir: String,
+    approved: bool,
+}
+
+/// One link of the `Source:` line or the `## Materials` section that names a design file.
+struct DesignLink {
+    line: usize,
+    written: String,
+    path: String,
+    fragment: Option<String>,
+}
+
+impl Refs {
+    /// The setting of the repository's `canon.yaml` for the brief at `brief_path`; `None` when the repository requires nothing.
+    pub fn load(repo: &Path, brief_path: &Path, approved: bool) -> Result<Option<Refs>, CliError> {
+        let Some(config) = RequireRefs::load(repo)? else {
+            return Ok(None);
+        };
+        let dir = brief_path.parent().unwrap_or(brief_path);
+        let brief_dir = dir
+            .strip_prefix(repo)
+            .unwrap_or(dir)
+            .to_string_lossy()
+            .replace('\\', "/");
+        Ok(Some(Refs {
+            config,
+            repo: repo.to_path_buf(),
+            brief_dir,
+            approved,
+        }))
+    }
+
+    /// The findings of the three rules over the brief `text` (already parsed as `brief`).
+    pub fn check(&self, text: &str, brief: &Brief) -> Vec<RefFinding> {
+        let mut out = Vec::new();
+        if let Some(design) = &self.config.design {
+            self.design(design, text, brief, &mut out);
+        }
+        let frontmatter = brief.frontmatter.as_ref();
+        if let Some(map) = &self.config.modules {
+            self.modules(map, frontmatter, &mut out);
+        }
+        if self.config.imports {
+            self.imports(frontmatter, &mut out);
+        }
+        out
+    }
+
+    /// A finding, or nothing: a missing citation (`cited` false) is skipped on an approved brief, a broken one is an advisory.
+    fn push(
+        &self,
+        out: &mut Vec<RefFinding>,
+        (rule, cited, line): (&'static str, bool, usize),
+        excerpt: String,
+        hint: String,
+        matched: Option<String>,
+    ) {
+        if self.approved && !cited {
+            return;
+        }
+        out.push(RefFinding {
+            rule,
+            advisory: self.approved,
+            line,
+            excerpt,
+            hint,
+            matched,
+        });
+    }
+
+    fn design(&self, design: &Design, text: &str, brief: &Brief, out: &mut Vec<RefFinding>) {
+        let source = canon_ingest::markdown::field_index(text, "Source:");
+        let mut links: Vec<DesignLink> = Vec::new();
+        let mut candidates: Vec<(usize, String)> = Vec::new();
+        if let Some(index) = source {
+            if let Some(line) = brief.lines.get(index) {
+                candidates.extend(link_targets(&line.text).into_iter().map(|t| (line.no, t)));
+            }
+        }
+        for section in brief.sections.iter().filter(|s| s.key == "materials") {
+            for line in brief.section_lines(section).iter().skip(1) {
+                candidates.extend(link_targets(&line.text).into_iter().map(|t| (line.no, t)));
+            }
+        }
+        for (line, written) in candidates {
+            let (path, fragment) = match written.split_once('#') {
+                Some((path, fragment)) => (path, Some(percent_decoded(fragment))),
+                None => (written.as_str(), None),
+            };
+            let Some(resolved) = self.resolve(path) else {
+                continue;
+            };
+            if !design
+                .paths
+                .iter()
+                .any(|glob| glob_matches(glob, &resolved))
+            {
+                continue;
+            }
+            if links
+                .iter()
+                .any(|l| l.path == resolved && l.fragment == fragment)
+            {
+                continue;
+            }
+            links.push(DesignLink {
+                line,
+                written,
+                path: resolved,
+                fragment,
+            });
+        }
+        let globs = design
+            .paths
+            .iter()
+            .map(|g| format!("`{g}`"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        if links.is_empty() {
+            self.push(
+                out,
+                ("brief.design-ref", false, source.map_or(1, |i| i + 1)),
+                "no link to a design file".to_string(),
+                format!("link the part of the design this change builds in the `Source:` line or a `## Materials` section, as `[text](path#anchor)` or `path#anchor`; the design files are {globs} (`briefs.require_refs.design.paths`)"),
+                None,
+            );
+            return;
+        }
+        for link in links {
+            let target = self.repo.join(&link.path);
+            let Ok(file) = std::fs::read_to_string(&target) else {
+                self.push(
+                    out,
+                    ("brief.design-ref", true, link.line),
+                    link.written.clone(),
+                    format!(
+                        "`{}` is not a readable file in the repository; fix the link",
+                        link.path
+                    ),
+                    Some(link.written),
+                );
+                continue;
+            };
+            if !design.anchor {
+                continue;
+            }
+            match link.fragment.as_deref().filter(|f| !f.is_empty()) {
+                None => self.push(
+                    out,
+                    ("brief.design-ref", false, link.line),
+                    link.written.clone(),
+                    format!("the link carries no `#anchor`; name the part of `{}` this change builds (`briefs.require_refs.design.anchor` is true)", link.path),
+                    Some(link.written),
+                ),
+                Some(anchor) if !anchors_of(&file).iter().any(|(id, _)| id == anchor) => self.push(
+                    out,
+                    ("brief.design-ref", true, link.line),
+                    link.written.clone(),
+                    format!("the anchor `#{anchor}` is not in `{}` (an explicit `{{#id}}`, an `<a id>`, or the GitHub slug of a heading); fix the link or the file", link.path),
+                    Some(link.written),
+                ),
+                Some(_) => {}
+            }
+        }
+    }
+
+    /// The repository-relative path a link names: `../` is the brief's directory, anything else the repository root.
+    fn resolve(&self, path: &str) -> Option<String> {
+        if path.is_empty() || path.contains("://") || path.starts_with("mailto:") {
+            return None;
+        }
+        if path.starts_with("../") {
+            normalize(&format!("{}/{path}", self.brief_dir))
+        } else {
+            normalize(path)
+        }
+    }
+
+    fn modules(
+        &self,
+        map: &ModuleMap,
+        frontmatter: Option<&Frontmatter>,
+        out: &mut Vec<RefFinding>,
+    ) {
+        let place = format!("{}#{}", map.file, map.anchor);
+        let known = map.names.join(", ");
+        let Some(listed) = frontmatter
+            .and_then(|f| f.modules.as_ref())
+            .filter(|m| !m.names.is_empty())
+        else {
+            self.push(
+                out,
+                ("brief.module-place", false, frontmatter.and_then(|f| f.modules.as_ref()).map_or(1, |m| m.line)),
+                "no module named".to_string(),
+                format!("name the module of the map `{place}` this change belongs to in the frontmatter, `modules: [<name>]`; the map lists: {known}"),
+                None,
+            );
+            return;
+        };
+        for name in &listed.names {
+            if map.names.iter().any(|n| n == name) {
+                continue;
+            }
+            let near = map
+                .names
+                .iter()
+                .filter(|n| canon_ingest::brief::edit_distance(n, name) <= 2)
+                .map(|n| format!(" (did you mean `{n}`?)"))
+                .next()
+                .unwrap_or_default();
+            self.push(
+                out,
+                ("brief.module-place", true, listed.line),
+                name.clone(),
+                format!(
+                    "`{name}` is not a module of the map `{place}`{near}; the map lists: {known}"
+                ),
+                Some(name.clone()),
+            );
+        }
+    }
+
+    fn imports(&self, frontmatter: Option<&Frontmatter>, out: &mut Vec<RefFinding>) {
+        const FORM: &str = "`imports:` is a list of `<repo>@<sha>:<path>` (the sha at least 7 lowercase hex characters), or `imports: { none: \"<one-line reason>\" }` when no code is brought over";
+        let Some(decl) = frontmatter.and_then(|f| f.imports.as_ref()) else {
+            self.push(
+                out,
+                ("brief.imports", false, 1),
+                "no `imports:`".to_string(),
+                format!("cite the code this change brings over in the frontmatter: {FORM}"),
+                None,
+            );
+            return;
+        };
+        match &decl.value {
+            Imports::List(items) if items.is_empty() => self.push(
+                out,
+                ("brief.imports", false, decl.line),
+                "`imports:` is empty".to_string(),
+                format!("an empty list says nothing: {FORM}"),
+                None,
+            ),
+            Imports::List(items) => {
+                for item in items {
+                    match item.as_deref() {
+                        Some(entry) if valid_import(entry) => {}
+                        Some(entry) => self.push(
+                            out,
+                            ("brief.imports", true, decl.line),
+                            entry.to_string(),
+                            format!("`{entry}` is not `<repo>@<sha>:<path>` with a sha of at least 7 lowercase hex characters"),
+                            Some(entry.to_string()),
+                        ),
+                        None => self.push(
+                            out,
+                            ("brief.imports", true, decl.line),
+                            "an entry that is not text".to_string(),
+                            format!("each entry is text, `<repo>@<sha>:<path>`: {FORM}"),
+                            None,
+                        ),
+                    }
+                }
+            }
+            Imports::None { reason }
+                if reason.trim().is_empty() || reason.trim().contains('\n') =>
+            {
+                self.push(
+                    out,
+                    ("brief.imports", reason.trim().contains('\n'), decl.line),
+                    "`none` with no one-line reason".to_string(),
+                    format!("say why no code is brought over, in one line: {FORM}"),
+                    None,
+                );
+            }
+            Imports::None { .. } => {}
+            Imports::Other(what) => self.push(
+                out,
+                ("brief.imports", true, decl.line),
+                format!("`imports:` is {what}"),
+                format!("{FORM}; a bare `none` is not accepted"),
+                None,
+            ),
+        }
+    }
+}
+
+/// Whether the design glob matches `path`; `docs/**/*.md` matches `docs/a.md` too (the matcher's `**` needs the `/` after it to be there,
+/// a person reads it as "any depth, none included").
+fn glob_matches(glob: &str, path: &str) -> bool {
+    path_glob::matches_rooted(glob, path)
+        || (glob.contains("**/") && path_glob::matches_rooted(&glob.replace("**/", ""), path))
+}
+
+/// `<repo>@<sha>:<path>`: a repository name, a sha of seven or more lowercase hex characters, a path.
+fn valid_import(entry: &str) -> bool {
+    let Some((repo, rest)) = entry.split_once('@') else {
+        return false;
+    };
+    let Some((sha, path)) = rest.split_once(':') else {
+        return false;
+    };
+    !repo.is_empty()
+        && !repo.contains(char::is_whitespace)
+        && !repo.contains(':')
+        && sha.len() >= 7
+        && sha
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        && !path.is_empty()
+        && path.trim() == path
+}
+
+/// The link targets of one line of the brief: markdown links `[text](target)` (a title after a space is dropped), then every other
+/// whitespace-separated token with the punctuation around it trimmed (a bare `path#anchor`). Which of them name a design file is decided
+/// by `design.paths`, not here.
+fn link_targets(line: &str) -> Vec<String> {
+    let mut targets = Vec::new();
+    let mut rest_of_line = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(open) = rest.find("](") {
+        let after = &rest[open + 2..];
+        let Some(close) = after.find(')') else {
+            break;
+        };
+        let text_start = rest[..open].rfind('[').unwrap_or(open);
+        rest_of_line.push_str(&rest[..text_start]);
+        rest_of_line.push(' ');
+        let target = after[..close]
+            .split_whitespace()
+            .next()
+            .unwrap_or_default()
+            .trim_matches(['<', '>']);
+        if !target.is_empty() {
+            targets.push(target.to_string());
+        }
+        rest = &after[close + 1..];
+    }
+    rest_of_line.push_str(rest);
+    for token in rest_of_line.split_whitespace() {
+        let token = token.trim_matches(|c: char| {
+            matches!(
+                c,
+                '`' | '\'' | '"' | '(' | ')' | '[' | ']' | '<' | '>' | ',' | ';' | ':' | '*'
+            )
+        });
+        let token = token.trim_end_matches('.');
+        if !token.is_empty() {
+            targets.push(token.to_string());
+        }
+    }
+    targets
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_heading_slug_is_the_github_one_and_keeps_korean() {
+        assert_eq!(slug("Module Structure"), "module-structure");
+        assert_eq!(slug("모듈 구조와 경계"), "모듈-구조와-경계");
+        assert_eq!(slug("The `layer` [model](x.md): v2!"), "the-layer-model-v2");
+    }
+
+    #[test]
+    fn anchors_are_explicit_ids_slugs_with_repeats_and_html_ids_outside_fences() {
+        let text = "# Top\n\n## 모듈 구조 {#module-structure}\n\n<a id=\"old-name\"></a>\n## Top\n\n```md\n## Hidden\n```\n";
+        let found: Vec<String> = anchors_of(text).into_iter().map(|(id, _)| id).collect();
+        assert_eq!(
+            found,
+            ["top", "module-structure", "모듈-구조", "old-name", "top-1"]
+        );
+    }
+
+    #[test]
+    fn a_map_block_is_the_first_yaml_fence_after_the_anchor_and_lists_names_either_way() {
+        let text = "## Map {#map}\n\n```bash\nls\n```\n\n```yaml\nmodules:\n  - name: records\n  - name: ledger\n```\n\n```yaml\nother: 1\n```\n";
+        let block = yaml_block_after(text, 0).expect("a yaml block");
+        let doc: Value = serde_yaml::from_str(&block).expect("yaml");
+        assert_eq!(module_names(&doc), ["records", "ledger"]);
+        let doc: Value = serde_yaml::from_str("records: {}\nledger: {}\n").expect("yaml");
+        assert_eq!(module_names(&doc), ["records", "ledger"]);
+    }
+
+    #[test]
+    fn an_import_is_repo_at_a_sha_of_seven_lowercase_hex_and_a_path() {
+        assert!(valid_import("forca@abc1234:packages/launcher"));
+        assert!(!valid_import("forca@abc123:packages/launcher"));
+        assert!(!valid_import("forca@ABC1234:packages/launcher"));
+        assert!(!valid_import("forca@abc1234:"));
+        assert!(!valid_import("forca:packages/launcher"));
+    }
+
+    #[test]
+    fn links_are_markdown_targets_and_bare_tokens_once() {
+        let targets = link_targets("Source: see [the layer](docs/design/x.md#layer \"t\") and `docs/design/y.md#a`, later.");
+        assert!(
+            targets.contains(&"docs/design/x.md#layer".to_string()),
+            "{targets:?}"
+        );
+        assert!(
+            targets.contains(&"docs/design/y.md#a".to_string()),
+            "{targets:?}"
+        );
+        assert_eq!(
+            targets
+                .iter()
+                .filter(|t| t.starts_with("docs/design/x.md"))
+                .count(),
+            1
+        );
+    }
+}

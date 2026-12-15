@@ -222,6 +222,11 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "brief_check.rs",
         &["briefs check", "briefs approve", "briefs get"],
     ),
+    // `RequireRefs::load`: the refusal of a `briefs.require_refs` that does not read, emitted by `check`'s callers.
+    (
+        "brief_refs.rs",
+        &["briefs check", "briefs approve", "briefs get"],
+    ),
     ("change.rs", &["changes create"]),
     // The three decisions share one file: `CHANGE_CONFLICT`, `CHANGE_NOT_FOUND` and the refusals of a repo the file cannot read.
     (

@@ -11,6 +11,7 @@ pub mod artifacts_prune;
 pub mod brief;
 pub mod brief_approve;
 pub mod brief_check;
+pub mod brief_refs;
 pub mod brief_template;
 pub mod call;
 pub mod change;

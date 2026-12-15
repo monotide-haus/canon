@@ -250,6 +250,30 @@ Questions and assumptions and a not-doing list to Out of scope. A brief this
 long usually says several things twice. A waiver for the whole-brief budget
 uses the section key `brief`.
 
+## Citations the repo requires
+
+A repo that keeps a design document can make three citations a blocker: `briefs.require_refs` in `canon.yaml` (0.56; the setting is in `canon skills get canon-subject`). It reads `kind: feature` briefs only, and it is not prose: `canon briefs check` reports it as blockers that also stop `canon briefs approve`.
+
+```yaml
+briefs:
+  require_refs:
+    design:   { paths: ["docs/design/**/*.md"], anchor: true }   # anchor defaults to false
+    modules:  { map: docs/design/pelago/spec/architecture.md#module-structure }
+    imports:  { required: true }                                 # the default
+```
+
+Each part is optional; a part that is absent checks nothing.
+
+- `brief.design-ref`: the `Source:` line or a `## Materials` section (the optional last section) links a file that matches `paths`, as a markdown link `[text](path#anchor)` or a bare `path#anchor`. With `anchor: true` the link carries `#anchor` and the file has it: a heading's GitHub slug (lowercase, spaces to `-`, Korean letters kept, a repeated heading gets `-1`), an explicit `## Title {#id}`, or an `<a id="…">`. The finding names the link.
+- `brief.module-place`: the frontmatter `modules: [name, …]` lists at least one module, each a name in the map: the first fenced `yaml` block after the map's anchor, as `modules[].name` or the top-level keys of a mapping. The finding names the unknown module and the map, and the nearest module name when there is one.
+- `brief.imports`: the frontmatter `imports:` is a non-empty list of `<repo>@<sha>:<path>` (the sha at least 7 lowercase hex characters), or `imports: { none: "<one-line reason>" }`. A bare `none`, an empty list and an empty reason are findings. canon does not read the other repository.
+
+They are whole-brief findings: waive one with `section: brief` in `waive:`. A `canon.yaml` section that does not read (an unknown key, an empty `paths`, a `map` whose file, anchor or block is not there) is `CONFIG_INVALID`, reason `BRIEFS`, naming the key.
+
+On an approved brief nothing blocks. A missing citation is skipped, so a brief approved before the setting stays clean; a link, anchor or module it cites that has since disappeared is an advisory. Edit the brief and the approval is void: every configured blocker is on again.
+
+Fix these by writing what is true: link the design heading this change builds, name the module of the map it goes in, and list the code it brings over with the commit it was read at (`imports: { none: "<why>" }` when it brings none). Never invent an anchor, a module or a sha to clear a finding; when you cannot tell which part of the design the change builds, put the question in the brief's questions section and ask.
+
 ## Inspect
 
 - `canon briefs check <change> --json`: read the `prose.*` findings, then the sections they sit in. Fix by section, not by rule.

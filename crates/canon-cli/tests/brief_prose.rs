@@ -1154,7 +1154,7 @@ fn corpus_misses(file: &str, rule: &str) -> Vec<String> {
             format!("{sentence}\n\n")
         };
         let text = swap(base, anchor, &format!("{inserted}{anchor}"));
-        let found = evaluate(&text, &resolve(None, &prose_tally(&text)), None)
+        let found = evaluate(&text, &resolve(None, &prose_tally(&text)), None, None)
             .findings
             .iter()
             .filter(|f| f.rule == rule && f.section.as_deref() == Some("detail"))
