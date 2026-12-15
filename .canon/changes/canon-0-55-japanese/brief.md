@@ -86,3 +86,5 @@ Length: the sentence limit is 100 characters, the preset's default. The section 
 
 - Read: `crates/canon-cli/src/language.rs` (`Shipped`, `Tally::script`, `section_language`), `brief_check.rs` (`KO_*` lists, `phrase_hits`, `ko_ending`, `KO_SENTENCE_CHARS`), `brief_template.rs` (`guidance`), `tests/brief_prose.rs`, `tests/brief_check.rs`.
 - Prior art: textlint-rule-preset-ja-technical-writing README (rules: sentence-length 100, no-mix-dearu-desumasu, ja-no-weak-phrase, ja-no-redundant-expression), https://github.com/textlint-ja/textlint-rule-preset-ja-technical-writing.
+
+Approved: journey 2026-12-15T03:51:29Z — "clean plan review: round 2 approve, no open blocker (review 01M9VWVM09TVEP5T4KXED9AY9R)" (delegated to orchestrator secretariat-SEN under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01M9VWVM09TVEP5T4KXED9AY9R) (code tree 18e7be072f6db9996d316d51874a81a577dfdc6a) (brief sha256:04038fd744b6ace2403f59e6c1ae06c4866737459daeb7145883547182061beb)
