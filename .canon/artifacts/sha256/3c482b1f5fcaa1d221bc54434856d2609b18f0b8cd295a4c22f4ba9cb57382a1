@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="43" skipped="0" failures="0" errors="0" uuid="a28ec9cc-952a-49f9-8443-c09c549945c9" timestamp="2026-12-15T21:12:02.479+09:00" time="9.878">
+    <testsuite name="canon-cli::atip_catalog_contract" tests="14" skipped="0" errors="0" failures="0">
+        <testcase name="atip_claim20_01_the_live_catalog_matches_the_approved_command_table" classname="canon-cli::atip_catalog_contract" timestamp="2026-12-15T21:12:02.481+09:00" time="2.069"/>
+        <testcase name="atip_claim20_05_batch_output_schemas_declare_only_items" classname="canon-cli::atip_catalog_contract" timestamp="2026-12-15T21:12:02.481+09:00" time="2.162"/>
+        <testcase name="atip_claim20_04_the_input_document_can_supply_repo_role_and_operands" classname="canon-cli::atip_catalog_contract" timestamp="2026-12-15T21:12:02.481+09:00" time="2.253"/>
+        <testcase name="atip_claim20_07_a_successful_listing_returns_a_runnable_next_step" classname="canon-cli::atip_catalog_contract" timestamp="2026-12-15T21:12:04.643+09:00" time="0.173"/>
+        <testcase name="atip_claim20_06_legacy_input_names_and_invalid_numbers_are_refused" classname="canon-cli::atip_catalog_contract" timestamp="2026-12-15T21:12:04.552+09:00" time="0.708"/>
+        <testcase name="atip_claim20_11_registry_declares_outcomes_without_exit_codes" classname="canon-cli::atip_catalog_contract" timestamp="2026-12-15T21:12:04.816+09:00" time="0.446"/>
+        <testcase name="atip_claim20_03_collection_verbs_cannot_be_change_ids" classname="canon-cli::atip_catalog_contract" timestamp="2026-12-15T21:12:02.481+09:00" time="2.836"/>
+        <testcase name="atip_claim20_12_the_envelope_schema_rejects_data_on_a_refusal" classname="canon-cli::atip_catalog_contract" timestamp="2026-12-15T21:12:05.260+09:00" time="0.170"/>
+        <testcase name="atip_claim20_19_the_declaration_fixture_and_ci_agree" classname="canon-cli::atip_catalog_contract" timestamp="2026-12-15T21:12:05.430+09:00" time="0.017"/>
+        <testcase name="atip_claim20_20_a_leftover_atip_one_declaration_is_rejected" classname="canon-cli::atip_catalog_contract" timestamp="2026-12-15T21:12:05.447+09:00" time="0.017"/>
+        <testcase name="atip_claim20_15_discovery_refusals_identify_the_bad_request" classname="canon-cli::atip_catalog_contract" timestamp="2026-12-15T21:12:05.317+09:00" time="0.294"/>
+        <testcase name="atip_claim20_13_the_live_catalog_matches_the_generated_spec_and_filters_roles" classname="canon-cli::atip_catalog_contract" timestamp="2026-12-15T21:12:05.262+09:00" time="0.698"/>
+        <testcase name="ci_refusals_are_declared_by_evidence_add_all_only" classname="canon-cli::atip_catalog_contract" timestamp="2026-12-15T21:12:05.464+09:00" time="0.619"/>
+        <testcase name="atip_claim20_10_unknown_and_missing_arguments_list_the_operations_arguments" classname="canon-cli::atip_catalog_contract" timestamp="2026-12-15T21:12:04.735+09:00" time="7.622"/>
+    </testsuite>
+    <testsuite name="canon-cli::atip_check" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="atip_check_39_the_canon_fixture_is_a_fixture_for_the_catalog" classname="canon-cli::atip_check" timestamp="2026-12-15T21:12:05.611+09:00" time="0.167"/>
+        <testcase name="atip_check_40_a_fixture_that_is_not_one_for_the_catalog_is_found" classname="canon-cli::atip_check" timestamp="2026-12-15T21:12:05.779+09:00" time="0.438"/>
+    </testsuite>
+    <testsuite name="canon-cli::cli_spec" tests="13" skipped="0" errors="0" failures="0">
+        <testcase name="an_operation_document_says_everything_an_agent_needs" classname="canon-cli::cli_spec" timestamp="2026-12-15T21:12:05.961+09:00" time="0.148"/>
+        <testcase name="completion_refuses_a_shell_it_does_not_know_and_needs_no_repo" classname="canon-cli::cli_spec" timestamp="2026-12-15T21:12:06.109+09:00" time="0.228"/>
+        <testcase name="completion_writes_a_script_for_each_shell" classname="canon-cli::cli_spec" timestamp="2026-12-15T21:12:06.217+09:00" time="0.235"/>
+        <testcase name="every_leaf_has_one_facts_row_and_every_row_a_leaf" classname="canon-cli::cli_spec" timestamp="2026-12-15T21:12:06.453+09:00" time="0.019"/>
+        <testcase name="every_env_var_the_sources_read_is_in_the_spec_or_the_internal_allowlist" classname="canon-cli::cli_spec" timestamp="2026-12-15T21:12:06.337+09:00" time="0.171"/>
+        <testcase name="every_node_of_the_clap_tree_is_in_the_spec_and_the_reverse" classname="canon-cli::cli_spec" timestamp="2026-12-15T21:12:06.472+09:00" time="0.100"/>
+        <testcase name="completion_json_is_the_script_in_an_envelope" classname="canon-cli::cli_spec" timestamp="2026-12-15T21:12:06.084+09:00" time="0.490"/>
+        <testcase name="no_embedded_schema_names_its_own_base_uri" classname="canon-cli::cli_spec" timestamp="2026-12-15T21:12:06.508+09:00" time="0.101"/>
+        <testcase name="perf_release052_02_the_structure_stage_is_the_whole_catalog_but_the_report_schemas" classname="canon-cli::cli_spec" timestamp="2026-12-15T21:12:06.572+09:00" time="0.127"/>
+        <testcase name="the_relations_the_guides_draw_are_the_constraints_of_the_documents" classname="canon-cli::cli_spec" timestamp="2026-12-15T21:12:06.609+09:00" time="0.095"/>
+        <testcase name="the_spec_carries_what_d2_promises" classname="canon-cli::cli_spec" timestamp="2026-12-15T21:12:06.699+09:00" time="0.100"/>
+        <testcase name="the_checked_in_spec_is_the_generated_one" classname="canon-cli::cli_spec" timestamp="2026-12-15T21:12:06.573+09:00" time="0.279"/>
+        <testcase name="two_generations_are_byte_identical" classname="canon-cli::cli_spec" timestamp="2026-12-15T21:12:06.704+09:00" time="0.240"/>
+    </testsuite>
+    <testsuite name="canon-cli::docs_generated" tests="4" skipped="0" errors="0" failures="0">
+        <testcase name="atip_release050_08_a_row_with_no_successor_prints_none_and_its_reason" classname="canon-cli::docs_generated" timestamp="2026-12-15T21:12:06.853+09:00" time="0.048"/>
+        <testcase name="the_files_that_need_blocks_have_them" classname="canon-cli::docs_generated" timestamp="2026-12-15T21:12:06.945+09:00" time="0.111"/>
+        <testcase name="atip_release050_07_the_removed_tables_are_byte_identical_to_the_generated_ones" classname="canon-cli::docs_generated" timestamp="2026-12-15T21:12:06.799+09:00" time="0.260"/>
+        <testcase name="every_generated_block_is_what_the_spec_renders" classname="canon-cli::docs_generated" timestamp="2026-12-15T21:12:06.901+09:00" time="0.235"/>
+    </testsuite>
+    <testsuite name="canon-cli::leaf_coverage" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="every_leaf_has_a_success_and_a_failure_scenario" classname="canon-cli::leaf_coverage" timestamp="2026-12-15T21:12:07.056+09:00" time="0.094"/>
+    </testsuite>
+    <testsuite name="canon-cli::self_approval" tests="9" skipped="0" errors="0" failures="0">
+        <testcase name="gate_self_approval_01_create_and_attribute_accumulate_author_records" classname="canon-cli::self_approval" timestamp="2026-12-15T21:12:07.060+09:00" time="0.775"/>
+        <testcase name="gate_self_approval_02_a_missing_session_is_refused_and_writes_nothing" classname="canon-cli::self_approval" timestamp="2026-12-15T21:12:07.137+09:00" time="0.801"/>
+        <testcase name="gate_self_approval_03_an_unchanged_brief_gets_no_second_record_and_check_writes_nothing" classname="canon-cli::self_approval" timestamp="2026-12-15T21:12:07.150+09:00" time="0.915"/>
+        <testcase name="gate_self_approval_04_the_authors_actor_is_refused_in_any_session" classname="canon-cli::self_approval" timestamp="2026-12-15T21:12:07.835+09:00" time="1.041"/>
+        <testcase name="gate_self_approval_05_the_authors_session_is_refused_under_any_actor_and_a_session_is_required" classname="canon-cli::self_approval" timestamp="2026-12-15T21:12:07.938+09:00" time="1.152"/>
+        <testcase name="gate_self_approval_06_an_edit_without_attribute_is_unattributed_and_briefs_get_says_so" classname="canon-cli::self_approval" timestamp="2026-12-15T21:12:08.065+09:00" time="1.289"/>
+        <testcase name="gate_self_approval_07_a_third_party_approves_an_attributed_brief" classname="canon-cli::self_approval" timestamp="2026-12-15T21:12:08.877+09:00" time="1.215"/>
+        <testcase name="gate_self_approval_09_a_human_approval_has_no_author_check" classname="canon-cli::self_approval" timestamp="2026-12-15T21:12:09.355+09:00" time="0.897"/>
+        <testcase name="gate_self_approval_08_an_open_blocker_is_refused_as_before" classname="canon-cli::self_approval" timestamp="2026-12-15T21:12:09.090+09:00" time="1.320"/>
+    </testsuite>
+</testsuites>
