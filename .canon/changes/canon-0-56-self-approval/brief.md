@@ -78,3 +78,5 @@ An approver whose actor and session are both absent from the author records pass
 ## Materials
 
 - Read: `crates/canon-cli/src/delegation.rs` (`check`, `REASONS`, `steps`, `SAME_ACTOR`), `crates/canon-cli/src/brief_approve.rs` (`approval_digest`, `DelegatedCall`), `crates/canon-cli/src/approval_relay.rs` (a per-change side file), `crates/canon-cli/src/cli/change.rs`, `crates/canon-cli/src/cli/brief.rs`, `crates/canon-cli/src/spec.rs` (`ENV_VARS`), `crates/canon-cli/src/remote/mod.rs` (`CLASSES`), `canon/skills/reference/canon-policy.md`.
+
+Approved: journey 2026-12-15T07:06:34Z — "clean plan review: round 2 approve, no open blocker (review 01M9W86Q0NA0QN0NFHA04YM2V8)" (delegated to orchestrator secretariat-SEN under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01M9W86Q0NA0QN0NFHA04YM2V8) (code tree a887fde3c5c0f76c7297a67fe0ed817d3cf707e7) (brief sha256:ec8ca89e0a6fefa7ba1ed477f48fd333041a450c37e5e657eb8434bc177c4945)
