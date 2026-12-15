@@ -1,0 +1,31 @@
+{
+  "actor": {
+    "agent_id": "JapaneseBriefs",
+    "role": "implementer",
+    "session_id": "agent-JapaneseBriefs"
+  },
+  "at": "2026-12-15T04:15:22.371475Z",
+  "attachments": [
+    {
+      "case": "authoring_brief_check_33_a_korean_section_of_a_japanese_brief_gets_the_korean_rules",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "4efe2ccb183bbc12371f57420fe16fd093e56a5eaa824a8661d8074754fca898"
+    }
+  ],
+  "code_tree": "4c175dd99856487dab1ef863f3d1c00b7bef7606",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli -E 'test(/authoring_brief_check_(04|2[6-9]|3[0-3])/)' (9 tests, 0 failed)"
+  },
+  "evidence_sha": "38c93f9473de3f510e9efabb03e315441a06be3a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1505,
+  "scenario_id": "authoring.brief-check.33",
+  "schema": 1,
+  "staging_id": "e670ba54",
+  "verdict": "faithful",
+  "worktree_dirty": false
+}

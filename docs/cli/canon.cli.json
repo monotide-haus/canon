@@ -8582,7 +8582,7 @@
           "domain": {
             "pattern": "^\\p{White_Space}*[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*\\p{White_Space}*$"
           },
-          "help": "Language the briefs are written in (`en`, `ko`, or any tag: `en` headings, structure rules only); recorded as `language:` in canon.yaml",
+          "help": "Language the briefs are written in (`en`, `ko`, `ja`, or any tag: `en` headings, structure rules only); recorded as `language:` in canon.yaml",
           "name": "language"
         },
         {
@@ -28931,7 +28931,7 @@
               "type": "array"
             },
             "language": {
-              "description": "Language the briefs are written in (`en`, `ko`, or any tag: `en` headings, structure rules only); recorded as `language:` in canon.yaml",
+              "description": "Language the briefs are written in (`en`, `ko`, `ja`, or any tag: `en` headings, structure rules only); recorded as `language:` in canon.yaml",
               "pattern": "^\\p{White_Space}*[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*\\p{White_Space}*$",
               "type": "string"
             },

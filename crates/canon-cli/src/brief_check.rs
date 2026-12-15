@@ -46,7 +46,7 @@
 //!   `prose.length` reads every section that has a budget. A rule applies
 //!   in the language its section is written in
 //!   ([`crate::language::for_brief`], [`crate::language::section_language`]):
-//!   `ja`/`zh` text gets the structure rules and no prose rules. A
+//!   `zh` text gets the structure rules and no prose rules; `ja` text gets the Japanese lists, `prose.ja-ending` (one style per section) and `prose.ja-wording`. A
 //!   `Source: <path>` line is exempt from every prose rule, and so is the
 //!   `Approved:` line.
 //! - **`brief.legacy` (advisory)**: a brief with fewer than two known section
@@ -134,7 +134,7 @@ impl Severity {
 }
 
 /// Every rule id and its severity. A waiver names one of these.
-pub const RULES: [(&str, Severity); 30] = [
+pub const RULES: [(&str, Severity); 32] = [
     ("brief.section-missing", Severity::Blocker),
     ("brief.section-duplicate", Severity::Blocker),
     ("brief.section-order", Severity::Blocker),
@@ -164,6 +164,8 @@ pub const RULES: [(&str, Severity); 30] = [
     ("prose.decision-history", Severity::Advisory),
     ("prose.ai-vocabulary", Severity::Advisory),
     ("prose.ko-ending", Severity::Advisory),
+    ("prose.ja-ending", Severity::Advisory),
+    ("prose.ja-wording", Severity::Advisory),
     ("prose.length", Severity::Advisory),
 ];
 
@@ -781,7 +783,16 @@ fn is_none_answer(line: &str) -> bool {
         .trim()
         .trim_matches(|c: char| !c.is_alphanumeric())
         .to_lowercase();
-    ["none", "n/a", "없음", "해당 없음"].contains(&word.as_str())
+    [
+        "none",
+        "n/a",
+        "없음",
+        "해당 없음",
+        "なし",
+        "特になし",
+        "該当なし",
+    ]
+    .contains(&word.as_str())
 }
 
 /// Missing, duplicated and out-of-order sections. A missing section whose
@@ -1122,6 +1133,87 @@ const EN_EVALUATIVE: [&str; 3] = ["it is important", "it is crucial", "it is ess
 const EN_CONNECTIVES: [&str; 2] = ["therefore", "in conclusion"];
 const EN_DEGREE: [&str; 3] = ["very", "really", "extremely"];
 
+// ── Japanese lists (closed, like the Korean ones; no dictionary or analyser) ──
+const JA_EVALUATIVE: [&str; 7] = [
+    "重要であ",
+    "重要です",
+    "重要でし",
+    "不可欠",
+    "望ましい",
+    "必要があ",
+    "意義があ",
+];
+/// Opening connectives; `true` needs a boundary after it (`実際、`, `実際は`),
+/// because `実際の画面` is not a connective.
+const JA_CONNECTIVES: [(&str, bool); 6] = [
+    ("したがって", false),
+    ("結論として", false),
+    ("このように", false),
+    ("実際", true),
+    ("ちなみに", false),
+    ("要するに", false),
+];
+const JA_CONTRAST: [&str; 4] = ["のではなく", "ではなくて", "ではなく", "というより"];
+/// Degree words, not read after a kanji (`確実に` is not `実に`).
+const JA_DEGREE: [&str; 6] = ["非常に", "とても", "極めて", "かなり", "わずか", "実に"];
+const JA_AI_VOCABULARY: [&str; 8] = [
+    "シームレス",
+    "堅牢",
+    "包括的",
+    "画期的",
+    "革新的",
+    "パラダイム",
+    "シナジー",
+    "最先端",
+];
+const JA_DECISION_NOTES: [&str; 11] = [
+    "決定した",
+    "決定しました",
+    "決まった",
+    "決まりました",
+    "合意した",
+    "合意しました",
+    "確定した",
+    "確定しました",
+    "ことにした",
+    "ことにしました",
+    "議論の結果",
+];
+/// `prose.ja-wording`: weak phrases (a sentence ending in `かも` is one too)
+/// and redundant phrases.
+const JA_WEAK: [&str; 9] = [
+    "かもしれない",
+    "かもしれません",
+    "と思う",
+    "と思います",
+    "可能性を示唆",
+    "と思われる",
+    "と考えられる",
+    "だろう",
+    "でしょう",
+];
+const JA_REDUNDANT: [&str; 8] = [
+    "することができる",
+    "することができます",
+    "することが可能",
+    "することが不可能",
+    "であると言える",
+    "であると言えます",
+    "であると考えている",
+    "であると考えています",
+];
+/// Endings that make a Japanese sentence polite (`です・ます` forms).
+const JA_POLITE: [&str; 8] = [
+    "でした",
+    "です",
+    "ました",
+    "ます",
+    "ません",
+    "ましょう",
+    "でしょう",
+    "ください",
+];
+
 // ── 0.26 D3 lists and thresholds ──
 //
 // Calibration (0.26). Each threshold below was set against four corpora:
@@ -1281,7 +1373,7 @@ const PAREN_LABEL_CHARS: usize = 6;
 
 /// `prose.length` budgets, in characters of a section's text (headings,
 /// comments, code fences and `Source:`/`Approved:` lines excluded):
-/// `(section key, ko, en)`. A Korean character carries about twice what
+/// `(section key, ko, en)`; `ja` counts characters and reads the `ko` column. A Korean character carries about twice what
 /// an English one does, so the Korean budgets are about half. They sit a
 /// little above the longest good fixture section and well below what the
 /// private briefs measure (intent 600-1100, detail 2300-7600, total
@@ -1296,13 +1388,14 @@ const LENGTH_BUDGETS: [(&str, usize, usize); 8] = [
     ("invariants", 800, 1500),
     ("checks", 800, 1500),
 ];
-/// `prose.length`'s budget for the sum of every section, `(ko, en)`.
+/// `prose.length`'s budget for the sum of every section, `(ko, en)`; `ja` reads the `ko` number.
 const TOTAL_BUDGET: (usize, usize) = (4000, 6000);
 
 /// Sentence length above which `prose.sentence-length` fires: words for
-/// `en`, characters for `ko`.
+/// `en`, characters for `ko` and `ja`.
 const EN_SENTENCE_WORDS: usize = 30;
 const KO_SENTENCE_CHARS: usize = 80;
+const JA_SENTENCE_CHARS: usize = 100;
 /// Sentences per paragraph above which `prose.paragraph-length` fires.
 const PARAGRAPH_SENTENCES: usize = 5;
 
@@ -1401,27 +1494,62 @@ fn blocks(section: &Section) -> Vec<Block> {
     out
 }
 
-/// The sentences of `text` with their byte offsets.
+/// Bytes after a full-width sentence end that stay with that sentence: more
+/// full-width stops, closing quotes and brackets, and the closing `**` / `==`
+/// of a key sentence.
+fn closers_len(rest: &str) -> usize {
+    let quotes: usize = rest
+        .chars()
+        .take_while(|c| {
+            matches!(
+                c,
+                '。' | '！' | '？' | '」' | '』' | '）' | ')' | '"' | '\'' | '”' | '’'
+            )
+        })
+        .map(char::len_utf8)
+        .sum();
+    let tail = &rest[quotes..];
+    let stars = tail.bytes().take_while(|b| *b == b'*').count();
+    if stars == 0 {
+        return quotes;
+    }
+    let eqs = tail[stars..].bytes().take_while(|b| *b == b'=').count();
+    let closes = eqs > 0 || tail[stars..].chars().next().is_none_or(char::is_whitespace);
+    quotes + if closes { stars + eqs } else { 0 }
+}
+
+/// The sentences of `text` with their byte offsets. `.`, `!` and `?` end one
+/// when whitespace or a closing mark follows; `。`, `！` and `？` end one
+/// whatever follows, since Japanese writes the next sentence with no space.
 fn sentences(text: &str) -> Vec<(usize, &str)> {
     let mut out = Vec::new();
     let mut start = 0;
     let chars: Vec<(usize, char)> = text.char_indices().collect();
     for (i, &(at, c)) in chars.iter().enumerate() {
-        if !matches!(c, '.' | '!' | '?' | '。') {
+        if at < start {
             continue;
         }
-        let after = chars.get(i + 1).map(|&(_, n)| n);
-        if after.is_none_or(|n| n.is_whitespace() || matches!(n, '"' | '\'' | ')' | '*' | '=')) {
-            let end = at + c.len_utf8();
-            let sentence = text[start..end].trim();
-            if !sentence.is_empty() {
-                out.push((
-                    start + (text[start..end].len() - text[start..end].trim_start().len()),
-                    sentence,
-                ));
+        let mut end = at + c.len_utf8();
+        match c {
+            '。' | '！' | '？' => end += closers_len(&text[end..]),
+            '.' | '!' | '?' => {
+                let after = chars.get(i + 1).map(|&(_, n)| n);
+                if !after
+                    .is_none_or(|n| n.is_whitespace() || matches!(n, '"' | '\'' | ')' | '*' | '='))
+                {
+                    continue;
+                }
             }
-            start = end;
+            _ => continue,
         }
+        let sentence = text[start..end].trim();
+        if !sentence.is_empty() {
+            out.push((
+                start + (text[start..end].len() - text[start..end].trim_start().len()),
+                sentence,
+            ));
+        }
+        start = end;
     }
     let tail = text[start..].trim();
     if !tail.is_empty() {
@@ -1514,10 +1642,49 @@ fn phrase_hits(shipped: Shipped, sentence: &str) -> Vec<(&'static str, String)> 
                 hits.push(("prose.degree", word));
             }
         }
+        Shipped::Ja => {
+            if let Some(stem) = JA_EVALUATIVE.iter().find(|stem| s.contains(**stem)) {
+                hits.push(("prose.evaluative", (*stem).to_string()));
+            }
+            let lead = s.trim_start_matches(['"', '\'', '(', '（', '「', '『', '“', '‘']);
+            if let Some((word, _)) = JA_CONNECTIVES.iter().find(|(word, bounded)| {
+                lead.strip_prefix(*word).is_some_and(|rest| {
+                    !*bounded
+                        || rest.is_empty()
+                        || rest.starts_with(['、', '，', ',', 'は', ' '])
+                        || rest.starts_with("には")
+                })
+            }) {
+                hits.push(("prose.connective", (*word).to_string()));
+            }
+            if let Some(phrase) = JA_CONTRAST.iter().find(|p| s.contains(**p)) {
+                hits.push(("prose.contrast", (*phrase).to_string()));
+            }
+            if let Some(word) = JA_DEGREE.iter().find(|d| after_non_han(&s, d)) {
+                hits.push(("prose.degree", (*word).to_string()));
+            }
+            let end =
+                s.trim_end_matches(['。', '！', '？', '.', '!', '?', '…', '」', '』', ')', '）']);
+            if let Some(phrase) = JA_WEAK
+                .iter()
+                .find(|p| s.contains(**p))
+                .map(|p| (*p).to_string())
+                .or_else(|| end.ends_with("かも").then(|| "かも".to_string()))
+            {
+                hits.push(("prose.ja-wording", phrase));
+            }
+            if let Some(phrase) = JA_REDUNDANT.iter().find(|p| s.contains(**p)) {
+                hits.push(("prose.ja-wording", (*phrase).to_string()));
+            }
+        }
     }
     if let Some(term) = match shipped {
         Shipped::En => en_ai_vocabulary(&s.to_lowercase()),
         Shipped::Ko => KO_AI_VOCABULARY
+            .iter()
+            .find(|w| s.contains(**w))
+            .map(|w| (*w).to_string()),
+        Shipped::Ja => JA_AI_VOCABULARY
             .iter()
             .find(|w| s.contains(**w))
             .map(|w| (*w).to_string()),
@@ -1735,8 +1902,8 @@ fn c_len_at(text: &str, at: usize) -> usize {
 }
 
 /// The first date `s` writes: `2026-10-21` (also `/` and `.`),
-/// `10월 21일`, `2026년 10월`, and for `english` also `Oct 21`,
-/// `October 21`, `21 October`.
+/// `10월 21일`, `2026년 10월`, `12月15日`, `2026年12月15日`, `2026年12月`,
+/// and for `english` also `Oct 21`, `October 21`, `21 October`.
 fn find_date(s: &str, english: bool) -> Option<String> {
     let ch: Vec<char> = s.chars().collect();
     let run = |from: usize| {
@@ -1746,9 +1913,20 @@ fn find_date(s: &str, english: bool) -> Option<String> {
             .count()
     };
     let text = |a: usize, b: usize| ch[a..b].iter().collect::<String>();
+    // The end of a year-month, taking a following `15日` with it.
+    let with_day = |mark: usize| {
+        let d = run(mark + 1);
+        if ch[mark] == '月' && (1..=2).contains(&d) && ch.get(mark + 1 + d) == Some(&'日') {
+            mark + 2 + d
+        } else {
+            mark + 1
+        }
+    };
     for i in 0..ch.len() {
         if !ch[i].is_ascii_digit()
-            || (i > 0 && (ch[i - 1].is_alphanumeric() || matches!(ch[i - 1], '.' | '-' | '/')))
+            || (i > 0
+                && ((ch[i - 1].is_alphanumeric() && !is_japanese(ch[i - 1]))
+                    || matches!(ch[i - 1], '.' | '-' | '/')))
         {
             continue;
         }
@@ -1764,24 +1942,24 @@ fn find_date(s: &str, english: bool) -> Option<String> {
                     }
                 }
             }
-            if ch.get(after) == Some(&'년') {
+            if matches!(ch.get(after), Some('년' | '年')) {
                 let mut k = after + 1;
                 while ch.get(k) == Some(&' ') {
                     k += 1;
                 }
                 let m = run(k);
-                if (1..=2).contains(&m) && ch.get(k + m) == Some(&'월') {
-                    return Some(text(i, k + m + 1));
+                if (1..=2).contains(&m) && matches!(ch.get(k + m), Some('월' | '月')) {
+                    return Some(text(i, with_day(k + m)));
                 }
             }
         }
-        if n <= 2 && ch.get(after) == Some(&'월') {
+        if n <= 2 && matches!(ch.get(after), Some('월' | '月')) {
             let mut k = after + 1;
             while ch.get(k) == Some(&' ') {
                 k += 1;
             }
             let d = run(k);
-            if (1..=2).contains(&d) && ch.get(k + d) == Some(&'일') {
+            if (1..=2).contains(&d) && matches!(ch.get(k + d), Some('일' | '日')) {
                 return Some(text(i, k + d + 1));
             }
         }
@@ -1850,6 +2028,10 @@ fn decision_history(shipped: Shipped, sentence: &str) -> Option<String> {
                 .find(|p| lower.contains(**p))
                 .map(|p| (*p).to_string())
         }
+        Shipped::Ja => JA_DECISION_NOTES
+            .iter()
+            .find(|p| s.contains(**p))
+            .map(|p| (*p).to_string()),
     }
 }
 
@@ -1967,6 +2149,112 @@ fn strip_asides(s: &str) -> String {
     out
 }
 
+/// Hiragana, katakana or a Han character.
+fn is_japanese(c: char) -> bool {
+    ('\u{3040}'..='\u{30FF}').contains(&c) || is_han(c)
+}
+
+fn is_han(c: char) -> bool {
+    ('\u{4E00}'..='\u{9FFF}').contains(&c)
+}
+
+/// Whether `term` is in `s` at a place not directly after a kanji.
+fn after_non_han(s: &str, term: &str) -> bool {
+    s.match_indices(term)
+        .any(|(at, _)| !s[..at].chars().next_back().is_some_and(is_han))
+}
+
+/// The style of a Japanese sentence's predicate.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum JaStyle {
+    Polite,
+    Plain,
+}
+
+/// How a Japanese sentence ends, as its style and the matched ending: polite
+/// when the predicate ends in a `です・ます` form, plain when it ends in a
+/// verb's dictionary form, `た`, `だ` or an adjective's `い` (`ない`, `である`
+/// included). `None` for a sentence with no style: a flow step (`→`), a
+/// "none" answer, a question (`か`, `？`), an ending in a noun, code, a quote
+/// or any non-hiragana character, and a fragment such as `設定の保存`.
+fn ja_ending(sentence: &str) -> Option<(JaStyle, String)> {
+    if sentence.contains('→') || is_none_answer(sentence) {
+        return None;
+    }
+    let trimmed = sentence.trim().trim_end_matches(['*', '=', ' ']);
+    if trimmed.ends_with(['?', '？']) {
+        return None;
+    }
+    let raw = trimmed.trim_end_matches(['.', '!', '！', '。', ' ', '　']);
+    if raw.ends_with(['`', '"', '\'', '”', '’', '」', '』', '>']) {
+        return None;
+    }
+    let s = plain(&strip_asides(raw));
+    let end = s.trim_end_matches(|c: char| !c.is_alphanumeric());
+    if end.ends_with('か') {
+        return None;
+    }
+    let last = end.chars().next_back()?;
+    let hiragana = |c: char| ('\u{3041}'..='\u{3096}').contains(&c);
+    if !hiragana(last) {
+        return None;
+    }
+    if let Some(polite) = JA_POLITE.iter().find(|p| end.ends_with(**p)) {
+        return Some((JaStyle::Polite, (*polite).to_string()));
+    }
+    if !matches!(
+        last,
+        'う' | 'く' | 'ぐ' | 'す' | 'つ' | 'ぬ' | 'ぶ' | 'む' | 'る' | 'た' | 'だ' | 'い'
+    ) {
+        return None;
+    }
+    let mut tail = end.chars().rev().take(2);
+    let ending = match (tail.next(), tail.next()) {
+        (Some(a), Some(b)) if hiragana(b) => format!("{b}{a}"),
+        _ => last.to_string(),
+    };
+    Some((JaStyle::Plain, ending))
+}
+
+/// `prose.ja-ending` over one section's judged sentences, `(line, excerpt,
+/// style, ending)`: a section in one style passes; in a mix the sentences of
+/// the smaller style are reported, the polite ones on a tie.
+fn ja_style_findings(
+    out: &mut Out,
+    key: Option<&str>,
+    found: Vec<(usize, String, JaStyle, String)>,
+) {
+    let polite = found.iter().filter(|f| f.2 == JaStyle::Polite).count();
+    let plain_count = found.len() - polite;
+    if polite == 0 || plain_count == 0 {
+        return;
+    }
+    let report = if polite <= plain_count {
+        JaStyle::Polite
+    } else {
+        JaStyle::Plain
+    };
+    let (name, mine, theirs, other) = match report {
+        JaStyle::Polite => ("polite です・ます", polite, plain_count, "plain だ・である"),
+        JaStyle::Plain => ("plain だ・である", plain_count, polite, "polite です・ます"),
+    };
+    for (line, text, style, ending) in found {
+        if style != report {
+            continue;
+        }
+        out.push_hit(
+            Hit {
+                rule: "prose.ja-ending",
+                hint: format!("ends in `{ending}`, the {name} style; this section has {mine} such and {theirs} {other} sentences; write the whole section in one style"),
+                matched: ending,
+            },
+            key,
+            line,
+            text,
+        );
+    }
+}
+
 /// The 0.26 D3 hits of one sentence: `(rule, hint)`.
 fn sentence_hits(shipped: Shipped, sentence: &str, item: bool, scope: Scope) -> Vec<Hit> {
     let mut hits = Vec::new();
@@ -2037,8 +2325,13 @@ fn text_chars(section: &Section) -> usize {
 
 /// `prose.length`: each judged section against its budget, then the sum.
 fn lengths(out: &mut Out, secs: &[&Section], resolved: &Resolved) {
-    let pick =
-        |shipped: Shipped, (ko, en): (usize, usize)| if shipped == Shipped::Ko { ko } else { en };
+    let pick = |shipped: Shipped, (ko, en): (usize, usize)| {
+        if matches!(shipped, Shipped::Ko | Shipped::Ja) {
+            ko
+        } else {
+            en
+        }
+    };
     let mut total = 0;
     for section in secs {
         let chars = text_chars(section);
@@ -2077,6 +2370,7 @@ fn prose(out: &mut Out, section: &Section, shipped: Shipped, scope: Scope) {
         return;
     }
     let blocks = blocks(section);
+    let mut ja_styles: Vec<(usize, String, JaStyle, String)> = Vec::new();
     for block in &blocks {
         let all = sentences(&block.text);
         for (offset, sentence) in &all {
@@ -2099,6 +2393,11 @@ fn prose(out: &mut Out, section: &Section, shipped: Shipped, scope: Scope) {
             for hit in sentence_hits(shipped, sentence, block.item, scope) {
                 out.push_hit(hit, key, line, excerpt(sentence));
             }
+            if shipped == Shipped::Ja {
+                if let Some((style, ending)) = ja_ending(sentence) {
+                    ja_styles.push((line, excerpt(sentence), style, ending));
+                }
+            }
             if !scope.structure {
                 continue;
             }
@@ -2108,13 +2407,14 @@ fn prose(out: &mut Out, section: &Section, shipped: Shipped, scope: Scope) {
                 .split('→')
                 .map(|clause| match shipped {
                     Shipped::En => words(clause).count(),
-                    Shipped::Ko => plain(clause).chars().count(),
+                    Shipped::Ko | Shipped::Ja => plain(clause).chars().count(),
                 })
                 .max()
                 .unwrap_or(0);
             let (threshold, unit) = match shipped {
                 Shipped::En => (EN_SENTENCE_WORDS, "words"),
                 Shipped::Ko => (KO_SENTENCE_CHARS, "characters"),
+                Shipped::Ja => (JA_SENTENCE_CHARS, "characters"),
             };
             if longest > threshold {
                 out.push(
@@ -2136,6 +2436,7 @@ fn prose(out: &mut Out, section: &Section, shipped: Shipped, scope: Scope) {
             );
         }
     }
+    ja_style_findings(out, key, ja_styles);
     // Table cells: the token rules read them, the sentence rules do not.
     for (line, cell) in table_cells(section) {
         let mut hits: Vec<Hit> = phrase_hits(shipped, &cell)
@@ -3168,6 +3469,120 @@ mod tests {
         assert!(!phrase_hits(Shipped::Ko, "서버가 응답한다.")
             .iter()
             .any(|(rule, _)| *rule == "prose.ai-vocabulary"));
+    }
+
+    #[test]
+    fn a_full_width_stop_ends_a_sentence_whatever_follows() {
+        let split = |t: &str| {
+            sentences(t)
+                .into_iter()
+                .map(|(_, s)| s.to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            split("保存する。結果を表示する！本当ですか？はい。"),
+            ["保存する。", "結果を表示する！", "本当ですか？", "はい。"]
+        );
+        assert_eq!(
+            split("「保存する。」次へ進む。"),
+            ["「保存する。」", "次へ進む。"]
+        );
+        assert_eq!(
+            split("==**保存する。**==次へ。"),
+            ["==**保存する。**==", "次へ。"]
+        );
+        // The ASCII stops still need whitespace or a closing mark after them.
+        assert_eq!(
+            split("a.b is a path. Next one."),
+            ["a.b is a path.", "Next one."]
+        );
+    }
+
+    #[test]
+    fn a_japanese_sentence_ending_is_polite_plain_or_not_judged() {
+        let style = |s: &str| ja_ending(s).map(|(style, _)| style == JaStyle::Polite);
+        for polite in [
+            "設定を変更します。",
+            "これは仕様です。",
+            "保存しました。",
+            "保存できません。",
+            "確認しましょう。",
+        ] {
+            assert_eq!(style(polite), Some(true), "{polite}");
+        }
+        for plain_style in [
+            "保存する。",
+            "結果が表示される。",
+            "保存した。",
+            "保存しない。",
+            "画面が速い。",
+            "これは仕様だ。",
+            "これは仕様である。",
+        ] {
+            assert_eq!(style(plain_style), Some(false), "{plain_style}");
+        }
+        for unjudged in [
+            "設定の保存",
+            "保存できますか。",
+            "保存しますか？",
+            "保存先は `a.txt`。",
+            "「保存」。",
+            "ユーザー。",
+            "保存すること。",
+            "なし。",
+            "主催者は予定表を見て → 追加すると → 表示される。",
+        ] {
+            assert_eq!(style(unjudged), None, "{unjudged}");
+        }
+        assert_eq!(
+            ja_ending("設定を変更します。").map(|(_, e)| e).as_deref(),
+            Some("ます")
+        );
+        assert_eq!(
+            ja_ending("結果を表示する。").map(|(_, e)| e).as_deref(),
+            Some("する")
+        );
+    }
+
+    #[test]
+    fn the_japanese_lists_match_phrases_outside_code_spans() {
+        let rules = |s: &str| -> Vec<(&'static str, String)> { phrase_hits(Shipped::Ja, s) };
+        let has = |s: &str, rule: &str| rules(s).iter().any(|(r, _)| *r == rule);
+        assert!(has("設定を保存することができる。", "prose.ja-wording"));
+        assert!(has("遅くなるかもしれない。", "prose.ja-wording"));
+        assert!(has("そうなる、かも。", "prose.ja-wording"));
+        assert!(!has("`することができる` と書く。", "prose.ja-wording"));
+        assert!(has("したがって一覧は並ぶ。", "prose.connective"));
+        assert!(has("実際、一覧は並ぶ。", "prose.connective"));
+        assert!(!has("実際の画面を開く。", "prose.connective"));
+        assert!(has("名前の変更ではなく削除である。", "prose.contrast"));
+        assert!(has("画面は非常に速い。", "prose.degree"));
+        assert!(!has("確実に保存する。", "prose.degree"));
+        assert!(has("堅牢な設計である。", "prose.ai-vocabulary"));
+        assert!(has("保存する必要がある。", "prose.evaluative"));
+        assert_eq!(
+            decision_history(Shipped::Ja, "会議で決定した。").as_deref(),
+            Some("決定した")
+        );
+    }
+
+    #[test]
+    fn japanese_dates_and_none_answers_are_read() {
+        let date = |s: &str| find_date(s, false);
+        assert_eq!(
+            date("2026年12月15日に決定").as_deref(),
+            Some("2026年12月15日")
+        );
+        assert_eq!(date("会議は12月15日です").as_deref(), Some("12月15日"));
+        assert_eq!(date("2026年12月の会議").as_deref(), Some("2026年12月"));
+        assert_eq!(date("の2026年12月15日").as_deref(), Some("2026年12月15日"));
+        for miss in ["12月は寒い", "15日間", "3か月"] {
+            assert_eq!(date(miss), None, "{miss}");
+        }
+        for none in ["なし。", "特になし。", "該当なし", "- なし"] {
+            assert!(is_none_answer(none), "{none}");
+        }
+        assert!(!is_none_answer("なしにする。"));
     }
 
     #[test]

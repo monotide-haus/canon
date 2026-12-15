@@ -575,7 +575,7 @@ warn, and a command that writes and judges it is refused
   **gate shipping, never approval**.
 - **Advisories (prose, `prose.*`)**: judged in the language the text is
   written in (`language:` overrides): phrase lists, code citations,
-  asides, dates and decision notes, stock vocabulary, Korean endings and
+  asides, dates and decision notes, stock vocabulary, Korean and Japanese endings and
   length budgets, in the normative sections plus Intent and Questions;
   sentence, paragraph and key-sentence rules in normative sections.
   Never an authorship verdict. `canon skills get brief-polish` has each rule.

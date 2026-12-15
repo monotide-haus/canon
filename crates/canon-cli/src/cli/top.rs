@@ -26,7 +26,7 @@ pub struct InitArgs {
     /// Install the canon skill for no harness: records an empty `skills.providers`
     #[arg(long)]
     pub no_harness: bool,
-    /// Language the briefs are written in (`en`, `ko`, or any tag: `en` headings, structure rules only); recorded as `language:` in canon.yaml
+    /// Language the briefs are written in (`en`, `ko`, `ja`, or any tag: `en` headings, structure rules only); recorded as `language:` in canon.yaml
     #[arg(long, value_name = "TAG")]
     pub language: Option<String>,
     #[command(flatten)]
