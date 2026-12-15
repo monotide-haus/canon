@@ -2,6 +2,24 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.56.0 (2026-12-16)
+
+Evidence says where it ran, a brief cites its design, and nobody approves a brief they wrote (`canon-0-56-live-proof`, `canon-0-56-brief-design-refs`, `canon-0-56-self-approval`, #246, #242).
+
+### Breaking
+
+- `canon changes create` and `canon briefs attribute` require `--actor` and a session, and `canon briefs approve --delegated` requires a session. Without one the command exits 2 with `INPUT_INVALID`.
+- The session defaults from the harness: `PI_SESSION_ID`, `CLAUDE_SESSION_ID` or `ANTIGRAVITY_CONVERSATION_ID`, the first one that is set. An explicit `--session` or `CANON_SESSION` that differs from it is `INPUT_INVALID`.
+- A change that is still open needs `canon briefs attribute <slug> --actor <id>` before its next delegated approval: a brief created before 0.56 has no author record, so `canon briefs approve --delegated` refuses it with `UNATTRIBUTED`.
+
+### Added
+
+- `@proof:package`, `@proof:stack` and `@proof:live` tags on a scenario say how far its evidence has to reach. `canon scenarios create --proof <level>` writes the tag, and `canon evidence add` and `canon evidence add-all` take `--proof <level>` and `--environment <text>`; `live` needs `--environment` (one non-blank line naming where it ran), and `canon evidence add-all --from-ci` records `package` unless told otherwise. `canon status` and `canon subjects get` count a subject's `@proof:live` scenarios that wait for live evidence.
+- `spec_coverage.require_proof` in `.canon/policy.yaml` (`scope`, and `mode: require | warn`) makes the gate hold each tagged scenario to its level. A `@proof:live` scenario with no live evidence is the uncovered cell `live_proof_missing`, a `@proof:stack` scenario with no stack or live evidence is `stack_proof_missing`, and a tag outside `package|stack|live` is `proof_tag_invalid`. With `mode: warn` the same findings are `proof_missing` advisories. `--override-reason` does not waive them.
+- `briefs.require_refs` in `canon.yaml` holds a feature brief to its design: a link to the design anchor (`design`), the module's place in the modules map (`modules`) and the imports it depends on (`imports`). `canon briefs check` reports `brief.design-ref`, `brief.module-place` and `brief.imports`; they block `canon briefs approve`. A brief that is already approved and unedited never blocks: a missing citation is skipped, and a cited anchor, file or module that has since disappeared is an advisory. Editing the brief turns every blocker back on. A brief may have a `## Materials` section, and the frontmatter keys `modules` and `imports`.
+- `.canon/changes/<slug>/authors.jsonl` records who wrote the brief. `canon changes create` writes the first record, and the new `canon briefs attribute <slug> --actor <id>` adds one for the brief as it is now.
+- A delegated approval (`canon briefs approve --delegated`) is refused, in this order, with `UNATTRIBUTED` (no author record carries the brief's current digest, or a line of `authors.jsonl` does not parse), `SELF_APPROVAL` (the approving actor or session wrote the brief), `NO_REVIEW`, `REVIEW_REVISE`, `SAME_ACTOR`, `SELF_REVIEW` (the latest plan review is by an author of the brief) and `OPEN_BLOCKER`. `canon briefs get` and `canon status` show `SELF_REVIEW` too.
+
 ## 0.55.0 (2026-12-15)
 
 Briefs can be written in Japanese (`canon-0-55-japanese`, #240).
