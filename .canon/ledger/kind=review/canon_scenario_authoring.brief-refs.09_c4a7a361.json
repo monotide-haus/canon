@@ -1,0 +1,36 @@
+{
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "reviewer",
+    "session_id": "ses_d215f81f4e5952b8f0c47c49"
+  },
+  "at": "2026-12-15T10:07:55.354530Z",
+  "code_tree": "85eae2be5b6f1f5eb3c6188c920a106e4356d670",
+  "kind": "review",
+  "pin": "1e699b96a9d055fba742b950219bad5aa134c48a",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:authoring_brief_refs_09_an_approved_brief_with_no_citations_stays_clean_until_it_is_edited"
+        ],
+        "role": "implementer",
+        "verdict": "faithful"
+      }
+    ],
+    "scenario_digest": "12540a29266985d503d0e6ff2cc999f182d5d411af758b9246e1261154ae1b9a",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-56-brief-design-refs/brief.md"
+  },
+  "review_id": "01M9WJRJET5G908WH1NRKWVD48",
+  "reviewer": "canon-owner",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-opus-5-5",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "authoring.brief-refs.09",
+  "schema": 2,
+  "worktree_dirty": false
+}
