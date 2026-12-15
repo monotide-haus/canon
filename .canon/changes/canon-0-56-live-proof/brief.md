@@ -27,9 +27,10 @@ canon records what class a piece of evidence is, which report cases it binds, an
 
 ==**A scenario tagged `@proof:live` counts as covered only when its newest evidence was recorded with `--proof live` and names the environment it ran in.**==
 
-- Scenarios take a third tag axis beside `@lane` and `@case`: `@proof:package`, `@proof:stack` or `@proof:live`. The values come from vocab like the other axes, and a repo may replace the set. A scenario with no `@proof` tag is `package`.
+- Scenarios take a third tag axis beside `@lane` and `@case`: `@proof:package`, `@proof:stack` or `@proof:live`. The set is closed and ordered `package < stack < live`; a repo cannot replace it, because the order, the default and the `live`-only rules depend on it. A scenario with no `@proof` tag is `package`.
 - `canon evidence add` and `canon evidence add-all` take `--proof <package|stack|live>`, default `package`. `--proof live` requires `--environment <text>`, one line naming the host or device and the build it ran (for example `gift-amd64b, serve image sha256:…`). The record stores both.
 - `canon gate check` reports `uncovered-cell` with reason `live_proof_missing` for a `@proof:live` scenario whose newest evidence is not `live`, and `stack_proof_missing` for a `@proof:stack` scenario whose newest evidence is `package`. Live evidence also satisfies `stack`.
+- Like `require_ci_run`, the check judges only in-scope scenarios outside `spec_coverage.exclude_lanes` that already have declared evidence; an audit record is ignored, and a scenario with no evidence belongs to `require_evidence`. Under `mode: require`, `canon subjects move <id> --to shipped` applies the same decision when `shipped` is in `scope`, and `--override-reason` does not waive it.
 - `spec_coverage.require_proof` in `.canon/policy.yaml` turns this on, with `scope` (subject statuses, default `[verifying, shipped]`) and `mode` (`require` default, or `warn` for advisories only). Absent, nothing changes from 0.55.
 - `canon status` and `canon subjects get` show, per subject, how many `@proof:live` scenarios are still waiting for live evidence.
 
@@ -43,21 +44,23 @@ canon records what class a piece of evidence is, which report cases it binds, an
 
 ### F1 Tagging
 
-The tag axis is read the way `@lane` is: from the scenario's tags at `canon inventory sync`, refused at the scaffold when the value is outside the set in force, and shown by `canon context`.
+The tag is read from the scenario's tags at `canon inventory sync`, refused at the scaffold when the value is outside `package|stack|live`, and shown by `canon context`.
 
 ### F2 Recording
 
-`--environment` is free text but required and one line. A `--proof live` record without it is refused with `EVIDENCE_ARGUMENT_INVALID`, field `--environment`. `canon evidence add-all --from-ci` records `package` unless `--proof` is given, so a CI run cannot claim live proof by default.
+`--environment` is free text, required for `--proof live`, non-empty and one line. A `--proof live` record without it is refused with `EVIDENCE_ARGUMENT_REQUIRED`, field `--environment`; a blank or multi-line value is refused with `EVIDENCE_ARGUMENT_INVALID`. `--environment` on a `package` or `stack` record is refused with `EVIDENCE_ARGUMENT_CONFLICT`, and so are both flags on `canon evidence audit`. `canon evidence add-all --from-ci` records `package` unless `--proof` is given, so a CI run cannot claim live proof by default.
 
 ### F3 Policy
 
-`require_proof` follows `require_ci_run`'s shape: `{}` means every default. A malformed section is an `uncovered-cell` violation naming the allowed keys, so a typo fails closed. Changing the policy needs `canon policy approve`, as today.
+`require_proof` sits under `spec_coverage` like `require_ci_run`: `{}` means `scope: [verifying, shipped]` and `mode: require`. `mode` accepts `require` or `warn`; omitting the section turns the check off. Under `mode: warn`, `canon gate check` emits one `proof_missing` advisory per scenario in `advisories[]`, shaped like `stale_evidence`, and exits 0. A malformed `require_proof` poisons `spec_coverage` and reports `uncovered-cell spec_coverage` naming the allowed keys or values, so a typo fails closed. When `require_ci_run` and `require_proof` both cover a scenario, its newest record must satisfy both (a CI job on the live host records `--from-ci --proof live --environment …`), or the repo separates them by `scope` or `exclude_lanes`. Changing the policy needs `canon policy approve`, as today.
 
 ## Acceptance
 
-- F1 Scenario: with `require_proof: {}`, a verifying subject's `@proof:live` scenario whose only evidence is `package` makes `canon gate check` report `uncovered-cell` reason `live_proof_missing`. Failure path: the same scenario with live evidence passes.
+- F1 Scenario: with `require_proof: {}`, a verifying subject's `@proof:live` scenario with live evidence passes `canon gate check`. Failure path: the same scenario whose only evidence is `package` reports `uncovered-cell` reason `live_proof_missing`.
+- F1 Scenario: `@proof:live` on a scenario passes the scaffold. Failure path: `@proof:bogus` is refused at the scaffold as outside `package|stack|live`.
+- F1 Scenario: under `mode: require` with `shipped` in scope, `canon subjects move --to shipped` of a subject with a `live_proof_missing` scenario is refused, and `--override-reason` does not waive it.
 - F1 Scenario: a `@proof:stack` scenario with live evidence passes, and with package evidence reports `stack_proof_missing`.
-- F2 Scenario: `canon evidence add --proof live` with no `--environment` is refused with field `--environment`. Failure path: `--proof sometimes` is refused as outside the set.
+- F2 Scenario: `canon evidence add --proof live --environment "gift-amd64b, serve image sha256:abc"` records both fields. Failure path: with no `--environment` it is refused with `EVIDENCE_ARGUMENT_REQUIRED`; a multi-line value with `EVIDENCE_ARGUMENT_INVALID`; `--proof sometimes` as outside the set.
 - F2 Scenario: `canon evidence add-all --from-ci` with no `--proof` records `package`.
 - F3 Scenario: `require_proof: { mode: warn }` lists the cell as an advisory and exits 0. Failure path: `require_proof: { mode: maybe }` fails the gate naming the allowed values.
 - F3 Scenario: with no `require_proof` section, a `@proof:live` scenario with package evidence passes as in 0.55.
@@ -66,7 +69,7 @@ The tag axis is read the way `@lane` is: from the scenario's tags at `canon inve
 
 - Assumption: three values are enough; `stack` is a real database or service started for the test (Docker, `initdb`), `live` is the installation a person uses.
 - Assumption: canon does not check that `--environment` is true; the reviewer of the scenario does, and an independent review is still required.
-- Assumption: a newer `package` record after a `live` one reopens a `@proof:live` scenario, because the newest record is what the gate reads.
+- Assumption: a newer `package` record after a `live` one reopens a `@proof:live` scenario, because the newest declared record is what the gate reads, as for `require_ci_run`. Teams keep `@proof:live` scenario ids out of package-only `add-all` reports, or record live proof again after the batch.
 
 ## Out of scope
 
