@@ -50,7 +50,9 @@ fn repo() -> TempDir {
     let dir = TempDir::new().unwrap();
     let path = dir.path();
     let run = |program: &str, args: &[&str]| {
-        let out = Command::new(program)
+        let mut command = Command::new(program);
+        hermetic::scrub(&mut command);
+        let out = command
             .current_dir(path)
             .args(args)
             .env_remove("CANON_ROLE")
