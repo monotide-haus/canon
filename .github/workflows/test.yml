@@ -5,9 +5,9 @@ name: Test
 # `rustc --version` differs from that file. The path-filter-free checks live in
 # pr-guard.yml.
 #
-# `offline` is the baseline `cargo test --workspace` gate — zero network,
-# runs on every PR touching Rust sources — followed by canon's own gate
-# over its own spec corpus. `launcher` tests the npm launcher every user
+# `offline` is the baseline workspace suite, run by cargo-nextest — zero network, runs on every PR touching Rust sources — in two partitions
+# (`--partition hash:k/2`, one matrix leg each; the legs share the other steps), with canon's own gate over its own spec corpus on leg 1. The job `witness` after it
+# merges what the legs recorded and holds it against the spec (T9). `launcher` tests the npm launcher every user
 # runs. `platformer` runs the example game's own tests, the ones its
 # scenarios' evidence binds. `bench-shape` (0.29) holds the cost of `canon
 # gate check`, `canon status` and batch `canon evidence add` to the size of
@@ -33,7 +33,7 @@ name: Test
 # measured, rounded up to 5) and a pull request run is cancelled by the next push to the same pull request. The runners are pinned to `ubuntu-26.04`, the image
 # every time and size measured here comes from (the floating label moves to it between 2026-10-19 and 2026-11-19).
 #
-# Tested trees (0.44, `canon-0-44-ci-optimize`): a pull request run whose eight jobs (`offline`, `clippy`, `atip`, `bench-shape`, `rust`, `audit`, `launcher`, `platformer`)
+# Tested trees (0.44, `canon-0-44-ci-optimize`): a pull request run whose nine jobs (`offline`, `witness`, `clippy`, `atip`, `bench-shape`, `rust`, `audit`, `launcher`, `platformer`)
 # are all green ends with the job `record`, which uploads the artifact `tested-<tree of the merge ref>` (14 days). The first job `tested`
 # runs on every run; on a push to main it asks `scripts/ci-tested.py` whether that artifact exists for the tree of the pushed commit and came from a green
 # `pull_request` run of this repository's test.yml, and says so in its output `tested`. Only `true` (not `false`, not empty, not a failed job) makes the run a
@@ -175,15 +175,23 @@ jobs:
   # The same suite again, but under conditions the shared `rust` job cannot give, so not a second run of the same test: a network namespace of its own
   # (0.51 F8: no local-mode command needs the network), a fresh HOME for DuckDB, three callers, a real Forgejo and the released 0.50.0, the output
   # witness (T9), canon's own gate and the start cost.
+  #
+  # Two legs (`canon-ci-speed`): leg k of 2 runs cargo-nextest `--partition hash:k/2` of the suite (a split by test count; the two partitions together run each
+  # test once). The steps that must run once are shared out: leg 1 runs the gate, the valgrind install, the start cost and, in its namespace, the doc tests
+  # and the ignored `no_network` check; leg 2 runs the fresh-HOME DuckDB tests, the three callers, the released 0.50.0 and the Forgejo tests (about the same time each).
+  # The output witness reads what the whole suite recorded, so each leg uploads its record and the job `witness` checks the two together, once.
   offline:
-    name: canon-only conditions (no network, fresh HOME, callers, Forgejo, witness, start cost)
+    name: canon-only conditions, partition ${{ matrix.partition }}/2 (no network, fresh HOME, callers, Forgejo, start cost)
     runs-on: ubuntu-26.04
     needs: tested
     if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [1, 2]
     env:
       SEED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.tested.outputs.tested == 'true' }}
-    # The longest run measured was 31.0 minutes (0.52.0, PR #184; the no-network step 18.2 of them); the limit is three times
-    # that, rounded up to 5.
+    # The longest run measured was 31.0 minutes (0.52.0, PR #184) as one job; the limit stays at three times that, rounded up to 5, for a leg.
     timeout-minutes: 95
     steps:
       # Full history: `canon gate check` below reads each review written
@@ -196,6 +204,13 @@ jobs:
 
       - name: Install Rust
         uses: ./.github/actions/setup-rust
+
+      # Pinned: the action by full commit SHA (the one `rust.yml` uses) and the tool by version, from that action's manifest.
+      - name: Install cargo-nextest
+        if: env.SEED != 'true'
+        uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
+        with:
+          tool: cargo-nextest@0.9.152
 
       - name: Restore cargo cache
         id: cache
@@ -241,13 +256,13 @@ jobs:
       # (any Cargo.lock change) the cache is empty and resolution fails
       # before a single test runs, so fetch the locked set first.
       - name: cargo fetch --locked
-        if: ${{ env.SEED != 'true' || steps.cache.outputs.cache-hit != 'true' }}
+        if: ${{ env.SEED != 'true' || (steps.cache.outputs.cache-hit != 'true' && matrix.partition == 1) }}
         run: cargo fetch --locked
 
       # The build of every test of the workspace, apart from the run: what is saved to the cache (on main) waits for this step and not for the tests,
       # so a failing test still leaves the dependencies' build behind. The run below finds everything built. A failed `cargo fetch` stops before it.
       - name: cargo test --workspace --no-run (build the tests)
-        if: ${{ env.SEED != 'true' || steps.cache.outputs.cache-hit != 'true' }}
+        if: ${{ env.SEED != 'true' || (steps.cache.outputs.cache-hit != 'true' && matrix.partition == 1) }}
         id: build
         run: cargo test --workspace --locked --offline --no-run
 
@@ -256,7 +271,7 @@ jobs:
       # findings, and subjects are tracked. This is the step that would have caught nine specced-but-unattested scenarios sitting red for
       # two weeks while every test passed. A red gate stops the job before the tests run.
       - name: canon gate check (canon's own corpus)
-        if: env.SEED != 'true'
+        if: env.SEED != 'true' && matrix.partition == 1
         run: |
           set -euo pipefail
           cargo build --locked --offline -p canon-cli
@@ -264,28 +279,32 @@ jobs:
           ./target/debug/canon gate check
 
       - name: Install valgrind
-        if: env.SEED != 'true'
+        if: env.SEED != 'true' && matrix.partition == 1
         uses: ./.github/actions/setup-valgrind
 
       # The start cost of one call in the build the tests run (dev profile): `scripts/start-cost.py` fails over the limit (see the top of this file).
       - name: the start cost holds (callgrind, dev build)
-        if: env.SEED != 'true'
+        if: env.SEED != 'true' && matrix.partition == 1
         run: |
           set -euo pipefail
           python3 scripts/start-cost.py --canon target/debug/canon --build dev
 
       # `CANON_WITNESS_DIR`: a debug `canon` records each JSON document it prints there (T9),
-      # and the witness step below holds the recording against the outputs the spec declares.
+      # and the job `witness` holds the recording of both legs against the outputs the spec declares.
       # The tests of the checker (`atip check`) are the atip repo's: the `atip` crate and the checker are dependencies of canon, no member of this workspace.
       # The suite runs in a network namespace of its own with only loopback up (0.51 F8: no local-mode command needs the network), as the
       # runner's own user (a second user namespace maps it back, so a test of file permissions does not run as root); `no_network` then
       # fails in the same namespace if it had a route out. Ubuntu's AppArmor stops an unprivileged user namespace unless the sysctl allows it.
-      # Four tests are left to the next step: they run `canon report build|snapshot` with a fresh HOME, and the DuckDB CLI those run fetches
-      # its `json` extension from extensions.duckdb.org into that HOME (the view layer's `INSTALL json`); canon itself sends nothing.
-      - name: cargo test --workspace (no network)
+      # Four tests are left to the fresh-HOME step: they run `canon report build|snapshot` with a fresh HOME,
+      # and the DuckDB CLI those run fetches its `json` extension from extensions.duckdb.org into that HOME (the view layer's `INSTALL json`); canon itself sends nothing.
+      # They are skipped here by name (a substring, as `cargo test --skip` matched), in the nextest filter `$SKIPS`, which the inner shell reads from its environment.
+      # nextest does not run doc tests: leg 1 runs them (and the ignored `no_network` check) in its namespace, once.
+      - name: cargo nextest run --workspace (no network)
         if: env.SEED != 'true'
         env:
           CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
+          PARTITION: ${{ matrix.partition }}
+          SKIPS: not (test(~a_declared_idempotent_write_leaf_is_a_no_op_the_second_time) | test(~every_batch_leaf_answers_a_one_element_batch_with_its_batch_report) | test(~ledger_naming_14_a_file_name_that_disagrees_with_its_body_changes_no_count) | test(~every_leaf_has_an_example_and_it_runs_in_a_scratch_repo))
         run: |
           set -euo pipefail
           mkdir -p "$CANON_WITNESS_DIR"
@@ -295,14 +314,17 @@ jobs:
           unshare --user --map-root-user --net -- bash -euo pipefail -c '
             ip link set lo up
             exec unshare --user --map-user="$1" --map-group="$2" -- bash -euo pipefail -c "
-              cargo test --workspace --locked --offline -- --skip a_declared_idempotent_write_leaf_is_a_no_op_the_second_time --skip every_batch_leaf_answers_a_one_element_batch_with_its_batch_report --skip ledger_naming_14_a_file_name_that_disagrees_with_its_body_changes_no_count --skip every_leaf_has_an_example_and_it_runs_in_a_scratch_repo
-              cargo test -p canon-cli --locked --offline --test no_network -- --ignored
+              cargo nextest run --workspace --locked --offline --partition hash:\$PARTITION/2 -E \"\$SKIPS\"
+              if [ \"\$PARTITION\" = 1 ]; then
+                cargo test --workspace --doc --locked --offline
+                cargo test -p canon-cli --locked --offline --test no_network -- --ignored
+              fi
             "
           ' _ "$(id -u)" "$(id -g)"
 
       # The four tests whose `canon report` calls let DuckDB fetch its `json` extension (the step above says why).
       - name: the tests that run DuckDB with a fresh HOME
-        if: env.SEED != 'true'
+        if: env.SEED != 'true' && matrix.partition == 2
         env:
           CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
         run: >-
@@ -313,7 +335,7 @@ jobs:
       # The unit tests under three callers (none, an implementer with an actor, an unknown role): a test that reads CANON_ROLE or CANON_ACTOR fails in one of them.
       # Only canon-cli has such tests, so only its lib runs here; the step above already runs every other crate's lib tests, which read no caller.
       - name: unit tests under three callers
-        if: env.SEED != 'true'
+        if: env.SEED != 'true' && matrix.partition == 2
         run: |
           env -u CANON_ROLE -u CANON_ACTOR cargo test -p canon-cli --lib --locked --offline
           env CANON_ROLE=implementer CANON_ACTOR=impl-someone cargo test -p canon-cli --lib --locked --offline
@@ -325,7 +347,7 @@ jobs:
       # The released canon 0.50.0 (npm's linux x64 package, pinned by its sha256) for the F8 compatibility test: it refuses a repository
       # in remote mode.
       - name: Fetch the released canon 0.50.0
-        if: env.SEED != 'true'
+        if: env.SEED != 'true' && matrix.partition == 2
         run: |
           set -euo pipefail
           dir="$RUNNER_TEMP/canon-0.50.0"
@@ -337,27 +359,42 @@ jobs:
           echo "CANON_050_BIN=$dir/package/bin/canon" >> "$GITHUB_ENV"
 
       - name: remote mode against a local Forgejo
-        if: env.SEED != 'true'
+        if: env.SEED != 'true' && matrix.partition == 2
         env:
           CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
         run: cargo test -p canon-server -p canon-cli --locked --offline --test server_forgejo --test remote_mode --test remote_classes -- --ignored
 
-      - name: every declared output was emitted by the suite (witness)
+      # What this leg recorded, as one file: the job `witness` merges the two legs' (the file names of the recording are process ids, which two runners can share).
+      - name: Gather what this leg recorded
         if: env.SEED != 'true'
         env:
           CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
-        run: cargo test -p canon-cli --locked --offline --test output_witness_coverage -- --ignored
+          PARTITION: ${{ matrix.partition }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/witness-out"
+          find "$CANON_WITNESS_DIR" -name '*.ndjson' -print0 | xargs -0 -r cat > "$RUNNER_TEMP/witness-out/leg-$PARTITION.ndjson"
+
+      - name: Hand over the record of this leg (witness)
+        if: env.SEED != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canon-witness-${{ matrix.partition }}
+          path: ${{ runner.temp }}/witness-out/leg-${{ matrix.partition }}.ndjson
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
 
       # Main only, when no cache of this exact key was restored, and only after the build step succeeded: a failed test does not stop it, a failed
       # `cargo fetch` (before the build) does (see the top of this file).
       - name: Keep only the dependency build
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' && matrix.partition == 1 }}
         env:
           CACHE_KEY: canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
         run: scripts/ci-strip-workspace-build.sh
 
       - name: Save cargo cache
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' && matrix.partition == 1 }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -366,6 +403,56 @@ jobs:
             ~/.cargo/git/db/
             target/
           key: canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+
+  # The output witness (T9): every output the spec declares was emitted at least once by the suite. The suite ran in the two legs of `offline` (and the
+  # DuckDB and Forgejo tests in leg 2), so this job takes both records, puts them in one directory and runs the check once. It builds only what that test needs,
+  # from the cache of `offline` (restored, never saved). A seeding run has no record to check and skips it.
+  witness:
+    name: every declared output was emitted by the suite (witness)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    needs: [tested, offline]
+    if: ${{ !cancelled() && needs.offline.result == 'success' && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.tested.outputs.tested == 'true') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: ./.github/actions/setup-rust
+
+      - name: Restore cargo cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          restore-keys: |
+            canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-
+
+      - name: Take the record of both legs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: canon-witness-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/canon-witness
+
+      # A leg whose record is missing or empty would leave outputs unwitnessed that the other leg does not reach: stop before the check says so.
+      - name: Both legs handed over a record
+        run: |
+          set -euo pipefail
+          for leg in 1 2; do
+            test -s "$RUNNER_TEMP/canon-witness/leg-$leg.ndjson" || { echo "::error::the record of leg $leg is missing or empty"; exit 1; }
+          done
+
+      - name: cargo fetch --locked
+        run: cargo fetch --locked
+
+      - name: every declared output was emitted by the suite (witness)
+        env:
+          CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
+        run: cargo test -p canon-cli --locked --offline --test output_witness_coverage -- --ignored
 
   # 0.30: the lint gate for rust-coding-rules.md, what `rust.yml` (the `rust` job) does not run. Every Rust job here runs the
   # toolchain `rust-toolchain.toml` pins; a floating stable adds lints
@@ -764,11 +851,11 @@ jobs:
         working-directory: examples/platformer
         run: bun run test:junit
 
-  # The last job of a pull request run: when the eight jobs above are all green, the tree of this merge ref is recorded as tested (see the top of this
+  # The last job of a pull request run: when the nine jobs above are all green, the tree of this merge ref is recorded as tested (see the top of this
   # file). Re-running failed jobs until they are green runs it again and replaces the marker. Nothing else uploads a `tested-` artifact.
   record:
     name: Record that this tree was tested
-    needs: [offline, clippy, atip, bench-shape, rust, audit, launcher, platformer]
+    needs: [offline, witness, clippy, atip, bench-shape, rust, audit, launcher, platformer]
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5

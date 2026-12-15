@@ -1,0 +1,26 @@
+{
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "reviewer",
+    "session_id": "ses_d215f81f4e5952b8f0c47c49"
+  },
+  "at": "2026-12-15T16:07:24.522389Z",
+  "change_id": "canon-ci-speed",
+  "kind": "review",
+  "pin": "c3f8ae05555dba3c07941774615b7a51d477c992",
+  "plan": {
+    "digest": "sha256:f78aa02e6aaca35bdd21c2d67e857142ea788e5888b53edc556e43d11656c79e",
+    "round": 1,
+    "verdict": "approve"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-ci-speed/brief.md"
+  },
+  "review_id": "01M9X7AT3A76E2JSNPD9TXXWE1",
+  "reviewer": "canon-owner",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-opus-5-5",
+  "reviewer_provider": "anthropic",
+  "schema": 2
+}
