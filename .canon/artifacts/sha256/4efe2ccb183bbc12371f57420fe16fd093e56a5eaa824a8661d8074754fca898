@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="9" skipped="0" failures="0" errors="0" uuid="71b7f052-bc55-438a-aef9-b1fdcd86bcc5" timestamp="2026-12-15T13:13:46.200+09:00" time="3.761">
+    <testsuite name="canon-cli::brief_prose" tests="9" skipped="0" errors="0" failures="0">
+        <testcase name="authoring_brief_check_27_a_language_that_is_not_a_tag_is_refused" classname="canon-cli::brief_prose" timestamp="2026-12-15T13:13:46.204+09:00" time="1.922"/>
+        <testcase name="authoring_brief_check_26_a_new_brief_in_a_ja_repo_is_guided_in_japanese_under_english_headings" classname="canon-cli::brief_prose" timestamp="2026-12-15T13:13:46.204+09:00" time="2.402"/>
+        <testcase name="authoring_brief_check_04_chinese_script_is_named_and_gets_no_prose_rules" classname="canon-cli::brief_prose" timestamp="2026-12-15T13:13:46.204+09:00" time="2.455"/>
+        <testcase name="authoring_brief_check_28_a_weak_or_redundant_phrase_is_reported_outside_code_spans" classname="canon-cli::brief_prose" timestamp="2026-12-15T13:13:46.204+09:00" time="3.119"/>
+        <testcase name="authoring_brief_check_29_a_section_mixing_plain_and_polite_reports_the_smaller_style" classname="canon-cli::brief_prose" timestamp="2026-12-15T13:13:48.128+09:00" time="1.545"/>
+        <testcase name="authoring_brief_check_30_sentences_split_at_full_width_stops_and_are_limited_to_100_characters" classname="canon-cli::brief_prose" timestamp="2026-12-15T13:13:48.606+09:00" time="1.231"/>
+        <testcase name="authoring_brief_check_31_a_japanese_none_answer_counts_as_the_answer" classname="canon-cli::brief_prose" timestamp="2026-12-15T13:13:48.659+09:00" time="1.239"/>
+        <testcase name="authoring_brief_check_33_a_korean_section_of_a_japanese_brief_gets_the_korean_rules" classname="canon-cli::brief_prose" timestamp="2026-12-15T13:13:49.674+09:00" time="0.271"/>
+        <testcase name="authoring_brief_check_32_a_brief_in_japanese_with_no_language_gets_the_japanese_rules" classname="canon-cli::brief_prose" timestamp="2026-12-15T13:13:49.323+09:00" time="0.638"/>
+    </testsuite>
+</testsuites>
