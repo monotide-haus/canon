@@ -59,6 +59,7 @@ pub fn path(cmd: &Command) -> &'static str {
         Command::Brief { action } => match action {
             BriefCommand::Show(_) => "briefs get",
             BriefCommand::Check(_) => "briefs check",
+            BriefCommand::Attribute(_) => "briefs attribute",
             BriefCommand::Approve(_) => "briefs approve",
         },
         Command::Inventory { action } => match action {

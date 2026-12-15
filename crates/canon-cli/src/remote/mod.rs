@@ -56,6 +56,7 @@ pub const CLASSES: &[(&str, Class, &str)] = &[
     ("artifacts prune", Class::Unsupported, "deletes local blobs of .canon/ as a whole"),
     ("artifacts store", Class::Record, "writes blobs into the tracked artifact store"),
     ("briefs approve", Class::Record, RECORDS),
+    ("briefs attribute", Class::Record, "appends an author record to the change's authors.jsonl, a record file under .canon/"),
     ("changes create", Class::Record, RECORDS),
     ("changes defer", Class::Record, RECORDS),
     ("changes drop", Class::Record, RECORDS),

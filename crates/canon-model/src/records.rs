@@ -549,6 +549,16 @@ pub struct Scenario {
         deserialize_with = "deserialize_axis_slug"
     )]
     pub case: Option<String>,
+    /// Where the scenario must be proven (0.56), from its `@proof:<level>` tag: `package`,
+    /// `stack` or `live`. Absent means `package` ([`ProofLevel::DEFAULT`]). Additive and skipped
+    /// when absent, so an untagged `Scenario` is byte-identical on the wire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proof: Option<ProofLevel>,
+    /// The raw value of a `@proof:<value>` tag outside `package|stack|live` (0.56), kept so the gate can
+    /// refuse it (`proof_tag_invalid`) instead of reading the scenario as `package`. Absent when the tag
+    /// is valid or missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proof_invalid: Option<String>,
     /// The durable [`Subject`] this scenario is specced against (s36,
     /// additive — `#[serde(default, skip_serializing_if =
     /// "Option::is_none")]`, so a pre-s36 `Scenario` is byte-identical
@@ -623,6 +633,8 @@ impl Scenario {
             scenario_digest: None,
             lane: None,
             case: None,
+            proof: None,
+            proof_invalid: None,
             subject_id: None,
             removed: false,
             steps: Vec::new(),
@@ -1687,6 +1699,51 @@ pub struct CiRun {
     pub reports: Vec<CiReport>,
 }
 
+/// Where the code under test ran (0.56): the closed, ordered set `package < stack < live`.
+/// `package` is a test inside one package against fakes or memory stores, `stack` a real
+/// database or service started for the test, `live` the installation a person uses. A scenario
+/// tagged `@proof:<level>` and a record written with `--proof <level>` both carry one; a repo
+/// cannot replace the set, because the order, the default and the `live`-only rules depend on it.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ProofLevel {
+    Package,
+    Stack,
+    Live,
+}
+
+impl ProofLevel {
+    /// Every level, weakest first.
+    pub const ALL: [ProofLevel; 3] = [ProofLevel::Package, ProofLevel::Stack, ProofLevel::Live];
+
+    /// What an absent `@proof` tag or `proof` field means.
+    pub const DEFAULT: ProofLevel = ProofLevel::Package;
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ProofLevel::Package => "package",
+            ProofLevel::Stack => "stack",
+            ProofLevel::Live => "live",
+        }
+    }
+
+    /// The level named `name`, `None` outside the closed set.
+    pub fn parse(name: &str) -> Option<ProofLevel> {
+        ProofLevel::ALL.into_iter().find(|l| l.as_str() == name)
+    }
+
+    /// The set as `package|stack|live`, for a refusal's message.
+    pub fn allowed() -> String {
+        ProofLevel::ALL
+            .iter()
+            .map(|l| l.as_str())
+            .collect::<Vec<_>>()
+            .join("|")
+    }
+}
+
 impl CiRun {
     /// How many cases ran: `passed + failed` over every report. A skipped case did not run.
     pub fn cases_run(&self) -> u64 {
@@ -1864,6 +1921,14 @@ pub struct EvidenceRecord {
         deserialize_with = "present_value"
     )]
     pub ci: Option<CiRun>,
+    /// Where the code under test ran (0.56, `--proof`). Absent on a record written before 0.56
+    /// and on an audit, and read as `package` ([`ProofLevel::DEFAULT`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proof: Option<ProofLevel>,
+    /// The host or device and the build the run was on (0.56, `--environment`): one line of free
+    /// text, required for `--proof live`. A claim: canon does not check it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<String>,
 }
 
 impl EvidenceRecord {
@@ -1900,7 +1965,21 @@ impl EvidenceRecord {
             code_tree: None,
             worktree_dirty: None,
             ci: None,
+            proof: None,
+            environment: None,
         }
+    }
+
+    /// The level this record proves at: its `proof`, `package` when it names none.
+    pub fn proof_level(&self) -> ProofLevel {
+        self.proof.unwrap_or(ProofLevel::DEFAULT)
+    }
+
+    /// Record where the code under test ran (0.56).
+    pub fn with_proof(mut self, proof: ProofLevel, environment: Option<String>) -> Self {
+        self.proof = Some(proof);
+        self.environment = environment;
+        self
     }
 
     /// Record the code this evidence was recorded against (0.28 D7b).
@@ -3800,6 +3879,55 @@ mod tests {
                 "a present `{field}: null` must fail deserialize, never collapse to the absent default"
             );
         }
+    }
+
+    #[test]
+    fn proof_levels_are_the_closed_ordered_set_package_stack_live() {
+        assert!(ProofLevel::Package < ProofLevel::Stack && ProofLevel::Stack < ProofLevel::Live);
+        assert_eq!(ProofLevel::DEFAULT, ProofLevel::Package);
+        assert_eq!(ProofLevel::allowed(), "package|stack|live");
+        for level in ProofLevel::ALL {
+            assert_eq!(ProofLevel::parse(level.as_str()), Some(level));
+        }
+        for outside in ["bogus", "Live", "", "live "] {
+            assert_eq!(ProofLevel::parse(outside), None, "{outside:?}");
+        }
+    }
+
+    #[test]
+    fn a_record_without_proof_reads_as_package_and_stays_byte_identical() {
+        let at = serde_json::to_value(Utc::now()).unwrap();
+        let json = serde_json::json!({
+            "schema": 1,
+            "kind": "evidence",
+            "at": at,
+            "actor": {"agent_id": "codex-cli", "role": "implementer"},
+            "verdict": "faithful",
+        });
+        let record: EvidenceRecord = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(record.proof_level(), ProofLevel::Package);
+        assert_eq!(serde_json::to_value(&record).unwrap(), json);
+
+        let live = record.with_proof(ProofLevel::Live, Some("gift-amd64b".to_string()));
+        let written = serde_json::to_value(&live).unwrap();
+        assert_eq!(written["proof"], "live");
+        assert_eq!(written["environment"], "gift-amd64b");
+        let back: EvidenceRecord = serde_json::from_value(written).unwrap();
+        assert_eq!(back, live);
+    }
+
+    #[test]
+    fn a_record_with_a_proof_outside_the_set_fails_to_deserialize() {
+        let at = serde_json::to_value(Utc::now()).unwrap();
+        let json = serde_json::json!({
+            "schema": 1,
+            "kind": "evidence",
+            "at": at,
+            "actor": {"agent_id": "codex-cli", "role": "implementer"},
+            "verdict": "faithful",
+            "proof": "sometimes",
+        });
+        serde_json::from_value::<EvidenceRecord>(json).unwrap_err();
     }
 
     fn sha(byte: char) -> Sha {

@@ -1,0 +1,34 @@
+{
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "reviewer",
+    "session_id": "ses_d215f81f4e5952b8f0c47c49"
+  },
+  "at": "2026-12-15T08:05:10.849871Z",
+  "code_tree": "e22b01de6eb06f7319ca0118917d3572a4097e80",
+  "kind": "review",
+  "pin": "bd35944fb4efc6293faf8edf2d1871bd3cfa50e0",
+  "pins": {
+    "checks": [
+      {
+        "checks": [],
+        "role": "implementer",
+        "verdict": "faithful"
+      }
+    ],
+    "scenario_digest": "5bfe0bbf8be12a592569f63e52b324f648493a168d802b841fc7edebc8995b46",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-56-live-proof/brief.md"
+  },
+  "review_id": "01M9WBQTJ1TMZWWJP0ZH9GDEYP",
+  "reviewer": "canon-owner",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-opus-5-5",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "gate.proof.10",
+  "schema": 2,
+  "worktree_dirty": false
+}

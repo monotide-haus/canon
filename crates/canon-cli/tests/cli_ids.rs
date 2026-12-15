@@ -150,6 +150,10 @@ fn repo_with_change() -> TempDir {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",

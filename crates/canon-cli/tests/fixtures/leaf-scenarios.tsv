@@ -8,6 +8,7 @@ artifacts.prune	artifacts.prune.01,artifacts.prune.04	artifacts.prune.02,artifac
 artifacts.store	evidence.add.17,inventory.sync.40	inventory.sync.42
 artifacts.verify	evidence.add.116	evidence.add.117
 briefs.approve	skills.install.20,report.dashboard.06,subject.lifecycle.61	skills.install.68,subject.lifecycle.62
+briefs.attribute	gate.self-approval.01,gate.self-approval.03	gate.self-approval.02
 briefs.check	authoring.brief-check.01,authoring.brief-check.05	authoring.brief-check.06,authoring.brief-check.16
 briefs.get	authoring.brief-check.01	context.capability.45
 changes.create	authoring.change.01	authoring.change.02,authoring.change.03

@@ -12,7 +12,8 @@
 //! # Sections
 //! A section starts at a `##` line whose text, trimmed and compared exactly
 //! (case included), is the English heading of a known section
-//! ([`FEATURE_SECTIONS`], [`CHORE_SECTIONS`]); the key and the role come from
+//! ([`FEATURE_SECTIONS`], [`CHORE_SECTIONS`], and the optional trailing
+//! [`MATERIALS`] of 0.56, which the kind tables do not list); the key and the role come from
 //! that table. A `##` line that is not a known heading is body text of the
 //! section before it, as is every line inside a code fence. A brief with fewer
 //! than two distinct known headings has no sections ([`Brief::sections`] is
@@ -25,7 +26,8 @@
 //! count or language detection reads them. The keys are `kind` (`chore`) and
 //! `waive` (a list of `rule`, `section`, `reason` and optionally `match`) and `touches` (0.53: a list of
 //! `deletion`, `contact`, `hands`, `money`, what the brief says it deletes, whom it contacts, whose hands it needs, what it costs;
-//! `[]` declares none of the four, no key declares nothing).
+//! `[]` declares none of the four, no key declares nothing), `modules` (0.56: a list of module names) and `imports` (0.56: a list of
+//! `<repo>@<sha>:<path>` strings, or `{ none: "<reason>" }`; what is wrong with its value is the checker's finding, not a frontmatter problem).
 //! [`Brief::frontmatter`] reports what could not be read.
 //!
 //! # The old format
@@ -216,13 +218,25 @@ pub const CHORE_SECTIONS: [SectionDef; 5] = [
     },
 ];
 
-/// Every known section, feature then chore (a heading both share is listed once).
+/// The optional `## Materials` section (0.56): the sources a brief rests on, written last. It is in no kind's section list, so a brief
+/// without it is complete and no rule orders it; its links are what `briefs.require_refs.design` reads.
+pub const MATERIALS: SectionDef = SectionDef {
+    key: "materials",
+    role: Role::Context,
+    heading: "Materials",
+    shipped_ko_heading: "",
+};
+
+/// Every known section, feature then chore (a heading both share is listed once), then [`MATERIALS`].
 fn known() -> impl Iterator<Item = &'static SectionDef> {
-    FEATURE_SECTIONS.iter().chain(
-        CHORE_SECTIONS
-            .iter()
-            .filter(|chore| !FEATURE_SECTIONS.iter().any(|f| f.key == chore.key)),
-    )
+    FEATURE_SECTIONS
+        .iter()
+        .chain(
+            CHORE_SECTIONS
+                .iter()
+                .filter(|chore| !FEATURE_SECTIONS.iter().any(|f| f.key == chore.key)),
+        )
+        .chain(std::iter::once(&MATERIALS))
 }
 
 /// The section whose English heading is `heading` (trimmed, case-sensitive).
@@ -231,10 +245,10 @@ pub fn def_of_heading(heading: &str) -> Option<&'static SectionDef> {
     known().find(|def| def.heading == heading)
 }
 
-/// The section whose shipped Korean heading is `heading`.
+/// The section whose shipped Korean heading is `heading` (a section canon 0.30 never shipped has none).
 pub fn def_of_shipped_ko_heading(heading: &str) -> Option<&'static SectionDef> {
     let heading = heading.trim();
-    known().find(|def| def.shipped_ko_heading == heading)
+    known().find(|def| !def.shipped_ko_heading.is_empty() && def.shipped_ko_heading == heading)
 }
 
 /// The role `key` has in a brief of either kind, if canon knows the key.
@@ -293,6 +307,33 @@ pub struct WaiverEntry {
     pub not_text: Vec<String>,
 }
 
+/// The `modules` of the frontmatter (0.56).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Modules {
+    /// The file line of the `modules:` key.
+    pub line: usize,
+    pub names: Vec<String>,
+}
+
+/// What the `imports` key holds (0.56), as written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Imports {
+    /// A list: the text of each entry, `None` for an entry that is not text.
+    List(Vec<Option<String>>),
+    /// `{ none: "<reason>" }`: the reason, empty when the key has no text.
+    None { reason: String },
+    /// Anything else (the text `none`, no value, a number, another mapping): what it is, in words.
+    Other(String),
+}
+
+/// The `imports` of the frontmatter (0.56).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImportsDecl {
+    /// The file line of the `imports:` key.
+    pub line: usize,
+    pub value: Imports,
+}
+
 /// What the frontmatter said.
 #[derive(Debug, Clone, Default)]
 pub struct Frontmatter {
@@ -304,8 +345,12 @@ pub struct Frontmatter {
     pub waivers: Vec<WaiverEntry>,
     /// The `touches` it declares (0.53): `None` when the key is absent (nothing declared), `Some([])` for `touches: []` (none of the four).
     pub touches: Option<Vec<Touch>>,
+    /// The `modules` it names (0.56): `None` when the key is absent.
+    pub modules: Option<Modules>,
+    /// The `imports` it declares (0.56): `None` when the key is absent.
+    pub imports: Option<ImportsDecl>,
     /// `(line, message)`: YAML that does not parse, an unknown key, an
-    /// unknown kind, a `waive` that is not a list, a `touches` that is not a list of the four values. Then no waiver is read.
+    /// unknown kind, a `waive` that is not a list, a `touches` that is not a list of the four values, a `modules` that is not a list of text. Then no waiver is read.
     pub problems: Vec<(usize, String)>,
 }
 
@@ -566,10 +611,36 @@ fn parse_frontmatter(text: &str, end_line: usize) -> Frontmatter {
                     None => out.problems.push((touches_line, "`touches` must be a list of `deletion`, `contact`, `hands`, `money` (`[]` for none of them)".to_string())),
                 }
             }
+            Some("modules") => {
+                let names: Option<Vec<String>> = value.as_sequence().and_then(|items| {
+                    items
+                        .iter()
+                        .map(|item| item.as_str().map(|name| name.trim().to_string()))
+                        .collect()
+                });
+                match names {
+                    Some(names) => {
+                        out.modules = Some(Modules {
+                            line: key_line(text, end_line, "modules:"),
+                            names,
+                        });
+                    }
+                    None => out.problems.push((
+                        key_line(text, end_line, "modules:"),
+                        "`modules` must be a list of module names, as the module map spells them".to_string(),
+                    )),
+                }
+            }
+            Some("imports") => {
+                out.imports = Some(ImportsDecl {
+                    line: key_line(text, end_line, "imports:"),
+                    value: imports_of(value),
+                });
+            }
             Some(other) => out.problems.push((
                 1,
                 format!(
-                    "unknown frontmatter key `{other}`; the keys are `kind`, `waive` and `touches`"
+                    "unknown frontmatter key `{other}`; the keys are `kind`, `waive`, `touches`, `modules` and `imports`"
                 ),
             )),
             None => out
@@ -581,6 +652,42 @@ fn parse_frontmatter(text: &str, end_line: usize) -> Frontmatter {
         out.waivers.clear();
     }
     out
+}
+
+/// The file line of the first frontmatter line that starts with `key`, 1 when there is none.
+fn key_line(text: &str, end_line: usize, key: &str) -> usize {
+    text.lines()
+        .take(end_line)
+        .position(|l| l.starts_with(key))
+        .map_or(1, |i| i + 1)
+}
+
+fn imports_of(value: &Value) -> Imports {
+    match value {
+        Value::Sequence(items) => Imports::List(
+            items
+                .iter()
+                .map(|item| item.as_str().map(str::to_string))
+                .collect(),
+        ),
+        Value::Mapping(map) if map.len() == 1 => match map.get("none") {
+            Some(Value::String(reason)) => Imports::None {
+                reason: reason.clone(),
+            },
+            Some(Value::Null) => Imports::None {
+                reason: String::new(),
+            },
+            _ => Imports::Other("a mapping that is not `{ none: \"<reason>\" }`".to_string()),
+        },
+        Value::Mapping(_) => {
+            Imports::Other("a mapping that is not `{ none: \"<reason>\" }`".to_string())
+        }
+        Value::String(text) => Imports::Other(format!("the text `{text}`")),
+        Value::Null => Imports::Other("no value".to_string()),
+        _ => Imports::Other(
+            "a value that is neither a list nor `{ none: \"<reason>\" }`".to_string(),
+        ),
+    }
 }
 
 fn waiver_entry(item: &Value, line: usize) -> WaiverEntry {

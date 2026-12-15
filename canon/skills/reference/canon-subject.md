@@ -277,6 +277,11 @@ code as it stands now from a run of at least `min_cases` cases: one
 (`no_ci_run`, `other_code_tree`, `dirty_worktree`, `short_run`,
 `code_tree_unknown`). `--override-reason` does not waive it; see
 `canon-policy`. `canon status` flags a shipped subject red for the same reason.
+With `spec_coverage.require_proof` (`mode: require`) covering `shipped` (the default
+scope has it) it also refuses an owned `@proof:live` scenario whose newest evidence
+was not recorded with `--proof live` (`live_proof_missing`) and a `@proof:stack`
+scenario whose newest evidence is `package` (`stack_proof_missing`), one
+`uncovered-cell` per scenario; `--override-reason` does not waive it either.
 
 ```bash
 canon subjects move demo-subject --to verifying \
@@ -473,7 +478,7 @@ For a change that does not exist yet, one command writes it and records
 it adopted:
 
 ```bash
-canon changes create --id add-login --subject auth --title "Add login"
+canon changes create --id add-login --subject auth --title "Add login" --actor planner-1 --session 0f3a9c
 ```
 
 ```output
@@ -481,8 +486,14 @@ output: canon changes create: wrote .canon/changes/add-login/brief.md
 output: canon changes create: recorded change `add-login` adopted into subject `auth` — written directly; nothing to promote
 ```
 
+- **Records the author.** `--actor` and `--session` (or `CANON_ACTOR` and
+  `CANON_SESSION`) are required: the first record of
+  `.canon/changes/<slug>/authors.jsonl` is written with the skeleton's digest.
+  After every edit of the brief the planner runs `canon briefs attribute <slug>`
+  with the same flags; a delegated approval (`canon-policy`) is refused to the
+  actor and session of every record.
 - **Writes** canon's own change dir, `.canon/changes/<slug>/`, holding
-  `brief.md` only: the PRD skeleton (`# <title>`, then the sections intent,
+  `brief.md` and `authors.jsonl`: the PRD skeleton (`# <title>`, then the sections intent,
   desired outcome, user flow, step detail, acceptance, questions and
   assumptions, out of scope, each an empty `##` section under its English
   heading; no comment, no hint: `canon briefs get` and the brief-shape skill
@@ -572,7 +583,10 @@ warn, and a command that writes and judges it is refused
   invariants/checks that say only "none". Once the subject is `building`
   or later, a flow step no scenario points at (`brief.flow-uncovered`) or
   one with no failure scenario (`brief.flow-no-failure`): these two
-  **gate shipping, never approval**.
+  **gate shipping, never approval**. With `briefs.require_refs` set (0.56), a
+  feature brief that cites no design anchor, no module of the module map or
+  no imported code (`brief.design-ref`, `brief.module-place`,
+  `brief.imports`; below); these stop approval.
 - **Advisories (prose, `prose.*`)**: judged in the language the text is
   written in (`language:` overrides): phrase lists, code citations,
   asides, dates and decision notes, stock vocabulary, Korean and Japanese endings and
@@ -603,6 +617,33 @@ supersedes the old evidence; the pinned reviews stay current while the
 verdicts and checks are the same, so the chore itself is reviewed once with
 `canon reviews change <slug>` before it ships. Work that changes
 behavior is a feature change, never a chore.
+
+#### The citation setting: `briefs.require_refs` (0.56)
+
+```yaml
+# canon.yaml
+briefs:
+  require_refs:
+    design:                                   # optional
+      paths: ["docs/design/**/*.md"]          # required, not empty; globs from the repository root
+      anchor: true                            # default false
+    modules:                                  # optional
+      map: docs/design/x.md#module-structure  # required: <file>#<anchor>
+    imports:                                  # optional
+      required: true                          # default true
+```
+
+Absent, nothing changes. Present, `canon briefs check` and `canon briefs approve` hold every `kind: feature` brief (a chore is exempt) to the parts set. The section is checked when it is read: an unknown key, an empty `paths`, a flag that is not `true` or `false`, or a `map` whose file, anchor or fenced `yaml` block does not exist refuses the command with `CONFIG_INVALID`, reason `BRIEFS`, naming the key, so a typo fails closed.
+
+| Rule | The brief must | Where |
+| --- | --- | --- |
+| `brief.design-ref` | link a file matching `design.paths` (with `anchor: true`, at an anchor the file has) | the `Source:` line or the optional last `## Materials` section: `[text](path#anchor)` or `path#anchor` |
+| `brief.module-place` | name one or more modules the map lists | frontmatter `modules: [name]`; the map is the first fenced `yaml` block after `map`'s anchor (`modules[].name`, or the top-level keys) |
+| `brief.imports` | list `<repo>@<sha>:<path>` (sha 7+ lowercase hex) or say `{ none: "<reason>" }` | frontmatter `imports:` |
+
+An anchor is an explicit `{#id}` on a heading, an `<a id>`, or the GitHub slug of a heading (Korean letters kept). A link `../…` is read from the brief's directory, any other from the repository root. The findings are whole-brief findings (`section: brief` in `waive:`), and `modules` and `imports` are frontmatter keys beside `kind`, `waive` and `touches`. canon does not read another repository and does not check that the code is where `modules:` says; that is the repository's own architecture lint.
+
+On an approved, unedited brief the check never blocks: a missing citation is skipped and a cited anchor, file or module that has disappeared is an advisory. An edit voids the approval and turns every configured blocker back on. `canon briefs get` names the `shape` step for them.
 
 **Done when:** `canon briefs get <slug>` reports the brief approved and
 unchanged since its approval; the human's `canon briefs approve` is the only

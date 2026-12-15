@@ -92,6 +92,7 @@ pub fn judges_corpus(ctx: &GateContext) -> bool {
             require_review,
             require_audit,
             require_ci_run,
+            require_proof,
             ..
         }) => {
             *require_evidence
@@ -99,6 +100,7 @@ pub fn judges_corpus(ctx: &GateContext) -> bool {
                 || require_review.is_some()
                 || require_audit.is_some()
                 || require_ci_run.is_some()
+                || require_proof.is_some()
         }
         _ => false,
     }
@@ -135,6 +137,7 @@ impl GateCheck for SpecCoverageCheck {
                 require_review: None,
                 require_audit: None,
                 require_ci_run: None,
+                require_proof: None,
                 ..
             }) if require_cases.is_empty() => return Vec::new(),
             Some(active @ SpecCoverage::Active { .. }) => active,
@@ -148,6 +151,7 @@ impl GateCheck for SpecCoverageCheck {
             require_review,
             require_audit,
             require_ci_run,
+            require_proof,
         } = policy
         else {
             unreachable!("the non-Active arms return above");
@@ -271,6 +275,9 @@ impl GateCheck for SpecCoverageCheck {
         }
         if let Some(require_ci_run) = require_ci_run {
             violations.extend(crate::ci_run::evaluate(ctx, require_ci_run, exclude_lanes));
+        }
+        if let Some(require_proof) = require_proof {
+            violations.extend(crate::proof::evaluate(ctx, require_proof, exclude_lanes));
         }
         violations
     }
@@ -778,6 +785,7 @@ mod tests {
             require_review: None,
             require_audit: None,
             require_ci_run: None,
+            require_proof: None,
         })
     }
 
@@ -793,6 +801,7 @@ mod tests {
             require_review: None,
             require_audit: None,
             require_ci_run: None,
+            require_proof: None,
         })
     }
 
@@ -888,6 +897,7 @@ mod tests {
                 require_review: None,
                 require_audit: None,
                 require_ci_run: None,
+                require_proof: None,
             })
         )
         .is_empty());
@@ -920,6 +930,7 @@ mod tests {
             require_review: None,
             require_audit: None,
             require_ci_run: None,
+            require_proof: None,
         });
         assert!(run(corpus, policy).is_empty());
     }
@@ -938,6 +949,7 @@ mod tests {
             require_review: None,
             require_audit: None,
             require_ci_run: None,
+            require_proof: None,
         });
         assert_eq!(run(corpus, policy).len(), 1);
     }
@@ -1166,6 +1178,7 @@ mod tests {
             }),
             require_audit: None,
             require_ci_run: None,
+            require_proof: None,
         })
     }
 

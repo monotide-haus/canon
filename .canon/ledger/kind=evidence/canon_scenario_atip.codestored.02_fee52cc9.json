@@ -1,0 +1,74 @@
+{
+  "actor": {
+    "agent_id": "canon-implementer-designrefs",
+    "role": "implementer",
+    "session_id": "01a278c1-8c2e-753a-8698-992e4ef240d0"
+  },
+  "at": "2026-12-15T09:17:51.111569Z",
+  "attachments": [
+    {
+      "case": "read_cause::tests::atip_codestored_02_a_cause_is_read_from_the_os_error_in_the_error_or_its_text",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    },
+    {
+      "case": "read_cause::tests::atip_codestored_02_the_helpers_give_the_code_of_the_cause",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    },
+    {
+      "case": "atip_codestored_02_a_plan_document_that_cannot_be_read_is_denied_and_one_without_the_row_is_invalid",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    },
+    {
+      "case": "atip_codestored_02_a_config_is_told_by_its_cause",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    },
+    {
+      "case": "atip_codestored_02_a_spec_root_on_disk_is_denied_or_invalid_and_a_malformed_specs_section_is_the_configs",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    },
+    {
+      "case": "atip_codestored_02_sync_retention_and_policy_approve_tell_a_refused_read_from_a_broken_file",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    },
+    {
+      "case": "atip_codestored_02_a_detached_signature_that_cannot_be_read_is_denied_invalid_or_not_found_by_its_cause",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    }
+  ],
+  "code_tree": "85eae2be5b6f1f5eb3c6188c920a106e4356d670",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "66e427a5fdfa524d7bccde49e7e2a6d9c7b2b3d6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 533,
+  "scenario_id": "atip.codestored.02",
+  "schema": 1,
+  "staging_id": "a94c8cb3",
+  "verdict": "faithful",
+  "worktree_dirty": false
+}

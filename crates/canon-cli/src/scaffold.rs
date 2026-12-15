@@ -19,6 +19,7 @@
 //!   [@subject:<id>]
 //!   [@lane:<value>]
 //!   [@case:<value>]
+//!   [@proof:<package|stack|live>]
 //!   [@flow:<change>.<F-id>]
 //!   @<area>.<surface>.<nn>
 //!   Scenario: <label>
@@ -56,7 +57,7 @@ use std::path::{Path, PathBuf};
 
 use canon_model::family::feature::FeatureProvenance;
 use canon_model::family::FamilyKind;
-use canon_model::{Actor, ChangeId, ProjectId, ScenarioId, SubjectId};
+use canon_model::{Actor, ChangeId, ProjectId, ProofLevel, ScenarioId, SubjectId};
 use chrono::{DateTime, Utc};
 
 use schemars::JsonSchema;
@@ -183,13 +184,15 @@ pub struct ScenarioAxes<'a> {
     pub subject: Option<&'a str>,
     pub lane: Option<&'a str>,
     pub case: Option<&'a str>,
+    /// `package`, `stack` or `live` (0.56), written as `@proof:<value>`.
+    pub proof: Option<&'a str>,
     /// `<change>.<F-id>` of the brief flow step this scenario covers
     /// (0.19 D4), written as `@flow:<value>`.
     pub flow: Option<&'a str>,
 }
 
 /// Append one scenario block. Provenance leads the block, followed by
-/// the optional subject/lane/case/flow tags in that order, then the id tag
+/// the optional subject/lane/case/proof/flow tags in that order, then the id tag
 /// and header.
 fn append_scenario_block(
     existing: &str,
@@ -205,6 +208,7 @@ fn append_scenario_block(
         ("subject", axes.subject),
         ("lane", axes.lane),
         ("case", axes.case),
+        ("proof", axes.proof),
         ("flow", axes.flow),
     ] {
         if let Some(value) = value {
@@ -347,6 +351,7 @@ pub struct ScenarioSpec {
     pub subject: Option<SubjectId>,
     pub lane: Option<String>,
     pub case: Option<String>,
+    pub proof: Option<ProofLevel>,
     pub flow: Option<String>,
     pub change: Option<ChangeId>,
     pub feature: Option<PathBuf>,
@@ -545,6 +550,7 @@ fn stage(pending: &mut Vec<Pending>, planned: Planned, spec: &ScenarioSpec, prov
         subject: spec.subject.as_ref().map(SubjectId::as_str),
         lane: spec.lane.as_deref(),
         case: spec.case.as_deref(),
+        proof: spec.proof.map(ProofLevel::as_str),
         flow: planned.flow_tag.as_deref(),
     };
     let at = if let Some(at) = pending.iter().position(|p| p.path == planned.feature_path) {
@@ -959,10 +965,11 @@ mod tests {
             subject: Some("cart"),
             lane: Some("behavior"),
             case: Some("failure"),
+            proof: Some("live"),
             flow: Some("add-cart.F1"),
         };
         let out = append_scenario_block("Feature: x\n", "a.b.01", "t", "  # canon: {}", axes);
-        assert!(out.ends_with("  @subject:cart\n  @lane:behavior\n  @case:failure\n  @flow:add-cart.F1\n  @a.b.01\n  Scenario: t\n    Given a step\n"), "{out}");
+        assert!(out.ends_with("  @subject:cart\n  @lane:behavior\n  @case:failure\n  @proof:live\n  @flow:add-cart.F1\n  @a.b.01\n  Scenario: t\n    Given a step\n"), "{out}");
     }
 
     /// `<n>` configured roots, ids `p0..p<n-1>`, each under its own

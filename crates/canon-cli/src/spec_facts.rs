@@ -117,6 +117,7 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("artifacts prune").idem(ReplaySafe).out(&[report("ArtifactsPruneReport")]),
     leaf("artifacts verify").out(&[report("ArtifactsVerifyReport")]),
     leaf("briefs approve").idem(ReplaySafe).out(&[when(report("BriefApproveReport"), "one change is approved"), when(report("BriefApproveManyReport"), "several changes are approved in one answer")]),
+    leaf("briefs attribute").idem(ReplaySafe).out(&[report("BriefAttributeReport")]),
     leaf("briefs check").out(&[report("BriefCheckReport")]),
     leaf("briefs get").out(&[report("BriefShowReport")]),
     leaf("changes create").idem(Once).out(&[report("ChangeNewReport")]),

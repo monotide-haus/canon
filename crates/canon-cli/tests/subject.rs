@@ -446,6 +446,10 @@ fn adopt_failing_between_its_two_writes_prints_a_repair_that_completes_the_link(
     assert!(run_cold(&[
         "changes",
         "create",
+        "--actor",
+        "test-author",
+        "--session",
+        "test-author-session",
         "--id",
         "s36-demo",
         "--subject",

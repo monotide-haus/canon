@@ -1,6 +1,6 @@
-//! `canon changes create --id <slug> --subject <id> --title <t>` (0.14 D2, 0.17
-//! D2): the official path to a plan change. It writes canon's own
-//! change dir, `.canon/changes/<slug>/` (`brief.md` only, 0.19 D4: flow coverage
+//! `canon changes create --id <slug> --subject <id> --title <t> --actor <id> --session <id>` (0.14 D2, 0.17
+//! D2; the author, 0.56): the official path to a plan change. It writes canon's own
+//! change dir, `.canon/changes/<slug>/` (`brief.md` and the first author record `authors.jsonl`, [`crate::authors`]; 0.19 D4: flow coverage
 //! replaces the task checklist; an existing `tasks.md` is still read), reads
 //! it back with the native `canon` plan adapter `canon ingest-plans`
 //! reads that directory with, and records it adopted into the subject
@@ -106,12 +106,28 @@ fn stage_change(
     slug: &ChangeId,
     kind: ChangeKind,
     title: &str,
+    (actor, session): (&str, &str),
 ) -> Result<Change, String> {
     let dir = staging.join(slug.as_str());
     fs::create_dir_all(&dir)
         .map_err(|e| format!("failed to create the staging dir `{}`: {e}", dir.display()))?;
-    fs::write(dir.join("brief.md"), brief_md(kind, title))
+    let brief = brief_md(kind, title);
+    fs::write(dir.join("brief.md"), &brief)
         .map_err(|e| format!("failed to stage `brief.md`: {e}"))?;
+    // The first author record of the change (0.56): the brief as written, by the actor and session that created it.
+    let author = crate::authors::record(
+        actor,
+        session,
+        &crate::brief_approve::approval_digest(&brief),
+    );
+    fs::write(
+        dir.join(crate::authors::FILE),
+        format!(
+            "{}\n",
+            serde_json::to_string(&author).map_err(|e| e.to_string())?
+        ),
+    )
+    .map_err(|e| format!("failed to stage `{}`: {e}", crate::authors::FILE))?;
     let entry = native_plan_adapter();
     let outcome = entry
         .adapter
@@ -154,6 +170,7 @@ pub fn run_new(
     subject_id: &SubjectId,
     kind: ChangeKind,
     title: &str,
+    author: (&str, &str),
     json: bool,
 ) -> u8 {
     let repo = resolve_repo_root(repo);
@@ -217,7 +234,7 @@ pub fn run_new(
         return code;
     }
     let staging = Created(Some(first_missing_ancestor(&staging_path)));
-    let change = match stage_change(&staging_path, slug, kind, title) {
+    let change = match stage_change(&staging_path, slug, kind, title, author) {
         Ok(change) => change,
         Err(e) => {
             return crate::cli_error::refused("CHANGE_ARGUMENT_INVALID", e)

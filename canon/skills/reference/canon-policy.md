@@ -42,9 +42,9 @@ delegation:
 
 The four keys `approver`, `to`, `acts` and `requires` are required; `kinds`, `untouched` and `when` (0.53) are optional; any other
 key is refused. With the entry and an approved policy the role may run
-`canon briefs approve <slug> --as <role> --actor <id> --delegated`, which canon grants when the brief is inside the entry's scope
-(below) and the latest plan review of the brief as it is now (`canon reviews brief`) is an `approve` by another actor with no open
-`blocker` finding. An entry that is invalid
+`canon briefs approve <slug> --as <role> --actor <id> --session <id> --delegated`, which canon grants when the brief is inside the entry's scope
+(below), an author record carries the brief as it is now, the latest plan review of the brief as it is now (`canon reviews brief`) is an
+`approve` by another actor, the approving actor and session wrote no version of the brief (below), and no `blocker` finding of the review is open. An entry that is invalid
 (a key missing or unknown, an act this release does not know, a `to` that is no canon role, a blank `approver`, two entries
 for one role, a key that is not a list, or a scope key with a wrong value) gives no authority and `canon status` and `canon init-check` say
 `DELEGATION_INVALID`, with the entry's position in the list (from 0) as the `field`. Editing the policy undoes its approval,
@@ -75,6 +75,38 @@ A brief outside the scope is refused with `DELEGATION_REQUIRED` and the reason o
 and `canon status` judge each entry on its own scope: a brief outside an entry gets no delegated step from it and the human's approval
 stays; the human approves it with `canon briefs approve --approver <name> --note <words>`. The scope is part of `delegation:`: editing it
 changes the policy's digest, so the owner runs `canon policy approve` again before the new scope stands.
+
+### The authors of a brief (0.56)
+
+A delegation lets an agent approve a brief that another session reviewed, so two parties stand behind the approval. Since 0.56 the
+author is a third party to it too. canon keeps who wrote each brief in `.canon/changes/<slug>/authors.jsonl`, one line per author
+record `{actor, session, digest, at}`: the brief's approval digest (the digest without its `Approved:` lines) and the time. The file sits beside
+`brief.md`, so the brief's digest does not move when a record is added; in remote mode it is a record file of the records commit.
+
+- `canon changes create --actor <id> --session <id>` writes the first record, and `canon briefs attribute <slug> --actor <id> --session <id>`
+  appends one when the brief's digest differs from the last record's (nothing otherwise). Both take `--actor` (or `CANON_ACTOR`),
+  required, and `--session` (or `CANON_SESSION`). The session defaults to the variable the harness sets (`PI_SESSION_ID`, else
+  `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`; the first one set wins), and an explicit `--session` or `CANON_SESSION` that
+  differs from it is `INPUT_INVALID`, so a session cannot record under another session's id by mistake. Without an actor, or without a
+  session from any of these, the call is `INPUT_INVALID` and writes nothing. The planner runs `briefs attribute` after each edit of
+  the brief; `canon briefs check` stays read-only and never writes it.
+- Records only accumulate. A later author removes no earlier one, so every session that wrote any version of the brief is excluded.
+- `canon briefs approve --delegated` takes `--session` the same way (`INPUT_INVALID` without one). It is refused with
+  `DELEGATION_REQUIRED` and the reason `SELF_APPROVAL` when its actor **or** its session matches any author record of the change; the message
+  names the record. Renaming the actor inside one session does not pass.
+- `SELF_REVIEW`: the same refusal when the latest plan review the approval rests on is by an author, that is, its reviewer actor or its
+  session matches an author record; the message names the review and the record. Otherwise an author could review their own brief and let
+  any third session approve it. It does not depend on the caller, so `canon briefs get` and `canon status` show it, with the next step
+  that an independent reviewer records a new plan review.
+- The order is: `UNATTRIBUTED`, `SELF_APPROVAL` (it needs no review, so an author is told at once), `NO_REVIEW`, `REVIEW_REVISE`,
+  `SAME_ACTOR`, `SELF_REVIEW`, `OPEN_BLOCKER`.
+- A brief whose current digest no record carries is refused with `UNATTRIBUTED`, read right after the policy conditions. It was edited
+  without `canon briefs attribute`, or the change was created before 0.56 and has no record. A line of `authors.jsonl` that does not
+  parse (a merge conflict, a truncated write) is `UNATTRIBUTED` too, naming the line: a lost author cannot approve, and `canon briefs
+  attribute` cannot repair it, so the line is fixed or removed in the file. `canon briefs get` and `canon status` show `UNATTRIBUTED`
+  with the planner's next step. `SELF_APPROVAL` depends on the caller, so, like `SAME_ACTOR`, it shows only at approval time.
+- A human approval (no `--delegated`) is not affected, and a brief approved before 0.56 keeps its approval: the check runs only when a
+  delegated approval is made. canon does not prove an actor or a session; the independent review does.
 
 ## The starter policy `canon init` writes
 
@@ -110,7 +142,7 @@ unknown `--policy` value exits 2, and so does `--policy` with `--no-policy`.
 it) and in `--json` as `policy.level`. It reads the level line when the
 file's leading comment block has one naming a known level; otherwise it
 infers the level from the `spec_coverage` section, which must match a
-level exactly (no `scope`, `exclude_lanes`, `require_audit`, `require_ci_run`, or
+level exactly (no `scope`, `exclude_lanes`, `require_audit`, `require_ci_run`, `require_proof`, or
 non-default `require_review` settings); anything else is `custom`.
 `policy.level` is `null` when there is no policy.
 
@@ -361,6 +393,60 @@ the whole `spec_coverage` section, like the other sub-sections. A policy with
 `require_ci_run` is level `custom`. `canon context` and the `canon status`
 policy line show `require_ci_run=(scope=… min_cases=…)`; there is no line
 without the key.
+
+## Where it ran: `spec_coverage.require_proof` (0.56)
+
+Optional; absent means nothing is asked of where the code under test ran, and a
+repo answers as it did in 0.55.
+
+```yaml
+spec_coverage:
+  require_proof: {}            # every default
+  # require_proof:
+  #   scope: [verifying, shipped]   # subject statuses the gate and the ship guard watch; this is the default; [] = every scenario
+  #   mode: require                 # `require` (the default) or `warn`
+```
+
+A scenario carries a proof level from its `@proof:package`, `@proof:stack` or
+`@proof:live` tag (`canon scenarios create --proof <level>`; the tag is read at
+`canon inventory sync`); with no tag it is `package`. The set is closed and
+ordered `package < stack < live`: it is not a vocabulary enum, because the order,
+the default and the `live`-only rules depend on it. A record carries the level it
+was recorded at (`canon evidence add --proof`, see `canon-gate`).
+
+For every in-scope scenario (`spec_coverage.exclude_lanes` applies) that has
+declared evidence, its newest record (the latest `at`; an audit is not one)
+must prove at least the scenario's level. The scenario's one violation, and the
+reason in its detail:
+
+| reason | the scenario | the newest record | class |
+|---|---|---|---|
+| `live_proof_missing` | `@proof:live` | is not `live`, or names no environment | `uncovered-cell` |
+| `stack_proof_missing` | `@proof:stack` | is `package` | `uncovered-cell` |
+| `proof_tag_invalid` | has a `@proof:` tag outside `package\|stack\|live` | not read | `uncovered-cell` |
+
+`live` evidence also satisfies `stack`. A scenario with no evidence at all is the
+evidence requirement's (`require_evidence`), not this one's. A newer `package`
+record after a `live` one reopens a `@proof:live` scenario, as a newer person's
+record reopens `require_ci_run`. canon does not check that `--environment` is
+true: the reviewer of the scenario does.
+
+| `mode` | `canon gate check` | the ship guard |
+|---|---|---|
+| `require` (the default) | each cell is an `uncovered-cell` violation | with `shipped` in `scope`, `canon subjects move <id> --to shipped` refuses it; `--override-reason` does not waive it |
+| `warn` | one `proof_missing` advisory per scenario (`advisories[]` of `--json`, shaped like `stale_evidence`); exit 0 | does not ask |
+
+`canon status` reads the same decision as a subject's red under `require`. `off`
+is not a `mode`: omit the section to turn the check off. An unknown key, `null`, a
+`mode` other than `require` or `warn`, a bad `scope` or a non-mapping poisons the
+whole `spec_coverage` section (`uncovered-cell spec_coverage`, naming the allowed
+keys or values), like the other sub-sections, so a typo fails closed. When
+`require_ci_run` and `require_proof` both cover a scenario, its newest record must
+satisfy both (a CI job on the live host records `--from-ci --proof live
+--environment …`), or the repo separates them by `scope` or `exclude_lanes`. A
+policy with `require_proof` is level `custom`, and changing the policy needs
+`canon policy approve`, as today. `canon context` and the `canon status` policy
+line show `require_proof=(scope=… mode=…)`; there is no line without the key.
 
 ## Effect-aware risk tiers
 

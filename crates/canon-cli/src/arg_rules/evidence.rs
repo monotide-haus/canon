@@ -24,6 +24,15 @@ const PROMPT_BUNDLE: &str = "^[^@]+@[^@]+$";
 /// A runtime label (`--reviewer-provider`, `--reviewer-model`, `--reviewer-harness`): not empty, trimmed, no control character.
 const RUNTIME_LABEL: &str = SESSION_ID;
 
+/// `--proof live` records the run on the real server or device and names it.
+const PROOF_LIVE_NEEDS_ENVIRONMENT: &str = "`--proof live` needs `--environment`: one line naming the host or device and the build the run was on.";
+/// `--environment` is one non-blank line.
+const ENVIRONMENT_ONE_LINE: &str = "`--environment` is one non-blank line (no line break), the host or device and the build the run was on.";
+/// Only a `live` record names an environment.
+const ENVIRONMENT_LIVE_ONLY: &str = "`--environment` belongs to `--proof live` only; a `package` (the default) or `stack` record takes none.";
+/// An audit re-checks one scenario and proves no level.
+const AUDIT_PROVES_NO_LEVEL: &str = "`evidence audit` takes neither `--proof` nor `--environment`: an audit re-checks one scenario and proves no level; record where a run happened with `evidence add --proof`.";
+
 /// The message the commands that take `--approver` give for a partial approval.
 const APPROVAL_TOGETHER: &str = "The four approval options (`--approver`, `--approval-role`, `--signature-file`, `--approval-at`) go together: giving one needs the other three.";
 
@@ -39,6 +48,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Rule::at_least_one(&["task", "scenario"]).code("EVIDENCE_REQUIRED").help("A record needs a coverage subject: a task or a scenario (one record per scenario of a report is `evidence add-all`)."),
                 Rule::requires("report-case", &["report"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("--report-case names a case of a --report."),
                 Rule::requires("command-result", &["summary"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("The captured output backs a --summary."),
+                Rule::requires_in("proof", &["live"], &["environment"]).code("EVIDENCE_ARGUMENT_REQUIRED").help(PROOF_LIVE_NEEDS_ENVIRONMENT),
                 Rule::requires("approver", &["approval-role", "signature-file", "approval-at"]).code("EVIDENCE_APPROVAL_REQUIRED").help(APPROVAL_TOGETHER),
                 Rule::requires("approval-role", &["approver", "signature-file", "approval-at"]).code("EVIDENCE_APPROVAL_REQUIRED").help(APPROVAL_TOGETHER),
                 Rule::requires("signature-file", &["approver", "approval-role", "approval-at"]).code("EVIDENCE_APPROVAL_REQUIRED").help(APPROVAL_TOGETHER),
@@ -53,6 +63,7 @@ pub(crate) static TABLES: Tables = Tables {
                     .code("EVIDENCE_ARGUMENT_CONFLICT")
                     .help("--from-ci records the work tree the tests ran in and the verdicts of the report's own cases."),
                 Rule::requires("command-result", &["summary"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("The captured output backs a --summary."),
+                Rule::requires_in("proof", &["live"], &["environment"]).code("EVIDENCE_ARGUMENT_REQUIRED").help(PROOF_LIVE_NEEDS_ENVIRONMENT),
             ],
         ),
         (
@@ -169,6 +180,18 @@ pub(crate) static TABLES: Tables = Tables {
                     description: "An `--artifact` binds to one record: a scoped `--artifact <scenario-id>=<path>` must name the record's own `--scenario`. The part before the first `=` is a scope only when it is shaped like a scenario id.",
                     rejects: &["canon evidence add --scenario auth.login.01 --class test-run --ref \"npm test\" --role implementer --artifact auth.login.02=shot.png"],
                 },
+                Validator {
+                    arguments: &["environment"],
+                    code: "EVIDENCE_ARGUMENT_INVALID",
+                    description: ENVIRONMENT_ONE_LINE,
+                    rejects: &["canon evidence add --scenario auth.login.01 --class test-run --ref \"npm test\" --role implementer --proof live --environment \" \""],
+                },
+                Validator {
+                    arguments: &["proof", "environment"],
+                    code: "EVIDENCE_ARGUMENT_CONFLICT",
+                    description: ENVIRONMENT_LIVE_ONLY,
+                    rejects: &["canon evidence add --scenario auth.login.01 --class test-run --ref \"npm test\" --role implementer --proof stack --environment \"gift-amd64b\"", "canon evidence add --scenario auth.login.01 --class test-run --ref \"npm test\" --role implementer --environment \"gift-amd64b\""],
+                },
             ],
         ),
         (
@@ -180,16 +203,36 @@ pub(crate) static TABLES: Tables = Tables {
                     description: "An `--artifact` binds to one record, so every `--artifact` of a batch is scoped, `<scenario-id>=<path>` (a bare path would bind to every record of the batch). The part before the first `=` is a scope only when it is shaped like a scenario id.",
                     rejects: &["canon evidence add-all --report junit:report.xml --role implementer --artifact shot.png"],
                 },
+                Validator {
+                    arguments: &["environment"],
+                    code: "EVIDENCE_ARGUMENT_INVALID",
+                    description: ENVIRONMENT_ONE_LINE,
+                    rejects: &["canon evidence add-all --report junit:report.xml --role implementer --proof live --environment \" \""],
+                },
+                Validator {
+                    arguments: &["proof", "environment"],
+                    code: "EVIDENCE_ARGUMENT_CONFLICT",
+                    description: ENVIRONMENT_LIVE_ONLY,
+                    rejects: &["canon evidence add-all --report junit:report.xml --role implementer --proof stack --environment \"gift-amd64b\"", "canon evidence add-all --report junit:report.xml --role implementer --environment \"gift-amd64b\""],
+                },
             ],
         ),
         (
             "evidence audit",
-            &[Validator {
+            &[
+                Validator {
                 arguments: &["artifact", "scenario"],
                 code: "EVIDENCE_ARGUMENT_CONFLICT",
                 description: "An `--artifact` binds to one record: a scoped `--artifact <scenario-id>=<path>` must name the audited scenario. The part before the first `=` is a scope only when it is shaped like a scenario id.",
                 rejects: &["canon evidence audit auth.login.01 --ref audit-report.json --evaluator eval-1 --evaluator-version 2.1 --evaluator-digest 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --audit-result confirmed --role implementer --artifact auth.login.02=shot.png"],
-            }],
+            },
+                Validator {
+                    arguments: &["proof", "environment"],
+                    code: "EVIDENCE_ARGUMENT_CONFLICT",
+                    description: AUDIT_PROVES_NO_LEVEL,
+                    rejects: &["canon evidence audit auth.login.01 --ref audit-report.json --evaluator eval-1 --evaluator-version 2.1 --evaluator-digest 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --audit-result confirmed --role implementer --proof live", "canon evidence audit auth.login.01 --ref audit-report.json --evaluator eval-1 --evaluator-version 2.1 --evaluator-digest 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --audit-result confirmed --role implementer --environment \"gift-amd64b\""],
+                },
+            ],
         ),
         (
             "evidence approval-payload",

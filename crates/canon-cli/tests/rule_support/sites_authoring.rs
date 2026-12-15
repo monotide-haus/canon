@@ -12,6 +12,12 @@ pub const SITES: &[Site] = &[
     site("delegation.rs:check_arguments:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["delegated", "as"] }),
     site("delegation.rs:check_arguments:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["delegated", "actor"] }),
     site("delegation.rs:check_arguments:INPUT_INVALID#3", Kind::Validator { command: "briefs approve", arguments: &["delegated", "actor"] }),
+    // `changes create`, `briefs attribute` and `briefs approve --delegated` share the session of the caller; each declares the validator on its own `--session`.
+    site("authors.rs:resolve_session:INPUT_INVALID#1", Kind::Precondition("an explicit `--session` that differs from the harness's own variable is refused: it depends on the environment, which no catalog example carries")),
+    site("authors.rs:resolve_session:INPUT_INVALID#2", Kind::Precondition("the harness's variable holds a value that is no session id: it depends on the environment, which no catalog example carries")),
+    site("authors.rs:resolve_session:INPUT_INVALID#3", Kind::Validator { command: "briefs approve", arguments: &["delegated", "session"] }),
+    // `changes create` and `briefs attribute` share the check of the author's actor; each declares the validator on its own `--actor`.
+    site("authors.rs:check_arguments:INPUT_INVALID#1", Kind::Validator { command: "changes create", arguments: &["actor"] }),
     site("brief_approve.rs:verify_shown:INPUT_INVALID#1", Kind::Precondition("a relayed approval of the repo's only live change (no operand names it) needs the digest the human was shown: the change is read from the repo first")),
     // changes create
     site("validators.rs:check_change_slug:INPUT_INVALID#1", Kind::Validator { command: "changes create", arguments: &["id"] }),

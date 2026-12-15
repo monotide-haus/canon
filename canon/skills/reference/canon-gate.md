@@ -208,11 +208,41 @@ A present section, even `require_evidence: false` or a malformed one
   The ship guard and `canon status` read the same decision, and
   `--override-reason` does not waive it. Keys: `canon-policy`.
 
+- **Where it ran** (`require_proof`, 0.56) — a scenario tagged `@proof:live`
+  (or `@proof:stack`) whose newest declared evidence was recorded at a lower
+  level (`--proof`, below) is `uncovered-cell`, with the reason in the detail:
+  `live_proof_missing` (a `@proof:live` scenario whose newest evidence is not
+  `live`, or names no environment) or `stack_proof_missing` (a `@proof:stack`
+  scenario whose newest evidence is `package`), or `proof_tag_invalid` (the scenario's
+  `@proof:` tag is outside `package|stack|live`, so a typo fails closed; no evidence needed). `live` evidence also satisfies
+  `stack`; a scenario with no `@proof` tag is `package` and never judged. Like
+  `require_ci_run` it judges in-scope scenarios (default `[verifying, shipped]`;
+  `exclude_lanes` applies) that already have declared evidence: an audit record
+  is ignored, and a scenario with no evidence is `require_evidence`'s:
+
+  ```
+  uncovered-cell cart.add.01 — spec_coverage.require_proof: live_proof_missing — the scenario is tagged `@proof:live` and its newest evidence (recorded by `impl-1` at …) is `package`; run the scenario on the real server or device a person uses, then record it: `canon evidence add --project root --scenario cart.add.01 --proof live --environment "<host or device, and the build>" …`
+  ```
+
+  The newest declared record is what counts, as for `require_ci_run`: a newer
+  `package` record after a `live` one reopens the scenario, so keep
+  `@proof:live` scenario ids out of package-only `add-all` reports or record
+  live proof again after the batch. Under `mode: require` (the default) the
+  ship guard applies the same decision when `shipped` is in `scope`, and
+  `canon status` reads it as the subject's red; `--override-reason` does not
+  waive it. Under `mode: warn` nothing fails: `canon gate check` prints one
+  `proof_missing` advisory per scenario (`advisories[]` of `--json`, kind
+  `proof_missing`, the detail above in `items`) and exits 0. When
+  `require_ci_run` and `require_proof` both cover a scenario its newest record
+  must satisfy both (a CI job on the live host records
+  `--from-ci --proof live --environment …`), or the repo separates them with
+  `scope` or `exclude_lanes`. Keys: `canon-policy`.
+
 A **malformed section** refuses rather than silently passes, and surfaces as
 `uncovered-cell` on the subject `spec_coverage`: an unknown key, an unknown `scope` status, or a
-malformed `require_cases`/`require_review`/`require_audit`/`require_ci_run` — unknown
+malformed `require_cases`/`require_review`/`require_audit`/`require_ci_run`/`require_proof` — unknown
 key, bad status, `null`, non-mapping, a missing or out-of-range
-`rate`, a `min_cases` that is not an integer of 1 or more — refuses at check time (`uncovered-cell spec_coverage — ...
+`rate`, a `min_cases` that is not an integer of 1 or more, a `require_proof.mode` other than `require` or `warn` — refuses at check time (`uncovered-cell spec_coverage — ...
 unusable`). It is never treated as
 absent — a typo must not be silently equivalent to not opting in.
 
@@ -333,6 +363,42 @@ canon evidence audit cart.add.01 --project root \
   owed sampled audit when `require_audit.scope` covers `shipped`.
 - `canon status` shows an `audits` section (sampled / confirmed / owed /
   refuted) and suggests `canon evidence audit` in `next:`.
+
+### Where the code ran (`--proof`, `--environment`, 0.56)
+
+A record says where the code under test ran, besides which class of evidence it
+is and which report cases it binds. `canon evidence add` and
+`canon evidence add-all` take `--proof <package|stack|live>`, default
+`package`:
+
+- `package`: a test inside one package, against fakes or memory stores.
+- `stack`: a real database or service started for the test (Docker, `initdb`).
+- `live`: the real server or device a person uses.
+
+The set is closed and ordered `package < stack < live`; a repo cannot replace
+it. `--proof live` needs `--environment <text>`: one non-blank line naming the
+host or device and the build it ran, for example
+`--environment "gift-amd64b, serve image sha256:…"`. The record stores `proof`
+and `environment` (the environment as one trimmed line). canon does not check
+that it is true; the reviewer of the scenario does, and an independent review is
+still required.
+
+| Call | Refusal (exit 2) |
+|---|---|
+| `--proof live` with no `--environment` | `EVIDENCE_ARGUMENT_REQUIRED`, field `/environment` |
+| `--environment` blank, or on more than one line | `EVIDENCE_ARGUMENT_INVALID`, field `/environment` |
+| `--environment` on a `package` or `stack` record | `EVIDENCE_ARGUMENT_CONFLICT`, field `/environment` |
+| `--proof sometimes` (outside the set) | `INPUT_INVALID`, the possible values named |
+| `--proof` or `--environment` on `canon evidence audit` | `EVIDENCE_ARGUMENT_CONFLICT` |
+
+`canon evidence add-all --from-ci` records `package` unless `--proof` is given,
+so a CI run cannot claim live proof by default; a CI job on the live host says
+`--from-ci --proof live --environment …`. A record written before 0.56 has no
+`proof` and reads as `package`. What asks for the level, and what an unmet
+`@proof:live` scenario costs, is `spec_coverage.require_proof` (see
+`canon-policy`); `canon status` and `canon subjects get` show how many of a
+subject's `@proof:live` scenarios still wait for live evidence, whatever the
+policy says.
 
 ### A record binds what its own write names
 

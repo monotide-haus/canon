@@ -42,6 +42,12 @@
           "summary": "Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy"
         },
         {
+          "effect": "write",
+          "on": "item",
+          "operation": "briefs.attribute",
+          "summary": "Record who wrote the brief as it is now (an author record in the change's `authors.jsonl`); a delegated approval is refused to its authors"
+        },
+        {
           "effect": "read",
           "on": "item",
           "operation": "briefs.check",
@@ -569,12 +575,16 @@
   "contractVersion": "2.0",
   "envVars": [
     {
-      "about": "Default actor id (`--actor`) of `features create` and `scenarios create`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop` and `changes reopen`, and the actor of `query` and `export` audit lines; falls back to `USER`",
+      "about": "Default actor id (`--actor`) of `features create` and `scenarios create`, the author (`--actor`) recorded by `changes create` and `briefs attribute`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop` and `changes reopen`, and the actor of `query` and `export` audit lines; falls back to `USER`",
       "name": "CANON_ACTOR"
     },
     {
       "about": "The role you act as: planner, implementer, reviewer or orchestrator; `--as` overrides it. Never filters or fails `context` or `skills get`; `schema` does not read it",
       "name": "CANON_ROLE"
+    },
+    {
+      "about": "Default session id (`--session`) of `changes create` and `briefs attribute` (the author's session) and of `briefs approve --delegated` (the approving session); when it is unset, the harness's own variable fills it (`PI_SESSION_ID`, else `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`, the first one set), and a `--session` or `CANON_SESSION` that differs from it is refused. A delegated approval is refused when the actor or the session wrote the brief",
+      "name": "CANON_SESSION"
     },
     {
       "about": "Developer override: a directory `skills-install`, `skills-check` and `skills-doctor` read `SKILL.src.md` and `scripts/` from, when `--skills-source` is not given (default: the text built into the binary)",
@@ -992,13 +1002,18 @@
       },
       {
         "code": "CONFIG_INVALID",
-        "fix": "Fix canon.yaml (`canon init-check` names the problem), or the section the reason names (`DASHBOARD`: the dashboard section of canon.yaml; `POLICY`: the adapter policy in .canon/policy.yaml; `SPECS`: the `specs:` section; `PLANS`: a removed plan dialect in `plans.sources`; `ARTIFACTS`: a removed key of the `artifacts:` section; `SKILLS`: the `skills:` section; `STORAGE`: the key the message names in the `storage:` section, or a removed key, which `canon migrate` rewrites), then run the command again.",
+        "fix": "Fix canon.yaml (`canon init-check` names the problem), or the section the reason names (`DASHBOARD`: the dashboard section of canon.yaml; `POLICY`: the adapter policy in .canon/policy.yaml; `SPECS`: the `specs:` section; `PLANS`: a removed plan dialect in `plans.sources`; `ARTIFACTS`: a removed key of the `artifacts:` section; `BRIEFS`: the key the message names in the `briefs.require_refs` section; `SKILLS`: the `skills:` section; `STORAGE`: the key the message names in the `storage:` section, or a removed key, which `canon migrate` rewrites), then run the command again.",
         "meaning": "canon.yaml or a policy file a person edits is present but unusable: it does not parse, it is a directory, or a section of it is malformed (the reason, when there is one, names which); a file this user may not read is CONFIG_DENIED",
         "reasons": [
           {
             "fix": "Remove the key from the `artifacts:` section; nothing replaces it.",
             "meaning": "the `artifacts:` section of canon.yaml holds a key canon removed (`openspec_root`, removed in 0.54.0): a removed key is refused, never read as absent",
             "reason": "ARTIFACTS"
+          },
+          {
+            "fix": "Fix or remove the key the message names (`design`: `paths` and `anchor`; `modules`: `map`, `<file>#<anchor>`; `imports`: `required`), then run the command again.",
+            "meaning": "the `briefs.require_refs` section of canon.yaml is present but unusable: a key canon does not read, an empty `design.paths`, a flag that is not true or false, or a `modules.map` whose file, anchor or fenced `yaml` block is not there; the message names the key and nothing was checked",
+            "reason": "BRIEFS"
           },
           {
             "fix": "Fix canon.yaml so it parses (`canon init-check` names the problem), then run the command again.",
@@ -1237,6 +1252,21 @@
             "fix": "A human approves the brief, or the owner edits `when` of the entry (it reads `record.change_id` and `record.subject_ids`) and approves the policy again (`canon policy approve`).",
             "meaning": "the `when` of the role's entry is false for the brief's latest `Change` record, or it gave an error, a value that is not a bool, ran past its time limit, or the ledger holds no `Change` record of the brief",
             "reason": "SCOPE_WHEN"
+          },
+          {
+            "fix": "Have another session that holds the delegated role approve the brief: its actor and its session must both be absent from the author records.",
+            "meaning": "the approving actor (`--actor`) or session (`--session`) matches an author record of the change (`.canon/changes/<slug>/authors.jsonl`, written by `canon changes create` and `canon briefs attribute`): whoever wrote any version of the brief cannot approve it under a delegation; the message names the record",
+            "reason": "SELF_APPROVAL"
+          },
+          {
+            "fix": "An independent reviewer, whose actor and session wrote no version of the brief, records a new plan review (`canon reviews brief <change> --actor <reviewer id> --session <its session> --round <n> --verdict approve --digest <change>=<digest>`).",
+            "meaning": "the latest plan review the approval rests on is by an author of the brief: its reviewer actor or its session matches an author record of the change (`authors.jsonl`); the message names the review and the record. `canon briefs get` and `canon status` show it too, since it does not depend on the caller",
+            "reason": "SELF_REVIEW"
+          },
+          {
+            "fix": "The planner who wrote the brief runs `canon briefs attribute <change> --actor <planner id> --session <its session>`; the brief's text does not change, so a plan review bound to it stays valid. For a line that does not parse, fix or remove it in the file: `canon briefs attribute` cannot repair it.",
+            "meaning": "no author record of the change carries the brief's current digest (it was edited without `canon briefs attribute`, or the change was created before 0.56 and has no record), or a line of `authors.jsonl` does not parse (a merge conflict, a truncated write) so an author may be lost; the message names the line",
+            "reason": "UNATTRIBUTED"
           }
         ],
         "refused": true,
@@ -3417,6 +3447,7 @@
           "name": "delegated",
           "valueType": "boolean"
         },
+        "session",
         {
           "cli": {
             "position": 0,
@@ -3643,6 +3674,14 @@
         },
         {
           "arguments": [
+            "delegated",
+            "session"
+          ],
+          "code": "INPUT_INVALID",
+          "description": "A delegated approval names the session that approves: `--session`, else the `CANON_SESSION` variable, is given; it is compared with the author records of the change (`SELF_APPROVAL`)."
+        },
+        {
+          "arguments": [
             "actor",
             "relayedVia",
             "delegated"
@@ -3655,6 +3694,139 @@
         "roles": [
           "planner",
           "orchestrator"
+        ]
+      }
+    },
+    "briefs.attribute": {
+      "arguments": [
+        {
+          "cli": {
+            "position": 0
+          },
+          "domain": {
+            "pattern": "^[A-Za-z0-9._~:@-]+$"
+          },
+          "help": "The change whose brief was written (default: the repo's only live change)",
+          "name": "id",
+          "required": true
+        },
+        {
+          "cli": {
+            "env": "CANON_ACTOR",
+            "valueName": "ACTOR_ID"
+          },
+          "domain": {
+            "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+          },
+          "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+          "name": "actor",
+          "required": true
+        },
+        {
+          "cli": {
+            "env": "CANON_SESSION",
+            "valueName": "SESSION_ID"
+          },
+          "domain": {
+            "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+          },
+          "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+          "name": "session"
+        },
+        "repo",
+        "as"
+      ],
+      "effect": "write",
+      "effectNote": "appends an author record only when the brief's approval digest differs from the last record's; a refused call writes nothing; in remote mode (`storage.mode: remote`) the write is one records commit, pushed to the canon server's records repository before the command answers",
+      "errors": [
+        "BRIEF_DENIED",
+        "BRIEF_INVALID",
+        "BRIEF_NOT_FOUND",
+        "BRIEF_REQUIRED",
+        "BRIEF_UNAVAILABLE",
+        "CHANGE_REQUIRED",
+        "CONFIG_DENIED",
+        "CONFIG_INVALID",
+        "CONFIG_REQUIRED",
+        "CONFIG_UNAVAILABLE",
+        "LAYOUT_MIGRATION_REQUIRED",
+        "OWNER_DENIED",
+        "REMOTE_BRANCH_DENIED",
+        "REMOTE_BRANCH_REQUIRED",
+        "REMOTE_CREDENTIAL_EXPIRED",
+        "REMOTE_CREDENTIAL_REQUIRED",
+        "REMOTE_DENIED",
+        "REMOTE_DRAFT_CONFLICT",
+        "REMOTE_FORGE_UNSUPPORTED",
+        "REMOTE_LAYOUT_UNSUPPORTED",
+        "REMOTE_PUSH_FAILED",
+        "REMOTE_PUSH_INCOMPLETE",
+        "REMOTE_SERVER_UNSUPPORTED",
+        "REMOTE_TREE_CONFLICT",
+        "REMOTE_UNAVAILABLE",
+        "REMOTE_WORKTREE_CONFLICT",
+        "REPOSITORY_NOT_FOUND",
+        "REPO_DENIED",
+        "REPO_INVALID",
+        "REPO_LOCK_UNAVAILABLE",
+        "REPO_UNAVAILABLE",
+        "ROLE_INVALID",
+        "STORAGE_FILE_CONFLICT",
+        "STORAGE_MIGRATION_REQUIRED",
+        "UPSTREAM_UNAVAILABLE",
+        "WRITE_DENIED",
+        "WRITE_FAILED",
+        "WRITE_INVALID"
+      ],
+      "examples": [
+        {
+          "actor": "planner-1",
+          "id": "add-login",
+          "session": "0f3a9c"
+        }
+      ],
+      "idempotency": "replay-safe",
+      "input": {
+        "batch": true,
+        "maxBytes": 8388608,
+        "maxItems": 10000
+      },
+      "kind": "operation",
+      "on": "item",
+      "operation": "briefs.attribute",
+      "outputs": [
+        {
+          "schemaRef": "#/schemas/BriefAttributeReport",
+          "schemaVersion": "1.1"
+        },
+        {
+          "batch": true,
+          "schemaRef": "#/schemas/BatchBriefAttributeReport",
+          "schemaVersion": "2.1",
+          "when": "--input is an array or NDJSON"
+        }
+      ],
+      "summary": "Record who wrote the brief as it is now (an author record in the change's `authors.jsonl`); a delegated approval is refused to its authors",
+      "validators": [
+        {
+          "arguments": [
+            "actor"
+          ],
+          "code": "INPUT_INVALID",
+          "description": "The author of the brief is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog), since a delegated approval is refused to the actor of any author record."
+        },
+        {
+          "arguments": [
+            "actor",
+            "session"
+          ],
+          "code": "INPUT_INVALID",
+          "description": "The author's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set), since a delegated approval is refused to the session of any author record; a `--session` that differs from the harness's is refused."
+        }
+      ],
+      "x-canon": {
+        "roles": [
+          "planner"
         ]
       }
     },
@@ -3853,6 +4025,29 @@
           "name": "title",
           "required": true
         },
+        {
+          "cli": {
+            "env": "CANON_ACTOR",
+            "valueName": "ACTOR_ID"
+          },
+          "domain": {
+            "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+          },
+          "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+          "name": "actor",
+          "required": true
+        },
+        {
+          "cli": {
+            "env": "CANON_SESSION",
+            "valueName": "SESSION_ID"
+          },
+          "domain": {
+            "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+          },
+          "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+          "name": "session"
+        },
         "repo",
         "as"
       ],
@@ -3898,7 +4093,9 @@
       ],
       "examples": [
         {
+          "actor": "planner-1",
           "id": "add-search",
+          "session": "0f3a9c",
           "subject": "demo",
           "title": "Add search"
         }
@@ -3931,6 +4128,21 @@
           ],
           "code": "INPUT_INVALID",
           "description": "the id is not a verb of the changes or briefs collection."
+        },
+        {
+          "arguments": [
+            "actor"
+          ],
+          "code": "INPUT_INVALID",
+          "description": "The author of the brief is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog), since a delegated approval is refused to the actor of any author record."
+        },
+        {
+          "arguments": [
+            "actor",
+            "session"
+          ],
+          "code": "INPUT_INVALID",
+          "description": "The author's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set), since a delegated approval is refused to the session of any author record; a `--session` that differs from the harness's is refused."
         }
       ],
       "x-canon": {
@@ -5021,7 +5233,16 @@
           "required": true
         },
         "role",
-        "session",
+        {
+          "cli": {
+            "valueName": "SESSION_ID"
+          },
+          "domain": {
+            "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+          },
+          "help": "The accepting session (recorded as actor.session_id); it must not be one that attested the scenario's evidence",
+          "name": "session"
+        },
         {
           "cli": {
             "valueName": "NAME"
@@ -5987,6 +6208,26 @@
         },
         {
           "cli": {
+            "valueName": "LEVEL"
+          },
+          "help": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`",
+          "name": "proof",
+          "possibleValues": [
+            "package",
+            "stack",
+            "live"
+          ],
+          "valueType": "enum"
+        },
+        {
+          "cli": {
+            "valueName": "TEXT"
+          },
+          "help": "The host or device and the build the run was on (for example `gift-amd64b, serve image sha256:…`): one non-blank line, required for `--proof live` and refused for the other levels. Canon records it and does not check it; the reviewer does",
+          "name": "environment"
+        },
+        {
+          "cli": {
             "valueName": "N"
           },
           "default": 25,
@@ -6053,6 +6294,20 @@
           },
           "require": [
             "summary"
+          ],
+          "rule": "requires"
+        },
+        {
+          "code": "EVIDENCE_ARGUMENT_REQUIRED",
+          "help": "`--proof live` needs `--environment`: one line naming the host or device and the build the run was on.",
+          "if": {
+            "in": [
+              "live"
+            ],
+            "name": "proof"
+          },
+          "require": [
+            "environment"
           ],
           "rule": "requires"
         },
@@ -6240,6 +6495,21 @@
           ],
           "code": "EVIDENCE_ARGUMENT_CONFLICT",
           "description": "An `--artifact` binds to one record: a scoped `--artifact <scenario-id>=<path>` must name the record's own `--scenario`. The part before the first `=` is a scope only when it is shaped like a scenario id."
+        },
+        {
+          "arguments": [
+            "environment"
+          ],
+          "code": "EVIDENCE_ARGUMENT_INVALID",
+          "description": "`--environment` is one non-blank line (no line break), the host or device and the build the run was on."
+        },
+        {
+          "arguments": [
+            "proof",
+            "environment"
+          ],
+          "code": "EVIDENCE_ARGUMENT_CONFLICT",
+          "description": "`--environment` belongs to `--proof live` only; a `package` (the default) or `stack` record takes none."
         }
       ],
       "x-canon": {
@@ -6362,6 +6632,26 @@
           "required": true
         },
         {
+          "cli": {
+            "valueName": "LEVEL"
+          },
+          "help": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. On every record. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`",
+          "name": "proof",
+          "possibleValues": [
+            "package",
+            "stack",
+            "live"
+          ],
+          "valueType": "enum"
+        },
+        {
+          "cli": {
+            "valueName": "TEXT"
+          },
+          "help": "The host or device and the build the run was on (for example `gift-amd64b, serve image sha256:…`): one non-blank line, required for `--proof live` and refused for the other levels. Canon records it and does not check it; the reviewer does",
+          "name": "environment"
+        },
+        {
           "help": "Record the batch as a CI run (the `ci` block of every record, from the GitHub Actions environment; needs --ref). Refused outside CI (CI_ENV_REQUIRED) and on a work tree that differs from HEAD (CI_WORKTREE_CONFLICT)",
           "name": "fromCi",
           "valueType": "boolean"
@@ -6423,6 +6713,20 @@
           },
           "require": [
             "summary"
+          ],
+          "rule": "requires"
+        },
+        {
+          "code": "EVIDENCE_ARGUMENT_REQUIRED",
+          "help": "`--proof live` needs `--environment`: one line naming the host or device and the build the run was on.",
+          "if": {
+            "in": [
+              "live"
+            ],
+            "name": "proof"
+          },
+          "require": [
+            "environment"
           ],
           "rule": "requires"
         }
@@ -6544,6 +6848,21 @@
           ],
           "code": "EVIDENCE_ARGUMENT_CONFLICT",
           "description": "An `--artifact` binds to one record, so every `--artifact` of a batch is scoped, `<scenario-id>=<path>` (a bare path would bind to every record of the batch). The part before the first `=` is a scope only when it is shaped like a scenario id."
+        },
+        {
+          "arguments": [
+            "environment"
+          ],
+          "code": "EVIDENCE_ARGUMENT_INVALID",
+          "description": "`--environment` is one non-blank line (no line break), the host or device and the build the run was on."
+        },
+        {
+          "arguments": [
+            "proof",
+            "environment"
+          ],
+          "code": "EVIDENCE_ARGUMENT_CONFLICT",
+          "description": "`--environment` belongs to `--proof live` only; a `package` (the default) or `stack` record takes none."
         }
       ],
       "x-canon": {
@@ -6833,6 +7152,26 @@
         },
         {
           "cli": {
+            "valueName": "LEVEL"
+          },
+          "help": "Refused (EVIDENCE_ARGUMENT_CONFLICT): an audit re-checks a scenario and proves no level",
+          "name": "proof",
+          "possibleValues": [
+            "package",
+            "stack",
+            "live"
+          ],
+          "valueType": "enum"
+        },
+        {
+          "cli": {
+            "valueName": "TEXT"
+          },
+          "help": "Refused (EVIDENCE_ARGUMENT_CONFLICT): an audit names no environment",
+          "name": "environment"
+        },
+        {
+          "cli": {
             "valueName": "EVALUATOR_ID"
           },
           "domain": {
@@ -7023,6 +7362,14 @@
           ],
           "code": "EVIDENCE_ARGUMENT_CONFLICT",
           "description": "An `--artifact` binds to one record: a scoped `--artifact <scenario-id>=<path>` must name the audited scenario. The part before the first `=` is a scope only when it is shaped like a scenario id."
+        },
+        {
+          "arguments": [
+            "proof",
+            "environment"
+          ],
+          "code": "EVIDENCE_ARGUMENT_CONFLICT",
+          "description": "`evidence audit` takes neither `--proof` nor `--environment`: an audit re-checks one scenario and proves no level; record where a run happened with `evidence add --proof`."
         }
       ],
       "x-canon": {
@@ -9976,6 +10323,7 @@
               "disposition",
               "domain",
               "ended_at",
+              "environment",
               "evidence_note",
               "evidence_sha",
               "file_ref",
@@ -10000,6 +10348,8 @@
               "plan",
               "pr",
               "project_id",
+              "proof",
+              "proof_invalid",
               "provenance_ref",
               "reason",
               "refs",
@@ -12101,6 +12451,19 @@
           },
           "help": "Optional case tag: which path of the behavior this scenario specifies (`happy`, `failure`, `edge` in the base vocabulary)",
           "name": "case"
+        },
+        {
+          "cli": {
+            "valueName": "LEVEL"
+          },
+          "help": "Optional proof tag: where the scenario must be proven (`package`, `stack` or `live`, ordered `package < stack < live`; a scenario with no tag is `package`). Writes `@proof:<level>`; under `spec_coverage.require_proof` a `@proof:live` scenario closes only on evidence recorded with `canon evidence add --proof live`",
+          "name": "proof",
+          "possibleValues": [
+            "package",
+            "stack",
+            "live"
+          ],
+          "valueType": "enum"
         },
         {
           "cli": {
@@ -17391,6 +17754,16 @@
         [
           {
             "actor": "impl",
+            "as": "orchestrator",
+            "changes": [
+              "add-login"
+            ],
+            "delegated": true
+          }
+        ],
+        [
+          {
+            "actor": "impl",
             "approver": "alice",
             "changes": [
               "add-login"
@@ -17791,6 +18164,11 @@
             "repo": {
               "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
               "type": "string"
+            },
+            "session": {
+              "description": "With --delegated, the approving session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief",
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+              "type": "string"
             }
           },
           "type": "object"
@@ -17887,6 +18265,253 @@
             "tool"
           ],
           "type": "object"
+        }
+      }
+    },
+    "briefs.attribute": {
+      "kind": "schemas",
+      "operation": "briefs.attribute",
+      "rejects": [
+        [
+          {
+            "actor": "a b",
+            "id": "add-login",
+            "session": "s1"
+          }
+        ],
+        [
+          {
+            "actor": "planner",
+            "id": "add-login"
+          }
+        ]
+      ],
+      "schemas": {
+        "AttributeReport": {
+          "description": "What `canon briefs attribute` reports.",
+          "properties": {
+            "actor": {
+              "type": "string"
+            },
+            "authors": {
+              "description": "How many author records the change has now.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "brief": {
+              "description": "The brief, relative to the repo.",
+              "type": "string"
+            },
+            "change": {
+              "type": "string"
+            },
+            "digest": {
+              "description": "The brief's approval digest the record carries.",
+              "type": "string"
+            },
+            "id": {
+              "description": "The item's id: the change's slug.",
+              "type": "string"
+            },
+            "recorded": {
+              "description": "Whether this call appended a record (`false`: the last record already carries the digest).",
+              "type": "boolean"
+            },
+            "session": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "change",
+            "brief",
+            "digest",
+            "actor",
+            "session",
+            "recorded",
+            "authors"
+          ],
+          "type": "object"
+        },
+        "BatchBriefAttributeReport": {
+          "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+          "properties": {
+            "items": {
+              "items": {
+                "$ref": "#/schemas/BatchItem"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "title": "BatchReport",
+          "type": "object"
+        },
+        "BatchItem": {
+          "description": "One element of a batch, in input order.",
+          "properties": {
+            "data": {
+              "anyOf": [
+                {
+                  "$ref": "#/schemas/AttributeReport"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+            },
+            "error": {
+              "$ref": "https://atip.chorok.dev/2/error.schema.json",
+              "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+            },
+            "index": {
+              "description": "0-based position in the input.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "status": {
+              "$ref": "#/schemas/ItemStatus"
+            }
+          },
+          "required": [
+            "index",
+            "status"
+          ],
+          "type": "object"
+        },
+        "BriefAttributeReport": {
+          "description": "What `canon briefs attribute` reports.",
+          "properties": {
+            "actor": {
+              "type": "string"
+            },
+            "authors": {
+              "description": "How many author records the change has now.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "brief": {
+              "description": "The brief, relative to the repo.",
+              "type": "string"
+            },
+            "change": {
+              "type": "string"
+            },
+            "digest": {
+              "description": "The brief's approval digest the record carries.",
+              "type": "string"
+            },
+            "id": {
+              "description": "The item's id: the change's slug.",
+              "type": "string"
+            },
+            "nextOmitted": {
+              "description": "How many further `meta.next` steps were left out past the limit",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "recorded": {
+              "description": "Whether this call appended a record (`false`: the last record already carries the digest).",
+              "type": "boolean"
+            },
+            "session": {
+              "type": "string"
+            },
+            "unchanged": {
+              "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+              "type": "boolean"
+            },
+            "waitingOn": {
+              "additionalProperties": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+              "type": "object"
+            }
+          },
+          "required": [
+            "id",
+            "change",
+            "brief",
+            "digest",
+            "actor",
+            "session",
+            "recorded",
+            "authors"
+          ],
+          "title": "AttributeReport",
+          "type": "object"
+        },
+        "Input": {
+          "additionalProperties": false,
+          "properties": {
+            "actor": {
+              "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+              "type": "string"
+            },
+            "as": {
+              "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+              "enum": [
+                "planner",
+                "implementer",
+                "reviewer",
+                "orchestrator"
+              ],
+              "type": "string"
+            },
+            "id": {
+              "description": "The change whose brief was written (default: the repo's only live change)",
+              "pattern": "^[A-Za-z0-9._~:@-]+$",
+              "type": "string"
+            },
+            "repo": {
+              "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+              "type": "string"
+            },
+            "session": {
+              "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "actor"
+          ],
+          "type": "object"
+        },
+        "ItemStatus": {
+          "description": "What happened to one element of a batch.",
+          "oneOf": [
+            {
+              "const": "written",
+              "description": "The element ran and wrote.",
+              "type": "string"
+            },
+            {
+              "const": "unchanged",
+              "description": "The element ran and found its record already present with identical content.",
+              "type": "string"
+            },
+            {
+              "const": "failed",
+              "description": "The element ran and failed; `error` says why.",
+              "type": "string"
+            },
+            {
+              "const": "skipped",
+              "description": "An earlier element failed, so this one never ran.",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -18422,7 +19047,26 @@
       "rejects": [
         [
           {
+            "actor": "planner",
             "id": "approve",
+            "session": "s1",
+            "subject": "example",
+            "title": "Example"
+          }
+        ],
+        [
+          {
+            "actor": "a b",
+            "id": "add-login",
+            "session": "s1",
+            "subject": "example",
+            "title": "Example"
+          }
+        ],
+        [
+          {
+            "actor": "planner",
+            "id": "add-login",
             "subject": "example",
             "title": "Example"
           }
@@ -18552,6 +19196,11 @@
         "Input": {
           "additionalProperties": false,
           "properties": {
+            "actor": {
+              "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+              "type": "string"
+            },
             "as": {
               "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
               "enum": [
@@ -18580,6 +19229,11 @@
               "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
               "type": "string"
             },
+            "session": {
+              "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+              "type": "string"
+            },
             "subject": {
               "description": "The existing subject to adopt the change under",
               "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
@@ -18593,7 +19247,8 @@
           "required": [
             "id",
             "subject",
-            "title"
+            "title",
+            "actor"
           ],
           "type": "object"
         },
@@ -20619,6 +21274,25 @@
           ],
           "type": "object"
         },
+        "RequireProofSurface": {
+          "description": "`spec_coverage.require_proof` in the `policy` section, keyed like `policy.yaml` (0.56). `scope` is\nthe resolved status list (the default `[verifying, shipped]` when the key is omitted); empty means\nevery scenario. `mode` is `require` or `warn`.",
+          "properties": {
+            "mode": {
+              "type": "string"
+            },
+            "scope": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "scope",
+            "mode"
+          ],
+          "type": "object"
+        },
         "RequireReviewSurface": {
           "description": "`spec_coverage.require_review` in the `policy` section, keyed like\n`policy.yaml`. `scope` is the resolved status list (the default\n`[verifying, shipped]` when the key is omitted); empty means every\nscenario.",
           "properties": {
@@ -20809,6 +21483,17 @@
                 },
                 "require_evidence": {
                   "type": "boolean"
+                },
+                "require_proof": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/schemas/RequireProofSurface"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Omitted when the sub-section is absent."
                 },
                 "require_review": {
                   "anyOf": [
@@ -23568,6 +24253,33 @@
             "role": "implementer",
             "scenario": "auth.login.01"
           }
+        ],
+        [
+          {
+            "class": "test-run",
+            "environment": " ",
+            "proof": "live",
+            "ref": "npm test",
+            "role": "implementer",
+            "scenario": "auth.login.01"
+          }
+        ],
+        [
+          {
+            "class": "test-run",
+            "environment": "gift-amd64b",
+            "proof": "stack",
+            "ref": "npm test",
+            "role": "implementer",
+            "scenario": "auth.login.01"
+          },
+          {
+            "class": "test-run",
+            "environment": "gift-amd64b",
+            "ref": "npm test",
+            "role": "implementer",
+            "scenario": "auth.login.01"
+          }
         ]
       ],
       "schemas": {
@@ -23955,6 +24667,10 @@
               "description": "The real captured output backing --summary (requires --summary; scanned for fabrication markers)",
               "type": "string"
             },
+            "environment": {
+              "description": "The host or device and the build the run was on (for example `gift-amd64b, serve image sha256:…`): one non-blank line, required for `--proof live` and refused for the other levels. Canon records it and does not check it; the reviewer does",
+              "type": "string"
+            },
             "maxArtifactMib": {
               "default": 25,
               "description": "Per-file size limit for the artifact store (.canon/artifacts/sha256/), in MiB; a larger bound file is refused",
@@ -23979,6 +24695,15 @@
             "promote": {
               "description": "Promote the record this run staged, in the same run; records others staged stay staged (the default under canon.yaml `write: { promote: auto }`)",
               "type": "boolean"
+            },
+            "proof": {
+              "description": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`",
+              "enum": [
+                "package",
+                "stack",
+                "live"
+              ],
+              "type": "string"
             },
             "ref": {
               "description": "The reference a reader can resolve: a command line, commit sha, or report path (default: the --report paths, comma-separated, when one is given). NEVER run or resolved by canon",
@@ -24177,6 +24902,33 @@
             "artifact": [
               "shot.png"
             ],
+            "report": [
+              "junit:report.xml"
+            ],
+            "role": "implementer"
+          }
+        ],
+        [
+          {
+            "environment": " ",
+            "proof": "live",
+            "report": [
+              "junit:report.xml"
+            ],
+            "role": "implementer"
+          }
+        ],
+        [
+          {
+            "environment": "gift-amd64b",
+            "proof": "stack",
+            "report": [
+              "junit:report.xml"
+            ],
+            "role": "implementer"
+          },
+          {
+            "environment": "gift-amd64b",
             "report": [
               "junit:report.xml"
             ],
@@ -24587,6 +25339,10 @@
               "description": "The real captured output backing --summary (requires --summary; scanned for fabrication markers)",
               "type": "string"
             },
+            "environment": {
+              "description": "The host or device and the build the run was on (for example `gift-amd64b, serve image sha256:…`): one non-blank line, required for `--proof live` and refused for the other levels. Canon records it and does not check it; the reviewer does",
+              "type": "string"
+            },
             "fromCi": {
               "description": "Record the batch as a CI run (the `ci` block of every record, from the GitHub Actions environment; needs --ref). Refused outside CI (CI_ENV_REQUIRED) and on a work tree that differs from HEAD (CI_WORKTREE_CONFLICT)",
               "type": "boolean"
@@ -24615,6 +25371,15 @@
             "promote": {
               "description": "Promote the record this run staged, in the same run; records others staged stay staged (the default under canon.yaml `write: { promote: auto }`)",
               "type": "boolean"
+            },
+            "proof": {
+              "description": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. On every record. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`",
+              "enum": [
+                "package",
+                "stack",
+                "live"
+              ],
+              "type": "string"
             },
             "ref": {
               "description": "The reference a reader can resolve: a command line, commit sha, or report path (default: the --report paths, comma-separated). NEVER run or resolved by canon",
@@ -25018,6 +25783,28 @@
             "role": "implementer",
             "scenario": "auth.login.01"
           }
+        ],
+        [
+          {
+            "auditResult": "confirmed",
+            "evaluator": "eval-1",
+            "evaluatorDigest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "evaluatorVersion": "2.1",
+            "proof": "live",
+            "ref": "audit-report.json",
+            "role": "implementer",
+            "scenario": "auth.login.01"
+          },
+          {
+            "auditResult": "confirmed",
+            "environment": "gift-amd64b",
+            "evaluator": "eval-1",
+            "evaluatorDigest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "evaluatorVersion": "2.1",
+            "ref": "audit-report.json",
+            "role": "implementer",
+            "scenario": "auth.login.01"
+          }
         ]
       ],
       "schemas": {
@@ -25392,6 +26179,10 @@
               "description": "The real captured output backing --summary (requires --summary; scanned for fabrication markers)",
               "type": "string"
             },
+            "environment": {
+              "description": "Refused (EVIDENCE_ARGUMENT_CONFLICT): an audit names no environment",
+              "type": "string"
+            },
             "evaluator": {
               "description": "The external evaluator that re-audited the scenario (canon never runs it)",
               "pattern": "^\\P{White_Space}([\\P{White_Space}\\p{Zs}\\t]*\\P{White_Space})?$",
@@ -25431,6 +26222,15 @@
             "promote": {
               "description": "Promote the record this run staged, in the same run; records others staged stay staged (the default under canon.yaml `write: { promote: auto }`)",
               "type": "boolean"
+            },
+            "proof": {
+              "description": "Refused (EVIDENCE_ARGUMENT_CONFLICT): an audit re-checks a scenario and proves no level",
+              "enum": [
+                "package",
+                "stack",
+                "live"
+              ],
+              "type": "string"
             },
             "ref": {
               "description": "The reference a reader can resolve: a command line, commit sha, or report path. NEVER run or resolved by canon",
@@ -31649,6 +32449,9 @@
             "ended_at": {
               "description": "a member of the records of: run"
             },
+            "environment": {
+              "description": "a member of the records of: evidence"
+            },
             "evidence_note": {
               "description": "a member of the records of: task"
             },
@@ -31720,6 +32523,12 @@
             },
             "project_id": {
               "description": "a member of the records of: scenario, review, divergence, evidence"
+            },
+            "proof": {
+              "description": "a member of the records of: scenario, evidence"
+            },
+            "proof_invalid": {
+              "description": "a member of the records of: scenario"
             },
             "provenance_ref": {
               "description": "a member of the records of: review"
@@ -35390,6 +36199,15 @@
               "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
               "type": "string"
             },
+            "proof": {
+              "description": "Optional proof tag: where the scenario must be proven (`package`, `stack` or `live`, ordered `package < stack < live`; a scenario with no tag is `package`). Writes `@proof:<level>`; under `spec_coverage.require_proof` a `@proof:live` scenario closes only on evidence recorded with `canon evidence add --proof live`",
+              "enum": [
+                "package",
+                "stack",
+                "live"
+              ],
+              "type": "string"
+            },
             "repo": {
               "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
               "type": "string"
@@ -37250,6 +38068,25 @@
           ],
           "type": "object"
         },
+        "RequireProofSurface": {
+          "description": "`spec_coverage.require_proof` in the `policy` section, keyed like `policy.yaml` (0.56). `scope` is\nthe resolved status list (the default `[verifying, shipped]` when the key is omitted); empty means\nevery scenario. `mode` is `require` or `warn`.",
+          "properties": {
+            "mode": {
+              "type": "string"
+            },
+            "scope": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "scope",
+            "mode"
+          ],
+          "type": "object"
+        },
         "RequireReviewSurface": {
           "description": "`spec_coverage.require_review` in the `policy` section, keyed like\n`policy.yaml`. `scope` is the resolved status list (the default\n`[verifying, shipped]` when the key is omitted); empty means every\nscenario.",
           "properties": {
@@ -37397,6 +38234,17 @@
                 },
                 "require_evidence": {
                   "type": "boolean"
+                },
+                "require_proof": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/schemas/RequireProofSurface"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Omitted when the sub-section is absent."
                 },
                 "require_review": {
                   "anyOf": [
@@ -37701,6 +38549,12 @@
             },
             "id": {
               "type": "string"
+            },
+            "liveProofWaiting": {
+              "description": "How many of the subject's counted `@proof:live` scenarios still wait for live evidence (0.56): their newest declared evidence is\nnot `live` with an environment, or they have none yet. Read whatever the policy says. Omitted when none waits.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
             },
             "missingCases": {
               "items": {
@@ -38645,6 +39499,15 @@
             "kind": {
               "$ref": "#/schemas/RecordKind"
             },
+            "live_proof_waiting": {
+              "description": "`subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none\nwaits, and by every other command.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
             "owner_role": {
               "$ref": "#/schemas/RoleId"
             },
@@ -38744,6 +39607,15 @@
             },
             "kind": {
               "$ref": "#/schemas/RecordKind"
+            },
+            "live_proof_waiting": {
+              "description": "`subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none\nwaits, and by every other command.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "owner_role": {
               "$ref": "#/schemas/RoleId"
@@ -39161,6 +40033,15 @@
             "kind": {
               "$ref": "#/schemas/RecordKind"
             },
+            "live_proof_waiting": {
+              "description": "`subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none\nwaits, and by every other command.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
             "owner_role": {
               "$ref": "#/schemas/RoleId"
             },
@@ -39256,6 +40137,15 @@
             },
             "kind": {
               "$ref": "#/schemas/RecordKind"
+            },
+            "live_proof_waiting": {
+              "description": "`subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none\nwaits, and by every other command.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "owner_role": {
               "$ref": "#/schemas/RoleId"
@@ -39564,6 +40454,15 @@
             },
             "kind": {
               "$ref": "#/schemas/RecordKind"
+            },
+            "live_proof_waiting": {
+              "description": "`subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none\nwaits, and by every other command.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "owner_role": {
               "$ref": "#/schemas/RoleId"
@@ -40515,6 +41414,15 @@
             "kind": {
               "$ref": "#/schemas/RecordKind"
             },
+            "live_proof_waiting": {
+              "description": "`subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none\nwaits, and by every other command.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
             "owner_role": {
               "$ref": "#/schemas/RoleId"
             },
@@ -40621,6 +41529,15 @@
             },
             "kind": {
               "$ref": "#/schemas/RecordKind"
+            },
+            "live_proof_waiting": {
+              "description": "`subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none\nwaits, and by every other command.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "owner_role": {
               "$ref": "#/schemas/RoleId"
@@ -41200,12 +42117,13 @@
       },
       {
         "cli": {
+          "env": "CANON_SESSION",
           "valueName": "SESSION_ID"
         },
         "domain": {
           "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
         },
-        "help": "The accepting session (recorded as actor.session_id); it must not be one that attested the scenario's evidence",
+        "help": "With --delegated, the approving session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief",
         "name": "session"
       },
       {
@@ -41566,6 +42484,12 @@
         "on": "collection",
         "operation": "briefs.approve",
         "summary": "Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy"
+      },
+      {
+        "effect": "write",
+        "on": "item",
+        "operation": "briefs.attribute",
+        "summary": "Record who wrote the brief as it is now (an author record in the change's `authors.jsonl`); a delegated approval is refused to its authors"
       },
       {
         "effect": "read",

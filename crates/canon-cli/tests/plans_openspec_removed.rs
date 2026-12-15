@@ -723,6 +723,10 @@ fn plans_release054_05_a_brief_source_is_the_canon_briefs_source_line_only() {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "c1",
             "--subject",
@@ -733,6 +737,10 @@ fn plans_release054_05_a_brief_source_is_the_canon_briefs_source_line_only() {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "c2",
             "--subject",

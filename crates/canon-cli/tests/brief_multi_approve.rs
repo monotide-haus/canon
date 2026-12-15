@@ -92,6 +92,10 @@ fn repo() -> TempDir {
             &[
                 "changes",
                 "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
                 "--id",
                 change,
                 "--subject",
@@ -229,6 +233,10 @@ fn skills_install_70_a_blocked_a_missing_and_an_unclosed_brief_refuse_all_and_wr
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "d",
             "--subject",

@@ -99,6 +99,10 @@ fn repo_with_clean_brief() -> TempDir {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",
@@ -631,6 +635,10 @@ fn atip_codeexit_04_a_subject_move_blocked_for_two_causes_lists_both_in_details(
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",

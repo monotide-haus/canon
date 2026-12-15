@@ -11,6 +11,7 @@ pub fn run(cmd: ChangeCommand) -> ExitCode {
             subject_id,
             change_kind,
             title,
+            author,
             repo,
             json,
             ..
@@ -20,6 +21,10 @@ pub fn run(cmd: ChangeCommand) -> ExitCode {
             &subject_id,
             change_kind,
             &title,
+            (
+                author.actor.unwrap_or_default().trim(),
+                &crate::authors::session_of(author.session_id.as_ref()),
+            ),
             json,
         )),
         ChangeCommand::Defer(args) => close(Leaf::Defer, &args),

@@ -136,6 +136,10 @@ fn repo_with(entry: Option<&str>) -> TempDir {
             &[
                 "changes",
                 "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
                 "--id",
                 change,
                 "--subject",
@@ -145,6 +149,7 @@ fn repo_with(entry: Option<&str>) -> TempDir {
             ],
         );
         std::fs::write(brief_path(r, change), brief()).unwrap();
+        attribute(r, change);
     }
     if let Some(entry) = entry {
         set_policy(r, entry);
@@ -240,8 +245,33 @@ fn finding(r: &Path, change: &str, review: &str, round: &str, seq: &str, severit
 fn approve_delegated(r: &Path, changes: &[&str], role: &str, actor: &str) -> Output {
     let mut args = vec!["briefs", "approve"];
     args.extend(changes);
-    args.extend(["--as", role, "--actor", actor, "--delegated", "--json"]);
+    args.extend([
+        "--as",
+        role,
+        "--actor",
+        actor,
+        "--session",
+        "orch-session",
+        "--delegated",
+        "--json",
+    ]);
     run(r, &args)
+}
+
+/// The planner `test-author` (session `test-author-session`) records the brief as it is now.
+fn attribute(r: &Path, change: &str) {
+    ok(
+        r,
+        &[
+            "briefs",
+            "attribute",
+            change,
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
+        ],
+    );
 }
 
 /// Every file under `dir`, path and bytes, in order: what a refused call must leave alone.
@@ -565,6 +595,7 @@ fn f3_only_the_review_of_the_current_digest_counts_and_a_fixed_round_one_finding
         brief().replace("Social sign-in.", "Social sign-in and SSO."),
     )
     .unwrap();
+    attribute(r, "a");
     refused_with(r, &["a"], "orchestrator", "orch-1", "NO_REVIEW");
     ok(
         r,
@@ -770,6 +801,10 @@ fn f5_policy_unapproved_and_a_brief_check_blocker_come_in_their_order() {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "d",
             "--subject",
@@ -813,7 +848,10 @@ fn f5_policy_unapproved_and_a_brief_check_blocker_come_in_their_order() {
             "SCOPE_KINDS",
             "SCOPE_UNDECLARED",
             "SCOPE_UNTOUCHED",
-            "SCOPE_WHEN"
+            "SCOPE_WHEN",
+            "SELF_APPROVAL",
+            "SELF_REVIEW",
+            "UNATTRIBUTED"
         ]
     );
 }
@@ -1156,6 +1194,7 @@ fn declaring(front: &str) -> String {
 
 fn put(r: &Path, change: &str, text: &str) {
     std::fs::write(brief_path(r, change), text).unwrap();
+    attribute(r, change);
 }
 
 /// A clean plan review of `change` by `rev-1`, round 1.
@@ -1219,6 +1258,10 @@ fn review_release053_02_untouched_takes_an_empty_declaration_and_refuses_an_abse
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "d",
             "--subject",
@@ -1628,6 +1671,10 @@ fn authoring_release053_11_the_guides_carry_the_touches_rule_and_the_scaffold_do
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "feature-one",
             "--subject",
@@ -1641,6 +1688,10 @@ fn authoring_release053_11_the_guides_carry_the_touches_rule_and_the_scaffold_do
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "chore-one",
             "--subject",

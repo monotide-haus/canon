@@ -77,6 +77,10 @@ fn fresh_repo_with_tasks() -> tempfile::TempDir {
             &[
                 "changes",
                 "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
                 "--id",
                 "add-login",
                 "--subject",

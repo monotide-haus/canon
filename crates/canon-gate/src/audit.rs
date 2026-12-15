@@ -391,6 +391,7 @@ mod tests {
                     require_review: None,
                     require_audit: Some(ra),
                     require_ci_run: None,
+                    require_proof: None,
                 }),
                 evidence_binding: None,
                 diagnostics: Vec::new(),

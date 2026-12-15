@@ -49,6 +49,9 @@ pub struct ScenarioScan {
     /// scenario specifies — e.g. `happy`, `failure`, `edge`), retained
     /// exactly as authored for inventory sync's fail-soft diagnostic.
     pub case_tags: Vec<String>,
+    /// Raw `@proof:<value>` tag values (0.56: `package`, `stack` or `live`), retained exactly as
+    /// authored for inventory sync's fail-soft diagnostic.
+    pub proof_tags: Vec<String>,
     /// Raw `@flow:<change>.<F-id>` tag values (0.19 D4): the brief flow
     /// step(s) the scenario covers, retained as authored.
     pub flow_tags: Vec<String>,
@@ -92,6 +95,7 @@ pub fn scan(text: &str) -> FeatureScan {
     let mut pending_subject_tags: Vec<String> = Vec::new();
     let mut pending_lane_tags: Vec<String> = Vec::new();
     let mut pending_case_tags: Vec<String> = Vec::new();
+    let mut pending_proof_tags: Vec<String> = Vec::new();
     let mut pending_flow_tags: Vec<String> = Vec::new();
     let mut pending_unknown_namespace_tags: Vec<String> = Vec::new();
     // The line index of the provenance comment the PREVIOUS header
@@ -150,6 +154,7 @@ pub fn scan(text: &str) -> FeatureScan {
                         subject_tags: pending_subject_tags.clone(),
                         lane_tags: pending_lane_tags.clone(),
                         case_tags: pending_case_tags.clone(),
+                        proof_tags: pending_proof_tags.clone(),
                         flow_tags: pending_flow_tags.clone(),
                         unknown_namespace_tags: pending_unknown_namespace_tags.clone(),
                     });
@@ -157,6 +162,7 @@ pub fn scan(text: &str) -> FeatureScan {
                 pending_subject_tags.clear();
                 pending_lane_tags.clear();
                 pending_case_tags.clear();
+                pending_proof_tags.clear();
                 pending_flow_tags.clear();
                 pending_unknown_namespace_tags.clear();
             } else {
@@ -164,6 +170,7 @@ pub fn scan(text: &str) -> FeatureScan {
                 pending_subject_tags.clear();
                 pending_lane_tags.clear();
                 pending_case_tags.clear();
+                pending_proof_tags.clear();
                 pending_flow_tags.clear();
                 pending_unknown_namespace_tags.clear();
             }
@@ -176,6 +183,8 @@ pub fn scan(text: &str) -> FeatureScan {
                 pending_lane_tags.push(lane.to_string());
             } else if let Some(case) = candidate.strip_prefix("case:") {
                 pending_case_tags.push(case.to_string());
+            } else if let Some(proof) = candidate.strip_prefix("proof:") {
+                pending_proof_tags.push(proof.to_string());
             } else if let Some(flow) = candidate.strip_prefix("flow:") {
                 pending_flow_tags.push(flow.to_string());
             } else if let Some((namespace, _value)) = candidate.split_once(':') {
@@ -683,6 +692,7 @@ mod tests {
                 subject_tags: vec![],
                 lane_tags: vec![],
                 case_tags: vec![],
+                proof_tags: vec![],
                 flow_tags: vec![],
                 unknown_namespace_tags: vec![]
             }]
@@ -722,7 +732,7 @@ mod tests {
         );
         assert_eq!(
             scan.scenarios,
-            vec![ScenarioScan { scenario_id: "world.hotdeal.02".to_string(), title: "Buying triggers the coupon".to_string(), subject_tags: vec![], lane_tags: vec![], case_tags: vec![], flow_tags: vec![], unknown_namespace_tags: vec![] }],
+            vec![ScenarioScan { scenario_id: "world.hotdeal.02".to_string(), title: "Buying triggers the coupon".to_string(), subject_tags: vec![], lane_tags: vec![], case_tags: vec![], proof_tags: vec![], flow_tags: vec![], unknown_namespace_tags: vec![] }],
             "only the tag within the scenario block pairs; the pre-`Feature:` tag is drained, never paired to a later scenario"
         );
     }
@@ -740,6 +750,7 @@ mod tests {
                     subject_tags: vec![],
                     lane_tags: vec![],
                     case_tags: vec![],
+                    proof_tags: vec![],
                     flow_tags: vec![],
                     unknown_namespace_tags: vec![]
                 },
@@ -749,6 +760,7 @@ mod tests {
                     subject_tags: vec![],
                     lane_tags: vec![],
                     case_tags: vec![],
+                    proof_tags: vec![],
                     flow_tags: vec![],
                     unknown_namespace_tags: vec![]
                 },
@@ -769,6 +781,7 @@ mod tests {
                 subject_tags: vec!["payments-core".to_string()],
                 lane_tags: vec![],
                 case_tags: vec![],
+                proof_tags: vec![],
                 flow_tags: vec![],
                 unknown_namespace_tags: vec![]
             }],

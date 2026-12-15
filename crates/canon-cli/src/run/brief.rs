@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-use crate::cli::brief::{BriefApproveArgs, BriefCheckArgs, BriefCommand, BriefShowArgs};
+use crate::cli::brief::{
+    BriefApproveArgs, BriefAttributeArgs, BriefCheckArgs, BriefCommand, BriefShowArgs,
+};
 use crate::cli_error::CliErrorExt as _;
 
 pub fn run(cmd: BriefCommand) -> ExitCode {
@@ -25,6 +27,17 @@ pub fn run(cmd: BriefCommand) -> ExitCode {
             repo,
             json,
         }) => crate::brief_check::run_check(&repo, change_id.as_ref(), json),
+        BriefCommand::Attribute(BriefAttributeArgs {
+            change_id,
+            author,
+            repo,
+            json,
+        }) => {
+            // The actor and the session were checked by `validators::check` before this ran.
+            let actor = author.actor.unwrap_or_default();
+            let session = crate::authors::session_of(author.session_id.as_ref());
+            crate::authors::run_attribute(&repo, change_id.as_ref(), actor.trim(), &session, json)
+        }
         BriefCommand::Approve(BriefApproveArgs {
             approver,
             note,
@@ -33,6 +46,7 @@ pub fn run(cmd: BriefCommand) -> ExitCode {
             actor,
             digests,
             delegated,
+            session_id,
             change_ids,
             repo,
             json,
@@ -44,11 +58,16 @@ pub fn run(cmd: BriefCommand) -> ExitCode {
                 let role = crate::role::Role::current(None)
                     .expect("`validators::check` refuses --delegated with no declared role");
                 let actor = actor.unwrap_or_default();
-                let call =
-                    match crate::brief_approve::DelegatedCall::load(&root, role, actor.trim()) {
-                        Ok(call) => call,
-                        Err(e) => return ExitCode::from(e.emit("canon briefs approve", json)),
-                    };
+                let session = crate::authors::session_of(session_id.as_ref());
+                let call = match crate::brief_approve::DelegatedCall::load(
+                    &root,
+                    role,
+                    actor.trim(),
+                    &session,
+                ) {
+                    Ok(call) => call,
+                    Err(e) => return ExitCode::from(e.emit("canon briefs approve", json)),
+                };
                 let opts = crate::brief_approve::Opts {
                     delegated: Some(&call),
                     ..Default::default()

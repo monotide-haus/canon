@@ -1136,6 +1136,10 @@ fn atip_midway_12_a_half_written_adoption_keeps_change_adoption_incomplete_and_i
     assert!(run(&[
         "changes",
         "create",
+        "--actor",
+        "test-author",
+        "--session",
+        "test-author-session",
         "--id",
         "s36-demo",
         "--subject",

@@ -115,6 +115,10 @@ fn approve_brief(repo: &Path, subject: &str) {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             &change,
             "--subject",

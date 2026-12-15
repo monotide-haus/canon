@@ -40,7 +40,8 @@ use canon_fmt::Violation;
 use canon_gate::{GateContext, GateCtx};
 use canon_model::ids::SpecDigest;
 use canon_model::{
-    paths, Actor, Envelope, ProjectId, RecordKind, Scenario, ScenarioId, ScenarioStep, SubjectId,
+    paths, Actor, Envelope, ProjectId, ProofLevel, RecordKind, Scenario, ScenarioId, ScenarioStep,
+    SubjectId,
 };
 use canon_store::file_lock::{FileLock, FileLockError};
 use canon_store::fold_latest_by_key;
@@ -749,6 +750,7 @@ pub struct ScannedScenario {
     pub subject_tags: Vec<String>,
     pub lane_tags: Vec<String>,
     pub case_tags: Vec<String>,
+    pub proof_tags: Vec<String>,
     pub unknown_namespace_tags: Vec<String>,
     /// The scenario's steps in source order (0.30); empty when the file has
     /// none for it or the Gherkin parser refused the file ([`Self::steps_error`]).
@@ -778,6 +780,7 @@ pub fn scan_feature_corpus_detailed(root: &Path) -> Vec<ScannedScenario> {
                     subject_tags: candidate.subject_tags.clone(),
                     lane_tags: candidate.lane_tags.clone(),
                     case_tags: candidate.case_tags.clone(),
+                    proof_tags: candidate.proof_tags.clone(),
                     unknown_namespace_tags: candidate.unknown_namespace_tags.clone(),
                     steps: file
                         .steps
@@ -984,6 +987,39 @@ fn resolve_axis_tag(
     Some(first.clone())
 }
 
+/// Resolve the scenario's `@proof:` tag (0.56) into its [`ProofLevel`], fail-soft like
+/// [`resolve_axis_tag`]. The set is closed (`package|stack|live`) and is not the vocabulary's: the
+/// first tag wins, and a value outside the set drops only the classification, with a diagnostic
+/// (the scenario is then read as `package`; `canon scenarios create --proof` refuses it earlier).
+fn resolve_proof_tag(
+    tags: &[String],
+    scenario_id: &ScenarioId,
+    root_id: &ProjectId,
+    diagnostics: &mut Vec<String>,
+) -> Option<ProofLevel> {
+    let first = tags.first()?;
+    if tags.len() > 1 {
+        diagnostics.push(format!(
+            "scenario `{}` under root `{}` carries {} `@proof:` tags — a scenario has at most one proof, so the first (`{}`) wins and the rest are ignored",
+            scenario_id.as_str(),
+            root_id.as_str(),
+            tags.len(),
+            first
+        ));
+    }
+    let level = ProofLevel::parse(first);
+    if level.is_none() {
+        diagnostics.push(format!(
+            "scenario `{}` under root `{}` has an invalid `@proof:{}` tag (expected one of: {}) — indexed without the proof, so it reads as `package`",
+            scenario_id.as_str(),
+            root_id.as_str(),
+            first,
+            ProofLevel::allowed().replace('|', ", ")
+        ));
+    }
+    level
+}
+
 /// Why a root refuses to sync, as `(format violations, sync errors)`;
 /// both empty when it syncs. A `canon format` violation anywhere in the
 /// root aborts it; so does a `scenario_id` scanned more than once WITHIN
@@ -1117,6 +1153,16 @@ fn plan_one_root<'f>(
             &enums,
             &mut tag_diagnostics,
         );
+        let proof = resolve_proof_tag(
+            &candidate.proof_tags,
+            &candidate.scenario_id,
+            &spec_root.id,
+            &mut tag_diagnostics,
+        );
+        let proof_invalid = match (proof, candidate.proof_tags.first()) {
+            (None, Some(raw)) => Some(raw.clone()),
+            _ => None,
+        };
         let mut namespaces = std::collections::BTreeSet::new();
         for namespace in &candidate.unknown_namespace_tags {
             namespaces.insert(namespace);
@@ -1153,6 +1199,8 @@ fn plan_one_root<'f>(
                 && latest.subject_id == subject_id
                 && latest.lane.as_deref() == lane.as_deref()
                 && latest.case.as_deref() == case.as_deref()
+                && latest.proof == proof
+                && latest.proof_invalid == proof_invalid
                 && latest.steps == candidate.steps
         });
         if unchanged {
@@ -1171,6 +1219,8 @@ fn plan_one_root<'f>(
             .clone_from(&candidate.scenario_digest);
         record.lane = lane;
         record.case = case;
+        record.proof = proof;
+        record.proof_invalid = proof_invalid;
         record.subject_id = subject_id;
         record.steps.clone_from(&candidate.steps);
         records.push(record);

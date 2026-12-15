@@ -690,6 +690,10 @@ fn change_new_on_a_shipped_subject_names_the_reopen() {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "bump-client",
             "--subject",
@@ -712,6 +716,10 @@ fn change_new_on_a_shipped_subject_names_the_reopen() {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "bump-again",
             "--subject",
@@ -748,6 +756,10 @@ fn change_new_on_a_shipped_subject_names_the_reopen() {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "bump-third",
             "--subject",
@@ -775,6 +787,10 @@ fn change_new_on_a_shipped_subject_names_the_reopen() {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "bump-client",
             "--subject",

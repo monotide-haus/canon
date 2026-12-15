@@ -459,6 +459,10 @@ fn gate_approval_tree_02_an_approval_without_a_git_work_tree_or_a_commit_records
             &[
                 "changes",
                 "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
                 "--id",
                 "bump-client",
                 "--subject",

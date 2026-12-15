@@ -279,6 +279,10 @@ fn atip_codesplit_01_a_task_that_names_no_task_is_task_not_found_for_the_payload
     planner(&[
         "changes",
         "create",
+        "--actor",
+        "test-author",
+        "--session",
+        "test-author-session",
         "--id",
         "add-login",
         "--subject",
@@ -610,6 +614,10 @@ fn atip_codesplit_05_no_brief_and_a_named_change_without_one_answer_with_their_o
         .args([
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",
@@ -882,6 +890,10 @@ fn approval_repo() -> TempDir {
             &[
                 "changes",
                 "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
                 "--id",
                 change,
                 "--subject",

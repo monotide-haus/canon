@@ -229,6 +229,15 @@ pub struct RequireCiRunSurface {
     pub min_cases: Option<u64>,
 }
 
+/// `spec_coverage.require_proof` in the `policy` section, keyed like `policy.yaml` (0.56). `scope` is
+/// the resolved status list (the default `[verifying, shipped]` when the key is omitted); empty means
+/// every scenario. `mode` is `require` or `warn`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct RequireProofSurface {
+    pub scope: Vec<String>,
+    pub mode: &'static str,
+}
+
 /// The same requirement in the camelCase `review` section.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -258,6 +267,9 @@ pub enum SpecCoverageSurface {
         /// Omitted when the sub-section is absent.
         #[serde(skip_serializing_if = "Option::is_none")]
         require_ci_run: Option<RequireCiRunSurface>,
+        /// Omitted when the sub-section is absent.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        require_proof: Option<Box<RequireProofSurface>>,
     },
     Invalid {
         invalid: String,
@@ -679,6 +691,11 @@ pub fn require_ci_run_line(rc: &RequireCiRunSurface) -> String {
     }
 }
 
+/// The one-line `require_proof` summary `canon context` and `canon status` print.
+pub fn require_proof_line(rp: &RequireProofSurface) -> String {
+    format!("scope={} mode={}", scope_text(&rp.scope), rp.mode)
+}
+
 impl SpecCoverageSurface {
     /// The outline's one-line summary.
     fn outline(&self) -> String {
@@ -691,6 +708,7 @@ impl SpecCoverageSurface {
                 require_review,
                 require_audit,
                 require_ci_run,
+                require_proof,
             } => {
                 let mut summary = format!(
                     "require_evidence={require_evidence} scope={}",
@@ -713,6 +731,9 @@ impl SpecCoverageSurface {
                 }
                 if let Some(rc) = require_ci_run {
                     summary.push_str(&format!(" require_ci_run=({})", require_ci_run_line(rc)));
+                }
+                if let Some(rp) = require_proof {
+                    summary.push_str(&format!(" require_proof=({})", require_proof_line(rp)));
                 }
                 summary
             }
@@ -987,6 +1008,7 @@ pub fn spec_coverage_surface(policy: &PolicyResolution) -> Option<SpecCoverageSu
             require_review,
             require_audit,
             require_ci_run,
+            require_proof,
         } => SpecCoverageSurface::Active {
             require_evidence: *require_evidence,
             scope: status_slugs(scope),
@@ -1006,6 +1028,12 @@ pub fn spec_coverage_surface(policy: &PolicyResolution) -> Option<SpecCoverageSu
             require_ci_run: require_ci_run.as_ref().map(|rc| RequireCiRunSurface {
                 scope: status_slugs(&rc.scope),
                 min_cases: rc.min_cases,
+            }),
+            require_proof: require_proof.as_ref().map(|rp| {
+                Box::new(RequireProofSurface {
+                    scope: status_slugs(&rp.scope),
+                    mode: rp.mode.as_str(),
+                })
             }),
         },
         SpecCoverage::Invalid { detail } => SpecCoverageSurface::Invalid {

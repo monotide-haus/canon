@@ -223,9 +223,9 @@ use canon_gate::{
 use canon_ingest::task_rows::first_row_line_break;
 use canon_model::{
     approval_payload_bytes, Actor, ApprovalPayload, AuditResult, BriefOverride, Envelope,
-    EvidenceApproval, EvidenceAudit, EvidenceRecord, EvidenceVerdict, ProjectId, ProvenanceRef,
-    RawRecord, RecordKind, ReportFormat, Review, RoleId, RunId, Scenario, ScenarioId, SessionId,
-    Sha, TaskId, WaivedViolation, APPROVAL_NAMESPACE,
+    EvidenceApproval, EvidenceAudit, EvidenceRecord, EvidenceVerdict, ProjectId, ProofLevel,
+    ProvenanceRef, RawRecord, RecordKind, ReportFormat, Review, RoleId, RunId, Scenario,
+    ScenarioId, SessionId, Sha, TaskId, WaivedViolation, APPROVAL_NAMESPACE,
 };
 use canon_policy::SchemaRegistry;
 use canon_store::git_tier::GitTier;
@@ -567,6 +567,11 @@ pub struct EvidenceArgs {
     /// Report cases to bind IN ADDITION to every case carrying the
     /// scenario id (repeatable; 0.14 D5).
     pub report_cases: Vec<String>,
+    /// `--proof` (0.56): where the code under test ran. `None` is `package` on a declared record; an audit has none.
+    pub proof: Option<ProofLevel>,
+    /// `--environment` (0.56): the host or device and the build, one non-blank line; required for `--proof live`
+    /// ([`check_proof`] refuses it elsewhere).
+    pub environment: Option<String>,
     /// `evidence add-all` (0.18 D1): one record per indexed scenario of
     /// `--project` that owns a case in the `--report`s
     /// ([`run_add_all`]).
@@ -1350,6 +1355,8 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     }
     if let Some(audit) = audit {
         record = record.with_audit(audit);
+    } else {
+        record = with_proof_of(record, args);
     }
     let record_audit_result = record.audit.as_ref().map(|a| a.result);
     if !args.surface_ref.is_empty() {
@@ -1963,6 +1970,46 @@ fn check_all_scenarios_flags(args: &EvidenceArgs) -> Result<(), ArgRefusal> {
     Ok(())
 }
 
+const PROOF_HINT: &str = "`--proof live` records the run on the real server or device with `--environment \"<host or device, and the build>\"` (one line); `--proof package` and `--proof stack` take no --environment";
+
+/// `--proof` and `--environment` of a declared record (0.56): `live` needs one non-blank line of `--environment`
+/// (`EVIDENCE_ARGUMENT_REQUIRED` when absent, `EVIDENCE_ARGUMENT_INVALID` when blank or more than one line), and the
+/// other levels refuse it (`EVIDENCE_ARGUMENT_CONFLICT`).
+fn check_proof(proof: Option<ProofLevel>, environment: Option<&str>) -> Result<(), CliError> {
+    let hint = || atip::Hint::text(PROOF_HINT);
+    match (proof.unwrap_or(ProofLevel::DEFAULT), environment) {
+        (ProofLevel::Live, None) => Err(crate::cli_error::refused("EVIDENCE_ARGUMENT_REQUIRED", "`--proof live` needs --environment: one line naming the host or device and the build the run was on")
+            .field("--environment")
+            .hint(hint())),
+        (ProofLevel::Live, Some(environment)) => {
+            if environment.trim().is_empty() {
+                return Err(crate::cli_error::refused("EVIDENCE_ARGUMENT_INVALID", "--environment must name the host or device and the build the run was on; it is blank")
+                    .field("--environment")
+                    .hint(hint()));
+            }
+            if let Some((offset, separator)) = first_row_line_break(environment) {
+                return Err(crate::cli_error::refused("EVIDENCE_ARGUMENT_INVALID", format!("--environment must be one line; it carries the line separator {separator:?} at byte offset {offset}"))
+                    .field("--environment")
+                    .hint(hint()));
+            }
+            Ok(())
+        }
+        (level, Some(_)) => Err(crate::cli_error::refused("EVIDENCE_ARGUMENT_CONFLICT", format!("--environment belongs to `--proof live` only; this record is `--proof {}`", level.as_str()))
+            .field("--environment")
+            .hint(hint())),
+        (_, None) => Ok(()),
+    }
+}
+
+/// `record` with the `proof` and `environment` the invocation names (`package` when it names none), the environment
+/// as one trimmed line.
+fn with_proof_of(record: EvidenceRecord, args: &EvidenceArgs) -> EvidenceRecord {
+    record.with_proof(
+        args.proof.unwrap_or(ProofLevel::DEFAULT),
+        args.environment.as_deref().map(|e| e.trim().to_string()),
+    )
+}
+
 /// `canon evidence add`: `--class audit` is `canon evidence audit`'s; `--artifact` binds to one record.
 pub(crate) fn check_add(args: &crate::cli::evidence::EvidenceAddArgs) -> Result<(), CliError> {
     if args.class.as_deref() == Some(AUDIT_KIND) {
@@ -1974,6 +2021,7 @@ pub(crate) fn check_add(args: &crate::cli::evidence::EvidenceAddArgs) -> Result<
         args.all_scenarios,
         args.scenario_id.as_ref(),
     )?;
+    check_proof(args.proof, args.environment.as_deref())?;
     check_approval(args)
 }
 
@@ -1981,7 +2029,8 @@ pub(crate) fn check_add(args: &crate::cli::evidence::EvidenceAddArgs) -> Result<
 pub(crate) fn check_add_all(
     args: &crate::cli::evidence::EvidenceAddAllArgs,
 ) -> Result<(), CliError> {
-    check_artifact_scopes(&args.artifacts, true, None)
+    check_artifact_scopes(&args.artifacts, true, None)?;
+    check_proof(args.proof, args.environment.as_deref())
 }
 
 const APPROVAL_HINT: &str = "pass --approver, --approval-role human, --signature-file and --approval-at together (--rev names the commit it binds); `canon evidence approval-payload` prints the bytes to sign";
@@ -2054,6 +2103,16 @@ pub(crate) fn check_approval(args: &crate::cli::evidence::EvidenceAddArgs) -> Re
 
 /// `canon evidence audit`: `--artifact` binds to the audited scenario's record.
 pub(crate) fn check_audit(args: &crate::cli::evidence::EvidenceAuditArgs) -> Result<(), CliError> {
+    for (flag, given) in [
+        ("--proof", args.proof.is_some()),
+        ("--environment", args.environment.is_some()),
+    ] {
+        if given {
+            return Err(crate::cli_error::refused("EVIDENCE_ARGUMENT_CONFLICT", format!("{flag} does not apply to `canon evidence audit`: an audit re-checks one scenario and proves no level; record where the run happened with `canon evidence add --proof`"))
+                .field(flag)
+                .hint(atip::Hint::text("an audit takes neither --proof nor --environment")));
+        }
+    }
     check_artifact_scopes(&args.artifacts, false, Some(&args.scenario_id))
 }
 
@@ -2297,6 +2356,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             .with_project_id(project_id.clone())
             .with_evidence_sha(args.commit.sha.clone())
             .with_code(&args.commit.code_tree, args.commit.worktree_dirty);
+            record = with_proof_of(record, args);
             if let Some(ci) = &ci {
                 record = record.with_ci(ci.clone());
             }
@@ -3197,6 +3257,8 @@ mod tests {
             artifacts: Vec::new(),
             reports: Vec::new(),
             report_cases: Vec::new(),
+            proof: None,
+            environment: None,
             all_scenarios: false,
             from_ci: false,
             max_artifact_mib: canon_gate::DEFAULT_MAX_ARTIFACT_MIB,

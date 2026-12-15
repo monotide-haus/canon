@@ -214,12 +214,19 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("artifacts.rs", &["artifacts verify"]),
     // `emit(CMD, …)` takes the command from a constant the scan cannot read: every code of the file is the command's.
     ("artifacts_prune.rs", &["artifacts prune"]),
+    // `check_arguments` is both commands' refusal, and `run_attribute` emits under `command`, a local the scan cannot read.
+    ("authors.rs", &["briefs attribute", "changes create"]),
     // `CHANGED_CODE`, picked by `evidence add`'s brief refusal.
     ("brief.rs", &["evidence add", "evidence audit"]),
     ("brief_approve.rs", &["briefs approve"]),
     // `check` is shared by `brief check` and `brief approve`.
     (
         "brief_check.rs",
+        &["briefs check", "briefs approve", "briefs get"],
+    ),
+    // `RequireRefs::load`: the refusal of a `briefs.require_refs` that does not read, emitted by `check`'s callers.
+    (
+        "brief_refs.rs",
         &["briefs check", "briefs approve", "briefs get"],
     ),
     ("change.rs", &["changes create"]),

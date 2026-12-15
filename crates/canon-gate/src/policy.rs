@@ -617,6 +617,9 @@ pub enum SpecCoverage {
         /// `require_ci_run:` (0.40). `None` = the sub-section is absent, and nothing is asked of
         /// where the latest evidence came from.
         require_ci_run: Option<RequireCiRun>,
+        /// `require_proof:` (0.56). `None` = the sub-section is absent, and nothing is asked of
+        /// where the code under test ran. Boxed so the enum stays small (`clippy::large_enum_variant`).
+        require_proof: Option<Box<RequireProof>>,
     },
     /// Present but unusable — see [`PolicyDiagnostic::InvalidSection`].
     /// `crate::spec_coverage` emits a violation carrying `detail`
@@ -747,6 +750,57 @@ impl RequireCiRun {
     }
 }
 
+/// How `spec_coverage.require_proof` treats a scenario whose newest evidence proves less than its
+/// `@proof` tag asks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProofMode {
+    /// The default: the scenario is an `uncovered-cell` violation.
+    Require,
+    /// The scenario is a `proof_missing` advisory of `canon gate check`, never a violation.
+    Warn,
+}
+
+impl ProofMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ProofMode::Require => "require",
+            ProofMode::Warn => "warn",
+        }
+    }
+}
+
+/// `spec_coverage.require_proof`, resolved (0.56): the newest declared evidence of a scenario in
+/// `scope` must prove at least the level its `@proof` tag names (`package < stack < live`). A
+/// scenario's own gaps are named by [`crate::proof`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RequireProof {
+    /// Subject statuses whose scenarios are judged. EMPTY means every scenario; omitted means
+    /// [`RequireProof::DEFAULT_SCOPE`].
+    pub scope: Vec<SubjectStatus>,
+    pub mode: ProofMode,
+}
+
+impl RequireProof {
+    /// `scope`'s default when the key is omitted.
+    pub const DEFAULT_SCOPE: [SubjectStatus; 2] =
+        [SubjectStatus::Verifying, SubjectStatus::Shipped];
+
+    /// Whether a subject at `status` is in this requirement's scope.
+    pub fn covers(&self, status: SubjectStatus) -> bool {
+        self.scope.is_empty() || self.scope.contains(&status)
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+struct RawRequireProof {
+    #[serde(default)]
+    scope: Option<Vec<String>>,
+    /// Untyped so a `null`, a number and an unknown word are each refused by name.
+    #[serde(default, deserialize_with = "present_yaml")]
+    mode: Option<serde_yaml::Value>,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 struct RawRequireAudit {
@@ -807,6 +861,9 @@ struct RawSpecCoverage {
     /// Untyped for the same reason as `require_review`.
     #[serde(default, deserialize_with = "present_yaml")]
     require_ci_run: Option<serde_yaml::Value>,
+    /// Untyped for the same reason as `require_review`.
+    #[serde(default, deserialize_with = "present_yaml")]
+    require_proof: Option<serde_yaml::Value>,
 }
 
 /// A key that is present deserializes to `Some`, whatever its value —
@@ -915,6 +972,21 @@ fn resolve_spec_coverage(
         }
     };
 
+    let require_proof = match parsed
+        .require_proof
+        .map(|raw| resolve_require_proof(raw).map(Box::new))
+        .transpose()
+    {
+        Ok(require_proof) => require_proof,
+        Err(detail) => {
+            diagnostics.push(PolicyDiagnostic::InvalidSection {
+                section: SECTION,
+                detail: detail.clone(),
+            });
+            return Some(SpecCoverage::Invalid { detail });
+        }
+    };
+
     Some(SpecCoverage::Active {
         require_evidence: parsed.require_evidence,
         scope,
@@ -923,6 +995,7 @@ fn resolve_spec_coverage(
         require_review,
         require_audit,
         require_ci_run,
+        require_proof,
     })
 }
 
@@ -1020,6 +1093,39 @@ fn resolve_require_ci_run(raw: serde_yaml::Value) -> Result<RequireCiRun, String
         },
     };
     Ok(RequireCiRun { scope, min_cases })
+}
+
+/// Parse `spec_coverage.require_proof`. A present `null` or a non-mapping is malformed;
+/// `require_proof: {}` is every default (`scope: [verifying, shipped]`, `mode: require`). `mode`
+/// is `require` or `warn`; `off` is not a value (omit the section to turn the check off).
+fn resolve_require_proof(raw: serde_yaml::Value) -> Result<RequireProof, String> {
+    if !raw.is_mapping() {
+        return Err(
+            "`require_proof` must be a mapping (use `require_proof: {}` for every default)"
+                .to_string(),
+        );
+    }
+    let parsed: RawRequireProof =
+        serde_yaml::from_value(raw).map_err(|e| format!("`require_proof`: {e}"))?;
+    let scope = match &parsed.scope {
+        None => RequireProof::DEFAULT_SCOPE.to_vec(),
+        Some(names) => parse_statuses("require_proof.scope", names)?,
+    };
+    let mode = match parsed.mode {
+        None => ProofMode::Require,
+        Some(value) => match value.as_str() {
+            Some("require") => ProofMode::Require,
+            Some("warn") => ProofMode::Warn,
+            _ => {
+                return Err(format!(
+                    "`require_proof.mode` must be `require` or `warn`, got {}",
+                    serde_yaml::to_string(&value)
+                        .map_or_else(|_| "?".to_string(), |text| text.trim().to_string())
+                ))
+            }
+        },
+    };
+    Ok(RequireProof { scope, mode })
 }
 
 /// How `experimental.evidence_binding` treats a scenario whose latest
@@ -2127,7 +2233,8 @@ trust_required:
                 require_cases: Vec::new(),
                 require_review: None,
                 require_audit: None,
-                require_ci_run: None
+                require_ci_run: None,
+                require_proof: None
             })
         );
     }
@@ -2146,7 +2253,8 @@ trust_required:
                 require_cases: Vec::new(),
                 require_review: None,
                 require_audit: None,
-                require_ci_run: None
+                require_ci_run: None,
+                require_proof: None
             })
         );
     }
@@ -2212,7 +2320,8 @@ trust_required:
                 require_cases: vec!["failure".to_string(), "edge".to_string()],
                 require_review: None,
                 require_audit: None,
-                require_ci_run: None
+                require_ci_run: None,
+                require_proof: None
             })
         );
 

@@ -233,6 +233,10 @@ fn a_fresh_change_is_the_planners_step_until_its_brief_is_clean() {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",

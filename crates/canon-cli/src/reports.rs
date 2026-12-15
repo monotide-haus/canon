@@ -263,6 +263,10 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<brief_check::BriefCheckReport>("briefs check", "BriefCheckReport"),
         entry::<brief_check::BriefShowReport>("briefs get", "BriefShowReport"),
         entry::<brief_approve::Approved>("briefs approve", "BriefApproveReport"),
+        entry::<crate::authors::AttributeReport<'static>>(
+            "briefs attribute",
+            "BriefAttributeReport",
+        ),
         entry::<brief_approve::ApprovedMany>("briefs approve", "BriefApproveManyReport"),
         entry::<completion::CompletionReport>("completion", "CompletionReport"),
         entry::<context::ContextReport>("context", "ContextReport"),
@@ -430,6 +434,10 @@ fn build_rows() -> Vec<ReportRow> {
             "BatchArtifactsStoreReport",
         ),
         batch_entry::<brief_approve::Approved>("briefs approve", "BatchBriefApproveReport"),
+        batch_entry::<crate::authors::AttributeReport<'static>>(
+            "briefs attribute",
+            "BatchBriefAttributeReport",
+        ),
         batch_entry::<context_pack::ContextPack>(
             "context-packs create",
             "BatchContextPackAddReport",

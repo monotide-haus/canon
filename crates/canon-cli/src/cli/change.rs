@@ -82,6 +82,8 @@ pub struct ChangeNewArgs {
     #[arg(long, value_name = "TEXT")]
     pub title: String,
     #[command(flatten)]
+    pub author: crate::cli::AuthorArgs,
+    #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
     #[arg(from_global)]
     pub json: bool,

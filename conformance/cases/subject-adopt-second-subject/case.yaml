@@ -6,7 +6,7 @@ steps:
     exit: 0
   - args: [subjects, create, --id, editing, --domain, dev, --title, Editing]
     exit: 0
-  - args: [changes, create, --id, refactor-core, --subject, perception, --title, "Refactor core"]
+  - args: [changes, create, --actor, planner-1, --session, planner-session, --id, refactor-core, --subject, perception, --title, "Refactor core"]
     exit: 0
   - args: [subjects, adopt, editing, --change, refactor-core]
     exit: 0

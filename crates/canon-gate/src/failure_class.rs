@@ -180,6 +180,10 @@ pub struct Violation {
     pub class: FailureClass,
     pub subject: String,
     pub detail: String,
+    /// The name of the reason of the violation, for a class that has several (`live_proof_missing`, `proof_tag_invalid`); `None` for the rest.
+    /// A reader groups on it and never reads it back out of `detail`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
 }
 
 impl Violation {
@@ -188,7 +192,14 @@ impl Violation {
             class,
             subject: subject.into(),
             detail: detail.into(),
+            reason: None,
         }
+    }
+
+    /// The violation with its reason named.
+    pub fn with_reason(mut self, reason: impl Into<String>) -> Self {
+        self.reason = Some(reason.into());
+        self
     }
 
     /// The grep-stable wire line: `"{class} {subject} — {detail}"`

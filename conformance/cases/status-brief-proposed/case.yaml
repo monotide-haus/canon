@@ -4,7 +4,7 @@ steps:
     exit: 0
   - args: [subjects, create, --id, cart, --domain, shop, --title, Cart, --actor, lead]
     exit: 0
-  - args: [changes, create, --id, cart-v1, --subject, cart, --title, "Cart v1"]
+  - args: [changes, create, --actor, planner-1, --session, planner-session, --id, cart-v1, --subject, cart, --title, "Cart v1"]
     exit: 0
   - args: [status]
     exit: 0

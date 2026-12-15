@@ -4,9 +4,9 @@ steps:
     exit: 0
   - args: [subjects, create, --id, auth, --domain, dev, --title, Auth]
     exit: 0
-  - args: [changes, create, --id, add-login, --subject, auth, --title, "Add login"]
+  - args: [changes, create, --actor, planner-1, --session, planner-session, --id, add-login, --subject, auth, --title, "Add login"]
     exit: 0
-  - args: [changes, create, --id, add-login, --subject, auth, --title, "Add login again"]
+  - args: [changes, create, --actor, planner-1, --session, planner-session, --id, add-login, --subject, auth, --title, "Add login again"]
     exit: 2
-  - args: [changes, create, --id, add-signup, --subject, no-such-subject, --title, "Add signup"]
+  - args: [changes, create, --actor, planner-1, --session, planner-session, --id, add-signup, --subject, no-such-subject, --title, "Add signup"]
     exit: 2

@@ -175,7 +175,12 @@ fn bare_brief_is_a_usage_error_naming_brief_show() {
     assert_eq!(body["error"]["code"], "OPERATION_REQUIRED");
     assert_eq!(
         body["error"]["expected"],
-        serde_json::json!(["briefs.approve", "briefs.check", "briefs.get"])
+        serde_json::json!([
+            "briefs.approve",
+            "briefs.attribute",
+            "briefs.check",
+            "briefs.get"
+        ])
     );
     assert!(
         body["error"]["hint"]["text"]

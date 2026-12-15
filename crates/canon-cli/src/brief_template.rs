@@ -18,7 +18,7 @@
 use crate::language::{Language, Shipped};
 
 pub use canon_ingest::brief::{canonical_role, Role, SectionDef};
-use canon_ingest::brief::{CHORE_SECTIONS, FEATURE_SECTIONS};
+use canon_ingest::brief::{CHORE_SECTIONS, FEATURE_SECTIONS, MATERIALS};
 
 /// The PRD sections, in the order a brief carries them.
 pub const PRD_SECTIONS: &[SectionDef] = &FEATURE_SECTIONS;
@@ -87,6 +87,9 @@ pub fn guidance(language: &Language, key: &str) -> &'static str {
         (Shipped::En, "acceptance") => "Per step: what must be observable, and which failure path is covered. Do not write scenario ids here.",
         (Shipped::En, "questions") => "What is unresolved and what you assumed; anything that could change policy goes here. Write `None.` if nothing.",
         (Shipped::En, "out-of-scope") => "What this change deliberately does not do. Write `None.` if nothing.",
+        (Shipped::En, "materials") => "The sources this change rests on, as links: the design file and anchor (`[text](docs/design/x.md#anchor)`), the code it reads.",
+        (Shipped::Ko, "materials") => "이 변경이 근거로 삼는 자료를 링크로 쓴다: 설계 문서와 앵커(`[설명](docs/design/x.md#anchor)`), 읽는 코드.",
+        (Shipped::Ja, "materials") => "この変更が根拠とする資料をリンクで書く: 設計文書とアンカー（`[説明](docs/design/x.md#anchor)`）、読むコード。",
         (Shipped::En, "category") => "Exactly one of `refactor`, `dependency`, `build`, `ci`, `infra`.",
         (Shipped::En, "invariants") => "What must not change: behavior, public interfaces, data, outputs. A change that alters any of them is a feature, not a chore.",
         (Shipped::En, "checks") => "How you show the invariants held: the suite that is run again at the chore commit, and anything else you compare.",
@@ -136,6 +139,7 @@ pub fn heading_of(key: &str) -> &'static str {
     FEATURE_SECTIONS
         .iter()
         .chain(CHORE_SECTIONS.iter())
+        .chain(std::iter::once(&MATERIALS))
         .find(|s| s.key == key)
         .map_or("", |s| s.heading)
 }

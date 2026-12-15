@@ -63,6 +63,7 @@ pub mod markers;
 pub mod policy;
 pub mod policy_keys;
 pub mod promote;
+pub mod proof;
 pub mod report;
 pub mod review_gate;
 pub mod risk;
@@ -97,8 +98,8 @@ pub use markers::{
 pub use policy::{
     allowed_signers_path, AllowedSignersError, AuditRate, BindingMode, BindingStrength,
     EvidenceBinding, FromPolicyValue, PolicyDiagnostic, PolicyField, PolicyResolution,
-    PolicyResolveError, RequireAudit, RequireCiRun, RequireReview, RiskTierRule, SpecCoverage,
-    StalenessMode, StalenessPolicy, KNOWN_TOP_LEVEL_KEYS,
+    PolicyResolveError, ProofMode, RequireAudit, RequireCiRun, RequireProof, RequireReview,
+    RiskTierRule, SpecCoverage, StalenessMode, StalenessPolicy, KNOWN_TOP_LEVEL_KEYS,
 };
 pub use policy_keys::PolicyKeysCheck;
 pub use promote::{

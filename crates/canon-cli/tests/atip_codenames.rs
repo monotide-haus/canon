@@ -302,6 +302,10 @@ fn atip_codenames_01_a_call_that_raised_an_old_name_raises_the_new_one_with_the_
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",

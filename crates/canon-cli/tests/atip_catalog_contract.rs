@@ -71,9 +71,14 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         assert!(operations.insert(id), "duplicate {id}");
         singletons.insert("remote");
     }
+    // 0.56 added `briefs attribute` (`canon-0-56-self-approval`), which the 0.49 table cannot list.
+    assert!(
+        operations.insert("briefs.attribute"),
+        "duplicate briefs.attribute"
+    );
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (95, 17, 6)
+        (96, 17, 6)
     );
     assert_eq!(
         tree["data"]["operations"]
@@ -110,6 +115,10 @@ fn atip_claim20_03_collection_verbs_cannot_be_change_ids() {
             &[
                 "changes",
                 "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
                 "--id",
                 id,
                 "--subject",

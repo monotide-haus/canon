@@ -128,6 +128,10 @@ fn repo() -> TempDir {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             CHANGE,
             "--subject",
@@ -1051,6 +1055,10 @@ fn change_drop_20_unadopt_keeps_refusing_and_its_hint_names_change_defer_and_cha
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "second",
             "--subject",
@@ -1120,6 +1128,10 @@ fn change_drop_21_writes_for_a_closed_change_are_refused() {
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "second",
             "--subject",

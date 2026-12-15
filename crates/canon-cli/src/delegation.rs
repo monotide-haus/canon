@@ -22,9 +22,13 @@
 //! [`check`] is the one function that reads whether a brief may be approved under an entry: `canon briefs approve --delegated`, `canon
 //! briefs get` and `canon status` all call it, so they cannot answer differently. It reads, in this order, and refuses with the first
 //! condition that is not met: the declared role holds an entry (`NO_GRANT`), the brief is inside the entry's scope (`SCOPE_KINDS`,
-//! `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`), the policy is approved (`POLICY_UNAPPROVED`), a plan review is bound to the
-//! brief's digest now (`NO_REVIEW`), the latest one is an `approve` (`REVIEW_REVISE`), its reviewer is not the approving
-//! actor (`SAME_ACTOR`), and none of its findings is an open `blocker` (`OPEN_BLOCKER`).
+//! `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`), the policy is approved (`POLICY_UNAPPROVED`), an author record of the change
+//! carries the brief's digest now and every line of `authors.jsonl` parses (0.56, `UNATTRIBUTED`: [`crate::authors`]), neither the
+//! approving actor nor its session wrote the brief (`SELF_APPROVAL`: any author record of the change; it needs no review), a plan review
+//! is bound to the brief's digest now (`NO_REVIEW`), the latest one is an `approve` (`REVIEW_REVISE`), its reviewer is not the approving
+//! actor (`SAME_ACTOR`), neither its reviewer's actor nor session wrote the brief (`SELF_REVIEW`: any author record), and none of the
+//! review's findings is an open `blocker` (`OPEN_BLOCKER`). `SAME_ACTOR` and `SELF_APPROVAL` need the caller, so a reader that does not
+//! know who will approve (`briefs get`, `status`) does not tell them; `SELF_REVIEW` does not, and is shown.
 //!
 //! # The scope
 //! An entry may add `kinds` (the brief's kind), `untouched` (what the brief's frontmatter `touches` must not hold; a brief with no
@@ -60,16 +64,19 @@ pub const ACT_BRIEF_APPROVE: &str = "brief-approve";
 /// The one condition an entry requires.
 pub const CLEAN_PLAN_REVIEW: &str = "clean-plan-review";
 /// The reasons of `DELEGATION_REQUIRED`, in the order [`check`] reads them.
-pub const REASONS: [&str; 10] = [
+pub const REASONS: [&str; 13] = [
     "NO_GRANT",
     "SCOPE_KINDS",
     "SCOPE_UNDECLARED",
     "SCOPE_UNTOUCHED",
     "SCOPE_WHEN",
     "POLICY_UNAPPROVED",
+    "UNATTRIBUTED",
+    "SELF_APPROVAL",
     "NO_REVIEW",
     "REVIEW_REVISE",
     "SAME_ACTOR",
+    "SELF_REVIEW",
     "OPEN_BLOCKER",
 ];
 
@@ -344,9 +351,13 @@ pub fn load_context(repo: &Path) -> Result<GateContext, CliError> {
     .map_err(|e| crate::read_cause::config_error(e.to_string()))
 }
 
-/// The arguments of `canon briefs approve --delegated` that need no state: an agent role is declared (`--as` or `CANON_ROLE`) and the actor
-/// (`--actor`, else `CANON_ACTOR`) is named and one word, since both sit in the `Approved:` line's marker.
-pub(crate) fn check_arguments(actor: Option<&str>) -> Result<(), CliError> {
+/// The arguments of `canon briefs approve --delegated` that need no state: an agent role is declared (`--as` or `CANON_ROLE`), the actor
+/// (`--actor`, else `CANON_ACTOR`) is named and one word, since both sit in the `Approved:` line's marker, and the approving session
+/// (`--session`, else `CANON_SESSION`, else the harness's own, 0.56: [`crate::authors::resolve_session`]) is named, since it is compared with the author records.
+pub(crate) fn check_arguments(
+    actor: Option<&str>,
+    session: Option<&canon_model::SessionId>,
+) -> Result<(), CliError> {
     if Role::current(None).is_none() {
         // `CANON_ROLE` holds something that is no role: that is the refusal, as for every other command.
         if let Some(unknown) = crate::role::unknown_env_role() {
@@ -370,6 +381,7 @@ pub(crate) fn check_arguments(actor: Option<&str>) -> Result<(), CliError> {
             "use your unit's actor id, without spaces, parentheses or quotes",
         )));
     }
+    crate::authors::resolve_session(session)?;
     Ok(())
 }
 
@@ -519,6 +531,8 @@ pub struct Unmet {
     pub review_id: Option<String>,
     /// For `OPEN_BLOCKER`: each open finding as `(<change>_<round>_<seq>, summary)`.
     pub findings: Vec<(String, String)>,
+    /// For `UNATTRIBUTED`: the 1-based line of `authors.jsonl` that does not parse, which `canon briefs attribute` cannot repair.
+    pub bad_line: Option<usize>,
 }
 
 impl Unmet {
@@ -529,6 +543,7 @@ impl Unmet {
             message: message.into(),
             review_id: None,
             findings: Vec::new(),
+            bad_line: None,
         }
     }
 
@@ -549,9 +564,15 @@ impl Unmet {
             "POLICY_UNAPPROVED" => "a human reads `delegation:` and runs `canon policy approve --approver <human>`; an entry has no authority while the policy is not the approved one".to_string(),
             "NO_REVIEW" => format!("an independent reviewer reads `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --round <n> --verdict approve|revise --digest {id}=<the digest shown>`"),
             "REVIEW_REVISE" => format!("fix the brief for each blocker finding (`canon findings list {id}`), close the findings (`canon findings close {id}_<n>_<k> --disposition fixed`), run `canon briefs check {id}`, then an independent reviewer records the next round with `canon reviews brief {id}`"),
+            "UNATTRIBUTED" => format!("the planner who wrote the brief records itself with `canon briefs attribute {id} --actor <planner id> --session <its session>`; a brief edited without it, and a change created before 0.56, has no author record of its text, and recording one does not change the brief or a plan review bound to it"),
             "SAME_ACTOR" => "the plan review must be by another actor than the one approving: have an independent reviewer record it".to_string(),
+            "SELF_APPROVAL" => "another session holding the delegated role approves the brief: the actor and the session that wrote any version of it (`authors.jsonl` of the change) are third parties to the approval, whatever actor id is used".to_string(),
+            "SELF_REVIEW" => format!("an independent reviewer, whose actor and session wrote no version of the brief, reads `canon briefs get {id} --body` and records a new plan review: `canon reviews brief {id} --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise --digest {id}=<the digest shown>`"),
             _ => format!("fix the brief for each open blocker finding (`canon findings list {id}`) and close it (`canon findings close {id}_<n>_<k> --disposition fixed`, or rejected with a reason), then run the call again; with the brief changed, an independent reviewer records a new plan review first"),
         };
+        let hint = self
+            .bad_line
+            .map_or(hint, |line| crate::authors::repair_hint(change, line));
         let error =
             crate::cli_error::refused("DELEGATION_REQUIRED", format!("`{id}`: {}", self.message))
                 .reason(self.reason)
@@ -724,16 +745,23 @@ fn out_of_scope(
     None
 }
 
+/// Who approves, for the conditions that compare the caller (`SAME_ACTOR`, `SELF_APPROVAL`): the approving actor and its session.
+#[derive(Debug, Clone, Copy)]
+pub struct Who<'a> {
+    pub actor: &'a str,
+    pub session: &'a str,
+}
+
 /// Whether the brief of `change` (read as `brief`) may be approved under `grant` (module doc): `Ok` names the plan review
-/// the approval rests on, `Err` the first condition that is not met. `actor` is the approving actor; without it (a reader that does not
-/// know who will approve) the reviewer is not compared.
+/// the approval rests on, `Err` the first condition that is not met. `who` is the approver; without it (a reader that does not
+/// know who will approve) neither the reviewer nor the authors are compared.
 pub fn check(
     ctx: &GateContext,
     standing: &Standing,
     change: &ChangeId,
     brief: &BriefFacts,
     grant: Option<&Grant>,
-    actor: Option<&str>,
+    who: Option<Who<'_>>,
 ) -> Result<Met, Unmet> {
     let Some(grant) = grant else {
         return Err(Unmet::new(
@@ -754,6 +782,27 @@ pub fn check(
         return Err(Unmet::new("POLICY_UNAPPROVED", None, format!("{} is not the approved policy (it was never approved, or changed since), so its `{KEY}:` gives no authority", paths::POLICY_FILE)));
     }
     let digest = brief.digest.as_str();
+    let authors = crate::authors::read(&ctx.ctx.repo, change);
+    if let Some(line) = authors.bad_line {
+        return Err(Unmet {
+            bad_line: Some(line),
+            ..Unmet::new("UNATTRIBUTED", None, format!("line {line} of `{}` does not parse as an author record, so an author may be lost with it", crate::authors::relative(change)))
+        });
+    }
+    let authors = authors.list;
+    if !crate::authors::carries(&authors, digest) {
+        return Err(Unmet::new("UNATTRIBUTED", None, format!("no author record of the change carries the brief as it is now ({digest}): it was edited without `{}`, or the change has none yet", crate::authors::COMMAND)));
+    }
+    if let Some((who, record)) = who.and_then(|who| {
+        crate::authors::matching(&authors, &[who.actor], &[who.session]).map(|record| (who, record))
+    }) {
+        let (field, by) = if record.actor == who.actor {
+            ("/actor", format!("actor `{}`", who.actor))
+        } else {
+            ("/session", format!("session `{}`", who.session))
+        };
+        return Err(Unmet::new("SELF_APPROVAL", Some(field), format!("the approving {by} wrote the brief: {}; the author is a third party to the approval", record.describe())));
+    }
     let reviews = plan_reviews(ctx, change, digest);
     let Some(latest) = reviews.last() else {
         return Err(Unmet::new("NO_REVIEW", None, format!("no plan review is bound to the brief as it is now ({digest}); a review of an older text does not count")));
@@ -777,10 +826,27 @@ pub fn check(
             ),
         ));
     }
-    if let Some(actor) =
-        actor.filter(|actor| *actor == latest.reviewer || *actor == latest.envelope.actor.agent_id)
+    if let Some(actor) = who
+        .map(|who| who.actor)
+        .filter(|actor| *actor == latest.reviewer || *actor == latest.envelope.actor.agent_id)
     {
         return Err(unmet("SAME_ACTOR", Some("/actor"), format!("the plan review, round {} by `{}`, is by the actor approving (`{actor}`); the reviewer must be another actor", plan.round, latest.reviewer)));
+    }
+    let reviewer_session = latest
+        .envelope
+        .actor
+        .session_id
+        .as_ref()
+        .map(canon_model::SessionId::as_str);
+    if let Some(record) = crate::authors::matching(
+        &authors,
+        &[
+            latest.reviewer.as_str(),
+            latest.envelope.actor.agent_id.as_str(),
+        ],
+        reviewer_session.as_slice(),
+    ) {
+        return Err(unmet("SELF_REVIEW", None, format!("the plan review {}, round {} by `{}`, is by an author of the brief: {}; an author does not review their own brief", review_id.as_deref().unwrap_or("(unrecorded)"), plan.round, latest.reviewer, record.describe())));
     }
     let open = open_blockers(ctx, change, latest);
     if !open.is_empty() {
@@ -824,9 +890,11 @@ pub fn evaluate(
     brief: &BriefFacts,
     role: Role,
     actor: &str,
+    session: &str,
 ) -> Result<Granted, CliError> {
     let grant = standing.grant_for(role);
-    let met = check(ctx, standing, change, brief, grant, Some(actor))
+    let who = Who { actor, session };
+    let met = check(ctx, standing, change, brief, grant, Some(who))
         .map_err(|unmet| unmet.error(change))?;
     let grant = grant.expect("`check` refuses a missing entry");
     Ok(Granted {
@@ -969,6 +1037,34 @@ pub fn steps(
     else {
         return Vec::new();
     };
+    if unmet.reason == "SELF_REVIEW" {
+        return vec![NextStep {
+            command: format!("canon briefs get {id} --body"),
+            why: format!("`{id}`: {}; an independent reviewer, whose actor and session wrote no version of the brief, reads it, then records `canon reviews brief {id} --actor <reviewer id> --session <its session> --round {} --verdict approve|revise --digest {id}=<the digest shown>`", unmet.message, next_round(ctx, change)),
+            actor: StepActor::Agent,
+            role: Some(Role::Reviewer),
+        }];
+    }
+    if let (true, Some(line)) = (unmet.reason == "UNATTRIBUTED", unmet.bad_line) {
+        return vec![NextStep {
+            command: format!("canon briefs get {id}"),
+            why: format!(
+                "`{id}`: {}; {}",
+                unmet.message,
+                crate::authors::repair_hint(change, line)
+            ),
+            actor: StepActor::Agent,
+            role: Some(Role::Planner),
+        }];
+    }
+    if unmet.reason == "UNATTRIBUTED" {
+        return vec![NextStep {
+            command: format!("canon briefs attribute {id}"),
+            why: format!("`{id}`: the policy delegates the approval of the brief (delegation), and no author record of the change carries the brief as it is now; the planner who wrote it records itself with `canon briefs attribute {id} --actor <planner id> --session <its session>` (your actor id is `--actor <id>`, or CANON_ACTOR when it is set; your session id `--session <id>`, or CANON_SESSION); the brief's text does not change, so a plan review bound to it stays valid"),
+            actor: StepActor::Agent,
+            role: Some(Role::Planner),
+        }];
+    }
     if unmet.reason == "NO_REVIEW" {
         return vec![NextStep {
             command: format!("canon briefs get {id} --body"),

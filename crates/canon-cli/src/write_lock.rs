@@ -79,6 +79,7 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("artifacts prune", Holds::OnCommit, "a destructive commit: deletes the local blobs that no record binds"),
     ("artifacts store", Holds::Always, "writes blobs into the artifact store that `artifacts prune` hashes and removes, and refreshes the scenario index"),
     ("briefs approve", Holds::Always, "rewrites the `Approved:` line of a brief, a file `migrate` rewrites and re-binds"),
+    ("briefs attribute", Holds::Always, "appends to the `authors.jsonl` beside a brief, a file `migrate` moves with the change"),
     ("changes create", Holds::Always, "writes a Change record and its brief: a record `migrate` renames and a file it moves"),
     ("changes defer", Holds::Always, RECORD_WRITER),
     ("changes drop", Holds::Always, RECORD_WRITER),

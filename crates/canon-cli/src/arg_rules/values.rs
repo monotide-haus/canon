@@ -94,6 +94,8 @@ pub(crate) static TABLES: Tables = Tables {
             Scope::Arguments(
                 &[
                     "briefs approve",
+                    "briefs attribute",
+                    "changes create",
                     "policy approve",
                     "migrate",
                     "changes defer",

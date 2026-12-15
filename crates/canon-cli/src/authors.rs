@@ -1,0 +1,350 @@
+//! `authors.jsonl` (0.56, `canon-0-56-self-approval`): who wrote a change's brief.
+//!
+//! `canon changes create` and `canon briefs attribute <id>` append one line `{actor, session, digest, at}` to
+//! `.canon/changes/<slug>/authors.jsonl`, beside `brief.md`: the actor and session that wrote the brief, the brief's approval digest
+//! ([`crate::brief_approve::approval_digest`], without its `Approved:` lines) and the time. The file is outside the brief's digest, so
+//! recording an author never moves it; in remote mode it is a record file of the records commit like any file the leaf writes under
+//! `.canon/`. Records only accumulate: a later author removes no earlier one, so every session that wrote any version of the brief
+//! stays excluded from approving it under a delegation ([`crate::delegation::check`], `SELF_APPROVAL`). A brief whose current digest
+//! no record carries is `UNATTRIBUTED`: it was edited without `canon briefs attribute`.
+//!
+//! `canon briefs attribute` appends only when the brief's digest differs from the last record's, so it can run again at no cost;
+//! `canon briefs check` never writes it.
+
+use std::path::{Path, PathBuf};
+
+use canon_model::{paths, ChangeId};
+use chrono::{SecondsFormat, Utc};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::cli_error::{CliError, CliErrorExt as _};
+
+/// The file's name, in the directory of the brief.
+pub const FILE: &str = "authors.jsonl";
+/// The command that records an author.
+pub const COMMAND: &str = "canon briefs attribute";
+
+/// One author record: who wrote which text of the brief, and when.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Author {
+    pub actor: String,
+    pub session: String,
+    /// The brief's approval digest the author left (`sha256:<hex>`).
+    pub digest: String,
+    /// RFC 3339, to the second, UTC.
+    pub at: String,
+}
+
+impl Author {
+    /// The record as a human reads it in a refusal.
+    pub fn describe(&self) -> String {
+        format!(
+            "actor `{}` in session `{}` wrote the brief at {} (digest {})",
+            self.actor, self.session, self.at, self.digest
+        )
+    }
+}
+
+/// The file of `change` under `repo`.
+pub fn path(repo: &Path, change: &ChangeId) -> PathBuf {
+    repo.join(paths::CHANGES_DIR)
+        .join(change.as_str())
+        .join(FILE)
+}
+
+/// The file of `change`, relative to the repo, as a message names it.
+pub fn relative(change: &ChangeId) -> String {
+    format!("{}/{}/{FILE}", paths::CHANGES_DIR, change.as_str())
+}
+
+/// What recovers from line `line` of the file of `change` that does not parse: `canon briefs attribute` cannot repair it.
+pub fn repair_hint(change: &ChangeId, line: usize) -> String {
+    format!(
+        "fix or remove line {line} of `{}` (a merge conflict marker or a truncated write), then run the call again; `{COMMAND}` cannot repair it, and a line that names no author gives none the right to approve",
+        relative(change)
+    )
+}
+
+/// What `authors.jsonl` of a change holds.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Records {
+    /// The records that parse, oldest first.
+    pub list: Vec<Author>,
+    /// The 1-based number of the first line that is no record (a merge conflict, a truncated write): an author may be lost with it, so
+    /// a delegated approval is refused until the line is fixed or removed.
+    pub bad_line: Option<usize>,
+}
+
+/// The records of `change`; none when the file is absent.
+pub fn read(repo: &Path, change: &ChangeId) -> Records {
+    canon_store::eio::read_to_string(path(repo, change)).map_or_default(|text| {
+        let mut records = Records::default();
+        for (index, line) in text.lines().enumerate() {
+            match serde_json::from_str(line) {
+                Ok(author) => records.list.push(author),
+                Err(_) => {
+                    records.bad_line.get_or_insert(index + 1);
+                }
+            }
+        }
+        records
+    })
+}
+
+/// The first record whose actor is one of `actors` or whose session is one of `sessions`.
+pub fn matching<'a>(
+    records: &'a [Author],
+    actors: &[&str],
+    sessions: &[&str],
+) -> Option<&'a Author> {
+    records.iter().find(|record| {
+        actors.contains(&record.actor.as_str()) || sessions.contains(&record.session.as_str())
+    })
+}
+
+/// Whether a record carries `digest`.
+pub fn carries(records: &[Author], digest: &str) -> bool {
+    records.iter().any(|record| record.digest == digest)
+}
+
+/// Appends `author` to the file of `change`; the file is replaced whole through a temporary name, so a failed write leaves the old one.
+pub fn append(repo: &Path, change: &ChangeId, author: &Author) -> std::io::Result<()> {
+    let target = path(repo, change);
+    let mut text = canon_store::eio::read_to_string(&target).unwrap_or_default();
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.push_str(&serde_json::to_string(author).map_err(std::io::Error::other)?);
+    text.push('\n');
+    let temp = target.with_file_name(format!("{FILE}.tmp"));
+    std::fs::write(&temp, text)?;
+    std::fs::rename(&temp, &target).inspect_err(|_| {
+        let _ = std::fs::remove_file(&temp);
+    })
+}
+
+/// A new record for the brief at `digest`, written now.
+pub fn record(actor: &str, session: &str, digest: &str) -> Author {
+    Author {
+        actor: actor.to_string(),
+        session: session.to_string(),
+        digest: digest.to_string(),
+        at: Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
+    }
+}
+
+/// The argument checks of `canon changes create` and `canon briefs attribute` that need no state: the author's actor is one word, since
+/// the author record is compared with the approving actor, and the session resolves ([`resolve_session`]). The actor is required by the
+/// catalog (also from `CANON_ACTOR`); the session is required here, since a harness variable may fill it.
+pub(crate) fn check_arguments(
+    actor: Option<&str>,
+    session: Option<&canon_model::SessionId>,
+) -> Result<(), CliError> {
+    let actor = actor.unwrap_or_default().trim();
+    if !actor.is_empty() && !crate::relay::is_token(actor) {
+        return Err(crate::cli_error::refused(
+            "INPUT_INVALID",
+            "--actor must be one word: the author record is compared with the approving actor",
+        )
+        .reason("VALIDATOR")
+        .field("--actor")
+        .hint(atip::Hint::text(
+            "use your unit's actor id, without spaces, parentheses or quotes",
+        )));
+    }
+    resolve_session(session).map(|_| ())
+}
+
+/// The environment variable that fills `--session`.
+pub const SESSION_ENV: &str = "CANON_SESSION";
+/// The harness variables that name the session canon runs under, in the order they are read: the first one that is set (not blank) wins.
+pub const HARNESS_SESSION_ENV: [&str; 3] = [
+    "PI_SESSION_ID",
+    "CLAUDE_SESSION_ID",
+    "ANTIGRAVITY_CONVERSATION_ID",
+];
+
+/// The harness variable that is set, and its value.
+fn harness_session() -> Option<(&'static str, String)> {
+    HARNESS_SESSION_ENV.iter().find_map(|name| {
+        let value = std::env::var(name).ok()?;
+        let value = value.trim();
+        (!value.is_empty()).then(|| (*name, value.to_string()))
+    })
+}
+
+/// The session a call records or approves as (0.56): `explicit` (`--session`, else `CANON_SESSION`), else the session the harness names
+/// ([`HARNESS_SESSION_ENV`]). An explicit session that differs from the harness's is refused, so a session cannot record under another
+/// session's id by mistake; with neither the call is refused too.
+pub(crate) fn resolve_session(
+    explicit: Option<&canon_model::SessionId>,
+) -> Result<canon_model::SessionId, CliError> {
+    let harness = harness_session();
+    match (explicit, harness) {
+        (Some(given), Some((name, value))) if given.as_str() != value => Err(crate::cli_error::refused("INPUT_INVALID", format!("--session (or {SESSION_ENV}) names another session than {name}, the session this harness runs under")).reason("VALIDATOR").field("--session")
+            .hint(atip::Hint::text(format!("drop --session and {SESSION_ENV} and let {name} fill it, or unset {name} when this really is another session")))),
+        (Some(given), _) => Ok(given.clone()),
+        (None, Some((name, value))) => canon_model::SessionId::parse(value).map_err(|_unparsed| {
+            crate::cli_error::refused("INPUT_INVALID", format!("{name} is not a session id canon accepts")).reason("VALIDATOR").field("--session")
+                .hint(atip::Hint::text(format!("pass --session <your session id>, or fix {name}")))
+        }),
+        (None, None) => Err(crate::cli_error::refused("INPUT_INVALID", format!("a session is required: pass --session <your session id>, set {SESSION_ENV}, or run under a harness that sets {}", HARNESS_SESSION_ENV.join(", "))).reason("VALIDATOR").field("--session")
+            .hint(atip::Hint::text("give the session id of your harness session: a delegated approval is refused to the session of any author record"))),
+    }
+}
+
+/// [`resolve_session`] for a call whose arguments `validators::check` already checked: the session as text.
+pub(crate) fn session_of(explicit: Option<&canon_model::SessionId>) -> String {
+    resolve_session(explicit).map_or_else(|_refused| String::new(), |session| session.to_string())
+}
+
+/// What `canon briefs attribute` reports.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AttributeReport<'a> {
+    /// The item's id: the change's slug.
+    pub id: &'a str,
+    pub change: &'a str,
+    /// The brief, relative to the repo.
+    pub brief: &'a str,
+    /// The brief's approval digest the record carries.
+    pub digest: &'a str,
+    pub actor: &'a str,
+    pub session: &'a str,
+    /// Whether this call appended a record (`false`: the last record already carries the digest).
+    pub recorded: bool,
+    /// How many author records the change has now.
+    pub authors: usize,
+}
+
+impl crate::reports::Report for AttributeReport<'_> {}
+
+/// `canon briefs attribute [<change>]` as `actor` and `session` (already checked by [`check_arguments`]).
+pub fn run_attribute(
+    repo: &Path,
+    requested: Option<&ChangeId>,
+    actor: &str,
+    session: &str,
+    json: bool,
+) -> u8 {
+    let repo = crate::context::resolve_repo_root(repo);
+    let command = "canon briefs attribute";
+    let (change, brief) = match crate::brief_check::resolve_change(&repo, requested) {
+        Ok(found) => found,
+        Err(e) => return e.emit(command, json),
+    };
+    let text = match canon_store::eio::read_to_string(&brief) {
+        Ok(text) => text,
+        Err(e) => {
+            return crate::read_cause::brief_read_error(
+                &e,
+                format!("cannot read `{}`: {e}", brief.display()),
+            )
+            .hint(atip::Hint::text(
+                "check that brief.md is a readable UTF-8 file, then run the command again",
+            ))
+            .emit(command, json)
+        }
+    };
+    let digest = crate::brief_approve::approval_digest(&text);
+    let mut records = read(&repo, &change).list;
+    let recorded = records.last().is_none_or(|last| last.digest != digest);
+    if recorded {
+        let author = record(actor, session, &digest);
+        if let Err(e) = append(&repo, &change, &author) {
+            return crate::cli_error::failed(
+                "WRITE_FAILED",
+                format!("failed to write `{}`: {e}", path(&repo, &change).display()),
+            )
+            .hint(atip::Hint::text(
+                "check that the path is writable and the disk has room, then run the command again",
+            ))
+            .emit(command, json);
+        }
+        records.push(author);
+    }
+    let rel = brief
+        .strip_prefix(&repo)
+        .unwrap_or(&brief)
+        .display()
+        .to_string();
+    if recorded {
+        crate::say!(json, "{command}: recorded `{actor}` as an author of {rel}");
+    } else {
+        crate::json_out::mark_unchanged();
+        crate::say!(
+            json,
+            "{command}: {rel} is already attributed at {digest}; nothing written"
+        );
+    }
+    crate::next::finish(
+        &repo,
+        "briefs attribute",
+        &crate::next::Scope::Change(change.as_str().to_string()),
+        false,
+        json,
+        &AttributeReport {
+            id: change.as_str(),
+            change: change.as_str(),
+            brief: &rel,
+            digest: &digest,
+            actor,
+            session,
+            recorded,
+            authors: records.len(),
+        },
+    );
+    0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn author(actor: &str, session: &str, digest: &str) -> Author {
+        Author {
+            actor: actor.into(),
+            session: session.into(),
+            digest: digest.into(),
+            at: "2026-12-15T00:00:00Z".into(),
+        }
+    }
+
+    #[test]
+    fn the_actor_or_the_session_matches() {
+        let records = [
+            author("a1", "s1", "sha256:x"),
+            author("p2", "s2", "sha256:y"),
+        ];
+        assert_eq!(
+            matching(&records, &["a1"], &["s9"]).map(|r| r.session.as_str()),
+            Some("s1")
+        );
+        assert_eq!(
+            matching(&records, &["o2"], &["s2"]).map(|r| r.actor.as_str()),
+            Some("p2")
+        );
+        assert_eq!(
+            matching(&records, &["r3", "p2"], &["s3"]).map(|r| r.actor.as_str()),
+            Some("p2"),
+            "any of the actors or any of the sessions"
+        );
+        assert!(matching(&records, &["o2"], &["s3"]).is_none());
+    }
+
+    #[test]
+    fn a_line_that_is_no_record_is_named_and_the_rest_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let change = ChangeId::parse("a").unwrap();
+        std::fs::create_dir_all(dir.path().join(".canon/changes/a")).unwrap();
+        let good = serde_json::to_string(&author("a1", "s1", "sha256:x")).unwrap();
+        std::fs::write(
+            path(dir.path(), &change),
+            format!("{good}\n<<<<<<< HEAD\n{good}\n"),
+        )
+        .unwrap();
+        let records = read(dir.path(), &change);
+        assert_eq!((records.list.len(), records.bad_line), (2, Some(2)));
+    }
+}

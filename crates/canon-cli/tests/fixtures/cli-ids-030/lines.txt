@@ -1,6 +1,6 @@
 # context.capability.47: the durable-record inputs of the 0.30 fixture, in 0.49 spelling.
 subjects create --id demo --domain dev --title Demo --actor planner-1 --session s-1 --json
-changes create --id add-login --subject demo --title "Add login" --json
+changes create --id add-login --subject demo --title "Add login" --actor planner-1 --session s-1 --json
 rm .canon/changes/add-login/brief.md
 subjects unadopt demo --change add-login --json
 subjects adopt demo --change add-login --json

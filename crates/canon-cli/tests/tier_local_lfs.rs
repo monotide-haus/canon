@@ -291,6 +291,10 @@ fn tier_local_10_without_git_lfs_every_attachment_writer_refuses_and_writes_noth
         &[
             "changes",
             "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
             "--id",
             "add-login",
             "--subject",
