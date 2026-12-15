@@ -1159,6 +1159,10 @@ fn plan_one_root<'f>(
             &spec_root.id,
             &mut tag_diagnostics,
         );
+        let proof_invalid = match (proof, candidate.proof_tags.first()) {
+            (None, Some(raw)) => Some(raw.clone()),
+            _ => None,
+        };
         let mut namespaces = std::collections::BTreeSet::new();
         for namespace in &candidate.unknown_namespace_tags {
             namespaces.insert(namespace);
@@ -1196,6 +1200,7 @@ fn plan_one_root<'f>(
                 && latest.lane.as_deref() == lane.as_deref()
                 && latest.case.as_deref() == case.as_deref()
                 && latest.proof == proof
+                && latest.proof_invalid == proof_invalid
                 && latest.steps == candidate.steps
         });
         if unchanged {
@@ -1215,6 +1220,7 @@ fn plan_one_root<'f>(
         record.lane = lane;
         record.case = case;
         record.proof = proof;
+        record.proof_invalid = proof_invalid;
         record.subject_id = subject_id;
         record.steps.clone_from(&candidate.steps);
         records.push(record);

@@ -554,6 +554,11 @@ pub struct Scenario {
     /// when absent, so an untagged `Scenario` is byte-identical on the wire.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proof: Option<ProofLevel>,
+    /// The raw value of a `@proof:<value>` tag outside `package|stack|live` (0.56), kept so the gate can
+    /// refuse it (`proof_tag_invalid`) instead of reading the scenario as `package`. Absent when the tag
+    /// is valid or missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proof_invalid: Option<String>,
     /// The durable [`Subject`] this scenario is specced against (s36,
     /// additive — `#[serde(default, skip_serializing_if =
     /// "Option::is_none")]`, so a pre-s36 `Scenario` is byte-identical
@@ -629,6 +634,7 @@ impl Scenario {
             lane: None,
             case: None,
             proof: None,
+            proof_invalid: None,
             subject_id: None,
             removed: false,
             steps: Vec::new(),

@@ -10116,6 +10116,7 @@
               "pr",
               "project_id",
               "proof",
+              "proof_invalid",
               "provenance_ref",
               "reason",
               "refs",
@@ -32018,6 +32019,9 @@
             },
             "proof": {
               "description": "a member of the records of: scenario, evidence"
+            },
+            "proof_invalid": {
+              "description": "a member of the records of: scenario"
             },
             "provenance_ref": {
               "description": "a member of the records of: review"

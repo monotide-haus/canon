@@ -1034,3 +1034,75 @@ fn gate_proof_19_context_and_status_name_the_levels_and_the_policy() {
         json!({"scope": ["verifying", "shipped"], "mode": "warn"})
     );
 }
+
+/// gate.proof.20 (F1, failure path): a hand-written `@proof` tag outside the set fails closed under `require_proof`; the fixed tag on live evidence passes.
+#[test]
+fn gate_proof_20_a_mistyped_proof_tag_is_a_violation_not_package() {
+    let dir = proof_repo(REQUIRE, [None, None]);
+    let repo = dir.path();
+    let path = repo.join(".canon/specs/kind=feature/area=game/run.feature");
+    let original = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(
+        &path,
+        original.replacen("  @game.run.01\n", "  @proof:lvie\n  @game.run.01\n", 1),
+    )
+    .unwrap();
+    let sync = ok(repo, &["inventory", "sync"]);
+    assert!(
+        text(&sync).contains("@proof:lvie"),
+        "sync still says so: {}",
+        text(&sync)
+    );
+    record(repo, "game.run.01", &[]);
+    record(repo, "game.run.02", &[]);
+    let out = gate(repo);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let line = gate_line(repo, "game.run.01").unwrap_or_else(|| panic!("{}", text(&out)));
+    assert!(
+        line.contains("spec_coverage.require_proof: proof_tag_invalid")
+            && line.contains("@proof:lvie")
+            && line.contains("package|stack|live"),
+        "{line}"
+    );
+
+    // `mode: warn` lists it and passes; without the section nothing changes.
+    write(
+        repo,
+        ".canon/policy.yaml",
+        "spec_coverage:\n  require_proof:\n    mode: warn\n",
+    );
+    let warned = canon(repo, &["gate", "check", "--json"]);
+    assert_eq!(warned.status.code(), Some(0), "{}", text(&warned));
+    let body = json_of(&warned);
+    let items: Vec<String> = body["data"]["advisories"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|a| a["kind"] == "proof_missing")
+        .map(|a| a["items"][0].as_str().unwrap().to_string())
+        .collect();
+    assert!(
+        items.len() == 1 && items[0].contains("proof_tag_invalid"),
+        "{body}"
+    );
+    write(
+        repo,
+        ".canon/policy.yaml",
+        "spec_coverage:\n  require_evidence: true\n",
+    );
+    assert_eq!(gate(repo).status.code(), Some(0), "{}", text(&gate(repo)));
+
+    // The fixed tag on live evidence passes.
+    write(repo, ".canon/policy.yaml", REQUIRE);
+    std::fs::write(
+        &path,
+        std::fs::read_to_string(&path)
+            .unwrap()
+            .replace("@proof:lvie", "@proof:live"),
+    )
+    .unwrap();
+    ok(repo, &["inventory", "sync"]);
+    assert_eq!(gate(repo).status.code(), Some(1), "live is still owed");
+    record_live(repo, "game.run.01");
+    assert_eq!(gate(repo).status.code(), Some(0), "{}", text(&gate(repo)));
+}

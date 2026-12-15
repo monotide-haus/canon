@@ -391,6 +391,7 @@ reason in its detail:
 |---|---|---|---|
 | `live_proof_missing` | `@proof:live` | is not `live`, or names no environment | `uncovered-cell` |
 | `stack_proof_missing` | `@proof:stack` | is `package` | `uncovered-cell` |
+| `proof_tag_invalid` | has a `@proof:` tag outside `package\|stack\|live` | not read | `uncovered-cell` |
 
 `live` evidence also satisfies `stack`. A scenario with no evidence at all is the
 evidence requirement's (`require_evidence`), not this one's. A newer `package`

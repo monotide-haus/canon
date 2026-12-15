@@ -213,7 +213,8 @@ A present section, even `require_evidence: false` or a malformed one
   level (`--proof`, below) is `uncovered-cell`, with the reason in the detail:
   `live_proof_missing` (a `@proof:live` scenario whose newest evidence is not
   `live`, or names no environment) or `stack_proof_missing` (a `@proof:stack`
-  scenario whose newest evidence is `package`). `live` evidence also satisfies
+  scenario whose newest evidence is `package`), or `proof_tag_invalid` (the scenario's
+  `@proof:` tag is outside `package|stack|live`, so a typo fails closed; no evidence needed). `live` evidence also satisfies
   `stack`; a scenario with no `@proof` tag is `package` and never judged. Like
   `require_ci_run` it judges in-scope scenarios (default `[verifying, shipped]`;
   `exclude_lanes` applies) that already have declared evidence: an audit record

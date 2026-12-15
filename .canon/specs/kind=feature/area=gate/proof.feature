@@ -209,3 +209,14 @@ Feature: gate proof
     Given a scenario and a record to audit
     When canon evidence add runs with --environment on a package or a stack record, and canon evidence audit runs with --proof or --environment
     Then each is refused with EVIDENCE_ARGUMENT_CONFLICT
+
+  # canon: {"schema":1,"at":"2026-12-15T07:52:02Z","actor":{"agent_id":"canon-implementer-liveproof","role":"implementer","session_id":"01a27878-c756-748f-be26-746397f1b60f"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-56-live-proof.F1
+  @gate.proof.20
+  Scenario: A hand-written @proof tag outside package, stack and live is a proof_tag_invalid violation under require_proof, and the fixed tag passes
+    Given require_proof: {} and a scenario hand-tagged @proof:lvie with package evidence
+    When gate check runs, then the tag is fixed to @proof:live and recorded live
+    Then the first run reports an uncovered-cell proof_tag_invalid naming lvie, and the second passes

@@ -13,6 +13,8 @@
 //! | `live_proof_missing` | `@proof:live` | is not `live`, or names no environment | `uncovered-cell` |
 //! | `stack_proof_missing` | `@proof:stack` | is `package` | `uncovered-cell` |
 //!
+//! A scenario whose `@proof:` tag is outside the set is `proof_tag_invalid` (`uncovered-cell`, no evidence needed).
+//!
 //! `live` evidence also satisfies `stack`. A `package` scenario is never judged here. A scenario
 //! with no declared evidence at all is not judged either: `require_evidence` says it. A newer
 //! `package` record after a `live` one reopens the scenario, as a newer person's record reopens
@@ -112,6 +114,16 @@ pub fn wanted_level(scenario: &Scenario) -> ProofLevel {
 /// The violation of `scenario`, when its newest declared evidence proves less than its `@proof`
 /// tag asks. `None` for a scenario with no declared evidence.
 pub fn scenario_violation(ctx: &GateContext, scenario: &Scenario) -> Option<Violation> {
+    if let Some(raw) = &scenario.proof_invalid {
+        return Some(Violation::new(
+            FailureClass::UncoveredCell,
+            scenario.scenario_id.as_str(),
+            format!(
+                "spec_coverage.require_proof: proof_tag_invalid — the scenario carries `@proof:{raw}`, which is not one of {}; fix the tag (a typo must not read as `package`)",
+                ProofLevel::allowed()
+            ),
+        ));
+    }
     let wanted = wanted_level(scenario);
     if wanted == ProofLevel::Package {
         return None;

@@ -45,6 +45,13 @@
         }
       ]
     },
+    "proof_invalid": {
+      "description": "The raw value of a `@proof:<value>` tag outside `package|stack|live` (0.56), kept so the gate can\nrefuse it (`proof_tag_invalid`) instead of reading the scenario as `package`. Absent when the tag\nis valid or missing.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "removed": {
       "description": "`true` on the generation `canon inventory sync` appends when this\nscenario's id is no longer in any `.feature` file of its spec root\n(0.16): a tombstone. Every reader folds to the latest generation\nper `(project_id, scenario_id)` and treats a removed one as absent,\nso a deleted scenario stops being graded, counted or reviewable;\nre-adding the scenario appends a live generation that supersedes\nit. Additive and skipped when `false`, so every live record is\nbyte-identical on the wire (its `at` is derivation time, so no\nschema bump).",
       "type": "boolean"
