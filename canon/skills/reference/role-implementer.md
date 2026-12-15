@@ -93,14 +93,14 @@ canon divergences resolve auth.login.01 --actor alice --role reviewer --json
 ```
 ```text
 # Record one attributed EvidenceRecord for a task or scenario
-usage: canon evidence add (--class <CLASS> | --report <FORMAT:PATH>) (--ref <TEXT> | --report <FORMAT:PATH>) (--task <TASK_ID> | --scenario <SCENARIO_ID>) [--project <PROJECT_ID>] [--verdict <faithful|not-applicable|divergent>] [--summary <TEXT>] [--command-result <TEXT> (with --summary)] [--run <RUN_ID>] [--surface-ref <PATH_OR_EFFECT>]* [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--approver <NAME> --approval-role <human> --signature-file <FILE> --approval-at <TIMESTAMP>] [--rev <REV>] [--artifact <PATH>]* [--report-case <NAME> (with --report)]* [--max-artifact-mib <N>] [--override-reason <TEXT>] [--promote | --no-promote]
+usage: canon evidence add (--class <CLASS> | --report <FORMAT:PATH>) (--ref <TEXT> | --report <FORMAT:PATH>) (--task <TASK_ID> | --scenario <SCENARIO_ID>) [--project <PROJECT_ID>] [--verdict <faithful|not-applicable|divergent>] [--summary <TEXT>] [--command-result <TEXT> (with --summary)] [--run <RUN_ID>] [--surface-ref <PATH_OR_EFFECT>]* [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--approver <NAME> --approval-role <human> --signature-file <FILE> --approval-at <TIMESTAMP>] [--rev <REV>] [--artifact <PATH>]* [--report-case <NAME> (with --report)]* [--proof <package|stack|live>] [--environment <TEXT>] [--max-artifact-mib <N>] [--override-reason <TEXT>] [--promote | --no-promote]
 ```
 ```bash
 canon evidence add --class test-run --ref "npm test" --scenario auth.login.01 --role implementer --json
 ```
 ```text
 # Record one attributed EvidenceRecord per indexed scenario of --project that owns a case in the --report(s), all or nothing (promoted like `evidence add`)
-usage: canon evidence add-all --report <FORMAT:PATH> [--project <PROJECT_ID>] [--class <CLASS>] [--ref <TEXT>] [--verdict <faithful|not-applicable|divergent> | --from-ci] [--summary <TEXT>] [--command-result <TEXT> (with --summary)] [--run <RUN_ID>] [--surface-ref <PATH_OR_EFFECT>]* [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--rev <REV> | --from-ci] [--artifact <PATH>]* [--max-artifact-mib <N>] [--override-reason <TEXT>] [--promote | --no-promote]
+usage: canon evidence add-all --report <FORMAT:PATH> [--project <PROJECT_ID>] [--class <CLASS>] [--ref <TEXT>] [--verdict <faithful|not-applicable|divergent> | --from-ci] [--summary <TEXT>] [--command-result <TEXT> (with --summary)] [--run <RUN_ID>] [--surface-ref <PATH_OR_EFFECT>]* [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--rev <REV> | --from-ci] [--artifact <PATH>]* [--proof <package|stack|live>] [--environment <TEXT>] [--max-artifact-mib <N>] [--override-reason <TEXT>] [--promote | --no-promote]
 ```
 ```bash
 canon evidence add-all --role implementer --report junit:test-results.xml --json
@@ -114,7 +114,7 @@ canon evidence approval-payload --project root --scenario auth.login.01 --approv
 ```
 ```text
 # Record an external evaluator's re-audit of one scenario (class `audit`; the verdict follows --audit-result; canon never runs the evaluator)
-usage: canon evidence audit <SCENARIO_ID> --ref <TEXT> --evaluator <EVALUATOR_ID> --evaluator-version <TEXT> --evaluator-digest <DIGEST> --audit-result <confirmed|refuted|indeterminate> [--project <PROJECT_ID>] [--summary <TEXT>] [--command-result <TEXT> (with --summary)] [--run <RUN_ID>] [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--rev <REV>] [--artifact <PATH>]* [--report <FORMAT:PATH>]* [--report-case <NAME> (with --report)]* [--max-artifact-mib <N>] [--override-reason <TEXT>] [--promote | --no-promote]
+usage: canon evidence audit <SCENARIO_ID> --ref <TEXT> --evaluator <EVALUATOR_ID> --evaluator-version <TEXT> --evaluator-digest <DIGEST> --audit-result <confirmed|refuted|indeterminate> [--project <PROJECT_ID>] [--summary <TEXT>] [--command-result <TEXT> (with --summary)] [--run <RUN_ID>] [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--rev <REV>] [--artifact <PATH>]* [--report <FORMAT:PATH>]* [--report-case <NAME> (with --report)]* [--max-artifact-mib <N>] [--proof <package|stack|live>] [--environment <TEXT>] [--override-reason <TEXT>] [--promote | --no-promote]
 ```
 ```bash
 canon evidence audit auth.login.01 --ref audit-report.json --role implementer --evaluator eval-1 --evaluator-version 2.1 --evaluator-digest 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --audit-result confirmed --json
@@ -233,7 +233,7 @@ canon retrieve --for-role reviewer --domain dev --top 20 --json
 ```
 ```text
 # Append a tagged scenario stub to its .feature file (created if missing); many at once with `--input`
-usage: canon scenarios create --id <ID> --title <TEXT> [--subject <SUBJECT_ID>] [--lane <NAME>] [--case <NAME>] [--flow <FLOW_ID>] [--change <CHANGE_ID> (with --flow)] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--feature <FILE>] [--project <PROJECT_ID>]
+usage: canon scenarios create --id <ID> --title <TEXT> [--subject <SUBJECT_ID>] [--lane <NAME>] [--case <NAME>] [--proof <package|stack|live>] [--flow <FLOW_ID>] [--change <CHANGE_ID> (with --flow)] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--feature <FILE>] [--project <PROJECT_ID>]
 ```
 ```bash
 canon scenarios create --id auth.login.02 --title "Sign out" --feature .canon/specs/kind=feature/area=auth/login.feature --json

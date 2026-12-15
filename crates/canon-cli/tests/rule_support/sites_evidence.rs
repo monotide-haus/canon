@@ -27,6 +27,11 @@ pub const SITES: &[Site] = &[
     site("evidence.rs:run_add:EVIDENCE_APPROVAL_INVALID#5", Kind::Precondition("verifies the signature against the policy's allowed_signers (exit 1)")),
     site("evidence.rs:run_add:EVIDENCE_APPROVAL_INVALID#6", Kind::Precondition("reads the signature file's bytes: they must be UTF-8 armored text")),
     site("evidence.rs:check_artifact_scopes:EVIDENCE_ARGUMENT_CONFLICT#1", Kind::Validator { command: "evidence add", arguments: &["artifact", "scenario"] }),
+    site("evidence.rs:check_proof:EVIDENCE_ARGUMENT_REQUIRED#1", Kind::Validator { command: "evidence add", arguments: &["proof", "environment"] }),
+    site("evidence.rs:check_proof:EVIDENCE_ARGUMENT_INVALID#1", Kind::Validator { command: "evidence add", arguments: &["environment"] }),
+    site("evidence.rs:check_proof:EVIDENCE_ARGUMENT_INVALID#2", Kind::Validator { command: "evidence add", arguments: &["environment"] }),
+    site("evidence.rs:check_proof:EVIDENCE_ARGUMENT_CONFLICT#1", Kind::Validator { command: "evidence add", arguments: &["proof", "environment"] }),
+    site("evidence.rs:check_audit:EVIDENCE_ARGUMENT_CONFLICT#1", Kind::Validator { command: "evidence audit", arguments: &["proof", "environment"] }),
     site("evidence.rs:run_add_all:EVIDENCE_ARGUMENT_INVALID#1", Kind::Unreachable("the scenario ids come from the indexed scenarios of the spec root, which parsed as scenario ids when they were indexed")),
     // ------------------------------------------------------------------------------------------ finding.rs
     site("finding.rs:check_add:FINDING_ARGUMENT_INVALID#1", Kind::Domain { command: "findings create", argument: "round" }),

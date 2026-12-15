@@ -110,7 +110,7 @@ unknown `--policy` value exits 2, and so does `--policy` with `--no-policy`.
 it) and in `--json` as `policy.level`. It reads the level line when the
 file's leading comment block has one naming a known level; otherwise it
 infers the level from the `spec_coverage` section, which must match a
-level exactly (no `scope`, `exclude_lanes`, `require_audit`, `require_ci_run`, or
+level exactly (no `scope`, `exclude_lanes`, `require_audit`, `require_ci_run`, `require_proof`, or
 non-default `require_review` settings); anything else is `custom`.
 `policy.level` is `null` when there is no policy.
 
@@ -361,6 +361,59 @@ the whole `spec_coverage` section, like the other sub-sections. A policy with
 `require_ci_run` is level `custom`. `canon context` and the `canon status`
 policy line show `require_ci_run=(scope=… min_cases=…)`; there is no line
 without the key.
+
+## Where it ran: `spec_coverage.require_proof` (0.56)
+
+Optional; absent means nothing is asked of where the code under test ran, and a
+repo answers as it did in 0.55.
+
+```yaml
+spec_coverage:
+  require_proof: {}            # every default
+  # require_proof:
+  #   scope: [verifying, shipped]   # subject statuses the gate and the ship guard watch; this is the default; [] = every scenario
+  #   mode: require                 # `require` (the default) or `warn`
+```
+
+A scenario carries a proof level from its `@proof:package`, `@proof:stack` or
+`@proof:live` tag (`canon scenarios create --proof <level>`; the tag is read at
+`canon inventory sync`); with no tag it is `package`. The set is closed and
+ordered `package < stack < live`: it is not a vocabulary enum, because the order,
+the default and the `live`-only rules depend on it. A record carries the level it
+was recorded at (`canon evidence add --proof`, see `canon-gate`).
+
+For every in-scope scenario (`spec_coverage.exclude_lanes` applies) that has
+declared evidence, its newest record (the latest `at`; an audit is not one)
+must prove at least the scenario's level. The scenario's one violation, and the
+reason in its detail:
+
+| reason | the scenario | the newest record | class |
+|---|---|---|---|
+| `live_proof_missing` | `@proof:live` | is not `live`, or names no environment | `uncovered-cell` |
+| `stack_proof_missing` | `@proof:stack` | is `package` | `uncovered-cell` |
+
+`live` evidence also satisfies `stack`. A scenario with no evidence at all is the
+evidence requirement's (`require_evidence`), not this one's. A newer `package`
+record after a `live` one reopens a `@proof:live` scenario, as a newer person's
+record reopens `require_ci_run`. canon does not check that `--environment` is
+true: the reviewer of the scenario does.
+
+| `mode` | `canon gate check` | the ship guard |
+|---|---|---|
+| `require` (the default) | each cell is an `uncovered-cell` violation | with `shipped` in `scope`, `canon subjects move <id> --to shipped` refuses it; `--override-reason` does not waive it |
+| `warn` | one `proof_missing` advisory per scenario (`advisories[]` of `--json`, shaped like `stale_evidence`); exit 0 | does not ask |
+
+`canon status` reads the same decision as a subject's red under `require`. `off`
+is not a `mode`: omit the section to turn the check off. An unknown key, `null`, a
+`mode` other than `require` or `warn`, a bad `scope` or a non-mapping poisons the
+whole `spec_coverage` section (`uncovered-cell spec_coverage`, naming the allowed
+keys or values), like the other sub-sections, so a typo fails closed. When
+`require_ci_run` and `require_proof` both cover a scenario, its newest record must
+satisfy both (a CI job on the live host records `--from-ci --proof live
+--environment …`), or the repo separates them by `scope` or `exclude_lanes`. A
+policy with `require_proof` is level `custom`, and changing the policy needs
+`canon policy approve`, as today. `canon context` and the `canon status` policy
+line show `require_proof=(scope=… mode=…)`; there is no line without the key.
 
 ## Effect-aware risk tiers
 

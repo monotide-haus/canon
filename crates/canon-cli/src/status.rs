@@ -374,6 +374,10 @@ pub struct SubjectSummary {
     /// the CI record to make. Omitted when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub red: Vec<String>,
+    /// How many of the subject's counted `@proof:live` scenarios still wait for live evidence (0.56): their newest declared evidence is
+    /// not `live` with an environment, or they have none yet. Read whatever the policy says. Omitted when none waits.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub live_proof_waiting: usize,
     /// The flow steps of the briefs of every tagged change the subject answers
     /// for, with the scenarios tagged `@flow:<change>.<F-id>` (0.19 D4, 0.31).
     /// Omitted for a brief with no flow steps (a legacy brief) or no brief.
@@ -1645,6 +1649,7 @@ fn summarize(
             .map(|c| c.as_str().to_string())
             .collect(),
         red,
+        live_proof_waiting: canon_gate::proof::live_waiting(ctx, &subject.subject_id).len(),
         flow,
         reverify: if matches!(
             subject.status,
@@ -1785,7 +1790,7 @@ fn brief_with_findings(
 }
 
 /// What makes a subject's gate red ([`SubjectSummary::red`]): for a `shipped` subject the ship guard's own
-/// gaps ([`crate::subject::shipped_gate_gaps`]), for any other subject `spec_coverage.require_ci_run`'s
+/// gaps ([`crate::subject::shipped_gate_gaps`]), for any other subject `spec_coverage.require_ci_run`'s and `require_proof`'s
 /// violations when the policy's scope covers its status ([`canon_gate::ci_run::subject_violations`], the rule
 /// `gate check` applies), grouped by failure class (and, for `require_ci_run`, its reason) in the order the
 /// guard reports them.
@@ -1798,14 +1803,25 @@ fn gate_red(
     let violations = if subject.status == SubjectStatus::Shipped {
         crate::subject::shipped_gate_gaps(repo, ctx, code_tree, subject)
     } else {
-        canon_gate::ci_run::subject_violations(ctx, &subject.subject_id, subject.status, || {
-            code_tree.get(repo).map(str::to_string)
-        })
+        let mut violations = canon_gate::ci_run::subject_violations(
+            ctx,
+            &subject.subject_id,
+            subject.status,
+            || code_tree.get(repo).map(str::to_string),
+        );
+        violations.extend(canon_gate::proof::subject_violations(
+            ctx,
+            &subject.subject_id,
+            subject.status,
+        ));
+        violations
     };
     let mut classes: Vec<(&'static str, Option<String>, usize, String)> = Vec::new();
     for violation in violations {
         let class = violation.class.as_str();
-        let reason = canon_gate::ci_run::reason_of(&violation.detail).map(str::to_string);
+        let reason = canon_gate::ci_run::reason_of(&violation.detail)
+            .or_else(|| canon_gate::proof::reason_of(&violation.detail))
+            .map(str::to_string);
         match classes
             .iter_mut()
             .find(|(c, r, _, _)| *c == class && *r == reason)
@@ -2393,6 +2409,7 @@ pub fn render(report: &StatusReport) -> String {
                 require_review,
                 require_audit,
                 require_ci_run,
+                require_proof,
             }),
         ) => {
             let _ = writeln!(out, "policy: .canon/policy.yaml");
@@ -2427,6 +2444,13 @@ pub fn render(report: &StatusReport) -> String {
                     out,
                     "  require_ci_run: {}",
                     crate::context::require_ci_run_line(rc)
+                );
+            }
+            if let Some(rp) = require_proof {
+                let _ = writeln!(
+                    out,
+                    "  require_proof: {}",
+                    crate::context::require_proof_line(rp)
                 );
             }
         }
@@ -2492,6 +2516,13 @@ pub fn render(report: &StatusReport) -> String {
                 let _ = write!(line, ", {} unsigned review(s)", s.unsigned_reviews);
             }
             let _ = write!(line, ", {} open blockers", s.open_blockers);
+            if s.live_proof_waiting > 0 {
+                let _ = write!(
+                    line,
+                    ", {} @proof:live waiting for live evidence",
+                    s.live_proof_waiting
+                );
+            }
             let _ = writeln!(out, "    {}: {line}", s.id);
             for gap in &s.missing_cases {
                 let _ = writeln!(out, "      missing @case:{} on {}", gap.case, gap.surface);
@@ -2723,6 +2754,14 @@ fn reason_word(reason: crate::brief::Reason) -> &'static str {
         crate::brief::Reason::Approved => "approved",
         crate::brief::Reason::Chore => "chore",
     }
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's `skip_serializing_if` calls the function with a reference"
+)]
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 fn list_or(values: &[String], empty: &str) -> String {

@@ -148,6 +148,7 @@ fn level_from_sections(policy: &PolicyResolution) -> Option<PolicyLevel> {
         require_review,
         require_audit: None,
         require_ci_run: None,
+        require_proof: None,
     }) = &policy.spec_coverage
     else {
         return None;

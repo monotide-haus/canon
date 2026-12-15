@@ -1,7 +1,7 @@
 //! `canon evidence` — the clap tree of the group.
 
 use super::PromoteArgs;
-use canon_model::{EvidenceVerdict, ProjectId, RoleId, RunId, ScenarioId, TaskId};
+use canon_model::{EvidenceVerdict, ProjectId, ProofLevel, RoleId, RunId, ScenarioId, TaskId};
 use clap::{Args, Subcommand};
 use std::path::PathBuf;
 
@@ -122,6 +122,12 @@ pub struct EvidenceAddArgs {
     /// EXPERIMENTAL: also bind this report case (a Rust test: its function name); repeatable. Cases whose own scenario id is this one are always bound
     #[arg(long = "report-case", value_name = "NAME")]
     pub report_cases: Vec<String>,
+    /// Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`
+    #[arg(long, value_parser = crate::cli_error::closed_set(["package", "stack", "live"], |word| ProofLevel::parse(word).ok_or("expected one of: package, stack, live")), value_name = "LEVEL")]
+    pub proof: Option<ProofLevel>,
+    /// The host or device and the build the run was on (for example `gift-amd64b, serve image sha256:…`): one non-blank line, required for `--proof live` and refused for the other levels. Canon records it and does not check it; the reviewer does
+    #[arg(long, value_name = "TEXT")]
+    pub environment: Option<String>,
     /// Set by `evidence add-all`, never on the command line of `evidence add`
     #[arg(skip)]
     pub all_scenarios: bool,
@@ -186,6 +192,12 @@ pub struct EvidenceAddAllArgs {
     /// The test report to split by scenario, `junit:<path>`, `cucumber:<path>` or `swift-testing:<path>`; repeatable
     #[arg(long = "report", value_name = "FORMAT:PATH", value_parser = crate::evidence_attach::parse_report_spec)]
     pub reports: Vec<(canon_model::ReportFormat, PathBuf)>,
+    /// Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. On every record. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`
+    #[arg(long, value_parser = crate::cli_error::closed_set(["package", "stack", "live"], |word| ProofLevel::parse(word).ok_or("expected one of: package, stack, live")), value_name = "LEVEL")]
+    pub proof: Option<ProofLevel>,
+    /// The host or device and the build the run was on (for example `gift-amd64b, serve image sha256:…`): one non-blank line, required for `--proof live` and refused for the other levels. Canon records it and does not check it; the reviewer does
+    #[arg(long, value_name = "TEXT")]
+    pub environment: Option<String>,
     /// Record the batch as a CI run (the `ci` block of every record, from the GitHub Actions environment; needs --ref). Refused outside CI (CI_ENV_REQUIRED) and on a work tree that differs from HEAD (CI_WORKTREE_CONFLICT)
     #[arg(long)]
     pub from_ci: bool,
@@ -228,6 +240,8 @@ impl EvidenceAddAllArgs {
             artifacts: self.artifacts,
             reports: self.reports,
             report_cases: Vec::new(),
+            proof: self.proof,
+            environment: self.environment,
             all_scenarios: true,
             from_ci: self.from_ci,
             max_artifact_mib: self.max_artifact_mib,
@@ -283,6 +297,12 @@ pub struct EvidenceAuditArgs {
     /// Per-file size limit for the artifact store (.canon/artifacts/sha256/), in MiB; a larger bound file is refused
     #[arg(long, value_name = "N", default_value_t = canon_gate::DEFAULT_MAX_ARTIFACT_MIB, value_parser = crate::cli::safe_min1)]
     pub max_artifact_mib: u64,
+    /// Refused (EVIDENCE_ARGUMENT_CONFLICT): an audit re-checks a scenario and proves no level
+    #[arg(long, value_parser = crate::cli_error::closed_set(["package", "stack", "live"], |word| ProofLevel::parse(word).ok_or("expected one of: package, stack, live")), value_name = "LEVEL")]
+    pub proof: Option<ProofLevel>,
+    /// Refused (EVIDENCE_ARGUMENT_CONFLICT): an audit names no environment
+    #[arg(long, value_name = "TEXT")]
+    pub environment: Option<String>,
     /// The external evaluator that re-audited the scenario (canon never runs it)
     #[arg(long = "evaluator", value_name = "EVALUATOR_ID")]
     pub evaluator_id: String,

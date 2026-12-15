@@ -51,7 +51,7 @@ pub use records::{
     CheckPin, CiReport, CiRun, ContextSnapshot, Divergence, DivergenceFields, DivergenceStatus,
     EvidenceApproval, EvidenceAttachment, EvidenceAudit, EvidencePin, EvidenceRecord,
     EvidenceVerdict, Finding, FindingDisposition, FindingSeverity, PinnedSpec, PlanReview,
-    PlanVerdict, PlanVerdictError, PolicySnapshot, ProvenanceRef, Reopen, ReportFormat,
+    PlanVerdict, PlanVerdictError, PolicySnapshot, ProofLevel, ProvenanceRef, Reopen, ReportFormat,
     ReportOutcome, Review, ReviewArtifact, ReviewOutcome, ReviewPins, Run, RunLineage, RunStatus,
     Scenario, ScenarioStep, SkillSnapshot, StatusOverride, StatusReason, StepOrigin, StrategyItem,
     StrategyRef, Subject, SubjectStatus, Task, TaskStatus, Trajectory, WaivedViolation,

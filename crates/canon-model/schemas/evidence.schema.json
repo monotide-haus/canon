@@ -68,6 +68,13 @@
         "null"
       ]
     },
+    "environment": {
+      "description": "The host or device and the build the run was on (0.56, `--environment`): one line of free\ntext, required for `--proof live`. A claim: canon does not check it.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "evidence_sha": {
       "anyOf": [
         {
@@ -105,6 +112,17 @@
       "anyOf": [
         {
           "$ref": "#/$defs/ProjectId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "proof": {
+      "description": "Where the code under test ran (0.56, `--proof`). Absent on a record written before 0.56\nand on an audit, and read as `package` ([`ProofLevel::DEFAULT`]).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProofLevel"
         },
         {
           "type": "null"
@@ -560,6 +578,15 @@
     "ProjectId": {
       "description": "`[a-z0-9][a-z0-9-]*` — lowercase alnum + hyphen, first character alphanumeric, no underscore (keeps the `__` natural-key separator unambiguous) — joins: not a join-spine key; composite identity prefix on Scenario/Review/Divergence natural keys (`<project_id>__<scenario_id>…`), optional on EvidenceRecord",
       "type": "string"
+    },
+    "ProofLevel": {
+      "description": "Where the code under test ran (0.56): the closed, ordered set `package < stack < live`.\n`package` is a test inside one package against fakes or memory stores, `stack` a real\ndatabase or service started for the test, `live` the installation a person uses. A scenario\ntagged `@proof:<level>` and a record written with `--proof <level>` both carry one; a repo\ncannot replace the set, because the order, the default and the `live`-only rules depend on it.",
+      "type": "string",
+      "enum": [
+        "package",
+        "stack",
+        "live"
+      ]
     },
     "RecordKind": {
       "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",

@@ -81,6 +81,40 @@ untagged corpus reports every surface instead of passing silently. The
 base set comes from `canon.core`; a repo replaces it with its own `case`
 enum, like `lane`.
 
+## Proof: where must this scenario be proven?
+
+A third axis, tagged `@proof:<value>`, says where the code under test must have run
+before the scenario counts as covered:
+
+| Proof | The evidence ran |
+|---|---|
+| `package` (the default) | inside one package, against fakes or memory stores. |
+| `stack` | against a real database or service started for the test (Docker, `initdb`). |
+| `live` | on the real server or device a person uses. |
+
+The set is closed and ordered `package < stack < live`, and a repo cannot replace it
+(unlike `lane` and `case`, it is not a vocabulary enum): the order, the default and the
+`live`-only rules depend on it. A scenario with no `@proof` tag is `package`. Tag a
+scenario `@proof:live` when only a real run can prove it: an adapter whose tests use a
+fake frame and a memory store passes them and still fails against the real program.
+
+```bash
+canon scenarios create --id omp.adapter.03 --title "The adapter reads a frame of the real omp" \
+  --subject omp-adapter --lane behavior --case happy --proof live
+```
+
+`--proof bogus` is refused at the scaffold (`INPUT_INVALID`, naming `package`,
+`stack`, `live`). A tag written by hand with a value outside the set is not an error at
+`canon inventory sync`: the scenario is indexed without a proof (it reads as `package`)
+and the sync prints a diagnostic, so read it. `canon context` lists the levels
+(`ProofLevel` under `enums`).
+
+The tag is a request: `spec_coverage.require_proof` (see `canon-policy`) holds a
+`@proof:live` scenario open until its newest evidence was recorded with
+`canon evidence add --proof live --environment "<host or device, and the build>"` (see
+`canon-gate`). `canon status` and `canon subjects get` count a subject's `@proof:live`
+scenarios still waiting for live evidence, with or without the policy.
+
 ## Subject pinning
 
 Every scenario belongs to a Subject (the durable product unit, see
@@ -168,8 +202,8 @@ wait for evidence, which `canon gate check` reports.
 - **Coverage by splitting.** One behavior as two scenarios so two rows go
   green. One behavior, one id.
 - **Runner tags as classification.** `@design`, `@p2`, `@wip` are
-  invisible to canon — they index nothing. Only `@lane:`, `@case:`, and
-  `@subject:` are read; any other `@name:value` namespace is counted as a
+  invisible to canon — they index nothing. Only `@lane:`, `@case:`, `@proof:`,
+  `@flow:` and `@subject:` are read; any other `@name:value` namespace is counted as a
   diagnostic at sync so you can see it was dropped.
 - **The golden-path-only surface.** Five scenarios, all of the form
   "doing X works". Nothing says what happens on a missing field, a

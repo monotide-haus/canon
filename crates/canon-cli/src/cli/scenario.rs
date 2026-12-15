@@ -1,6 +1,6 @@
 //! `canon scenarios` — the clap tree of the group.
 
-use canon_model::{ChangeId, ProjectId, ScenarioId, SubjectId};
+use canon_model::{ChangeId, ProjectId, ProofLevel, ScenarioId, SubjectId};
 use clap::{Args, Subcommand};
 use std::path::PathBuf;
 
@@ -29,6 +29,9 @@ pub struct ScenarioNewArgs {
     /// specifies (`happy`, `failure`, `edge` in the base vocabulary)
     #[arg(long, value_parser = crate::scaffold::parse_lane_slug, value_name = "NAME")]
     pub case: Option<String>,
+    /// Optional proof tag: where the scenario must be proven (`package`, `stack` or `live`, ordered `package < stack < live`; a scenario with no tag is `package`). Writes `@proof:<level>`; under `spec_coverage.require_proof` a `@proof:live` scenario closes only on evidence recorded with `canon evidence add --proof live`
+    #[arg(long, value_parser = crate::cli_error::closed_set(["package", "stack", "live"], |word| ProofLevel::parse(word).ok_or("expected one of: package, stack, live")), value_name = "LEVEL")]
+    pub proof: Option<ProofLevel>,
     /// The brief flow step this scenario covers (`F1`): writes `@flow:<change>.<F-id>`.
     /// The change is --change, else the newest change of --subject, else the only live change
     #[arg(long, value_name = "FLOW_ID")]

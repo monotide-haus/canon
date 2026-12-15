@@ -5987,6 +5987,26 @@
         },
         {
           "cli": {
+            "valueName": "LEVEL"
+          },
+          "help": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`",
+          "name": "proof",
+          "possibleValues": [
+            "package",
+            "stack",
+            "live"
+          ],
+          "valueType": "enum"
+        },
+        {
+          "cli": {
+            "valueName": "TEXT"
+          },
+          "help": "The host or device and the build the run was on (for example `gift-amd64b, serve image sha256:…`): one non-blank line, required for `--proof live` and refused for the other levels. Canon records it and does not check it; the reviewer does",
+          "name": "environment"
+        },
+        {
+          "cli": {
             "valueName": "N"
           },
           "default": 25,
@@ -6240,6 +6260,29 @@
           ],
           "code": "EVIDENCE_ARGUMENT_CONFLICT",
           "description": "An `--artifact` binds to one record: a scoped `--artifact <scenario-id>=<path>` must name the record's own `--scenario`. The part before the first `=` is a scope only when it is shaped like a scenario id."
+        },
+        {
+          "arguments": [
+            "proof",
+            "environment"
+          ],
+          "code": "EVIDENCE_ARGUMENT_REQUIRED",
+          "description": "`--proof live` needs `--environment`: one line naming the host or device and the build the run was on."
+        },
+        {
+          "arguments": [
+            "environment"
+          ],
+          "code": "EVIDENCE_ARGUMENT_INVALID",
+          "description": "`--environment` is one non-blank line (no line break), the host or device and the build the run was on."
+        },
+        {
+          "arguments": [
+            "proof",
+            "environment"
+          ],
+          "code": "EVIDENCE_ARGUMENT_CONFLICT",
+          "description": "`--environment` belongs to `--proof live` only; a `package` (the default) or `stack` record takes none."
         }
       ],
       "x-canon": {
@@ -6360,6 +6403,26 @@
           "name": "report",
           "repeatable": true,
           "required": true
+        },
+        {
+          "cli": {
+            "valueName": "LEVEL"
+          },
+          "help": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. On every record. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`",
+          "name": "proof",
+          "possibleValues": [
+            "package",
+            "stack",
+            "live"
+          ],
+          "valueType": "enum"
+        },
+        {
+          "cli": {
+            "valueName": "TEXT"
+          },
+          "help": "The host or device and the build the run was on (for example `gift-amd64b, serve image sha256:…`): one non-blank line, required for `--proof live` and refused for the other levels. Canon records it and does not check it; the reviewer does",
+          "name": "environment"
         },
         {
           "help": "Record the batch as a CI run (the `ci` block of every record, from the GitHub Actions environment; needs --ref). Refused outside CI (CI_ENV_REQUIRED) and on a work tree that differs from HEAD (CI_WORKTREE_CONFLICT)",
@@ -6544,6 +6607,29 @@
           ],
           "code": "EVIDENCE_ARGUMENT_CONFLICT",
           "description": "An `--artifact` binds to one record, so every `--artifact` of a batch is scoped, `<scenario-id>=<path>` (a bare path would bind to every record of the batch). The part before the first `=` is a scope only when it is shaped like a scenario id."
+        },
+        {
+          "arguments": [
+            "proof",
+            "environment"
+          ],
+          "code": "EVIDENCE_ARGUMENT_REQUIRED",
+          "description": "`--proof live` needs `--environment`: one line naming the host or device and the build the run was on."
+        },
+        {
+          "arguments": [
+            "environment"
+          ],
+          "code": "EVIDENCE_ARGUMENT_INVALID",
+          "description": "`--environment` is one non-blank line (no line break), the host or device and the build the run was on."
+        },
+        {
+          "arguments": [
+            "proof",
+            "environment"
+          ],
+          "code": "EVIDENCE_ARGUMENT_CONFLICT",
+          "description": "`--environment` belongs to `--proof live` only; a `package` (the default) or `stack` record takes none."
         }
       ],
       "x-canon": {
@@ -6833,6 +6919,26 @@
         },
         {
           "cli": {
+            "valueName": "LEVEL"
+          },
+          "help": "Refused (EVIDENCE_ARGUMENT_CONFLICT): an audit re-checks a scenario and proves no level",
+          "name": "proof",
+          "possibleValues": [
+            "package",
+            "stack",
+            "live"
+          ],
+          "valueType": "enum"
+        },
+        {
+          "cli": {
+            "valueName": "TEXT"
+          },
+          "help": "Refused (EVIDENCE_ARGUMENT_CONFLICT): an audit names no environment",
+          "name": "environment"
+        },
+        {
+          "cli": {
             "valueName": "EVALUATOR_ID"
           },
           "domain": {
@@ -7023,6 +7129,14 @@
           ],
           "code": "EVIDENCE_ARGUMENT_CONFLICT",
           "description": "An `--artifact` binds to one record: a scoped `--artifact <scenario-id>=<path>` must name the audited scenario. The part before the first `=` is a scope only when it is shaped like a scenario id."
+        },
+        {
+          "arguments": [
+            "proof",
+            "environment"
+          ],
+          "code": "EVIDENCE_ARGUMENT_CONFLICT",
+          "description": "`evidence audit` takes neither `--proof` nor `--environment`: an audit re-checks one scenario and proves no level; record where a run happened with `evidence add --proof`."
         }
       ],
       "x-canon": {
@@ -9976,6 +10090,7 @@
               "disposition",
               "domain",
               "ended_at",
+              "environment",
               "evidence_note",
               "evidence_sha",
               "file_ref",
@@ -10000,6 +10115,7 @@
               "plan",
               "pr",
               "project_id",
+              "proof",
               "provenance_ref",
               "reason",
               "refs",
@@ -12101,6 +12217,19 @@
           },
           "help": "Optional case tag: which path of the behavior this scenario specifies (`happy`, `failure`, `edge` in the base vocabulary)",
           "name": "case"
+        },
+        {
+          "cli": {
+            "valueName": "LEVEL"
+          },
+          "help": "Optional proof tag: where the scenario must be proven (`package`, `stack` or `live`, ordered `package < stack < live`; a scenario with no tag is `package`). Writes `@proof:<level>`; under `spec_coverage.require_proof` a `@proof:live` scenario closes only on evidence recorded with `canon evidence add --proof live`",
+          "name": "proof",
+          "possibleValues": [
+            "package",
+            "stack",
+            "live"
+          ],
+          "valueType": "enum"
         },
         {
           "cli": {
@@ -20619,6 +20748,25 @@
           ],
           "type": "object"
         },
+        "RequireProofSurface": {
+          "description": "`spec_coverage.require_proof` in the `policy` section, keyed like `policy.yaml` (0.56). `scope` is\nthe resolved status list (the default `[verifying, shipped]` when the key is omitted); empty means\nevery scenario. `mode` is `require` or `warn`.",
+          "properties": {
+            "mode": {
+              "type": "string"
+            },
+            "scope": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "scope",
+            "mode"
+          ],
+          "type": "object"
+        },
         "RequireReviewSurface": {
           "description": "`spec_coverage.require_review` in the `policy` section, keyed like\n`policy.yaml`. `scope` is the resolved status list (the default\n`[verifying, shipped]` when the key is omitted); empty means every\nscenario.",
           "properties": {
@@ -20809,6 +20957,17 @@
                 },
                 "require_evidence": {
                   "type": "boolean"
+                },
+                "require_proof": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/schemas/RequireProofSurface"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Omitted when the sub-section is absent."
                 },
                 "require_review": {
                   "anyOf": [
@@ -23568,6 +23727,42 @@
             "role": "implementer",
             "scenario": "auth.login.01"
           }
+        ],
+        [
+          {
+            "class": "test-run",
+            "proof": "live",
+            "ref": "npm test",
+            "role": "implementer",
+            "scenario": "auth.login.01"
+          }
+        ],
+        [
+          {
+            "class": "test-run",
+            "environment": " ",
+            "proof": "live",
+            "ref": "npm test",
+            "role": "implementer",
+            "scenario": "auth.login.01"
+          }
+        ],
+        [
+          {
+            "class": "test-run",
+            "environment": "gift-amd64b",
+            "proof": "stack",
+            "ref": "npm test",
+            "role": "implementer",
+            "scenario": "auth.login.01"
+          },
+          {
+            "class": "test-run",
+            "environment": "gift-amd64b",
+            "ref": "npm test",
+            "role": "implementer",
+            "scenario": "auth.login.01"
+          }
         ]
       ],
       "schemas": {
@@ -23955,6 +24150,10 @@
               "description": "The real captured output backing --summary (requires --summary; scanned for fabrication markers)",
               "type": "string"
             },
+            "environment": {
+              "description": "The host or device and the build the run was on (for example `gift-amd64b, serve image sha256:…`): one non-blank line, required for `--proof live` and refused for the other levels. Canon records it and does not check it; the reviewer does",
+              "type": "string"
+            },
             "maxArtifactMib": {
               "default": 25,
               "description": "Per-file size limit for the artifact store (.canon/artifacts/sha256/), in MiB; a larger bound file is refused",
@@ -23979,6 +24178,15 @@
             "promote": {
               "description": "Promote the record this run staged, in the same run; records others staged stay staged (the default under canon.yaml `write: { promote: auto }`)",
               "type": "boolean"
+            },
+            "proof": {
+              "description": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`",
+              "enum": [
+                "package",
+                "stack",
+                "live"
+              ],
+              "type": "string"
             },
             "ref": {
               "description": "The reference a reader can resolve: a command line, commit sha, or report path (default: the --report paths, comma-separated, when one is given). NEVER run or resolved by canon",
@@ -24177,6 +24385,42 @@
             "artifact": [
               "shot.png"
             ],
+            "report": [
+              "junit:report.xml"
+            ],
+            "role": "implementer"
+          }
+        ],
+        [
+          {
+            "proof": "live",
+            "report": [
+              "junit:report.xml"
+            ],
+            "role": "implementer"
+          }
+        ],
+        [
+          {
+            "environment": " ",
+            "proof": "live",
+            "report": [
+              "junit:report.xml"
+            ],
+            "role": "implementer"
+          }
+        ],
+        [
+          {
+            "environment": "gift-amd64b",
+            "proof": "stack",
+            "report": [
+              "junit:report.xml"
+            ],
+            "role": "implementer"
+          },
+          {
+            "environment": "gift-amd64b",
             "report": [
               "junit:report.xml"
             ],
@@ -24587,6 +24831,10 @@
               "description": "The real captured output backing --summary (requires --summary; scanned for fabrication markers)",
               "type": "string"
             },
+            "environment": {
+              "description": "The host or device and the build the run was on (for example `gift-amd64b, serve image sha256:…`): one non-blank line, required for `--proof live` and refused for the other levels. Canon records it and does not check it; the reviewer does",
+              "type": "string"
+            },
             "fromCi": {
               "description": "Record the batch as a CI run (the `ci` block of every record, from the GitHub Actions environment; needs --ref). Refused outside CI (CI_ENV_REQUIRED) and on a work tree that differs from HEAD (CI_WORKTREE_CONFLICT)",
               "type": "boolean"
@@ -24615,6 +24863,15 @@
             "promote": {
               "description": "Promote the record this run staged, in the same run; records others staged stay staged (the default under canon.yaml `write: { promote: auto }`)",
               "type": "boolean"
+            },
+            "proof": {
+              "description": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. On every record. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`",
+              "enum": [
+                "package",
+                "stack",
+                "live"
+              ],
+              "type": "string"
             },
             "ref": {
               "description": "The reference a reader can resolve: a command line, commit sha, or report path (default: the --report paths, comma-separated). NEVER run or resolved by canon",
@@ -25018,6 +25275,28 @@
             "role": "implementer",
             "scenario": "auth.login.01"
           }
+        ],
+        [
+          {
+            "auditResult": "confirmed",
+            "evaluator": "eval-1",
+            "evaluatorDigest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "evaluatorVersion": "2.1",
+            "proof": "live",
+            "ref": "audit-report.json",
+            "role": "implementer",
+            "scenario": "auth.login.01"
+          },
+          {
+            "auditResult": "confirmed",
+            "environment": "gift-amd64b",
+            "evaluator": "eval-1",
+            "evaluatorDigest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "evaluatorVersion": "2.1",
+            "ref": "audit-report.json",
+            "role": "implementer",
+            "scenario": "auth.login.01"
+          }
         ]
       ],
       "schemas": {
@@ -25392,6 +25671,10 @@
               "description": "The real captured output backing --summary (requires --summary; scanned for fabrication markers)",
               "type": "string"
             },
+            "environment": {
+              "description": "Refused (EVIDENCE_ARGUMENT_CONFLICT): an audit names no environment",
+              "type": "string"
+            },
             "evaluator": {
               "description": "The external evaluator that re-audited the scenario (canon never runs it)",
               "pattern": "^\\P{White_Space}([\\P{White_Space}\\p{Zs}\\t]*\\P{White_Space})?$",
@@ -25431,6 +25714,15 @@
             "promote": {
               "description": "Promote the record this run staged, in the same run; records others staged stay staged (the default under canon.yaml `write: { promote: auto }`)",
               "type": "boolean"
+            },
+            "proof": {
+              "description": "Refused (EVIDENCE_ARGUMENT_CONFLICT): an audit re-checks a scenario and proves no level",
+              "enum": [
+                "package",
+                "stack",
+                "live"
+              ],
+              "type": "string"
             },
             "ref": {
               "description": "The reference a reader can resolve: a command line, commit sha, or report path. NEVER run or resolved by canon",
@@ -31649,6 +31941,9 @@
             "ended_at": {
               "description": "a member of the records of: run"
             },
+            "environment": {
+              "description": "a member of the records of: evidence"
+            },
             "evidence_note": {
               "description": "a member of the records of: task"
             },
@@ -31720,6 +32015,9 @@
             },
             "project_id": {
               "description": "a member of the records of: scenario, review, divergence, evidence"
+            },
+            "proof": {
+              "description": "a member of the records of: scenario, evidence"
             },
             "provenance_ref": {
               "description": "a member of the records of: review"
@@ -35390,6 +35688,15 @@
               "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
               "type": "string"
             },
+            "proof": {
+              "description": "Optional proof tag: where the scenario must be proven (`package`, `stack` or `live`, ordered `package < stack < live`; a scenario with no tag is `package`). Writes `@proof:<level>`; under `spec_coverage.require_proof` a `@proof:live` scenario closes only on evidence recorded with `canon evidence add --proof live`",
+              "enum": [
+                "package",
+                "stack",
+                "live"
+              ],
+              "type": "string"
+            },
             "repo": {
               "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
               "type": "string"
@@ -37250,6 +37557,25 @@
           ],
           "type": "object"
         },
+        "RequireProofSurface": {
+          "description": "`spec_coverage.require_proof` in the `policy` section, keyed like `policy.yaml` (0.56). `scope` is\nthe resolved status list (the default `[verifying, shipped]` when the key is omitted); empty means\nevery scenario. `mode` is `require` or `warn`.",
+          "properties": {
+            "mode": {
+              "type": "string"
+            },
+            "scope": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "scope",
+            "mode"
+          ],
+          "type": "object"
+        },
         "RequireReviewSurface": {
           "description": "`spec_coverage.require_review` in the `policy` section, keyed like\n`policy.yaml`. `scope` is the resolved status list (the default\n`[verifying, shipped]` when the key is omitted); empty means every\nscenario.",
           "properties": {
@@ -37397,6 +37723,17 @@
                 },
                 "require_evidence": {
                   "type": "boolean"
+                },
+                "require_proof": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/schemas/RequireProofSurface"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Omitted when the sub-section is absent."
                 },
                 "require_review": {
                   "anyOf": [
@@ -37701,6 +38038,12 @@
             },
             "id": {
               "type": "string"
+            },
+            "liveProofWaiting": {
+              "description": "How many of the subject's counted `@proof:live` scenarios still wait for live evidence (0.56): their newest declared evidence is\nnot `live` with an environment, or they have none yet. Read whatever the policy says. Omitted when none waits.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
             },
             "missingCases": {
               "items": {
@@ -38645,6 +38988,15 @@
             "kind": {
               "$ref": "#/schemas/RecordKind"
             },
+            "live_proof_waiting": {
+              "description": "`subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none\nwaits, and by every other command.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
             "owner_role": {
               "$ref": "#/schemas/RoleId"
             },
@@ -38744,6 +39096,15 @@
             },
             "kind": {
               "$ref": "#/schemas/RecordKind"
+            },
+            "live_proof_waiting": {
+              "description": "`subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none\nwaits, and by every other command.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "owner_role": {
               "$ref": "#/schemas/RoleId"
@@ -39161,6 +39522,15 @@
             "kind": {
               "$ref": "#/schemas/RecordKind"
             },
+            "live_proof_waiting": {
+              "description": "`subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none\nwaits, and by every other command.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
             "owner_role": {
               "$ref": "#/schemas/RoleId"
             },
@@ -39256,6 +39626,15 @@
             },
             "kind": {
               "$ref": "#/schemas/RecordKind"
+            },
+            "live_proof_waiting": {
+              "description": "`subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none\nwaits, and by every other command.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "owner_role": {
               "$ref": "#/schemas/RoleId"
@@ -39564,6 +39943,15 @@
             },
             "kind": {
               "$ref": "#/schemas/RecordKind"
+            },
+            "live_proof_waiting": {
+              "description": "`subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none\nwaits, and by every other command.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "owner_role": {
               "$ref": "#/schemas/RoleId"
@@ -40515,6 +40903,15 @@
             "kind": {
               "$ref": "#/schemas/RecordKind"
             },
+            "live_proof_waiting": {
+              "description": "`subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none\nwaits, and by every other command.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
             "owner_role": {
               "$ref": "#/schemas/RoleId"
             },
@@ -40621,6 +41018,15 @@
             },
             "kind": {
               "$ref": "#/schemas/RecordKind"
+            },
+            "live_proof_waiting": {
+              "description": "`subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none\nwaits, and by every other command.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "owner_role": {
               "$ref": "#/schemas/RoleId"

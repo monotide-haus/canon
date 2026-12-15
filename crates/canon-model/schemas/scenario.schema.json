@@ -34,6 +34,17 @@
     "project_id": {
       "$ref": "#/$defs/ProjectId"
     },
+    "proof": {
+      "description": "Where the scenario must be proven (0.56), from its `@proof:<level>` tag: `package`,\n`stack` or `live`. Absent means `package` ([`ProofLevel::DEFAULT`]). Additive and skipped\nwhen absent, so an untagged `Scenario` is byte-identical on the wire.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProofLevel"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "removed": {
       "description": "`true` on the generation `canon inventory sync` appends when this\nscenario's id is no longer in any `.feature` file of its spec root\n(0.16): a tombstone. Every reader folds to the latest generation\nper `(project_id, scenario_id)` and treats a removed one as absent,\nso a deleted scenario stops being graded, counted or reviewable;\nre-adding the scenario appends a live generation that supersedes\nit. Additive and skipped when `false`, so every live record is\nbyte-identical on the wire (its `at` is derivation time, so no\nschema bump).",
       "type": "boolean"
@@ -136,6 +147,15 @@
     "ProjectId": {
       "description": "`[a-z0-9][a-z0-9-]*` — lowercase alnum + hyphen, first character alphanumeric, no underscore (keeps the `__` natural-key separator unambiguous) — joins: not a join-spine key; composite identity prefix on Scenario/Review/Divergence natural keys (`<project_id>__<scenario_id>…`), optional on EvidenceRecord",
       "type": "string"
+    },
+    "ProofLevel": {
+      "description": "Where the code under test ran (0.56): the closed, ordered set `package < stack < live`.\n`package` is a test inside one package against fakes or memory stores, `stack` a real\ndatabase or service started for the test, `live` the installation a person uses. A scenario\ntagged `@proof:<level>` and a record written with `--proof <level>` both carry one; a repo\ncannot replace the set, because the order, the default and the `live`-only rules depend on it.",
+      "type": "string",
+      "enum": [
+        "package",
+        "stack",
+        "live"
+      ]
     },
     "RecordKind": {
       "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",

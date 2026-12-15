@@ -330,6 +330,16 @@ pub fn run_check(
         );
         advisories.push(advisory("stale_evidence", message, items));
     }
+    // `require_proof.mode: warn`: one advisory per scenario whose newest evidence proves less than its `@proof` tag, never failing the gate.
+    for cell in canon_gate::proof::advisories(&gate_context) {
+        let reason = canon_gate::proof::reason_of(&cell.detail).unwrap_or("proof_missing");
+        let message = format!(
+            "{} — {reason} (require_proof.mode: warn) — not failing the gate",
+            cell.subject
+        );
+        crate::say_raw!(json, "\nadvisory: {message}:\n  {}\n", cell.detail);
+        advisories.push(advisory("proof_missing", message, vec![cell.detail]));
+    }
     if let Some(summary) = canon_gate::binding_summary(&gate_context) {
         crate::say_raw!(json, "{}", format_binding_summary(&summary));
         let gaps = if summary.mode == canon_gate::BindingMode::Warn {

@@ -277,6 +277,11 @@ code as it stands now from a run of at least `min_cases` cases: one
 (`no_ci_run`, `other_code_tree`, `dirty_worktree`, `short_run`,
 `code_tree_unknown`). `--override-reason` does not waive it; see
 `canon-policy`. `canon status` flags a shipped subject red for the same reason.
+With `spec_coverage.require_proof` (`mode: require`) covering `shipped` (the default
+scope has it) it also refuses an owned `@proof:live` scenario whose newest evidence
+was not recorded with `--proof live` (`live_proof_missing`) and a `@proof:stack`
+scenario whose newest evidence is `package` (`stack_proof_missing`), one
+`uncovered-cell` per scenario; `--override-reason` does not waive it either.
 
 ```bash
 canon subjects move demo-subject --to verifying \

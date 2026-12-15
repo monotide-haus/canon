@@ -390,6 +390,10 @@ pub struct SubjectReport<'a> {
     pub id: &'a str,
     #[serde(flatten)]
     pub subject: &'a Subject,
+    /// `subjects get` only (0.56): how many of the subject's `@proof:live` scenarios still wait for live evidence. Omitted when none
+    /// waits, and by every other command.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub live_proof_waiting: Option<usize>,
 }
 
 impl<'a> SubjectReport<'a> {
@@ -397,6 +401,7 @@ impl<'a> SubjectReport<'a> {
         Self {
             id: subject.subject_id.as_str(),
             subject,
+            live_proof_waiting: None,
         }
     }
 }
@@ -1427,6 +1432,7 @@ pub fn run_move(
                 subject_id,
                 "verifying → shipped: ",
             ));
+            blocking.extend(proof_violations(ctx, subject_id, "verifying → shipped: "));
         }
     }
     if reopens {
@@ -1657,8 +1663,19 @@ pub fn run_show(repo: &Path, subject_id: &SubjectId, json: bool) -> u8 {
     };
     // The cache effect `effectNote` declares, after every refusal: a subject that does not exist leaves the index as it was (spec 12.2).
     crate::inventory::refresh_stale_index(&repo, "canon subjects get");
+    let schemas = SchemaRegistry::load();
+    let live_proof_waiting =
+        match GateContext::load(GateCtx::from_repo(&repo), &schemas, Utc::now()) {
+            Ok(ctx) => canon_gate::proof::live_waiting(&ctx, &subject.subject_id).len(),
+            Err(e) => {
+                return crate::read_cause::repo_error(e.to_string())
+                    .emit("canon subjects get", json)
+            }
+        };
     if json {
-        crate::json_out::data("subjects get", &SubjectReport::of(&subject));
+        let mut report = SubjectReport::of(&subject);
+        report.live_proof_waiting = Some(live_proof_waiting).filter(|n| *n > 0);
+        crate::json_out::data("subjects get", &report);
     } else {
         println!(
             "canon subjects get: {} ({}, {}) — {}",
@@ -1687,6 +1704,9 @@ pub fn run_show(repo: &Path, subject_id: &SubjectId, json: bool) -> u8 {
         }
         if let Some(note) = &subject.status_reason {
             println!("  reason: {}", note.reason);
+        }
+        if live_proof_waiting > 0 {
+            println!("  @proof:live waiting for live evidence: {live_proof_waiting}");
         }
     }
     0
@@ -1792,6 +1812,7 @@ pub(crate) fn shipped_gate_gaps(
         &subject.subject_id,
         "",
     ));
+    gaps.extend(proof_violations(ctx, &subject.subject_id, ""));
     if let Some((rr, exclude_lanes)) =
         active_require_review(ctx).filter(|(rr, _)| rr.covers(SubjectStatus::Shipped))
     {
@@ -1829,6 +1850,19 @@ fn ci_run_violations(
         violation
     })
     .collect()
+}
+
+/// `spec_coverage.require_proof` under `mode: require` when it covers `shipped` (0.56): the one rule
+/// `canon gate check` applies ([`canon_gate::proof::scenario_violation`]). `--override-reason` does not waive
+/// it, so it is a blocking gap. `prefix` leads each detail (the guard's transition).
+fn proof_violations(ctx: &GateContext, subject_id: &SubjectId, prefix: &str) -> Vec<Violation> {
+    canon_gate::proof::subject_violations(ctx, subject_id, SubjectStatus::Shipped)
+        .into_iter()
+        .map(|mut violation| {
+            violation.detail = format!("{prefix}{}", violation.detail);
+            violation
+        })
+        .collect()
 }
 
 /// The `verifying → shipped` evidence gate (contract, fail-closed). The

@@ -1378,9 +1378,11 @@ fn gate_ci_run_11_without_the_policy_the_answers_are_those_of_0_39() {
         "verdict",
         "worktree_dirty",
     ];
+    // 0.56 adds `proof` (`package` unless `--proof` says otherwise) to a declared record; `environment` only with `--proof live`.
+    let known_now: Vec<&str> = known_in_0_39.iter().copied().chain(["proof"]).collect();
     assert!(
-        keys.iter().all(|key| known_in_0_39.contains(&key.as_str())),
-        "the keys of a record written without --from-ci are the ones 0.39 writes: {keys:?}"
+        keys.iter().all(|key| known_now.contains(&key.as_str())),
+        "the keys of a record written without --from-ci are the ones 0.39 writes, and `proof`: {keys:?}"
     );
     assert!(!keys.contains(&"ci".to_string()), "{keys:?}");
     approve_brief(repo);
