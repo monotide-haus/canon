@@ -389,50 +389,10 @@ fn cjk_brief(
     )
 }
 
-/// authoring.brief-check.04: Japanese and Chinese text is named, gets
-/// the structure rules and no prose rules.
+/// authoring.brief-check.04: Chinese text is named, gets the structure
+/// rules and no prose rules (Japanese has its own, scenarios `.26`-`.33`).
 #[test]
-fn authoring_brief_check_04_other_cjk_scripts_are_named_and_get_no_prose_rules() {
-    let ja = cjk_brief(
-        "会議の時間を決めるとき、参加者の予定が見えないため、空いている時間を探すのに時間がかかる。2026-10-01 の会議で決めた方針に沿って、主催者が時間を選ぶあいだ、参加者の予定を表示する。",
-        "主催者は予定表を開くと、全員の予定が見えるので、一度の操作で空いている時間を選べる。 ==**予定の詳細は表示されない。**==",
-        "1. F1 主催者は予定表を見て → 参加者を追加すると → その人の予定が表示される。 ==**表示は二秒以内に行われる。**==",
-        "予定の描画は `src/calendar/blocks.ts:42` が担当する（主催者の時間帯、重なりは結合、詳細は非表示）。 ==**予定の題名は描画しない。**==",
-        "- F1: 参加者を追加すると予定が描画される。 ==**題名は描画されない。**==",
-        "なし。",
-        ["意図", "期待する結果", "ユーザーの流れ", "ステップの詳細", "受け入れ条件", "質問と前提", "対象外"],
-    );
-    let report = judged(None, &ja);
-    assert_eq!(
-        (
-            report["language"].as_str(),
-            report["languageSource"].as_str()
-        ),
-        (Some("ja"), Some("detected")),
-        "{report}"
-    );
-    assert_eq!(
-        rules(&report),
-        Vec::<String>::new(),
-        "no prose rule reads ja text: {report}"
-    );
-
-    // The structure rules still apply to it.
-    let dir = repo_with_change(None);
-    write_brief(
-        dir.path(),
-        &swap(&ja, "## Out of scope\n", "Out of scope\n"),
-    );
-    let (code, report) = check(dir.path());
-    assert_eq!(code, 1, "{report}");
-    assert_eq!(report["language"], "ja");
-    assert!(
-        rules(&report).contains(&"brief.section-missing".to_string()),
-        "{report}"
-    );
-    assert!(stdout(&run(dir.path(), &["briefs", "check", "add-login"]))
-        .contains("language: ja (detected)"));
-
+fn authoring_brief_check_04_chinese_script_is_named_and_gets_no_prose_rules() {
     let zh = cjk_brief(
         "团队成员在选择会议时间时看不到谁有空，因此很难找到合适的时间。按照 2026-10-01 会议上定下的方案，组织者选择时段时显示每位受邀者的忙碌时段。",
         "组织者打开时段选择器后可以看到所有受邀者的忙碌时段，并一次选定空闲时段。 ==**不显示事件标题。**==",
@@ -451,7 +411,27 @@ fn authoring_brief_check_04_other_cjk_scripts_are_named_and_get_no_prose_rules()
         (Some("zh"), Some("detected")),
         "{report}"
     );
-    assert_eq!(rules(&report), Vec::<String>::new(), "{report}");
+    assert_eq!(
+        rules(&report),
+        Vec::<String>::new(),
+        "no prose rule reads zh text: {report}"
+    );
+
+    // The structure rules still apply to it.
+    let dir = repo_with_change(None);
+    write_brief(
+        dir.path(),
+        &swap(&zh, "## Out of scope\n", "Out of scope\n"),
+    );
+    let (code, report) = check(dir.path());
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(report["language"], "zh");
+    assert!(
+        rules(&report).contains(&"brief.section-missing".to_string()),
+        "{report}"
+    );
+    assert!(stdout(&run(dir.path(), &["briefs", "check", "add-login"]))
+        .contains("language: zh (detected)"));
 }
 
 /// authoring.brief-check.05: Intent and Questions get the phrase rules
@@ -1229,4 +1209,337 @@ fn waive(text: &str, rule: &str, section: &str, reason: &str, matching: Option<&
         Some(rest) => format!("---\nwaive:\n{entry}{rest}"),
         None => format!("---\nwaive:\n{entry}---\n\n{text}"),
     }
+}
+
+const JA_HEADINGS: [&str; 7] = [
+    "意図",
+    "期待する結果",
+    "ユーザーの流れ",
+    "ステップの詳細",
+    "受け入れ条件",
+    "質問と前提",
+    "対象外",
+];
+const JA_INTENT: &str = "会議の時間を決めるとき、参加者の予定が見えず、空いている時間を探すのに時間がかかる。主催者が時間を選ぶあいだ、参加者の予定を表示する。";
+const JA_DETAIL: &str = "予定の描画では、重なる予定を結合する。 ==**予定の題名は描画しない。**==";
+
+/// A complete Japanese brief in the plain style; no rule reads it, unless
+/// the test swaps in the sentence the rule is about.
+fn ja_brief(intent: &str, detail: &str, none: &str) -> String {
+    cjk_brief(
+        intent,
+        "主催者は予定表を開くと、全員の予定が見える。 ==**予定の詳細は表示されない。**==",
+        "1. F1 主催者は予定表を見て → 参加者を追加すると → その人の予定が表示される。 ==**表示は二秒以内に行われる。**==",
+        detail,
+        "- F1: 参加者を追加すると予定が描画される。 ==**題名は描画されない。**==",
+        none,
+        JA_HEADINGS,
+    )
+}
+
+fn stderr(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stderr).to_string()
+}
+
+/// authoring.brief-check.26: with `language: ja` the guidance of an empty
+/// section is Japanese under the English heading, and the skeleton is the
+/// one `en` gets.
+#[test]
+fn authoring_brief_check_26_a_new_brief_in_a_ja_repo_is_guided_in_japanese_under_english_headings()
+{
+    let ja = repo_with_change(Some("ja"));
+    let en = repo_with_change(None);
+    let skeleton = |dir: &TempDir| {
+        std::fs::read_to_string(dir.path().join(".canon/changes/add-login/brief.md")).unwrap()
+    };
+    assert_eq!(
+        skeleton(&ja),
+        skeleton(&en),
+        "the skeleton does not depend on the language"
+    );
+    assert!(skeleton(&ja).contains("## Desired outcome\n"));
+
+    let (_, report) = check(ja.path());
+    assert_eq!(
+        (
+            report["language"].as_str(),
+            report["languageSource"].as_str()
+        ),
+        (Some("ja"), Some("configured")),
+        "{report}"
+    );
+    let outcome = hits(&report, "brief.placeholder")
+        .into_iter()
+        .find(|f| f["section"] == "outcome")
+        .unwrap_or_else(|| panic!("the empty Desired outcome is reported: {report}"));
+    let hint = outcome["hint"].as_str().unwrap();
+    assert!(
+        hint.contains("出荷後に、ユーザーの側から観察できる状態"),
+        "{hint}"
+    );
+    assert!(!hint.contains("What is observably true"), "{hint}");
+
+    let out = run(ja.path(), &["briefs", "get", "add-login", "--json"]);
+    let json: Value = serde_json::from_str(&stdout(&out)).unwrap();
+    let empty = json["data"]["emptySections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["key"] == "outcome")
+        .unwrap_or_else(|| panic!("{json}"));
+    assert_eq!(empty["heading"], "Desired outcome", "{json}");
+    assert!(
+        empty["guidance"].as_str().unwrap().contains("出荷後に"),
+        "{json}"
+    );
+}
+
+/// authoring.brief-check.27: `language: 日本語` is not a language tag.
+#[test]
+fn authoring_brief_check_27_a_language_that_is_not_a_tag_is_refused() {
+    let dir = TempDir::new().unwrap();
+    let out = run(
+        dir.path(),
+        &["init", "--no-harness", "--language", "日本語"],
+    );
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert!(
+        !dir.path().join("canon.yaml").exists(),
+        "nothing is written on a refused tag"
+    );
+    ok(dir.path(), &["init", "--no-harness", "--language", "ja"]);
+    assert!(std::fs::read_to_string(dir.path().join("canon.yaml"))
+        .unwrap()
+        .contains("language: ja"));
+}
+
+/// authoring.brief-check.28: weak and redundant phrases are
+/// `prose.ja-wording`; the same phrase in a code span is not.
+#[test]
+fn authoring_brief_check_28_a_weak_or_redundant_phrase_is_reported_outside_code_spans() {
+    let clean = ja_brief(JA_INTENT, JA_DETAIL, "なし。");
+    assert_eq!(rules(&judged(Some("ja"), &clean)), Vec::<String>::new());
+
+    let redundant = swap(
+        &clean,
+        "主催者が時間を選ぶあいだ、参加者の予定を表示する。",
+        "主催者は参加者の予定を表示することができる。",
+    );
+    let report = judged(Some("ja"), &redundant);
+    let found = hits(&report, "prose.ja-wording");
+    assert_eq!(found.len(), 1, "{report}");
+    assert_eq!(found[0]["section"], "intent");
+    assert_eq!(found[0]["matched"], "することができる");
+
+    let weak = swap(
+        &clean,
+        "主催者が時間を選ぶあいだ、参加者の予定を表示する。",
+        "主催者が時間を選ぶあいだ、参加者の予定が表示されるかもしれない。",
+    );
+    let found = judged(Some("ja"), &weak);
+    assert_eq!(
+        hits(&found, "prose.ja-wording")[0]["matched"],
+        "かもしれない"
+    );
+
+    let in_code = swap(
+        &clean,
+        "主催者が時間を選ぶあいだ、参加者の予定を表示する。",
+        "文言 `することができる` は変更しない。",
+    );
+    let report = judged(Some("ja"), &in_code);
+    assert!(hits(&report, "prose.ja-wording").is_empty(), "{report}");
+}
+
+/// authoring.brief-check.29: a section that mixes the plain and the polite
+/// style reports the sentences of the smaller style.
+#[test]
+fn authoring_brief_check_29_a_section_mixing_plain_and_polite_reports_the_smaller_style() {
+    let mixed = ja_brief(
+        "保存する。結果を表示する。設定を変更します。",
+        JA_DETAIL,
+        "なし。",
+    );
+    let report = judged(Some("ja"), &mixed);
+    let found = hits(&report, "prose.ja-ending");
+    assert_eq!(found.len(), 1, "{report}");
+    assert_eq!(found[0]["section"], "intent");
+    assert_eq!(found[0]["excerpt"], "設定を変更します。");
+    assert_eq!(found[0]["matched"], "ます");
+
+    // A tie reports the polite sentence.
+    let tie = ja_brief("保存する。設定を変更します。", JA_DETAIL, "なし。");
+    let found = judged(Some("ja"), &tie);
+    let found = hits(&found, "prose.ja-ending");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0]["excerpt"], "設定を変更します。");
+
+    // The majority style is the polite one: the plain sentence is reported.
+    let polite_majority = ja_brief(
+        "保存します。表示します。設定を変更する。",
+        JA_DETAIL,
+        "なし。",
+    );
+    let found = judged(Some("ja"), &polite_majority);
+    let found = hits(&found, "prose.ja-ending");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0]["excerpt"], "設定を変更する。");
+
+    // A section in one style passes, whichever style it is, and each section is judged alone.
+    let polite_only = ja_brief(
+        "保存します。結果を表示します。設定を変更します。",
+        "予定の描画では、重なる予定を結合します。 ==**予定の題名は描画しません。**==",
+        "なし。",
+    );
+    let report = judged(Some("ja"), &polite_only);
+    assert!(hits(&report, "prose.ja-ending").is_empty(), "{report}");
+
+    // A list item without a predicate is a fragment and is not judged.
+    let fragments = ja_brief(
+        "保存します。結果を表示します。\n\n- 設定の保存\n- 結果の表示",
+        JA_DETAIL,
+        "なし。",
+    );
+    let report = judged(Some("ja"), &fragments);
+    assert!(hits(&report, "prose.ja-ending").is_empty(), "{report}");
+}
+
+/// authoring.brief-check.30: `。` ends a sentence with no space after it,
+/// and the sentence limit is 100 characters.
+#[test]
+fn authoring_brief_check_30_sentences_split_at_full_width_stops_and_are_limited_to_100_characters()
+{
+    let joined = format!(
+        "{}{}",
+        "一つ目を保存する。二つ目を保存する。三つ目を保存する。",
+        "四つ目を保存する。五つ目を保存する。六つ目を保存する。"
+    );
+    let report = judged(
+        Some("ja"),
+        &ja_brief(
+            JA_INTENT,
+            &format!("{joined} ==**予定の題名は描画しない。**=="),
+            "なし。",
+        ),
+    );
+    let paragraph = hits(&report, "prose.paragraph-length");
+    assert_eq!(paragraph.len(), 1, "{report}");
+    assert!(
+        paragraph[0]["hint"]
+            .as_str()
+            .unwrap()
+            .contains("7 sentences"),
+        "six sentences and the key sentence: {report}"
+    );
+
+    let sentence = |chars: usize| format!("{}を表示する。", "ア".repeat(chars - 6));
+    for (chars, reported) in [(100, false), (101, true)] {
+        let detail = format!("{} ==**予定の題名は描画しない。**==", sentence(chars));
+        let report = judged(Some("ja"), &ja_brief(JA_INTENT, &detail, "なし。"));
+        let long = hits(&report, "prose.sentence-length");
+        assert_eq!(long.len(), usize::from(reported), "{chars}: {report}");
+        if reported {
+            assert_eq!(long[0]["section"], "detail");
+            assert!(
+                long[0]["hint"]
+                    .as_str()
+                    .unwrap()
+                    .contains("101 characters; threshold 100"),
+                "{report}"
+            );
+        }
+    }
+
+    // The section budget counts characters with the Korean numbers: Intent holds 400.
+    let long_intent = "予定を表示する。".repeat(51);
+    let report = judged(Some("ja"), &ja_brief(&long_intent, JA_DETAIL, "なし。"));
+    let budget = hits(&report, "prose.length");
+    assert_eq!(budget.len(), 1, "{report}");
+    assert!(
+        budget[0]["hint"].as_str().unwrap().contains("budget 400"),
+        "{report}"
+    );
+}
+
+/// authoring.brief-check.31: `なし`, `特になし` and `該当なし` are a none
+/// answer: Questions with one of them has nothing to clarify.
+#[test]
+fn authoring_brief_check_31_a_japanese_none_answer_counts_as_the_answer() {
+    let steps = |text: &str| -> Vec<String> {
+        let dir = repo_with_change(Some("ja"));
+        write_brief(dir.path(), text);
+        let out = run(dir.path(), &["briefs", "get", "add-login", "--json"]);
+        let json: Value = serde_json::from_str(&stdout(&out)).unwrap();
+        json["data"]["next"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["step"].as_str().unwrap().to_string())
+            .collect()
+    };
+    for none in ["なし。", "特になし。", "該当なし。"] {
+        let steps = steps(&ja_brief(JA_INTENT, JA_DETAIL, none));
+        assert!(!steps.contains(&"clarify".to_string()), "{none}: {steps:?}");
+    }
+    let open = steps(&ja_brief(JA_INTENT, JA_DETAIL, "- 保存先が未定である。"));
+    assert!(open.contains(&"clarify".to_string()), "{open:?}");
+}
+
+/// authoring.brief-check.32: a brief written in Japanese in a repo with no
+/// `language:` is detected as `ja` and gets the Japanese rules.
+#[test]
+fn authoring_brief_check_32_a_brief_in_japanese_with_no_language_gets_the_japanese_rules() {
+    let dir = repo_with_change(None);
+    write_brief(dir.path(), &ja_brief(JA_INTENT, JA_DETAIL, "なし。"));
+    let (code, report) = check(dir.path());
+    assert_eq!(
+        (
+            code,
+            report["language"].as_str(),
+            report["languageSource"].as_str()
+        ),
+        (0, Some("ja"), Some("detected")),
+        "{report}"
+    );
+    assert_eq!(rules(&report), Vec::<String>::new(), "{report}");
+    assert!(stdout(&run(dir.path(), &["briefs", "check", "add-login"]))
+        .contains("language: ja (detected)"));
+
+    // Every list answers here: wording, ending, and the shared ids.
+    let text = swap(
+        &ja_brief(JA_INTENT, JA_DETAIL, "なし。"),
+        "主催者が時間を選ぶあいだ、参加者の予定を表示する。",
+        "したがって、主催者の予定は2026年12月15日に決定しました。非常に重要であるだろう。",
+    );
+    let report = judged(None, &text);
+    let found = rules_in(&report, "intent");
+    for rule in [
+        "prose.connective",
+        "prose.decision-history",
+        "prose.degree",
+        "prose.evaluative",
+        "prose.ja-wording",
+        "prose.ja-ending",
+    ] {
+        assert!(found.contains(&rule.to_string()), "{rule}: {found:?}");
+    }
+}
+
+/// authoring.brief-check.33: in a Japanese brief a section written in
+/// Korean is judged by the Korean rules.
+#[test]
+fn authoring_brief_check_33_a_korean_section_of_a_japanese_brief_gets_the_korean_rules() {
+    let text = ja_brief(
+        JA_INTENT,
+        JA_DETAIL,
+        "- 조직 밖 초대 대상자의 캘린더 공유 기본값을 정해야 합니다.",
+    );
+    let report = judged(None, &text);
+    assert_eq!(report["language"], "ja", "{report}");
+    assert_eq!(
+        rules_in(&report, "questions"),
+        ["prose.ko-ending"],
+        "{report}"
+    );
+    assert!(rules_in(&report, "intent").is_empty(), "{report}");
 }

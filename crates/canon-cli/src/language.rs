@@ -3,7 +3,7 @@
 //! ([`crate::brief_template`]) and the prose rule lists `canon briefs
 //! check` applies ([`crate::brief_check`]).
 //!
-//! Templates and prose rules ship for `en` and `ko`. Any other tag is
+//! Templates and prose rules ship for `en`, `ko` and `ja`. Any other tag is
 //! valid: it gets the `en` headings and no prose rules (the structure
 //! rules still apply). An unset `language:` reads as `en` for the
 //! template `canon changes create` writes, which is what a repo without the
@@ -31,6 +31,7 @@ use serde::Serialize;
 pub enum Shipped {
     En,
     Ko,
+    Ja,
 }
 
 /// A repo's configured language tag.
@@ -71,6 +72,7 @@ impl Language {
         match self.tag.split('-').next() {
             Some("ko") => Some(Shipped::Ko),
             Some("en") => Some(Shipped::En),
+            Some("ja") => Some(Shipped::Ja),
             _ => None,
         }
     }
@@ -408,6 +410,11 @@ mod tests {
     #[test]
     fn tags_route_to_shipped_languages_by_primary_subtag() {
         assert_eq!(Language::parse("ko").unwrap().shipped(), Some(Shipped::Ko));
+        assert_eq!(Language::parse("ja").unwrap().shipped(), Some(Shipped::Ja));
+        assert_eq!(
+            Language::parse("ja-JP").unwrap().prose_rules(),
+            Some(Shipped::Ja)
+        );
         assert_eq!(
             Language::parse("en-US").unwrap().shipped(),
             Some(Shipped::En)

@@ -36,10 +36,10 @@ Feature: authoring brief check
   @subject:authoring-scaffold
   @case:edge
   @authoring.brief-check.04
-  Scenario: Japanese and Chinese text is named and gets the structure rules and no prose rules
-    Given a brief written in Japanese or in Chinese, and one of its sections removed
+  Scenario: Chinese text is named and gets the structure rules and no prose rules
+    Given a brief written in Chinese, and one of its sections removed
     When canon briefs check runs
-    Then the language is named "ja" or "zh", detected, and no prose rule reads the text
+    Then the language is named "zh", detected, and no prose rule reads the text
     And the structure rules still apply: the missing section is a blocker and the command exits 1
 
   # canon: {"schema":1,"at":"2026-10-21T16:40:17Z","actor":{"agent_id":"canon-impl-026"}}
@@ -262,3 +262,92 @@ Feature: authoring brief check
     When canon briefs check runs
     Then it reports one blocker, brief.old-format, no section rule is applied and the waiver comment is not read
     And brief show says old-format and its first next step is migrate
+
+  # canon: {"schema":1,"at":"2026-12-15T04:03:57Z","actor":{"agent_id":"japanese-briefs"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-55-japanese.F1
+  @authoring.brief-check.26
+  Scenario: With language ja a new brief is guided in Japanese under the English headings and the skeleton is the one en gets
+    Given a repo whose canon.yaml sets language ja and a brief written by canon changes create, whose sections are empty
+    When canon briefs check and canon briefs get run
+    Then the empty Desired outcome is reported with its Japanese guidance under the English heading, and the Japanese guidance is not the English one
+    And the skeleton file is the same as the one a repo with no language gets
+
+  # canon: {"schema":1,"at":"2026-12-15T04:04:33Z","actor":{"agent_id":"japanese-briefs"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-55-japanese.F1
+  @authoring.brief-check.27
+  Scenario: A language that is not a tag, 日本語, is refused
+    Given canon init run with --language 日本語
+    When the command runs
+    Then it is refused as not a language tag, with exit code 2, and no canon.yaml is written
+    And the same command with --language ja records language ja
+
+  # canon: {"schema":1,"at":"2026-12-15T04:05:12Z","actor":{"agent_id":"japanese-briefs"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-55-japanese.F2
+  @authoring.brief-check.28
+  Scenario: A weak or redundant Japanese phrase is reported as prose.ja-wording outside code spans
+    Given a Japanese brief whose Intent says することができる, and one whose Intent says かもしれない
+    When canon briefs check runs
+    Then each is one prose.ja-wording finding in intent naming the matched phrase
+    And the same phrase inside a code span is not reported
+
+  # canon: {"schema":1,"at":"2026-12-15T04:05:37Z","actor":{"agent_id":"japanese-briefs"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-55-japanese.F2
+  @authoring.brief-check.29
+  Scenario: A section that mixes the plain and the polite style reports the smaller style as prose.ja-ending
+    Given a Japanese brief whose Intent reads 保存する。結果を表示する。設定を変更します。
+    When canon briefs check runs
+    Then prose.ja-ending is reported on the third sentence only, naming the ending ます, and on the polite sentences when the two styles tie
+    And a section written only in です・ます passes, a list item such as 設定の保存 is not judged, and each section is judged on its own
+
+  # canon: {"schema":1,"at":"2026-12-15T04:06:06Z","actor":{"agent_id":"japanese-briefs"}}
+  @subject:authoring-scaffold
+  @case:edge
+  @flow:canon-0-55-japanese.F2
+  @authoring.brief-check.30
+  Scenario: Japanese sentences joined without a space are read as two, and a sentence over 100 characters reports its length
+    Given a paragraph of Japanese sentences joined without a space, and a normative sentence of 100 characters and one of 101
+    When canon briefs check runs
+    Then the paragraph is read as one sentence per 。 and a paragraph of more than five reports prose.paragraph-length
+    And the 101-character sentence reports prose.sentence-length with threshold 100 and the 100-character one does not
+    And a Japanese Intent over 400 characters reports prose.length against the Korean budget
+
+  # canon: {"schema":1,"at":"2026-12-15T04:06:22Z","actor":{"agent_id":"japanese-briefs"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-55-japanese.F2
+  @authoring.brief-check.31
+  Scenario: A Japanese none answer counts as the answer
+    Given a Japanese brief whose Questions and assumptions says なし。, 特になし。 or 該当なし。, and one that holds a real question
+    When canon briefs get runs
+    Then the first three have no clarify step, as a none answer does in Korean and English
+    And the one with a real question has the clarify step
+
+  # canon: {"schema":1,"at":"2026-12-15T04:07:15Z","actor":{"agent_id":"japanese-briefs"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-55-japanese.F3
+  @authoring.brief-check.32
+  Scenario: A brief written in Japanese in a repo with no language is detected as ja and gets the Japanese rules
+    Given a brief written in Japanese in a repo whose canon.yaml sets no language
+    When canon briefs check runs, in text and with --json
+    Then the output prints "language: ja (detected)" and the Japanese rules apply, with the same rule ids as ko and en
+    And a decision note with a Japanese date, a connective, a degree word, an evaluative phrase, a weak phrase and a mixed ending are each reported
+
+  # canon: {"schema":1,"at":"2026-12-15T04:08:41Z","actor":{"agent_id":"japanese-briefs"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-55-japanese.F3
+  @authoring.brief-check.33
+  Scenario: A Korean section of a Japanese brief is judged by the Korean rules
+    Given a brief written in Japanese with a Korean section
+    When canon briefs check runs
+    Then the brief is ja and the Korean section is judged by the Korean rules (prose.ko-ending), not the Japanese ones
+    And the Japanese sections draw no finding from the Korean rules

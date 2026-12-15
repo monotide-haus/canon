@@ -100,6 +100,16 @@ pub fn guidance(language: &Language, key: &str) -> &'static str {
         (Shipped::Ko, "acceptance") => "단계마다 관찰되어야 할 것과 다루는 실패 경로를 쓴다. 시나리오 id는 여기에 쓰지 않는다.",
         (Shipped::Ko, "questions") => "정해지지 않은 것과 가정한 것. 정책을 바꿀 수 있는 내용은 여기에 쓴다. 없으면 `없음.`이라고 쓴다.",
         (Shipped::Ko, "out-of-scope") => "이 변경이 일부러 하지 않는 것. 없으면 `없음.`이라고 쓴다.",
+        (Shipped::Ja, "category") => "`refactor`、`dependency`、`build`、`ci`、`infra` のうち、ちょうど一つ。",
+        (Shipped::Ja, "invariants") => "変えてはいけないもの: 動作、公開インターフェース、データ、出力。どれか一つでも変えるなら chore ではなく機能変更である。",
+        (Shipped::Ja, "checks") => "不変条件が守られたことを示す方法: chore コミットで再実行するスイートと、そのほかに比較するもの。",
+        (Shipped::Ja, "intent") => "どんな問題を、誰のために、なぜ今解くのか。一文から三文で書く。",
+        (Shipped::Ja, "outcome") => "出荷後に、ユーザーの側から観察できる状態。",
+        (Shipped::Ja, "flow") => "番号付きの一覧。各項目は id で始め、「見る → する → なる」の形で書く: `1. F1 ユーザーは … を見て → … をすると → … になる`。",
+        (Shipped::Ja, "detail") => "フローの各ステップに `### F1 …` の小見出しを同じ順序で一つずつ置き、そのステップの規則・状態・例外を書く。",
+        (Shipped::Ja, "acceptance") => "ステップごとに、観察できるべきことと、扱う失敗経路を書く。シナリオ id はここに書かない。",
+        (Shipped::Ja, "questions") => "未決のことと、仮定したこと。方針を変えうる内容はここに書く。なければ `なし。` と書く。",
+        (Shipped::Ja, "out-of-scope") => "この変更があえてしないこと。なければ `なし。` と書く。",
         _ => "",
     }
 }
@@ -155,15 +165,10 @@ mod tests {
     }
 
     #[test]
-    fn every_section_of_both_kinds_has_guidance_in_both_languages() {
-        for language in [
-            Language {
-                tag: "en".to_string(),
-            },
-            Language {
-                tag: "ko".to_string(),
-            },
-        ] {
+    fn every_section_of_both_kinds_has_guidance_in_every_shipped_language() {
+        for language in ["en", "ko", "ja"].map(|tag| Language {
+            tag: tag.to_string(),
+        }) {
             for def in FEATURE_SECTIONS.iter().chain(CHORE_SECTIONS.iter()) {
                 assert!(
                     !guidance(&language, def.key).is_empty(),
@@ -172,6 +177,16 @@ mod tests {
                     language.tag
                 );
             }
+        }
+    }
+
+    #[test]
+    fn japanese_guidance_tells_the_writer_to_answer_nashi_when_there_is_none() {
+        let ja = Language {
+            tag: "ja".to_string(),
+        };
+        for key in ["questions", "out-of-scope"] {
+            assert!(guidance(&ja, key).contains("`なし。`"), "{key}");
         }
     }
 }

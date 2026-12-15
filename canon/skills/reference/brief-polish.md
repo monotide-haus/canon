@@ -30,8 +30,8 @@ is not judged. Headings, code spans, fenced code, URLs, code-like tokens and
 the `Source:` and `Approved:` lines are not counted as prose.
 
 `canon briefs check` detects the language of the text from the script of its
-prose letters: Hangul is `ko`, Latin is `en`, kana or Han text is named
-(`ja`, `zh`) and gets the structure rules only. A section in another script
+prose letters: Hangul is `ko`, kana is `ja`, Latin is `en`; Han text alone is
+named `zh` and gets the structure rules only. A section in another script
 than the rest is judged in its own language, and a section with too few
 letters to tell inherits the brief's. The output prints one line,
 `language: ko (detected)`; the JSON carries `language` and `languageSource`
@@ -50,27 +50,34 @@ moves the finding. The examples are invented.
 
 Catches a verdict standing in for a fact (en "it is important", "it is
 crucial", "it is essential"; ko "중요하", "핵심이", "필요가 있", "바람직하",
-"의미가 있"). Fix: state the fact the verdict stood for.
+"의미가 있"; ja "重要であ", "重要です", "不可欠", "望ましい", "必要があ",
+"意義があ"). Fix: state the fact the verdict stood for.
 
 - en. Before: "It is important that export keeps the old file." After: "A failed export keeps the previous file."
 - ko. 전: "내보내기가 실패해도 이전 파일을 유지하는 것이 중요하다." 후: "내보내기가 실패하면 이전 파일을 그대로 둔다."
+- ja. 前: "エクスポートが失敗しても前のファイルを保つことが重要である。" 後: "エクスポートが失敗すると、前のファイルをそのまま残す。"
 
 ### `prose.connective`
 
 Catches a sentence that opens with a decorative connective (en "therefore",
-"in conclusion"; ko "따라서", "결론적으로", "이처럼", "사실", "참고로"). Fix:
+"in conclusion"; ko "따라서", "결론적으로", "이처럼", "사실", "참고로"; ja
+"したがって", "結論として", "このように", "実際" (before `、` or `は`),
+"ちなみに", "要するに"). Fix:
 delete it; the order of the sentences already carries the link. Keep the
 link only as a condition ("if", "unless").
 
 - en. Before: "Therefore the list is sorted by date." After: "The list is sorted by date, newest first."
 - ko. 전: "따라서 목록은 날짜순으로 정렬한다." 후: "목록은 날짜 내림차순으로 정렬한다."
+- ja. 前: "したがって、一覧は日付順に並べる。" 後: "一覧は新しい日付から順に並べる。"
 
 ### `prose.contrast`
 
-Catches the rhetorical "not X but Y" (ko "A가 아니라 B"). Fix: state Y alone.
+Catches the rhetorical "not X but Y" (ko "A가 아니라 B"; ja "ではなく",
+"というより"). Fix: state Y alone.
 
 - en. Before: "This is not a rename but a new way to find notes." After: "Renaming a note updates its search entry at once."
 - ko. 전: "이것은 이름 변경이 아니라 노트를 찾는 새로운 방식이다." 후: "노트 이름을 바꾸면 검색 항목이 바로 바뀐다."
+- ja. 前: "これは名前の変更ではなく、ノートを探す新しい方法である。" 後: "ノートの名前を変えると、検索の項目がすぐ変わる。"
 
 ### `prose.colloquial`
 
@@ -82,19 +89,22 @@ Korean only. Catches a spoken ending on a written sentence (~세요, ~어요,
 ### `prose.degree`
 
 Catches a degree word nobody can check (en "very", "really", "extremely";
-ko "매우", "겨우", "무려", "고작"). Fix: the number or the condition.
+ko "매우", "겨우", "무려", "고작"; ja "非常に", "とても", "極めて", "かなり",
+"わずか", "実に", not read after a kanji, so `確実に` passes). Fix: the number or the condition.
 
 - en. Before: "The page loads very quickly." After: "The page accepts input within one second on the reference laptop."
 - ko. 전: "화면이 매우 빠르게 열린다." 후: "화면은 기준 노트북에서 1초 안에 입력을 받는다."
+- ja. 前: "画面は非常に速く開く。" 後: "画面は基準のノートパソコンで一秒以内に入力を受け付ける。"
 
 ### `prose.sentence-length`
 
-Normative sections. Catches a sentence over 30 words (en) or 80 characters
-(ko). Fix: one statement per sentence, split at the condition, the action
+Normative sections. Catches a sentence over 30 words (en), 80 characters
+(ko) or 100 characters (ja). Fix: one statement per sentence, split at the condition, the action
 and the result.
 
 - en. Before: "When a user who has not signed in opens a shared link that has already expired, the page, which also logs the attempt, shows a notice and a sign-in button and offers a way back to the list." After: "A signed-out user opens an expired shared link. The page shows the notice 'Link expired' and a sign-in button. The attempt is logged."
 - ko. 전: "로그인하지 않은 사용자가 만료된 공유 링크를 열면 시도를 기록하면서 안내 문구와 로그인 버튼을 함께 보여 주고 이후 목록 화면으로 돌아가는 경로도 제공한다." 후: "로그인하지 않은 사용자가 만료된 공유 링크를 연다. 화면에 '링크가 만료되었습니다' 문구와 로그인 버튼이 뜬다. 시도는 기록한다."
+- ja. 前: "ログインしていないユーザーが期限切れの共有リンクを開くと、試行を記録しながら案内文とログインボタンを一緒に表示し、その後に一覧画面へ戻る経路も用意する。" 後: "ログインしていないユーザーが期限切れの共有リンクを開く。画面に「リンクの期限が切れました」の文言とログインボタンが出る。試行は記録する。"
 
 ### `prose.paragraph-length`
 
@@ -138,9 +148,12 @@ background, delete it; if it is a doubt, move it to Questions and assumptions.
 
 Normative text, Intent and table cells. One finding per sentence that holds
 a calendar date, in any language (`2026-10-21`, `2026년 10월`, `10월 21일`,
-`Oct 21`, `21 October`, `October 2026`), or, in Korean text, one of
+`2026年12月15日`, `12月15日`, `2026年12月`, `Oct 21`, `21 October`,
+`October 2026`), or, in Korean text, one of
 `결정했다`, `결정했고`, `결정하여`, `결정됐다`, `결정되었다`, `정해졌다`, `합의했다`,
-`확정했다`, `~기로 했다`, `논의 결과`, `운영자 결정`, or, in English text, "we
+`확정했다`, `~기로 했다`, `논의 결과`, `운영자 결정`, or, in Japanese text, one of
+`決定した`, `決定しました`, `決まった`, `決まりました`, `合意した`, `合意しました`,
+`確定した`, `確定しました`, `ことにした`, `ことにしました`, `議論の結果`, or, in English text, "we
 decided", "we agreed", "was decided", "it was agreed". There is no gating: a
 date next to 부터 or after is a finding too. Fix: delete the history and write
 the decision as present behavior; a decision still open goes to Questions and
@@ -151,6 +164,7 @@ still draws a finding. Never waive the rule for the whole section.
 
 - en. Before: "On 3 March the team agreed on a grid as the default view." After: "The default view is a grid."
 - ko. 전: "3월 3일 회의에서 기본 보기를 격자로 하기로 했다." 후: "기본 보기는 격자다."
+- ja. 前: "三月三日の会議で、既定の表示を格子にすることにした。" 後: "既定の表示は格子である。"
 - waive one date: frontmatter entry `rule: prose.decision-history`, `section: detail`, `reason: "연체 요금은 2026-12-01부터 적용되는 동작이다"`, `match: "2026-12-01"`
 
 What it misses: a decision written in other words ("회의에서 정한 대로" is not
@@ -161,11 +175,13 @@ behavior, and the closed-list phrases in behavior text; waive those with `match=
 
 Catches a short closed list of stock words and metaphors (en "seamless",
 "robust", "leverage", "streamline", "empower", "north star", "game-changer",
-…; ko "원활", "견고", "시너지", "패러다임", "북극성", "토대", …). Fix: the plain
+…; ko "원활", "견고", "시너지", "패러다임", "북극성", "토대", …; ja "シームレス",
+"堅牢", "包括的", "画期的", "革新的", "パラダイム", "シナジー", "最先端"). Fix: the plain
 verb and its object.
 
 - en. Before: "This leverages the sync engine for a seamless experience." After: "A note edited on one device appears on the others within a minute."
 - ko. 전: "동기화 엔진으로 원활한 사용 경험을 제공한다." 후: "한 기기에서 고친 노트가 1분 안에 다른 기기에 나타난다."
+- ja. 前: "同期エンジンでシームレスな利用体験を提供する。" 後: "一つの端末で直したノートが、一分以内にほかの端末に現れる。"
 
 ### `prose.ko-ending`
 
@@ -192,10 +208,39 @@ Fix: end the statement in `~다`.
 - ko. 전: "목록이 비어 있으면 안내를 보여 줍니다." 후: "목록이 비어 있으면 안내를 보여 준다."
 - ko. 전: "- 재고를 확인해라." 후: "- 재고를 확인한다."
 
+### `prose.ja-ending`
+
+Japanese only. A sentence is polite when its predicate ends in a `です・ます`
+form (`です`, `でした`, `ます`, `ました`, `ません`, `ましょう`, `でしょう`,
+`ください`). It is plain when it ends in a verb's dictionary form (`する`,
+`される`), the past `た`, the negative `ない`, an adjective's `い`, `だ` or
+`である`. A sentence that ends in a noun, code, a quote, an arrow step or a
+question (`か`, `？`), a `なし` answer, and a list item without a predicate
+(`設定の保存`) has no style and is not judged. Within one section the
+sentences of the smaller style are reported, the polite ones on a tie; a
+section in one style alone passes, and each section is judged on its own.
+The rule does not pick a style for the team. Fix: write the whole section in
+one style.
+
+- ja. 前: "保存する。結果を表示する。設定を変更します。" 後: "保存する。結果を表示する。設定を変更する。"
+
+### `prose.ja-wording`
+
+Japanese only, outside code spans. Catches a closed list of weak phrases
+(`かもしれない`, `かもしれません`, a sentence ending in `かも`, `と思う`,
+`と思います`, `と思われる`, `と考えられる`, `可能性を示唆`, `だろう`, `でしょう`) and of
+redundant ones (`することができる`, `することができます`, `することが可能`,
+`することが不可能`, `であると言える`, `であると言えます`, `であると考えている`,
+`であると考えています`). Phrases that need a part-of-speech check to avoid
+false hits (`処理を行う`) are not in the list. Fix: state the behavior with the plain
+verb; keep a quoted label in a code span or waive it with `match=`.
+
+- ja. 前: "設定を保存することができる。" 後: "設定を保存できる。"
+
 ### `prose.length`
 
 Catches a section or the whole brief over its character budget; the finding
-states the measured value and the budget. Section budgets (ko / en
+states the measured value and the budget. Section budgets (ko and ja / en
 characters): Intent 400 / 700, Outcome 500 / 900, Flow 800 / 1500, Detail
 2500 / 3500, Acceptance 1000 / 1800, Questions 800 / 1200, Invariants and
 Checks 800 / 1500 each (Out of scope has none); whole brief 4000 / 6000. Fix: the
