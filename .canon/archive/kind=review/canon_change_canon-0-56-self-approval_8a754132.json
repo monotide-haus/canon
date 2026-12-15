@@ -1,0 +1,26 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-agy-selfapp",
+    "role": "reviewer",
+    "session_id": "fef2cd51-b219-4027-834f-099e236fcdfb"
+  },
+  "at": "2026-12-15T06:57:55.492487Z",
+  "change_id": "canon-0-56-self-approval",
+  "kind": "review",
+  "pin": "fffd090fd8b2444e8e923a79fdabc7027624d9fa",
+  "plan": {
+    "digest": "sha256:23ad5233e7c62980fb7f4d5f60582ab137843b71cdbdf4c18ac9c857222b49cc",
+    "round": 1,
+    "verdict": "revise"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-56-self-approval/brief.md"
+  },
+  "review_id": "01M9W7WNS43B8JNPNH308KC4M1",
+  "reviewer": "canon-reviewer-agy-selfapp",
+  "reviewer_harness": "antigravity",
+  "reviewer_model": "gemini-4-neon",
+  "reviewer_provider": "google",
+  "schema": 2
+}
