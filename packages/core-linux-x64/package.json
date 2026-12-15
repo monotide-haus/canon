@@ -1,6 +1,6 @@
 {
   "name": "@journeykit/canon-core-linux-x64",
-  "version": "0.54.0",
+  "version": "0.55.0",
   "description": "canon CLI binary for linux x64 (static musl, runs on any Linux libc)",
   "license": "MIT",
   "type": "module",
