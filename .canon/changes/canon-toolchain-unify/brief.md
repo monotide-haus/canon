@@ -34,3 +34,5 @@ build
 
 - The `packages/dashboard` test suite (its `smoke.test.ts` already fails in a full run on bun 1.3.14, a mocked module leaking between files).
 - Rust code and the toolchain of `rust-toolchain.toml`.
+
+Approved: journey 2026-12-16T18:20:31Z — "clean plan review: round 1 approve, no open blocker (review 01MA016G2KGC84SB07A9ZMS75H)" (delegated to orchestrator secretariat-SEN under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MA016G2KGC84SB07A9ZMS75H) (code tree a1c0dc84b8670601a83368c30fb73d75685d3548) (brief sha256:8bd38b2612dec9576214aca2a9dac0b030b6e1672b93abe9ec70b0c07485dec1)
