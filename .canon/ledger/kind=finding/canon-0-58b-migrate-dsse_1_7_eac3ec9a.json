@@ -1,0 +1,23 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-058b-s1",
+    "role": "reviewer",
+    "session_id": "9fa6da03-c506-4817-b316-d730cc54e0e1"
+  },
+  "at": "2026-12-16T16:11:12.664623Z",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-58b-migrate-dsse/brief.md:113",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZS7WQ527GWEX9KDT4TDCSF",
+  "reviewed_sha": "30352c00ad327409ab34fb522fc8bb592bd6e2c1",
+  "reviewer": "canon-reviewer-058b-s1",
+  "round": 1,
+  "schema": 2,
+  "seq": 7,
+  "severity": "blocker",
+  "summary": "P1: Inventory strategy signatures and preserve or account for originals",
+  "worktree_dirty": false
+}
