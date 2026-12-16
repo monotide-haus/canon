@@ -51,7 +51,7 @@ pub mod verdict;
 
 pub use artifact_adapter::{
     ArtifactAdapter, ArtifactEvent, ArtifactEventKind, ArtifactJoinKey, ArtifactParseOutcome,
-    ArtifactSourceConfig, ArtifactSourceHandle,
+    ArtifactSourceHandle,
 };
 pub use artifact_registry::{registry as artifact_adapter_registry, ArtifactAdapterEntry};
 pub use plan_adapter::{PlanAdapter, PlanParseOutcome, PlanSourceConfig, PlanSourceHandle};

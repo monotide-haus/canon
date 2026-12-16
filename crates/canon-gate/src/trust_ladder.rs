@@ -18,46 +18,17 @@
 //! `canon_model::EvidenceRecord` (`lifecycle: Option<TrustLifecycle>`,
 //! `flagged: Option<FlaggedOverlay>`) — this module now only
 //! RE-EXPORTS them (via the `use` below) so [`TrustLadderState`]/
-//! [`TrustRung`]/[`TrustLevel`] keep compiling unchanged. Reading those
+//! [`TrustRung`] keep compiling unchanged. Reading those
 //! native fields off `ctx.evidence` (instead of the raw-JSON
 //! `trust_ladder` companion `crate::trust::trust_ladder_tag_of` still
 //! scans) and deleting that now-redundant re-scan is a LATER wave
 //! (design sequencing P3b) — NOT done here.
 
+// `TrustLevel`, `policy.yaml`'s `trust_required`/`trust_sample` vocabulary (`agent < human`), is canon-model's (0.57).
+use canon_model::files::policy_yaml::TrustLevel;
 use canon_model::{FlaggedOverlay, TrustLifecycle};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-
-/// `policy.yaml`'s `trust_required`/`trust_sample` REQUIRED-level
-/// vocabulary (D21's `TRUST_RANK`, minus `none` — `none` is never a
-/// valid *requirement*, only a possible *achieved* rung with no green
-/// mapping at all, see [`TrustRung::green`]). `Ord` follows
-/// declaration order (`Agent < Human`), mirroring `TRUST_RANK`'s
-/// `{"agent": 1, "human": 2}` so a release check can compare an
-/// achieved level against a required one with a plain `<`.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
-)]
-#[serde(rename_all = "kebab-case")]
-pub enum TrustLevel {
-    Agent,
-    Human,
-}
-
-impl TrustLevel {
-    pub const ALL: [TrustLevel; 2] = [TrustLevel::Agent, TrustLevel::Human];
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            TrustLevel::Agent => "agent",
-            TrustLevel::Human => "human",
-        }
-    }
-
-    pub fn from_str_exact(s: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|c| c.as_str() == s)
-    }
-}
 
 /// The achieved trust rung for one artifact — the classifier
 /// trust-ladder.md §3.1 names as the direct S5 lift. `green(&self)` is

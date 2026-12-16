@@ -9,6 +9,9 @@ use crate::json_out::Report;
 use std::fs;
 use std::path::Path;
 
+use canon_model::files::policy_yaml::{
+    CapabilityPolicy, FilesystemCapability, NetworkCapability, SecretsCapability,
+};
 use chrono::{DateTime, FixedOffset};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -33,30 +36,6 @@ pub struct AdapterCapabilities {
     pub filesystem: FilesystemCapability,
     pub network: NetworkCapability,
     pub secrets: SecretsCapability,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-pub enum FilesystemCapability {
-    ReadOnly,
-    WorkspaceWrite,
-    None,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum NetworkCapability {
-    None,
-    Allowlisted,
-    Full,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum SecretsCapability {
-    None,
-    Brokered,
-    Direct,
 }
 
 /// A content-addressed evidence reference.
@@ -467,22 +446,6 @@ pub struct AuthorizationResult {
 }
 
 impl Report for AuthorizationResult {}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct CapabilityPolicy {
-    #[serde(default)]
-    runtime_enforced: bool,
-    #[serde(default = "default_none")]
-    filesystem: String,
-    #[serde(default = "default_none")]
-    network: String,
-    #[serde(default = "default_none")]
-    secrets: String,
-}
-fn default_none() -> String {
-    "none".into()
-}
 
 /// Authorize a validated response against `.canon/policy.yaml`; this never executes anything.
 pub fn authorize_response<P: AsRef<Path>, R: AsRef<Path>>(

@@ -195,12 +195,7 @@ pub fn code_exclude(repo: &Path) -> Result<Vec<String>, CliError> {
     let Some(code) = doc.get("code") else {
         return Ok(defaults());
     };
-    #[derive(serde::Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct RawCode {
-        exclude: Option<Vec<String>>,
-    }
-    let parsed: RawCode = serde_yaml::from_value(code.clone())
+    let parsed: canon_model::files::canon_yaml::CodeSection = serde_yaml::from_value(code.clone())
         .map_err(|e| bad(format!("canon.yaml `code:` section is malformed: {e}")))?;
     let globs = parsed.exclude.unwrap_or_else(defaults);
     if let Some(empty) = globs.iter().find(|g| g.trim_matches('/').is_empty()) {

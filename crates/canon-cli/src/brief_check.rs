@@ -746,7 +746,7 @@ pub fn evaluate(
         };
     }
 
-    let kind = if brief.kind == canon_ingest::brief::Kind::Chore {
+    let kind = if brief.kind == canon_model::files::brief::Kind::Chore {
         ChangeKind::Chore
     } else {
         ChangeKind::Feature

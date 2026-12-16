@@ -28,6 +28,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use canon_model::files::canon_yaml::{LearnSection, PromotionMode};
 use canon_model::ids::RoleId;
 use serde::Deserialize;
 
@@ -60,52 +61,7 @@ pub const DEFAULT_WINDOW_DAYS: i64 = 30;
 #[derive(Debug, Clone, Default, Deserialize)]
 struct LearnManifest {
     #[serde(default)]
-    learn: Option<LearnSectionRaw>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-struct LearnSectionRaw {
-    #[serde(default)]
-    root: Option<PathBuf>,
-    #[serde(default)]
-    roles: Vec<String>,
-    /// `promotion.<role>.mode: crn | occurrence` (+ `n_min`/
-    /// `window_days` for `occurrence`) — S7 task 3.2, reconciled into
-    /// `learn:` (see module doc).
-    #[serde(default)]
-    promotion: BTreeMap<String, PromotionRoleConfigRaw>,
-    /// `demotion.hard_delete` / `demotion.strategies_root` — S7 task
-    /// 4.1's `demote_strategy` git-tier policy, same reconciliation.
-    #[serde(default)]
-    demotion: DemotionConfigRaw,
-}
-
-/// `promotion.<role>.mode` — S7 design D3: `crn` for roles whose
-/// domain supports deterministic CRN replay
-/// ([`crate::promotion::CrnPromotionGate`]), `occurrence` for every
-/// other role ([`crate::promotion::OccurrencePromotionGate`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum PromotionMode {
-    Crn,
-    Occurrence,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct PromotionRoleConfigRaw {
-    mode: PromotionMode,
-    #[serde(default = "default_n_min")]
-    n_min: u32,
-    #[serde(default = "default_window_days")]
-    window_days: i64,
-}
-
-fn default_n_min() -> u32 {
-    DEFAULT_N_MIN
-}
-
-fn default_window_days() -> i64 {
-    DEFAULT_WINDOW_DAYS
+    learn: Option<LearnSection>,
 }
 
 /// A role's parsed `promotion.<role>` entry (or the conservative
@@ -136,14 +92,6 @@ impl PromotionRoleConfig {
             window_days: DEFAULT_WINDOW_DAYS,
         }
     }
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-struct DemotionConfigRaw {
-    #[serde(default)]
-    hard_delete: bool,
-    #[serde(default)]
-    strategies_root: Option<PathBuf>,
 }
 
 /// `demote_strategy`'s git-tier file policy (S7 design D4): soft-flag
@@ -214,23 +162,24 @@ impl LearnConfig {
             .into_iter()
             .map(|(role, raw)| {
                 let role = RoleId::parse(role).map_err(LearnError::from)?;
-                if raw.n_min == 0 {
+                let n_min = raw.n_min.unwrap_or(DEFAULT_N_MIN);
+                let window_days = raw.window_days.unwrap_or(DEFAULT_WINDOW_DAYS);
+                if n_min == 0 {
                     return Err(LearnError::Config(format!(
                         "promotion.{role}.n_min must be positive, got 0"
                     )));
                 }
-                if raw.window_days <= 0 {
+                if window_days <= 0 {
                     return Err(LearnError::Config(format!(
-                        "promotion.{role}.window_days must be positive, got {}",
-                        raw.window_days
+                        "promotion.{role}.window_days must be positive, got {window_days}"
                     )));
                 }
                 Ok((
                     role,
                     PromotionRoleConfig {
                         mode: raw.mode,
-                        n_min: raw.n_min,
-                        window_days: raw.window_days,
+                        n_min,
+                        window_days,
                     },
                 ))
             })

@@ -652,6 +652,13 @@
         "retryable": false
       },
       {
+        "code": "APPROVAL_RELAY_CORRUPT",
+        "fix": "Restore the file from git, or repair it to a list of `{\"digest\": \"sha256:<hex>\", \"ref\": \"<reference>\"}` entries, then run the command again.",
+        "meaning": "`briefs approve` found the change's `approval-relay.json` present but unreadable: not JSON, or a document that breaks `approval-relay.schema.json` (a digest that is not `sha256:` and 64 hex digits, an empty `ref`, a key the file does not have). Rewriting it would lose the references it holds, so nothing was written",
+        "refused": true,
+        "retryable": false
+      },
+      {
         "code": "ARTIFACTS_DIGEST_INVALID",
         "fix": "A recorded digest must be 64 lowercase hex characters; fix or re-create the record, then run the command again.",
         "meaning": "a digest an artifact record carries is not 64 lowercase hex characters, so no path was built and nothing was stored",
@@ -1016,13 +1023,13 @@
             "reason": "BRIEFS"
           },
           {
-            "fix": "Fix canon.yaml so it parses (`canon init-check` names the problem), then run the command again.",
-            "meaning": "canon.yaml itself is present but unusable: it does not parse, is not a mapping, or is no file, in a part no other reason of this code names (`specs:`, `skills:`, `storage:` and the dashboard have their own)",
+            "fix": "Fix canon.yaml where the message points (`canon init-check` lists every problem), then run the command again.",
+            "meaning": "canon.yaml itself is present but unusable: it does not parse, is not a mapping, is no file, breaks `canon-yaml.schema.json` in a section no other reason of this code names, or holds a key canon does not read (0.57)",
             "reason": "CANON_YAML"
           },
           {
-            "fix": "Fix the dashboard section of canon.yaml, then start the dashboard again.",
-            "meaning": "the dashboard's canon.yaml section is present but unusable",
+            "fix": "Fix the `learn:` section of canon.yaml (`canon init-check` reports what is wrong), then start the dashboard again.",
+            "meaning": "the `learn:` section of canon.yaml, which the dashboard reads, is present but unusable",
             "reason": "DASHBOARD"
           },
           {
@@ -3516,6 +3523,7 @@
       "errors": [
         "ACTOR_DENIED",
         "APPROVAL_INVALID",
+        "APPROVAL_RELAY_CORRUPT",
         "BRIEF_APPROVAL_INCOMPLETE",
         "BRIEF_DENIED",
         "BRIEF_INVALID",
@@ -3532,6 +3540,7 @@
         "DELEGATION_REQUIRED",
         "OWNER_DENIED",
         "POLICY_APPROVAL_FAILED",
+        "POLICY_INVALID",
         "RELAY_DIGEST_STALE",
         "REMOTE_BRANCH_DENIED",
         "REMOTE_BRANCH_REQUIRED",
@@ -16626,6 +16635,7 @@
           "type": "object"
         },
         "FilesystemCapability": {
+          "description": "How far an adapter may touch the filesystem.",
           "enum": [
             "read-only",
             "workspace-write",
@@ -16661,6 +16671,7 @@
           "type": "object"
         },
         "NetworkCapability": {
+          "description": "How far an adapter may reach the network.",
           "enum": [
             "none",
             "allowlisted",
@@ -16669,6 +16680,7 @@
           "type": "string"
         },
         "SecretsCapability": {
+          "description": "How an adapter may hold secrets.",
           "enum": [
             "none",
             "brokered",
@@ -16776,6 +16788,7 @@
           "type": "object"
         },
         "FilesystemCapability": {
+          "description": "How far an adapter may touch the filesystem.",
           "enum": [
             "read-only",
             "workspace-write",
@@ -16811,6 +16824,7 @@
           "type": "object"
         },
         "NetworkCapability": {
+          "description": "How far an adapter may reach the network.",
           "enum": [
             "none",
             "allowlisted",
@@ -16819,6 +16833,7 @@
           "type": "string"
         },
         "SecretsCapability": {
+          "description": "How an adapter may hold secrets.",
           "enum": [
             "none",
             "brokered",
@@ -42991,6 +43006,11 @@
   "warnings": {
     "kind": "warnings",
     "warnings": [
+      {
+        "code": "APPROVAL_RELAY_UNREADABLE",
+        "fix": "Restore the file from git, or repair it to a list of `{\"digest\": \"sha256:<hex>\", \"ref\": \"<reference>\"}` entries.",
+        "meaning": "a change's `approval-relay.json` is present but unreadable (not JSON, or it breaks `approval-relay.schema.json`), so `status` shows no reference for the approval it describes; `briefs approve` refuses the file with `APPROVAL_RELAY_CORRUPT`"
+      },
       {
         "code": "BRIEF_ADOPTION_UNAPPROVED",
         "fix": "Have the human approve the brief with `canon briefs approve`, or take the adoption back with `canon subjects unadopt`.",

@@ -851,6 +851,72 @@ fn authoring_brief_check_21_invalid_waivers_and_unreadable_frontmatter_are_block
     );
 }
 
+/// format.files.12 (F6, failure path): `canon briefs check` reads the frontmatter keys and the `touches` values from the
+/// definitions `brief.schema.json` is generated from: an unknown key names those keys, an unknown `touches` value is
+/// rejected the same way, and a waiver without a reason is `brief.waiver-invalid`.
+#[test]
+fn format_files_12_briefs_check_judges_the_frontmatter_by_the_brief_schema_definitions() {
+    let dir = repo(None);
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
+            "--id",
+            "a",
+            "--subject",
+            "demo",
+            "--title",
+            "A",
+        ],
+    );
+    let excerpt_of = |report: &Value, rule: &str| -> String {
+        report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["rule"] == rule)
+            .and_then(|f| f["excerpt"].as_str())
+            .unwrap_or_else(|| panic!("no {rule}: {report}"))
+            .to_string()
+    };
+    write_brief(r, "a", &new_brief("A", "---\nkinds: chore\n---\n\n", ""));
+    let (code, report) = check(r, "a");
+    assert_eq!(code, 1, "{report}");
+    let keys = canon_model::files::brief::frontmatter_keys();
+    let named = format!(
+        "unknown frontmatter key `kinds`; the keys are `{}`, `{}`",
+        keys[0], keys[1]
+    );
+    let excerpt = excerpt_of(&report, "brief.frontmatter-invalid");
+    assert!(excerpt.starts_with(&named), "{excerpt}");
+    write_brief(
+        r,
+        "a",
+        &new_brief("A", "---\ntouches: [weather]\n---\n\n", ""),
+    );
+    let (code, report) = check(r, "a");
+    assert_eq!(code, 1, "{report}");
+    excerpt_of(&report, "brief.frontmatter-invalid");
+    write_brief(
+        r,
+        "a",
+        &new_brief(
+            "A",
+            "---\nwaive:\n  - rule: brief.placeholder\n    section: out-of-scope\n---\n\n",
+            "",
+        ),
+    );
+    let (code, report) = check(r, "a");
+    assert_eq!(code, 1, "{report}");
+    excerpt_of(&report, "brief.waiver-invalid");
+}
+
 /// authoring.brief-check.22
 #[test]
 fn authoring_brief_check_22_kind_chore_in_the_frontmatter_makes_a_chore_and_its_absence_a_feature()

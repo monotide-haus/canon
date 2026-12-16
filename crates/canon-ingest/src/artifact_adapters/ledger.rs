@@ -80,9 +80,10 @@ use serde::Deserialize;
 
 use crate::artifact_adapter::{
     resolve_path_source, ArtifactAdapter, ArtifactEvent, ArtifactEventKind, ArtifactJoinKey,
-    ArtifactParseOutcome, ArtifactSourceConfig, ArtifactSourceHandle,
+    ArtifactParseOutcome, ArtifactSourceHandle,
 };
 use crate::scanner;
+use canon_model::files::canon_yaml::ArtifactSourceConfig;
 
 const ADAPTER_ID: &str = "ledger";
 

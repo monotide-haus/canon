@@ -49,8 +49,9 @@ use canon_model::records::Review;
 
 use crate::artifact_adapter::{
     ArtifactAdapter, ArtifactEvent, ArtifactEventKind, ArtifactJoinKey, ArtifactParseOutcome,
-    ArtifactSourceConfig, ArtifactSourceHandle,
+    ArtifactSourceHandle,
 };
+use canon_model::files::canon_yaml::ArtifactSourceConfig;
 
 #[derive(Debug)]
 pub struct ReviewFlywheelAdapter;

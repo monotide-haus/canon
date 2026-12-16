@@ -128,7 +128,7 @@ pub mod verdict_outcome;
 pub mod webhook;
 pub mod write;
 
-pub use config::{DemotionConfig, LearnConfig, PromotionMode, PromotionRoleConfig};
+pub use config::{DemotionConfig, LearnConfig, PromotionRoleConfig};
 pub use distill::{distill_namespace, distill_trajectory};
 pub use error::{LearnError, PromotionEvidenceError};
 pub use guidance::{

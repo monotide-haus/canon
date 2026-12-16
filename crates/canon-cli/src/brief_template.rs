@@ -17,8 +17,9 @@
 
 use crate::language::{Language, Shipped};
 
-pub use canon_ingest::brief::{canonical_role, Role, SectionDef};
-use canon_ingest::brief::{CHORE_SECTIONS, FEATURE_SECTIONS, MATERIALS};
+pub use canon_ingest::brief::canonical_role;
+pub use canon_model::files::brief::{Role, SectionDef};
+use canon_model::files::brief::{CHORE_SECTIONS, FEATURE_SECTIONS, MATERIALS};
 
 /// The PRD sections, in the order a brief carries them.
 pub const PRD_SECTIONS: &[SectionDef] = &FEATURE_SECTIONS;

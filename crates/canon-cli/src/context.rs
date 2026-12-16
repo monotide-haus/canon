@@ -557,6 +557,82 @@ pub fn require_config(repo: Option<&Path>) -> Result<PathBuf, CliError> {
         .hint(atip::Hint::text(format!("run `canon init` in the repository root to set canon up, or pass --repo <dir> naming a directory that holds canon.yaml (searched {searched})"))))
 }
 
+/// Top-level keys canon removed, which keep the handling they had before `canon.yaml` was validated (0.57): the
+/// placement keys (`canon_store::storage::OLD_KEYS`) are refused by the readers that open storage, with the hint to run
+/// `canon migrate`, while the commands that do not (`format`, `briefs check`, `policy get`, …) still run on a 0.16 file;
+/// the old `ingest:` section is not read at all (`ingest.removal.06`). The schema never sees them.
+const REMOVED_TOP_LEVEL_KEYS: [&str; 1] = ["ingest"];
+
+/// The problems of the `canon.yaml` text `text` against `canon-yaml.schema.json` (0.57, #237), as the one line
+/// `canon init-check` and the entry gate print, with the reason of the section the first one is in. `None` when it
+/// conforms, or does not parse (each reader refuses that as it always has).
+pub fn canon_yaml_problems(text: &str) -> Option<(&'static str, String)> {
+    use crate::file_schema::{self, File};
+    let mut yaml: serde_yaml::Value = serde_yaml::from_str(text).ok()?;
+    if let serde_yaml::Value::Mapping(top) = &mut yaml {
+        for key in canon_store::storage::OLD_KEYS
+            .into_iter()
+            .chain(REMOVED_TOP_LEVEL_KEYS)
+        {
+            top.remove(key);
+        }
+    }
+    let violations = file_schema::yaml_value_violations(File::CanonYaml, yaml);
+    let first = violations.first()?;
+    let reason = match first.top_key() {
+        _ if first.is_unknown_top_level_key() => "CANON_YAML",
+        Some("specs") => "SPECS",
+        Some("storage" | "remote") => "STORAGE",
+        Some("skills") => "SKILLS",
+        Some("briefs") => "BRIEFS",
+        Some("plans") => "PLANS",
+        Some("artifacts") => "ARTIFACTS",
+        _ => "CANON_YAML",
+    };
+    let mut message = format!(
+        "canon.yaml breaks {}: {}",
+        File::CanonYaml.schema(),
+        file_schema::describe(&violations)
+    );
+    if violations
+        .iter()
+        .any(file_schema::Violation::is_unknown_top_level_key)
+    {
+        message.push_str(&format!(
+            " (the keys of canon.yaml are {})",
+            file_schema::top_level_keys(File::CanonYaml).join(", ")
+        ));
+    }
+    Some((reason, message))
+}
+
+/// The entry gate's check of a found `canon.yaml` (0.57): a removed `artifacts:` key keeps its own refusal,
+/// then the whole file is validated against `canon-yaml.schema.json` and a violation is refused (`CONFIG_INVALID`, with
+/// the reason of its section). An unreadable or unparseable file passes here: the readers refuse it as they always
+/// have, and so do the removed top-level keys ([`REMOVED_TOP_LEVEL_KEYS`]).
+pub fn validate_config(root: &Path) -> Result<(), CliError> {
+    let path = root.join("canon.yaml");
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Ok(());
+    };
+    if let Some(key) = crate::artifact_ingest::removed_artifact_key(&text) {
+        let error = crate::artifact_ingest::ArtifactIngestError::RemovedKey(key);
+        return Err(
+            crate::cli_error::refused("CONFIG_INVALID", error.to_string())
+                .reason("ARTIFACTS")
+                .hint(atip::Hint::text(
+                    "remove the key from the `artifacts:` section; nothing replaces it",
+                )),
+        );
+    }
+    match canon_yaml_problems(&text) {
+        Some((reason, message)) => Err(crate::cli_error::refused("CONFIG_INVALID", format!("`{}`: {message}", path.display()))
+            .reason(reason)
+            .hint(atip::Hint::text("fix canon.yaml where the message points (`canon init-check` lists every problem; the schema is crates/canon-model/schemas/canon-yaml.schema.json), then run the command again"))),
+        None => Ok(()),
+    }
+}
+
 /// The `canon.yaml` of `repo`, resolved through [`resolve_repo_root`].
 pub fn resolve_canon_yaml(repo: &Path) -> PathBuf {
     resolve_repo_root(repo).join("canon.yaml")

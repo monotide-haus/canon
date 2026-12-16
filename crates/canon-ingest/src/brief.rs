@@ -37,195 +37,10 @@
 //! there, a `canon:kind chore` comment still marks the brief a chore, so a
 //! reader of an unmigrated repo does not start reading a chore as a feature.
 
-use serde_yaml::Value;
-
-/// How a section's text is judged: `normative` sections carry the
-/// requirements and get the prose rules; `context` and `question` sections
-/// do not.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Role {
-    Normative,
-    Context,
-    Question,
-}
-
-impl Role {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Role::Normative => "normative",
-            Role::Context => "context",
-            Role::Question => "question",
-        }
-    }
-
-    pub fn parse(raw: &str) -> Option<Role> {
-        match raw {
-            "normative" => Some(Role::Normative),
-            "context" => Some(Role::Context),
-            "question" => Some(Role::Question),
-            _ => None,
-        }
-    }
-}
-
-/// What a change is: a `chore` changes how the subject is built or kept,
-/// never what it does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    Feature,
-    Chore,
-}
-
-impl Kind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Kind::Feature => "feature",
-            Kind::Chore => "chore",
-        }
-    }
-
-    pub fn parse(raw: &str) -> Option<Kind> {
-        match raw {
-            "feature" => Some(Kind::Feature),
-            "chore" => Some(Kind::Chore),
-            _ => None,
-        }
-    }
-
-    /// The sections a brief of this kind carries, in order.
-    pub fn sections(self) -> &'static [SectionDef] {
-        match self {
-            Kind::Feature => &FEATURE_SECTIONS,
-            Kind::Chore => &CHORE_SECTIONS,
-        }
-    }
-}
-
-/// What a brief declares it touches in its `touches` frontmatter key (0.53): the four things a delegation can leave to a human.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Touch {
-    Deletion,
-    Contact,
-    Hands,
-    Money,
-}
-
-impl Touch {
-    pub const ALL: [Touch; 4] = [Touch::Deletion, Touch::Contact, Touch::Hands, Touch::Money];
-
-    pub fn parse(raw: &str) -> Option<Touch> {
-        Self::ALL.into_iter().find(|touch| touch.as_str() == raw)
-    }
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Touch::Deletion => "deletion",
-            Touch::Contact => "contact",
-            Touch::Hands => "hands",
-            Touch::Money => "money",
-        }
-    }
-}
-
-/// One section of a brief: its key, role, English heading (what readers
-/// find it by) and the Korean heading canon 0.30 and earlier shipped (what
-/// `canon migrate` translates).
-#[derive(Debug, PartialEq, Eq)]
-pub struct SectionDef {
-    pub key: &'static str,
-    pub role: Role,
-    pub heading: &'static str,
-    pub shipped_ko_heading: &'static str,
-}
-
-/// The feature brief's sections, in the order a brief carries them.
-pub const FEATURE_SECTIONS: [SectionDef; 7] = [
-    SectionDef {
-        key: "intent",
-        role: Role::Context,
-        heading: "Intent",
-        shipped_ko_heading: "의도",
-    },
-    SectionDef {
-        key: "outcome",
-        role: Role::Normative,
-        heading: "Desired outcome",
-        shipped_ko_heading: "원하는 결과",
-    },
-    SectionDef {
-        key: "flow",
-        role: Role::Normative,
-        heading: "User flow",
-        shipped_ko_heading: "사용자 흐름",
-    },
-    SectionDef {
-        key: "detail",
-        role: Role::Normative,
-        heading: "Step detail",
-        shipped_ko_heading: "단계 상세",
-    },
-    SectionDef {
-        key: "acceptance",
-        role: Role::Normative,
-        heading: "Acceptance",
-        shipped_ko_heading: "인수 조건",
-    },
-    SectionDef {
-        key: "questions",
-        role: Role::Question,
-        heading: "Questions and assumptions",
-        shipped_ko_heading: "질문과 가정",
-    },
-    SectionDef {
-        key: "out-of-scope",
-        role: Role::Context,
-        heading: "Out of scope",
-        shipped_ko_heading: "범위 밖",
-    },
-];
-
-/// The chore brief's sections, in order.
-pub const CHORE_SECTIONS: [SectionDef; 5] = [
-    SectionDef {
-        key: "intent",
-        role: Role::Context,
-        heading: "Intent",
-        shipped_ko_heading: "의도",
-    },
-    SectionDef {
-        key: "category",
-        role: Role::Context,
-        heading: "Category",
-        shipped_ko_heading: "분류",
-    },
-    SectionDef {
-        key: "invariants",
-        role: Role::Normative,
-        heading: "Invariants",
-        shipped_ko_heading: "불변 조건",
-    },
-    SectionDef {
-        key: "checks",
-        role: Role::Normative,
-        heading: "Checks",
-        shipped_ko_heading: "검증",
-    },
-    SectionDef {
-        key: "out-of-scope",
-        role: Role::Context,
-        heading: "Out of scope",
-        shipped_ko_heading: "범위 밖",
-    },
-];
-
-/// The optional `## Materials` section (0.56): the sources a brief rests on, written last. It is in no kind's section list, so a brief
-/// without it is complete and no rule orders it; its links are what `briefs.require_refs.design` reads.
-pub const MATERIALS: SectionDef = SectionDef {
-    key: "materials",
-    role: Role::Context,
-    heading: "Materials",
-    shipped_ko_heading: "",
+use canon_model::files::brief::{
+    frontmatter_keys, Kind, Role, SectionDef, Touch, CHORE_SECTIONS, FEATURE_SECTIONS, MATERIALS,
 };
+use serde_yaml::Value;
 
 /// Every known section, feature then chore (a heading both share is listed once), then [`MATERIALS`].
 fn known() -> impl Iterator<Item = &'static SectionDef> {
@@ -627,7 +442,8 @@ fn parse_frontmatter(text: &str, end_line: usize) -> Frontmatter {
                     }
                     None => out.problems.push((
                         key_line(text, end_line, "modules:"),
-                        "`modules` must be a list of module names, as the module map spells them".to_string(),
+                        "`modules` must be a list of module names, as the module map spells them"
+                            .to_string(),
                     )),
                 }
             }
@@ -640,7 +456,12 @@ fn parse_frontmatter(text: &str, end_line: usize) -> Frontmatter {
             Some(other) => out.problems.push((
                 1,
                 format!(
-                    "unknown frontmatter key `{other}`; the keys are `kind`, `waive`, `touches`, `modules` and `imports`"
+                    "unknown frontmatter key `{other}`; the keys are {}",
+                    frontmatter_keys()
+                        .iter()
+                        .map(|key| format!("`{key}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 ),
             )),
             None => out

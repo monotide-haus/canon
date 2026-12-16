@@ -14,7 +14,9 @@
 //! [`crate::verdict::VerdictRow`] (the frozen contract this module,
 //! `crate::artifact_adapter`, and `crate::verdict` together document).
 
-use crate::artifact_adapter::{ArtifactAdapter, ArtifactParseOutcome, ArtifactSourceConfig};
+use canon_model::files::canon_yaml::ArtifactSourceConfig;
+
+use crate::artifact_adapter::{ArtifactAdapter, ArtifactParseOutcome};
 use crate::artifact_adapters::divergence::DivergenceAdapter;
 use crate::artifact_adapters::handoff::HandoffAdapter;
 use crate::artifact_adapters::ledger::LedgerAdapter;

@@ -103,33 +103,6 @@ pub enum InventoryError {
     Stopped { indexed: usize, cause: String },
 }
 
-/// `canon.yaml`'s `specs:` section, parsed STRICTLY
-/// (`deny_unknown_fields`) once PRESENT — an absent key never reaches
-/// this type at all (the caller returns the single default root first).
-#[derive(Debug, Default, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawSpecs {
-    #[serde(default)]
-    roots: Vec<RawSpecRoot>,
-}
-
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawSpecRoot {
-    /// REQUIRED, no default — an entry missing `id` fails the whole
-    /// `specs:` parse loud (no `ProjectId` may ever be silently
-    /// synthesized from a checkout path).
-    id: String,
-    #[serde(default)]
-    root: Option<String>,
-    /// Where this root lived before `canon migrate` moved it (0.17 D6),
-    /// newest last. Read only by `canon migrate`'s review pinning
-    /// ([`spec_sources`]): a pre-0.15 review pinned to a commit from before
-    /// the move finds its scenario under these paths at that commit.
-    #[serde(default)]
-    former_roots: Vec<String>,
-}
-
 fn default_root(repo_root: &Path) -> SpecRoot {
     SpecRoot {
         id: default_root_id(),
@@ -184,8 +157,8 @@ fn load_spec_roots_with_former(
     let Some(specs_val) = doc.get("specs") else {
         return Ok(vec![(default_root(repo_root), Vec::new())]);
     };
-    // PRESENT `specs:` — strict from here on.
-    let specs: RawSpecs = serde_yaml::from_value(specs_val.clone())
+    // PRESENT `specs:` — strict from here on (the section type the canon.yaml schema is generated from).
+    let specs: canon_model::files::canon_yaml::SpecsSection = serde_yaml::from_value(specs_val.clone())
         .map_err(|e| InventoryError::Config(format!("canon.yaml `specs:` section is malformed (fail-loud — a silent fallback would sync the wrong corpus): {e}")))?;
 
     // A PRESENT `specs:` section must declare at least one root — an

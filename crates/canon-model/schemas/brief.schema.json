@@ -1,0 +1,161 @@
+{
+  "$id": "https://github.com/monotide-haus/canon/crates/canon-model/schemas/brief.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "canon brief frontmatter (.canon/changes/<slug>/brief.md)",
+  "description": "A brief's frontmatter: the YAML between a `---` first line and the next `---` line. Every key is optional; a feature\nbrief needs none.",
+  "type": "object",
+  "properties": {
+    "imports": {
+      "description": "The imports the change depends on (0.56): `<repo>@<sha>:<path>` strings, or `{ none: \"<reason>\" }`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Imports"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "kind": {
+      "description": "`chore` for a chore brief; a feature brief needs no `kind`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Kind"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "modules": {
+      "description": "The modules the change touches, as the module map spells them (0.56).",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "touches": {
+      "description": "What the brief deletes, whom it contacts, whose hands it needs, what it costs (0.53); `[]` declares none of the\nfour, no key declares nothing.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/Touch"
+      }
+    },
+    "waive": {
+      "description": "Findings of `canon briefs check` the brief waives, each with its reason.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/Waiver"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "x-canon-sections": {
+    "chore": [
+      "Intent",
+      "Category",
+      "Invariants",
+      "Checks",
+      "Out of scope"
+    ],
+    "feature": [
+      "Intent",
+      "Desired outcome",
+      "User flow",
+      "Step detail",
+      "Acceptance",
+      "Questions and assumptions",
+      "Out of scope"
+    ],
+    "optional": [
+      "Materials"
+    ]
+  },
+  "$defs": {
+    "Imports": {
+      "description": "The `imports` frontmatter key.",
+      "anyOf": [
+        {
+          "description": "`<repo>@<sha>:<path>` strings.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "description": "`{ none: \"<reason>\" }`: the change depends on no import, and why.",
+          "$ref": "#/$defs/NoImports"
+        }
+      ]
+    },
+    "Kind": {
+      "description": "What a change is: a `chore` changes how the subject is built or kept, never what it does.",
+      "type": "string",
+      "enum": [
+        "feature",
+        "chore"
+      ]
+    },
+    "NoImports": {
+      "description": "`{ none: \"<reason>\" }`.",
+      "type": "object",
+      "properties": {
+        "none": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "none"
+      ]
+    },
+    "Touch": {
+      "description": "What a brief declares it touches in its `touches` frontmatter key (0.53): the four things a delegation can leave\nto a human.",
+      "type": "string",
+      "enum": [
+        "deletion",
+        "contact",
+        "hands",
+        "money"
+      ]
+    },
+    "Waiver": {
+      "description": "One `waive` entry: the rule and section of the finding it waives, why, and optionally text the finding must hold.",
+      "type": "object",
+      "properties": {
+        "match": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rule": {
+          "type": "string"
+        },
+        "section": {
+          "description": "A section key, or `brief` for a finding of the whole brief.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "section",
+        "reason"
+      ]
+    }
+  }
+}

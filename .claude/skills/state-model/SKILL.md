@@ -154,3 +154,12 @@ cargo xtask check-generated # regenerate in memory, diff, exit non-zero on drift
 `cargo test --workspace` already runs the same check
 (`canon_model::gen::tests::committed_generated_output_matches_current_source`)
 — drift fails the test suite directly, not only a separate CI step.
+
+The same directory holds the schemas of the files canon users write
+(0.57): `brief.schema.json`, `canon-yaml.schema.json`,
+`policy-yaml.schema.json`, `policy-approval.schema.json` and
+`approval-relay.schema.json`, generated from the types in
+`crates/canon-model/src/files/` (`schema_export::file_schemas`). The
+readers parse with those types and validate against the same schemas
+(`canon-cli`'s `file_schema`), so a key added to `canon.yaml` or
+`policy.yaml` is a field added there, then `cargo xtask write`.

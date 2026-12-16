@@ -1,0 +1,667 @@
+{
+  "$id": "https://github.com/monotide-haus/canon/crates/canon-model/schemas/canon-yaml.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "canon configuration (canon.yaml)",
+  "description": "`canon.yaml`. Every section is optional; a key that is none of these is refused.",
+  "type": "object",
+  "properties": {
+    "approval": {
+      "description": "Whether an agent may record a human's approval for them.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ApprovalSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "artifacts": {
+      "description": "The sources `canon ingest-records` scans.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ArtifactSourceConfig"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "briefs": {
+      "description": "What a feature brief must cite (0.56).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BriefsSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "code": {
+      "description": "What counts as code for evidence staleness.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CodeSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "handoff_templates": {
+      "description": "The domains this repo activates in the Handoff body template registry.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "language": {
+      "description": "The language briefs are written and judged in (`en`, `ko`, `ja`, …); absent reads as `en`.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "learn": {
+      "description": "The learn store and its promotion and demotion policy.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LearnSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "no_rollback": {
+      "description": "The no-rollback timer of the webhook pipeline.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NoRollbackSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "plans": {
+      "description": "External plan sources `canon ingest-plans` imports.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlansSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "remote": {
+      "description": "The canon server of `storage.mode: remote` (0.51); only with that mode.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RemoteSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "skills": {
+      "description": "The harnesses the canon skill is installed for.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SkillsSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "specs": {
+      "description": "The spec roots (`.feature` corpora); absent: the one default root.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SpecsSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "storage": {
+      "description": "Where the records live, and how evidence attachments go into git.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StorageSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "webhook": {
+      "description": "The verdict webhook pipeline.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WebhookSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "write": {
+      "description": "Whether a staged write promotes in the same run.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WriteSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "ApprovalSection": {
+      "description": "`approval:`, strict once present.",
+      "type": "object",
+      "properties": {
+        "relay": {
+          "description": "`allow` (the default) or `deny`: whether an agent may record a human's approval with `--relayed-via`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RelayMode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ArtifactSourceConfig": {
+      "description": "`artifacts:`: where `canon ingest-records` finds verdict sources. Every field defaults off: an unconfigured source\nis never scanned.",
+      "type": "object",
+      "properties": {
+        "divergences_root": {
+          "description": "Root of a Hive-partitioned divergence tree (`lane=<l>/area=<a>/surface=<s>/*.jsonl`, S4 design D2).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "ledger_root": {
+          "description": "Root of a Hive-partitioned ledger tree (`kind=<kind>/[area=<area>/]*.json`, S4 design D1).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "native_records": {
+          "description": "The native verdict records-source adapters (`review`/`divergence-native`, design D7) over canon's own records.\nExclusive with `ledger_root`/`divergences_root`: the two families' verdict rows differ, so the same evidence\nwould be counted twice; `canon ingest-records` refuses a config that sets both.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "BriefsSection": {
+      "description": "`briefs:`. Parsed by hand (`canon-cli`'s `brief_refs`, which also reads the files it names); this is its shape.",
+      "type": "object",
+      "properties": {
+        "require_refs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequireRefsSection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "CodeSection": {
+      "description": "`code:`.",
+      "type": "object",
+      "properties": {
+        "exclude": {
+          "description": "Globs of what is not code (default `docs/**` and `*.md`).",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DemotionSection": {
+      "description": "`learn.demotion`.",
+      "type": "object",
+      "properties": {
+        "hard_delete": {
+          "type": "boolean",
+          "default": false
+        },
+        "strategies_root": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignRefs": {
+      "description": "`briefs.require_refs.design`.",
+      "type": "object",
+      "properties": {
+        "anchor": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "paths"
+      ]
+    },
+    "ImportRefs": {
+      "description": "`briefs.require_refs.imports`.",
+      "type": "object",
+      "properties": {
+        "required": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "LearnSection": {
+      "description": "`learn:`. The learn readers read only the keys they know; the schema closes the section.",
+      "type": "object",
+      "properties": {
+        "demotion": {
+          "description": "How a demoted strategy's git-tier file is handled (S7 design D4).",
+          "$ref": "#/$defs/DemotionSection"
+        },
+        "promotion": {
+          "description": "`promotion.<role>`: how a role's strategies are promoted (S7 design D3).",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/PromotionRoleSection"
+          }
+        },
+        "roles": {
+          "description": "Roles this repo registers beyond the built-in ones, as kebab slugs.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "root": {
+          "description": "The operator-local directory of the learn stores (default `.canon/learn`).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "ModuleRefs": {
+      "description": "`briefs.require_refs.modules`.",
+      "type": "object",
+      "properties": {
+        "map": {
+          "description": "`<file>#<anchor>` of the module map.",
+          "type": "string",
+          "pattern": "^[^#]*[^#\\s][^#]*#\\s*\\S"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "map"
+      ]
+    },
+    "NoRollbackSection": {
+      "description": "`no_rollback:`.",
+      "type": "object",
+      "properties": {
+        "window_hours": {
+          "description": "Hours after a merge with no revert before the no-rollback factor holds.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64",
+          "default": null,
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "PlanSourceEntry": {
+      "description": "One `plans.sources` entry: a plan dialect and the directory it reads.",
+      "type": "object",
+      "properties": {
+        "dialect": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "dialect",
+        "root"
+      ]
+    },
+    "PlansSection": {
+      "description": "`plans:`.",
+      "type": "object",
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PlanSourceEntry"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "PromoteMode": {
+      "description": "`write.promote`.",
+      "oneOf": [
+        {
+          "description": "Staged writes promote themselves.",
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "description": "Staged writes wait for `canon gate promote` (the default).",
+          "type": "string",
+          "const": "manual"
+        }
+      ]
+    },
+    "PromotionMode": {
+      "description": "`learn.promotion.<role>.mode`: `crn` for roles whose domain supports deterministic CRN replay, `occurrence` for\nevery other role.",
+      "type": "string",
+      "enum": [
+        "crn",
+        "occurrence"
+      ]
+    },
+    "PromotionRoleSection": {
+      "description": "`learn.promotion.<role>`.",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/PromotionMode"
+        },
+        "n_min": {
+          "description": "The occurrence gate's minimum sample count (default 5); ignored for `crn`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 1
+        },
+        "window_days": {
+          "description": "The occurrence gate's window in days (default 30).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ]
+    },
+    "RelayMode": {
+      "description": "`approval.relay`.",
+      "type": "string",
+      "enum": [
+        "allow",
+        "deny"
+      ]
+    },
+    "RemoteSection": {
+      "description": "`remote:`. Parsed by hand with `storage:`; this is its shape.",
+      "type": "object",
+      "properties": {
+        "git": {
+          "description": "The git host of the records repository, an http(s) URL.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\s*https?://[^/\\s]"
+        },
+        "product": {
+          "description": "The product repository, `<host>/<owner>/<name>`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\s*[^/\\s]+/[^/\\s]+/[^/\\s]+\\s*$"
+        },
+        "url": {
+          "description": "The canon server, an http(s) URL.",
+          "type": "string",
+          "pattern": "^\\s*https?://[^/\\s]"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "url"
+      ]
+    },
+    "RequireRefsSection": {
+      "description": "`briefs.require_refs`.",
+      "type": "object",
+      "properties": {
+        "design": {
+          "description": "A feature brief links the design: globs of the design files, and whether the link needs an anchor.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DesignRefs"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "imports": {
+          "description": "A feature brief declares its imports; a bare `imports:` is `required: true`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportRefs"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "modules": {
+          "description": "A feature brief names its modules as the module map spells them.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModuleRefs"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "SkillsSection": {
+      "description": "`skills:`, strict once present (0.17 D5).",
+      "type": "object",
+      "properties": {
+        "providers": {
+          "description": "Any of `claude`, `codex`, `omp`, `pi`; `[]` for none.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "providers"
+      ]
+    },
+    "SpecRootEntry": {
+      "description": "One spec root.",
+      "type": "object",
+      "properties": {
+        "former_roots": {
+          "description": "Where this root lived before `canon migrate` moved it (0.17 D6), newest last; read only by review pinning.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "description": "Required, no default: an entry missing `id` fails the whole `specs:` parse (no `ProjectId` is ever synthesized\nfrom a checkout path).",
+          "type": "string"
+        },
+        "root": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    },
+    "SpecsSection": {
+      "description": "`specs:`, strict once present; an absent key is the single default root.",
+      "type": "object",
+      "properties": {
+        "roots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SpecRootEntry"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "StorageAttachments": {
+      "description": "`storage.attachments`.",
+      "type": "string",
+      "enum": [
+        "git",
+        "lfs"
+      ]
+    },
+    "StorageMode": {
+      "description": "`storage.mode`.",
+      "type": "string",
+      "enum": [
+        "local",
+        "remote"
+      ]
+    },
+    "StorageSection": {
+      "description": "`storage:`. Parsed by hand (`canon_store::storage::StorageConfig::from_yaml`); this is its shape.",
+      "type": "object",
+      "properties": {
+        "attachments": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StorageAttachments"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StorageMode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "WebhookSection": {
+      "description": "`webhook:`.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Off by default: a repo without a public endpoint is unaffected.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "WriteSection": {
+      "description": "`write:`, strict once present.",
+      "type": "object",
+      "properties": {
+        "promote": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PromoteMode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

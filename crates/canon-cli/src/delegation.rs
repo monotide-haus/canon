@@ -45,7 +45,7 @@
 use std::path::Path;
 
 use canon_gate::GateContext;
-use canon_ingest::brief::{Kind, Touch};
+use canon_model::files::brief::{Kind, Touch};
 use canon_model::{paths, ChangeId, FindingDisposition, FindingSeverity, RecordKind, Review};
 use canon_policy::{BindingSet, CompiledPolicy, EvalBudget, PolicyValue};
 use schemars::JsonSchema;

@@ -1,0 +1,32 @@
+{
+  "actor": {
+    "agent_id": "canon-implementer-237",
+    "role": "implementer",
+    "session_id": "01a27de3-8ba7-7057-a994-efb512b4fe3d"
+  },
+  "at": "2026-12-16T10:33:38.514884Z",
+  "attachments": [
+    {
+      "case": "policy_approval::tests::format_files_10_policy_approve_validates_the_policy_against_its_schema",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-format-files.xml",
+      "sha256": "585ecef053d3565e45b28a532144059e7e705cc69354e1d59c39a4d610c1eb27"
+    }
+  ],
+  "code_tree": "aa9961b54c115cc86918420bae66141b3cc8eb59",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/junit-format-files.xml"
+  },
+  "evidence_sha": "2b827bb333a31d8e339295307bfc4f95dbcd6d6d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 10,
+  "scenario_id": "format.files.10",
+  "schema": 1,
+  "staging_id": "192eeae8",
+  "verdict": "faithful",
+  "worktree_dirty": false
+}

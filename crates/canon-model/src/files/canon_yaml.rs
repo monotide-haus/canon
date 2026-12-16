@@ -1,0 +1,316 @@
+//! `canon.yaml`, the repository's canon configuration: [`CanonYaml`] and the type of each of its fifteen sections.
+//!
+//! Each section is read by its own reader (`specs:` by `canon inventory sync`, `learn:` by the learn store, …), which
+//! parses it with the type here; [`CanonYaml`] puts them together as the document the generated
+//! `schemas/canon-yaml.schema.json` describes and the command entry gate validates.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// `canon.yaml`. Every section is optional; a key that is none of these is refused.
+#[derive(Debug, JsonSchema)]
+#[schemars(deny_unknown_fields, title = "canon configuration (canon.yaml)")]
+pub struct CanonYaml {
+    /// The domains this repo activates in the Handoff body template registry.
+    pub handoff_templates: Option<Vec<String>>,
+    /// Where the records live, and how evidence attachments go into git.
+    pub storage: Option<StorageSection>,
+    /// The canon server of `storage.mode: remote` (0.51); only with that mode.
+    pub remote: Option<RemoteSection>,
+    /// External plan sources `canon ingest-plans` imports.
+    pub plans: Option<PlansSection>,
+    /// The spec roots (`.feature` corpora); absent: the one default root.
+    pub specs: Option<SpecsSection>,
+    /// The sources `canon ingest-records` scans.
+    pub artifacts: Option<ArtifactSourceConfig>,
+    /// The harnesses the canon skill is installed for.
+    pub skills: Option<SkillsSection>,
+    /// The language briefs are written and judged in (`en`, `ko`, `ja`, …); absent reads as `en`.
+    #[schemars(length(min = 1))]
+    pub language: Option<String>,
+    /// Whether a staged write promotes in the same run.
+    pub write: Option<WriteSection>,
+    /// Whether an agent may record a human's approval for them.
+    pub approval: Option<ApprovalSection>,
+    /// What counts as code for evidence staleness.
+    pub code: Option<CodeSection>,
+    /// What a feature brief must cite (0.56).
+    pub briefs: Option<BriefsSection>,
+    /// The learn store and its promotion and demotion policy.
+    pub learn: Option<LearnSection>,
+    /// The verdict webhook pipeline.
+    pub webhook: Option<WebhookSection>,
+    /// The no-rollback timer of the webhook pipeline.
+    pub no_rollback: Option<NoRollbackSection>,
+}
+
+/// `storage:`. Parsed by hand (`canon_store::storage::StorageConfig::from_yaml`); this is its shape.
+#[derive(Debug, Clone, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct StorageSection {
+    pub mode: Option<StorageMode>,
+    pub attachments: Option<StorageAttachments>,
+}
+
+/// `storage.mode`.
+#[derive(Debug, Clone, Copy, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum StorageMode {
+    Local,
+    Remote,
+}
+
+/// `storage.attachments`.
+#[derive(Debug, Clone, Copy, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum StorageAttachments {
+    Git,
+    Lfs,
+}
+
+/// `remote:`. Parsed by hand with `storage:`; this is its shape.
+#[derive(Debug, Clone, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct RemoteSection {
+    /// The canon server, an http(s) URL.
+    #[schemars(pattern(r"^\s*https?://[^/\s]"))]
+    pub url: String,
+    /// The git host of the records repository, an http(s) URL.
+    #[schemars(pattern(r"^\s*https?://[^/\s]"))]
+    pub git: Option<String>,
+    /// The product repository, `<host>/<owner>/<name>`.
+    #[schemars(pattern(r"^\s*[^/\s]+/[^/\s]+/[^/\s]+\s*$"))]
+    pub product: Option<String>,
+}
+
+/// `plans:`.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PlansSection {
+    #[serde(default)]
+    pub sources: Vec<PlanSourceEntry>,
+}
+
+/// One `plans.sources` entry: a plan dialect and the directory it reads.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PlanSourceEntry {
+    pub dialect: String,
+    pub root: PathBuf,
+}
+
+/// `specs:`, strict once present; an absent key is the single default root.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SpecsSection {
+    #[serde(default)]
+    pub roots: Vec<SpecRootEntry>,
+}
+
+/// One spec root.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SpecRootEntry {
+    /// Required, no default: an entry missing `id` fails the whole `specs:` parse (no `ProjectId` is ever synthesized
+    /// from a checkout path).
+    pub id: String,
+    #[serde(default)]
+    pub root: Option<String>,
+    /// Where this root lived before `canon migrate` moved it (0.17 D6), newest last; read only by review pinning.
+    #[serde(default)]
+    pub former_roots: Vec<String>,
+}
+
+/// `artifacts:`: where `canon ingest-records` finds verdict sources. Every field defaults off: an unconfigured source
+/// is never scanned.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct ArtifactSourceConfig {
+    /// Root of a Hive-partitioned ledger tree (`kind=<kind>/[area=<area>/]*.json`, S4 design D1).
+    #[serde(default)]
+    pub ledger_root: Option<PathBuf>,
+    /// Root of a Hive-partitioned divergence tree (`lane=<l>/area=<a>/surface=<s>/*.jsonl`, S4 design D2).
+    #[serde(default)]
+    pub divergences_root: Option<PathBuf>,
+    /// The native verdict records-source adapters (`review`/`divergence-native`, design D7) over canon's own records.
+    /// Exclusive with `ledger_root`/`divergences_root`: the two families' verdict rows differ, so the same evidence
+    /// would be counted twice; `canon ingest-records` refuses a config that sets both.
+    #[serde(default)]
+    pub native_records: bool,
+}
+
+/// `skills:`, strict once present (0.17 D5).
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SkillsSection {
+    /// Any of `claude`, `codex`, `omp`, `pi`; `[]` for none.
+    pub providers: Vec<String>,
+}
+
+/// `write:`, strict once present.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WriteSection {
+    #[serde(default)]
+    pub promote: Option<PromoteMode>,
+}
+
+/// `write.promote`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum PromoteMode {
+    /// Staged writes promote themselves.
+    Auto,
+    /// Staged writes wait for `canon gate promote` (the default).
+    Manual,
+}
+
+impl PromoteMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Manual => "manual",
+        }
+    }
+}
+
+/// `approval:`, strict once present.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ApprovalSection {
+    /// `allow` (the default) or `deny`: whether an agent may record a human's approval with `--relayed-via`.
+    #[serde(default)]
+    pub relay: Option<RelayMode>,
+}
+
+/// `approval.relay`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum RelayMode {
+    Allow,
+    Deny,
+}
+
+/// `code:`.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CodeSection {
+    /// Globs of what is not code (default `docs/**` and `*.md`).
+    pub exclude: Option<Vec<String>>,
+}
+
+/// `briefs:`. Parsed by hand (`canon-cli`'s `brief_refs`, which also reads the files it names); this is its shape.
+#[derive(Debug, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct BriefsSection {
+    pub require_refs: Option<RequireRefsSection>,
+}
+
+/// `briefs.require_refs`.
+#[derive(Debug, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct RequireRefsSection {
+    /// A feature brief links the design: globs of the design files, and whether the link needs an anchor.
+    pub design: Option<DesignRefs>,
+    /// A feature brief names its modules as the module map spells them.
+    pub modules: Option<ModuleRefs>,
+    /// A feature brief declares its imports; a bare `imports:` is `required: true`.
+    pub imports: Option<ImportRefs>,
+}
+
+/// `briefs.require_refs.design`.
+#[derive(Debug, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct DesignRefs {
+    #[schemars(length(min = 1))]
+    pub paths: Vec<String>,
+    pub anchor: Option<bool>,
+}
+
+/// `briefs.require_refs.modules`.
+#[derive(Debug, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct ModuleRefs {
+    /// `<file>#<anchor>` of the module map.
+    #[schemars(pattern(r"^[^#]*[^#\s][^#]*#\s*\S"))]
+    pub map: String,
+}
+
+/// `briefs.require_refs.imports`.
+#[derive(Debug, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct ImportRefs {
+    pub required: Option<bool>,
+}
+
+/// `learn:`. The learn readers read only the keys they know; the schema closes the section.
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct LearnSection {
+    /// The operator-local directory of the learn stores (default `.canon/learn`).
+    #[serde(default)]
+    pub root: Option<PathBuf>,
+    /// Roles this repo registers beyond the built-in ones, as kebab slugs.
+    #[serde(default)]
+    pub roles: Vec<String>,
+    /// `promotion.<role>`: how a role's strategies are promoted (S7 design D3).
+    #[serde(default)]
+    pub promotion: BTreeMap<String, PromotionRoleSection>,
+    /// How a demoted strategy's git-tier file is handled (S7 design D4).
+    #[serde(default)]
+    pub demotion: DemotionSection,
+}
+
+/// `learn.promotion.<role>`.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct PromotionRoleSection {
+    pub mode: PromotionMode,
+    /// The occurrence gate's minimum sample count (default 5); ignored for `crn`.
+    #[schemars(range(min = 1))]
+    pub n_min: Option<u32>,
+    /// The occurrence gate's window in days (default 30).
+    #[schemars(range(min = 1))]
+    pub window_days: Option<i64>,
+}
+
+/// `learn.promotion.<role>.mode`: `crn` for roles whose domain supports deterministic CRN replay, `occurrence` for
+/// every other role.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum PromotionMode {
+    Crn,
+    Occurrence,
+}
+
+/// `learn.demotion`.
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct DemotionSection {
+    #[serde(default)]
+    pub hard_delete: bool,
+    #[serde(default)]
+    pub strategies_root: Option<PathBuf>,
+}
+
+/// `webhook:`.
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct WebhookSection {
+    /// Off by default: a repo without a public endpoint is unaffected.
+    #[serde(default)]
+    pub enabled: bool,
+}
+
+/// `no_rollback:`.
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct NoRollbackSection {
+    /// Hours after a merge with no revert before the no-rollback factor holds.
+    #[serde(default)]
+    #[schemars(range(min = 1))]
+    pub window_hours: Option<i64>,
+}

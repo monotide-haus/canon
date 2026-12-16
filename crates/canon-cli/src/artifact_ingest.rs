@@ -13,7 +13,7 @@
 //! different ways:
 //! - **`Path`-source adapters** (`ledger`/`divergence`)
 //!   resolve their own root from the `canon.yaml`-configured
-//!   [`canon_ingest::ArtifactSourceConfig`] and scan it directly —
+//!   [`canon_model::files::canon_yaml::ArtifactSourceConfig`] and scan it directly —
 //!   [`canon_ingest::artifact_registry::resolve_and_parse`]'s existing
 //!   config-driven scan path, unchanged, is the ONLY thing this module
 //!   calls for them.
@@ -339,9 +339,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use canon_ingest::artifact_adapter::{
-    ArtifactEvent, ArtifactJoinKey, ArtifactSourceConfig, ArtifactSourceHandle,
-};
+use canon_ingest::artifact_adapter::{ArtifactEvent, ArtifactJoinKey, ArtifactSourceHandle};
 use canon_ingest::artifact_registry::{ArtifactDispatchOutcome, ArtifactSourceKind};
 use canon_ingest::digest::content_digest;
 use canon_ingest::verdict::{
@@ -355,6 +353,7 @@ use canon_learn::{
 };
 use canon_model::envelope::RecordKind;
 use canon_model::evidence::RawRecord;
+use canon_model::files::canon_yaml::ArtifactSourceConfig;
 use canon_model::ids::{ProjectId, RegimeKey, RunId};
 use canon_model::records::{DivergenceStatus, RunStatus};
 use canon_store::fold_latest_by_key;
@@ -656,7 +655,10 @@ struct ArtifactsSectionManifest {
 /// `crate::retrieve::open_strategy_store`'s identical degrade-to-
 /// default posture for this same file. Every configured path is
 /// resolved relative to `repo` (never the process CWD).
-fn load_artifact_source_config(repo: &Path, canon_yaml_text: &str) -> ArtifactSourceConfig {
+pub(crate) fn load_artifact_source_config(
+    repo: &Path,
+    canon_yaml_text: &str,
+) -> ArtifactSourceConfig {
     let parsed = serde_yaml::from_str::<ArtifactsSectionManifest>(canon_yaml_text)
         .map_or_default(|m| m.artifacts);
     ArtifactSourceConfig {
@@ -674,7 +676,7 @@ const REMOVED_ARTIFACT_KEYS: &[&str] = &["openspec_root"];
 
 /// The removed key `canon_yaml_text` still sets under `artifacts:`, if
 /// any. An unparseable file or a missing section holds none.
-fn removed_artifact_key(canon_yaml_text: &str) -> Option<&'static str> {
+pub fn removed_artifact_key(canon_yaml_text: &str) -> Option<&'static str> {
     let doc = serde_yaml::from_str::<serde_yaml::Value>(canon_yaml_text).ok()?;
     let artifacts = doc.get("artifacts")?.as_mapping()?;
     REMOVED_ARTIFACT_KEYS

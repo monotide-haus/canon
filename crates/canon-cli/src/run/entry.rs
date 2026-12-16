@@ -683,7 +683,8 @@ pub fn leaf_takes_repo(command: &clap::Command, names: &[&str]) -> bool {
 /// directory as given) holds no `canon.yaml`. The exceptions are
 /// [`crate::context::CONFIG_EXEMPT`], a leaf without `--repo` (`schema`,
 /// `selftest`, ...: it names no repo to check), and `canon format <DIR>`
-/// without `--repo`, which validates the corpus it is handed.
+/// without `--repo`, which validates the corpus it is handed. A `canon.yaml` it finds is validated against
+/// `canon-yaml.schema.json` ([`crate::context::validate_config`], 0.57) and a violation is refused, `CONFIG_INVALID`.
 pub fn refuse_without_config(
     command_tree: &clap::Command,
     parsed: &clap::ArgMatches,
@@ -711,7 +712,12 @@ pub fn refuse_without_config(
         .flatten()
         .copied()
         .unwrap_or(false);
-    let error = crate::context::require_config(repo.map(PathBuf::as_path)).err()?;
+    // The found canon.yaml is validated against its schema (0.57); `init-check` reports the same problems as its `schema` section instead.
+    let error = match crate::context::require_config(repo.map(PathBuf::as_path)) {
+        Ok(root) if command != "init-check" => crate::context::validate_config(&root).err()?,
+        Ok(_) => return None,
+        Err(error) => error,
+    };
     Some(ExitCode::from(
         error.emit(&format!("canon {command}"), json),
     ))

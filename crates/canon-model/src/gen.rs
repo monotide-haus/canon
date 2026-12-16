@@ -20,21 +20,31 @@ pub fn schemas_dir() -> PathBuf {
 }
 
 /// Every generated file this crate commits, paired with its
-/// freshly-regenerated expected content — the closed-fourteen
-/// `RecordKind` schemas AND the S11 artifact-family schemas
-/// (`crate::schema_export::pretty_family_schemas`), both committed
-/// into the SAME `schemas/` directory (distinguished by the
-/// `family-` filename prefix) so this one function/one drift check
-/// covers both registries.
+/// freshly-regenerated expected content — the closed `RecordKind`
+/// schemas, the S11 artifact-family schemas
+/// (`crate::schema_export::pretty_family_schemas`, `family-` prefix)
+/// and the schemas of the files canon users write
+/// (`crate::schema_export::pretty_file_schemas`, 0.57), all committed
+/// into the SAME `schemas/` directory so this one function/one drift
+/// check covers every registry.
 pub fn generated_files() -> Vec<(PathBuf, String)> {
-    let mut files = vec![(join_spine_doc_path(), crate::join_spine_doc::render())];
-    for (name, content) in crate::schema_export::pretty_schemas() {
-        files.push((schemas_dir().join(name), content));
-    }
-    for (name, content) in crate::schema_export::pretty_family_schemas() {
-        files.push((schemas_dir().join(name), content));
+    generated_files_in(Path::new(MANIFEST_DIR))
+}
+
+/// [`generated_files`] under `root` instead of this crate's directory.
+fn generated_files_in(root: &Path) -> Vec<(PathBuf, String)> {
+    let mut files = vec![(root.join("JOIN_SPINE.md"), crate::join_spine_doc::render())];
+    for (name, content) in all_schemas() {
+        files.push((root.join("schemas").join(name), content));
     }
     files
+}
+
+fn all_schemas() -> impl Iterator<Item = (String, String)> {
+    crate::schema_export::pretty_schemas()
+        .into_iter()
+        .chain(crate::schema_export::pretty_family_schemas())
+        .chain(crate::schema_export::pretty_file_schemas())
 }
 
 #[derive(Debug, Default)]
@@ -56,21 +66,22 @@ impl DriftReport {
 /// Regenerate every artifact in memory and diff it against the
 /// committed files on disk. Never writes anything.
 pub fn check() -> DriftReport {
+    check_in(Path::new(MANIFEST_DIR))
+}
+
+/// [`check`] of the generated files under `root`.
+fn check_in(root: &Path) -> DriftReport {
     let mut report = DriftReport::default();
 
-    for (path, expected) in generated_files() {
+    for (path, expected) in generated_files_in(root) {
         match std::fs::read_to_string(&path) {
             Ok(actual) if actual == expected => {}
             _ => report.missing_or_stale.push(path),
         }
     }
 
-    let expected_schema_names: HashSet<String> = crate::schema_export::pretty_schemas()
-        .into_iter()
-        .chain(crate::schema_export::pretty_family_schemas())
-        .map(|(name, _)| name)
-        .collect();
-    if let Ok(entries) = std::fs::read_dir(schemas_dir()) {
+    let expected_schema_names: HashSet<String> = all_schemas().map(|(name, _)| name).collect();
+    if let Ok(entries) = std::fs::read_dir(root.join("schemas")) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             if name.ends_with(".schema.json") && !expected_schema_names.contains(&name) {
@@ -86,8 +97,13 @@ pub fn check() -> DriftReport {
 /// developer workflow after editing a join-key grammar doc comment or a
 /// record kind's fields (`cargo xtask write`).
 pub fn write() -> std::io::Result<()> {
-    std::fs::create_dir_all(schemas_dir())?;
-    for (path, content) in generated_files() {
+    write_in(Path::new(MANIFEST_DIR))
+}
+
+/// [`write`] under `root`.
+fn write_in(root: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(root.join("schemas"))?;
+    for (path, content) in generated_files_in(root) {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -115,5 +131,28 @@ mod tests {
             report.missing_or_stale,
             report.unexpected
         );
+    }
+
+    /// format.files.01 (F1, failure path): a committed file schema edited by hand is drift, which fails
+    /// `cargo xtask check-generated` and the test above.
+    #[test]
+    fn format_files_01_a_hand_edited_file_schema_is_drift() {
+        let dir = tempfile::tempdir().unwrap();
+        write_in(dir.path()).unwrap();
+        assert!(check_in(dir.path()).is_clean());
+        let edited = dir.path().join("schemas/canon-yaml.schema.json");
+        let text = std::fs::read_to_string(&edited).unwrap();
+        std::fs::write(
+            &edited,
+            text.replace(
+                "\"additionalProperties\": false",
+                "\"additionalProperties\": true",
+            ),
+        )
+        .unwrap();
+        let report = check_in(dir.path());
+        assert_eq!(report.missing_or_stale, [edited]);
+        std::fs::write(dir.path().join("schemas/canon-yaml-copy.schema.json"), text).unwrap();
+        assert_eq!(check_in(dir.path()).unexpected.len(), 1);
     }
 }

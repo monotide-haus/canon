@@ -453,6 +453,11 @@ const ALLOWLIST: &[(&str, &str)] = &[
     ),
     // The one comment of the policy file the human approved (question 4 of the brief).
     (".canon/policy.yaml", "line 1 comment"),
+    // An approved brief names the removed `artifacts:` key its change keeps refusing; editing it would void the approval.
+    (
+        ".canon/changes/canon-0-57-artifact-schemas/brief.md",
+        "names the removed `artifacts:` key",
+    ),
     // Inputs that spell the removed dialect on purpose, to test its refusal or its scaffold lines.
     (
         "crates/canon-cli/tests/plans_openspec_removed.rs",

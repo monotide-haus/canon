@@ -157,13 +157,23 @@ fn repo_with(entry: Option<&str>) -> TempDir {
     dir
 }
 
-/// Replace the policy's `delegation:` with `entry` and approve the policy as a human.
+/// Replace the policy's `delegation:` with `entry` and approve the policy as a human. The approval is written as
+/// `canon policy approve --approver Ana --note ok` writes it: the entries some tests give are invalid on purpose, and
+/// `policy approve` refuses a policy that breaks its schema (0.57).
 fn set_policy(r: &Path, entry: &str) {
     write_policy(r, entry);
-    ok(
-        r,
-        &["policy", "approve", "--approver", "Ana", "--note", "ok"],
-    );
+    let policy = std::fs::read(r.join(".canon/policy.yaml")).unwrap();
+    let approval = serde_json::json!({
+        "policy_digest": canon_cli::policy_approval::policy_digest(&policy),
+        "approved_by": "Ana",
+        "approved_at": "2026-12-16T00:00:00Z",
+        "note": "ok"
+    });
+    std::fs::write(
+        r.join(".canon/policy.approval.json"),
+        format!("{}\n", serde_json::to_string_pretty(&approval).unwrap()),
+    )
+    .unwrap();
 }
 
 fn write_policy(r: &Path, entry: &str) {
