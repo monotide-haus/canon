@@ -90,7 +90,7 @@ A step may declare `handsTo: [{workflow: <id>@<version>, step: <step-id>, output
 
 ## Acceptance
 
-- ==**A repository with `workflows.root` and one valid workflow passes `canon workflows check`; each problem listed in F1 makes it fail with `WORKFLOW_INVALID` and a pointer, one test per problem.**==
+- ==**A repository with `workflows.root` and one valid workflow passes `canon workflows check`; each problem listed in F1 makes it fail with `WORKFLOW_CHECK_FAILED` and a pointer, one test per problem.**==
 - A version without a lock line is refused with `WORKFLOW_UNLOCKED`, and editing a locked version file with `WORKFLOW_CHANGED`, both by `canon workflows check` and by any command naming it; `canon gate check` fails when a record names a version missing from the lock; `canon workflows check` writes nothing.
 - `canon workflows done|skip|judge|verify` write `workflow_event` records; each tagged command in F3 stores its tag; an unknown workflow, version or step is refused with its code and nothing is written (failure path per command); a tag never settles a step.
 - A `done` before its required step is pending is refused with `WORKFLOW_STEP_OUT_OF_ORDER`; a revise loop back is accepted and `canon workflows status` shows the later steps reopened; a step the scale level does not select satisfies `requires` without a skip.
