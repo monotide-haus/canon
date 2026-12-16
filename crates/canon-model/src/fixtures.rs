@@ -47,6 +47,7 @@ fn round_trip_well_formed(kind: RecordKind, json: &serde_json::Value) {
         RecordKind::Subject => check!(Subject),
         RecordKind::Finding => check!(Finding),
         RecordKind::ChangeState => check!(ChangeState),
+        RecordKind::WorkflowEvent => check!(WorkflowEvent),
     }
 }
 
@@ -92,7 +93,7 @@ fn round_trip_all() {
         .collect();
     assert_eq!(
         entries.len(),
-        13,
+        RecordKind::ALL.len(),
         "expected exactly one well-formed fixture per record kind"
     );
 

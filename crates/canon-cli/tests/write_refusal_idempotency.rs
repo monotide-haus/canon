@@ -167,6 +167,12 @@ const REFUSALS: &[Row] = &[
     lit("subjects create", &["subjects", "create", "--id", "demo", "--domain", "dev", "--title", "Again"], "SUBJECT_EXISTS"),
     lit("subjects unadopt", &["subjects", "unadopt", "no-such", "--change", "add-login"], "SUBJECT_NOT_FOUND"),
     lit("tasks done", &["tasks", "done", "1", "--parent", "add-login"], "TASK_NOT_FOUND"),
+    // workflows (0.58): the story's `delivery@1.0.0` has no version 9.9.9, `build` is not skippable, `ship` has no done to verify, and its scale no level `heavy`.
+    lit("workflows lock", &["workflows", "lock"], "CONFIG_INVALID").setup(BROKEN_CONFIG),
+    lit("workflows done", &["workflows", "done", "add-login", "--workflow", "delivery@9.9.9", "--step", "build", "--actor", "impl-1", "--session", "s1"], "WORKFLOW_NOT_FOUND"),
+    lit("workflows skip", &["workflows", "skip", "add-login", "--workflow", "delivery@1.0.0", "--step", "build", "--rationale", "later", "--actor", "impl-1", "--session", "s1"], "WORKFLOW_STEP_CONFLICT"),
+    lit("workflows judge", &["workflows", "judge", "add-login", "--level", "heavy", "--answer", "touches-users=yes", "--answer", "files=4", "--actor", "planner-1", "--session", "s1"], "WORKFLOW_NOT_FOUND"),
+    lit("workflows verify", &["workflows", "verify", "add-login", "--workflow", "delivery@1.0.0", "--step", "ship", "--result", "pass", "--actor", "rev-1", "--session", "s2"], "WORKFLOW_STEP_CONFLICT"),
 ];
 
 /// Cases the checks catch that are not fixed: (leaf, check, what is wrong).

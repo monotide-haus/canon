@@ -1,0 +1,23 @@
+//! Workflows (0.58 `canon-0-58-workflow-step`): a repository's own definitions of its way of working, in canon's
+//! formats `workflow/1` and `scale/1` ([`canon_model::files::workflow`]), and the record of where each change stands in
+//! them (`workflow_event`).
+//!
+//! - [`define`]: reading `canon.yaml` `workflows:`, the definitions under `workflows.root`, the scale file and
+//!   `.canon/workflows.lock`; every problem `canon workflows check` reports, with its file and JSON Pointer; the
+//!   effective steps of a workflow that `extends` another.
+//! - [`progress`]: a change's progress, computed from its `workflow_event` records in `seq` order.
+//! - [`record`]: the write-time checks every command that names a workflow and step runs before it writes (an event of
+//!   `canon workflows done|skip|judge|verify`, or a tag of `evidence add`, `reviews …`, `findings …`).
+//! - [`commands`]: `canon workflows check|show|status`, the workflow summary of `canon status`, and the tag checks.
+//! - [`write`]: `canon workflows lock|done|skip|judge|verify`.
+//!
+//! canon reads definitions only from the repository's own working tree (the same tree it reads `canon.yaml` from) and
+//! knows no catalog: the organization's, a house's and a role's workflows are files of the repository like any other.
+
+pub mod commands;
+pub mod define;
+pub mod progress;
+pub mod record;
+pub mod write;
+
+pub use define::{Definitions, Problem};

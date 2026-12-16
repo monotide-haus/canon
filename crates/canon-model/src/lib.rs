@@ -46,6 +46,7 @@ pub use handoff::{
 pub use ids::{
     regime_key, ChangeId, HandoffId, JoinKeyError, PrNumber, ProjectId, RegimeKey, ReviewId,
     RoleId, RunId, ScenarioId, SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder,
+    WorkflowEventId,
 };
 pub use records::{
     ApprovalRelay, AuditResult, BriefOverride, Change, ChangeDecision, ChangeState, ChangeStatus,
@@ -55,7 +56,8 @@ pub use records::{
     PlanVerdict, PlanVerdictError, PolicySnapshot, ProofLevel, ProvenanceRef, Reopen, ReportFormat,
     ReportOutcome, Review, ReviewArtifact, ReviewOutcome, ReviewPins, Run, RunLineage, RunStatus,
     Scenario, ScenarioStep, SkillSnapshot, StatusOverride, StatusReason, StepOrigin, StrategyItem,
-    StrategyRef, Subject, SubjectStatus, Task, TaskStatus, Trajectory, WaivedViolation,
+    StrategyRef, Subject, SubjectStatus, Task, TaskStatus, Trajectory, VerifyVerdict,
+    WaivedViolation, WorkflowEvent, WorkflowEventKind,
 };
 pub use trust::{FlaggedOverlay, TrustLifecycle};
 

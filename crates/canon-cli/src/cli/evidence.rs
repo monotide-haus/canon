@@ -141,6 +141,8 @@ pub struct EvidenceAddArgs {
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub override_reason: Option<String>,
     #[command(flatten)]
+    pub workflow_tag: crate::cli::workflow::WorkflowTagArgs,
+    #[command(flatten)]
     pub promote: PromoteArgs,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
@@ -208,6 +210,8 @@ pub struct EvidenceAddAllArgs {
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub override_reason: Option<String>,
     #[command(flatten)]
+    pub workflow_tag: crate::cli::workflow::WorkflowTagArgs,
+    #[command(flatten)]
     pub promote: PromoteArgs,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
@@ -246,6 +250,7 @@ impl EvidenceAddAllArgs {
             from_ci: self.from_ci,
             max_artifact_mib: self.max_artifact_mib,
             override_reason: self.override_reason,
+            workflow_tag: self.workflow_tag,
             promote: self.promote,
             repo: self.repo,
             json: self.json,

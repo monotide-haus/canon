@@ -1,0 +1,121 @@
+//! `canon workflows` — the handlers of the group (0.58).
+
+use crate::cli::workflow::{
+    WorkflowCheckArgs, WorkflowCommand, WorkflowDoneArgs, WorkflowJudgeArgs, WorkflowLockArgs,
+    WorkflowShowArgs, WorkflowSkipArgs, WorkflowStatusArgs, WorkflowVerifyArgs,
+};
+use crate::workflow::commands::{run_check, run_show, run_status};
+use crate::workflow::write::{
+    run_event, run_lock, DoneCall, EventCall, JudgeCall, SkipCall, VerifyCall,
+};
+use std::process::ExitCode;
+
+pub fn run(cmd: WorkflowCommand) -> ExitCode {
+    ExitCode::from(match cmd {
+        WorkflowCommand::Check(WorkflowCheckArgs { repo, json }) => run_check(&repo, json),
+        WorkflowCommand::Lock(WorkflowLockArgs { repo, json }) => run_lock(&repo, json),
+        WorkflowCommand::Show(WorkflowShowArgs {
+            workflow,
+            effective,
+            repo,
+            json,
+        }) => run_show(&repo, &workflow, effective, json),
+        WorkflowCommand::Status(WorkflowStatusArgs {
+            change_id,
+            repo,
+            json,
+        }) => run_status(&repo, &change_id, json),
+        WorkflowCommand::Done(WorkflowDoneArgs {
+            change_id,
+            workflow,
+            step,
+            evidence,
+            workflow_role,
+            from,
+            writer,
+            repo,
+            dry_run,
+            json,
+        }) => run_event(
+            &repo,
+            &EventCall::Done(DoneCall {
+                change: &change_id,
+                workflow: &workflow,
+                step: &step,
+                evidence: evidence.as_deref(),
+                workflow_role: workflow_role.as_deref(),
+                from: from.as_deref(),
+            }),
+            writer.actor.as_deref(),
+            writer.session_id.as_ref(),
+            dry_run.dry_run,
+            json,
+        ),
+        WorkflowCommand::Skip(WorkflowSkipArgs {
+            change_id,
+            workflow,
+            step,
+            rationale,
+            writer,
+            repo,
+            dry_run,
+            json,
+        }) => run_event(
+            &repo,
+            &EventCall::Skip(SkipCall {
+                change: &change_id,
+                workflow: &workflow,
+                step: &step,
+                rationale: &rationale,
+            }),
+            writer.actor.as_deref(),
+            writer.session_id.as_ref(),
+            dry_run.dry_run,
+            json,
+        ),
+        WorkflowCommand::Judge(WorkflowJudgeArgs {
+            change_id,
+            level,
+            answers,
+            writer,
+            repo,
+            dry_run,
+            json,
+        }) => run_event(
+            &repo,
+            &EventCall::Judge(JudgeCall {
+                change: &change_id,
+                level: &level,
+                answers: &answers,
+            }),
+            writer.actor.as_deref(),
+            writer.session_id.as_ref(),
+            dry_run.dry_run,
+            json,
+        ),
+        WorkflowCommand::Verify(WorkflowVerifyArgs {
+            change_id,
+            workflow,
+            step,
+            result,
+            workflow_role,
+            writer,
+            repo,
+            dry_run,
+            json,
+        }) => run_event(
+            &repo,
+            &EventCall::Verify(VerifyCall {
+                change: &change_id,
+                workflow: &workflow,
+                step: &step,
+                verdict: result,
+                workflow_role: workflow_role.as_deref(),
+            }),
+            writer.actor.as_deref(),
+            writer.session_id.as_ref(),
+            dry_run.dry_run,
+            json,
+        ),
+    })
+}

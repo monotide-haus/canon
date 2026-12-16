@@ -243,7 +243,7 @@ pub fn old_layout(actual_path: &std::path::Path) -> EvidenceViolation {
 pub fn validate_body(kind: RecordKind, raw: &RawRecord) -> Result<(), EvidenceViolation> {
     use canon_model::records::{
         Change, ChangeState, Divergence, Finding, Review, Run, Scenario, StrategyItem, Subject,
-        Task, Trajectory,
+        Task, Trajectory, WorkflowEvent,
     };
     use canon_model::Handoff;
 
@@ -285,6 +285,7 @@ pub fn validate_body(kind: RecordKind, raw: &RawRecord) -> Result<(), EvidenceVi
         // name a closing commit for.
         RecordKind::Finding => Finding::from_body(&raw.0).map(|_| ()),
         RecordKind::ChangeState => try_deserialize!(ChangeState),
+        RecordKind::WorkflowEvent => try_deserialize!(WorkflowEvent),
     }
 }
 

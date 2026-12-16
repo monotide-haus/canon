@@ -1,0 +1,2456 @@
+//! Workflows (0.58 `canon-0-58-workflow-step`): the `workflow/1` and `scale/1` formats, `canon workflows
+//! check|lock|show|status|done|skip|judge|verify`, the `workflow_event` record and the `--workflow`/`--step` tags of the
+//! record writers, against the built `canon` binary. The tests read machine fields only (codes, reasons, exits,
+//! pointers, stored fields, bytes), never the wording of a message.
+//!
+//! Tests are named by scenario id (`workflow_define_02_…` proves `workflow.define.02`).
+
+#[path = "support/hermetic.rs"]
+mod hermetic;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use serde_json::Value;
+use tempfile::TempDir;
+
+type Files = Vec<(String, Vec<u8>)>;
+
+const DELIVERY: &str = "schema: workflow/1
+id: delivery
+version: 1.0.0
+title: Delivery
+steps:
+  - id: plan
+    title: Plan
+    evidence: {required: false, kind: path}
+    next: [build]
+  - id: build
+    title: Build
+    evidence: {required: true, kind: command}
+    next: [check]
+  - id: check
+    title: Check
+    skippable: true
+    evidence: {required: false, kind: path}
+    next: [plan, ship]
+  - id: ship
+    title: Ship
+    evidence: {required: false, kind: path}
+    next: []
+";
+
+const WF: &str = "delivery@1.0.0";
+
+fn git(repo: &Path, args: &[&str]) {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(repo)
+        .output()
+        .expect("spawn git");
+    assert!(out.status.success(), "git {args:?}");
+}
+
+fn run(repo: &Path, args: &[&str]) -> Output {
+    run_as(repo, "impl-1", "s-impl", args)
+}
+
+/// `canon <args> --json` as `actor` in `session` (CANON_ACTOR, CANON_SESSION).
+fn run_as(repo: &Path, actor: &str, session: &str, args: &[&str]) -> Output {
+    hermetic::canon()
+        .args(args)
+        .arg("--json")
+        .env("CANON_ACTOR", actor)
+        .env("CANON_SESSION", session)
+        .current_dir(repo)
+        .output()
+        .expect("spawn canon binary")
+}
+
+fn text(o: &Output) -> String {
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    )
+}
+
+fn ok(repo: &Path, args: &[&str]) -> Value {
+    let out = run(repo, args);
+    assert!(out.status.success(), "{args:?}: {}", text(&out));
+    json(&out)
+}
+
+fn json(o: &Output) -> Value {
+    serde_json::from_slice(&o.stdout)
+        .unwrap_or_else(|e| panic!("stdout is not JSON ({e}): {}", text(o)))
+}
+
+/// The exit, `error.code` and `error.reason` of a refused call.
+fn refusal(o: &Output) -> (Option<i32>, String, String) {
+    let body = json(o);
+    let field = |key: &str| body["error"][key].as_str().unwrap_or_default().to_string();
+    (o.status.code(), field("code"), field("reason"))
+}
+
+fn tree(dir: &Path) -> Files {
+    fn walk(dir: &Path, out: &mut Files) {
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
+        let mut entries: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+        entries.sort();
+        for p in entries {
+            if p.is_dir() {
+                walk(&p, out);
+            } else {
+                out.push((p.display().to_string(), std::fs::read(&p).unwrap()));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(dir, &mut out);
+    out
+}
+
+/// What a refused write leaves alone: the ledger (staged records included), the changes and the lock.
+fn state(r: &Path) -> (Files, Files, Vec<u8>) {
+    (
+        tree(&r.join(".canon/ledger")),
+        tree(&r.join(".canon/changes")),
+        std::fs::read(r.join(".canon/workflows.lock")).unwrap_or_default(),
+    )
+}
+
+/// Every record body under `.canon/ledger` and `.canon/archive` (the superseded versions).
+fn records(r: &Path) -> Vec<Value> {
+    tree(&r.join(".canon/ledger"))
+        .into_iter()
+        .chain(tree(&r.join(".canon/archive")))
+        .filter(|(path, _)| path.ends_with(".json"))
+        .filter_map(|(_, bytes)| serde_json::from_slice::<Value>(&bytes).ok())
+        .filter(|body| body.get("kind").is_some())
+        .collect()
+}
+
+fn of_kind(r: &Path, kind: &str) -> Vec<Value> {
+    records(r)
+        .into_iter()
+        .filter(|b| b["kind"] == kind)
+        .collect()
+}
+
+fn write(r: &Path, rel: &str, body: &str) {
+    let path = r.join(rel);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, body).unwrap();
+}
+
+fn append_config(r: &Path, extra: &str) {
+    let path = r.join("canon.yaml");
+    let current = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(path, format!("{}\n{extra}", current.trim_end())).unwrap();
+}
+
+fn brief(frontmatter: &str) -> String {
+    format!(
+        "{frontmatter}# Change\n\n\
+## Intent\n\nVisitors lose their cart when they switch devices.\n\n\
+## Desired outcome\n\nA visitor who signs in sees the saved cart. ==**The cart follows the account.**==\n\n\
+## User flow\n\n1. F1 The visitor sees the form → submits credentials → lands on the catalog. ==**Only a valid sign-in opens a session.**==\n\n\
+## Step detail\n\n### F1 Submit\n\nThe server issues the session. ==**The password is never logged.**==\n\n\
+## Acceptance\n\n- F1: valid credentials open the catalog and set a session cookie. ==**F1 is the happy path.**==\n\n\
+## Questions and assumptions\n\nNone.\n\n\
+## Out of scope\n\nSocial sign-in.\n"
+    )
+}
+
+/// A bare git work tree set up by `canon init`, with the subject `s`; no workflows configured.
+fn bare() -> TempDir {
+    let dir = TempDir::new().unwrap();
+    let r = dir.path();
+    for args in [
+        &["init", "-q", "-b", "main"][..],
+        &["config", "user.name", "t"],
+        &["config", "user.email", "t@example.com"],
+        &["commit", "-q", "--allow-empty", "-m", "x"],
+    ] {
+        git(r, args);
+    }
+    ok(r, &["init", "--no-harness", "--no-agents-md"]);
+    ok(
+        r,
+        &[
+            "subjects", "create", "--id", "s", "--domain", "dev", "--title", "S",
+        ],
+    );
+    dir
+}
+
+/// [`bare`] with `workflows.root: workflows` (and `extra` lines of the section), `delivery@1.0.0` and `files` written
+/// and locked, the change `a` with its brief, the scenario `cart.add.01` (no flow) indexed and a JUnit report of it in
+/// `reports/junit.xml`; everything committed.
+fn repo_files(extra: &str, files: &[(&str, &str)]) -> TempDir {
+    let dir = bare();
+    let r = dir.path();
+    append_config(r, &format!("workflows:\n  root: workflows\n{extra}"));
+    write(r, "workflows/delivery/1.0.0.yaml", DELIVERY);
+    for (rel, body) in files {
+        write(r, rel, body);
+    }
+    write(r, "reports/junit.xml", JUNIT);
+    ok(r, &["workflows", "lock"]);
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "a",
+            "--subject",
+            "s",
+            "--title",
+            "A",
+        ],
+    );
+    write(r, ".canon/changes/a/brief.md", &brief(""));
+    ok(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "cart.add.01",
+            "--title",
+            "An out-of-stock item is refused",
+            "--case",
+            "failure",
+        ],
+    );
+    ok(r, &["inventory", "sync"]);
+    commit(r);
+    dir
+}
+
+fn repo_with(extra: &str) -> TempDir {
+    repo_files(extra, &[])
+}
+
+fn repo() -> TempDir {
+    repo_with("")
+}
+
+const JUNIT: &str = r#"<testsuite><testcase classname="cart" name="cart.add.01 refuses an out-of-stock item"/></testsuite>"#;
+
+fn commit(r: &Path) {
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "--allow-empty", "-m", "fixture"]);
+}
+
+fn done(r: &Path, step: &str, extra: &[&str]) -> Output {
+    let mut args = vec!["workflows", "done", "a", "--workflow", WF, "--step", step];
+    args.extend_from_slice(extra);
+    run(r, &args)
+}
+
+fn skip(r: &Path, step: &str, rationale: &str) -> Output {
+    run(
+        r,
+        &[
+            "workflows",
+            "skip",
+            "a",
+            "--workflow",
+            WF,
+            "--step",
+            step,
+            "--rationale",
+            rationale,
+        ],
+    )
+}
+
+fn assert_ok(out: &Output) -> Value {
+    assert!(out.status.success(), "{}", text(out));
+    json(out)
+}
+
+/// Each step's status in `canon workflows status a`, for `workflow`.
+fn statuses(r: &Path, workflow: &str) -> Vec<(String, String)> {
+    let body = ok(r, &["workflows", "status", "a"]);
+    body["data"]["workflows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["workflow"] == workflow)
+        .unwrap_or_else(|| panic!("no {workflow} in {body}"))["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| {
+            (
+                s["step"].as_str().unwrap().to_string(),
+                s["status"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect()
+}
+
+fn status_of(r: &Path, step: &str) -> String {
+    statuses(r, WF)
+        .into_iter()
+        .find(|(s, _)| s == step)
+        .map_or_default(|(_, status)| status)
+}
+
+/// `canon workflows check` of a repository whose only definition is `body` at `rel`: exit 1 with
+/// `WORKFLOW_CHECK_FAILED`, and the problems as (file, pointer).
+fn check_problems(rel: &str, body: &str, extra_config: &str) -> Vec<(String, String)> {
+    let dir = bare();
+    let r = dir.path();
+    append_config(r, &format!("workflows:\n  root: workflows\n{extra_config}"));
+    write(r, rel, body);
+    let out = run(r, &["workflows", "check"]);
+    let (exit, code, _) = refusal(&out);
+    assert_eq!(
+        (exit, code.as_str()),
+        (Some(1), "WORKFLOW_CHECK_FAILED"),
+        "{}",
+        text(&out)
+    );
+    json(&out)["data"]["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["file"].as_str().unwrap().to_string(),
+                p["pointer"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect()
+}
+
+fn has_problem(problems: &[(String, String)], file: &str, pointer: &str) -> bool {
+    problems.iter().any(|(f, p)| f == file && p == pointer)
+}
+
+const FILE: &str = "workflows/delivery/1.0.0.yaml";
+
+// ------------------------------------------------------------------------------------------------ F1 the format
+
+/// workflow.define.01 (F1): a well-formed, locked workflow passes `workflows check` with its counts; a repository with
+/// no `workflows.root` is not configured and passes too.
+#[test]
+fn workflow_define_01_a_well_formed_locked_workflow_passes_and_no_root_is_not_configured() {
+    let dir = repo();
+    let body = ok(dir.path(), &["workflows", "check"]);
+    assert_eq!(body["data"]["workflows"], 1, "{body}");
+    assert_eq!(body["data"]["steps"], 4, "{body}");
+    assert_eq!(body["data"]["problems"].as_array().map(Vec::len), Some(0));
+    assert_eq!(body["data"]["versions"][0]["lock"], "locked", "{body}");
+
+    let plain = bare();
+    let body = ok(plain.path(), &["workflows", "check"]);
+    assert_eq!(body["data"]["configured"], false, "{body}");
+}
+
+/// workflow.define.02 (F1, failure path): a field the schema does not know, and a value it does not allow, fail with
+/// their pointer.
+#[test]
+fn workflow_define_02_a_schema_violation_fails_with_its_pointer() {
+    let unknown = DELIVERY.replace("    title: Plan\n", "    title: Plan\n    owner: ana\n");
+    let problems = check_problems(FILE, &unknown, "");
+    assert!(
+        has_problem(&problems, FILE, "/steps/0/owner"),
+        "{problems:?}"
+    );
+    let bad_kind = DELIVERY.replace("schema: workflow/1", "schema: workflow/2");
+    let problems = check_problems(FILE, &bad_kind, "");
+    assert!(has_problem(&problems, FILE, "/schema"), "{problems:?}");
+}
+
+/// workflow.define.03 (F1, failure path): an id that is not the directory name, and a version that is not the file name.
+#[test]
+fn workflow_define_03_an_id_or_version_that_does_not_match_its_path_fails() {
+    let problems = check_problems(FILE, &DELIVERY.replace("id: delivery", "id: shipping"), "");
+    assert!(has_problem(&problems, FILE, "/id"), "{problems:?}");
+    let problems = check_problems(
+        FILE,
+        &DELIVERY.replace("version: 1.0.0", "version: 1.0.1"),
+        "",
+    );
+    assert!(has_problem(&problems, FILE, "/version"), "{problems:?}");
+}
+
+/// workflow.define.04 (F1, failure path): two steps with one id.
+#[test]
+fn workflow_define_04_a_duplicate_step_id_fails() {
+    let body = DELIVERY.replace("  - id: check\n", "  - id: build\n");
+    let problems = check_problems(FILE, &body, "");
+    assert!(has_problem(&problems, FILE, "/steps/2/id"), "{problems:?}");
+}
+
+/// workflow.define.05 (F1, failure path): a `next` and a `requires` naming no step.
+#[test]
+fn workflow_define_05_a_next_or_requires_naming_no_step_fails() {
+    let body = DELIVERY.replace("next: [check]", "next: [chekc]");
+    let problems = check_problems(FILE, &body, "");
+    assert!(
+        has_problem(&problems, FILE, "/steps/1/next"),
+        "{problems:?}"
+    );
+    let body = DELIVERY.replace(
+        "    title: Ship\n",
+        "    title: Ship\n    requires: [deploy]\n",
+    );
+    let problems = check_problems(FILE, &body, "");
+    assert!(
+        has_problem(&problems, FILE, "/steps/3/requires"),
+        "{problems:?}"
+    );
+}
+
+/// workflow.define.06 (F1, failure path): a step whose `next` names itself.
+#[test]
+fn workflow_define_06_a_self_loop_fails() {
+    let body = DELIVERY.replace("next: [check]", "next: [build, check]");
+    let problems = check_problems(FILE, &body, "");
+    assert!(
+        has_problem(&problems, FILE, "/steps/1/next"),
+        "{problems:?}"
+    );
+}
+
+/// workflow.define.07 (F1, failure path): a step no `next` path from the first step reaches.
+#[test]
+fn workflow_define_07_an_unreachable_step_fails() {
+    let body = DELIVERY
+        .replace("next: [plan, ship]", "next: [ship]")
+        .replace(
+            "  - id: ship\n",
+            "  - id: orphan\n    title: Orphan\n    requires: []\n    next: [ship]\n  - id: ship\n",
+        );
+    let problems = check_problems(FILE, &body, "");
+    assert!(has_problem(&problems, FILE, "/steps/3"), "{problems:?}");
+}
+
+/// workflow.define.08 (F1, failure path): steps from which no terminal step can be reached.
+#[test]
+fn workflow_define_08_a_step_with_no_terminal_reachable_fails() {
+    let body = DELIVERY.replace("next: [plan, ship]", "next: [plan]");
+    let problems = check_problems(FILE, &body, "");
+    for step in 0..3 {
+        assert!(
+            has_problem(&problems, FILE, &format!("/steps/{step}/next")),
+            "{problems:?}"
+        );
+    }
+}
+
+/// workflow.define.09 (F1, failure path): an evidence kind that is not canon's and that `workflows.patterns` does not
+/// declare; declared, the same file passes.
+#[test]
+fn workflow_define_09_an_evidence_kind_with_no_pattern_fails() {
+    let body = DELIVERY.replace(
+        "evidence: {required: false, kind: path}\n    next: [build]",
+        "evidence: {required: false, kind: ticket}\n    next: [build]",
+    );
+    let problems = check_problems(FILE, &body, "");
+    assert!(
+        has_problem(&problems, FILE, "/steps/0/evidence/kind"),
+        "{problems:?}"
+    );
+
+    let dir = bare();
+    let r = dir.path();
+    append_config(
+        r,
+        "workflows:\n  root: workflows\n  patterns:\n    ticket: \"^[A-Z]+-[0-9]+$\"\n",
+    );
+    write(r, FILE, &body);
+    ok(r, &["workflows", "lock"]);
+    ok(r, &["workflows", "check"]);
+}
+
+/// workflow.define.10 (F1): `canon schema workflow|scale --json` print the schemas committed in canon-model, the ones
+/// the skills reference page is generated from (`tests/docs_generated.rs` keeps the page equal to them).
+#[test]
+fn workflow_define_10_schema_workflow_prints_the_committed_schema() {
+    let dir = bare();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../canon-model/schemas");
+    for (name, format, file) in [
+        ("workflow", "Workflow", "workflow.schema.json"),
+        ("scale", "Scale", "scale.schema.json"),
+    ] {
+        let body = ok(dir.path(), &["schema", name]);
+        let committed: Value =
+            serde_json::from_slice(&std::fs::read(root.join(file)).unwrap()).unwrap();
+        assert_eq!(body["data"]["kind"], "schemas", "{name}");
+        assert_eq!(body["data"]["schemas"][format], committed, "{name}");
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ F2 the lock
+
+/// workflow.lock.01 (F2): `workflows lock` appends one line per version, never rewrites one, and `workflows check`
+/// writes nothing.
+#[test]
+fn workflow_lock_01_lock_appends_once_and_check_writes_nothing() {
+    let dir = repo();
+    let r = dir.path();
+    let first = std::fs::read_to_string(r.join(".canon/workflows.lock")).unwrap();
+    let line = first
+        .lines()
+        .find(|l| l.starts_with("delivery@1.0.0 sha256:"))
+        .unwrap()
+        .to_string();
+    ok(r, &["workflows", "lock"]);
+    assert_eq!(
+        std::fs::read_to_string(r.join(".canon/workflows.lock")).unwrap(),
+        first
+    );
+    write(
+        r,
+        "workflows/delivery/1.1.0.yaml",
+        &DELIVERY.replace("version: 1.0.0", "version: 1.1.0"),
+    );
+    ok(r, &["workflows", "lock"]);
+    let second = std::fs::read_to_string(r.join(".canon/workflows.lock")).unwrap();
+    assert!(second.starts_with(&first), "{second}");
+    assert!(second.contains(&line));
+    assert_eq!(
+        second
+            .lines()
+            .filter(|l| l.starts_with("delivery@1.1.0 sha256:"))
+            .count(),
+        1
+    );
+
+    let before = state(r);
+    ok(r, &["workflows", "check"]);
+    assert_eq!(state(r), before);
+}
+
+/// workflow.lock.02 (F2, failure path): a version with no lock line is refused by `workflows check` and by a command
+/// naming it, and nothing is written.
+#[test]
+fn workflow_lock_02_an_unlocked_version_is_refused() {
+    let dir = repo();
+    let r = dir.path();
+    write(
+        r,
+        "workflows/delivery/1.1.0.yaml",
+        &DELIVERY.replace("version: 1.0.0", "version: 1.1.0"),
+    );
+    let out = run(r, &["workflows", "check"]);
+    assert_eq!(
+        refusal(&out),
+        (
+            Some(2),
+            "WORKFLOW_LOCK_REQUIRED".into(),
+            "WORKFLOW_UNLOCKED".into()
+        ),
+        "{}",
+        text(&out)
+    );
+    let before = state(r);
+    let out = run(
+        r,
+        &[
+            "workflows",
+            "done",
+            "a",
+            "--workflow",
+            "delivery@1.1.0",
+            "--step",
+            "plan",
+        ],
+    );
+    assert_eq!(
+        refusal(&out),
+        (
+            Some(2),
+            "WORKFLOW_LOCK_REQUIRED".into(),
+            "WORKFLOW_UNLOCKED".into()
+        ),
+        "{}",
+        text(&out)
+    );
+    let out = run(
+        r,
+        &[
+            "findings",
+            "create",
+            "--change",
+            "a",
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--severity",
+            "should-fix",
+            "--introduced-unknown",
+            "--actor",
+            "rev-1",
+            "--summary",
+            "x",
+            "--workflow",
+            "delivery@1.1.0",
+            "--step",
+            "plan",
+        ],
+    );
+    assert_eq!(refusal(&out).1, "WORKFLOW_LOCK_REQUIRED", "{}", text(&out));
+    assert_eq!(state(r), before);
+}
+
+/// workflow.lock.03 (F2, failure path): a locked version edited in place is refused, naming both digests, by `workflows
+/// check` and by a command naming it.
+#[test]
+fn workflow_lock_03_an_edited_locked_version_is_refused_with_both_digests() {
+    let dir = repo();
+    let r = dir.path();
+    let locked = std::fs::read_to_string(r.join(".canon/workflows.lock"))
+        .unwrap()
+        .lines()
+        .find_map(|l| l.strip_prefix("delivery@1.0.0 ").map(str::to_string))
+        .unwrap();
+    write(r, FILE, &DELIVERY.replace("title: Ship", "title: Release"));
+    let out = run(r, &["workflows", "check"]);
+    assert_eq!(
+        refusal(&out),
+        (
+            Some(2),
+            "WORKFLOW_LOCK_CONFLICT".into(),
+            "WORKFLOW_CHANGED".into()
+        ),
+        "{}",
+        text(&out)
+    );
+    assert!(text(&out).contains(&locked), "{}", text(&out));
+    let before = state(r);
+    let out = done(r, "plan", &[]);
+    assert_eq!(
+        refusal(&out),
+        (
+            Some(2),
+            "WORKFLOW_LOCK_CONFLICT".into(),
+            "WORKFLOW_CHANGED".into()
+        ),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(state(r), before);
+}
+
+/// workflow.lock.04 (F2, failure path): `gate check` fails once a recorded event names a version whose lock line is gone,
+/// or whose file is gone.
+#[test]
+fn workflow_lock_04_gate_check_fails_when_a_named_version_leaves_the_lock_or_the_tree() {
+    let dir = repo();
+    let r = dir.path();
+    assert_ok(&done(r, "plan", &[]));
+    ok(r, &["gate", "promote"]);
+    let named = |out: &Output| text(out).contains("workflow delivery@1.0.0");
+    let clean = run(r, &["gate", "check"]);
+    assert!(!named(&clean), "{}", text(&clean));
+
+    let lock = std::fs::read(r.join(".canon/workflows.lock")).unwrap();
+    let kept: String = String::from_utf8(lock.clone())
+        .unwrap()
+        .lines()
+        .filter(|l| !l.starts_with("delivery@1.0.0 "))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    std::fs::write(r.join(".canon/workflows.lock"), kept).unwrap();
+    let out = run(r, &["gate", "check"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(named(&out), "{}", text(&out));
+
+    std::fs::write(r.join(".canon/workflows.lock"), lock).unwrap();
+    std::fs::remove_file(r.join(FILE)).unwrap();
+    let out = run(r, &["gate", "check"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(named(&out), "{}", text(&out));
+}
+
+// ------------------------------------------------------------------------------------------------ F3 events and tags
+
+/// One call of a tagged command: who runs it (actor, session) and its arguments without `--workflow`/`--step`.
+struct TaggedCall {
+    actor: &'static str,
+    session: &'static str,
+    args: Vec<String>,
+}
+
+/// Every command that takes a `--workflow`/`--step` tag (F3), ready to run in a [`repo_with`] repository: `evidence
+/// add`, `evidence add-all`, `findings create`, `findings close` (of the finding `a_1_9` this writes, tagged, and
+/// promotes), `reviews brief` (bound to the brief's digest, by another session than the author's), `reviews scenario`
+/// and `reviews change` (of the chore change `c` this creates).
+fn tagged_calls(r: &Path) -> Vec<TaggedCall> {
+    let finding = |seq: &str| -> Vec<String> {
+        [
+            "findings",
+            "create",
+            "--change",
+            "a",
+            "--round",
+            "1",
+            "--seq",
+            seq,
+            "--severity",
+            "should-fix",
+            "--introduced-unknown",
+            "--actor",
+            "rev-1",
+            "--summary",
+            "x",
+        ]
+        .map(str::to_string)
+        .to_vec()
+    };
+    let mut setup = finding("9");
+    setup.extend(["--workflow", WF, "--step", "plan"].map(str::to_string));
+    let refs: Vec<&str> = setup.iter().map(String::as_str).collect();
+    ok(r, &refs);
+    ok(r, &["gate", "promote"]);
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "c",
+            "--subject",
+            "s",
+            "--title",
+            "C",
+            "--change-kind",
+            "chore",
+        ],
+    );
+    let digest = ok(r, &["briefs", "get", "a", "--body"])["data"]["digest"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let words = |args: &[&str]| -> Vec<String> {
+        args.iter().map(std::string::ToString::to_string).collect()
+    };
+    let by = |actor, session, args| TaggedCall {
+        actor,
+        session,
+        args,
+    };
+    vec![
+        by(
+            "impl-1",
+            "s-impl",
+            words(&[
+                "evidence",
+                "add",
+                "--scenario",
+                "cart.add.01",
+                "--class",
+                "test-run",
+                "--ref",
+                "cargo test",
+                "--role",
+                "implementer",
+            ]),
+        ),
+        by(
+            "impl-1",
+            "s-impl",
+            words(&[
+                "evidence",
+                "add-all",
+                "--report",
+                "junit:reports/junit.xml",
+                "--role",
+                "implementer",
+            ]),
+        ),
+        by("rev-1", "s-rev", finding("1")),
+        by(
+            "rev-1",
+            "s-rev",
+            words(&[
+                "findings",
+                "close",
+                "a_1_9",
+                "--disposition",
+                "rejected",
+                "--reason",
+                "by design",
+                "--as",
+                "reviewer",
+                "--actor",
+                "rev-1",
+            ]),
+        ),
+        by(
+            "rev-1",
+            "s-rev",
+            words(&[
+                "reviews",
+                "brief",
+                "a",
+                "--as",
+                "reviewer",
+                "--actor",
+                "rev-1",
+                "--round",
+                "1",
+                "--verdict",
+                "approve",
+                "--digest",
+                &format!("a={digest}"),
+            ]),
+        ),
+        by(
+            "rev-1",
+            "s-rev",
+            words(&[
+                "reviews",
+                "scenario",
+                "cart.add.01",
+                "--actor",
+                "rev-1",
+                "--role",
+                "reviewer",
+                "--original-spec-ref",
+                "docs/prd.md",
+            ]),
+        ),
+        by(
+            "rev-1",
+            "s-rev",
+            words(&[
+                "reviews",
+                "change",
+                "c",
+                "--actor",
+                "rev-1",
+                "--role",
+                "reviewer",
+                "--original-spec-ref",
+                "docs/prd.md",
+            ]),
+        ),
+    ]
+}
+
+/// Run `call` with `extra` arguments after its own.
+fn run_tagged(r: &Path, call: &TaggedCall, extra: &[&str]) -> Output {
+    let mut args: Vec<&str> = call.args.iter().map(String::as_str).collect();
+    args.extend_from_slice(extra);
+    run_as(r, call.actor, call.session, &args)
+}
+
+/// workflow.event.01 (F3): `workflows done` and `skip` write `workflow_event` records with the change, version, step,
+/// event, actor, session and a per-change sequence.
+#[test]
+fn workflow_event_01_done_and_skip_write_events_in_sequence() {
+    let dir = repo();
+    let r = dir.path();
+    assert_ok(&done(r, "plan", &[]));
+    assert_ok(&done(r, "build", &["--evidence", "cargo test -p cart"]));
+    assert_ok(&skip(r, "check", "no reviewer today"));
+    let mut events = of_kind(r, "workflow_event");
+    events.sort_by_key(|e| e["seq"].as_u64());
+    let seen: Vec<(u64, &str, &str)> = events
+        .iter()
+        .map(|e| {
+            (
+                e["seq"].as_u64().unwrap(),
+                e["step"].as_str().unwrap(),
+                e["event"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        seen,
+        vec![
+            (1, "plan", "done"),
+            (2, "build", "done"),
+            (3, "check", "skip")
+        ]
+    );
+    for event in &events {
+        assert_eq!(event["change_id"], "a");
+        assert_eq!(event["workflow"], WF);
+        assert_eq!(event["actor"]["agent_id"], "impl-1");
+        assert_eq!(event["actor"]["session_id"], "s-impl");
+        assert_eq!(event["event_id"].as_str().map(str::len), Some(26));
+    }
+    assert_eq!(events[1]["evidence"], "cargo test -p cart");
+    assert_eq!(events[2]["rationale"], "no reviewer today");
+}
+
+/// workflow.event.02 (F3): the tagged commands store their tag, and a tag never settles a step.
+#[test]
+fn workflow_event_02_tagged_commands_store_the_tag_and_a_tag_settles_nothing() {
+    let dir = repo();
+    let r = dir.path();
+    let tag = ["--workflow", WF, "--step", "plan"];
+    let with = |args: &[&str]| -> Vec<String> {
+        let mut v: Vec<String> = args.iter().map(std::string::ToString::to_string).collect();
+        v.extend(tag.iter().map(std::string::ToString::to_string));
+        v
+    };
+    let call = |args: Vec<String>| {
+        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        let out = run(r, &refs);
+        assert!(out.status.success(), "{refs:?}: {}", text(&out));
+    };
+    call(with(&[
+        "evidence",
+        "add-all",
+        "--report",
+        "junit:reports/junit.xml",
+        "--role",
+        "implementer",
+    ]));
+    call(with(&[
+        "evidence",
+        "add",
+        "--scenario",
+        "cart.add.01",
+        "--class",
+        "test-run",
+        "--ref",
+        "cargo test -p cart",
+        "--role",
+        "implementer",
+    ]));
+    call(with(&[
+        "findings",
+        "create",
+        "--change",
+        "a",
+        "--round",
+        "1",
+        "--seq",
+        "1",
+        "--severity",
+        "should-fix",
+        "--introduced-unknown",
+        "--actor",
+        "rev-1",
+        "--summary",
+        "x",
+    ]));
+    ok(r, &["gate", "promote"]);
+    call(with(&[
+        "findings",
+        "close",
+        "a_1_1",
+        "--disposition",
+        "rejected",
+        "--reason",
+        "by design",
+        "--as",
+        "reviewer",
+        "--actor",
+        "rev-1",
+    ]));
+    let digest = ok(r, &["briefs", "get", "a", "--body"])["data"]["digest"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let bound = format!("a={digest}");
+    let out = run_as(
+        r,
+        "rev-1",
+        "s-rev",
+        &[
+            "reviews",
+            "brief",
+            "a",
+            "--as",
+            "reviewer",
+            "--actor",
+            "rev-1",
+            "--round",
+            "1",
+            "--verdict",
+            "approve",
+            "--digest",
+            &bound,
+            "--workflow",
+            WF,
+            "--step",
+            "plan",
+        ],
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    call(with(&[
+        "reviews",
+        "scenario",
+        "cart.add.01",
+        "--actor",
+        "rev-1",
+        "--role",
+        "reviewer",
+        "--original-spec-ref",
+        "docs/prd.md",
+    ]));
+    ok(r, &["gate", "promote"]);
+
+    let tagged: Vec<String> = records(r)
+        .into_iter()
+        .filter(|b| b["workflow"] == WF && b["step"] == "plan")
+        .map(|b| b["kind"].as_str().unwrap().to_string())
+        .collect();
+    for kind in ["evidence", "finding", "review"] {
+        assert!(tagged.iter().any(|k| k == kind), "{kind}: {tagged:?}");
+    }
+    // the finding's create and its close, the plan review and the scenario review, two evidence records
+    assert!(
+        tagged.iter().filter(|k| *k == "finding").count() >= 2,
+        "{tagged:?}"
+    );
+    assert!(
+        tagged.iter().filter(|k| *k == "review").count() >= 2,
+        "{tagged:?}"
+    );
+    assert!(
+        tagged.iter().filter(|k| *k == "evidence").count() >= 2,
+        "{tagged:?}"
+    );
+    assert!(of_kind(r, "workflow_event").is_empty());
+    assert_eq!(status_of(r, "plan"), "pending");
+}
+
+/// workflow.event.03 (F3, failure path): an unknown version and an unknown step are refused by each event writer and
+/// each tagged command (`evidence add`, `evidence add-all`, `findings create`, `findings close`, `reviews brief`,
+/// `reviews scenario`, `reviews change`), with nothing written.
+#[test]
+fn workflow_event_03_an_unknown_workflow_or_step_is_refused_by_each_command() {
+    let dir = repo();
+    let r = dir.path();
+    let events = ["done", "skip", "verify"].map(|event| {
+        let mut args = vec!["workflows".to_string(), event.to_string(), "a".to_string()];
+        match event {
+            "skip" => args.extend(["--rationale", "r"].map(str::to_string)),
+            "verify" => args.extend(["--result", "pass"].map(str::to_string)),
+            _ => {}
+        }
+        TaggedCall {
+            actor: "impl-1",
+            session: "s-impl",
+            args,
+        }
+    });
+    let calls: Vec<TaggedCall> = events.into_iter().chain(tagged_calls(r)).collect();
+    let before = state(r);
+    for call in &calls {
+        for (workflow, step, code, reason) in [
+            (
+                "delivery@9.9.9",
+                "plan",
+                "WORKFLOW_NOT_FOUND",
+                "WORKFLOW_UNKNOWN",
+            ),
+            (
+                "nowhere@1.0.0",
+                "plan",
+                "WORKFLOW_NOT_FOUND",
+                "WORKFLOW_UNKNOWN",
+            ),
+            (
+                WF,
+                "deploy",
+                "WORKFLOW_STEP_NOT_FOUND",
+                "WORKFLOW_STEP_UNKNOWN",
+            ),
+        ] {
+            let out = run_tagged(r, call, &["--workflow", workflow, "--step", step]);
+            assert_eq!(
+                refusal(&out),
+                (Some(2), code.to_string(), reason.to_string()),
+                "{:?} {workflow} {step}: {}",
+                call.args,
+                text(&out)
+            );
+        }
+    }
+    assert_eq!(state(r), before);
+}
+
+/// workflow.event.04 (F3, failure path): two events of one change carrying one sequence number (two checkouts) fail
+/// `gate check`.
+#[test]
+fn workflow_event_04_two_events_with_one_sequence_fail_the_gate() {
+    let dir = repo();
+    let r = dir.path();
+    assert_ok(&done(r, "plan", &[]));
+    ok(r, &["gate", "promote"]);
+    let clean = run(r, &["gate", "check"]);
+    assert!(!text(&clean).contains("carry seq 1"), "{}", text(&clean));
+
+    // A second checkout recorded its own first event of `a`; both land after a merge.
+    let other = repo();
+    assert_ok(&done(other.path(), "plan", &[]));
+    ok(other.path(), &["gate", "promote"]);
+    let theirs: Vec<(String, Vec<u8>)> = tree(&other.path().join(".canon/ledger"))
+        .into_iter()
+        .filter(|(p, _)| p.contains("kind=workflow_event"))
+        .collect();
+    assert_eq!(theirs.len(), 1);
+    let (path, bytes) = &theirs[0];
+    let name = Path::new(path).file_name().unwrap();
+    let ours = r.join(".canon/ledger/kind=workflow_event");
+    assert!(!ours.join(name).exists());
+    std::fs::write(ours.join(name), bytes).unwrap();
+    let out = run(r, &["gate", "check"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(text(&out).contains("carry seq 1"), "{}", text(&out));
+}
+
+/// workflow.event.05 (F3, failure path): a brief's `workflow:`/`step:` keys are checked by `briefs check`; an unknown
+/// step is refused, a defined one passes.
+#[test]
+fn workflow_event_05_briefs_check_checks_the_brief_tag() {
+    let dir = repo();
+    let r = dir.path();
+    write(
+        r,
+        ".canon/changes/a/brief.md",
+        &brief("---\nworkflow: delivery@1.0.0\nstep: deploy\n---\n"),
+    );
+    let out = run(r, &["briefs", "check", "a"]);
+    assert_eq!(
+        refusal(&out),
+        (
+            Some(2),
+            "WORKFLOW_STEP_NOT_FOUND".into(),
+            "WORKFLOW_STEP_UNKNOWN".into()
+        ),
+        "{}",
+        text(&out)
+    );
+    write(
+        r,
+        ".canon/changes/a/brief.md",
+        &brief("---\nworkflow: delivery@9.0.0\nstep: plan\n---\n"),
+    );
+    let out = run(r, &["briefs", "check", "a"]);
+    assert_eq!(refusal(&out).1, "WORKFLOW_NOT_FOUND", "{}", text(&out));
+    write(
+        r,
+        ".canon/changes/a/brief.md",
+        &brief("---\nworkflow: delivery@1.0.0\nstep: plan\n---\n"),
+    );
+    let out = run(r, &["briefs", "check", "a"]);
+    assert!(out.status.success(), "{}", text(&out));
+}
+
+/// workflow.event.06 (F3): `canon status`, `canon subjects get` and `canon workflows status` show a change's events and
+/// tags.
+#[test]
+fn workflow_event_06_status_readers_print_events_and_tags() {
+    let dir = repo();
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+        ],
+    );
+    assert_ok(&done(r, "plan", &[]));
+    let out = run(
+        r,
+        &[
+            "findings",
+            "create",
+            "--change",
+            "a",
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--severity",
+            "should-fix",
+            "--introduced-unknown",
+            "--actor",
+            "rev-1",
+            "--summary",
+            "x",
+            "--workflow",
+            WF,
+            "--step",
+            "build",
+        ],
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    ok(r, &["gate", "promote"]);
+
+    let status = ok(r, &["workflows", "status", "a"]);
+    assert_eq!(status["data"]["events"].as_array().map(Vec::len), Some(1));
+    assert_eq!(status["data"]["tags"][0]["record"], "a_1_1", "{status}");
+    assert_eq!(status["data"]["tags"][0]["step"], "build");
+    assert_eq!(status_of(r, "plan"), "done");
+
+    // `canon status` and `canon subjects get` carry the same summary: each followed workflow's steps, and the counts.
+    let steps_of = |summary: &Value| -> Vec<(String, String)> {
+        summary["workflows"][0]["steps"]
+            .as_array()
+            .unwrap_or_else(|| panic!("no steps in {summary}"))
+            .iter()
+            .map(|s| {
+                (
+                    s["step"].as_str().unwrap().to_string(),
+                    s["status"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect()
+    };
+    let expected: Vec<(String, String)> = [
+        ("plan", "done"),
+        ("build", "pending"),
+        ("check", "pending"),
+        ("ship", "pending"),
+    ]
+    .map(|(s, t)| (s.to_string(), t.to_string()))
+    .to_vec();
+    let status = ok(r, &["status"]);
+    let brief = status["data"]["subjects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|s| s["briefs"].as_array().cloned().unwrap_or_default())
+        .find(|b| b["change"] == "a")
+        .unwrap_or_else(|| panic!("no brief of `a` in {status}"));
+    let summary = &brief["workflow"];
+    assert_eq!(summary["change"], "a", "{brief}");
+    assert_eq!(summary["workflows"][0]["workflow"], WF, "{brief}");
+    assert_eq!(steps_of(summary), expected);
+    assert_eq!(
+        (&summary["events"], &summary["tags"]),
+        (&Value::from(1), &Value::from(1))
+    );
+    let get = ok(r, &["subjects", "get", "s"]);
+    let summary = &get["data"]["workflows"][0];
+    assert_eq!(summary["change"], "a", "{get}");
+    assert_eq!(steps_of(summary), expected);
+    assert_eq!(
+        (&summary["events"], &summary["tags"]),
+        (&Value::from(1), &Value::from(1))
+    );
+}
+
+// ------------------------------------------------------------------------------------------------ F4 order
+
+/// workflow.order.01 (F4, failure path): a `done`, a `skip` and a tag for a step whose required step is pending are
+/// refused, naming the pending step, with nothing written.
+#[test]
+fn workflow_order_01_a_step_before_its_required_step_is_refused() {
+    let dir = repo();
+    let r = dir.path();
+    let before = state(r);
+    for out in [
+        done(r, "build", &["--evidence", "cargo test"]),
+        skip(r, "check", "later"),
+        run(
+            r,
+            &[
+                "findings",
+                "create",
+                "--change",
+                "a",
+                "--round",
+                "1",
+                "--seq",
+                "1",
+                "--severity",
+                "should-fix",
+                "--introduced-unknown",
+                "--actor",
+                "rev-1",
+                "--summary",
+                "x",
+                "--workflow",
+                WF,
+                "--step",
+                "ship",
+            ],
+        ),
+    ] {
+        assert_eq!(
+            refusal(&out),
+            (
+                Some(2),
+                "WORKFLOW_STEP_CONFLICT".into(),
+                "WORKFLOW_STEP_OUT_OF_ORDER".into()
+            ),
+            "{}",
+            text(&out)
+        );
+    }
+    let out = done(r, "build", &["--evidence", "cargo test"]);
+    assert!(json(&out)["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("`plan`"));
+    assert_eq!(state(r), before);
+    assert_ok(&done(r, "plan", &[]));
+    assert_ok(&done(r, "build", &["--evidence", "cargo test"]));
+}
+
+/// workflow.order.02 (F4): a `done` of an earlier step along a `next` edge back reopens every later step settled before
+/// it, until they are settled again.
+#[test]
+fn workflow_order_02_a_revise_loop_reopens_the_later_steps() {
+    let dir = repo();
+    let r = dir.path();
+    assert_ok(&done(r, "plan", &[]));
+    assert_ok(&done(r, "build", &["--evidence", "cargo test"]));
+    assert_ok(&skip(r, "check", "trivial"));
+    assert_ok(&done(r, "plan", &[]));
+    assert_eq!(
+        statuses(r, WF),
+        vec![
+            ("plan".into(), "done".into()),
+            ("build".into(), "reopened".into()),
+            ("check".into(), "reopened".into()),
+            ("ship".into(), "pending".into()),
+        ]
+    );
+    // A reopened step is pending for `requires`: `check` waits for `build` again.
+    let out = skip(r, "check", "trivial");
+    assert_eq!(
+        refusal(&out).2,
+        "WORKFLOW_STEP_OUT_OF_ORDER",
+        "{}",
+        text(&out)
+    );
+    assert_ok(&done(r, "build", &["--evidence", "cargo test"]));
+    assert_eq!(status_of(r, "build"), "done");
+    assert_eq!(status_of(r, "check"), "reopened");
+}
+
+const SCALE: &str = "schema: scale/1
+version: 1.0.0
+levels:
+  - id: quick
+    title: Quick
+    criteria:
+      - {id: touches-users, text: Does the change touch what users see?, no: true}
+    steps: [plan, build, ship]
+  - id: full
+    title: Full
+    criteria:
+      - {id: touches-users, text: Does the change touch what users see?, yes: true}
+    steps: all
+";
+
+/// workflow.order.03 (F4, F8): a step the change's scale level does not select satisfies `requires` without a skip.
+#[test]
+fn workflow_order_03_a_step_the_level_does_not_select_satisfies_requires() {
+    let dir = repo_files(
+        "  scale: scale/1.0.0.yaml\n",
+        &[("scale/1.0.0.yaml", SCALE)],
+    );
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "workflows",
+            "judge",
+            "a",
+            "--level",
+            "quick",
+            "--answer",
+            "touches-users=no",
+        ],
+    );
+    assert_ok(&done(r, "plan", &[]));
+    assert_ok(&done(r, "build", &["--evidence", "cargo test"]));
+    assert_eq!(status_of(r, "check"), "not-selected");
+    assert_ok(&done(r, "ship", &[]));
+    assert!(of_kind(r, "workflow_event")
+        .iter()
+        .all(|e| e["event"] != "skip"));
+}
+
+// ------------------------------------------------------------------------------------------------ F5 skips and evidence
+
+/// workflow.skip.01 (F5): a skippable step is skipped with its rationale and `workflows status` shows it skipped.
+#[test]
+fn workflow_skip_01_a_skippable_step_is_skipped_with_its_rationale() {
+    let dir = repo();
+    let r = dir.path();
+    assert_ok(&done(r, "plan", &[]));
+    assert_ok(&done(r, "build", &["--evidence", "cargo test"]));
+    let body = assert_ok(&skip(r, "check", "no UI in this change"));
+    assert_eq!(body["data"]["event"]["rationale"], "no UI in this change");
+    assert_eq!(status_of(r, "check"), "skipped");
+    assert_ok(&done(r, "ship", &[]));
+}
+
+/// workflow.skip.02 (F5, failure path): a skip of a selected step that is not skippable is refused, and an empty
+/// rationale is `INPUT_INVALID`; nothing is written.
+#[test]
+fn workflow_skip_02_a_non_skippable_step_or_an_empty_rationale_is_refused() {
+    let dir = repo();
+    let r = dir.path();
+    assert_ok(&done(r, "plan", &[]));
+    let before = state(r);
+    let out = skip(r, "build", "not needed");
+    assert_eq!(
+        refusal(&out),
+        (
+            Some(2),
+            "WORKFLOW_STEP_CONFLICT".into(),
+            "WORKFLOW_STEP_NOT_SKIPPABLE".into()
+        ),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(state(r), before);
+    assert_ok(&done(r, "build", &["--evidence", "cargo test"]));
+    let before = state(r);
+    let out = skip(r, "check", "  ");
+    assert_eq!(refusal(&out).1, "INPUT_INVALID", "{}", text(&out));
+    assert_eq!(state(r), before);
+}
+
+const KINDS: &str = "schema: workflow/1
+id: kinds
+version: 1.0.0
+title: Kinds
+steps:
+  - {id: p, title: P, requires: [], evidence: {required: true, kind: path}, next: [c]}
+  - {id: c, title: C, requires: [], evidence: {required: true, kind: command}, next: [r]}
+  - {id: r, title: R, requires: [], evidence: {required: true, kind: review}, next: [d]}
+  - {id: d, title: D, requires: [], evidence: {required: true, kind: record}, next: [t]}
+  - {id: t, title: T, requires: [], evidence: {required: true, kind: ticket}, next: []}
+";
+
+fn kinds_repo() -> TempDir {
+    let dir = repo_with("  patterns:\n    ticket: \"^[A-Z]+-[0-9]+$\"\n");
+    let r = dir.path();
+    write(r, "workflows/kinds/1.0.0.yaml", KINDS);
+    ok(r, &["workflows", "lock"]);
+    dir
+}
+
+fn done_kind(r: &Path, step: &str, evidence: Option<&str>) -> Output {
+    let mut args = vec![
+        "workflows",
+        "done",
+        "a",
+        "--workflow",
+        "kinds@1.0.0",
+        "--step",
+        step,
+    ];
+    if let Some(value) = evidence {
+        args.extend(["--evidence", value]);
+    }
+    run(r, &args)
+}
+
+fn evidence_refused(out: &Output) {
+    assert_eq!(
+        refusal(out),
+        (
+            Some(2),
+            "WORKFLOW_EVIDENCE_INVALID".into(),
+            "WORKFLOW_EVIDENCE_PATTERN".into()
+        ),
+        "{}",
+        text(out)
+    );
+}
+
+/// workflow.skip.03 (F5, failure path): a `done` without required evidence, or with a value that does not fit the
+/// step's kind (`path`, `command`, `review`, `record`), is refused; a fitting value is accepted.
+#[test]
+fn workflow_skip_03_evidence_that_does_not_fit_its_kind_is_refused() {
+    let dir = kinds_repo();
+    let r = dir.path();
+    let before = state(r);
+    evidence_refused(&done_kind(r, "p", None));
+    for (step, bad) in [
+        ("p", "../secrets.txt"),
+        ("p", "/etc/passwd"),
+        ("c", "   "),
+        ("r", "not-a-review"),
+        ("d", "two words"),
+    ] {
+        evidence_refused(&done_kind(r, step, Some(bad)));
+    }
+    assert_eq!(state(r), before);
+    for (step, good) in [
+        ("p", "docs/plan.md"),
+        ("c", "cargo test -p cart"),
+        ("r", "01M9ZZN98KG7C8RR2WP9J5VPK8"),
+        ("d", "a_1_1"),
+        ("d", "cart.add.01"),
+    ] {
+        assert_ok(&done_kind(r, step, Some(good)));
+    }
+}
+
+/// workflow.skip.04 (F5, failure path): a kind `canon.yaml` declares under `workflows.patterns` accepts a matching value
+/// and refuses another.
+#[test]
+fn workflow_skip_04_a_declared_kind_takes_its_pattern_from_canon_yaml() {
+    let dir = kinds_repo();
+    let r = dir.path();
+    evidence_refused(&done_kind(r, "t", Some("cart-12")));
+    assert_ok(&done_kind(r, "t", Some("CART-12")));
+}
+
+// ------------------------------------------------------------------------------------------------ F6 required mode
+
+/// workflow.required.01 (F6, failure path): with `workflows.required: true`, every tagged command without a tag
+/// (`evidence add`, `evidence add-all`, `findings create`, `findings close`, `reviews brief`, `reviews scenario`,
+/// `reviews change`) and an unapproved brief without one are refused with `WORKFLOW_REQUIRED`, and nothing is written.
+#[test]
+fn workflow_required_01_an_untagged_record_is_refused_in_required_mode() {
+    let dir = repo_with("  required: true\n");
+    let r = dir.path();
+    let calls = tagged_calls(r);
+    let before = state(r);
+    for call in &calls {
+        let out = run_tagged(r, call, &[]);
+        assert_eq!(
+            refusal(&out),
+            (Some(2), "WORKFLOW_REQUIRED".into(), String::new()),
+            "{:?}: {}",
+            call.args,
+            text(&out)
+        );
+    }
+    let out = run(r, &["briefs", "check", "a"]);
+    assert_eq!(
+        refusal(&out),
+        (Some(2), "WORKFLOW_REQUIRED".into(), String::new()),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(state(r), before);
+    // Tagged, the same evidence is written.
+    let out = run_tagged(r, &calls[0], &["--workflow", WF, "--step", "plan"]);
+    assert!(out.status.success(), "{}", text(&out));
+}
+
+/// workflow.required.02 (F6): without `workflows.required`, an untagged record is written as in 0.57, with no tag keys.
+#[test]
+fn workflow_required_02_without_required_mode_an_untagged_record_is_written() {
+    let dir = repo();
+    let r = dir.path();
+    let out = run(
+        r,
+        &[
+            "evidence",
+            "add",
+            "--scenario",
+            "cart.add.01",
+            "--class",
+            "test-run",
+            "--ref",
+            "cargo test",
+            "--role",
+            "implementer",
+        ],
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    let evidence = of_kind(r, "evidence");
+    assert_eq!(evidence.len(), 1);
+    assert!(evidence[0].get("workflow").is_none() && evidence[0].get("step").is_none());
+    ok(r, &["briefs", "check", "a"]);
+}
+
+/// workflow.required.03 (F6, failure path): a key the `workflows` section does not have is `CONFIG_INVALID`.
+#[test]
+fn workflow_required_03_an_unknown_workflows_key_is_config_invalid() {
+    let dir = bare();
+    let r = dir.path();
+    append_config(r, "workflows:\n  root: workflows\n  requried: true\n");
+    let out = run(r, &["status"]);
+    assert_eq!(refusal(&out).1, "CONFIG_INVALID", "{}", text(&out));
+    let out = run(r, &["workflows", "check"]);
+    assert_eq!(refusal(&out).1, "CONFIG_INVALID", "{}", text(&out));
+}
+
+// ------------------------------------------------------------------------------------------------ F7 composition
+
+const ORG: &str = "schema: workflow/1
+id: org
+version: 1.0.0
+title: Organization
+labels: {scope: org}
+steps:
+  - {id: intake, title: Intake, evidence: {required: false, kind: path}, next: [design]}
+  - {id: design, title: Design, skippable: true, evidence: {required: false, kind: path}, next: [build]}
+  - {id: build, title: Build, evidence: {required: false, kind: path}, next: [release]}
+  - {id: release, title: Release, evidence: {required: false, kind: path}, next: []}
+";
+
+const HOUSE: &str = "schema: workflow/1
+id: house
+version: 1.0.0
+title: House
+extends: org@1.0.0
+labels: {scope: house}
+steps:
+  - {id: review, title: Review, after: build, requires: [build], next: [release], evidence: {required: false, kind: path}}
+  - {id: build, override: true, next: [review]}
+  - {id: release, override: true, requires: [review]}
+";
+
+const ROLE: &str = "schema: workflow/1
+id: role
+version: 1.0.0
+title: Role
+extends: house@1.0.0
+steps:
+  - {id: design, remove: true}
+  - {id: intake, override: true, next: [build]}
+  - {id: build, override: true, requires: [intake], title: Implement}
+  - {id: sign, title: Sign, before: release, requires: [review], next: [release], evidence: {required: false, kind: path}}
+  - {id: review, override: true, next: [sign]}
+  - {id: release, override: true, requires: [sign]}
+";
+
+/// `canon workflows check` of a repository whose definitions are `files`: the problems as (file, pointer, message), or
+/// none when it passes.
+fn problems_of(files: &[(&str, &str)], extra_config: &str) -> Vec<(String, String, String)> {
+    let dir = bare();
+    let r = dir.path();
+    append_config(r, &format!("workflows:\n  root: workflows\n{extra_config}"));
+    for (rel, body) in files {
+        write(r, rel, body);
+    }
+    let out = run(r, &["workflows", "check"]);
+    let body = json(&out);
+    if out.status.success() {
+        return Vec::new();
+    }
+    assert_eq!(refusal(&out).1, "WORKFLOW_CHECK_FAILED", "{}", text(&out));
+    body["data"]["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["file"].as_str().unwrap().to_string(),
+                p["pointer"].as_str().unwrap().to_string(),
+                p["message"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect()
+}
+
+fn names(problems: &[(String, String, String)], file: &str, pointer: &str) -> bool {
+    problems.iter().any(|(f, p, _)| f == file && p == pointer)
+}
+
+/// workflow.compose.01 (F7): a role workflow extends a house workflow that extends the organization's; the effective
+/// steps apply each layer's inserts, overrides and removals in order.
+#[test]
+fn workflow_compose_01_a_three_layer_chain_resolves_to_its_effective_steps() {
+    let dir = repo_files(
+        "",
+        &[
+            ("workflows/org/1.0.0.yaml", ORG),
+            ("workflows/house/1.0.0.yaml", HOUSE),
+            ("workflows/role/1.0.0.yaml", ROLE),
+        ],
+    );
+    let r = dir.path();
+    ok(r, &["workflows", "check"]);
+    let body = ok(r, &["workflows", "show", "role@1.0.0", "--effective"]);
+    let steps: Vec<(String, String, Vec<String>, Vec<String>)> = body["data"]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| {
+            let list = |key: &str| -> Vec<String> {
+                s[key]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_str().unwrap().to_string())
+                    .collect()
+            };
+            (
+                s["id"].as_str().unwrap().to_string(),
+                s["title"].as_str().unwrap().to_string(),
+                list("requires"),
+                list("next"),
+            )
+        })
+        .collect();
+    let v = |items: &[&str]| {
+        items
+            .iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        steps,
+        vec![
+            ("intake".into(), "Intake".into(), v(&[]), v(&["build"])),
+            (
+                "build".into(),
+                "Implement".into(),
+                v(&["intake"]),
+                v(&["review"])
+            ),
+            (
+                "review".into(),
+                "Review".into(),
+                v(&["build"]),
+                v(&["sign"])
+            ),
+            (
+                "sign".into(),
+                "Sign".into(),
+                v(&["review"]),
+                v(&["release"])
+            ),
+            ("release".into(), "Release".into(), v(&["sign"]), v(&[])),
+        ]
+    );
+    assert_eq!(
+        body["data"]["chain"],
+        serde_json::json!(["org@1.0.0", "house@1.0.0", "role@1.0.0"])
+    );
+}
+
+/// workflow.compose.02 (F7, failure path): two workflows that extend each other fail with the cycle printed.
+#[test]
+fn workflow_compose_02_an_extends_cycle_fails_with_the_cycle() {
+    let a = "schema: workflow/1\nid: a\nversion: 1.0.0\ntitle: A\nextends: b@1.0.0\nsteps:\n  - {id: x, override: true, title: X}\n";
+    let b = "schema: workflow/1\nid: b\nversion: 1.0.0\ntitle: B\nextends: a@1.0.0\nsteps:\n  - {id: x, override: true, title: X}\n";
+    let problems = problems_of(
+        &[("workflows/a/1.0.0.yaml", a), ("workflows/b/1.0.0.yaml", b)],
+        "",
+    );
+    assert!(
+        problems.iter().any(|(_, p, m)| p == "/extends"
+            && m.contains("a@1.0.0")
+            && m.contains("b@1.0.0")
+            && m.contains('→')),
+        "{problems:?}"
+    );
+}
+
+/// workflow.compose.03 (F7, failure path): a duplicate id without `override`, an anchor or an override naming no step,
+/// and a `remove` of a step the parent requires each fail.
+#[test]
+fn workflow_compose_03_bad_composition_entries_fail() {
+    let child = |entry: &str| {
+        format!("schema: workflow/1\nid: child\nversion: 1.0.0\ntitle: Child\nextends: org@1.0.0\nsteps:\n  - {entry}\n")
+    };
+    const CHILD: &str = "workflows/child/1.0.0.yaml";
+    for (entry, pointer) in [
+        ("{id: build, title: Build, requires: [design], next: [release], evidence: {required: false, kind: path}}", "/steps/0/id"),
+        ("{id: qa, title: QA, after: nowhere, requires: [build], next: [release], evidence: {required: false, kind: path}}", "/steps/0/after"),
+        ("{id: qa, title: QA, before: nowhere, requires: [build], next: [release], evidence: {required: false, kind: path}}", "/steps/0/before"),
+        ("{id: nowhere, override: true, title: Nowhere}", "/steps/0/id"),
+        ("{id: build, remove: true}", "/steps/0/remove"),
+    ] {
+        let body = child(entry);
+        let problems = problems_of(
+            &[("workflows/org/1.0.0.yaml", ORG), (CHILD, &body)],
+            "",
+        );
+        assert!(names(&problems, CHILD, pointer), "{entry}: {problems:?}");
+    }
+}
+
+/// workflow.compose.04 (F7, failure path): in a workflow that extends another, an added step must state `requires` and
+/// `next`; the default previous step does not apply.
+#[test]
+fn workflow_compose_04_an_added_step_without_explicit_edges_fails() {
+    const CHILD: &str = "workflows/child/1.0.0.yaml";
+    let body = "schema: workflow/1\nid: child\nversion: 1.0.0\ntitle: Child\nextends: org@1.0.0\nsteps:\n  - {id: qa, title: QA, after: build, next: [release], evidence: {required: false, kind: path}}\n  - {id: build, override: true, next: [qa]}\n";
+    let problems = problems_of(&[("workflows/org/1.0.0.yaml", ORG), (CHILD, body)], "");
+    assert!(names(&problems, CHILD, "/steps/0"), "{problems:?}");
+}
+
+// ------------------------------------------------------------------------------------------------ F8 scale
+
+fn scale_repo(extra: &str) -> TempDir {
+    repo_files(
+        &format!("  scale: scale/1.0.0.yaml\n{extra}"),
+        &[("scale/1.0.0.yaml", SCALE)],
+    )
+}
+
+fn judge(r: &Path, level: &str, answers: &[&str]) -> Output {
+    let mut args = vec!["workflows", "judge", "a", "--level", level];
+    for answer in answers {
+        args.extend(["--answer", answer]);
+    }
+    run(r, &args)
+}
+
+/// workflow.scale.01 (F8): a judgement at or above the forced level is recorded with its answers, and `workflows
+/// status` shows the level, the answers and who judged.
+#[test]
+fn workflow_scale_01_a_judgement_is_recorded_and_shown() {
+    let dir = scale_repo("");
+    let r = dir.path();
+    let body = assert_ok(&judge(r, "full", &["touches-users=yes"]));
+    assert_eq!(body["data"]["event"]["event"], "judge");
+    assert_eq!(body["data"]["event"]["level"], "full");
+    assert_eq!(body["data"]["event"]["answers"]["touches-users"], "yes");
+    let status = ok(r, &["workflows", "status", "a"]);
+    let judgement = &status["data"]["judgement"];
+    assert_eq!(judgement["level"], "full", "{status}");
+    assert_eq!(judgement["answers"]["touches-users"], "yes");
+    assert_eq!(judgement["actor"], "impl-1");
+    // A heavier level than the answers force is a judgement too.
+    assert_ok(&judge(r, "full", &["touches-users=no"]));
+}
+
+/// workflow.scale.02 (F8, failure path): a level below the one the answers force is refused, naming the criterion.
+#[test]
+fn workflow_scale_02_a_level_below_the_forced_one_is_refused() {
+    let dir = scale_repo("");
+    let r = dir.path();
+    let before = state(r);
+    let out = judge(r, "quick", &["touches-users=yes"]);
+    assert_eq!(
+        refusal(&out),
+        (
+            Some(2),
+            "WORKFLOW_SCALE_INVALID".into(),
+            "WORKFLOW_SCALE_TOO_LOW".into()
+        ),
+        "{}",
+        text(&out)
+    );
+    assert!(json(&out)["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("touches-users"));
+    assert_eq!(state(r), before);
+}
+
+/// workflow.scale.03 (F8, failure path): a judgement that leaves a criterion unanswered is refused.
+#[test]
+fn workflow_scale_03_a_missing_answer_is_refused() {
+    let dir = scale_repo("");
+    let r = dir.path();
+    let before = state(r);
+    let out = judge(r, "full", &[]);
+    assert_eq!(refusal(&out).1, "WORKFLOW_SCALE_INVALID", "{}", text(&out));
+    assert!(json(&out)["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("touches-users"));
+    assert_eq!(state(r), before);
+}
+
+/// workflow.scale.04 (F8): raising the level makes the steps it newly selects pending.
+#[test]
+fn workflow_scale_04_raising_the_level_makes_new_steps_pending() {
+    let dir = scale_repo("");
+    let r = dir.path();
+    assert_ok(&judge(r, "quick", &["touches-users=no"]));
+    assert_ok(&done(r, "plan", &[]));
+    assert_ok(&done(r, "build", &["--evidence", "cargo test"]));
+    assert_eq!(status_of(r, "check"), "not-selected");
+    assert_ok(&judge(r, "full", &["touches-users=yes"]));
+    assert_eq!(status_of(r, "check"), "pending");
+    let out = done(r, "ship", &[]);
+    assert_eq!(
+        refusal(&out).2,
+        "WORKFLOW_STEP_OUT_OF_ORDER",
+        "{}",
+        text(&out)
+    );
+}
+
+/// workflow.scale.05 (F8, failure path): with required mode and a scale file, a change's first event or tag before its
+/// judgement is refused; an untagged record is `WORKFLOW_REQUIRED` first.
+#[test]
+fn workflow_scale_05_required_mode_needs_a_judgement_first() {
+    let dir = scale_repo("  required: true\n");
+    let r = dir.path();
+    let before = state(r);
+    let finding = |tag: bool| {
+        let mut args = vec![
+            "findings",
+            "create",
+            "--change",
+            "a",
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--severity",
+            "should-fix",
+            "--introduced-unknown",
+            "--actor",
+            "rev-1",
+            "--summary",
+            "x",
+        ];
+        if tag {
+            args.extend(["--workflow", WF, "--step", "plan"]);
+        }
+        run(r, &args)
+    };
+    for out in [done(r, "plan", &[]), finding(true)] {
+        assert_eq!(
+            refusal(&out),
+            (Some(2), "WORKFLOW_SCALE_REQUIRED".into(), String::new()),
+            "{}",
+            text(&out)
+        );
+    }
+    assert_eq!(refusal(&finding(false)).1, "WORKFLOW_REQUIRED");
+    assert_eq!(state(r), before);
+    assert_ok(&judge(r, "quick", &["touches-users=no"]));
+    assert_ok(&done(r, "plan", &[]));
+    assert_ok(&finding(true));
+}
+
+/// workflow.scale.06 (F8, failure path): a criterion that changes its text or answer type between levels, or a numeric
+/// threshold that decreases, fails `workflows check`.
+#[test]
+fn workflow_scale_06_inconsistent_criteria_fail_the_check() {
+    const FILE_SCALE: &str = "scale/1.0.0.yaml";
+    let config = "  scale: scale/1.0.0.yaml\n";
+    let text_changed = SCALE.replace(
+        "      - {id: touches-users, text: Does the change touch what users see?, yes: true}",
+        "      - {id: touches-users, text: Do users see it?, yes: true}",
+    );
+    let problems = problems_of(&[(FILE, DELIVERY), (FILE_SCALE, &text_changed)], config);
+    assert!(
+        names(&problems, FILE_SCALE, "/levels/1/criteria/0/text"),
+        "{problems:?}"
+    );
+    let type_changed = SCALE.replace(
+        "      - {id: touches-users, text: Does the change touch what users see?, yes: true}",
+        "      - {id: touches-users, text: Does the change touch what users see?, atLeast: 2}",
+    );
+    let problems = problems_of(&[(FILE, DELIVERY), (FILE_SCALE, &type_changed)], config);
+    assert!(
+        names(&problems, FILE_SCALE, "/levels/1/criteria/0"),
+        "{problems:?}"
+    );
+    let decreasing = "schema: scale/1
+version: 1.0.0
+levels:
+  - id: quick
+    title: Quick
+    criteria:
+      - {id: files, text: How many files change?, atLeast: 10}
+  - id: full
+    title: Full
+    criteria:
+      - {id: files, text: How many files change?, atLeast: 5}
+";
+    let problems = problems_of(&[(FILE, DELIVERY), (FILE_SCALE, decreasing)], config);
+    assert!(
+        names(&problems, FILE_SCALE, "/levels/1/criteria/0/atLeast"),
+        "{problems:?}"
+    );
+}
+
+/// workflow.scale.07 (F2, F8, failure path): the scale file is locked like a workflow version: edited in place it is
+/// `WORKFLOW_CHANGED`, and a new version that `workflows.scale` names before it is locked is `WORKFLOW_UNLOCKED`, both
+/// for `workflows check` and `workflows judge`; a refused judgement writes nothing.
+#[test]
+fn workflow_scale_07_an_unlocked_or_edited_scale_file_is_refused() {
+    let dir = scale_repo("");
+    let r = dir.path();
+    let refused = |out: &Output, code: &str, reason: &str| {
+        assert_eq!(
+            refusal(out),
+            (Some(2), code.to_string(), reason.to_string()),
+            "{}",
+            text(out)
+        );
+    };
+    write(
+        r,
+        "scale/1.0.0.yaml",
+        &SCALE.replace("title: Full", "title: Everything"),
+    );
+    refused(
+        &run(r, &["workflows", "check"]),
+        "WORKFLOW_LOCK_CONFLICT",
+        "WORKFLOW_CHANGED",
+    );
+    let before = state(r);
+    refused(
+        &judge(r, "full", &["touches-users=yes"]),
+        "WORKFLOW_LOCK_CONFLICT",
+        "WORKFLOW_CHANGED",
+    );
+    assert_eq!(state(r), before);
+
+    write(r, "scale/1.0.0.yaml", SCALE);
+    write(
+        r,
+        "scale/1.1.0.yaml",
+        &SCALE.replace("version: 1.0.0", "version: 1.1.0"),
+    );
+    let config = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
+    write(
+        r,
+        "canon.yaml",
+        &config.replace("scale: scale/1.0.0.yaml", "scale: scale/1.1.0.yaml"),
+    );
+    refused(
+        &run(r, &["workflows", "check"]),
+        "WORKFLOW_LOCK_REQUIRED",
+        "WORKFLOW_UNLOCKED",
+    );
+    let before = state(r);
+    refused(
+        &judge(r, "full", &["touches-users=yes"]),
+        "WORKFLOW_LOCK_REQUIRED",
+        "WORKFLOW_UNLOCKED",
+    );
+    assert_eq!(state(r), before);
+    ok(r, &["workflows", "lock"]);
+    assert_ok(&judge(r, "full", &["touches-users=yes"]));
+}
+
+// ------------------------------------------------------------------------------------------------ F9 verification
+
+const REVIEWED: &str = "schema: workflow/1
+id: reviewed
+version: 1.0.0
+title: Reviewed
+steps:
+  - id: write
+    title: Write
+    role: writer
+    verify: {role: [reviewer, lead], independent: true}
+    evidence: {required: false, kind: path}
+    next: [publish]
+  - id: publish
+    title: Publish
+    evidence: {required: false, kind: path}
+    next: []
+";
+
+const RW: &str = "reviewed@1.0.0";
+
+fn verify_repo() -> TempDir {
+    repo_files("", &[("workflows/reviewed/1.0.0.yaml", REVIEWED)])
+}
+
+fn do_write(r: &Path, role: Option<&str>) -> Output {
+    let mut args = vec![
+        "workflows",
+        "done",
+        "a",
+        "--workflow",
+        RW,
+        "--step",
+        "write",
+    ];
+    if let Some(role) = role {
+        args.extend(["--workflow-role", role]);
+    }
+    run(r, &args)
+}
+
+fn verify(r: &Path, actor: &str, session: &str, role: &str, verdict: &str) -> Output {
+    run_as(
+        r,
+        actor,
+        session,
+        &[
+            "workflows",
+            "verify",
+            "a",
+            "--workflow",
+            RW,
+            "--step",
+            "write",
+            "--result",
+            verdict,
+            "--workflow-role",
+            role,
+        ],
+    )
+}
+
+fn rw_status(r: &Path, step: &str) -> String {
+    statuses(r, RW)
+        .into_iter()
+        .find(|(s, _)| s == step)
+        .map_or_default(|(_, status)| status)
+}
+
+/// workflow.verify.01 (F9): a passing verification from another session and actor with the verifier role settles the
+/// step.
+#[test]
+fn workflow_verify_01_an_independent_verification_settles_the_step() {
+    let dir = verify_repo();
+    let r = dir.path();
+    assert_ok(&do_write(r, Some("writer")));
+    let body = assert_ok(&verify(r, "rev-1", "s-rev", "reviewer", "pass"));
+    assert_eq!(body["data"]["event"]["verdict"], "pass");
+    assert_eq!(body["data"]["event"]["workflow_role"], "reviewer");
+    assert_eq!(rw_status(r, "write"), "done");
+}
+
+/// workflow.verify.02 (F9, failure path): a workflow role outside the step's list, or none, is refused on `done` and on
+/// `verify`.
+#[test]
+fn workflow_verify_02_a_workflow_role_outside_the_list_is_refused() {
+    let dir = verify_repo();
+    let r = dir.path();
+    let before = state(r);
+    for out in [do_write(r, Some("reviewer")), do_write(r, None)] {
+        assert_eq!(
+            refusal(&out),
+            (
+                Some(2),
+                "WORKFLOW_ROLE_DENIED".into(),
+                "WORKFLOW_ROLE_MISMATCH".into()
+            ),
+            "{}",
+            text(&out)
+        );
+    }
+    assert_eq!(state(r), before);
+    assert_ok(&do_write(r, Some("writer")));
+    let out = verify(r, "rev-1", "s-rev", "writer", "pass");
+    assert_eq!(refusal(&out).2, "WORKFLOW_ROLE_MISMATCH", "{}", text(&out));
+}
+
+/// workflow.verify.03 (F9, failure path): a verification from the doer's session, or by the doer's actor, is refused.
+#[test]
+fn workflow_verify_03_a_self_verification_is_refused() {
+    let dir = verify_repo();
+    let r = dir.path();
+    assert_ok(&do_write(r, Some("writer")));
+    let before = state(r);
+    for out in [
+        verify(r, "rev-1", "s-impl", "reviewer", "pass"),
+        verify(r, "impl-1", "s-other", "lead", "pass"),
+    ] {
+        assert_eq!(
+            refusal(&out),
+            (
+                Some(2),
+                "WORKFLOW_ROLE_DENIED".into(),
+                "WORKFLOW_SELF_VERIFY".into()
+            ),
+            "{}",
+            text(&out)
+        );
+    }
+    assert_eq!(state(r), before);
+}
+
+/// workflow.verify.04 (F9): a step with `verify` waits for a passing verification; a failing one reopens it.
+#[test]
+fn workflow_verify_04_a_step_waits_for_its_verification_and_a_failure_reopens_it() {
+    let dir = verify_repo();
+    let r = dir.path();
+    let publish = |r: &Path| {
+        run(
+            r,
+            &[
+                "workflows",
+                "done",
+                "a",
+                "--workflow",
+                RW,
+                "--step",
+                "publish",
+            ],
+        )
+    };
+    assert_ok(&do_write(r, Some("writer")));
+    assert_eq!(rw_status(r, "write"), "awaiting-verification");
+    assert_eq!(refusal(&publish(r)).2, "WORKFLOW_STEP_OUT_OF_ORDER");
+    assert_ok(&verify(r, "rev-1", "s-rev", "reviewer", "fail"));
+    assert_eq!(rw_status(r, "write"), "reopened");
+    assert_eq!(refusal(&publish(r)).2, "WORKFLOW_STEP_OUT_OF_ORDER");
+    assert_ok(&do_write(r, Some("writer")));
+    assert_ok(&verify(r, "rev-1", "s-rev", "reviewer", "pass"));
+    assert_eq!(rw_status(r, "write"), "done");
+    assert_ok(&publish(r));
+}
+
+// ------------------------------------------------------------------------------------------------ F10 handoffs
+
+const RESEARCH: &str = "schema: workflow/1
+id: research
+version: 1.0.0
+title: Research
+steps:
+  - id: find
+    title: Find
+    outputs: [report]
+    handsTo: [{workflow: build@1.0.0, step: take, output: report}]
+    evidence: {required: false, kind: path}
+    next: [note]
+  - id: note
+    title: Note
+    evidence: {required: false, kind: path}
+    next: []
+";
+
+const BUILD: &str = "schema: workflow/1
+id: build
+version: 1.0.0
+title: Build
+steps:
+  - {id: take, title: Take, inputs: [report], evidence: {required: false, kind: path}, next: []}
+";
+
+/// The repository with `research@1.0.0` handing `find`'s report to `build@1.0.0`'s `take`, and a second change `b`.
+fn handoff_repo() -> TempDir {
+    let dir = repo_files(
+        "",
+        &[
+            ("workflows/research/1.0.0.yaml", RESEARCH),
+            ("workflows/build/1.0.0.yaml", BUILD),
+        ],
+    );
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "b",
+            "--subject",
+            "s",
+            "--title",
+            "B",
+        ],
+    );
+    write(r, ".canon/changes/b/brief.md", &brief(""));
+    dir
+}
+
+/// `canon workflows done <change> --workflow <workflow> --step <step> [--from <from>]`, and the event id it wrote.
+fn done_in(r: &Path, change: &str, workflow: &str, step: &str, from: Option<&str>) -> Output {
+    let mut args = vec![
+        "workflows",
+        "done",
+        change,
+        "--workflow",
+        workflow,
+        "--step",
+        step,
+    ];
+    if let Some(from) = from {
+        args.extend(["--from", from]);
+    }
+    run(r, &args)
+}
+
+fn event_id(out: &Output) -> String {
+    assert_ok(out)["data"]["event"]["event_id"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+/// workflow.handoff.01 (F10): the receiving step's first `done` carrying the handing step's current `done` is accepted.
+#[test]
+fn workflow_handoff_01_a_receiving_done_with_the_current_handing_event_is_accepted() {
+    let dir = handoff_repo();
+    let r = dir.path();
+    let handed = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
+    let body = assert_ok(&done_in(r, "b", "build@1.0.0", "take", Some(&handed)));
+    assert_eq!(body["data"]["event"]["from"], handed.as_str());
+}
+
+/// workflow.handoff.02 (F10, failure path): the receiving step's first `done` without `--from` is refused.
+#[test]
+fn workflow_handoff_02_a_receiving_done_without_from_is_refused() {
+    let dir = handoff_repo();
+    let r = dir.path();
+    let before = state(r);
+    let out = done_in(r, "b", "build@1.0.0", "take", None);
+    assert_eq!(
+        refusal(&out),
+        (
+            Some(2),
+            "WORKFLOW_HANDOFF_REQUIRED".into(),
+            "WORKFLOW_HANDOFF_MISSING".into()
+        ),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(state(r), before);
+}
+
+/// workflow.handoff.03 (F10, failure path): `--from` naming an event of a step that does not hand to the receiving step
+/// is refused.
+#[test]
+fn workflow_handoff_03_a_from_of_the_wrong_step_is_refused() {
+    let dir = handoff_repo();
+    let r = dir.path();
+    let _ = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
+    let note = event_id(&done_in(r, "a", "research@1.0.0", "note", None));
+    let before = state(r);
+    let out = done_in(r, "b", "build@1.0.0", "take", Some(&note));
+    assert_eq!(
+        refusal(&out),
+        (
+            Some(2),
+            "WORKFLOW_HANDOFF_INVALID".into(),
+            "WORKFLOW_HANDOFF_WRONG_SOURCE".into()
+        ),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(state(r), before);
+}
+
+/// `research@1.0.0` with a `scope` step before `find` (a second `done` of `scope` reopens `find`) and an independent
+/// verification of `find` by the workflow role `rev`.
+const RESEARCH_REVISED: &str = "schema: workflow/1
+id: research
+version: 1.0.0
+title: Research
+steps:
+  - {id: scope, title: Scope, evidence: {required: false, kind: path}, next: [find]}
+  - id: find
+    title: Find
+    outputs: [report]
+    handsTo: [{workflow: build@1.0.0, step: take, output: report}]
+    verify: {role: rev}
+    evidence: {required: false, kind: path}
+    next: [note]
+  - {id: note, title: Note, evidence: {required: false, kind: path}, next: []}
+";
+
+/// The receiving step's first `done` with `--from <stale>` is refused as stale, and writes nothing.
+fn assert_stale(r: &Path, stale: &str) {
+    let before = state(r);
+    let out = done_in(r, "b", "build@1.0.0", "take", Some(stale));
+    assert_eq!(
+        refusal(&out),
+        (Some(2), "WORKFLOW_HANDOFF_STALE".into(), String::new()),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(state(r), before);
+}
+
+/// workflow.handoff.04 (F10, failure path): `--from` naming a handing `done` that was since reopened, superseded by a
+/// later `done` of the same step, or failed its verification is stale.
+#[test]
+fn workflow_handoff_04_a_reopened_superseded_or_failed_handing_event_is_stale() {
+    // superseded
+    let dir = handoff_repo();
+    let r = dir.path();
+    let first = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
+    let second = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
+    assert_stale(r, &first);
+    assert_ok(&done_in(r, "b", "build@1.0.0", "take", Some(&second)));
+
+    let dir = repo_files(
+        "",
+        &[
+            ("workflows/research/1.0.0.yaml", RESEARCH_REVISED),
+            ("workflows/build/1.0.0.yaml", BUILD),
+        ],
+    );
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "b",
+            "--subject",
+            "s",
+            "--title",
+            "B",
+        ],
+    );
+    write(r, ".canon/changes/b/brief.md", &brief(""));
+    // reopened: a second `done` of `scope` reopens `find`, which no later `done` settles
+    assert_ok(&done_in(r, "a", "research@1.0.0", "scope", None));
+    let reopened = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
+    assert_ok(&done_in(r, "a", "research@1.0.0", "scope", None));
+    assert_eq!(
+        statuses(r, "research@1.0.0")
+            .into_iter()
+            .find(|(step, _)| step == "find")
+            .map(|(_, status)| status),
+        Some("reopened".to_string())
+    );
+    assert_stale(r, &reopened);
+    // failed verification: `find` done again, then verified `fail` by the reviewer
+    let failed = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
+    assert_ok(&run_as(
+        r,
+        "rev-1",
+        "s-rev",
+        &[
+            "workflows",
+            "verify",
+            "a",
+            "--workflow",
+            "research@1.0.0",
+            "--step",
+            "find",
+            "--result",
+            "fail",
+            "--workflow-role",
+            "rev",
+        ],
+    ));
+    assert_stale(r, &failed);
+}
+
+/// workflow.handoff.05 (F10, failure path): `workflows check` refuses a `handsTo` naming a missing workflow, step or
+/// output, and a cycle of `handsTo` edges.
+#[test]
+fn workflow_handoff_05_bad_or_cyclic_hands_to_fail_the_check() {
+    const RES: &str = "workflows/research/1.0.0.yaml";
+    const BLD: &str = "workflows/build/1.0.0.yaml";
+    for (from, to, pointer) in [
+        (
+            "workflow: build@1.0.0",
+            "workflow: build@2.0.0",
+            "/steps/0/handsTo/0/workflow",
+        ),
+        ("step: take", "step: give", "/steps/0/handsTo/0/step"),
+        (
+            "output: report}",
+            "output: summary}",
+            "/steps/0/handsTo/0/output",
+        ),
+    ] {
+        let research = RESEARCH.replace(from, to);
+        let problems = problems_of(&[(RES, &research), (BLD, BUILD)], "");
+        assert!(names(&problems, RES, pointer), "{to}: {problems:?}");
+    }
+    let back = BUILD.replace(
+        "inputs: [report],",
+        "inputs: [report], outputs: [plan], handsTo: [{workflow: research@1.0.0, step: find, output: plan}],",
+    );
+    let problems = problems_of(&[(RES, RESEARCH), (BLD, &back)], "");
+    assert!(
+        problems
+            .iter()
+            .any(|(_, p, m)| p.ends_with("/handsTo") && m.contains('→')),
+        "{problems:?}"
+    );
+}

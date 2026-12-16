@@ -321,7 +321,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn placement_puts_task_handoff_run_in_the_progress_file_and_the_other_ten_in_the_ledger() {
+    fn placement_puts_task_handoff_run_in_the_progress_file_and_the_other_eleven_in_the_ledger() {
         let progress: Vec<_> = RecordKind::ALL
             .into_iter()
             .filter(|kind| placement(*kind) == Placement::Progress)
@@ -330,7 +330,7 @@ mod tests {
             progress,
             [RecordKind::Task, RecordKind::Run, RecordKind::Handoff]
         );
-        assert_eq!(RecordKind::ALL.len() - progress.len(), 10);
+        assert_eq!(RecordKind::ALL.len() - progress.len(), 11);
     }
 
     #[test]

@@ -28,6 +28,7 @@ pub fn run(cmd: ReviewCommand) -> ExitCode {
             reviewer_provider,
             reviewer_model,
             reviewer_harness,
+            workflow_tag,
             repo,
             json,
             ..
@@ -44,6 +45,8 @@ pub fn run(cmd: ReviewCommand) -> ExitCode {
                 reviewer_provider,
                 reviewer_model,
                 reviewer_harness,
+                workflow: workflow_tag.workflow,
+                step: workflow_tag.step,
                 json,
             },
         )),
@@ -72,6 +75,7 @@ fn run_review(
         reviewer_harness,
         artifacts,
         max_artifact_mib,
+        workflow_tag,
         repo,
         json,
     } = options;
@@ -109,6 +113,8 @@ fn run_review(
             reviewer_harness,
             artifacts,
             max_artifact_mib,
+            workflow: workflow_tag.workflow,
+            step: workflow_tag.step,
             json,
         },
     ))

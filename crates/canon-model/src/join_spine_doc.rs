@@ -7,6 +7,7 @@
 
 use crate::ids::{
     ChangeId, HandoffId, RegimeKey, ReviewId, RunId, ScenarioId, Sha, SubjectId, TaskId,
+    WorkflowEventId,
 };
 
 /// One join-spine table row.
@@ -17,12 +18,13 @@ pub struct JoinSpineRow {
     pub joins: &'static str,
 }
 
-/// The ten join-spine keys, in the design doc's own table order.
+/// The eleven join-spine keys, in the design doc's own table order.
 /// `sha` / `pr` is one combined row (design D3's table) sourced from
 /// [`Sha`]'s constants — [`crate::ids::PrNumber`] documents its own half
 /// of that row separately in its own rustdoc, since it is not a
 /// `String`-newtype `join_key_newtype!` participant. `subject_id` (s36)
-/// is the ninth key, `review_id` (0.30) the tenth.
+/// is the ninth key, `review_id` (0.30) the tenth, `event_id` (0.58) the
+/// eleventh.
 pub fn rows() -> Vec<JoinSpineRow> {
     vec![
         JoinSpineRow {
@@ -75,6 +77,11 @@ pub fn rows() -> Vec<JoinSpineRow> {
             grammar: ReviewId::GRAMMAR,
             joins: ReviewId::JOINS,
         },
+        JoinSpineRow {
+            key: "event_id",
+            grammar: WorkflowEventId::GRAMMAR,
+            joins: WorkflowEventId::JOINS,
+        },
     ]
 }
 
@@ -86,7 +93,7 @@ pub fn render() -> String {
     );
     out.push_str("<!-- Do not hand-edit — edit the GRAMMAR/JOINS on the join-key newtypes in `src/ids.rs` instead. -->\n\n");
     out.push_str("# canon join spine\n\n");
-    out.push_str("The ten keys that join every canon-model record kind together (S1 design D3, extended by s36 and 0.30).\n\n");
+    out.push_str("The eleven keys that join every canon-model record kind together (S1 design D3, extended by s36, 0.30 and 0.58).\n\n");
     out.push_str("| Key | Grammar | Joins |\n");
     out.push_str("|---|---|---|\n");
     for row in rows() {
@@ -103,8 +110,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn exactly_ten_rows() {
-        assert_eq!(rows().len(), 10);
+    fn exactly_eleven_rows() {
+        assert_eq!(rows().len(), 11);
     }
 
     #[test]

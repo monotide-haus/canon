@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="49" skipped="0" failures="0" errors="0" uuid="9dbf994c-424b-49dd-839d-4b3b1cd194b3" timestamp="2026-12-17T05:11:44.954+09:00" time="24.692">
+    <testsuite name="canon-cli::workflows" tests="49" skipped="0" errors="0" failures="0">
+        <testcase name="workflow_compose_04_an_added_step_without_explicit_edges_fails" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:44.958+09:00" time="0.989"/>
+        <testcase name="workflow_compose_02_an_extends_cycle_fails_with_the_cycle" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:44.958+09:00" time="1.002"/>
+        <testcase name="workflow_compose_01_a_three_layer_chain_resolves_to_its_effective_steps" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:44.958+09:00" time="1.836"/>
+        <testcase name="workflow_define_02_a_schema_violation_fails_with_its_pointer" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:45.960+09:00" time="1.322"/>
+        <testcase name="workflow_define_04_a_duplicate_step_id_fails" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:47.283+09:00" time="0.519"/>
+        <testcase name="workflow_define_03_an_id_or_version_that_does_not_match_its_path_fails" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:46.795+09:00" time="1.341"/>
+        <testcase name="workflow_define_01_a_well_formed_locked_workflow_passes_and_no_root_is_not_configured" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:45.949+09:00" time="2.920"/>
+        <testcase name="workflow_compose_03_bad_composition_entries_fail" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:44.957+09:00" time="3.912"/>
+        <testcase name="workflow_define_06_a_self_loop_fails" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:48.136+09:00" time="1.164"/>
+        <testcase name="workflow_define_08_a_step_with_no_terminal_reachable_fails" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:48.871+09:00" time="1.137"/>
+        <testcase name="workflow_define_05_a_next_or_requires_naming_no_step_fails" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:47.802+09:00" time="2.532"/>
+        <testcase name="workflow_define_07_an_unreachable_step_fails" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:48.869+09:00" time="1.478"/>
+        <testcase name="workflow_define_10_schema_workflow_prints_the_committed_schema" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:50.009+09:00" time="0.915"/>
+        <testcase name="workflow_define_09_an_evidence_kind_with_no_pattern_fails" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:49.300+09:00" time="2.236"/>
+        <testcase name="workflow_event_01_done_and_skip_write_events_in_sequence" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:50.334+09:00" time="1.751"/>
+        <testcase name="workflow_event_05_briefs_check_checks_the_brief_tag" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:52.086+09:00" time="1.248"/>
+        <testcase name="workflow_event_02_tagged_commands_store_the_tag_and_a_tag_settles_nothing" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:50.347+09:00" time="3.629"/>
+        <testcase name="workflow_event_04_two_events_with_one_sequence_fail_the_gate" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:51.536+09:00" time="3.082"/>
+        <testcase name="workflow_event_03_an_unknown_workflow_or_step_is_refused_by_each_command" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:50.924+09:00" time="4.170"/>
+        <testcase name="workflow_event_06_status_readers_print_events_and_tags" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:53.333+09:00" time="2.449"/>
+        <testcase name="workflow_handoff_01_a_receiving_done_with_the_current_handing_event_is_accepted" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:53.976+09:00" time="1.882"/>
+        <testcase name="workflow_handoff_02_a_receiving_done_without_from_is_refused" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:54.618+09:00" time="1.381"/>
+        <testcase name="workflow_handoff_03_a_from_of_the_wrong_step_is_refused" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:55.094+09:00" time="1.690"/>
+        <testcase name="workflow_handoff_04_a_superseded_handing_event_is_stale" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:55.782+09:00" time="1.574"/>
+        <testcase name="workflow_lock_01_lock_appends_once_and_check_writes_nothing" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:55.998+09:00" time="1.561"/>
+        <testcase name="workflow_handoff_05_bad_or_cyclic_hands_to_fail_the_check" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:55.858+09:00" time="2.378"/>
+        <testcase name="workflow_lock_02_an_unlocked_version_is_refused" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:56.784+09:00" time="1.956"/>
+        <testcase name="workflow_lock_03_an_edited_locked_version_is_refused_with_both_digests" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:57.356+09:00" time="2.108"/>
+        <testcase name="workflow_lock_04_gate_check_fails_when_a_named_version_leaves_the_lock_or_the_tree" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:57.560+09:00" time="2.982"/>
+        <testcase name="workflow_order_01_a_step_before_its_required_step_is_refused" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:58.236+09:00" time="2.640"/>
+        <testcase name="workflow_order_02_a_revise_loop_reopens_the_later_steps" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:58.740+09:00" time="2.645"/>
+        <testcase name="workflow_order_03_a_step_the_level_does_not_select_satisfies_requires" classname="canon-cli::workflows" timestamp="2026-12-17T05:11:59.464+09:00" time="2.178"/>
+        <testcase name="workflow_required_03_an_unknown_workflows_key_is_config_invalid" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:01.385+09:00" time="0.793"/>
+        <testcase name="workflow_required_02_without_required_mode_an_untagged_record_is_written" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:00.876+09:00" time="2.075"/>
+        <testcase name="workflow_scale_01_a_judgement_is_recorded_and_shown" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:01.642+09:00" time="1.799"/>
+        <testcase name="workflow_scale_02_a_level_below_the_forced_one_is_refused" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:02.178+09:00" time="1.711"/>
+        <testcase name="workflow_required_01_an_untagged_record_is_refused_in_required_mode" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:00.542+09:00" time="3.485"/>
+        <testcase name="workflow_scale_03_a_missing_answer_is_refused" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:02.951+09:00" time="1.535"/>
+        <testcase name="workflow_scale_04_raising_the_level_makes_new_steps_pending" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:03.441+09:00" time="2.184"/>
+        <testcase name="workflow_scale_06_inconsistent_criteria_fail_the_check" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:04.028+09:00" time="1.728"/>
+        <testcase name="workflow_skip_01_a_skippable_step_is_skipped_with_its_rationale" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:04.486+09:00" time="1.651"/>
+        <testcase name="workflow_scale_05_required_mode_needs_a_judgement_first" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:03.889+09:00" time="2.261"/>
+        <testcase name="workflow_skip_02_a_non_skippable_step_or_an_empty_rationale_is_refused" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:05.625+09:00" time="1.529"/>
+        <testcase name="workflow_skip_04_a_declared_kind_takes_its_pattern_from_canon_yaml" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:06.137+09:00" time="1.411"/>
+        <testcase name="workflow_verify_01_an_independent_verification_settles_the_step" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:06.151+09:00" time="1.652"/>
+        <testcase name="workflow_skip_03_evidence_that_does_not_fit_its_kind_is_refused" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:05.756+09:00" time="2.252"/>
+        <testcase name="workflow_verify_02_a_workflow_role_outside_the_list_is_refused" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:07.155+09:00" time="1.363"/>
+        <testcase name="workflow_verify_03_a_self_verification_is_refused" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:07.548+09:00" time="1.346"/>
+        <testcase name="workflow_verify_04_a_step_waits_for_its_verification_and_a_failure_reopens_it" classname="canon-cli::workflows" timestamp="2026-12-17T05:12:07.803+09:00" time="1.843"/>
+    </testsuite>
+</testsuites>

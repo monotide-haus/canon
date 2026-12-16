@@ -506,6 +506,9 @@ pub struct FindingArgs {
     pub role: RoleId,
     /// The authoring session, recorded as `actor.session_id`.
     pub session_id: Option<SessionId>,
+    /// `--workflow` and `--step` (0.58): the tag of this version of the finding.
+    pub workflow: Option<String>,
+    pub step: Option<String>,
     /// `--promote`/`--no-promote` (0.16 D2; [`crate::write_mode`]).
     pub promote: crate::write_mode::PromoteFlag,
     /// `--json`: one JSON document on stdout, every human line on stderr.
@@ -714,6 +717,15 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
             return refusal.emit("canon findings create", args.json);
         }
     };
+    let tag = match crate::workflow::commands::check_tag(
+        &repo,
+        args.workflow.as_deref(),
+        args.step.as_deref(),
+        std::slice::from_ref(&args.change_id),
+    ) {
+        Ok(tag) => tag,
+        Err(refusal) => return refusal.emit("canon findings create", args.json),
+    };
 
     // Constructed through the builder that makes the pair above
     // unconstructible: `fixed_by` is the ONLY path to `Fixed` and takes
@@ -765,6 +777,9 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
             return refusal.emit("canon findings create", args.json);
         }
         finding = finding.with_scenario_ids(args.scenario_ids.iter().cloned());
+    }
+    if let Some((workflow, step)) = &tag {
+        finding = finding.with_workflow_tag(workflow, step);
     }
 
     let body = serde_json::to_value(&finding).expect("a Finding always serializes");
@@ -967,6 +982,9 @@ pub struct FindingCloseArgs {
     /// The session that authored the transition, recorded as
     /// `actor.session_id`.
     pub session_id: Option<SessionId>,
+    /// `--workflow` and `--step` (0.58): the tag of this version of the finding.
+    pub workflow: Option<String>,
+    pub step: Option<String>,
     /// `--promote`/`--no-promote` (0.16 D2; [`crate::write_mode`]).
     pub promote: crate::write_mode::PromoteFlag,
     /// `--json`: one JSON document on stdout, every human line on stderr.
@@ -1138,6 +1156,15 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         }
         _ => None,
     };
+    let tag = match crate::workflow::commands::check_tag(
+        &repo,
+        args.workflow.as_deref(),
+        args.step.as_deref(),
+        std::slice::from_ref(&args.change_id),
+    ) {
+        Ok(tag) => tag,
+        Err(refusal) => return refusal.emit("canon findings close", args.json),
+    };
 
     let ledger_root = match crate::gate::checked_ctx(&repo) {
         Ok(ctx) => ctx.ledger_root,
@@ -1299,6 +1326,10 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
     // The scenarios it is about carry over: a close takes no list of its
     // own, and dropping them would widen the re-verification to the suite.
     transitioned = transitioned.with_scenario_ids(existing.scenario_ids.iter().cloned());
+    // The tag is this version's own (0.58): the step the close was made in, never the finding's.
+    if let Some((workflow, step)) = &tag {
+        transitioned = transitioned.with_workflow_tag(workflow, step);
+    }
 
     // The predicate `canon gate promote` will re-derive, asserted here
     // so a divergence between this construction and the exemption fails
@@ -1848,6 +1879,8 @@ mod tests {
             actor_id: "canon".to_string(),
             role: RoleId::parse("reviewer").unwrap(),
             session_id: None,
+            workflow: None,
+            step: None,
             promote: crate::write_mode::PromoteFlag::Config,
             json: false,
         }
@@ -2166,6 +2199,8 @@ mod tests {
             actor_id: "canon".to_string(),
             role: Some(RoleId::parse("reviewer").unwrap()),
             session_id: None,
+            workflow: None,
+            step: None,
             promote: crate::write_mode::PromoteFlag::Config,
             json: false,
         }

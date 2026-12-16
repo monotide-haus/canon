@@ -1,0 +1,23 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-wf-r1",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-wf-r1-s1"
+  },
+  "at": "2026-12-16T17:09:19.953687Z",
+  "change_id": "canon-0-58-workflow-step",
+  "kind": "review",
+  "pin": "795c90c4e1a7e761665c0b840db0c80596156a8c",
+  "plan": {
+    "digest": "sha256:8fbd9255ea3c213590323db3c3f7788577d865ca4ba89e3e10138dcea04d396c",
+    "round": 2,
+    "verdict": "revise"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-58-workflow-step/brief.md"
+  },
+  "review_id": "01M9ZX8XEHACBX4TRNT2Z5GJWG",
+  "reviewer": "canon-reviewer-wf-r1",
+  "schema": 2
+}

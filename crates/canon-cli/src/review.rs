@@ -171,6 +171,9 @@ pub struct ReviewAddArgs {
     /// The artifact store's per-file size limit, in MiB.
     pub max_artifact_mib: u64,
     /// `--json`: one JSON document on stdout, every human line on stderr.
+    /// `--workflow` and `--step` (0.58): the tag every review of the run carries.
+    pub workflow: Option<String>,
+    pub step: Option<String>,
     pub json: bool,
 }
 
@@ -368,6 +371,27 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
             files.push(file);
         }
     }
+    // 0.58: the workflow tag, checked in the reviewed change (or each change the scenarios' flows name).
+    let tag = {
+        let flows = crate::brief_check::FlowChangesIndex::lazy();
+        let mut changes: Vec<ChangeId> = args.change.iter().cloned().collect();
+        for id in &scenario_ids {
+            for change in flows.changes_of(&repo, &args.project_id, id) {
+                if !changes.contains(change) {
+                    changes.push(change.clone());
+                }
+            }
+        }
+        match crate::workflow::commands::check_tag(
+            &repo,
+            args.workflow.as_deref(),
+            args.step.as_deref(),
+            &changes,
+        ) {
+            Ok(tag) => tag,
+            Err(error) => return error.emit(&cmd, args.json),
+        }
+    };
     let mut actor = Actor::new(&args.actor_id, args.role.clone());
     if let Some(session_id) = &args.session_id {
         actor = actor.with_session(session_id.clone());
@@ -391,6 +415,9 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         review.reviewer_model.clone_from(&args.reviewer_model);
         review.reviewer_harness.clone_from(&args.reviewer_harness);
         review.artifacts.clone_from(&artifacts);
+        if let Some((workflow, step)) = &tag {
+            review = review.with_workflow_tag(workflow, step);
+        }
         let pinned = format!("{cmd}: pinned change {} at brief digest {}; the review counts only while the brief is unchanged", change.as_str(), &digest.as_str()[..12]);
         review.pins = Some(ReviewPins {
             scenario_digest: digest,
@@ -417,6 +444,9 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         review.reviewer_model.clone_from(&args.reviewer_model);
         review.reviewer_harness.clone_from(&args.reviewer_harness);
         review.artifacts.clone_from(&artifacts);
+        if let Some((workflow, step)) = &tag {
+            review = review.with_workflow_tag(workflow, step);
+        }
         let pinned = format!(
             "{cmd}: pinned {} at {} {} and the verdict and checks of its {} role(s) of evidence; the review counts only while they are unchanged",
             scenario.scenario_id.as_str(),
@@ -665,6 +695,9 @@ pub struct PlanArgs {
     pub reviewer_provider: Option<String>,
     pub reviewer_model: Option<String>,
     pub reviewer_harness: Option<String>,
+    /// `--workflow` and `--step` (0.58): the tag the plan review carries.
+    pub workflow: Option<String>,
+    pub step: Option<String>,
     pub json: bool,
 }
 
@@ -778,6 +811,15 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             Ok(sha) => sha,
             Err(error) => return error.emit(COMMAND, args.json),
         };
+    let tag = match crate::workflow::commands::check_tag(
+        &repo,
+        args.workflow.as_deref(),
+        args.step.as_deref(),
+        std::slice::from_ref(&checked.change),
+    ) {
+        Ok(tag) => tag,
+        Err(error) => return error.emit(COMMAND, args.json),
+    };
     let reviewer_role = RoleId::parse("reviewer").expect("`reviewer` is a role id");
     let actor = crate::role::attributed(&args.actor_id, Some(&reviewer_role), Some(&session));
     let mut review = Review::for_plan(
@@ -797,6 +839,9 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     review.reviewer_provider.clone_from(&args.reviewer_provider);
     review.reviewer_model.clone_from(&args.reviewer_model);
     review.reviewer_harness.clone_from(&args.reviewer_harness);
+    if let Some((workflow, step)) = &tag {
+        review = review.with_workflow_tag(workflow, step);
+    }
 
     let ledger_root = &gate_ctx.ledger_root;
     let body = serde_json::to_value(&review).expect("a Review always serializes");
@@ -1101,6 +1146,8 @@ mod tests {
             reviewer_harness: None,
             artifacts: Vec::new(),
             max_artifact_mib: canon_gate::DEFAULT_MAX_ARTIFACT_MIB,
+            workflow: None,
+            step: None,
             json: false,
         }
     }

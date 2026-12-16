@@ -238,6 +238,35 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<finding::FindingAddReport<'static>>("findings create", "FindingAddReport"),
         entry::<finding::FindingCloseReport<'static>>("findings close", "FindingCloseReport"),
         entry::<finding::FindingListReport<'static>>("findings list", "FindingListReport"),
+        entry::<crate::workflow::commands::WorkflowCheckReport>(
+            "workflows check",
+            "WorkflowCheckReport",
+        ),
+        entry::<crate::workflow::write::WorkflowLockReport>("workflows lock", "WorkflowLockReport"),
+        entry::<crate::workflow::commands::WorkflowShowReport>(
+            "workflows show",
+            "WorkflowShowReport",
+        ),
+        entry::<crate::workflow::commands::WorkflowStatusReport>(
+            "workflows status",
+            "WorkflowStatusReport",
+        ),
+        entry::<crate::workflow::write::WorkflowEventReport>(
+            "workflows done",
+            "WorkflowDoneReport",
+        ),
+        entry::<crate::workflow::write::WorkflowEventReport>(
+            "workflows skip",
+            "WorkflowSkipReport",
+        ),
+        entry::<crate::workflow::write::WorkflowEventReport>(
+            "workflows judge",
+            "WorkflowJudgeReport",
+        ),
+        entry::<crate::workflow::write::WorkflowEventReport>(
+            "workflows verify",
+            "WorkflowVerifyReport",
+        ),
         entry::<gate::GateCheckReport<'static>>("gate check", "GateCheckReport"),
         entry::<gate::GateInstallHooksReport>("gate install-hooks", "GateInstallHooksReport"),
         entry::<gate::GatePromoteReport>("gate promote", "GatePromoteReport"),
@@ -367,6 +396,26 @@ fn build_rows() -> Vec<ReportRow> {
             "BatchChangeReopenReport",
         ),
         batch_entry::<demo::DemoReviewReport>("demo-review", "BatchDemoReviewReport"),
+        batch_entry::<crate::workflow::write::WorkflowLockReport>(
+            "workflows lock",
+            "BatchWorkflowLockReport",
+        ),
+        batch_entry::<crate::workflow::write::WorkflowEventReport>(
+            "workflows done",
+            "BatchWorkflowDoneReport",
+        ),
+        batch_entry::<crate::workflow::write::WorkflowEventReport>(
+            "workflows skip",
+            "BatchWorkflowSkipReport",
+        ),
+        batch_entry::<crate::workflow::write::WorkflowEventReport>(
+            "workflows judge",
+            "BatchWorkflowJudgeReport",
+        ),
+        batch_entry::<crate::workflow::write::WorkflowEventReport>(
+            "workflows verify",
+            "BatchWorkflowVerifyReport",
+        ),
         batch_entry::<demo::DemoInitReport>("demo-init", "BatchDemoInitReport"),
         batch_entry::<dispatch::DispatchBeginReport<'static>>(
             "runs create",

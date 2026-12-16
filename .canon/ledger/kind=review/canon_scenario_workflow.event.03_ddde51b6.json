@@ -1,0 +1,33 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-wf-impl",
+    "role": "reviewer",
+    "session_id": "wf058-review-264"
+  },
+  "at": "2026-12-16T20:45:32.907075Z",
+  "code_tree": "b6fd733bc8ba29511c70d702fdea64b5714c765b",
+  "kind": "review",
+  "pin": "bd969b7da5b6a6bf6c70ea805fa5a0af150279be",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:workflow_event_03_an_unknown_workflow_or_step_is_refused_by_each_command"
+        ],
+        "role": "implementer",
+        "verdict": "faithful"
+      }
+    ],
+    "scenario_digest": "7e53a725f53a2c671830aa14cc342be6c9a74b19c102048b9a1b8ea326e05810",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-58-workflow-step/brief.md"
+  },
+  "review_id": "01MA09MTBBNMAJNAR0D4AAJ50C",
+  "reviewer": "canon-reviewer-wf-impl",
+  "scenario_id": "workflow.event.03",
+  "schema": 2,
+  "worktree_dirty": false
+}

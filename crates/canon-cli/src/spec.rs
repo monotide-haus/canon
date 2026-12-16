@@ -194,6 +194,7 @@ pub const COLLECTIONS: &[(&str, bool, Option<&str>)] = &[
     ("scenarios", false, None),
     ("strategies", false, None),
     ("subjects", false, None),
+    ("workflows", false, None),
     ("skills", false, None),
 ];
 
@@ -216,6 +217,7 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "subjects move",
     "subjects unadopt",
     "tasks done",
+    "workflows show",
 ];
 
 /// The required arguments of each operation, by their catalog names (ATIP-0019 1.1). clap requires no argument (a
@@ -266,6 +268,18 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
         &["change", "round", "seq", "severity", "actor", "summary"],
     ),
     ("findings list", &["change"]),
+    ("workflows show", &["id"]),
+    ("workflows status", &["change"]),
+    ("workflows done", &["change", "workflow", "step", "actor"]),
+    (
+        "workflows skip",
+        &["change", "workflow", "step", "rationale", "actor"],
+    ),
+    ("workflows judge", &["change", "level", "actor"]),
+    (
+        "workflows verify",
+        &["change", "workflow", "step", "result", "actor"],
+    ),
     ("plugins sync", &["id"]),
     ("policy approve", &["approver"]),
     ("prompts create", &["id", "manifest"]),

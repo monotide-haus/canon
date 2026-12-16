@@ -68,6 +68,8 @@ pub struct ReviewBriefArgs {
     #[arg(long, value_parser = crate::review::parse_runtime_label, value_name = "NAME")]
     pub reviewer_harness: Option<String>,
     #[command(flatten)]
+    pub workflow_tag: crate::cli::workflow::WorkflowTagArgs,
+    #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
     #[arg(from_global)]
     pub json: bool,
@@ -114,6 +116,8 @@ pub struct ReviewOptions {
     /// Per-file size limit for the artifact store (.canon/artifacts/sha256/), in MiB; a larger file is refused
     #[arg(long, value_name = "N", default_value_t = canon_gate::DEFAULT_MAX_ARTIFACT_MIB, value_parser = crate::cli::safe_min1)]
     pub max_artifact_mib: u64,
+    #[command(flatten)]
+    pub workflow_tag: crate::cli::workflow::WorkflowTagArgs,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
     #[arg(from_global)]

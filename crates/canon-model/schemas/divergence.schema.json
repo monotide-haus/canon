@@ -320,7 +320,8 @@
         "evidence",
         "subject",
         "finding",
-        "change_state"
+        "change_state",
+        "workflow_event"
       ]
     },
     "RoleId": {

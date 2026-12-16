@@ -31,6 +31,7 @@ pub mod strategy;
 pub mod subject;
 pub mod task;
 mod top;
+pub mod workflow;
 
 use crate::cli::top::{
     CompletionArgs, ContextArgs, DashboardArgs, FormatArgs, InitArgs, InitCheckArgs, MigrateArgs,
@@ -70,6 +71,7 @@ pub fn run(cli: Cli) -> ExitCode {
         Command::Evidence { action } => evidence::run(*action),
         Command::Artifacts { action } => artifacts::run(action),
         Command::Finding { action } => finding::run(action),
+        Command::Workflow { action } => workflow::run(action),
         Command::Review { action } => review::run(action),
         Command::Divergence { action } => divergence::run(action),
         Command::IngestRecords(args) => ingest::run(crate::cli::IngestCommand::Records(args)),

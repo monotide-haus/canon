@@ -1,0 +1,318 @@
+{
+  "$id": "https://github.com/monotide-haus/canon/crates/canon-model/schemas/workflow.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "canon workflow definition (workflow/1)",
+  "description": "One version of a workflow (`workflow/1`): `<workflows.root>/<id>/<version>.yaml`. A published version never changes:\n`canon workflows lock` records the digest of its bytes, and a change is a new version file.",
+  "type": "object",
+  "properties": {
+    "extends": {
+      "description": "The one workflow this one builds on (`<id>@<version>`): its effective steps are the parent's, then this\nfile's entries applied in order.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$"
+    },
+    "id": {
+      "description": "Kebab-case, at most 60 characters, equal to the directory name.",
+      "type": "string",
+      "maxLength": 60,
+      "minLength": 1,
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "labels": {
+      "description": "Free key/value pairs (`scope: house`, `role: canon-owner`) canon stores and a scale level selects by; canon\ngives them no meaning.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "schema": {
+      "description": "Always `workflow/1`.",
+      "$ref": "#/$defs/WorkflowFormat"
+    },
+    "steps": {
+      "description": "The steps in canonical order, never sorted. In a workflow with `extends`, the entries that add, override or\nremove steps of the parent.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/StepEntry"
+      }
+    },
+    "title": {
+      "description": "The workflow's name for people.",
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "description": "Semver, equal to the file name without `.yaml`.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "version",
+    "title",
+    "steps"
+  ],
+  "$defs": {
+    "EvidenceSpec": {
+      "description": "What a step's evidence is.",
+      "type": "object",
+      "properties": {
+        "description": {
+          "description": "What the evidence is, in words.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "`path`, `command`, `review`, `record`, or a kind `canon.yaml` `workflows.patterns` declares (`ticket`, …).",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "required": {
+          "description": "Whether `canon workflows done` needs `--evidence` for the step.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "required",
+        "kind"
+      ]
+    },
+    "HandsTo": {
+      "description": "One output a step hands to a step of another workflow.",
+      "type": "object",
+      "properties": {
+        "output": {
+          "description": "One of this step's `outputs`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "step": {
+          "description": "The receiving step.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "workflow": {
+          "description": "The receiving workflow version, `<id>@<version>`.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "workflow",
+        "step",
+        "output"
+      ]
+    },
+    "RoleName": {
+      "description": "One workflow role name in a list.",
+      "type": "string",
+      "minLength": 1
+    },
+    "RoleNames": {
+      "description": "One workflow role name, or a non-empty list of them.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoleName"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "StepEntry": {
+      "description": "One entry of `steps`: a step, or (in a workflow with `extends`) an override or a removal of a parent's step.",
+      "type": "object",
+      "properties": {
+        "after": {
+          "description": "In a workflow with `extends`: insert the new step after this step of the parent (default: after the last).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "before": {
+          "description": "In a workflow with `extends`: insert the new step before this step of the parent.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "doneWhen": {
+          "description": "When the step counts as done, in words.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "evidence": {
+          "description": "What `canon workflows done` takes as the step's evidence. Required on a step.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "handsTo": {
+          "description": "The steps of other workflows this step hands an output to.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/HandsTo"
+          }
+        },
+        "id": {
+          "description": "Kebab-case, unique in the workflow.",
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "inputs": {
+          "description": "What the step reads.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "next": {
+          "description": "The steps that follow; empty only on a terminal step. A step may point back to an earlier step (a revise\nloop), never to itself. Required on a step.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "outputs": {
+          "description": "What the step produces; `handsTo` names one of them.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "override": {
+          "description": "In a workflow with `extends`: replace the fields this entry names on the parent's step of this id.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "remove": {
+          "description": "In a workflow with `extends`: drop the parent's step of this id (only a skippable one) with its edges.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "requires": {
+          "description": "Steps that must be done, skipped or not selected first. Default: the previous step in the array (none for the\nfirst); a workflow with `extends` states it on every step it adds.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "role": {
+          "description": "The workflow role (one name or a list) that does the step: the `--workflow-role` of `canon workflows done` must name it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoleNames"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "skippable": {
+          "description": "Whether `canon workflows skip` may skip the step (default false).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "title": {
+          "description": "Required on a step; optional on an override.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "verify": {
+          "description": "The independent verification the step needs before it counts as done.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VerifySpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    },
+    "VerifySpec": {
+      "description": "A step's independent verification.",
+      "type": "object",
+      "properties": {
+        "independent": {
+          "description": "Whether the verification must come from another session and actor than the step's `done` (default true).",
+          "type": "boolean",
+          "default": true
+        },
+        "role": {
+          "description": "The workflow role (one name or a list) that verifies: the `--workflow-role` of `canon workflows verify` must name it.",
+          "$ref": "#/$defs/RoleNames"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "role"
+      ]
+    },
+    "WorkflowFormat": {
+      "description": "The `schema` value of a workflow file.",
+      "type": "string",
+      "enum": [
+        "workflow/1"
+      ]
+    }
+  }
+}

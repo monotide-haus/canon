@@ -1592,6 +1592,7 @@ fn summarize(
             brief.reason = Some(*reason);
             brief.tree_unchanged =
                 crate::reverify::tree_unchanged(repo, &derived.code_tree, change);
+            brief.workflow = crate::workflow::commands::summary(repo, change);
             Some(brief)
         })
         .collect();
@@ -2561,6 +2562,13 @@ pub fn render(report: &StatusReport) -> String {
                 if let (Some(held), Some(change)) = (brief.held_scenarios, brief.change.as_deref())
                 {
                     let _ = writeln!(out, "      brief{of}: {held} scenario(s) held; `canon evidence add-all` skips them until `canon briefs approve {change}` (or `canon migrate` for a 0.30 brief) answers it");
+                }
+                for line in brief
+                    .workflow
+                    .iter()
+                    .flat_map(crate::workflow::commands::WorkflowSummary::lines)
+                {
+                    let _ = writeln!(out, "      workflow{of}: {line}");
                 }
                 if brief.tree_unchanged {
                     // The review is named only when the gate asks for it: no current review of this code is on record.

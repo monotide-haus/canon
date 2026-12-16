@@ -12,16 +12,17 @@ respect.
 
 ## The record-kind set is closed — review before extending
 
-`RecordKind` (`src/envelope.rs`) has exactly twelve variants (design
+`RecordKind` (`src/envelope.rs`) has exactly fourteen variants (design
 D1): `Change`, `Task`, `Scenario`, `Run`, `Handoff`,
 `Review`, `Divergence`, `Trajectory`, `StrategyItem`, `EvidenceRecord`,
-`Subject`, `Finding`.
+`Subject`, `Finding`, `ChangeState` (0.42) and `WorkflowEvent` (0.58, a change's
+progress through a repository's workflow definitions).
 This is deliberate friction, not an oversight — an open `kind: String` +
 untyped `payload` escape hatch is exactly what let an internal monorepo accumulate three
 uncoordinated management systems before canon existed (design D1's
 rejected alternative).
 
-Before adding a thirteenth kind:
+Before adding a fifteenth kind:
 
 1. Confirm the new artifact family genuinely doesn't fit an existing
    kind's fields (extending an existing kind's `schema` version, below,
@@ -30,7 +31,7 @@ Before adding a thirteenth kind:
    `canon-model` change — not a drive-by addition inside an unrelated
    spec's implementation. Add the variant to `RecordKind` AND to
    `RecordKind::ALL` (both are asserted in sync by
-   `envelope::tests::all_twelve_kinds_present_exactly_once`), add the
+   `envelope::tests::all_fourteen_kinds_present_exactly_once`), add the
    struct in `src/records.rs` (or its own module, for something
    `Handoff`-sized), implement `CanonRecord` for it, add it to
    `schema_export::record_schemas()`, and add a well-formed fixture

@@ -71,6 +71,8 @@ pub struct FindingAddArgs {
     #[arg(long = "session", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
     pub session_id: Option<canon_model::SessionId>,
     #[command(flatten)]
+    pub workflow_tag: crate::cli::workflow::WorkflowTagArgs,
+    #[command(flatten)]
     pub promote: PromoteArgs,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
@@ -101,6 +103,8 @@ pub struct FindingCloseArgs {
     /// The session that authored the TRANSITION (recorded as actor.session_id)
     #[arg(long = "session", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
     pub session_id: Option<canon_model::SessionId>,
+    #[command(flatten)]
+    pub workflow_tag: crate::cli::workflow::WorkflowTagArgs,
     #[command(flatten)]
     pub promote: PromoteArgs,
     #[command(flatten)]

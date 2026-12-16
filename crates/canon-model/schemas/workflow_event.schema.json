@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkflowEvent",
+  "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. The envelope's actor carries the actor and the session\nthat wrote the event; `at` is when.",
+  "type": "object",
+  "properties": {
+    "actor": {
+      "$ref": "#/$defs/Actor"
+    },
+    "answers": {
+      "description": "`judge`: one answer per criterion id (`yes`, `no` or a number).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "change_id": {
+      "$ref": "#/$defs/ChangeId"
+    },
+    "event": {
+      "$ref": "#/$defs/WorkflowEventKind"
+    },
+    "event_id": {
+      "$ref": "#/$defs/WorkflowEventId"
+    },
+    "evidence": {
+      "description": "`done`: the evidence value, of the step's evidence kind.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "from": {
+      "description": "`done` of a step that receives a handoff: the handing step's `done` event.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WorkflowEventId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "kind": {
+      "$ref": "#/$defs/RecordKind"
+    },
+    "level": {
+      "description": "`judge`: the scale level judged.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rationale": {
+      "description": "`skip`: why.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "scale": {
+      "description": "`judge`: the version of the scale file judged against.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "schema": {
+      "description": "Per-kind FORMAT GENERATION — the value\n[`RecordKind::schema_version`] defines and every writer stamps\nvia [`Envelope::current`] (design D2; `canon format`/`canon\nmigrate`, S11, key off it; `canon_store::fold::fold_latest_by_key`\norders an equal-`at` supersession tie by it,\n`s38-evidence-bearing-memory`). See\n[`RecordKind::schema_version`] for the bump rule — it is \"bump\nwhen two generations of one record can tie on `at`\", not \"bump on\nevery field addition\".",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "seq": {
+      "description": "The event's place in its change, from 1.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "step": {
+      "description": "A step of `workflow`; absent on a `judge`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "verdict": {
+      "description": "`verify`: `pass` or `fail`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VerifyVerdict"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "workflow": {
+      "description": "`<id>@<version>`; absent on a `judge`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "workflow_role": {
+      "description": "`done`, `verify`: the workflow role the writer acted as.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "kind",
+    "at",
+    "actor",
+    "event_id",
+    "change_id",
+    "seq",
+    "event"
+  ],
+  "$defs": {
+    "Actor": {
+      "description": "Who/what produced a record — structured, never a bare `by: String`\n(design D2, the donor audit's biggest cross-family gap).\n\n`role` is `Option` (S11 design D5, \"actor backfill is best-effort\nfrom adjacent fields; absent stays absent\"): a migrated legacy\nrecord whose only source field is a bare `by: \"legacy-ci-machine\"`\nstring carries no role information at all — `canon migrate` maps\nthat string to `agent_id` and leaves `role: null` rather than\nguessing, so the field must be able to express \"unknown\", not just\n\"known\". Every record canon itself originates still supplies a role\nvia [`Actor::new`]; only backfilled/migrated records use\n[`Actor::new_unattributed`].",
+      "type": "object",
+      "properties": {
+        "agent_id": {
+          "type": "string"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoleId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "agent_id"
+      ]
+    },
+    "ChangeId": {
+      "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
+      "type": "string"
+    },
+    "RecordKind": {
+      "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
+      "type": "string",
+      "enum": [
+        "change",
+        "task",
+        "scenario",
+        "run",
+        "handoff",
+        "review",
+        "divergence",
+        "trajectory",
+        "strategy_item",
+        "evidence",
+        "subject",
+        "finding",
+        "change_state",
+        "workflow_event"
+      ]
+    },
+    "RoleId": {
+      "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",
+      "type": "string"
+    },
+    "SessionId": {
+      "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+      "type": "string"
+    },
+    "VerifyVerdict": {
+      "description": "A verification's verdict (0.58): `pass` settles a step that needs verification, `fail` reopens it.",
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail"
+      ]
+    },
+    "WorkflowEventId": {
+      "description": "ULID (Crockford base32, 26 chars) — joins: workflow event ↔ handed workflow event (from) ↔ change",
+      "type": "string",
+      "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "WorkflowEventKind": {
+      "description": "What a [`WorkflowEvent`] records (0.58): a step done or skipped, a scale judgement, or a verification.",
+      "type": "string",
+      "enum": [
+        "done",
+        "skip",
+        "judge",
+        "verify"
+      ]
+    }
+  }
+}

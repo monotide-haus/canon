@@ -1,4 +1,4 @@
-//! `canon.yaml`, the repository's canon configuration: [`CanonYaml`] and the type of each of its fifteen sections.
+//! `canon.yaml`, the repository's canon configuration: [`CanonYaml`] and the type of each of its sixteen sections.
 //!
 //! Each section is read by its own reader (`specs:` by `canon inventory sync`, `learn:` by the learn store, …), which
 //! parses it with the type here; [`CanonYaml`] puts them together as the document the generated
@@ -45,6 +45,25 @@ pub struct CanonYaml {
     pub webhook: Option<WebhookSection>,
     /// The no-rollback timer of the webhook pipeline.
     pub no_rollback: Option<NoRollbackSection>,
+    /// The workflow definitions, the scale file and the team's evidence patterns (0.58).
+    pub workflows: Option<WorkflowsSection>,
+}
+
+/// `workflows:` (0.58): where the workflow definitions live, whether every record must name its workflow and step,
+/// the evidence patterns of the kinds the repository declares, and the scale file.
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WorkflowsSection {
+    /// The directory of the definitions, relative to the repository: `<root>/<workflow-id>/<version>.yaml`.
+    pub root: Option<PathBuf>,
+    /// `true`: every tagged command (`evidence add`, `reviews brief|scenario|change`, `findings create|close`) needs
+    /// `--workflow` and `--step`. Default false.
+    pub required: Option<bool>,
+    /// One regular expression per evidence kind the repository declares (`ticket: "^[A-Z]+-[0-9]+$"`).
+    #[serde(default)]
+    pub patterns: BTreeMap<String, String>,
+    /// The scale file (`scale/1`), relative to the repository and outside `root`.
+    pub scale: Option<PathBuf>,
 }
 
 /// `storage:`. Parsed by hand (`canon_store::storage::StorageConfig::from_yaml`); this is its shape.

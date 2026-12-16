@@ -306,5 +306,7 @@ pub(crate) static TABLES: Tables = Tables {
         DomainRow::new(Scope::Arguments(&["findings create"], "introduced-rev"), Domain::matching(NOT_BLANK)).inside(&["HEAD~1", " a "]).outside(&["", " ", "\t"]),
         // runs create.
         DomainRow::new(Scope::Arguments(&["runs create"], "prompt-bundle"), Domain::matching(PROMPT_BUNDLE)).inside(&["bundle@1", "a@b.c"]).outside(&["bundle", "@1", "bundle@", "a@b@c", ""]),
+        // workflows skip (0.58): a skip carries its reason.
+        DomainRow::new(Scope::Arguments(&["workflows skip"], "rationale"), Domain::matching(NOT_BLANK)).inside(&["no UI in this change", " a "]).outside(&["", " ", "\t"]),
     ],
 };

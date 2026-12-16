@@ -93,14 +93,14 @@ canon divergences resolve auth.login.01 --actor alice --role reviewer --json
 ```
 ```text
 # Record one attributed EvidenceRecord for a task or scenario
-usage: canon evidence add (--class <CLASS> | --report <FORMAT:PATH>) (--ref <TEXT> | --report <FORMAT:PATH>) (--task <TASK_ID> | --scenario <SCENARIO_ID>) [--project <PROJECT_ID>] [--verdict <faithful|not-applicable|divergent>] [--summary <TEXT>] [--command-result <TEXT> (with --summary)] [--run <RUN_ID>] [--surface-ref <PATH_OR_EFFECT>]* [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--approver <NAME> --approval-role <human> --signature-file <FILE> --approval-at <TIMESTAMP>] [--rev <REV>] [--artifact <PATH>]* [--report-case <NAME> (with --report)]* [--proof <package|stack|live> (with --environment)] [--environment <TEXT>] [--max-artifact-mib <N>] [--override-reason <TEXT>] [--promote | --no-promote]
+usage: canon evidence add (--class <CLASS> | --report <FORMAT:PATH>) (--ref <TEXT> | --report <FORMAT:PATH>) (--task <TASK_ID> | --scenario <SCENARIO_ID>) [--project <PROJECT_ID>] [--verdict <faithful|not-applicable|divergent>] [--summary <TEXT>] [--command-result <TEXT> (with --summary)] [--run <RUN_ID>] [--surface-ref <PATH_OR_EFFECT>]* [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--approver <NAME> --approval-role <human> --signature-file <FILE> --approval-at <TIMESTAMP>] [--rev <REV>] [--artifact <PATH>]* [--report-case <NAME> (with --report)]* [--proof <package|stack|live> (with --environment)] [--environment <TEXT>] [--max-artifact-mib <N>] [--override-reason <TEXT>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote]
 ```
 ```bash
 canon evidence add --class test-run --ref "npm test" --scenario auth.login.01 --role implementer --json
 ```
 ```text
 # Record one attributed EvidenceRecord per indexed scenario of --project that owns a case in the --report(s), all or nothing (promoted like `evidence add`)
-usage: canon evidence add-all --report <FORMAT:PATH> [--project <PROJECT_ID>] [--class <CLASS>] [--ref <TEXT>] [--verdict <faithful|not-applicable|divergent> | --from-ci] [--summary <TEXT>] [--command-result <TEXT> (with --summary)] [--run <RUN_ID>] [--surface-ref <PATH_OR_EFFECT>]* [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--rev <REV> | --from-ci] [--artifact <PATH>]* [--proof <package|stack|live> (with --environment)] [--environment <TEXT>] [--max-artifact-mib <N>] [--override-reason <TEXT>] [--promote | --no-promote]
+usage: canon evidence add-all --report <FORMAT:PATH> [--project <PROJECT_ID>] [--class <CLASS>] [--ref <TEXT>] [--verdict <faithful|not-applicable|divergent> | --from-ci] [--summary <TEXT>] [--command-result <TEXT> (with --summary)] [--run <RUN_ID>] [--surface-ref <PATH_OR_EFFECT>]* [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--rev <REV> | --from-ci] [--artifact <PATH>]* [--proof <package|stack|live> (with --environment)] [--environment <TEXT>] [--max-artifact-mib <N>] [--override-reason <TEXT>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote]
 ```
 ```bash
 canon evidence add-all --role implementer --report junit:test-results.xml --json
@@ -163,7 +163,7 @@ canon inventory sync --json
 ```
 ```text
 # Read stored records
-usage: canon query --kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon query --kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon query --kind evidence --json
@@ -247,7 +247,7 @@ canon schema --json
 ```
 ```text
 # Search records, brief sections and scenario text, with each hit's neighbors in the record graph
-usage: canon search <TEXT> [--node-kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|brief>]* [--expand <N>] [--top <N>]
+usage: canon search <TEXT> [--node-kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|brief>]* [--expand <N>] [--top <N>]
 ```
 ```bash
 canon search timeout --node-kind finding --json
@@ -286,6 +286,41 @@ usage: canon trace <TRACE_ID>
 ```
 ```bash
 canon trace add-login_1_1 --json
+```
+```text
+# Check every workflow definition and the scale file (workflow/1, scale/1)
+usage: canon workflows check
+```
+```bash
+canon workflows check --json
+```
+```text
+# Record a step of a change done (a workflow_event); refused when a step it requires is pending, or its evidence does not fit the step's kind
+usage: canon workflows done <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --actor <ACTOR_ID> [--evidence <TEXT>] [--workflow-role <NAME>] [--from <EVENT_ID>] [--session <SESSION_ID>] [--dry-run]
+```
+```bash
+canon workflows done add-login --workflow delivery@1.0.0 --step build --evidence "cargo test" --actor impl-1 --session 0f3a9c --json
+```
+```text
+# Show one workflow version as written, or with --effective its steps after composition (extends)
+usage: canon workflows show <ID> [--effective]
+```
+```bash
+canon workflows show delivery@1.0.0 --effective --json
+```
+```text
+# Record a skippable step of a change skipped, with the rationale (a workflow_event)
+usage: canon workflows skip <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --rationale <TEXT> --actor <ACTOR_ID> [--session <SESSION_ID>] [--dry-run]
+```
+```bash
+canon workflows skip add-login --workflow delivery@1.0.0 --step design --rationale "no UI in this change" --actor impl-1 --session 0f3a9c --json
+```
+```text
+# Show where a change stands in its workflows
+usage: canon workflows status <CHANGE_ID>
+```
+```bash
+canon workflows status add-login --json
 ```
 <!-- canon:generated commands-implementer end -->
 

@@ -17,6 +17,8 @@ Options:
       --actor <ACTOR_ID>           The actor recorded as authoring the TRANSITION — not the original finding's author, which is preserved on the record this supersedes [default: canon]
       --role <ROLE>                The role the close is recorded under: the declared one (--as, CANON_ROLE), and --role only when it names that role or none is declared; no role is recorded when neither is given. Only a reviewer closes as rejected or deferred
       --session <SESSION_ID>       The session that authored the TRANSITION (recorded as actor.session_id)
+      --workflow <NAME@VERSION>    The workflow version the record was made in, `<id>@<version>` (with --step); it must be locked. Required with --step, and on every record under canon.yaml `workflows.required: true`. A tag never settles a step: `canon workflows done` does
+      --step <STEP_ID>             The step of --workflow the record was made in; refused while a step it requires is pending in the change
       --promote                    Promote the record this run staged, in the same run; records others staged stay staged (the default under canon.yaml `write: { promote: auto }`)
       --no-promote                 Keep this write staged even under canon.yaml `write: { promote: auto }`
       --repo <DIR>                 The repo to act on (default: the nearest ancestor directory holding a canon.yaml)

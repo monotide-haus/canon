@@ -183,6 +183,8 @@ pub(crate) enum SessionUse {
     Approval,
     /// `canon reviews brief`: the reviewer of a plan.
     PlanReview,
+    /// `canon workflows done|skip|judge|verify` (0.58): the writer of a workflow event.
+    WorkflowEvent,
 }
 
 impl SessionUse {
@@ -190,6 +192,7 @@ impl SessionUse {
         match self {
             Self::Author | Self::Approval => "give the session id of your harness session: a delegated approval is refused to the session of any author record".to_string(),
             Self::PlanReview => format!("give the reviewer's own session id: a delegated approval compares it with the sessions that wrote the brief (SELF_REVIEW). A reviewer started as a child process of another harness inherits that harness's session variables: clear them (`env -u {} -u {SESSION_ENV}`) and pass --session <your session id>", HARNESS_SESSION_ENV.join(" -u ")),
+            Self::WorkflowEvent => "give the session id of your harness session: a step's verification is refused to the session that recorded it done (WORKFLOW_SELF_VERIFY)".to_string(),
         }
     }
 }

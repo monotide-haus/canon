@@ -50,6 +50,10 @@ pub enum RecordKind {
     // reviewed 15th kind. Plain line comment, NOT a doc comment — see the
     // `Subject` note above.
     ChangeState,
+    // One step of a change's progress through a workflow (0.58): done, skipped,
+    // judged or verified. The reviewed 16th kind. Plain line comment, NOT a doc
+    // comment — see the `Subject` note above.
+    WorkflowEvent,
 }
 
 impl RecordKind {
@@ -58,7 +62,7 @@ impl RecordKind {
     /// the fixture round-trip test (task 6.2) both walk, so "twelve
     /// kinds" is asserted structurally (`RecordKind::ALL.len() == 12`)
     /// rather than by a comment that can drift from the enum.
-    pub const ALL: [RecordKind; 13] = [
+    pub const ALL: [RecordKind; 14] = [
         RecordKind::Change,
         RecordKind::Task,
         RecordKind::Scenario,
@@ -72,6 +76,7 @@ impl RecordKind {
         RecordKind::Subject,
         RecordKind::Finding,
         RecordKind::ChangeState,
+        RecordKind::WorkflowEvent,
     ];
 
     /// The wire string this kind serializes to (the `kind` field's
@@ -93,6 +98,7 @@ impl RecordKind {
             RecordKind::Subject => "subject",
             RecordKind::Finding => "finding",
             RecordKind::ChangeState => "change_state",
+            RecordKind::WorkflowEvent => "workflow_event",
         }
     }
 
@@ -156,7 +162,8 @@ impl RecordKind {
             | RecordKind::StrategyItem
             | RecordKind::Evidence
             | RecordKind::Subject
-            | RecordKind::ChangeState => 1,
+            | RecordKind::ChangeState
+            | RecordKind::WorkflowEvent => 1,
         }
     }
 
@@ -294,8 +301,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_thirteen_kinds_present_exactly_once() {
-        assert_eq!(RecordKind::ALL.len(), 13);
+    fn all_fourteen_kinds_present_exactly_once() {
+        assert_eq!(RecordKind::ALL.len(), 14);
         let mut seen = std::collections::HashSet::new();
         for kind in RecordKind::ALL {
             assert!(

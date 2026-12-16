@@ -516,6 +516,52 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "reviews change",
         ],
     ),
+    // 0.58: the workflow module. `define` resolves a version and step and `record` checks a tag, for every command that
+    // names one (the `workflows` leaves, the tagged writers and the brief's frontmatter through `briefs check`); `commands`
+    // (`check`, `show`, `status`) and `write` (`lock` and the event leaves) are the group's handlers, which emit under
+    // a constant the scan cannot read.
+    (
+        "workflow/define.rs",
+        &[
+            "workflows",
+            "evidence add",
+            "evidence add-all",
+            "reviews",
+            "findings create",
+            "findings close",
+            "briefs check",
+            "briefs approve",
+            "briefs get",
+        ],
+    ),
+    (
+        "workflow/record.rs",
+        &[
+            "workflows",
+            "evidence add",
+            "evidence add-all",
+            "reviews",
+            "findings create",
+            "findings close",
+            "briefs check",
+            "briefs approve",
+            "briefs get",
+        ],
+    ),
+    (
+        "workflow/commands.rs",
+        &["workflows check", "workflows show", "workflows status"],
+    ),
+    (
+        "workflow/write.rs",
+        &[
+            "workflows lock",
+            "workflows done",
+            "workflows skip",
+            "workflows judge",
+            "workflows verify",
+        ],
+    ),
 ];
 
 /// An `emit(&format!("canon <prefix> {verb}"), …)` shared by several commands:
@@ -951,7 +997,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
     let needles: Vec<String> = codes.iter().map(|c| format!("\"{c}\"")).collect();
     let defaults: BTreeMap<&str, &[&str]> = FILE_DEFAULTS.iter().copied().collect();
     let mut problems = Vec::new();
-    let mut files: Vec<PathBuf> = ["", "run", "search", "remote"]
+    let mut files: Vec<PathBuf> = ["", "run", "search", "remote", "workflow"]
         .iter()
         .flat_map(|dir| {
             fs::read_dir(src_dir().join(dir))

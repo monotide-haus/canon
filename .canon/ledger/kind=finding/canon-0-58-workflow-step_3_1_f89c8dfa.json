@@ -1,0 +1,22 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-wf-r1",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-wf-r1-s1"
+  },
+  "at": "2026-12-16T17:52:01.308080Z",
+  "change_id": "canon-0-58-workflow-step",
+  "code_tree": "c663750675e202eb59801d0672272107e01fd729",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZZN98KG7C8RR2WP9J5VPK8",
+  "reviewed_sha": "85f6111a73e2b2b008b1776eb87170602e03ce4e",
+  "reviewer": "canon-reviewer-wf-r1",
+  "round": 3,
+  "schema": 2,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "F1 vs F2/Acceptance: `canon workflows check` is read-only and a version with no lock line is WORKFLOW_UNLOCKED, yet F1 flow 1 and the first acceptance bullet say one valid workflow passes check. Say check validates then reports unlocked as a separate problem, or that the test locks first.",
+  "worktree_dirty": false
+}

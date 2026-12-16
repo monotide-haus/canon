@@ -137,9 +137,23 @@
     "severity": {
       "$ref": "#/$defs/FindingSeverity"
     },
+    "step": {
+      "description": "The step of `workflow` (0.58, `--step`).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "summary": {
       "description": "One line of what the finding IS, in the reviewer's own words.",
       "type": "string"
+    },
+    "workflow": {
+      "description": "The workflow version (`<id>@<version>`) the record was made in (0.58, `--workflow`): a tag that names where\nthe record belongs and never settles the step. Absent on a record written without one.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "worktree_dirty": {
       "description": "Whether the working tree's code differed from `HEAD`'s when the round\nwas raised (0.28 D7b).",
@@ -240,7 +254,8 @@
         "evidence",
         "subject",
         "finding",
-        "change_state"
+        "change_state",
+        "workflow_event"
       ]
     },
     "ReviewId": {

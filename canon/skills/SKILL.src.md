@@ -485,6 +485,7 @@ The canonical list of these names is `docs/cli/canon.cli.json`.
 | `canon-inventory` | `canon inventory sync`: index specs into scenario records. |
 | `canon-gate` | Evidence, gates, task checkboxes, hooks. |
 | `canon-review` | Findings and reviews. |
+| `canon-workflows` | Workflow definitions (`workflow/1`, `scale/1`), `canon workflows` and the `--workflow`/`--step` tags. |
 | `canon-artifact-ingest` | `canon ingest-records`: artifacts into verdict trajectories. |
 | `canon-plan-import` | `canon ingest-plans`: plan state into change and task records. |
 | `canon-storage` | Where records live, the `storage:` block, retention, export, purge. |

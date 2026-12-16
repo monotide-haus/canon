@@ -165,6 +165,13 @@
       "format": "uint32",
       "minimum": 0
     },
+    "step": {
+      "description": "The step of `workflow` (0.58, `--step`).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "surface_ref": {
       "type": "array",
       "items": {
@@ -183,6 +190,13 @@
     },
     "verdict": {
       "$ref": "#/$defs/EvidenceVerdict"
+    },
+    "workflow": {
+      "description": "The workflow version (`<id>@<version>`) the record was made in (0.58, `--workflow`): a tag that names where\nthe record belongs and never settles the step. Absent on a record written without one.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "worktree_dirty": {
       "description": "Whether the working tree's code differed from `HEAD`'s when this was\nwritten (0.28 D7b). Absent on a record written before 0.28.",
@@ -604,7 +618,8 @@
         "evidence",
         "subject",
         "finding",
-        "change_state"
+        "change_state",
+        "workflow_event"
       ]
     },
     "ReportFormat": {

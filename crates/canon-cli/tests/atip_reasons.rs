@@ -257,6 +257,18 @@ const AUDIT: &[Row] = &[
     ("SUBJECT_INVALID", "FALSE_SUCCESS", "fix the behavior the audit refuted and record a newer audit"),
     ("SUBJECT_INVALID", "MALFORMED_EVIDENCE", "fix or remove the unreadable record"),
     ("SUBJECT_INVALID", "OPEN_BLOCKER", "close the blocker finding"),
+    ("WORKFLOW_EVIDENCE_INVALID", "WORKFLOW_EVIDENCE_PATTERN", "pass an --evidence value of the step's evidence kind"),
+    ("WORKFLOW_HANDOFF_INVALID", "WORKFLOW_HANDOFF_WRONG_SOURCE", "pass the done event of a step that hands to this one"),
+    ("WORKFLOW_HANDOFF_REQUIRED", "WORKFLOW_HANDOFF_MISSING", "pass --from with the handing step's current done event"),
+    ("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", "restore the published version and put the change in a new version file"),
+    ("WORKFLOW_LOCK_REQUIRED", "WORKFLOW_UNLOCKED", "lock the version and commit the lock"),
+    ("WORKFLOW_NOT_FOUND", "WORKFLOW_UNKNOWN", "name a defined, well-formed workflow version or scale level"),
+    ("WORKFLOW_ROLE_DENIED", "WORKFLOW_ROLE_MISMATCH", "pass a workflow role the step lists"),
+    ("WORKFLOW_ROLE_DENIED", "WORKFLOW_SELF_VERIFY", "have another session and actor verify the step"),
+    ("WORKFLOW_SCALE_INVALID", "WORKFLOW_SCALE_TOO_LOW", "answer every criterion and judge at least the forced level"),
+    ("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_NOT_SKIPPABLE", "do the step instead of skipping it"),
+    ("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_OUT_OF_ORDER", "settle the step it requires first"),
+    ("WORKFLOW_STEP_NOT_FOUND", "WORKFLOW_STEP_UNKNOWN", "name a step of the workflow version"),
 ];
 
 /// The codes whose situations all have one next action, so they have no reasons, though they are said where a reader could expect some: the codes

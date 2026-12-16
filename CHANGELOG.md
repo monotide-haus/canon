@@ -2,6 +2,19 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## Unreleased (0.58)
+
+Workflows: a canon-owned definition format, and workflow and step on every record (`canon-0-58-workflow-step`).
+
+### Added
+
+- `workflow/1` and `scale/1`: the formats of a repository's workflow definitions (`<workflows.root>/<id>/<version>.yaml`) and scale levels, published as `crates/canon-model/schemas/workflow.schema.json` and `scale.schema.json`, by `canon schema workflow --json` and `canon schema scale --json`, and in the `canon-workflows` skills page.
+- `canon.yaml` `workflows:` (`root`, `required`, `patterns`, `scale`), validated by the canon.yaml schema.
+- `canon workflows check` (a verdict: `WORKFLOW_CHECK_FAILED`, exit 1, one problem per line with its file and JSON Pointer), `canon workflows lock` (appends to `.canon/workflows.lock`; a version with no line is `WORKFLOW_LOCK_REQUIRED`, an edited one `WORKFLOW_LOCK_CONFLICT`), `canon workflows show [--effective]` and `canon workflows status <change>`.
+- The record kind `workflow_event`, written by `canon workflows done|skip|judge|verify`: order (`WORKFLOW_STEP_CONFLICT`), revise loops that reopen later steps, skips with a rationale, evidence checked by kind or by a `workflows.patterns` regular expression, scale judgements, workflow roles with independent verification, and handoffs between workflows (`--from <event-id>`).
+- `--workflow <id>@<version>` and `--step <id>` on `canon evidence add` (and its batch and `add-all`), `canon reviews brief|scenario|change` and `canon findings create|close`, and `workflow:`/`step:` in a brief's frontmatter. With `workflows.required: true` a record without them is refused with `WORKFLOW_REQUIRED`.
+- `canon gate check` fails when a record names a workflow version missing from the lock or from the tree, and when two events of one change share a sequence number. `canon status` and `canon subjects get` print where each change stands in its workflows.
+
 ## 0.56.0 (2026-12-16)
 
 Evidence says where it ran, a brief cites its design, and nobody approves a brief they wrote (`canon-0-56-live-proof`, `canon-0-56-brief-design-refs`, `canon-0-56-self-approval`, #246, #242).
