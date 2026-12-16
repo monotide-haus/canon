@@ -25,7 +25,7 @@ The release workflows run it on every build row, right after the build:
 
 It also runs on the binary of an npm package, on any OS, to see it pass or fail:
 
-    npm pack @journeykit/canon-core-linux-x64@0.41.0 && tar xzf journeykit-canon-core-linux-x64-0.41.0.tgz
+    npm pack @monotide/canon-core-linux-x64@0.41.0 && tar xzf monotide-canon-core-linux-x64-0.41.0.tgz
     python3 scripts/check-release-binary.py --target x86_64-unknown-linux-musl package/bin/canon
 
 Every expectation is an option: `--target` picks the defaults of a row and the

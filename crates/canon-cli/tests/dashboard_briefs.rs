@@ -1607,7 +1607,7 @@ fn report_dashboard_02_no_app_is_refused_and_another_projects_dashboard_is_never
     assert_eq!(error["error"]["code"], "DASHBOARD_UNSUPPORTED");
     let hint = error["error"]["hint"]["text"].as_str().unwrap();
     assert!(
-        hint.contains("bun add -g @journeykit/canon")
+        hint.contains("bun add -g @monotide/canon")
             && hint.contains("bun run --cwd packages/dashboard build"),
         "{hint}"
     );

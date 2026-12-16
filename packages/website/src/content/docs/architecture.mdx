@@ -4,7 +4,7 @@ description: The crate map, storage, packaging model, and per-repo layout behind
 ---
 
 canon is **one Rust core**, split into single-purpose crates, distributed as a
-thin JS launcher so any repo can run it with `bunx @journeykit/canon` — no local Rust
+thin JS launcher so any repo can run it with `bunx @monotide/canon` — no local Rust
 toolchain required.
 
 ## Crate map
@@ -24,7 +24,7 @@ toolchain required.
 │    canon-report  report + dashboard data              │
 │    canon-cli     single entrypoint                    │
 │ packages/                                             │
-│    cli           JS launcher (npm: @journeykit/canon) │
+│    cli           JS launcher (npm: @monotide/canon) │
 │    core-<plat>   prebuilt binaries (optionalDeps)     │
 └───────────────────────────────────────────────────────┘
 ```
@@ -142,15 +142,15 @@ writes into a repo is only a stub that points there.
 ## Packaging
 
 canon follows a proven Rust-core→npm packaging pattern (adapted from a
-vendored upstream launcher project): the published `@journeykit/canon`
+vendored upstream launcher project): the published `@monotide/canon`
 package (`packages/cli`) is a thin JS launcher with **no runtime
 dependencies of its own**. Platform-specific `canon-cli` binaries ship as
-`optionalDependencies` (`@journeykit/canon-core-darwin-arm64`,
-`@journeykit/canon-core-linux-arm64`, `@journeykit/canon-core-linux-x64`,
-`@journeykit/canon-core-win32-x64`);
+`optionalDependencies` (`@monotide/canon-core-darwin-arm64`,
+`@monotide/canon-core-linux-arm64`, `@monotide/canon-core-linux-x64`,
+`@monotide/canon-core-win32-x64`);
 npm/Bun installs only the one matching the
 running platform, and the launcher's `bin.js` resolves + execs it. This is
-what makes `bunx @journeykit/canon` work from any repo with zero local Rust toolchain.
+what makes `bunx @monotide/canon` work from any repo with zero local Rust toolchain.
 
 ## Consumer-repo config
 

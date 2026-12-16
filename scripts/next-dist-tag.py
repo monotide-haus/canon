@@ -5,7 +5,7 @@
 prerelease then points users at something older than the stable line. This step reads `npm view <pkg> dist-tags --json`
 and, when `next` exists and is lower than `latest`, runs `npm dist-tag add <pkg>@<version> next`.
 
-    next-dist-tag.py --package @journeykit/canon --version 0.50.0 [--dry-run]
+    next-dist-tag.py --package @monotide/canon --version 0.50.0 [--dry-run]
 
 A dry run reads and judges and moves nothing. A failed npm lookup fails the step; it is never read as "no `next`".
 """

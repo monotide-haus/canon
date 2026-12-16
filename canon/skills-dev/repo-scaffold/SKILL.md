@@ -30,7 +30,7 @@ name match").
 
 ## Add a new CI matrix target / platform package
 
-canon's platform packages follow `@journeykit/canon-core-<platform>` naming
+canon's platform packages follow `@monotide/canon-core-<platform>` naming
 (design D1/D3). Four ship today: `core-darwin-arm64` (macOS 15.0 or later),
 `core-linux-x64` and `core-linux-arm64` (static musl binaries that run on any
 libc, no `libc` filter on the package), `core-win32-x64` (static C runtime).
@@ -56,7 +56,7 @@ architecture, and only the aarch64 musl row has `lg_page: "16"` (jemalloc with
    target's floor (its `TARGETS` table) and `scripts/release-build.py` the
    target (its `TARGETS` table, the manifest's schema).
 4. Add the new platform package to `packages/cli/package.json`'s
-   `optionalDependencies` as `"@journeykit/canon-core-<platform>": "workspace:*"`
+   `optionalDependencies` as `"@monotide/canon-core-<platform>": "workspace:*"`
    and refresh `bun.lock` (`bun install`).
 5. Extend `packages/cli/src/index.ts`'s `resolveTargetPackageName` /
    `resolveRustTargetTriple` (there is no libc detection: a platform and an

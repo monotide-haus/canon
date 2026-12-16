@@ -790,7 +790,7 @@ jobs:
         run: bun audit
 
   launcher:
-    name: "@journeykit/canon launcher (bun test)"
+    name: "@monotide/canon launcher (bun test)"
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     needs: tested

@@ -18,7 +18,7 @@ Scaffold `canon.yaml`, then validate and index a spec corpus.
 1. **Scaffold the config.**
 
    ```bash
-   bunx @journeykit/canon init
+   bunx @monotide/canon init
    ```
 
    Writes a working `canon.yaml`. `canon init` keeps durable, reviewable
@@ -48,7 +48,7 @@ Scaffold `canon.yaml`, then validate and index a spec corpus.
    opens):
 
    ```bash
-   bunx @journeykit/canon init-check
+   bunx @monotide/canon init-check
    ```
 
 2. **Validate the spec corpus.** `.feature` files live at
@@ -56,7 +56,7 @@ Scaffold `canon.yaml`, then validate and index a spec corpus.
    `specs.roots[]` names (`.canon/specs` by default; it is git-tracked):
 
    ```bash
-   bunx @journeykit/canon format .canon/specs
+   bunx @monotide/canon format .canon/specs
    ```
 
    Checks the corpus against canon's artifact-family schemas and layout
@@ -69,7 +69,7 @@ Scaffold `canon.yaml`, then validate and index a spec corpus.
 3. **Materialize the ledger index.**
 
    ```bash
-   bunx @journeykit/canon inventory sync
+   bunx @monotide/canon inventory sync
    ```
 
    Re-validates each configured root with the same `format` pass,
@@ -93,7 +93,7 @@ the status report.
 1. **Scaffold a scenario stub.**
 
    ```bash
-   bunx @journeykit/canon scenarios create --id auth.login.01 \
+   bunx @monotide/canon scenarios create --id auth.login.01 \
      --title "Login rejects bad password" \
      --subject auth-core --lane behavior --actor alice
    ```
@@ -119,7 +119,7 @@ the status report.
 2. **Attest a review.**
 
    ```bash
-   bunx @journeykit/canon reviews scenario auth.login.01 \
+   bunx @monotide/canon reviews scenario auth.login.01 \
      --project root \
      --actor alice \
      --original-spec-ref .canon/specs/kind=feature/area=auth/login.feature \
@@ -135,7 +135,7 @@ the status report.
 3. **Gate the work.**
 
    ```bash
-   bunx @journeykit/canon gate check
+   bunx @monotide/canon gate check
    ```
 
    Runs the coverage / verdict-ledger / staleness / trust-ladder check
@@ -149,7 +149,7 @@ the status report.
 4. **Render the status report.**
 
    ```bash
-   bunx @journeykit/canon report
+   bunx @monotide/canon report
    ```
 
    Renders 9 report marts (trust matrix, role memory,
@@ -183,13 +183,13 @@ records — no hand-authoring required.
    Or bypass `canon.yaml` for a one-shot import:
 
    ```bash
-   bunx @journeykit/canon ingest-plans --dialect superpowers --plan-source docs/superpowers/plans
+   bunx @monotide/canon ingest-plans --dialect superpowers --plan-source docs/superpowers/plans
    ```
 
 2. **Run the import.**
 
    ```bash
-   bunx @journeykit/canon ingest-plans
+   bunx @monotide/canon ingest-plans
    ```
 
    Each `*.md` plan doc under the root becomes one `Change`: `change_id`
@@ -203,8 +203,8 @@ records — no hand-authoring required.
 3. **Read the mirror back.**
 
    ```bash
-   bunx @journeykit/canon query --kind change --json
-   bunx @journeykit/canon query --kind task --json
+   bunx @monotide/canon query --kind change --json
+   bunx @monotide/canon query --kind task --json
    ```
 
    Imported rows are ordinary core records — `canon query` cannot tell
@@ -228,7 +228,7 @@ guidance, then drive it through its evidence-gated lifecycle.
 1. **Author the subject FIRST.**
 
    ```bash
-   bunx @journeykit/canon subjects create checkout-revamp \
+   bunx @monotide/canon subjects create checkout-revamp \
      --domain dev --title "Checkout revamp" --owner-role implementer
    ```
 
@@ -239,7 +239,7 @@ guidance, then drive it through its evidence-gated lifecycle.
 2. **Adopt an imported plan change under it.**
 
    ```bash
-   bunx @journeykit/canon subjects adopt checkout-revamp --change checkout-revamp-plan
+   bunx @monotide/canon subjects adopt checkout-revamp --change checkout-revamp-plan
    ```
 
    This appends the subject to `Change.subject_ids` and the change to the
@@ -255,15 +255,15 @@ guidance, then drive it through its evidence-gated lifecycle.
    the tag lands on the `Scenario` record:
 
    ```bash
-   bunx @journeykit/canon scenarios create --id checkout.cart.01 \
+   bunx @monotide/canon scenarios create --id checkout.cart.01 \
      --title "Adding an item raises the count" --subject checkout-revamp
-   bunx @journeykit/canon inventory sync
+   bunx @monotide/canon inventory sync
    ```
 
 3. **Retrieve subject-scoped guidance before working.**
 
    ```bash
-   bunx @journeykit/canon retrieve --for-role dev --domain dev --subject checkout-revamp
+   bunx @monotide/canon retrieve --for-role dev --domain dev --subject checkout-revamp
    ```
 
    Retrieval tries the area candidates `dev-checkout-revamp` then `dev`
@@ -273,10 +273,10 @@ guidance, then drive it through its evidence-gated lifecycle.
 4. **Drive the lifecycle.**
 
    ```bash
-   bunx @journeykit/canon subjects move checkout-revamp --to specced
-   bunx @journeykit/canon subjects move checkout-revamp --to building
-   bunx @journeykit/canon subjects move checkout-revamp --to verifying
-   bunx @journeykit/canon subjects move checkout-revamp --to shipped
+   bunx @monotide/canon subjects move checkout-revamp --to specced
+   bunx @monotide/canon subjects move checkout-revamp --to building
+   bunx @monotide/canon subjects move checkout-revamp --to verifying
+   bunx @monotide/canon subjects move checkout-revamp --to shipped
    ```
 
    The `verifying → shipped` step is evidence-gated: it succeeds only
@@ -293,15 +293,15 @@ guidance, then drive it through its evidence-gated lifecycle.
    names this command:
 
    ```bash
-   bunx @journeykit/canon subjects move checkout-revamp --to verifying \
+   bunx @monotide/canon subjects move checkout-revamp --to verifying \
      --reason "follow-up: totals round per line" --actor impl
    ```
 
 5. **Read the per-domain management view.**
 
    ```bash
-   bunx @journeykit/canon query --kind subject --domain dev
-   bunx @journeykit/canon report
+   bunx @monotide/canon query --kind subject --domain dev
+   bunx @monotide/canon report
    ```
 
    `canon report`'s Subjects panel rolls up each subject's status ×

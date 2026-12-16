@@ -729,8 +729,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0           # history readers: staleness (none under `staleness.mode: off`), the risk-tier check, remote mode, `canon migrate`, and the code tree
-      # 0. canon on the runner: the npm package carries the binary (`bunx @journeykit/canon` works the same).
-      - run: npm install --global @journeykit/canon
+      # 0. canon on the runner: the npm package carries the binary (`bunx @monotide/canon` works the same).
+      - run: npm install --global @monotide/canon
       # 1. The tests write JUnit to a gitignored path (`target/` here), never beside the sources.
       - run: cargo nextest run --workspace --profile ci
       # 2. Record the run. `if: always()`: a failed run is recorded too, so the divergent verdicts are on the ledger.

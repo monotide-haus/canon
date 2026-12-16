@@ -10,7 +10,7 @@ identical, with no native cross-file consistency check" risk the moment
 (release matrix) both declare a per-target `matrix.settings` table.
 
 This script fails CI the instant the build matrix (or its env, or a
-platform package's `package.json` name, or `@journeykit/canon`'s
+platform package's `package.json` name, or `@monotide/canon`'s
 `optionalDependencies` set) drifts from the others, or publish.yml stops
 fetching exactly what build-native.yml uploads — closing the drift
 hole BEFORE a broken release rather than discovering it via a failed publish.
@@ -2220,7 +2220,7 @@ def main(argv: list[str] | None = None) -> int:
             package_names[pkg_dir] = actual
     platform_names = set(package_names.values())
 
-    # 4. @journeykit/canon's optionalDependencies keys are EXACTLY the set of
+    # 4. @monotide/canon's optionalDependencies keys are EXACTLY the set of
     #    platform package names the build matrix ships (no orphan dep,
     #    no unshipped platform).
     cli_manifest = ROOT / "packages/cli/package.json"
@@ -2229,7 +2229,7 @@ def main(argv: list[str] | None = None) -> int:
         opt_keys = set(opt.keys())
         check(
             opt_keys == platform_names,
-            f"@journeykit/canon optionalDependencies drift:\n  optionalDependencies={sorted(opt_keys)}\n  platform package names ={sorted(platform_names)}",
+            f"@monotide/canon optionalDependencies drift:\n  optionalDependencies={sorted(opt_keys)}\n  platform package names ={sorted(platform_names)}",
         )
     else:
         ERRORS.append("packages/cli/package.json is missing")

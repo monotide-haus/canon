@@ -35,7 +35,7 @@ produced and decides what counts.
 
 ## Operating Context
 
-- Installed per repository from npm: `bunx @journeykit/canon …` (one Rust
+- Installed per repository from npm: `bunx @monotide/canon …` (one Rust
   binary behind a Bun launcher; macOS arm64, Linux x64 and arm64, Windows x64).
 - One user-facing agent skill, projected for Claude Code, Codex, OMP, and
   Pi by `canon skills-install`.

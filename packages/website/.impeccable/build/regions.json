@@ -48,7 +48,7 @@
   {
    "id": "command-text",
    "kind": "text",
-   "note": "monospace command: $ bunx @journeykit/canon init",
+   "note": "monospace command: $ bunx @monotide/canon init",
    "box": {
     "x": 0.0523,
     "y": 0.6977,

@@ -120,7 +120,7 @@ impl DashboardError {
         match self {
             DashboardError::Config(error @ (crate::report::ReportConfigError::Storage(_) | crate::report::ReportConfigError::ProgressDb(_))) => error.to_cli_error(),
             DashboardError::Config(_) => crate::cli_error::refused("CONFIG_INVALID", self.to_string()).reason("DASHBOARD").hint(atip::Hint::text("fix the `learn:` section of canon.yaml, which the dashboard reads (`canon init-check` reports what is wrong)")),
-            DashboardError::NotBuilt(_) => crate::cli_error::failed("DASHBOARD_UNSUPPORTED", self.to_string()).hint(atip::Hint::text("install the release build (`bun add -g @journeykit/canon`), which carries the app; or, in a canon checkout, build it (`bun install --frozen-lockfile && bun run --cwd packages/dashboard build`) and run `canon dashboard` from that checkout")),
+            DashboardError::NotBuilt(_) => crate::cli_error::failed("DASHBOARD_UNSUPPORTED", self.to_string()).hint(atip::Hint::text("install the release build (`bun add -g @monotide/canon`), which carries the app; or, in a canon checkout, build it (`bun install --frozen-lockfile && bun run --cwd packages/dashboard build`) and run `canon dashboard` from that checkout")),
             DashboardError::RepoMissing(_) => crate::read_cause::repo_io_error(self.to_string()),
             DashboardError::PortInUse(_) => crate::cli_error::failed("DASHBOARD_PORT_UNAVAILABLE", self.to_string()).hint(atip::Hint::text("pass `--port <n>` to serve on another port, or `--port 0` for any free one")),
             DashboardError::Io(_) => crate::cli_error::failed("DASHBOARD_FAILED", self.to_string()).hint(atip::Hint::text("the message names the cause: fix it (check that the repository is readable), then run `canon dashboard` again")),

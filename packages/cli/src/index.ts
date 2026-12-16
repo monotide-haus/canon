@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `@journeykit/canon`'s launcher: platform detection, binary resolution,
+// `@monotide/canon`'s launcher: platform detection, binary resolution,
 // argv/exit-code passthrough. Adapted (design D2) from the vendored
 // upstream launcher's `resolveTargetPackageName` / search-path order /
 // self-reference guarding — this file is dense, adversarially-tested logic
@@ -12,7 +12,7 @@
 // takes priority over the packaged binary"): the search-path order here
 // puts the workspace dev build FIRST (`target/<triple>/release/`, then
 // `target/release/`), so `bun run dev` iteration inside the canon monorepo
-// never silently picks up a stale installed `@journeykit/canon-core-<platform>`
+// never silently picks up a stale installed `@monotide/canon-core-<platform>`
 // package. The upstream launcher's own order happens to work the same way in practice
 // (its monorepo-dev candidate is rarely populated), but canon makes the
 // priority explicit and structural rather than incidental.
@@ -26,10 +26,10 @@ const binaryName = process.platform === "win32" ? "canon.exe" : "canon";
 
 const currentDir = fileURLToPath(new URL(".", import.meta.url));
 const dirName = basename(currentDir);
-// In npm/bun install: currentDir = .../node_modules/@journeykit/canon/dist/
-//   cliDir = .../node_modules/@journeykit/canon/
-//   scopeDir = .../node_modules/@journeykit/   (scoped: siblings are
-//              node_modules/@journeykit/canon-core-<platform>/)
+// In npm/bun install: currentDir = .../node_modules/@monotide/canon/dist/
+//   cliDir = .../node_modules/@monotide/canon/
+//   scopeDir = .../node_modules/@monotide/   (scoped: siblings are
+//              node_modules/@monotide/canon-core-<platform>/)
 // In monorepo dev (dist): currentDir = .../packages/cli/dist/
 //   cliDir = .../packages/cli/
 //   scopeDir = .../packages/
@@ -41,7 +41,7 @@ const cliDir = isSubDir ? resolve(currentDir, "..") : currentDir;
 const scopeDir = resolve(cliDir, "..");
 const workspaceRoot = resolve(scopeDir, "..");
 
-// Shipped platforms resolve to a real `@journeykit/canon-core-<platform>`
+// Shipped platforms resolve to a real `@monotide/canon-core-<platform>`
 // package: macOS arm64, Linux x64 and arm64 (static musl binaries, the host
 // libc is not asked), Windows x64. Every other platform/arch combination
 // returns null and hits the "Unsupported platform fails with an actionable
@@ -115,17 +115,17 @@ searchPaths.push(join(workspaceRoot, "target", "release", binaryName));
 //    binary directly rather than through an optionalDependency).
 searchPaths.push(join(cliDir, "bin", binaryName));
 
-// 3. The resolved `@journeykit/canon-core-<platform>` optionalDependency,
+// 3. The resolved `@monotide/canon-core-<platform>` optionalDependency,
 //    in every location a package manager might have placed it. The npm
-//    package is SCOPED under `@journeykit`; `resolveTargetPackageName`
+//    package is SCOPED under `@monotide`; `resolveTargetPackageName`
 //    returns the short `core-<platform>` suffix, which doubles as the
 //    monorepo `packages/<dir>` directory name, so both the scoped package
 //    name and the dir are built from that one suffix here.
-const scope = "@journeykit";
+const scope = "@monotide";
 // Bare package name within the scope dir — on a scoped install scopeDir
-// already IS node_modules/@journeykit/, so the sibling is just this name
+// already IS node_modules/@monotide/, so the sibling is just this name
 // (e.g. "canon-core-darwin-arm64"). Nested/hoisted node_modules paths that
-// start from a node_modules root re-add the "@journeykit" scope segment.
+// start from a node_modules root re-add the "@monotide" scope segment.
 const platformBareName = targetPackage ? `canon-${targetPackage}` : null;
 const platformPkgName = platformBareName ? `${scope}/${platformBareName}` : null;
 if (targetPackage) {
@@ -137,10 +137,10 @@ if (targetPackage) {
 if (platformBareName) {
   searchPaths.push(
     // npm/bun install: sibling scoped package
-    //   node_modules/@journeykit/canon-core-<platform>/bin/...
+    //   node_modules/@monotide/canon-core-<platform>/bin/...
     join(scopeDir, platformBareName, "bin", binaryName),
     // Nested node_modules: non-hoisted / pnpm
-    //   .../@journeykit/canon/node_modules/@journeykit/canon-core-<platform>/bin/...
+    //   .../@monotide/canon/node_modules/@monotide/canon-core-<platform>/bin/...
     join(cliDir, "node_modules", scope, platformBareName, "bin", binaryName),
     // Hoisted edge cases
     join(scopeDir, "node_modules", scope, platformBareName, "bin", binaryName),
@@ -174,9 +174,7 @@ if (!binary) {
   if (platformPkgName) {
     console.error(`  expected optional package: ${platformPkgName}`);
   } else {
-    console.error(
-      "  no @journeykit/canon-core-<platform> package exists for this platform/arch yet",
-    );
+    console.error("  no @monotide/canon-core-<platform> package exists for this platform/arch yet");
   }
   console.error("  build from source: cargo build --release -p canon-cli");
   process.exit(1);

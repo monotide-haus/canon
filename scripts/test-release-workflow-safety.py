@@ -607,24 +607,24 @@ class PackageSetTests(unittest.TestCase):
             self.assertTrue(any("core-linux-arm64" in error for error in errors), (place, errors))
 
     def test_rejects_an_unpublished_package(self) -> None:
-        text = mutate(workflow("publish.yml"), 'PACKAGE: "@journeykit/canon-core-win32-x64"', 'PACKAGE: "@journeykit/canon-core-linux-x64"')
+        text = mutate(workflow("publish.yml"), 'PACKAGE: "@monotide/canon-core-win32-x64"', 'PACKAGE: "@monotide/canon-core-linux-x64"')
         errors = self.check(text)
         self.assertTrue(any("npm publish steps" in error and "core-win32-x64" in error for error in errors), errors)
 
     def test_rejects_a_publish_order_that_does_not_start_with_arm64_and_end_with_the_launcher(self) -> None:
         publish = workflow("publish.yml")
-        arm = 'PACKAGE: "@journeykit/canon-core-linux-arm64"'
-        darwin = 'PACKAGE: "@journeykit/canon-core-darwin-arm64"'
+        arm = 'PACKAGE: "@monotide/canon-core-linux-arm64"'
+        darwin = 'PACKAGE: "@monotide/canon-core-darwin-arm64"'
         swapped = mutate(mutate(mutate(publish, arm, "PACKAGE: TMP"), darwin, arm), "PACKAGE: TMP", darwin)
         self.assertTrue(self.check(swapped))
-        launcher = 'PACKAGE: "@journeykit/canon"'
-        win = 'PACKAGE: "@journeykit/canon-core-win32-x64"'
+        launcher = 'PACKAGE: "@monotide/canon"'
+        win = 'PACKAGE: "@monotide/canon-core-win32-x64"'
         swapped = mutate(mutate(mutate(publish, launcher, "PACKAGE: TMP"), win, launcher), "PACKAGE: TMP", win)
         self.assertTrue(self.check(swapped))
 
     def test_rejects_an_optional_dependency_and_a_lockfile_without_the_package(self) -> None:
         cli = json.loads(repo_file("packages/cli/package.json"))
-        optional = set(cli["optionalDependencies"]) - {"@journeykit/canon-core-linux-arm64"}
+        optional = set(cli["optionalDependencies"]) - {"@monotide/canon-core-linux-arm64"}
         self.assertTrue(any("linux-arm64" in error for error in self.check(optional=optional)))
         lock = mutate(repo_file("bun.lock"), '    "packages/core-linux-arm64": {', '    "packages/other": {')
         self.assertTrue(any("core-linux-arm64" in error for error in self.check(bun_lock=lock)))
@@ -739,7 +739,7 @@ class DryRunTests(unittest.TestCase):
 
     ENV = "          NPM_CONFIG_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}\n"
     PUBLISH_IF = "        if: github.event_name != 'workflow_dispatch' || !inputs.dry_run\n"
-    FIRST_STEP = "      - name: Publish @journeykit/canon-core-linux-arm64 (idempotent)\n"
+    FIRST_STEP = "      - name: Publish @monotide/canon-core-linux-arm64 (idempotent)\n"
 
     def check(self, text: str | None = None) -> list[str]:
         return CHECKER.dry_run_errors(text if text is not None else workflow("publish.yml"), "publish.yml")
@@ -940,7 +940,7 @@ class TarballTests(unittest.TestCase):
         keep = self.ASSIGN
         for extra in ('for TARBALL in x; do :; done', 'read -r TARBALL <<< "x"', 'printf -v TARBALL "%s" x', "read TARBALL"):
             self.assertTrue(self.check(self.assigning(keep + "\n          " + extra, 1)), extra)
-        package = '          PACKAGE: "@journeykit/canon-core-linux-arm64"\n'
+        package = '          PACKAGE: "@monotide/canon-core-linux-arm64"\n'
         self.assertTrue(self.check(mutate(workflow("publish.yml"), package, package + "          TARBALL: ./tarballs/x.tgz\n")))
         step = "      - name: Upgrade npm for OIDC trusted publishing\n"
         self.assertTrue(self.check(mutate(workflow("publish.yml"), step, '      - name: Set it\n        run: echo "TARBALL=./tarballs/x.tgz" >> "$GITHUB_ENV"\n' + step)))
@@ -954,7 +954,7 @@ class TarballTests(unittest.TestCase):
         for extra in ("case x in\n            *-*) TARBALL=tarballs/x.tgz ;;\n          esac", "mapfile -t TARBALL < list.txt", "readarray TARBALL < list.txt", "TARBALL+=x"):
             self.assertTrue(self.check(self.assigning(self.ASSIGN + "\n          " + extra, 1)), extra)
         self.assertTrue(self.check(self.assigning("case x in\n            *-*) TARBALL=tarballs/x.tgz ;;\n          esac", 1)))
-        package = '          PACKAGE: "@journeykit/canon-core-linux-arm64"\n'
+        package = '          PACKAGE: "@monotide/canon-core-linux-arm64"\n'
         for key in ('"TARBALL"', "'TARBALL'"):
             self.assertTrue(self.check(mutate(workflow("publish.yml"), package, package + f"          {key}: ./tarballs/x.tgz\n")), key)
 
@@ -1039,7 +1039,7 @@ class NextTagStepTests(unittest.TestCase):
 
     def test_rejects_the_step_before_the_last_publish(self) -> None:
         head, step = workflow("publish.yml").split(self.STEP)
-        marker = "      - name: Publish @journeykit/canon launcher (idempotent)\n"
+        marker = "      - name: Publish @monotide/canon launcher (idempotent)\n"
         self.assertTrue(self.check(mutate(head, marker, self.STEP + step + "\n" + marker)))
 
     def test_rejects_a_step_that_tags_latest(self) -> None:
