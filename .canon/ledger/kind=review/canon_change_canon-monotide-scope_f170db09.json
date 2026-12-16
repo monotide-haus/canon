@@ -1,0 +1,24 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-scope-r1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-16T12:48:19.212299Z",
+  "change_id": "canon-monotide-scope",
+  "code_tree": "aaf5e141bc05e12317d35ef79c3a116cca6dbc2f",
+  "kind": "review",
+  "pin": "3bdcf7c3e60732c67d801d3e38db79a3db6dd404",
+  "pins": {
+    "checks": [],
+    "scenario_digest": "30569dc42b8e12b0fdf0dd24f13e8f6cffb29c2c30a53237ba348006b8002538",
+    "scenario_digest_scope": "brief"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "origin/main"
+  },
+  "review_id": "01M9ZEAZRCRC61EPN5HVGE7RSN",
+  "reviewer": "canon-reviewer-scope-r1",
+  "schema": 2,
+  "worktree_dirty": false
+}
