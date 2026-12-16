@@ -68,9 +68,28 @@ A change's progress is computed from its `workflow_event` records in sequence or
 
 ### F6 Required mode
 
-`workflows.required: true` makes `--workflow` and `--step` mandatory on every tagged command in F3; a missing pair is `WORKFLOW_REQUIRED`. Records written before the setting was turned on are not judged. The setting is read from `canon.yaml` and validated by its schema like the other sections: the `workflows` section (`root`, `required`, `patterns`) is added to the canon.yaml schema, so an unknown key inside it stays `CONFIG_INVALID`.
+`workflows.required: true` makes `--workflow` and `--step` mandatory on every tagged command in F3; a missing pair is `WORKFLOW_REQUIRED`. Records written before the setting was turned on are not judged. The setting is read from `canon.yaml` and validated by its schema like the other sections: the `workflows` section (`root`, `required`, `patterns`, `scale`) is added to the canon.yaml schema, so an unknown key inside it stays `CONFIG_INVALID`.
 
-Every refusal code this change introduces (`WORKFLOW_CHECK_FAILED`, `WORKFLOW_UNLOCKED`, `WORKFLOW_CHANGED`, `WORKFLOW_UNKNOWN`, `WORKFLOW_STEP_UNKNOWN`, `WORKFLOW_STEP_OUT_OF_ORDER`, `WORKFLOW_STEP_NOT_SKIPPABLE`, `WORKFLOW_EVIDENCE_PATTERN`, `WORKFLOW_REQUIRED`, `WORKFLOW_SCALE_TOO_LOW`, `WORKFLOW_SCALE_REQUIRED`, `WORKFLOW_ROLE_MISMATCH`, `WORKFLOW_SELF_VERIFY`, `WORKFLOW_HANDOFF_MISSING`, `WORKFLOW_HANDOFF_WRONG_SOURCE`, `WORKFLOW_HANDOFF_STALE`) is a row of the error registry with its condition, exit code and retryability, like the existing `EVIDENCE_*` and `FINDING_*` codes; none is an `INPUT_INVALID` reason, because each depends on repository state rather than on parsing. Each row states its condition; all are refusals (exit 2, not retryable) except `WORKFLOW_CHECK_FAILED`, which is a verdict (exit 1). Under required mode `WORKFLOW_REQUIRED` is checked before `WORKFLOW_SCALE_REQUIRED`. Definitions, the scale file and the lock are read from the working tree of the repository the command runs in; remote mode reads them from the same tree it reads `canon.yaml` from. `canon findings close` and `canon evidence add-all` are tagged commands like the others (add-all applies one tag to every record of the batch).
+Refusal codes follow canon's error contract, atip/2 (ATIP-0002 2.1): every `error.code` is `<SUBJECT>_<CONDITION>` with a condition word from that list, registered as a row of the error registry with its condition, exit code and retryability. The names this brief uses for the refusals are the `error.reason` under those codes; none is an `INPUT_INVALID` reason, because each depends on repository state rather than on parsing. All are refusals (exit 2, not retryable) except `WORKFLOW_CHECK_FAILED`, which is a verdict (exit 1).
+
+| `error.code` | `error.reason` |
+| --- | --- |
+| `WORKFLOW_LOCK_REQUIRED` | `WORKFLOW_UNLOCKED` |
+| `WORKFLOW_LOCK_CONFLICT` | `WORKFLOW_CHANGED` |
+| `WORKFLOW_NOT_FOUND` | `WORKFLOW_UNKNOWN` (also: no `workflows.root`, no scale file, an unknown scale level, a level listing a workflow that no longer exists) |
+| `WORKFLOW_STEP_NOT_FOUND` | `WORKFLOW_STEP_UNKNOWN` |
+| `WORKFLOW_STEP_CONFLICT` | `WORKFLOW_STEP_OUT_OF_ORDER` (also: `verify` of a step with no `done`), `WORKFLOW_STEP_NOT_SKIPPABLE` |
+| `WORKFLOW_EVIDENCE_INVALID` | `WORKFLOW_EVIDENCE_PATTERN` (also: required `--evidence` missing) |
+| `WORKFLOW_SCALE_INVALID` | `WORKFLOW_SCALE_TOO_LOW` (also: a malformed, missing or untyped `--answer`) |
+| `WORKFLOW_ROLE_DENIED` | `WORKFLOW_ROLE_MISMATCH`, `WORKFLOW_SELF_VERIFY` |
+| `WORKFLOW_HANDOFF_REQUIRED` | `WORKFLOW_HANDOFF_MISSING` |
+| `WORKFLOW_HANDOFF_INVALID` | `WORKFLOW_HANDOFF_WRONG_SOURCE` |
+| `WORKFLOW_HANDOFF_STALE` | (none) |
+| `WORKFLOW_REQUIRED` | (none) |
+| `WORKFLOW_SCALE_REQUIRED` | (none) |
+| `WORKFLOW_CHECK_FAILED` | (none; verdict) |
+
+Where this brief says a call "is" or "is refused with" one of the reason names, the call returns that reason under its code above. Under required mode `WORKFLOW_REQUIRED` is checked before `WORKFLOW_SCALE_REQUIRED`. Definitions, the scale file and the lock are read from the working tree of the repository the command runs in; remote mode reads them from the same tree it reads `canon.yaml` from. `canon findings close` and `canon evidence add-all` are tagged commands like the others (add-all applies one tag to every record of the batch).
 
 ### F7 Inheritance and composition
 
