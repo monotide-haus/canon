@@ -79,7 +79,7 @@ pub struct BriefApproveArgs {
     /// Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may run the call only with it
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub relayed_via: Option<String>,
-    /// With --relayed-via, where the human answered, one word (`guillotine#169`): kept in the change's `approval-relay.json` beside the digest of the approved brief, never on the `Approved:` line. `canon status` shows it as `approval.relay.ref`; a re-approval without it drops the earlier ref
+    /// With --relayed-via, where the human answered, one word (`ticket#169`): kept in the change's `approval-relay.json` beside the digest of the approved brief, never on the `Approved:` line. `canon status` shows it as `approval.relay.ref`; a re-approval without it drops the earlier ref
     #[arg(long, value_name = "REF", value_parser = crate::cli::trimmed)]
     pub relay_ref: Option<String>,
     /// With --relayed-via or --delegated, the agent's actor id (default: the CANON_ACTOR environment variable)

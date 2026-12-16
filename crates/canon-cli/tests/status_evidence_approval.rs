@@ -160,28 +160,28 @@ fn atip_release050_11_a_relayed_approval_carries_its_ref_in_the_answer_and_in_st
 ) {
     let dir = repo();
     let repo = dir.path();
-    let out = relayed(repo, &["--relay-ref", "guillotine#169"]);
+    let out = relayed(repo, &["--relay-ref", "ticket#169"]);
     assert!(
         out.status.success(),
         "{}",
         String::from_utf8_lossy(&out.stdout)
     );
-    assert_eq!(json(&out)["data"]["relay"]["ref"], "guillotine#169");
+    assert_eq!(json(&out)["data"]["relay"]["ref"], "ticket#169");
     assert!(
         !std::fs::read_to_string(brief_path(repo))
             .unwrap()
-            .contains("guillotine"),
+            .contains("ticket#169"),
         "the Approved: line has no ref"
     );
     let entries: Value = serde_json::from_slice(&std::fs::read(relay_path(repo)).unwrap()).unwrap();
     assert_eq!(entries.as_array().unwrap().len(), 1);
-    assert_eq!(entries[0]["ref"], "guillotine#169");
+    assert_eq!(entries[0]["ref"], "ticket#169");
     let report = status(repo);
     let approval = &subject_of(&report)["approval"];
     assert_eq!(approval["approvedBy"], "Ana");
     assert_eq!(
         approval["relay"],
-        serde_json::json!({ "tool": "ask", "ref": "guillotine#169" })
+        serde_json::json!({ "tool": "ask", "ref": "ticket#169" })
     );
 }
 

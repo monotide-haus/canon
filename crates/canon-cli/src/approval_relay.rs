@@ -1,6 +1,6 @@
 //! `approval-relay.json` (0.50, #167): where a relayed approval says what the human answered to.
 //!
-//! `canon briefs approve --relayed-via ask --relay-ref guillotine#169` records the reference here, in the change's directory
+//! `canon briefs approve --relayed-via ask --relay-ref ticket#169` records the reference here, in the change's directory
 //! beside `brief.md`, as an entry `{digest, ref}` of the approved brief's digest. The `Approved:` line keeps the shape it has
 //! always had, so a 0.49 reader still reads every approval; it only does not see the reference. The file is outside the brief's
 //! digest. `canon status` reads the entry whose `digest` is the one on the approval line, so an entry of an older text of the brief

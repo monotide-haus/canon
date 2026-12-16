@@ -230,10 +230,10 @@ mod tests {
             "approved_by": "journey",
             "approved_at": "2026-12-14T13:24:33Z",
             "note": null,
-            "relay": {"role": "orchestrator", "actor": "canon-PER", "tool": "guillotine"}
+            "relay": {"role": "orchestrator", "actor": "canon-PER", "tool": "chat"}
         });
         assert_eq!(violations(File::PolicyApproval, &approval), []);
-        let relay = serde_json::json!([{"digest": format!("sha256:{}", "b".repeat(64)), "ref": "guillotine:257"}]);
+        let relay = serde_json::json!([{"digest": format!("sha256:{}", "b".repeat(64)), "ref": "ticket:257"}]);
         assert_eq!(violations(File::ApprovalRelay, &relay), []);
         assert_eq!(yaml_violations(File::CanonYaml, ""), Some(Vec::new()));
         assert_eq!(yaml_violations(File::PolicyYaml, ""), Some(Vec::new()));
