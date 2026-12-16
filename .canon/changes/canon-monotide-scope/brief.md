@@ -35,3 +35,5 @@ build
 - The first publish under the new scope (an org token from security, once) and the trusted-publisher setup on npmjs; `npm deprecate` of the five old packages after the release.
 - Moving consumers (pelago, forca, agent-governance, lots, oshiz-qa, rhei-ui, ci); their owners or Renovate move them on release day.
 - Internal registry packages (`@kantoregion/*`), which stay as they are.
+
+Approved: journey 2026-12-16T12:45:08Z — "clean plan review: round 2 approve, no open blocker (review 01M9ZE0GMPRPQM24VETGHNWKZE)" (delegated to orchestrator canon-orchestrator-scope under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01M9ZE0GMPRPQM24VETGHNWKZE) (code tree aaf5e141bc05e12317d35ef79c3a116cca6dbc2f) (brief sha256:30569dc42b8e12b0fdf0dd24f13e8f6cffb29c2c30a53237ba348006b8002538)
