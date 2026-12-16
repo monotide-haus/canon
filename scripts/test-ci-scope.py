@@ -95,6 +95,7 @@ class ScopeSelectionTests(unittest.TestCase):
         self.assertTrue(got["atip_changed"])
         self.assertIn("--test gate", str(got["changed_tests"]))
         self.assertIn("--test atip_catalog_contract", str(got["changed_tests"]))
+        self.assertTrue(got["tests_duckdb"])
 
     def test_workspace_file_change_selects_all_crates_with_empty_filter(self) -> None:
         got = self.decide(["Cargo.toml"])

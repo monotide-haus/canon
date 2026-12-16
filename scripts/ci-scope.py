@@ -311,6 +311,10 @@ def decide(
     atip_changed = cli_affected or any(_matches(path, ATIP_EXTRA_PATHS) for path in files)
     if atip_changed and cli_affected:
         selected_tests.update(ATIP_CONTRACT_TESTS)
+    # canon-cli integration tests run every leaf command (schema_examples,
+    # write_refusal_idempotency), and `canon report` needs the duckdb binary.
+    if cli_affected and selected_tests:
+        tests_duckdb = True
 
     launcher_changed = any(_matches(path, LAUNCHER_PATHS) or _is_package_manifest(path) for path in files)
     dashboard_changed = any(_matches(path, DASHBOARD_PATHS) for path in files)
