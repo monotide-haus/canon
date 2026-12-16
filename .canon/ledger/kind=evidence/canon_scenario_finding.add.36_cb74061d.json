@@ -1,0 +1,34 @@
+{
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T13:49:14.944862Z",
+  "attachments": [
+    {
+      "case": "an_identical_finding_add_is_unchanged_and_writes_nothing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    }
+  ],
+  "code_tree": "bf96022293ba6e87fd98ae6927c18d4426a7c2a7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "bound to the cases of its previous record in the workspace nextest run of canon-model, canon-store, canon-gate and canon-cli (3173 passed, 0 failed)"
+  },
+  "evidence_sha": "73583703a780a2009e91757e4e668f074884c035",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1086,
+  "scenario_id": "finding.add.36",
+  "schema": 1,
+  "staging_id": "ab406257",
+  "verdict": "faithful",
+  "worktree_dirty": true
+}
