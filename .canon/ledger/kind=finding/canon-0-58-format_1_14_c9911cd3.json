@@ -1,0 +1,23 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-058-r1",
+    "role": "reviewer",
+    "session_id": "ac9337d2-454c-40ba-b7d0-0733e7279719"
+  },
+  "at": "2026-12-16T14:29:55.948405Z",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:213",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZKA0CSW94G1715P0RBSNQP",
+  "reviewed_sha": "6f9adc894b836ee92ac602aaa1061655ff822ed3",
+  "reviewer": "canon-reviewer-058-r1",
+  "round": 1,
+  "schema": 2,
+  "seq": 14,
+  "severity": "should_fix",
+  "summary": "P2:  The §5.5 Dublin Core mapping for bibliotheca is absent from both scope exclusions and the implementation detail. The fingerprint convention is disclosed as an assumption but allows the external interface to change before implementation without a defined recorded resolution.",
+  "worktree_dirty": false
+}
