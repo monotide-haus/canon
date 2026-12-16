@@ -1,0 +1,34 @@
+{
+  "actor": {
+    "agent_id": "canon-code-reviewer-237",
+    "role": "reviewer",
+    "session_id": "ses_c73bd1a3d189f837ca7249cb"
+  },
+  "at": "2026-12-16T10:39:33.247045Z",
+  "code_tree": "aa9961b54c115cc86918420bae66141b3cc8eb59",
+  "kind": "review",
+  "pin": "85aea95b650d58bf34736317614ea539870198ca",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gen::tests::format_files_01_a_hand_edited_file_schema_is_drift",
+          "junit:schema_export::tests::format_files_01_five_file_schemas_each_with_its_id"
+        ],
+        "role": "implementer",
+        "verdict": "faithful"
+      }
+    ],
+    "scenario_digest": "43b67f4a15c072766e28ed98e3d30ce8cc3855d3330cc9f4d70e4a247cb748f9",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-57-artifact-schemas/brief.md"
+  },
+  "review_id": "01M9Z6Z6VZFF647S5TAK9CC97E",
+  "reviewer": "canon-code-reviewer-237",
+  "scenario_id": "format.files.01",
+  "schema": 2,
+  "worktree_dirty": false
+}
