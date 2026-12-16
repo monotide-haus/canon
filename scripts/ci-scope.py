@@ -7,10 +7,12 @@ runs execute the full suite (all offline tests, witness, bench-shape, ATIP L2).
 
 The changed files come from `git diff --no-renames --name-only -z <base> HEAD`
 using the checked-out merge commit's first parent (the base). The workspace
-crate dependency graph comes from `cargo metadata --no-deps --format-version 1`.
-Any unreadable diff or metadata fails closed to selecting every crate and job.
+crate dependency graph is parsed directly from `Cargo.toml` and each member's
+`Cargo.toml` with Python's stdlib `tomllib` (no `cargo` / toolchain install
+required). Any unreadable diff or manifest fails closed to selecting every
+crate and job.
 
-    ci-scope.py [--repo <dir>] [--cargo cargo]
+    ci-scope.py [--repo <dir>]
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import tomllib
 
 # Files that affect every workspace crate when touched.
 RUST_WORKSPACE_FILES = (
@@ -81,6 +84,17 @@ AUDIT_PATHS = (
 # Contract tests that assert `.github/workflows/test.yml` and the ATIP fixture agree.
 ATIP_CONTRACT_TESTS = ("atip_catalog_contract", "atip_batch_element_refusal")
 
+# Crates whose tests invoke the DuckDB CLI.
+DUCKDB_CRATES = frozenset({"canon-store", "canon-report"})
+
+# Disjoint non-CLI crate groups so wide PRs compile and test each subset in
+# parallel without compiling all 11 crates on every runner.
+CRATE_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("store-ingest-report", ("canon-store", "canon-ingest", "canon-report")),
+    ("policy-gate-learn-vocab", ("canon-policy", "canon-gate", "canon-learn", "canon-vocab")),
+    ("model-fmt-plugin-server", ("canon-model", "canon-fmt", "canon-plugin", "canon-server")),
+)
+
 
 def _matches(path: str, entries: tuple[str, ...]) -> bool:
     return any(path.startswith(entry) if entry.endswith("/") else path == entry for entry in entries)
@@ -114,47 +128,50 @@ def changed_files(repo: pathlib.Path) -> list[str] | None:
     return [name.decode("utf-8", "surrogateescape") for name in diff.split(b"\0") if name]
 
 
-def load_workspace_graph(repo: pathlib.Path, cargo: str = "cargo") -> tuple[list[str], dict[str, str], dict[str, set[str]]] | None:
-    """Return (all_crates, dir_to_crate, reverse_deps) from `cargo metadata`, or None on error."""
+def load_workspace_graph(repo: pathlib.Path) -> tuple[list[str], dict[str, str], dict[str, set[str]]] | None:
+    """Return (all_crates, dir_to_crate, reverse_deps) by reading workspace Cargo.toml files."""
+    root_manifest = repo / "Cargo.toml"
+    if not root_manifest.is_file():
+        return None
     try:
-        out = subprocess.run(
-            [cargo, "metadata", "--no-deps", "--format-version", "1"],
-            cwd=repo,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
-        meta = json.loads(out)
-    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError):
+        root_doc = tomllib.loads(root_manifest.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
         return None
-    packages = meta.get("packages")
-    if not isinstance(packages, list) or not packages:
+    members = root_doc.get("workspace", {}).get("members")
+    if not isinstance(members, list) or not members:
         return None
-    repo_resolved = repo.resolve()
+
     all_crates: list[str] = []
     dir_to_crate: dict[str, str] = {}
-    workspace_names: set[str] = set()
-    for pkg in packages:
-        name = pkg.get("name")
-        manifest = pkg.get("manifest_path")
-        if not isinstance(name, str) or not isinstance(manifest, str):
+    parsed_members: list[tuple[str, dict]] = []
+    for rel in members:
+        if not isinstance(rel, str):
             continue
-        all_crates.append(name)
-        workspace_names.add(name)
+        manifest = repo / rel / "Cargo.toml"
+        if not manifest.is_file():
+            return None
         try:
-            rel_dir = pathlib.Path(manifest).resolve().parent.relative_to(repo_resolved).as_posix()
-        except ValueError:
-            rel_dir = f"crates/{name}"
-        dir_to_crate[rel_dir.rstrip("/") + "/"] = name
+            doc = tomllib.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError):
+            return None
+        name = doc.get("package", {}).get("name")
+        if not isinstance(name, str) or not name:
+            return None
+        all_crates.append(name)
+        dir_to_crate[rel.strip("/") + "/"] = name
+        parsed_members.append((name, doc))
+
+    workspace_names = set(all_crates)
     reverse_deps: dict[str, set[str]] = {name: set() for name in workspace_names}
-    for pkg in packages:
-        name = pkg.get("name")
-        if name not in workspace_names:
-            continue
-        for dep in pkg.get("dependencies", []):
-            dep_name = dep.get("name")
-            if isinstance(dep_name, str) and dep_name in workspace_names:
-                reverse_deps[dep_name].add(name)
+    for name, doc in parsed_members:
+        for section in ("dependencies", "dev-dependencies", "build-dependencies"):
+            deps = doc.get(section)
+            if not isinstance(deps, dict):
+                continue
+            for dep_key, dep_val in deps.items():
+                dep_name = dep_val.get("package", dep_key) if isinstance(dep_val, dict) else dep_key
+                if dep_name in workspace_names and dep_name != name:
+                    reverse_deps[dep_name].add(name)
     return sorted(all_crates), dir_to_crate, reverse_deps
 
 
@@ -169,6 +186,43 @@ def expand_reverse_deps(seeds: set[str], reverse_deps: dict[str, set[str]]) -> l
                 visited.add(dependent)
                 stack.append(dependent)
     return sorted(visited)
+
+
+def _group_non_cli(non_cli: list[str]) -> list[dict[str, object]]:
+    """Partition affected non-CLI crates into disjoint build/test groups."""
+    if not non_cli:
+        return []
+    if len(non_cli) <= 3:
+        return [
+            {
+                "name": "affected",
+                "flags": " ".join(f"-p {crate}" for crate in non_cli),
+                "duckdb": any(crate in DUCKDB_CRATES for crate in non_cli),
+            }
+        ]
+    remaining = set(non_cli)
+    groups: list[dict[str, object]] = []
+    for group_name, members in CRATE_GROUPS:
+        selected = [crate for crate in members if crate in remaining]
+        if selected:
+            remaining.difference_update(selected)
+            groups.append(
+                {
+                    "name": group_name,
+                    "flags": " ".join(f"-p {crate}" for crate in selected),
+                    "duckdb": any(crate in DUCKDB_CRATES for crate in selected),
+                }
+            )
+    if remaining:
+        extra = sorted(remaining)
+        groups.append(
+            {
+                "name": "extra",
+                "flags": " ".join(f"-p {crate}" for crate in extra),
+                "duckdb": any(crate in DUCKDB_CRATES for crate in extra),
+            }
+        )
+    return groups
 
 
 def decide(
@@ -213,7 +267,6 @@ def decide(
 
     cli_tests_set: set[str] = set()
     for path in files:
-        # Top-level integration test target: crates/canon-cli/tests/<stem>.rs
         if path.startswith("crates/canon-cli/tests/") and path.endswith(".rs"):
             rest = path[len("crates/canon-cli/tests/") :]
             if "/" not in rest:
@@ -251,14 +304,13 @@ def _format_result(
     platformer_changed: bool,
     audit_changed: bool,
 ) -> dict[str, object]:
-    shard_count = 2 if len(non_cli) > 3 else 1
+    groups = _group_non_cli(non_cli)
     return {
         "rust_changed": bool(affected),
         "affected_crates": affected,
         "non_cli_crates": non_cli,
         "non_cli_flags": " ".join(f"-p {crate}" for crate in non_cli),
-        "non_cli_shards": list(range(1, shard_count + 1)),
-        "non_cli_shard_count": shard_count,
+        "non_cli_groups": groups,
         "cli_affected": "canon-cli" in affected,
         "cli_changed_tests": " ".join(f"--test {stem}" for stem in cli_tests),
         "atip_changed": atip_changed,
@@ -272,12 +324,10 @@ def _format_result(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Select affected crates and PR jobs from the pull request diff.")
     parser.add_argument("--repo", default=".", help="the checked-out repository")
-    parser.add_argument("--cargo", default="cargo", help="the cargo binary")
     args = parser.parse_args(argv)
     repo = pathlib.Path(args.repo)
-    graph = load_workspace_graph(repo, args.cargo)
+    graph = load_workspace_graph(repo)
     if graph is None:
-        # Fail closed if cargo metadata cannot be read.
         all_crates = sorted(
             p.name for p in (repo / "crates").iterdir() if p.is_dir() and (p / "Cargo.toml").is_file()
         ) if (repo / "crates").is_dir() else []
@@ -290,7 +340,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"ci-scope: {'changed files unknown' if files is None else f'{len(files)} changed files'} -> "
-        f"crates={result['affected_crates']} atip={result['atip_changed']} "
+        f"crates={result['affected_crates']} groups={len(result['non_cli_groups'])} atip={result['atip_changed']} "
         f"launcher={result['launcher_changed']} platformer={result['platformer_changed']} audit={result['audit_changed']}"
     )
     out = os.environ.get("GITHUB_OUTPUT")
@@ -299,8 +349,7 @@ def main(argv: list[str] | None = None) -> int:
             handle.write(f"rust_changed={'true' if result['rust_changed'] else 'false'}\n")
             handle.write(f"affected_crates={' '.join(result['affected_crates'])}\n")
             handle.write(f"non_cli_flags={result['non_cli_flags']}\n")
-            handle.write(f"non_cli_shards={json.dumps(result['non_cli_shards'], separators=(',', ':'))}\n")
-            handle.write(f"non_cli_shard_count={result['non_cli_shard_count']}\n")
+            handle.write(f"non_cli_groups={json.dumps(result['non_cli_groups'], separators=(',', ':'))}\n")
             handle.write(f"cli_affected={'true' if result['cli_affected'] else 'false'}\n")
             handle.write(f"cli_changed_tests={result['cli_changed_tests']}\n")
             handle.write(f"atip_changed={'true' if result['atip_changed'] else 'false'}\n")

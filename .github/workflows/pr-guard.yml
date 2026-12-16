@@ -46,27 +46,39 @@ jobs:
       - name: Install Rust
         uses: ./.github/actions/setup-rust
 
-      - name: Cache cargo
+      - name: Restore cargo cache
         id: cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          shared-key: canon-pr-guard-man-check
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: canon-test-clippy-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          restore-keys: |
+            canon-test-clippy-deps-${{ hashFiles('rust-toolchain.toml') }}-
 
       - name: What the cache restored
         env:
+          MATCHED_KEY: ${{ steps.cache.outputs.cache-matched-key }}
           EXACT: ${{ steps.cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
           size() { if [ -e "$1" ]; then du -sh "$1" | cut -f1; else echo none; fi; }
           {
             echo '### cargo cache (restored)'
+            echo "- key restored: \`${MATCHED_KEY:-none}\`"
             echo "- exact match: \`${EXACT:-false}\`"
             echo "- target/: $(size target)"
             echo "- ~/.cargo: $(size "$HOME/.cargo")"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: cargo fetch --locked
+        run: cargo fetch --locked
+
       - name: cargo check the man-page generator
-        run: cargo check --locked -p canon-cli --features man --example canon-man
+        run: cargo check --locked --offline -p canon-cli --features man --example canon-man
 
   # The one check a ruleset requires of a pull request (#171). `Test` is filtered by `paths:` and reports nothing for a
   # docs-only PR; `Build Native` always runs and its `scope` job may skip the build, which is green. This job reads both

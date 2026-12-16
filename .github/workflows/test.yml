@@ -127,8 +127,7 @@ jobs:
       rust_changed: ${{ steps.scope.outputs.rust_changed }}
       affected_crates: ${{ steps.scope.outputs.affected_crates }}
       non_cli_flags: ${{ steps.scope.outputs.non_cli_flags }}
-      non_cli_shards: ${{ steps.scope.outputs.non_cli_shards }}
-      non_cli_shard_count: ${{ steps.scope.outputs.non_cli_shard_count }}
+      non_cli_groups: ${{ steps.scope.outputs.non_cli_groups }}
       cli_affected: ${{ steps.scope.outputs.cli_affected }}
       cli_changed_tests: ${{ steps.scope.outputs.cli_changed_tests }}
       atip_changed: ${{ steps.scope.outputs.atip_changed }}
@@ -170,9 +169,9 @@ jobs:
         run: cargo deny --locked check
 
   # Fast PR tests for affected non-CLI crates (unit + integration + doc tests),
-  # sharded across two runners when more than three crates are affected.
+  # split into disjoint crate groups so wide PRs compile each subset in parallel.
   rust-pr-crates:
-    name: affected crates tests, shard ${{ matrix.shard }} (PR)
+    name: affected crates (${{ matrix.group.name }}, PR)
     needs: scope
     if: github.event_name == 'pull_request' && needs.scope.outputs.non_cli_flags != ''
     runs-on: ubuntu-26.04
@@ -180,7 +179,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.scope.outputs.non_cli_shards || '[1]') }}
+        group: ${{ fromJSON(needs.scope.outputs.non_cli_groups || '[{"name":"none","flags":"","duckdb":false}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -206,6 +205,7 @@ jobs:
             canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-
 
       - name: Install the pinned DuckDB CLI
+        if: matrix.group.duckdb == true
         uses: ./.github/actions/setup-duckdb
 
       - name: cargo fetch --locked
@@ -213,20 +213,12 @@ jobs:
 
       - name: cargo nextest run (affected non-CLI crates)
         env:
-          NON_CLI_FLAGS: ${{ needs.scope.outputs.non_cli_flags }}
-          SHARD: ${{ matrix.shard }}
-          SHARD_COUNT: ${{ needs.scope.outputs.non_cli_shard_count }}
+          GROUP_FLAGS: ${{ matrix.group.flags }}
         run: |
           set -euo pipefail
-          read -r -a crate_args <<< "$NON_CLI_FLAGS"
-          if [ "$SHARD_COUNT" -gt 1 ]; then
-            cargo nextest run --locked --offline "${crate_args[@]}" --partition "hash:${SHARD}/${SHARD_COUNT}"
-          else
-            cargo nextest run --locked --offline "${crate_args[@]}"
-          fi
-          if [ "$SHARD" = "1" ]; then
-            cargo test --locked --offline "${crate_args[@]}" --doc
-          fi
+          read -r -a crate_args <<< "$GROUP_FLAGS"
+          cargo nextest run --locked --offline "${crate_args[@]}"
+          cargo test --locked --offline "${crate_args[@]}" --doc
 
   # Fast PR tests for canon-cli: all unit tests (--lib), doc tests, and any
   # directly modified integration test targets (plus ATIP contract tests when
@@ -269,12 +261,13 @@ jobs:
           CLI_CHANGED_TESTS: ${{ needs.scope.outputs.cli_changed_tests }}
         run: |
           set -euo pipefail
-          cargo nextest run --locked --offline -p canon-cli --lib
-          cargo test --locked --offline -p canon-cli --doc
           if [ -n "$CLI_CHANGED_TESTS" ]; then
             read -r -a test_args <<< "$CLI_CHANGED_TESTS"
-            cargo nextest run --locked --offline -p canon-cli "${test_args[@]}"
+            cargo nextest run --locked --offline -p canon-cli --lib "${test_args[@]}"
+          else
+            cargo nextest run --locked --offline -p canon-cli --lib
           fi
+          cargo test --locked --offline -p canon-cli --doc
 
   # Fast PR ATIP check: L1 interface checks with `--fixture` so fixture setup,
   # idempotency/batch declarations, and CLI envelope contract are verified on
