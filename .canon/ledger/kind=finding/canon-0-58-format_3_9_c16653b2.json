@@ -1,0 +1,23 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-058-r3",
+    "role": "reviewer",
+    "session_id": "2165ded7-cf46-482b-abbd-fdf5cdcd5d37"
+  },
+  "at": "2026-12-16T15:33:23.729256Z",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:214",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZQARMA1WVRWN4K2VFE345B",
+  "reviewed_sha": "6bd48459db15ba418d1f4b86d571ea5a626f983e",
+  "reviewer": "canon-reviewer-058-r3",
+  "round": 3,
+  "schema": 2,
+  "seq": 9,
+  "severity": "blocker",
+  "summary": "P1: Use the owner’s recorded approval of the complete cutover as the authority for all incompatible changes it covers.",
+  "worktree_dirty": false
+}
