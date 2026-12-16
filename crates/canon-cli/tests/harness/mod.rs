@@ -328,11 +328,7 @@ pub fn fixture(home: &Path) -> TempDir {
     git(repo, &["init", "-q", "."]);
     ok(repo, home, &["init", "--no-harness"]);
     let config = std::fs::read_to_string(repo.join("canon.yaml")).unwrap();
-    put(
-        repo,
-        "canon.yaml",
-        &format!("{WORKFLOWS_YAML}{config}"),
-    );
+    put(repo, "canon.yaml", &format!("{WORKFLOWS_YAML}{config}"));
     put(repo, "workflows/delivery/1.0.0.yaml", DELIVERY_WORKFLOW);
     put(repo, "workflows-scale/1.0.0.yaml", STORY_SCALE);
     ok(repo, home, &["workflows", "lock"]);
