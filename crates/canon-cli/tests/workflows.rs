@@ -361,9 +361,7 @@ fn workflow_define_02_a_schema_violation_fails_with_its_pointer() {
     let unknown = DELIVERY.replace("    title: Plan\n", "    title: Plan\n    owner: ana\n");
     let problems = check_problems(FILE, &unknown, "");
     assert!(
-        problems
-            .iter()
-            .any(|(f, p)| f == FILE && p.starts_with("/steps/0")),
+        has_problem(&problems, FILE, "/steps/0/owner"),
         "{problems:?}"
     );
     let bad_kind = DELIVERY.replace("schema: workflow/1", "schema: workflow/2");
@@ -678,6 +676,177 @@ fn workflow_lock_04_gate_check_fails_when_a_named_version_leaves_the_lock_or_the
 
 // ------------------------------------------------------------------------------------------------ F3 events and tags
 
+/// One call of a tagged command: who runs it (actor, session) and its arguments without `--workflow`/`--step`.
+struct TaggedCall {
+    actor: &'static str,
+    session: &'static str,
+    args: Vec<String>,
+}
+
+/// Every command that takes a `--workflow`/`--step` tag (F3), ready to run in a [`repo_with`] repository: `evidence
+/// add`, `evidence add-all`, `findings create`, `findings close` (of the finding `a_1_9` this writes, tagged, and
+/// promotes), `reviews brief` (bound to the brief's digest, by another session than the author's), `reviews scenario`
+/// and `reviews change` (of the chore change `c` this creates).
+fn tagged_calls(r: &Path) -> Vec<TaggedCall> {
+    let finding = |seq: &str| -> Vec<String> {
+        [
+            "findings",
+            "create",
+            "--change",
+            "a",
+            "--round",
+            "1",
+            "--seq",
+            seq,
+            "--severity",
+            "should-fix",
+            "--introduced-unknown",
+            "--actor",
+            "rev-1",
+            "--summary",
+            "x",
+        ]
+        .map(str::to_string)
+        .to_vec()
+    };
+    let mut setup = finding("9");
+    setup.extend(["--workflow", WF, "--step", "plan"].map(str::to_string));
+    let refs: Vec<&str> = setup.iter().map(String::as_str).collect();
+    ok(r, &refs);
+    ok(r, &["gate", "promote"]);
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "c",
+            "--subject",
+            "s",
+            "--title",
+            "C",
+            "--change-kind",
+            "chore",
+        ],
+    );
+    let digest = ok(r, &["briefs", "get", "a", "--body"])["data"]["digest"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let words = |args: &[&str]| -> Vec<String> {
+        args.iter().map(std::string::ToString::to_string).collect()
+    };
+    let by = |actor, session, args| TaggedCall {
+        actor,
+        session,
+        args,
+    };
+    vec![
+        by(
+            "impl-1",
+            "s-impl",
+            words(&[
+                "evidence",
+                "add",
+                "--scenario",
+                "cart.add.01",
+                "--class",
+                "test-run",
+                "--ref",
+                "cargo test",
+                "--role",
+                "implementer",
+            ]),
+        ),
+        by(
+            "impl-1",
+            "s-impl",
+            words(&[
+                "evidence",
+                "add-all",
+                "--report",
+                "junit:reports/junit.xml",
+                "--role",
+                "implementer",
+            ]),
+        ),
+        by("rev-1", "s-rev", finding("1")),
+        by(
+            "rev-1",
+            "s-rev",
+            words(&[
+                "findings",
+                "close",
+                "a_1_9",
+                "--disposition",
+                "rejected",
+                "--reason",
+                "by design",
+                "--as",
+                "reviewer",
+                "--actor",
+                "rev-1",
+            ]),
+        ),
+        by(
+            "rev-1",
+            "s-rev",
+            words(&[
+                "reviews",
+                "brief",
+                "a",
+                "--as",
+                "reviewer",
+                "--actor",
+                "rev-1",
+                "--round",
+                "1",
+                "--verdict",
+                "approve",
+                "--digest",
+                &format!("a={digest}"),
+            ]),
+        ),
+        by(
+            "rev-1",
+            "s-rev",
+            words(&[
+                "reviews",
+                "scenario",
+                "cart.add.01",
+                "--actor",
+                "rev-1",
+                "--role",
+                "reviewer",
+                "--original-spec-ref",
+                "docs/prd.md",
+            ]),
+        ),
+        by(
+            "rev-1",
+            "s-rev",
+            words(&[
+                "reviews",
+                "change",
+                "c",
+                "--actor",
+                "rev-1",
+                "--role",
+                "reviewer",
+                "--original-spec-ref",
+                "docs/prd.md",
+            ]),
+        ),
+    ]
+}
+
+/// Run `call` with `extra` arguments after its own.
+fn run_tagged(r: &Path, call: &TaggedCall, extra: &[&str]) -> Output {
+    let mut args: Vec<&str> = call.args.iter().map(String::as_str).collect();
+    args.extend_from_slice(extra);
+    run_as(r, call.actor, call.session, &args)
+}
+
 /// workflow.event.01 (F3): `workflows done` and `skip` write `workflow_event` records with the change, version, step,
 /// event, actor, session and a per-change sequence.
 #[test]
@@ -853,57 +1022,27 @@ fn workflow_event_02_tagged_commands_store_the_tag_and_a_tag_settles_nothing() {
     assert_eq!(status_of(r, "plan"), "pending");
 }
 
-/// workflow.event.03 (F3, failure path): an unknown version and an unknown step are refused by each tagged command and
-/// event writer, with nothing written.
+/// workflow.event.03 (F3, failure path): an unknown version and an unknown step are refused by each event writer and
+/// each tagged command (`evidence add`, `evidence add-all`, `findings create`, `findings close`, `reviews brief`,
+/// `reviews scenario`, `reviews change`), with nothing written.
 #[test]
 fn workflow_event_03_an_unknown_workflow_or_step_is_refused_by_each_command() {
     let dir = repo();
     let r = dir.path();
-    let calls: Vec<Vec<&str>> = vec![
-        vec!["workflows", "done", "a"],
-        vec!["workflows", "skip", "a", "--rationale", "r"],
-        vec!["workflows", "verify", "a", "--result", "pass"],
-        vec![
-            "evidence",
-            "add",
-            "--scenario",
-            "cart.add.01",
-            "--class",
-            "test-run",
-            "--ref",
-            "cargo test",
-            "--role",
-            "implementer",
-        ],
-        vec![
-            "findings",
-            "create",
-            "--change",
-            "a",
-            "--round",
-            "1",
-            "--seq",
-            "1",
-            "--severity",
-            "should-fix",
-            "--introduced-unknown",
-            "--actor",
-            "rev-1",
-            "--summary",
-            "x",
-        ],
-        vec![
-            "reviews",
-            "scenario",
-            "cart.add.01",
-            "--actor",
-            "rev-1",
-            "--role",
-            "reviewer",
-            "--original-spec-ref",
-            "docs/prd.md",
-        ],
-    ];
+    let events = ["done", "skip", "verify"].map(|event| {
+        let mut args = vec!["workflows".to_string(), event.to_string(), "a".to_string()];
+        match event {
+            "skip" => args.extend(["--rationale", "r"].map(str::to_string)),
+            "verify" => args.extend(["--result", "pass"].map(str::to_string)),
+            _ => {}
+        }
+        TaggedCall {
+            actor: "impl-1",
+            session: "s-impl",
+            args,
+        }
+    });
+    let calls: Vec<TaggedCall> = events.into_iter().chain(tagged_calls(r)).collect();
     let before = state(r);
     for call in &calls {
         for (workflow, step, code, reason) in [
@@ -926,13 +1065,12 @@ fn workflow_event_03_an_unknown_workflow_or_step_is_refused_by_each_command() {
                 "WORKFLOW_STEP_UNKNOWN",
             ),
         ] {
-            let mut args = call.clone();
-            args.extend(["--workflow", workflow, "--step", step]);
-            let out = run(r, &args);
+            let out = run_tagged(r, call, &["--workflow", workflow, "--step", step]);
             assert_eq!(
                 refusal(&out),
                 (Some(2), code.to_string(), reason.to_string()),
-                "{args:?}: {}",
+                "{:?} {workflow} {step}: {}",
+                call.args,
                 text(&out)
             );
         }
@@ -1060,25 +1198,52 @@ fn workflow_event_06_status_readers_print_events_and_tags() {
     assert_eq!(status["data"]["tags"][0]["step"], "build");
     assert_eq!(status_of(r, "plan"), "done");
 
-    let human = |args: &[&str]| {
-        let out = hermetic::canon()
-            .args(args)
-            .current_dir(r)
-            .output()
-            .expect("spawn canon");
-        assert!(out.status.success(), "{}", text(&out));
-        String::from_utf8_lossy(&out.stdout).to_string()
+    // `canon status` and `canon subjects get` carry the same summary: each followed workflow's steps, and the counts.
+    let steps_of = |summary: &Value| -> Vec<(String, String)> {
+        summary["workflows"][0]["steps"]
+            .as_array()
+            .unwrap_or_else(|| panic!("no steps in {summary}"))
+            .iter()
+            .map(|s| {
+                (
+                    s["step"].as_str().unwrap().to_string(),
+                    s["status"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect()
     };
-    let line = "delivery@1.0.0: plan done, build pending, check pending, ship pending";
-    assert!(human(&["status"]).contains(line), "{}", human(&["status"]));
-    assert!(
-        human(&["subjects", "get", "s"]).contains(&format!("workflow [a]: {line}")),
-        "{}",
-        human(&["subjects", "get", "s"])
+    let expected: Vec<(String, String)> = [
+        ("plan", "done"),
+        ("build", "pending"),
+        ("check", "pending"),
+        ("ship", "pending"),
+    ]
+    .map(|(s, t)| (s.to_string(), t.to_string()))
+    .to_vec();
+    let status = ok(r, &["status"]);
+    let brief = status["data"]["subjects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|s| s["briefs"].as_array().cloned().unwrap_or_default())
+        .find(|b| b["change"] == "a")
+        .unwrap_or_else(|| panic!("no brief of `a` in {status}"));
+    let summary = &brief["workflow"];
+    assert_eq!(summary["change"], "a", "{brief}");
+    assert_eq!(summary["workflows"][0]["workflow"], WF, "{brief}");
+    assert_eq!(steps_of(summary), expected);
+    assert_eq!(
+        (&summary["events"], &summary["tags"]),
+        (&Value::from(1), &Value::from(1))
     );
     let get = ok(r, &["subjects", "get", "s"]);
-    assert_eq!(get["data"]["workflows"][0]["change"], "a", "{get}");
-    assert_eq!(get["data"]["workflows"][0]["tags"], 1, "{get}");
+    let summary = &get["data"]["workflows"][0];
+    assert_eq!(summary["change"], "a", "{get}");
+    assert_eq!(steps_of(summary), expected);
+    assert_eq!(
+        (&summary["events"], &summary["tags"]),
+        (&Value::from(1), &Value::from(1))
+    );
 }
 
 // ------------------------------------------------------------------------------------------------ F4 order
@@ -1347,78 +1512,35 @@ fn workflow_skip_04_a_declared_kind_takes_its_pattern_from_canon_yaml() {
 
 // ------------------------------------------------------------------------------------------------ F6 required mode
 
-/// workflow.required.01 (F6, failure path): with `workflows.required: true`, an untagged evidence, review, finding and
-/// unapproved brief are refused with `WORKFLOW_REQUIRED` and nothing is written.
+/// workflow.required.01 (F6, failure path): with `workflows.required: true`, every tagged command without a tag
+/// (`evidence add`, `evidence add-all`, `findings create`, `findings close`, `reviews brief`, `reviews scenario`,
+/// `reviews change`) and an unapproved brief without one are refused with `WORKFLOW_REQUIRED`, and nothing is written.
 #[test]
 fn workflow_required_01_an_untagged_record_is_refused_in_required_mode() {
     let dir = repo_with("  required: true\n");
     let r = dir.path();
+    let calls = tagged_calls(r);
     let before = state(r);
-    let calls: Vec<Vec<&str>> = vec![
-        vec![
-            "evidence",
-            "add",
-            "--scenario",
-            "cart.add.01",
-            "--class",
-            "test-run",
-            "--ref",
-            "cargo test",
-            "--role",
-            "implementer",
-        ],
-        vec![
-            "findings",
-            "create",
-            "--change",
-            "a",
-            "--round",
-            "1",
-            "--seq",
-            "1",
-            "--severity",
-            "should-fix",
-            "--introduced-unknown",
-            "--actor",
-            "rev-1",
-            "--summary",
-            "x",
-        ],
-        vec![
-            "reviews",
-            "scenario",
-            "cart.add.01",
-            "--actor",
-            "rev-1",
-            "--role",
-            "reviewer",
-            "--original-spec-ref",
-            "docs/prd.md",
-        ],
-        vec![
-            "evidence",
-            "add-all",
-            "--report",
-            "junit:reports/junit.xml",
-            "--role",
-            "implementer",
-        ],
-        vec!["briefs", "check", "a"],
-    ];
-    for args in &calls {
-        let out = run(r, args);
+    for call in &calls {
+        let out = run_tagged(r, call, &[]);
         assert_eq!(
             refusal(&out),
             (Some(2), "WORKFLOW_REQUIRED".into(), String::new()),
-            "{args:?}: {}",
+            "{:?}: {}",
+            call.args,
             text(&out)
         );
     }
+    let out = run(r, &["briefs", "check", "a"]);
+    assert_eq!(
+        refusal(&out),
+        (Some(2), "WORKFLOW_REQUIRED".into(), String::new()),
+        "{}",
+        text(&out)
+    );
     assert_eq!(state(r), before);
     // Tagged, the same evidence is written.
-    let mut tagged = calls[0].clone();
-    tagged.extend(["--workflow", WF, "--step", "plan"]);
-    let out = run(r, &tagged);
+    let out = run_tagged(r, &calls[0], &["--workflow", WF, "--step", "plan"]);
     assert!(out.status.success(), "{}", text(&out));
 }
 
@@ -1842,6 +1964,67 @@ levels:
     );
 }
 
+/// workflow.scale.07 (F2, F8, failure path): the scale file is locked like a workflow version: edited in place it is
+/// `WORKFLOW_CHANGED`, and a new version that `workflows.scale` names before it is locked is `WORKFLOW_UNLOCKED`, both
+/// for `workflows check` and `workflows judge`; a refused judgement writes nothing.
+#[test]
+fn workflow_scale_07_an_unlocked_or_edited_scale_file_is_refused() {
+    let dir = scale_repo("");
+    let r = dir.path();
+    let refused = |out: &Output, code: &str, reason: &str| {
+        assert_eq!(
+            refusal(out),
+            (Some(2), code.to_string(), reason.to_string()),
+            "{}",
+            text(out)
+        );
+    };
+    write(
+        r,
+        "scale/1.0.0.yaml",
+        &SCALE.replace("title: Full", "title: Everything"),
+    );
+    refused(
+        &run(r, &["workflows", "check"]),
+        "WORKFLOW_LOCK_CONFLICT",
+        "WORKFLOW_CHANGED",
+    );
+    let before = state(r);
+    refused(
+        &judge(r, "full", &["touches-users=yes"]),
+        "WORKFLOW_LOCK_CONFLICT",
+        "WORKFLOW_CHANGED",
+    );
+    assert_eq!(state(r), before);
+
+    write(r, "scale/1.0.0.yaml", SCALE);
+    write(
+        r,
+        "scale/1.1.0.yaml",
+        &SCALE.replace("version: 1.0.0", "version: 1.1.0"),
+    );
+    let config = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
+    write(
+        r,
+        "canon.yaml",
+        &config.replace("scale: scale/1.0.0.yaml", "scale: scale/1.1.0.yaml"),
+    );
+    refused(
+        &run(r, &["workflows", "check"]),
+        "WORKFLOW_LOCK_REQUIRED",
+        "WORKFLOW_UNLOCKED",
+    );
+    let before = state(r);
+    refused(
+        &judge(r, "full", &["touches-users=yes"]),
+        "WORKFLOW_LOCK_REQUIRED",
+        "WORKFLOW_UNLOCKED",
+    );
+    assert_eq!(state(r), before);
+    ok(r, &["workflows", "lock"]);
+    assert_ok(&judge(r, "full", &["touches-users=yes"]));
+}
+
 // ------------------------------------------------------------------------------------------------ F9 verification
 
 const REVIEWED: &str = "schema: workflow/1
@@ -2136,16 +2319,28 @@ fn workflow_handoff_03_a_from_of_the_wrong_step_is_refused() {
     assert_eq!(state(r), before);
 }
 
-/// workflow.handoff.04 (F10, failure path): `--from` naming a handing `done` that a later `done` of the same step
-/// superseded is stale.
-#[test]
-fn workflow_handoff_04_a_superseded_handing_event_is_stale() {
-    let dir = handoff_repo();
-    let r = dir.path();
-    let first = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
-    let second = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
+/// `research@1.0.0` with a `scope` step before `find` (a second `done` of `scope` reopens `find`) and an independent
+/// verification of `find` by the workflow role `rev`.
+const RESEARCH_REVISED: &str = "schema: workflow/1
+id: research
+version: 1.0.0
+title: Research
+steps:
+  - {id: scope, title: Scope, evidence: {required: false, kind: path}, next: [find]}
+  - id: find
+    title: Find
+    outputs: [report]
+    handsTo: [{workflow: build@1.0.0, step: take, output: report}]
+    verify: {role: rev}
+    evidence: {required: false, kind: path}
+    next: [note]
+  - {id: note, title: Note, evidence: {required: false, kind: path}, next: []}
+";
+
+/// The receiving step's first `done` with `--from <stale>` is refused as stale, and writes nothing.
+fn assert_stale(r: &Path, stale: &str) {
     let before = state(r);
-    let out = done_in(r, "b", "build@1.0.0", "take", Some(&first));
+    let out = done_in(r, "b", "build@1.0.0", "take", Some(stale));
     assert_eq!(
         refusal(&out),
         (Some(2), "WORKFLOW_HANDOFF_STALE".into(), String::new()),
@@ -2153,7 +2348,75 @@ fn workflow_handoff_04_a_superseded_handing_event_is_stale() {
         text(&out)
     );
     assert_eq!(state(r), before);
+}
+
+/// workflow.handoff.04 (F10, failure path): `--from` naming a handing `done` that was since reopened, superseded by a
+/// later `done` of the same step, or failed its verification is stale.
+#[test]
+fn workflow_handoff_04_a_reopened_superseded_or_failed_handing_event_is_stale() {
+    // superseded
+    let dir = handoff_repo();
+    let r = dir.path();
+    let first = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
+    let second = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
+    assert_stale(r, &first);
     assert_ok(&done_in(r, "b", "build@1.0.0", "take", Some(&second)));
+
+    let dir = repo_files(
+        "",
+        &[
+            ("workflows/research/1.0.0.yaml", RESEARCH_REVISED),
+            ("workflows/build/1.0.0.yaml", BUILD),
+        ],
+    );
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "b",
+            "--subject",
+            "s",
+            "--title",
+            "B",
+        ],
+    );
+    write(r, ".canon/changes/b/brief.md", &brief(""));
+    // reopened: a second `done` of `scope` reopens `find`, which no later `done` settles
+    assert_ok(&done_in(r, "a", "research@1.0.0", "scope", None));
+    let reopened = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
+    assert_ok(&done_in(r, "a", "research@1.0.0", "scope", None));
+    assert_eq!(
+        statuses(r, "research@1.0.0")
+            .into_iter()
+            .find(|(step, _)| step == "find")
+            .map(|(_, status)| status),
+        Some("reopened".to_string())
+    );
+    assert_stale(r, &reopened);
+    // failed verification: `find` done again, then verified `fail` by the reviewer
+    let failed = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
+    assert_ok(&run_as(
+        r,
+        "rev-1",
+        "s-rev",
+        &[
+            "workflows",
+            "verify",
+            "a",
+            "--workflow",
+            "research@1.0.0",
+            "--step",
+            "find",
+            "--result",
+            "fail",
+            "--workflow-role",
+            "rev",
+        ],
+    ));
+    assert_stale(r, &failed);
 }
 
 /// workflow.handoff.05 (F10, failure path): `workflows check` refuses a `handsTo` naming a missing workflow, step or

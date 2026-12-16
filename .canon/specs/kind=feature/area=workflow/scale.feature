@@ -63,3 +63,14 @@ Feature: workflow scale
     Given a scale file whose criterion changes its text or its answer type between levels, or whose threshold decreases
     When canon workflows check runs
     Then it exits 1 with WORKFLOW_CHECK_FAILED naming the criterion
+
+  # canon: {"schema":1,"at":"2026-12-16T20:34:43Z","actor":{"agent_id":"canon-implementer-wf"}}
+  @subject:workflows
+  @case:failure
+  @flow:canon-0-58-workflow-step.F8
+  @workflow.scale.07
+  Scenario: An unlocked or edited scale file is refused by workflows check and workflows judge
+    Given a locked scale file that was then edited in place, or a new scale version canon.yaml names before it is locked
+    When canon workflows check and canon workflows judge run
+    Then the edited file is refused with WORKFLOW_LOCK_CONFLICT reason WORKFLOW_CHANGED and the unlocked one with WORKFLOW_LOCK_REQUIRED reason WORKFLOW_UNLOCKED, exit 2
+    And a refused judgement writes nothing, and after canon workflows lock the judgement is accepted

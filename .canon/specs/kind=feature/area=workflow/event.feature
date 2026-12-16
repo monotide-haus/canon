@@ -30,7 +30,7 @@ Feature: workflow event
   @workflow.event.03
   Scenario: An unknown workflow, version or step is refused by each tagged command and each event writer with nothing written
     Given a change and a locked workflow
-    When workflows done, skip and verify, evidence add, findings create and reviews scenario name an unknown version, an unknown workflow or an unknown step
+    When workflows done, skip and verify, evidence add, evidence add-all, findings create, findings close, reviews brief, reviews scenario and reviews change name an unknown version, an unknown workflow or an unknown step
     Then each is refused with exit 2, WORKFLOW_NOT_FOUND reason WORKFLOW_UNKNOWN or WORKFLOW_STEP_NOT_FOUND reason WORKFLOW_STEP_UNKNOWN
     And nothing is written
 
@@ -64,4 +64,4 @@ Feature: workflow event
     Given an approved change with a done event and a tagged finding
     When canon workflows status, canon status and canon subjects get run
     Then workflows status lists the event and the tag
-    And status and subjects get print each step of the workflow with its state
+    And the JSON of status and subjects get carries each step of the workflow with its state, and the event and tag counts

@@ -6,9 +6,9 @@ Feature: workflow required
   @case:failure
   @flow:canon-0-58-workflow-step.F6
   @workflow.required.01
-  Scenario: With workflows.required true, an untagged evidence, review or finding is refused with WORKFLOW_REQUIRED and nothing is written
+  Scenario: With workflows.required true, every untagged evidence, review or finding write is refused with WORKFLOW_REQUIRED and nothing is written
     Given canon.yaml with workflows.required true
-    When evidence add, findings create, reviews scenario, evidence add-all and briefs check of an unapproved brief run without workflow and step
+    When evidence add, evidence add-all, findings create, findings close, reviews brief, reviews scenario, reviews change and briefs check of an unapproved brief run without workflow and step
     Then each is refused with WORKFLOW_REQUIRED, exit 2, and nothing is written
     And the same evidence with a tag is written
 

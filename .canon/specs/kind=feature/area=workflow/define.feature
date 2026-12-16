@@ -21,7 +21,7 @@ Feature: workflow define
     Given a workflow file with a field the schema does not know, or a schema value it does not allow
     When canon workflows check runs
     Then it exits 1 with WORKFLOW_CHECK_FAILED
-    And the problem names the file and the JSON Pointer of the field
+    And the problem names the file and the JSON Pointer of the field itself, such as /steps/0/owner for an unknown key of the first step
 
   # canon: {"schema":1,"at":"2026-12-16T18:43:24Z","actor":{"agent_id":"canon-implementer-wf","session_id":"wf058-impl"}}
   @subject:workflows
