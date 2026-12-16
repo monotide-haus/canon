@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="18" skipped="0" failures="0" errors="0" uuid="23a40b25-e3c9-41c2-9a73-507cd6abc3b9" timestamp="2026-12-16T19:32:13.567+09:00" time="5.085">
+    <testsuite name="canon-cli" tests="4" skipped="0" errors="0" failures="0">
+        <testcase name="file_schema::tests::artifact_schema_01_the_documents_canon_writes_conform" classname="canon-cli" timestamp="2026-12-16T19:32:13.572+09:00" time="0.104"/>
+        <testcase name="policy_approval::tests::format_files_06_an_approval_breaking_its_schema_is_unreadable_not_changed" classname="canon-cli" timestamp="2026-12-16T19:32:13.572+09:00" time="0.117"/>
+        <testcase name="file_schema::tests::format_files_03_a_canon_yaml_with_every_section_validates_and_reads" classname="canon-cli" timestamp="2026-12-16T19:32:13.572+09:00" time="0.146"/>
+        <testcase name="policy_approval::tests::format_files_10_policy_approve_validates_the_policy_against_its_schema" classname="canon-cli" timestamp="2026-12-16T19:32:13.572+09:00" time="0.177"/>
+    </testsuite>
+    <testsuite name="canon-cli::canon_yaml_schema" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="format_files_07_a_value_the_schema_does_not_allow_is_refused_at_entry_naming_its_location" classname="canon-cli::canon_yaml_schema" timestamp="2026-12-16T19:32:13.689+09:00" time="0.835"/>
+        <testcase name="format_files_08_unknown_keys_and_bad_values_are_refused_with_the_reason_of_their_section" classname="canon-cli::canon_yaml_schema" timestamp="2026-12-16T19:32:13.719+09:00" time="0.909"/>
+    </testsuite>
+    <testsuite name="canon-cli::brief_format" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="format_files_12_briefs_check_judges_the_frontmatter_by_the_brief_schema_definitions" classname="canon-cli::brief_format" timestamp="2026-12-16T19:32:13.678+09:00" time="1.048"/>
+    </testsuite>
+    <testsuite name="canon-cli::migrate" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="format_files_09_a_removed_placement_key_is_refused_with_its_own_reason_and_migrate_still_runs" classname="canon-cli::migrate" timestamp="2026-12-16T19:32:13.749+09:00" time="1.209"/>
+    </testsuite>
+    <testsuite name="canon-cli::status_evidence_approval" tests="7" skipped="0" errors="0" failures="0">
+        <testcase name="atip_release050_12_a_ref_without_relayed_via_and_a_ref_with_a_space_are_refused_and_nothing_is_written" classname="canon-cli::status_evidence_approval" timestamp="2026-12-16T19:32:14.524+09:00" time="1.054"/>
+        <testcase name="atip_release050_12_a_relay_file_that_cannot_be_written_refuses_before_the_line_is_written" classname="canon-cli::status_evidence_approval" timestamp="2026-12-16T19:32:14.628+09:00" time="1.097"/>
+        <testcase name="atip_release050_12_no_ref_and_no_entry_creates_no_file_and_a_human_approval_has_no_relay" classname="canon-cli::status_evidence_approval" timestamp="2026-12-16T19:32:14.958+09:00" time="1.180"/>
+        <testcase name="format_files_05_status_warns_on_a_broken_relay_file_and_approve_without_a_ref_refuses" classname="canon-cli::status_evidence_approval" timestamp="2026-12-16T19:32:15.725+09:00" time="1.601"/>
+        <testcase name="atip_release050_12_an_approval_without_a_ref_drops_the_earlier_ref" classname="canon-cli::status_evidence_approval" timestamp="2026-12-16T19:32:14.726+09:00" time="2.755"/>
+        <testcase name="format_files_11_briefs_approve_refuses_an_unapproved_policy_that_breaks_its_schema" classname="canon-cli::status_evidence_approval" timestamp="2026-12-16T19:32:16.138+09:00" time="1.785"/>
+        <testcase name="format_files_04_a_broken_relay_file_refuses_briefs_approve_and_is_left_as_it_was" classname="canon-cli::status_evidence_approval" timestamp="2026-12-16T19:32:15.578+09:00" time="3.074"/>
+    </testsuite>
+    <testsuite name="canon-model" tests="3" skipped="0" errors="0" failures="0">
+        <testcase name="gen::tests::format_files_01_a_hand_edited_file_schema_is_drift" classname="canon-model" timestamp="2026-12-16T19:32:17.326+09:00" time="0.161"/>
+        <testcase name="schema_export::tests::format_files_01_five_file_schemas_each_with_its_id" classname="canon-model" timestamp="2026-12-16T19:32:17.481+09:00" time="0.019"/>
+        <testcase name="schema_export::tests::format_files_02_policy_keys_and_brief_sections_come_from_one_source" classname="canon-model" timestamp="2026-12-16T19:32:17.488+09:00" time="0.018"/>
+    </testsuite>
+</testsuites>
