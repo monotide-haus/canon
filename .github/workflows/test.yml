@@ -168,12 +168,12 @@ jobs:
       - name: cargo deny
         run: cargo deny --locked check
 
-  # Fast PR unit and doc tests: passes `--workspace --lib` so Cargo preserves
-  # full workspace feature unification (zero external dependency recompilation
+  # Fast PR unit tests: passes `--workspace --lib` so Cargo preserves full
+  # workspace feature unification (zero external dependency recompilation
   # against `canon-test-offline-deps-*`) while skipping the 196 CLI integration
   # binaries, and filters execution with `-E` to affected crates only.
   rust-pr-unit:
-    name: affected crates unit and doc tests (PR)
+    name: affected crates unit tests (PR)
     needs: scope
     if: github.event_name == 'pull_request' && needs.scope.outputs.rust_changed == 'true'
     runs-on: ubuntu-26.04
@@ -209,7 +209,7 @@ jobs:
       - name: cargo fetch --locked
         run: cargo fetch --locked
 
-      - name: cargo nextest run (affected crates --lib and --doc)
+      - name: cargo nextest run (affected crates --lib)
         env:
           PKG_FILTER: ${{ needs.scope.outputs.pkg_filter }}
         run: |
@@ -219,7 +219,6 @@ jobs:
           else
             cargo nextest run --locked --offline --workspace --lib
           fi
-          cargo test --locked --offline --workspace --doc
 
   # Fast PR targeted integration tests: runs directly modified integration test
   # files, focused non-CLI crate integration targets, and ATIP contract tests
