@@ -1,0 +1,21 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-wf-r1",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-wf-r1-s1"
+  },
+  "at": "2026-12-16T20:43:55.117631Z",
+  "change_id": "canon-0-58-workflow-step",
+  "code_tree": "b6fd733bc8ba29511c70d702fdea64b5714c765b",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MA09GJ8EEF1P0XBA4ETPNAJ5",
+  "reviewed_sha": "bd969b7da5b6a6bf6c70ea805fa5a0af150279be",
+  "reviewer": "canon-reviewer-wf-r1",
+  "round": 4,
+  "schema": 2,
+  "seq": 1,
+  "severity": "note",
+  "summary": "Amendment: code/reason table is consistent with the registry condition words (Required, Conflict, NotFound, Invalid, Denied, Stale, Failed). Residual of _3_2: the scale file has no id, so its lock line and a second scale version are still undefined (a new version is a new file plus a new workflows.scale value). Gate-level failures (missing lock, duplicate event sequence) have no code row.",
+  "worktree_dirty": false
+}
