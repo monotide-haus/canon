@@ -1,0 +1,26 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-wf-r1",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-wf-r1-s1"
+  },
+  "at": "2026-12-16T17:56:10.301035Z",
+  "change_id": "canon-0-58-workflow-step",
+  "code_tree": "c663750675e202eb59801d0672272107e01fd729",
+  "disposition": "fixed",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "round 3: WORKFLOW_ prefixed codes, verdict check, conditions stated (F6)",
+  "resolution_code_tree": "c663750675e202eb59801d0672272107e01fd729",
+  "resolution_sha": "85f6111a73e2b2b008b1776eb87170602e03ce4e",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9ZX8XEHACBX4TRNT2Z5GJWG",
+  "reviewed_sha": "795c90c4e1a7e761665c0b840db0c80596156a8c",
+  "reviewer": "canon-reviewer-wf-r1",
+  "round": 2,
+  "schema": 2,
+  "seq": 9,
+  "severity": "should_fix",
+  "summary": "F6 registry: the 14 flat codes are in the registry but their Condition/exit/retryable are not stated, and `workflows check` should follow the existing verdict convention (BRIEF_CHECK_FAILED, CONFIG_CHECK_FAILED: Condition::Failed `.verdict()`), keeping WORKFLOW_INVALID for a record naming a broken definition. Prefer WORKFLOW_-prefixed names or reasons (WORKFLOW_STEP_UNKNOWN, ...) over ROLE_MISMATCH/SELF_VERIFY/SCALE_* beside FINDING_*/EVIDENCE_*. Missing: a `workflows` reason of CONFIG_INVALID, EVIDENCE_PATTERN for non-evidence writers, and the code for an answer set missing a criterion (F8).",
+  "worktree_dirty": false
+}
