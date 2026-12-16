@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test } from 'bun:test';
 import { LEVELS } from '../src/engine/level';
 import { aabbOverlap } from '../src/engine/collision';
 import {

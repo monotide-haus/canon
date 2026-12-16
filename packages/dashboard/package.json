@@ -12,11 +12,11 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "bun check --no-script && vite build",
     "preview": "vite preview --port 4173",
     "test": "bun test",
     "fixture:build": "bun scripts/build-fixture-snapshot.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script",
     "lint": "oxlint --deny-warnings .",
     "fmt:check": "oxfmt --check src test scripts vite.config.ts"
   },

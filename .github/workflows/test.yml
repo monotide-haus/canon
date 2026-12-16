@@ -950,7 +950,7 @@ jobs:
         run: bun run --cwd packages/dashboard build
 
   platformer:
-    name: examples/platformer (vitest, one test per scenario)
+    name: examples/platformer (bun test, one test per scenario)
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     needs: scope

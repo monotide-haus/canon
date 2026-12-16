@@ -1,0 +1,4 @@
+# `bun test` runs the scenario tests in `tests/`. The preload hosts the React
+# HUD and screens in happy-dom (no WebGL there, so tests stub PixiStage).
+[test]
+preload = ["./tests/setup.ts"]

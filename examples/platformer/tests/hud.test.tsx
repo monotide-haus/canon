@@ -1,5 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import '../src/App.css';
+import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { App } from '../src/App';
 import { HUD } from '../src/hud/HUD';
 import { LEVELS } from '../src/engine/level';
@@ -7,7 +6,7 @@ import { FIXED_DT } from '../src/engine/constants';
 import { GameSimulation } from '../src/engine/simulation';
 import { frozen, level, placeOn, Screen, settle, simOf } from './harness';
 
-vi.mock('../src/render/PixiStage', () => ({ PixiStage: () => null }));
+mock.module('../src/render/PixiStage', () => ({ PixiStage: () => null }));
 
 beforeEach(() => localStorage.clear());
 

@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "bun check --no-script && vite build",
+    "typecheck": "bun check --no-script",
     "preview": "vite preview",
-    "test": "vitest run",
-    "test:junit": "vitest run --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
+    "test": "bun test --timeout 30000",
+    "test:junit": "mkdir -p reports && bun test --timeout 30000 --reporter=junit --reporter-outfile=reports/junit.xml"
   },
   "dependencies": {
     "pixi.js": "^8.6.0",
@@ -16,13 +17,13 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@types/bun": "^1.4.5",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
-    "jsdom": "^26.1.0",
-    "typescript": "^5.6.3",
-    "vite": "^6.4.6",
-    "vitest": "^4.1.12"
+    "typescript": "7.1.1-rc",
+    "vite": "^6.4.6"
   },
   "overrides": {
     "@xmldom/xmldom": "^0.8.15",

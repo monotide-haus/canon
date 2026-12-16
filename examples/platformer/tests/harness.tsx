@@ -68,7 +68,7 @@ export function key(type: 'keydown' | 'keyup', code: string): void {
 }
 
 /**
- * The browser side of the game: <App/> mounted in jsdom, with real keyboard
+ * The browser side of the game: <App/> mounted in happy-dom, with real keyboard
  * input captured by the game's InputCapture and fed to the simulation one
  * render frame at a time by runFrame, exactly as PixiStage's ticker does.
  */

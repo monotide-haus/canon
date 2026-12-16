@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { App } from '../src/App';
 import { FIXED_DT } from '../src/engine/constants';
 import { placeOn, Screen } from './harness';
 
-vi.mock('../src/render/PixiStage', () => ({ PixiStage: () => null }));
+mock.module('../src/render/PixiStage', () => ({ PixiStage: () => null }));
 
 beforeEach(() => localStorage.clear());
 
