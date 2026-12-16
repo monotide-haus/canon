@@ -3,6 +3,9 @@
   "extends": [
     "github>monotide-haus/ci//renovate/default#v1.3.0"
   ],
+  "ignorePaths": [
+    "scripts/test-fixtures/**"
+  ],
   "platformAutomerge": false,
   "packageRules": [
     {

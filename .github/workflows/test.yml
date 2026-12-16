@@ -5,44 +5,36 @@ name: Test
 # `rustc --version` differs from that file. The path-filter-free checks live in
 # pr-guard.yml.
 #
-# `offline` is the baseline workspace suite, run by cargo-nextest — zero network, runs on every PR touching Rust sources — in two partitions
-# (`--partition hash:k/2`, one matrix leg each; the legs share the other steps), with canon's own gate over its own spec corpus on leg 1. The job `witness` after it
-# merges what the legs recorded and holds it against the spec (T9). `launcher` tests the npm launcher every user
-# runs. `platformer` runs the example game's own tests, the ones its
-# scenarios' evidence binds. `bench-shape` (0.29) holds the cost of `canon
-# gate check`, `canon status` and batch `canon evidence add` to the size of
-# the corpus: 10x the corpus may not cost more than 20x the CPU or memory.
-# `offline` and `bench-shape` (0.52, #180) hold the start cost of one call to the instructions callgrind counts for `canon status --json`
-# (`scripts/start-cost.py`, limits in `scripts/start-cost.json`), in the build each job makes: from 0.49 to 0.51 every call built the whole
-# catalog, and the tests took ten times as long with no test failing.
+# Pull requests vs main/manual runs:
+# - `pull_request` runs a fast path targeting under 2 minutes wall clock:
+#   `scope` (`scripts/ci-scope.py`) inspects the PR diff and workspace
+#   manifests to select affected crates (changed crates + transitive reverse
+#   dependents; unmapped non-metadata paths fail closed to the full workspace)
+#   and relevant JS/ATIP jobs. `rust-fmt-deny` checks formatting and `cargo deny`,
+#   `clippy` checks no-unwrap clippy + visibility + git boundary, `rust-pr-unit`
+#   runs nextest unit tests (`--workspace --lib -E ...`), `rust-pr-tests` runs
+#   targeted integration tests (`--workspace --test ...`), and `atip-pr` runs
+#   fast ATIP L1 interface checks with `--fixture` when `canon-cli` or ATIP
+#   files are affected.
+# - `push` (`main`) and `workflow_dispatch` run the complete verification suite
+#   without skipping any test: `rust` (`monotide-haus/ci rust.yml`), `offline`
+#   (all 3,943 offline tests in two partitions inside a network namespace + canon
+#   gate + callgrind dev start cost + fresh-HOME DuckDB + three callers + released
+#   0.50.0 + local Forgejo), `witness` (T9 output coverage across both legs),
+#   `bench-shape` (release binary corpus-size cost shape + callgrind release start
+#   cost), and `atip` (full `atip check --deep L2`).
+# - When `atip` (`--deep L2`) passes on `main` or `workflow_dispatch`, it uploads
+#   `atip-l2-pass-<tree>` which `publish.yml` requires before releasing. If `atip`
+#   fails on `main`, subsequent PRs are not blocked, releases are blocked by the
+#   gate, and `atip-l2-issue` opens (or updates) a GitHub issue mentioning the
+#   commit author.
 #
-# `rust` is the stack standard's Rust job (STD-CI), called from monotide-haus/ci by commit SHA: `rust.yml` runs `cargo fmt --all --check`, `cargo clippy --workspace
-# --all-targets -- -D warnings`, `cargo deny --locked check`, `cargo nextest run --workspace` and the doc tests, in the default features, as the jobs it replaced ran. It replaced the job
-# `deny` and the first clippy step of `clippy`. `mise: true` installs the tools of `mise.toml` (the DuckDB CLI the report and ingest tests run) before its tests.
-# It does not replace `offline`, which keeps only the conditions the shared test lacks (the network namespace, `--offline`, the output witness, the DuckDB and Forgejo tests, the
-# three callers, canon's gate, the start cost), and it runs neither `-D clippy::unwrap_used` nor `scripts/check_visibility.sh` nor `scripts/check_git_boundary.py`:
-# those stay in the jobs below. The call has no `timeout-minutes` (a job that calls a workflow takes none; `rust.yml` limits its job to 60 minutes), skips itself in a
-# seeding run (its own `skip-tested-tree`) and keeps its own cache (Swatinem/rust-cache through the `rust-cache` action of monotide-haus/ci, saved by a push to main
-# and only restored by a pull request run), not the `canon-test-<job>-deps-` ones.
-#
-# Caches (0.42): every cache job restores on every run, by `canon-test-<job>-deps-<hash of rust-toolchain.toml>-<hash of Cargo.lock>-<hash of Cargo.toml>`
-# (its profiles, since 0.52: a profile change builds the dependencies anew), else the newest
-# `canon-test-<job>-deps-<same toolchain hash>-` one; a run on a new toolchain restores nothing and builds cold. Only a push to main saves one, and only when the restore was no exact match and the
-# job's build step succeeded: the dependencies' build alone, `scripts/ci-strip-workspace-build.sh` having taken the workspace crates' own output out. A pull
-# request run never saves, so it cannot fill the repository's cache quota with a copy of main's. Every job has a `timeout-minutes` (three times the longest run
-# measured, rounded up to 5) and a pull request run is cancelled by the next push to the same pull request. The runners are pinned to `ubuntu-26.04`, the image
-# every time and size measured here comes from (the floating label moves to it between 2026-10-19 and 2026-11-19).
-#
-# Tested trees (0.44, `canon-0-44-ci-optimize`): a pull request run whose nine jobs (`offline`, `witness`, `clippy`, `atip`, `bench-shape`, `rust`, `audit`, `launcher`, `platformer`)
-# are all green ends with the job `record`, which uploads the artifact `tested-<tree of the merge ref>` (14 days). The first job `tested`
-# runs on every run; on a push to main it asks `scripts/ci-tested.py` whether that artifact exists for the tree of the pushed commit and came from a green
-# `pull_request` run of this repository's test.yml, and says so in its output `tested`. Only `true` (not `false`, not empty, not a failed job) makes the run a
-# seeding run: `launcher` and `platformer` do not run, and the four cache jobs restore their cache and, when the exact key was restored, end there; when it
-# was not, they build the dependencies and save them as above, and run none of the tests, the checks, the gate or the measurement
-# (`SEED` in each job's `env`). A pull request, a tree no pull request tested (a direct push, a base that moved on) and a manual run run everything.
+# Caches: every cache job restores on every run by
+# `canon-test-<job>-deps-<hash of rust-toolchain.toml>-<hash of Cargo.lock>-<hash of Cargo.toml>`,
+# else the newest `canon-test-<job>-deps-<same toolchain hash>-` key. Only a push
+# to main saves a cache, after `scripts/ci-strip-workspace-build.sh` strips the
+# workspace crates' own build output. Runners are pinned to `ubuntu-26.04`.
 
-# `push` to main is included because canon's releases land as direct
-# pushes: a PR-only trigger never ran on them.
 on:
   push:
     branches: [main]
@@ -52,6 +44,12 @@ on:
       - "Cargo.lock"
       - ".canon/**"
       - "canon.yaml"
+      - "conformance/**"
+      - "docs/cli/canon.cli.json"
+      - "canon/skills/**"
+      - "CHANGELOG.md"
+      - "packages/website/src/content/docs/**"
+      - "schemas/**"
       - "packages/cli/**"
       - "packages/dashboard/**"
       - "packages/*/package.json"
@@ -70,7 +68,10 @@ on:
       - "scripts/check_git_boundary.py"
       - ".github/workflows/test.yml"
       - "scripts/ci-strip-workspace-build.sh"
-      - "scripts/ci-tested.py"
+      - "scripts/ci-scope.py"
+      - "scripts/test-ci-scope.py"
+      - "scripts/check-atip-l2-gate.py"
+      - "scripts/test-check-atip-l2-gate.py"
       - "scripts/start-cost.py"
       - "scripts/start-cost.json"
       - "scripts/test-start-cost.py"
@@ -82,6 +83,12 @@ on:
       - "Cargo.lock"
       - ".canon/**"
       - "canon.yaml"
+      - "conformance/**"
+      - "docs/cli/canon.cli.json"
+      - "canon/skills/**"
+      - "CHANGELOG.md"
+      - "packages/website/src/content/docs/**"
+      - "schemas/**"
       - "packages/cli/**"
       - "packages/dashboard/**"
       - "packages/*/package.json"
@@ -100,7 +107,10 @@ on:
       - "scripts/check_git_boundary.py"
       - ".github/workflows/test.yml"
       - "scripts/ci-strip-workspace-build.sh"
-      - "scripts/ci-tested.py"
+      - "scripts/ci-scope.py"
+      - "scripts/test-ci-scope.py"
+      - "scripts/check-atip-l2-gate.py"
+      - "scripts/test-check-atip-l2-gate.py"
       - "scripts/start-cost.py"
       - "scripts/start-cost.json"
       - "scripts/test-start-cost.py"
@@ -114,100 +124,79 @@ env:
 permissions:
   contents: read
 
-# A new push to a pull request cancels the run before it. A push to main is its own group (the commit is in the name), so no run of main cancels another
-# and none is dropped from the queue; `workflow_dispatch` runs likewise.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Whether a green pull request run already tested the tree of this commit (see the top of this file). It never fails the run: an answer it cannot
-  # read is `false` and the tests run.
-  tested:
-    name: Is this tree already tested
+  # Determine affected crates and fast PR checks from the PR diff and `cargo metadata`.
+  scope:
+    name: Select affected crates and checks
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
     outputs:
-      tested: ${{ steps.tested.outputs.tested }}
+      rust_changed: ${{ steps.scope.outputs.rust_changed }}
+      affected_crates: ${{ steps.scope.outputs.affected_crates }}
+      pkg_filter: ${{ steps.scope.outputs.pkg_filter }}
+      unit_duckdb: ${{ steps.scope.outputs.unit_duckdb }}
+      changed_tests: ${{ steps.scope.outputs.changed_tests }}
+      tests_duckdb: ${{ steps.scope.outputs.tests_duckdb }}
+      atip_changed: ${{ steps.scope.outputs.atip_changed }}
+      launcher_changed: ${{ steps.scope.outputs.launcher_changed }}
+      dashboard_changed: ${{ steps.scope.outputs.dashboard_changed }}
+      platformer_changed: ${{ steps.scope.outputs.platformer_changed }}
+      audit_changed: ${{ steps.scope.outputs.audit_changed }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Ask for the record of this tree
-        id: tested
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          EVENT: ${{ github.event_name }}
-          REF: ${{ github.ref }}
-        run: |
-          set -uo pipefail
-          if [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then
-            tree=$(git rev-parse 'HEAD^{tree}') || tree=
-            if [ -n "$tree" ]; then
-              python3 scripts/ci-tested.py --repo "$REPO" --tree "$tree" || echo "tested=false" >> "$GITHUB_OUTPUT"
-            else
-              echo "tested=false" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            echo "tested=false" >> "$GITHUB_OUTPUT"
-          fi
-
-  # The stack standard's Rust checks (see the top of this file for what it covers and what stays in the jobs below). `rust.yml` is called at the commit v1.0.0 points
-  # to, a full SHA (STD-CI-1); the runner is the pinned `ubuntu-26.04` (a JSON array, no default: STD-CI-2); `cache: github` because these are GitHub-hosted runners.
-  # The called workflow reads the artifacts API (`skip-tested-tree`), so the call grants `actions: read`; a called workflow cannot hold more than its caller gives.
-  # `scripts/check-release-workflow-safety.py` (`ci_call_errors`) holds the call to the SHA, an allowed runner and those permissions, and `record` to waiting for it.
-  # No `features`: the removed clippy and `deny` jobs ran the default features, and so does `offline`; only `atip` builds `remote-fake`, and `features` would also compile out
-  # the test `a_build_without_the_remote_fake_feature_ignores_canon_remote_fake` (it asserts the release shape) from the clippy, nextest and doc-test runs the call makes.
-  rust:
-    name: rust (monotide-haus/ci rust.yml)
-    permissions:
-      actions: read
-      contents: read
-    uses: monotide-haus/ci/.github/workflows/rust.yml@0a34021529d13af0a562d7862bfeb34c495e46ec # v1.3.1
-    with:
-      runs-on: '["ubuntu-26.04"]'
-      cache: github
-      mise: true
-
-  # The same suite again, but under conditions the shared `rust` job cannot give, so not a second run of the same test: a network namespace of its own
-  # (0.51 F8: no local-mode command needs the network), a fresh HOME for DuckDB, three callers, a real Forgejo and the released 0.50.0, the output
-  # witness (T9), canon's own gate and the start cost.
-  #
-  # Two legs (`canon-ci-speed`): leg k of 2 runs cargo-nextest `--partition hash:k/2` of the suite (a split by test count; the two partitions together run each
-  # test once). The steps that must run once are shared out: leg 1 runs the gate, the valgrind install, the start cost and, in its namespace, the doc tests
-  # and the ignored `no_network` check; leg 2 runs the fresh-HOME DuckDB tests, the three callers, the released 0.50.0 and the Forgejo tests (about the same time each).
-  # The output witness reads what the whole suite recorded, so each leg uploads its record and the job `witness` checks the two together, once.
-  offline:
-    name: canon-only conditions, partition ${{ matrix.partition }}/2 (no network, fresh HOME, callers, Forgejo, start cost)
-    runs-on: ubuntu-26.04
-    needs: tested
-    if: ${{ !cancelled() }}
-    strategy:
-      fail-fast: false
-      matrix:
-        partition: [1, 2]
-    env:
-      SEED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.tested.outputs.tested == 'true' }}
-    # The longest run measured was 31.0 minutes (0.52.0, PR #184) as one job; the limit stays at three times that, rounded up to 5, for a leg.
-    timeout-minutes: 95
-    steps:
-      # Full history: `canon gate check` below reads each review written
-      # before review pinning at the commit it pinned (0.16 D6). In a
-      # shallow clone those commits are missing, so the gate can only count
-      # such reviews as undecidable instead of checking them.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 2
+
+      - name: Select affected crates and checks
+        id: scope
+        run: python3 scripts/ci-scope.py
+
+  # Fast PR formatting and dependency policy check (no compilation required).
+  rust-fmt-deny:
+    name: rustfmt and cargo-deny (PR)
+    needs: scope
+    if: github.event_name == 'pull_request' && needs.scope.outputs.rust_changed == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust
         uses: ./.github/actions/setup-rust
 
-      # Pinned: the action by full commit SHA (the one `rust.yml` uses) and the tool by version, from that action's manifest.
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-deny
+
+      - name: cargo fmt
+        run: cargo fmt --all --check
+
+      - name: cargo deny
+        run: cargo deny --locked check
+
+  # Fast PR unit tests: passes `--workspace --lib` so Cargo preserves full
+  # workspace feature unification (zero external dependency recompilation
+  # against `canon-test-offline-deps-*`) while skipping the 196 CLI integration
+  # binaries, and filters execution with `-E` to affected crates only.
+  rust-pr-unit:
+    name: affected crates unit tests (PR)
+    needs: scope
+    if: github.event_name == 'pull_request' && needs.scope.outputs.rust_changed == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: ./.github/actions/setup-rust
+
       - name: Install cargo-nextest
-        if: env.SEED != 'true'
         uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-nextest@0.9.152
@@ -225,7 +214,180 @@ jobs:
           restore-keys: |
             canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-
 
-      # What the restore found, in the run summary: the key (an older one when the match is not exact), and the sizes the job starts from.
+      - name: Install the pinned DuckDB CLI
+        if: needs.scope.outputs.unit_duckdb == 'true'
+        uses: ./.github/actions/setup-duckdb
+
+      - name: cargo fetch --locked
+        run: cargo fetch --locked
+
+      - name: cargo nextest run (affected crates --lib)
+        env:
+          PKG_FILTER: ${{ needs.scope.outputs.pkg_filter }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PKG_FILTER" ]; then
+            cargo nextest run --locked --offline --workspace --lib -E "$PKG_FILTER"
+          else
+            cargo nextest run --locked --offline --workspace --lib
+          fi
+
+  # Fast PR targeted integration tests: runs directly modified integration test
+  # files, focused non-CLI crate integration targets, and ATIP contract tests
+  # under `--workspace --test ...` (zero external dependency recompilation).
+  rust-pr-tests:
+    name: targeted integration tests (PR)
+    needs: scope
+    if: github.event_name == 'pull_request' && needs.scope.outputs.changed_tests != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: ./.github/actions/setup-rust
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-nextest@0.9.152
+
+      - name: Restore cargo cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          restore-keys: |
+            canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-
+
+      - name: Install the pinned DuckDB CLI
+        if: needs.scope.outputs.tests_duckdb == 'true'
+        uses: ./.github/actions/setup-duckdb
+
+      - name: cargo fetch --locked
+        run: cargo fetch --locked
+
+      - name: cargo nextest run (targeted integration tests)
+        env:
+          CHANGED_TESTS: ${{ needs.scope.outputs.changed_tests }}
+        run: |
+          set -euo pipefail
+          read -r -a test_args <<< "$CHANGED_TESTS"
+          cargo nextest run --locked --offline --workspace "${test_args[@]}"
+
+  # Fast PR ATIP check: L1 interface checks with `--fixture` so fixture setup,
+  # idempotency/batch declarations, and CLI envelope contract are verified on
+  # every PR touching canon-cli or ATIP files, while full `--deep L2` runs on
+  # main and gates releases.
+  atip-pr:
+    name: atip check L1 with fixture (PR)
+    needs: scope
+    if: github.event_name == 'pull_request' && needs.scope.outputs.atip_changed == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: ./.github/actions/setup-rust
+
+      - name: Restore cargo cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: canon-test-atip-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          restore-keys: |
+            canon-test-atip-deps-${{ hashFiles('rust-toolchain.toml') }}-
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+
+      - name: Install the checker from the frozen lockfile
+        working-directory: tools/atip-check
+        run: bun install --frozen-lockfile
+
+      - name: cargo fetch --locked
+        run: cargo fetch --locked
+
+      - name: build the canon binary
+        run: cargo build --locked --offline -p canon-cli --features remote-fake
+
+      - name: Install the pinned DuckDB CLI
+        uses: ./.github/actions/setup-duckdb
+
+      - name: atip check, canon at L1 with fixture
+        run: tools/atip-check/node_modules/.bin/atip check --bin target/debug/canon --level L1 --jobs 4 --fixture crates/canon-cli/tests/atip/canon.fixture.json
+
+  # The stack standard's Rust checks (`monotide-haus/ci rust.yml`), full workspace
+  # suite on `push` (`main`) and `workflow_dispatch`.
+  rust:
+    name: rust (monotide-haus/ci rust.yml)
+    if: github.event_name != 'pull_request'
+    permissions:
+      actions: read
+      contents: read
+    uses: monotide-haus/ci/.github/workflows/rust.yml@0a34021529d13af0a562d7862bfeb34c495e46ec # v1.3.1
+    with:
+      runs-on: '["ubuntu-26.04"]'
+      cache: github
+      mise: true
+
+  # Full offline suite under canon-only conditions (`push` to `main` and manual
+  # runs): all 3,943 tests across two partitions in a network namespace, fresh
+  # HOME DuckDB tests, three callers, released 0.50.0, local Forgejo, output
+  # witness (T9), canon's own gate, and dev start cost.
+  offline:
+    name: canon-only conditions, partition ${{ matrix.partition }}/2 (no network, fresh HOME, callers, Forgejo, start cost)
+    runs-on: ubuntu-26.04
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [1, 2]
+    timeout-minutes: 95
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust
+        uses: ./.github/actions/setup-rust
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-nextest@0.9.152
+
+      - name: Restore cargo cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          restore-keys: |
+            canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-
+
       - name: What the cache restored
         env:
           MATCHED_KEY: ${{ steps.cache.outputs.cache-matched-key }}
@@ -241,37 +403,21 @@ jobs:
             echo "- ~/.cargo: $(size "$HOME/.cargo")"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # The report and ingest tests exercise real DuckDB queries; a missing CLI is a failure, not a skip.
       - name: Install the pinned DuckDB CLI
-        if: env.SEED != 'true'
         uses: ./.github/actions/setup-duckdb
 
-      # The remote-mode tests (0.51) run Forgejo on a loopback port; a missing binary is a failure, not a skip.
       - name: Install the pinned Forgejo
-        if: env.SEED != 'true'
         uses: ./.github/actions/setup-forgejo
 
-      # `--offline` keeps the TESTS off the network, but it can only
-      # resolve crates already in the registry cache. On a cache miss
-      # (any Cargo.lock change) the cache is empty and resolution fails
-      # before a single test runs, so fetch the locked set first.
       - name: cargo fetch --locked
-        if: ${{ env.SEED != 'true' || (steps.cache.outputs.cache-hit != 'true' && matrix.partition == 1) }}
         run: cargo fetch --locked
 
-      # The build of every test of the workspace, apart from the run: what is saved to the cache (on main) waits for this step and not for the tests,
-      # so a failing test still leaves the dependencies' build behind. The run below finds everything built. A failed `cargo fetch` stops before it.
       - name: cargo test --workspace --no-run (build the tests)
-        if: ${{ env.SEED != 'true' || (steps.cache.outputs.cache-hit != 'true' && matrix.partition == 1) }}
         id: build
         run: cargo test --workspace --locked --offline --no-run
 
-      # Canon gates its own spec corpus, before the tests: the gate reads the repository's `.canon` records and history, not what the tests write. Scenario
-      # records are regenerable (gitignored) so they are synced from `.canon/specs/` and `examples/platformer/specs/` first; evidence,
-      # findings, and subjects are tracked. This is the step that would have caught nine specced-but-unattested scenarios sitting red for
-      # two weeks while every test passed. A red gate stops the job before the tests run.
       - name: canon gate check (canon's own corpus)
-        if: env.SEED != 'true' && matrix.partition == 1
+        if: matrix.partition == 1
         run: |
           set -euo pipefail
           cargo build --locked --offline -p canon-cli
@@ -279,28 +425,16 @@ jobs:
           ./target/debug/canon gate check
 
       - name: Install valgrind
-        if: env.SEED != 'true' && matrix.partition == 1
+        if: matrix.partition == 1
         uses: ./.github/actions/setup-valgrind
 
-      # The start cost of one call in the build the tests run (dev profile): `scripts/start-cost.py` fails over the limit (see the top of this file).
       - name: the start cost holds (callgrind, dev build)
-        if: env.SEED != 'true' && matrix.partition == 1
+        if: matrix.partition == 1
         run: |
           set -euo pipefail
           python3 scripts/start-cost.py --canon target/debug/canon --build dev
 
-      # `CANON_WITNESS_DIR`: a debug `canon` records each JSON document it prints there (T9),
-      # and the job `witness` holds the recording of both legs against the outputs the spec declares.
-      # The tests of the checker (`atip check`) are the atip repo's: the `atip` crate and the checker are dependencies of canon, no member of this workspace.
-      # The suite runs in a network namespace of its own with only loopback up (0.51 F8: no local-mode command needs the network), as the
-      # runner's own user (a second user namespace maps it back, so a test of file permissions does not run as root); `no_network` then
-      # fails in the same namespace if it had a route out. Ubuntu's AppArmor stops an unprivileged user namespace unless the sysctl allows it.
-      # Four tests are left to the fresh-HOME step: they run `canon report build|snapshot` with a fresh HOME,
-      # and the DuckDB CLI those run fetches its `json` extension from extensions.duckdb.org into that HOME (the view layer's `INSTALL json`); canon itself sends nothing.
-      # They are skipped here by name (a substring, as `cargo test --skip` matched), in the nextest filter `$SKIPS`, which the inner shell reads from its environment.
-      # nextest does not run doc tests: leg 1 runs them (and the ignored `no_network` check) in its namespace, once.
       - name: cargo nextest run --workspace (no network)
-        if: env.SEED != 'true'
         env:
           CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
           PARTITION: ${{ matrix.partition }}
@@ -322,9 +456,8 @@ jobs:
             "
           ' _ "$(id -u)" "$(id -g)"
 
-      # The four tests whose `canon report` calls let DuckDB fetch its `json` extension (the step above says why).
       - name: the tests that run DuckDB with a fresh HOME
-        if: env.SEED != 'true' && matrix.partition == 2
+        if: matrix.partition == 2
         env:
           CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
         run: >-
@@ -332,22 +465,15 @@ jobs:
           --exact a_declared_idempotent_write_leaf_is_a_no_op_the_second_time every_batch_leaf_answers_a_one_element_batch_with_its_batch_report
           ledger_naming_14_a_file_name_that_disagrees_with_its_body_changes_no_count every_leaf_has_an_example_and_it_runs_in_a_scratch_repo
 
-      # The unit tests under three callers (none, an implementer with an actor, an unknown role): a test that reads CANON_ROLE or CANON_ACTOR fails in one of them.
-      # Only canon-cli has such tests, so only its lib runs here; the step above already runs every other crate's lib tests, which read no caller.
       - name: unit tests under three callers
-        if: env.SEED != 'true' && matrix.partition == 2
+        if: matrix.partition == 2
         run: |
           env -u CANON_ROLE -u CANON_ACTOR cargo test -p canon-cli --lib --locked --offline
           env CANON_ROLE=implementer CANON_ACTOR=impl-someone cargo test -p canon-cli --lib --locked --offline
           env -u CANON_ACTOR CANON_ROLE=no-such-role cargo test -p canon-cli --lib --locked --offline
 
-      # Remote mode (0.51) against a local Forgejo 17 and the canon server, with a stand-in for GitHub's OIDC issuer and pull-request lookup on
-      # loopback: `#[ignore]`d in the run above because they need the Forgejo binary, run here with it. Nothing leaves the machine. It records
-      # into the same witness as the run above: the `remote` operations' outputs are emitted only here.
-      # The released canon 0.50.0 (npm's linux x64 package, pinned by its sha256) for the F8 compatibility test: it refuses a repository
-      # in remote mode.
       - name: Fetch the released canon 0.50.0
-        if: env.SEED != 'true' && matrix.partition == 2
+        if: matrix.partition == 2
         run: |
           set -euo pipefail
           dir="$RUNNER_TEMP/canon-0.50.0"
@@ -359,14 +485,12 @@ jobs:
           echo "CANON_050_BIN=$dir/package/bin/canon" >> "$GITHUB_ENV"
 
       - name: remote mode against a local Forgejo
-        if: env.SEED != 'true' && matrix.partition == 2
+        if: matrix.partition == 2
         env:
           CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
         run: cargo test -p canon-server -p canon-cli --locked --offline --test server_forgejo --test remote_mode --test remote_classes -- --ignored
 
-      # What this leg recorded, as one file: the job `witness` merges the two legs' (the file names of the recording are process ids, which two runners can share).
       - name: Gather what this leg recorded
-        if: env.SEED != 'true'
         env:
           CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
           PARTITION: ${{ matrix.partition }}
@@ -376,7 +500,6 @@ jobs:
           find "$CANON_WITNESS_DIR" -name '*.ndjson' -print0 | xargs -0 -r cat > "$RUNNER_TEMP/witness-out/leg-$PARTITION.ndjson"
 
       - name: Hand over the record of this leg (witness)
-        if: env.SEED != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: canon-witness-${{ matrix.partition }}
@@ -385,8 +508,6 @@ jobs:
           retention-days: 1
           overwrite: true
 
-      # Main only, when no cache of this exact key was restored, and only after the build step succeeded: a failed test does not stop it, a failed
-      # `cargo fetch` (before the build) does (see the top of this file).
       - name: Keep only the dependency build
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' && matrix.partition == 1 }}
         env:
@@ -404,15 +525,14 @@ jobs:
             target/
           key: canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
 
-  # The output witness (T9): every output the spec declares was emitted at least once by the suite. The suite ran in the two legs of `offline` (and the
-  # DuckDB and Forgejo tests in leg 2), so this job takes both records, puts them in one directory and runs the check once. It builds only what that test needs,
-  # from the cache of `offline` (restored, never saved). A seeding run has no record to check and skips it.
+  # Output witness (T9): merges both legs of `offline` and checks every declared
+  # output was emitted by the suite.
   witness:
     name: every declared output was emitted by the suite (witness)
     runs-on: ubuntu-26.04
     timeout-minutes: 30
-    needs: [tested, offline]
-    if: ${{ !cancelled() && needs.offline.result == 'success' && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.tested.outputs.tested == 'true') }}
+    needs: offline
+    if: github.event_name != 'pull_request' && needs.offline.result == 'success'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -438,7 +558,6 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/canon-witness
 
-      # A leg whose record is missing or empty would leave outputs unwitnessed that the other leg does not reach: stop before the check says so.
       - name: Both legs handed over a record
         run: |
           set -euo pipefail
@@ -454,21 +573,15 @@ jobs:
           CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
         run: cargo test -p canon-cli --locked --offline --test output_witness_coverage -- --ignored
 
-  # 0.30: the lint gate for rust-coding-rules.md, what `rust.yml` (the `rust` job) does not run. Every Rust job here runs the
-  # toolchain `rust-toolchain.toml` pins; a floating stable adds lints
-  # and would turn a clean tree red with no code change. Bumping the pin
-  # re-checks the lint list (the `-D` flags below and `clippy.toml`) in the same
-  # change. Three steps, each fails on its own: no `unwrap` in production code
-  # (the whole-workspace clippy with tests is `rust.yml`'s), the visibility ban,
-  # and the git boundary (0.39: no git call outside `canon_store::git`).
+  # Lint gate for rust-coding-rules.md: no `unwrap` in production code,
+  # visibility ban, and git boundary. Fast (~35s), runs on PRs (when Rust
+  # changed) and on main.
   clippy:
     name: clippy without unwrap, visibility rule and git boundary
     runs-on: ubuntu-26.04
     timeout-minutes: 10
-    needs: tested
-    if: ${{ !cancelled() }}
-    env:
-      SEED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.tested.outputs.tested == 'true' }}
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (needs.scope.result == 'success' && needs.scope.outputs.rust_changed == 'true')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -504,23 +617,18 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: cargo fetch --locked
-        if: ${{ env.SEED != 'true' || steps.cache.outputs.cache-hit != 'true' }}
         run: cargo fetch --locked
 
       - name: clippy, libraries and binaries without unwrap
-        if: ${{ env.SEED != 'true' || steps.cache.outputs.cache-hit != 'true' }}
         id: build
         run: cargo clippy --workspace --lib --bins --locked -- -D warnings -D clippy::unwrap_used
 
       - name: no pub(super) or pub(in ..) in crate sources
-        if: env.SEED != 'true'
         run: scripts/check_visibility.sh
 
       - name: every git call goes through canon_store::git
-        if: env.SEED != 'true'
         run: python3 scripts/check_git_boundary.py
 
-      # Main only, when no cache of this exact key was restored, and only after the clippy run succeeded (see the top of this file).
       - name: Keep only the dependency build
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
         env:
@@ -540,17 +648,13 @@ jobs:
 
   # Canon declares ATIP 2.0 CLI L2. This job runs the pre-built @journeykit/atip-check 0.9.0
   # (pinned in tools/atip-check/bun.lock) against the binary linked with atip 0.8.0 from crates.io.
-  # --deep checks the declared interface and observed behavior through L2; the default checks only the interface.
-  # The fixture defines repo setup and operation witnesses. The job checks the binary's L2
-  # declaration and ATIP/2 responses against that fixture.
+  # --deep checks the declared interface and observed behavior through L2 on `push` (main) and
+  # manual runs; passing uploads `atip-l2-pass-<tree>` which gates `publish.yml`.
   atip:
     name: atip check --deep L2 (canon)
     runs-on: ubuntu-26.04
     timeout-minutes: 25
-    needs: tested
-    if: ${{ !cancelled() }}
-    env:
-      SEED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.tested.outputs.tested == 'true' }}
+    if: github.event_name != 'pull_request'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -585,50 +689,54 @@ jobs:
             echo "- ~/.cargo: $(size "$HOME/.cargo")"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # The checker is the pre-built `@journeykit/atip-check` (static binaries; the npm start file runs under node): its version and the sha512 of its platform
-      # packages are the lockfile in `tools/atip-check/`, outside the root workspace. The job restores no bun cache, so the install checks the integrity values.
       - name: Setup Bun
-        if: env.SEED != 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
 
       - name: Setup Node
-        if: env.SEED != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
 
       - name: Install the checker from the frozen lockfile
-        if: env.SEED != 'true'
         working-directory: tools/atip-check
         run: bun install --frozen-lockfile
 
       - name: The checker version
-        if: env.SEED != 'true'
         run: tools/atip-check/node_modules/.bin/atip --version
 
       - name: cargo fetch --locked
-        if: ${{ env.SEED != 'true' || steps.cache.outputs.cache-hit != 'true' }}
         run: cargo fetch --locked
 
-      # With the canon server in the process (`remote-fake`, which the fixture's `CANON_REMOTE=fake` selects): the previews and commits of the remote
-      # moves reach it. No release build has it (scripts/check-release-binary.py).
       - name: build the canon binary
-        if: ${{ env.SEED != 'true' || steps.cache.outputs.cache-hit != 'true' }}
         id: build
         run: cargo build --locked --offline -p canon-cli --features remote-fake
 
-      # The checker exercises report.build and report.snapshot, including their batch outputs.
       - name: Install the pinned DuckDB CLI
-        if: env.SEED != 'true'
         uses: ./.github/actions/setup-duckdb
 
       - name: atip check, canon at L2
-        if: env.SEED != 'true'
+        id: check
         run: tools/atip-check/node_modules/.bin/atip check --bin target/debug/canon --level L2 --jobs 4 --deep --fixture crates/canon-cli/tests/atip/canon.fixture.json
 
-      # Main only, when no cache of this exact key was restored, and only after the build step succeeded: a failed check does not stop it (see the top of this file).
+      - name: Record ATIP L2 pass for this tree
+        id: tree
+        run: |
+          set -euo pipefail
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          printf '{"tree":"%s","run":%s,"sha":"%s"}\n' "$tree" "$GITHUB_RUN_ID" "$GITHUB_SHA" > atip-l2-pass.json
+
+      - name: Upload ATIP L2 pass marker
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: atip-l2-pass-${{ steps.tree.outputs.tree }}
+          path: atip-l2-pass.json
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
       - name: Keep only the dependency build
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
         env:
@@ -646,23 +754,53 @@ jobs:
             target/
           key: canon-test-atip-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
 
-  # 0.29 D1: the corpus-size shape gate. Every other job here proves what canon
-  # does; none noticed that `gate check` re-derived whole-corpus data once per
-  # subject or that batch evidence rescanned the ledger once per record, because
-  # both are right at 10 scenarios and slow at 3000. This builds the release
-  # binary (the one users run: lto and opt-level s change the memory shape),
-  # measures it over synthetic corpora of 100 to 1000 scenarios and 10 to 100
-  # batch records (scripts/bench/README.md), and fails when 10x the corpus
-  # costs more than 20x the CPU or peak RSS. CPU and RSS, not wall time, are
-  # judged: a shared runner's load moves wall time and leaves those alone.
+  # If `atip check --deep L2` fails on `main`, file (or update) a GitHub issue
+  # mentioning the commit author so the regression is fixed promptly without
+  # blocking unrelated pull requests. Releases remain blocked by `publish.yml`.
+  atip-l2-issue:
+    name: File issue on main ATIP L2 failure
+    needs: atip
+    if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Open or update ATIP L2 failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          SHORT_SHA="${SHA:0:10}"
+          SUBJECT="$(git log -1 --pretty=%s "$SHA")"
+          AUTHOR_LOGIN="$(gh api "repos/$REPO/commits/$SHA" --jq '.author.login // ""' 2>/dev/null || true)"
+          if [ -n "$AUTHOR_LOGIN" ]; then
+            MENTION="@$AUTHOR_LOGIN"
+          else
+            MENTION="$(git log -1 --pretty='%an' "$SHA")"
+          fi
+          EXISTING="$(gh issue list --repo "$REPO" --state open --search 'in:title "ATIP L2 check failed on main"' --json number --jq '.[0].number // ""')"
+          # shellcheck disable=SC2016
+          BODY="$(printf 'ATIP `--deep` L2 failed on `main`.\n\n- Commit: `%s` (%s)\n- Author: %s\n- Run: %s\n\nReleases are blocked until `atip check --deep L2` passes on `main`. Subsequent pull requests are not blocked.' "$SHA" "$SUBJECT" "$MENTION" "$RUN_URL")"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$REPO" --body "$BODY"
+          else
+            gh issue create --repo "$REPO" --title "ATIP L2 check failed on main ($SHORT_SHA)" --body "$BODY"
+          fi
+
+  # Corpus-size cost-shape gate on the release binary + release start cost
+  # (`push` to `main` and manual runs).
   bench-shape:
     name: corpus-size cost shape (release binary)
     runs-on: ubuntu-26.04
     timeout-minutes: 30
-    needs: tested
-    if: ${{ !cancelled() }}
-    env:
-      SEED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.tested.outputs.tested == 'true' }}
+    if: github.event_name != 'pull_request'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -698,46 +836,38 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: cargo fetch --locked
-        if: ${{ env.SEED != 'true' || steps.cache.outputs.cache-hit != 'true' }}
         run: cargo fetch --locked
 
       - name: cargo build --release -p canon-cli --bin canon
-        if: ${{ env.SEED != 'true' || steps.cache.outputs.cache-hit != 'true' }}
         id: build
         run: cargo build --release --locked --offline -p canon-cli --bin canon
 
       - name: measure the small grid
-        if: env.SEED != 'true'
         env:
           TMPDIR: ${{ runner.temp }}
         run: python3 scripts/bench/run.py --canon target/release/canon --grid small --out "$RUNNER_TEMP/bench.tsv"
 
       - name: the shape holds (10x corpus costs at most 20x)
-        if: env.SEED != 'true'
         run: python3 scripts/bench/check_shape.py "$RUNNER_TEMP/bench.tsv" --max-factor 20
 
       - name: Install valgrind
-        if: env.SEED != 'true'
         uses: ./.github/actions/setup-valgrind
 
-      # The start cost of one call in the release build, and the check's own tests (see the top of this file).
       - name: the start cost holds (callgrind, release build)
-        if: env.SEED != 'true'
         run: |
           set -euo pipefail
           python3 scripts/test-start-cost.py
           python3 scripts/start-cost.py --canon target/release/canon --build release
 
       - name: Upload the measurements
-        if: ${{ always() && env.SEED != 'true' }}
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-shape-tsv
           path: ${{ runner.temp }}/bench.tsv
           if-no-files-found: ignore
+          retention-days: 14
 
-      # Main only, when no cache of this exact key was restored, and only after the release build succeeded: the measurements failing does not stop it
-      # (see the top of this file). The release profile is the one this job builds.
       - name: Keep only the dependency build
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
         env:
@@ -755,17 +885,12 @@ jobs:
             target/
           key: canon-test-bench-shape-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
 
-  # `bun audit` over the three bun lockfiles: the root workspace (`packages/*`, the website and the dashboard among them), `examples/platformer` and
-  # `tools/atip-check` (each has a lockfile of its own), every dependency in them, direct or transitive, dev or not. It reads the lockfile and the npm
-  # advisory endpoint and installs nothing, so no package script runs here. bun is the one `package.json` pins (1.3.14 has `bun audit`), and a
-  # lockfile with any advisory open, at any severity, fails the step: the fix is a patched version, a direct one in the `package.json` or an `overrides`
-  # entry for a transitive one, and a regenerated lockfile. The three steps run whatever the one before found, so one run lists every lockfile.
   audit:
     name: bun audit (root workspace, examples/platformer, tools/atip-check)
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    needs: tested
-    if: ${{ !cancelled() && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.tested.outputs.tested == 'true') }}
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (needs.scope.result == 'success' && needs.scope.outputs.audit_changed == 'true')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -793,8 +918,8 @@ jobs:
     name: "@monotide/canon launcher (bun test)"
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    needs: tested
-    if: ${{ !cancelled() && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.tested.outputs.tested == 'true') }}
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (needs.scope.result == 'success' && needs.scope.outputs.launcher_changed == 'true')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -803,8 +928,6 @@ jobs:
         with:
           bun-version-file: package.json
 
-      # The launcher tests run it under node, as bin.js does for npm users;
-      # Node 26.1+ is the runtime where it replaces itself (process.execve).
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -813,8 +936,6 @@ jobs:
       - name: Install workspace dependencies from the frozen lockfile
         run: bun install --frozen-lockfile
 
-      # The launcher is the `canon` every npm user runs; scripts and hooks
-      # read only its exit status (0.8.0–0.9.0 exited 0 on every refusal).
       - name: bun test (launcher exit status)
         working-directory: packages/cli
         run: bun test
@@ -824,12 +945,16 @@ jobs:
           bun run lint
           bun run fmt:check
 
+      - name: Build dashboard app (when dashboard changed)
+        if: github.event_name != 'pull_request' || needs.scope.outputs.dashboard_changed == 'true'
+        run: bun run --cwd packages/dashboard build
+
   platformer:
     name: examples/platformer (vitest, one test per scenario)
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    needs: tested
-    if: ${{ !cancelled() && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.tested.outputs.tested == 'true') }}
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (needs.scope.result == 'success' && needs.scope.outputs.platformer_changed == 'true')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -838,45 +963,10 @@ jobs:
         with:
           bun-version-file: package.json
 
-      # The example is standalone (not in the root Bun workspace) with its
-      # own lockfile.
       - name: Install the example's dependencies from its frozen lockfile
         working-directory: examples/platformer
         run: bun install --frozen-lockfile
 
-      # Each platformer scenario's evidence binds its case in this junit
-      # report (`canon evidence add-all --report junit:…`); a
-      # red test here is a scenario whose evidence no longer holds.
       - name: bun run test:junit
         working-directory: examples/platformer
         run: bun run test:junit
-
-  # The last job of a pull request run: when the nine jobs above are all green, the tree of this merge ref is recorded as tested (see the top of this
-  # file). Re-running failed jobs until they are green runs it again and replaces the marker. Nothing else uploads a `tested-` artifact.
-  record:
-    name: Record that this tree was tested
-    needs: [offline, witness, clippy, atip, bench-shape, rust, audit, launcher, platformer]
-    if: ${{ github.event_name == 'pull_request' }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Read the tree this run tested
-        id: tree
-        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
-
-      - name: Write the record
-        env:
-          TREE: ${{ steps.tree.outputs.tree }}
-          RUN_ID: ${{ github.run_id }}
-        run: printf '{"tree":"%s","run":%s}\n' "$TREE" "$RUN_ID" > tested.json
-
-      - name: Upload the record
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: tested-${{ steps.tree.outputs.tree }}
-          path: tested.json
-          if-no-files-found: error
-          retention-days: 14
-          overwrite: true
