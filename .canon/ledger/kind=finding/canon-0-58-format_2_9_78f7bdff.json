@@ -1,0 +1,27 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-058a-s3",
+    "role": "reviewer",
+    "session_id": "a8b86ef3-db26-4ec5-aa9f-e246768f2088"
+  },
+  "at": "2026-12-16T17:03:06.353392Z",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:176",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "Brief lines 203, 354–359 and 369 disclose the evidence citation choice and define source-less evidence",
+  "resolution_code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "resolution_sha": "f05b65c931c89eb035fd4fad79d4edff5aef018f",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9ZMVW4GFQ6ZACY3Y7NRQV5M",
+  "reviewed_sha": "36246d1e56b1069f6d94c891eadc6e5e956e26de",
+  "reviewer": "canon-reviewer-058-r2",
+  "round": 2,
+  "schema": 2,
+  "seq": 9,
+  "severity": "should_fix",
+  "summary": "P2: Moving selectors to findings leaves the design's evidence citation treatment implicit and original-source checks omit what happens for source-less evidence",
+  "worktree_dirty": false
+}
