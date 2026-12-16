@@ -85,6 +85,12 @@
       "-eu",
       "-c",
       "o=\"$PWD/.gizmo-origin.git\"; git init -q --bare -b main \"$o\" && git init -q --bare -b main \"$HOME/.canon-remote-fake/fixture/gizmo.git\" && mkdir archive-seed && cd archive-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\n' > canon.yaml && git add canon.yaml && git commit -qm seed && git remote add origin https://github.com/fixture/gizmo.git && git config url.\"$o\".insteadOf https://github.com/fixture/gizmo.git && git push -q origin main && git fetch -q --no-write-fetch-head origin main && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main"
+    ],
+    [
+      "sh",
+      "-eu",
+      "-c",
+      "mkdir -p workflow-seed/workflows/fixture workflow-seed/workflows-scale && cd workflow-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\nworkflows:\\n  root: workflows\\n  scale: workflows-scale/1.0.0.yaml\\n' > canon.yaml && printf '%s\\n' 'schema: workflow/1' 'id: fixture' 'version: 1.0.0' 'title: Fixture' 'steps:' '  - {id: build, title: Build, requires: [], evidence: {required: false, kind: command}, next: [design]}' '  - {id: design, title: Design, requires: [], skippable: true, evidence: {required: false, kind: path}, next: [check]}' '  - {id: check, title: Check, requires: [], verify: {role: reviewer}, evidence: {required: false, kind: path}, next: []}' > workflows/fixture/1.0.0.yaml && printf '%s\\n' 'schema: scale/1' 'version: 1.0.0' 'levels:' '  - id: standard' '    title: Standard' '    criteria:' '      - {id: touches-users, text: Does the change touch what users see?, yes: true}' '    steps: all' > workflows-scale/1.0.0.yaml && git add -A && git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm seed"
     ]
   ],
   "env": {
@@ -195,7 +201,11 @@
     {"operation": "changes.create", "arguments": {"id": "fixture-chore", "subject": "alpha", "title": "Fixture chore", "changeKind": "chore", "actor": "fixture-planner", "session": "fixture-planner-session"}},
     {"operation": "demo-init", "arguments": {"repo": "fixture-review-demo"}},
     {"operation": "inventory.sync", "arguments": {}},
-    {"operation": "evidence.add", "arguments": {"repo": "task-seed", "task": "fixture-task#1", "class": "test-run", "ref": "fixture evidence", "role": "implementer", "promote": true}}
+    {"operation": "evidence.add", "arguments": {"repo": "task-seed", "task": "fixture-task#1", "class": "test-run", "ref": "fixture evidence", "role": "implementer", "promote": true}},
+    {"operation": "workflows.lock", "arguments": {"repo": "workflow-seed"}},
+    {"operation": "subjects.create", "arguments": {"repo": "workflow-seed", "id": "alpha", "domain": "core", "title": "Alpha"}},
+    {"operation": "changes.create", "arguments": {"repo": "workflow-seed", "id": "add-login", "subject": "alpha", "title": "Add login", "actor": "fixture-planner", "session": "fixture-planner-session"}},
+    {"operation": "workflows.done", "arguments": {"repo": "workflow-seed", "change": "add-login", "workflow": "fixture@1.0.0", "step": "check", "actor": "fixture-implementer", "session": "fixture-implementer-session"}}
   ],
   "timeoutSeconds": 120,
   "probe": {
@@ -346,6 +356,26 @@
     "subjects.move": {
       "batchFailsAt": [{"input":[{"id":"alpha","to":"specced"},{"id":"alpha","to":"specced","repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "subjects.move", "arguments": {"id": "alpha", "to": "specced"}}]
+    },
+    "workflows.done": {
+      "batchFailsAt": [{"input":[{"repo":"workflow-seed","change":"add-login","workflow":"fixture@1.0.0","step":"build","evidence":"cargo test","actor":"fixture-implementer","session":"fixture-implementer-session"},{"repo":"fixture-doc.md","change":"add-login","workflow":"fixture@1.0.0","step":"build","evidence":"cargo test","actor":"fixture-implementer","session":"fixture-implementer-session"}],"index":1}],
+      "ok": [{"operation": "workflows.done", "arguments": {"repo": "workflow-seed", "change": "add-login", "workflow": "fixture@1.0.0", "step": "build", "evidence": "cargo test", "actor": "fixture-implementer", "session": "fixture-implementer-session"}}]
+    },
+    "workflows.judge": {
+      "batchFailsAt": [{"input":[{"repo":"workflow-seed","change":"add-login","level":"standard","answer":["touches-users=yes"],"actor":"fixture-planner","session":"fixture-planner-session"},{"repo":"fixture-doc.md","change":"add-login","level":"standard","answer":["touches-users=yes"],"actor":"fixture-planner","session":"fixture-planner-session"}],"index":1}],
+      "ok": [{"operation": "workflows.judge", "arguments": {"repo": "workflow-seed", "change": "add-login", "level": "standard", "answer": ["touches-users=yes"], "actor": "fixture-planner", "session": "fixture-planner-session"}}]
+    },
+    "workflows.lock": {
+      "batchFailsAt": [{"input":[{"repo":"workflow-seed"},{"repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "workflows.lock", "arguments": {"repo": "workflow-seed"}}]
+    },
+    "workflows.skip": {
+      "batchFailsAt": [{"input":[{"repo":"workflow-seed","change":"add-login","workflow":"fixture@1.0.0","step":"design","rationale":"No UI in this change","actor":"fixture-implementer","session":"fixture-implementer-session"},{"repo":"fixture-doc.md","change":"add-login","workflow":"fixture@1.0.0","step":"design","rationale":"No UI in this change","actor":"fixture-implementer","session":"fixture-implementer-session"}],"index":1}],
+      "ok": [{"operation": "workflows.skip", "arguments": {"repo": "workflow-seed", "change": "add-login", "workflow": "fixture@1.0.0", "step": "design", "rationale": "No UI in this change", "actor": "fixture-implementer", "session": "fixture-implementer-session"}}]
+    },
+    "workflows.verify": {
+      "batchFailsAt": [{"input":[{"repo":"workflow-seed","change":"add-login","workflow":"fixture@1.0.0","step":"check","result":"pass","workflowRole":"reviewer","actor":"fixture-reviewer","session":"fixture-reviewer-session"},{"repo":"fixture-doc.md","change":"add-login","workflow":"fixture@1.0.0","step":"check","result":"pass","workflowRole":"reviewer","actor":"fixture-reviewer","session":"fixture-reviewer-session"}],"index":1}],
+      "ok": [{"operation": "workflows.verify", "arguments": {"repo": "workflow-seed", "change": "add-login", "workflow": "fixture@1.0.0", "step": "check", "result": "pass", "workflowRole": "reviewer", "actor": "fixture-reviewer", "session": "fixture-reviewer-session"}}]
     },
     "status": {
       "ok": [
