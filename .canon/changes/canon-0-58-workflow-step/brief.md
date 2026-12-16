@@ -135,4 +135,4 @@ A step may declare `handsTo: [{workflow: <id>@<version>, step: <step-id>, output
 - Migrating existing records; they carry no workflow and stay valid.
 - The record envelope, evidence verdict split and preservation events (canon-0-58-format).
 
-Approved: journey 2026-12-16T17:57:41Z — "clean plan review: round 3 approve, no open blocker (review 01M9ZZN98KG7C8RR2WP9J5VPK8)" (delegated to orchestrator secretariat-SEN under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01M9ZZN98KG7C8RR2WP9J5VPK8) (code tree c663750675e202eb59801d0672272107e01fd729) (brief sha256:38961cde43dc69fe0c449a2d9f12b4f0a77e87809214d1f237b23f626f8453a9)
+Approved: journey 2026-12-16T20:47:18Z — "clean plan review: round 4 approve, no open blocker (review 01MA09GJ8EEF1P0XBA4ETPNAJ5)" (delegated to orchestrator secretariat-SEN under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MA09GJ8EEF1P0XBA4ETPNAJ5) (code tree b6fd733bc8ba29511c70d702fdea64b5714c765b) (brief sha256:7181eba192c831e731f8e8cbeea9aad719e09ef5ee0fe303fc4d64c2fa80e44c)
