@@ -51,3 +51,11 @@ Feature: finding list
     When canon findings list runs, and again with --json
     Then the table shows the reason of the finding that has one, once
     And the JSON rows carry a reason field, null for the finding without one
+
+  # canon: {"schema":1,"at":"2026-12-16T09:22:37Z","actor":{"agent_id":"canon-implementer-057","role":"implementer"}}
+  @subject:finding-lifecycle
+  @case:failure
+  @flow:canon-0-57-fixes.F4
+  @finding.list.06
+  Scenario: findings list shows both findings that two reviewers recorded under one id
+    Given a step

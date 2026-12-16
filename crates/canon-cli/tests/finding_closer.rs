@@ -6,8 +6,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use canon_model::{
-    Actor, ChangeId, Envelope, Finding, FindingSeverity, RecordKind, RoleId, Sha, Subject,
-    SubjectId, SubjectStatus,
+    Actor, ChangeId, Envelope, Finding, RecordKind, RoleId, Sha, Subject, SubjectId, SubjectStatus,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
@@ -536,15 +535,17 @@ fn finding_closer_10_a_finding_closed_by_0_37_lists_without_an_error_as_written(
         Actor::new("canon", RoleId::parse("reviewer").unwrap()),
     );
     envelope.at = Utc::now() + chrono::Duration::seconds(5);
-    let open = Finding::new(
-        envelope,
-        ChangeId::parse(CHANGE).unwrap(),
-        1,
-        1,
-        FindingSeverity::Blocker,
-        "rev-a",
-        "needs a guard",
-    );
+    // A close is the committed record again with the disposition moved: the identity (reviewer, summary, code tree, ...) carries over.
+    let committed = std::fs::read_dir(dir.path().join(".canon/ledger/kind=finding"))
+        .unwrap()
+        .flatten()
+        .next()
+        .expect("the open finding")
+        .path();
+    let mut open =
+        Finding::from_body(&serde_json::from_slice(&std::fs::read(committed).unwrap()).unwrap())
+            .unwrap();
+    open.envelope = envelope;
     let closed = open.fixed_by(Sha::parse("c".repeat(40)).unwrap());
     let ledger = GitTier::new(dir.path().join(".canon/ledger"));
     ledger.write(&closed).unwrap();

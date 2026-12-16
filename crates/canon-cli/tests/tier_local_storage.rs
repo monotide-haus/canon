@@ -192,6 +192,8 @@ fn tier_local_01_a_removed_key_is_refused_and_canon_migrate_rewrites_it() {
                 &digest_arg,
                 "--actor",
                 "reviewer-2",
+                "--session",
+                "reviewer-session",
                 "--round",
                 "1",
                 "--verdict",

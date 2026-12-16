@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="4" skipped="0" failures="0" errors="0" uuid="2caa99da-95a7-4578-a353-7662b5a34327" timestamp="2026-12-16T22:01:50.855+09:00" time="2.325">
+    <testsuite name="canon-cli::status_evidence_approval" tests="4" skipped="0" errors="0" failures="0">
+        <testcase name="atip_release050_12_a_ref_without_relayed_via_and_a_ref_with_a_space_are_refused_and_nothing_is_written" classname="canon-cli::status_evidence_approval" timestamp="2026-12-16T22:01:50.860+09:00" time="1.287"/>
+        <testcase name="atip_release050_12_a_relay_file_that_cannot_be_written_refuses_before_the_line_is_written" classname="canon-cli::status_evidence_approval" timestamp="2026-12-16T22:01:50.860+09:00" time="1.350"/>
+        <testcase name="atip_release050_12_no_ref_and_no_entry_creates_no_file_and_a_human_approval_has_no_relay" classname="canon-cli::status_evidence_approval" timestamp="2026-12-16T22:01:50.860+09:00" time="1.414"/>
+        <testcase name="atip_release050_12_an_approval_without_a_ref_drops_the_earlier_ref" classname="canon-cli::status_evidence_approval" timestamp="2026-12-16T22:01:50.860+09:00" time="2.320"/>
+    </testsuite>
+</testsuites>

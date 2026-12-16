@@ -64,13 +64,13 @@ a feature, a one-line request included. A human is needed once per scope:
      has a `delegation:` entry for your role (the policy approved by the human),
      `canon status` and `canon briefs get <slug>` name the steps and no human's
      answer is needed: an independent reviewer in a separate session records
-     `canon reviews brief <slug> --actor <reviewer id> --round <n> --verdict approve|revise --digest <slug>=<digest shown>`
+     `canon reviews brief <slug> --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise --digest <slug>=<digest shown>`
      and each finding with `canon findings create --change <slug> --review <review id> --severity blocker|should-fix|note`
      (P0 and P1 are `blocker`, P2 `should-fix`, P3 `note`). A `revise` or an open
      `blocker` sends the brief back to the planner, who fixes it, closes the findings and has a new
      reviewer record the next round; after round 3 with P0 or P1 still open, stop and report to the owner.
      When the latest review of the brief as it is now is an `approve` by another actor with no open `blocker`, the orchestrator
-     records it with `canon briefs approve <slug> --as orchestrator --actor <your actor id> --delegated`
+     records it with `canon briefs approve <slug> --as orchestrator --actor <your actor id> --delegated` (add `--digest <slug>=<digest shown>` to bind it to the brief you read)
      (`DELEGATION_REQUIRED` names the condition that is not met, and nothing is written). The `Approved:` line
      then carries `(delegated to <role> <actor> under policy <digest> after review <id>)`. A delegation gives
      no other authority: `canon policy approve` stays the human's.

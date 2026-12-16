@@ -1,0 +1,25 @@
+{
+  "actor": {
+    "agent_id": "canon-owner-057",
+    "role": "planner"
+  },
+  "at": "2026-12-16T08:58:05.671186Z",
+  "change_id": "canon-0-57-fixes",
+  "code_tree": "5c1c6ce221d2ed59b62cc2e6b6421e7e03ad2f30",
+  "disposition": "fixed",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "brief revised for round 3",
+  "resolution_code_tree": "5c1c6ce221d2ed59b62cc2e6b6421e7e03ad2f30",
+  "resolution_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9Z0RRB9KSJFKZAC26F8TG5S",
+  "reviewed_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "reviewer": "canon-reviewer-057-r2",
+  "round": 2,
+  "schema": 2,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "P1 F4 (residual of 1_1): the delegated approval reads only the LATEST plan review (delegation.rs plan_reviews sorts by (round, at) and check() takes the last; open_blockers keeps only findings whose review_id is that review's; REVIEW_REVISE reads only its verdict). In #252's case, two reviewers of one round record two plan reviews: when B's approve is the later one, A's open blocker and A's revise are never read, with or without the id collision, so folding by identity does not deliver the outcome 'a merged ledger blocks on either reviewer's open blocker'. F4 acceptance 2 only covers the edge case where the latest review raised the blocker itself. Fix: OPEN_BLOCKER counts the open or deferred blockers of every plan review of the change, and a revise by another reviewer on the same digest stays REVIEW_REVISE, with an acceptance failure path (A revise + open blocker, B's later approve: --delegated refused). Otherwise narrow the outcome and give the reason. Blast radius: delegation::check feeds briefs get, status and dashboard plan-review state.",
+  "worktree_dirty": false
+}

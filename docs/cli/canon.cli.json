@@ -1222,7 +1222,7 @@
           },
           {
             "fix": "Fix and close each blocker finding (`canon findings close`), or have the reviewer close it as rejected with a reason, then run the call again.",
-            "meaning": "the latest plan review is an approve, but a finding of that review is still an open `blocker` (its latest version is not `fixed` or `rejected`; `deferred` counts as open); each `error.details[].message` names the finding as `<change>_<round>_<seq>`",
+            "meaning": "a finding of a plan review of the brief as it is now (any reviewer's, not the latest alone) is still an open `blocker` (its latest version is not `fixed` or `rejected`; `deferred` counts as open); each `error.details[].message` names the finding as `<change>_<round>_<seq>`",
             "reason": "OPEN_BLOCKER"
           },
           {
@@ -1574,8 +1574,20 @@
       },
       {
         "code": "FINDING_CONFLICT",
-        "fix": "Commit the staged finding, then close it.",
-        "meaning": "the finding is still staged and cannot be closed until committed",
+        "fix": "Commit the staged finding, then close it; for an ambiguous id record one of the findings again under the next free seq and remove its old record, then close the other.",
+        "meaning": "`findings close` cannot move the finding its id names: the finding is still staged and cannot be closed until committed (reason `STAGED`), or the id names two or more different findings (reason `AMBIGUOUS`)",
+        "reasons": [
+          {
+            "fix": "Record one of the findings again under the next free seq (`canon findings create`, the message names the seq) and remove its old record file, then close the other.",
+            "meaning": "the id `<change>_<round>_<seq>` names two or more different findings (two reviewers recorded one id in separate checkouts), so a close of it would move one of them, not necessarily the one meant",
+            "reason": "AMBIGUOUS"
+          },
+          {
+            "fix": "Run `canon gate promote` to commit the staged finding, then close it.",
+            "meaning": "the finding `canon findings close` names is still staged, never committed, so there is no recorded disposition to move",
+            "reason": "STAGED"
+          }
+        ],
         "refused": true,
         "retryable": false
       },
@@ -2195,8 +2207,8 @@
       },
       {
         "code": "RELAY_DIGEST_STALE",
-        "fix": "Run `canon briefs get <change> --body` again, put the brief and its digest in front of the human, ask again, and relay the digest of what they saw.",
-        "meaning": "a relayed brief approval names a digest that is not the brief's digest now, so the human was shown a different brief than the one on disk; nothing was recorded",
+        "fix": "Run `canon briefs get <change> --body` again and read the brief as it is; a relayed approval puts the brief and its digest in front of the human, asks again and relays the digest of what they saw; a delegated approval or a plan review passes the digest it printed.",
+        "meaning": "a brief approval or plan review names a digest that is not the brief's digest now, so the human (relayed approval) or the approver or reviewer (delegated approval, plan review) read a different brief than the one on disk; nothing was recorded",
         "refused": true,
         "retryable": false
       },
@@ -3488,15 +3500,6 @@
         },
         {
           "if": {
-            "name": "digest"
-          },
-          "require": [
-            "relayedVia"
-          ],
-          "rule": "requires"
-        },
-        {
-          "if": {
             "name": "relayRef"
           },
           "require": [
@@ -3509,8 +3512,7 @@
             "approver",
             "note",
             "relayedVia",
-            "relayRef",
-            "digest"
+            "relayRef"
           ],
           "if": {
             "name": "delegated"
@@ -3664,6 +3666,24 @@
           ],
           "code": "INPUT_INVALID",
           "description": "`--digest` names a change once: two entries for the same change must carry the same digest."
+        },
+        {
+          "arguments": [
+            "digest",
+            "relayedVia",
+            "delegated"
+          ],
+          "code": "INPUT_INVALID",
+          "description": "`--digest` comes with `--relayed-via` (the digest the human was shown) or `--delegated` (the digest the approver read): the human's own approval takes none."
+        },
+        {
+          "arguments": [
+            "delegated",
+            "digest",
+            "changes"
+          ],
+          "code": "INPUT_INVALID",
+          "description": "A delegated approval may give `--digest <change>=sha256:<digest>`, the digest the approver read (`canon briefs get <change> --body` prints it). When it does, it names every change the approval covers once and no digest of a change it does not approve. With no change operand the repo's only live change is read, and its digest is checked then."
         },
         {
           "arguments": [
@@ -11611,12 +11631,13 @@
         },
         {
           "cli": {
+            "env": "CANON_SESSION",
             "valueName": "SESSION_ID"
           },
           "domain": {
             "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
           },
-          "help": "The reviewing session (recorded as actor.session_id): a separate process from the planner's",
+          "help": "The reviewing session (recorded as actor.session_id), a separate process from the planner's: `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). One of them is required, and a value that differs from the harness's is refused. A delegated approval is refused (SELF_REVIEW) when this session or the actor wrote the brief. A reviewer started as a child process inherits the parent's harness variable: clear it (`env -u PI_SESSION_ID`) and pass --session",
           "name": "session"
         },
         "reviewerProvider",
@@ -11685,6 +11706,7 @@
           "change": "add-login",
           "digest": "add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
           "round": 1,
+          "session": "alice-session",
           "verdict": "approve"
         }
       ],
@@ -11718,6 +11740,14 @@
           ],
           "code": "INPUT_INVALID",
           "description": "`--digest` names the operand as its change: `<change>=sha256:<digest>` with the change `<change>` the one the review is of; a digest that is not the brief's now is `RELAY_DIGEST_STALE`."
+        },
+        {
+          "arguments": [
+            "actor",
+            "session"
+          ],
+          "code": "INPUT_INVALID",
+          "description": "A plan review names the reviewer's own session: `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set), since a delegated approval compares it with the sessions that wrote the brief (`SELF_REVIEW`); a `--session` that differs from the harness's is refused."
         }
       ],
       "x-canon": {
@@ -17738,6 +17768,46 @@
             ],
             "note": "ok",
             "relayedVia": "ask"
+          }
+        ],
+        [
+          {
+            "approver": "alice",
+            "changes": [
+              "add-login"
+            ],
+            "digest": [
+              "add-login=sha256:0123456789abcdef"
+            ],
+            "note": "ok"
+          }
+        ],
+        [
+          {
+            "actor": "impl",
+            "as": "orchestrator",
+            "changes": [
+              "add-login",
+              "add-search"
+            ],
+            "delegated": true,
+            "digest": [
+              "add-login=sha256:0123456789abcdef"
+            ],
+            "session": "s1"
+          },
+          {
+            "actor": "impl",
+            "as": "orchestrator",
+            "changes": [
+              "add-login"
+            ],
+            "delegated": true,
+            "digest": [
+              "add-login=sha256:0123456789abcdef",
+              "other=sha256:0123456789abcdef"
+            ],
+            "session": "s1"
           }
         ],
         [
@@ -34400,6 +34470,16 @@
             "change": "add-login",
             "digest": "other=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
             "round": 1,
+            "session": "s1",
+            "verdict": "approve"
+          }
+        ],
+        [
+          {
+            "actor": "alice",
+            "change": "add-login",
+            "digest": "add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "round": 1,
             "verdict": "approve"
           }
         ]
@@ -34563,7 +34643,7 @@
               "type": "integer"
             },
             "session": {
-              "description": "The reviewing session (recorded as actor.session_id): a separate process from the planner's",
+              "description": "The reviewing session (recorded as actor.session_id), a separate process from the planner's: `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). One of them is required, and a value that differs from the harness's is refused. A delegated approval is refused (SELF_REVIEW) when this session or the actor wrote the brief. A reviewer started as a child process inherits the parent's harness variable: clear it (`env -u PI_SESSION_ID`) and pass --session",
               "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
               "type": "string"
             },

@@ -26,7 +26,7 @@ A `usage:` line shows the syntax and is not itself a command to run (the runnabl
 
 ```text
 # Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers
-usage: canon briefs approve [<CHANGE_ID>]* (--approver <NAME> | --delegated) (--note <TEXT> | --delegated) [--relayed-via <NAME>] [--relay-ref <REF> (with --relayed-via)] [--actor <ACTOR_ID>] [--digest <DIGEST> (with --relayed-via)]* [--session <SESSION_ID>]
+usage: canon briefs approve [<CHANGE_ID>]* (--approver <NAME> | --delegated) (--note <TEXT> | --delegated) [--relayed-via <NAME>] [--relay-ref <REF> (with --relayed-via)] [--actor <ACTOR_ID>] [--digest <DIGEST>]* [--session <SESSION_ID>]
 ```
 ```bash
 canon briefs approve add-search --approver alice --note "approved as written" --json

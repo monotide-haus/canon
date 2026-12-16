@@ -1,0 +1,24 @@
+{
+  "actor": {
+    "agent_id": "canon-owner-057",
+    "role": "planner"
+  },
+  "at": "2026-12-16T08:45:20.504625Z",
+  "change_id": "canon-0-57-fixes",
+  "code_tree": "5c1c6ce221d2ed59b62cc2e6b6421e7e03ad2f30",
+  "disposition": "fixed",
+  "kind": "finding",
+  "reason": "brief revised for round 2 (digest 7f873576)",
+  "resolution_code_tree": "5c1c6ce221d2ed59b62cc2e6b6421e7e03ad2f30",
+  "resolution_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9YYVS7KTF6X9QHKMXQTPDQ0",
+  "reviewed_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "reviewer": "canon-reviewer-057-r1",
+  "round": 1,
+  "schema": 2,
+  "seq": 5,
+  "severity": "note",
+  "summary": "P3 F2 reuses authors::resolve_session, whose no-session refusal hint says 'a delegated approval is refused to the session of any author record', which is wrong for `reviews brief`; and the reviews brief examples in the catalog, arg_rules rejects and role guides (generated) carry no --session, so they stop running as written without a harness variable. Name both in F2's detail or acceptance.",
+  "worktree_dirty": false
+}

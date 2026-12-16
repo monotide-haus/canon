@@ -2662,24 +2662,58 @@ impl Finding {
     /// two reviewers' work collapsed into one identity, and this
     /// predicate refuses that exactly as before.
     pub fn is_disposition_transition_of(&self, earlier: &Finding) -> bool {
-        self.change_id == earlier.change_id
-            && self.round == earlier.round
-            && self.seq == earlier.seq
-            && self.severity == earlier.severity
-            && self.reviewer == earlier.reviewer
-            && self.summary == earlier.summary
-            && self.reviewed_sha == earlier.reviewed_sha
-            && self.code_tree == earlier.code_tree
-            && self.worktree_dirty == earlier.worktree_dirty
-            && self.introduced_by == earlier.introduced_by
-            && self.introduced_unknown == earlier.introduced_unknown
-            && self.review_id == earlier.review_id
-            && self.file_ref == earlier.file_ref
-            && self.scenario_ids == earlier.scenario_ids
-            // A no-op resubmission is not a transition: it carries no
-            // new fact, and admitting it would let an identical body
-            // append forever at one key.
-            && self.disposition != earlier.disposition
+        // A no-op resubmission is not a transition: it carries no
+        // new fact, and admitting it would let an identical body
+        // append forever at one key.
+        self.disposition != earlier.disposition && self.identity_key() == earlier.identity_key()
+    }
+
+    /// What makes records versions of ONE finding: the natural key
+    /// (`change_id`, `round`, `seq`) and every field a close carries over
+    /// unchanged, spelled as one string. Two records with the same key
+    /// and the same `identity_key` are one finding at two points of its
+    /// life; with the same key and another `identity_key` they are two
+    /// findings that two reviewers' checkouts put under one id, and a
+    /// reader that folds them to "the latest of the id" loses one.
+    ///
+    /// `disposition`, `resolution_sha`, `resolution_code_tree`,
+    /// `resolution_worktree_dirty`, `reason` and the `Envelope` are state,
+    /// not identity ([`Finding::is_disposition_transition_of`]).
+    pub fn identity_key(&self) -> String {
+        #[derive(Serialize)]
+        struct Identity<'a> {
+            change_id: &'a ChangeId,
+            round: u32,
+            seq: u32,
+            severity: FindingSeverity,
+            reviewer: &'a str,
+            summary: &'a str,
+            reviewed_sha: Option<&'a Sha>,
+            code_tree: Option<&'a str>,
+            worktree_dirty: Option<bool>,
+            introduced_by: Option<&'a Sha>,
+            introduced_unknown: bool,
+            review_id: Option<&'a ReviewId>,
+            file_ref: Option<&'a str>,
+            scenario_ids: &'a [ScenarioId],
+        }
+        serde_json::to_string(&Identity {
+            change_id: &self.change_id,
+            round: self.round,
+            seq: self.seq,
+            severity: self.severity,
+            reviewer: &self.reviewer,
+            summary: &self.summary,
+            reviewed_sha: self.reviewed_sha.as_ref(),
+            code_tree: self.code_tree.as_deref(),
+            worktree_dirty: self.worktree_dirty,
+            introduced_by: self.introduced_by.as_ref(),
+            introduced_unknown: self.introduced_unknown,
+            review_id: self.review_id.as_ref(),
+            file_ref: self.file_ref.as_deref(),
+            scenario_ids: &self.scenario_ids,
+        })
+        .expect("a finding identity always serializes")
     }
 
     /// The `disposition` ⇔ `resolution_sha` biconditional, re-checked

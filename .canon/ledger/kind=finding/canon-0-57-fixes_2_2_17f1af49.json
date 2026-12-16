@@ -1,0 +1,25 @@
+{
+  "actor": {
+    "agent_id": "canon-owner-057",
+    "role": "planner"
+  },
+  "at": "2026-12-16T08:58:32.793440Z",
+  "change_id": "canon-0-57-fixes",
+  "code_tree": "5c1c6ce221d2ed59b62cc2e6b6421e7e03ad2f30",
+  "disposition": "fixed",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "brief revised for round 3",
+  "resolution_code_tree": "5c1c6ce221d2ed59b62cc2e6b6421e7e03ad2f30",
+  "resolution_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9Z0RRB9KSJFKZAC26F8TG5S",
+  "reviewed_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "reviewer": "canon-reviewer-057-r2",
+  "round": 2,
+  "schema": 2,
+  "seq": 2,
+  "severity": "blocker",
+  "summary": "P1 F4 leaves out the archive: canon_store::archive::superseded groups a Finding by its natural key alone (classify -> 'key|<change>_<round>_<seq>'), so `canon ledger compact`, and the compaction `canon migrate` runs (compact_unchecked), move the older of two findings under one id (reviewer A's open blocker) into .canon/archive. GateContext reads findings from the ledger only (read_corpus_kind), so after an ordinary compaction the merged ledger stops blocking and findings list shows one row: F4's guarantee is undone silently. Fix: name the archive's supersession rule among the readers that decide, using the same identity predicate as the new fold (one helper beside Finding::is_disposition_transition_of, which itself requires a disposition change and cannot be reused as is), with an acceptance failure path: compact a ledger holding two different findings at <change>_2_2 -> both stay in the ledger and the gate still fails on the open one.",
+  "worktree_dirty": false
+}

@@ -64,7 +64,7 @@ const RENAMED: &[(&str, i64, Option<&str>)] = &[
     ("FINDING_ARGUMENT_INVALID", 2, None),
     ("FINDING_RESOLUTION_REV_CONFLICT", 2, None),
     ("FINDING_EXISTS", 2, None),
-    ("FINDING_CONFLICT", 2, None),
+    ("FINDING_CONFLICT", 2, Some("STAGED")),
     ("SCENARIO_NOT_FOUND", 2, None),
     ("FORMAT_CHECK_FAILED", 1, None),
     ("TASK_UNSUPPORTED", 2, None),

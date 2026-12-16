@@ -145,6 +145,18 @@ fn unjudged() -> Judged {
     }
 }
 
+/// The group a record of a natural-keyed kind competes in: its key, and for a finding its
+/// [`canon_model::Finding::identity_key`] as well, since two reviewers' findings under one id are two
+/// findings (an open record and its own close are one) and compaction must not archive one for the other.
+fn group_key(kind: RecordKind, natural_key: &str, raw: &RawRecord) -> String {
+    if kind == RecordKind::Finding {
+        if let Ok(finding) = canon_model::Finding::from_body(&raw.0) {
+            return format!("key|{natural_key}|{}", finding.identity_key());
+        }
+    }
+    format!("key|{natural_key}")
+}
+
 fn classify(kind: RecordKind, raw: &RawRecord) -> Judged {
     match kind {
         RecordKind::Change
@@ -153,7 +165,7 @@ fn classify(kind: RecordKind, raw: &RawRecord) -> Judged {
         | RecordKind::Finding
         | RecordKind::ChangeState => match resolve_partition(kind, &raw.0) {
             Ok(key) => Judged {
-                groups: vec![(format!("key|{}", key.natural_key), latest_rank(raw))],
+                groups: vec![(group_key(kind, &key.natural_key, raw), latest_rank(raw))],
                 pinned: false,
                 approval: None,
             },

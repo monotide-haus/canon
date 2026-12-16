@@ -360,7 +360,10 @@ impl GateContext {
     }
 
     /// Positions in `self.findings` of the latest version of each finding,
-    /// in `(change_id, round, seq)` order.
+    /// in `(change_id, round, seq, identity)` order. A finding is a key and
+    /// its [`canon_model::Finding::identity_key`]: an open record and its
+    /// own close are one finding, two reviewers' findings under one id are
+    /// two, and the latest version of each is kept.
     pub(crate) fn finding_fold(&self) -> &[usize] {
         self.derived.findings.get_or_init(|| {
             let stamps = stamps_of(&self.findings);
@@ -369,6 +372,7 @@ impl GateContext {
                     self.findings[i].change_id.as_str().to_string(),
                     self.findings[i].round,
                     self.findings[i].seq,
+                    self.findings[i].identity_key(),
                 )
             })
         })

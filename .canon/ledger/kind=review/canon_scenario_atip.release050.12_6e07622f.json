@@ -1,0 +1,39 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-057-s3",
+    "role": "reviewer",
+    "session_id": "01a27f6f-6fe3-731e-a75a-104baabe61b3"
+  },
+  "at": "2026-12-16T15:24:55.061826Z",
+  "code_tree": "b8daff4059e4ab0ba58590d087f988f709595620",
+  "kind": "review",
+  "pin": "9ad0f5546075722d6a9c1987416cdda52de24512",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_release050_12_a_ref_without_relayed_via_and_a_ref_with_a_space_are_refused_and_nothing_is_written",
+          "junit:atip_release050_12_a_relay_file_that_cannot_be_written_refuses_before_the_line_is_written",
+          "junit:atip_release050_12_an_approval_without_a_ref_drops_the_earlier_ref",
+          "junit:atip_release050_12_no_ref_and_no_entry_creates_no_file_and_a_human_approval_has_no_relay"
+        ],
+        "role": "implementer",
+        "verdict": "faithful"
+      }
+    ],
+    "scenario_digest": "5533607e14c2fef4d69effd7b71d67745ea5be39be48a6c587f8e3e12f15f075",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-57-fixes/brief.md"
+  },
+  "review_id": "01M9ZQ9QCNB7J92QV6DPPKTCAY",
+  "reviewer": "canon-reviewer-057-s3",
+  "reviewer_harness": "omp",
+  "reviewer_model": "gemini-4-neon",
+  "reviewer_provider": "google",
+  "scenario_id": "atip.release050.12",
+  "schema": 2,
+  "worktree_dirty": false
+}

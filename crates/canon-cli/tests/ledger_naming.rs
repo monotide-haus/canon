@@ -1226,9 +1226,12 @@ fn ledger_naming_14_archive_scoping_groups_by_typed_components() {
         f["summary"] = json!(summary);
         f
     };
+    // The newer version is the same finding closed: its identity (reviewer, summary, ...) is the older one's, only the disposition moves.
     let (one_v1, ten, one_v2) = (finding(1, "v1"), finding(10, "ten"), {
-        let mut f = finding(1, "v2");
+        let mut f = finding(1, "v1");
         f["at"] = json!("2026-08-01T00:00:00Z");
+        f["disposition"] = json!("fixed");
+        f["resolution_sha"] = json!("a".repeat(40));
         f
     });
     git.write(&raw(&one_v1)).unwrap();

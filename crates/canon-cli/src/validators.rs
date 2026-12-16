@@ -255,7 +255,13 @@ pub fn refusal(
             action: ReviewCommand::Brief(args),
         } => (
             "canon reviews brief",
-            crate::review::plan_digest_of(&args.change_id, &args.digest).map(|_| ()),
+            crate::review::plan_digest_of(&args.change_id, &args.digest).and_then(|_| {
+                crate::authors::resolve_session(
+                    args.session_id.as_ref(),
+                    crate::authors::SessionUse::PlanReview,
+                )
+                .map(|_| ())
+            }),
         ),
         Command::Query(args) => (
             "canon query",
