@@ -1,0 +1,24 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-058a-s1",
+    "role": "reviewer",
+    "session_id": "638cc54e-7708-4e99-b3b5-fb393590cf7d"
+  },
+  "at": "2026-12-16T16:00:36.897259Z",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "disposition": "deferred",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:229",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "moved to canon-0-58b-migrate-dsse by guillotine #936",
+  "review_id": "01M9ZMVW4GFQ6ZACY3Y7NRQV5M",
+  "reviewed_sha": "36246d1e56b1069f6d94c891eadc6e5e956e26de",
+  "reviewer": "canon-reviewer-058-r2",
+  "round": 2,
+  "schema": 2,
+  "seq": 13,
+  "severity": "should_fix",
+  "summary": "P2: The current migration relay arguments do not include relay-ref, and missing plan, dirty tree and lock conflicts lack named refusal codes",
+  "worktree_dirty": false
+}

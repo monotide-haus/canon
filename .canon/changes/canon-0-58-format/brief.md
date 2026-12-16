@@ -96,20 +96,29 @@ Every item above is a breaking change for a tool that reads canon's records or o
 
 Breaking: every kind's generation rises by one (Task, Change, Review, Finding to 3; every other kind to 2), and a record at the new generation carries the new fields.
 
-- `digest` is on every record canon writes. canon computes it at write time over the JCS form of the record without `digest`. A record at the new generation without `digest` fails its read as malformed. An older-generation record has none and reads as before.
+- Every reader of records dispatches on kind and generation, in the ledger, the archive and `_staging` alike. Each kind has exactly two readable generations:
+  - the new one requires `digest` and `authority`, and `activity` where the kind has one;
+  - the older one must carry none of the fields 0.58a adds (`digest`, `authority`, `activity`, `verification`, `validation`, the format-2 provenance of F2), and reads as before.
+  A record at an unknown generation, an older-generation record carrying a new field, or a new-generation record missing one fails its read. Commands report it as `RECORD_MALFORMED` with the reason `UNKNOWN_GENERATION`, `HYBRID_FIELDS` or `DIGEST_MISSING`, naming the file, and write nothing. `canon gate check` reports it as the blocking ledger violation `record-malformed`.
+- `digest` is on every record canon writes. canon computes it at write time over the JCS form of the record without `digest`.
 - `canon gate check` recomputes `digest` for every committed record that carries one (ledger and archive). A mismatch is the blocking ledger violation `record-digest-mismatch`, naming the file.
-- File digests do not change. The eight-character name digest of each record file names the file. The digest of an attachment or a review artifact stays the SHA-256 of its raw bytes. A brief's approval digest stays as today: the SHA-256 of the brief without its `Approved:` lines, trailing white space normalized. JCS applies only to the `digest` field of a JSON record.
+- File names and digests:
+  - the eight-character name digest of a record file is computed as today, over the whole record body, `digest` included; the fold's last tie-break stays that same body digest;
+  - the digest of an attachment or a review artifact stays the SHA-256 of its raw bytes;
+  - a brief's approval digest stays as today: the SHA-256 of the brief without its `Approved:` lines, trailing white space normalized;
+  - JCS applies only to the `digest` field of a JSON record.
 - `authority` is one string. canon picks the first value that applies:
   1. `decision:<source>`: a human's own decision (F2). `<source>` is the decision's `quoted_from.source` when an agent relayed it (`guillotine:936` for a guillotine answer), or `direct` when the human ran the command. Written only by the decision commands of F2.
   2. `delegation:sha256:<hex>#<role>`: a delegated approval by the role a `delegation:` entry of the approved policy names.
   3. `policy:sha256:<hex>`: the approved policy (`.canon/policy.approval.json`) in force. Every other record written under an approved policy.
   4. `unapproved-policy`: written while no approved policy matches the policy file.
   A value outside this grammar fails the record's read as malformed. Records of older generations have no `authority`.
-- `activity` is on the work-record kinds at the new generation and absent elsewhere. It is the record's PROV `prov:Activity` type, in canon's own words:
-  - review: `plan-review`, `change-review` or `scenario-review`;
-  - evidence: `verification`, `validation` or `audit`;
-  - finding: `finding-raised`, or `finding-closed` on a disposition change;
-  - change_state: `deferral`, `drop` or `reopening`.
+- `activity` is on the work-record kinds at the new generation and absent elsewhere. It is the record's PROV `prov:Activity` type, in canon's own words. Each writer path maps to exactly one value:
+  - review: `plan-review` (`canon reviews brief`), `change-review` (`canon reviews change`), `scenario-review` (`canon reviews scenario`); these are every review canon writes;
+  - evidence: `verification` (`evidence add` and `add-all` with a verification), `validation` (`evidence add --validation`), `audit` (`evidence audit`);
+  - finding: `finding-raised` (`findings create`), `finding-closed` (`findings close`);
+  - change_state: `deferral`, `drop` or `reopening` (`changes defer`, `drop`, `reopen`).
+  Divergence records carry none in 0.58a. A new writer path of a work-record kind needs its own value, added in the change that adds the path.
 - The kind registry (F5) carries the Dublin Core mapping bibliotheca uses when it takes in canon records: `actor` is `creator`, `at` is `created`, `quoted_from` is `source`.
 
 Code map: `Envelope` and `RecordKind::schema_version` (`crates/canon-model/src/envelope.rs`) gain the fields and the bumped generations, with the bump-rule doc updated. The one write path that serializes a record (`crates/canon-store`, beside `partition::content_digest`) computes `digest`. JCS comes from a maintained crate (`serde_json_canonicalizer` or equal) whose RFC 8785 test vectors run in the canon-model tests. `canon-gate`'s ledger check gains `record-digest-mismatch`. The schemas in `crates/canon-model/schemas/` regenerate (`cargo xtask write`).
@@ -125,22 +134,29 @@ Breaking: a relayed decision needs `--relay-ref`, and `approval-relay.json` and 
   - `canon divergences accept`;
   - `canon migrate --commit`.
   Without `--relay-ref` the command is refused with `INPUT_INVALID` reason `QUOTE_REQUIRED`. A source outside the grammar below is refused with reason `QUOTE_INVALID`, and blank words with reason `QUOTE_REQUIRED`. Each refusal writes nothing.
-- `quoted_from` has `source` (where the human said it: `buzz:<message id>`, `guillotine:<n>`, `session:<session id>#<turn>`, or an https URL), `via` (the question tool), `exact` (the words as given), and `prefix` and `suffix` (W3C Web Annotation TextQuoteSelector), absent unless known.
+- `quoted_from` has:
+  - `source`, where the human said it, one of: `buzz:<message id>` (8 to 64 lowercase hex characters), `guillotine:<n>` (a positive decimal number), `session:<session id>#<turn>` (a `ses_` id or a UUID, then a positive decimal number), or an absolute `https://` URL without white space;
+  - `via`, the question tool;
+  - `exact`, the words as given, stored verbatim, never blank;
+  - `prefix` and `suffix` (W3C Web Annotation TextQuoteSelector), absent unless known.
 - Where each relayed decision keeps it:
 
   | decision | `on_behalf_of` (the human's name) and `quoted_from` live in |
   | --- | --- |
   | `canon changes defer`, `drop`, `reopen` | the `change_state` record |
   | `canon divergences accept` | the divergence record's acceptance |
-  | `canon briefs approve` | the change's `approval-relay.json` entry for the approval digest, which gains `on_behalf_of`, `via` and `exact` beside `ref` (`ref` is the source) |
-  | `canon policy approve` | `.canon/policy.approval.json`, which gains `on_behalf_of` and `quoted_from` |
-  | `canon migrate --commit` that re-binds `Approved:` lines | the `approval-relay.json` entry of each re-bound approval digest, as for `canon briefs approve` |
+  | `canon briefs approve` | the change's `approval-relay.json` entry (format 2, below) |
+  | `canon policy approve` | `.canon/policy.approval.json` (format 2, below) |
+  | `canon migrate --commit` that re-binds `Approved:` lines | the `approval-relay.json` entry of each re-bound approval, as for `canon briefs approve` |
 
   The `relay` object these carry today (the recording agent's role, actor and tool) stays.
-- On read, a record or file at the 0.58a format with `on_behalf_of` and no well-formed `quoted_from` (a source in the grammar, non-blank `exact`) is malformed. Older records and entries read as they were written.
-- `meaning` is a closed set: `approval`, `review`, `authorship`, `responsibility`. `.canon/policy.approval.json` gains `meaning: approval`. A new `Approved:` line shows the meaning after the time: `Approved: <name> <time> (approval) — "<words>" …`, the human-readable display of 21 CFR 11.50(b); the `(approval)` mark is outside the approval digest like the relay mark. Lines written before 0.58a are not edited (MEM-VIV-2612-0205-7).
+- The two files get a versioned shape:
+  - an `approval-relay.json` entry written by 0.58a has `format: 2`, the approval `digest`, `approved_at` (the time on its `Approved:` line), `on_behalf_of` and `quoted_from`. One entry per digest and approval time, so two approvals of one brief text keep two entries. An entry with no `format` is a 0.57 entry: its `ref` reads as a source with no words, and it is never presented as a quote;
+  - `.canon/policy.approval.json` written by 0.58a has `format: 2`, `meaning: approval` and, when relayed, `on_behalf_of` and `quoted_from`. A file with no `format` reads as 0.57 wrote it.
+- On read, a format-2 entry or file, or a new-generation record, with `on_behalf_of` and no well-formed `quoted_from` is malformed (`RECORD_MALFORMED` reason `QUOTE_MISSING`). Older records and entries read as they were written.
+- `meaning` is a closed set: `approval`, `review`, `authorship`, `responsibility`. A new `Approved:` line shows the meaning after the time: `Approved: <name> <time> (approval) — "<words>" …`, the human-readable display of 21 CFR 11.50(b); the `(approval)` mark is outside the approval digest like the relay mark. Lines written before 0.58a are not edited (MEM-VIV-2612-0205-7).
 - A brief's approval is still decided by its `Approved:` line, as today. Approval records that replace the line are 0.58b's.
-- canon writes the decision's record or file and then its event (F4), if it has one. Both are idempotent for the same decision, so a rerun after a stop completes the pair without writing a second copy.
+- The `Approved:` line and its relay entry, and the policy file and its event (F4), are written in the order today's code uses. A rerun of the same decision after a stop completes the missing half without writing a second copy, because each half is keyed by the decision's digest and time.
 
 Code map: `ChangeState`, `DivergenceStatus::Accepted` and `ApprovalRelay` (`crates/canon-model/src/records.rs`); `files/approval.rs` (`ApprovalRelayEntry`, `PolicyApproval`) and the regenerated `approval-relay.schema.json` and `policy-approval.schema.json`; `relay.rs`, `brief_approve.rs`, `approval_relay.rs`, `policy_approval.rs`, `change_state.rs`, the divergence accept path and `migrate.rs`'s relay guard in `crates/canon-cli/src`; the `Approved:` line writer in `brief_approve.rs`.
 
@@ -150,7 +166,7 @@ Breaking: `verdict` and `--verdict` are replaced for new records, and `canon sta
 
 - A new evidence record carries exactly one of `verification` or `validation`. Each takes `faithful`, `not_applicable` or `divergent`. Verification asks whether the work matches its scenario and specification: test runs at any proof level, audits included. Validation asks whether it serves its real user on a real device: a person's check, a device run.
 - An evidence record of the older generation reads its `verdict` as a verification with the same value: that is what the generation meant. A review's or divergence acceptance's `checks` pin of the older generation reads the same way, so every review that counts today still counts.
-- `canon evidence add` and `add-all` take `--verification <verdict>` in place of `--verdict`, with today's rules: derived from a bound `--report` when absent, refused as `faithful` over a failed or skipped case, and `faithful` by default with no report. `add-all` keeps choosing its scenarios from the bound report cases.
+- `canon evidence add` and `add-all` take `--verification <verdict>` in place of `--verdict`, with today's rules: derived from a bound `--report` when absent, refused as `faithful` over a failed or skipped case, and `faithful` by default with no report. `add-all` keeps choosing its scenarios from the bound report cases. `add-all --from-ci` refuses an explicit `--verification` before any write, as it refuses `--verdict` today, and keeps deriving every verdict from the reports.
 - `canon evidence add` takes `--validation <verdict>` for a validation record; `--artifact` may bind its files. `--validation` with `--verification` or with `--report`, and `--validation` on `add-all`, are refused with `INPUT_INVALID` and write nothing.
 - `canon evidence audit` writes `verification` with `activity: audit`, as its `verdict` today.
 - Decision table (guillotine #936, D2). A judgment's latest record is per scenario, role and judgment kind, by the store's order (`at`, then generation, then digest), as today's latest evidence is per scenario and role.
@@ -164,14 +180,16 @@ Breaking: `verdict` and `--verdict` are replaced for new records, and `canon sta
   | as today's latest verdict | none, `faithful` or `not_applicable` in every role | exactly as today's verdict reads |
   | as today's latest verdict | `divergent` in at least one role | divergent, as today's divergent verdict reads |
 
-  An accepted divergence covers a divergent judgment of either kind. New pins (`checks`) record `verification` or `validation` with the verdict, so a pin matches the same judgment kind only. Covering a divergent validation, the acceptance lapses at its expiry or when a newer validation of that scenario and role is recorded, as it does for verification today. Staleness rules do not change. A validation is never required by default.
-- `canon status` subjects keep `evidenced` and `divergent` (divergent by the table) and gain `validated`: the scenarios with at least one role whose latest validation is `faithful` and no role whose latest validation is `divergent`. `statusVersion` becomes 5.
+  Acceptance is evaluated per scenario, role and judgment kind. An accepted divergence covers one divergent judgment: a verification or a validation of one role. The scenario reads divergent while any divergent latest judgment of any role or kind is not covered, so a divergent verification and a divergent validation with only one accepted read divergent.
+
+  New pins (`checks`) record `verification` or `validation` with the verdict, so a pin matches the same judgment kind only. Covering a divergent validation, the acceptance lapses at its expiry or when a newer validation of that scenario and role is recorded, as it does for verification today. Staleness rules do not change. A validation is never required by default.
+- `canon status` subjects keep `evidenced` and `divergent` (divergent by the table) and gain `validated`: the scenarios with at least one role whose latest validation is `faithful` and no role whose latest validation is `divergent`; a `not_applicable` validation neither adds nor blocks. `statusVersion` becomes 5.
 - `canon gate check` reports three ALCOA+ items for evidence:
-  - Original: a record's `digest` matches where it has one. A record bound to a report or to artifacts also has each attachment's sha256 match. A record bound to no file passes on its digest alone and is counted as `no bound source` in the summary. A bound JUnit, Cucumber or Swift Testing report keeps today's parser and case binding.
+  - Original, reported per record in four groups: bound to a report (its report attachment's sha256 must match, as the attachment check requires today); bound to artifacts only (each sha256 must match); bound to no file (passes on its `digest` and is counted as `no bound source`); older generation with no `digest` (counted as `no digest`, checked by its file name digest as today). A mismatch in the first two groups is the existing attachment violation. A bound JUnit, Cucumber or Swift Testing report keeps today's parser and case binding.
   - Complete: the scenarios in scope with no verification. That is the existing coverage report, named so.
   - Consistent: a latest judgment that differs from the judgment it superseded (same scenario, role, judgment kind and code tree). It is reported as the advisory `evidence-inconsistent`.
   The existing coverage and attachment checks keep their codes and severities.
-- A finding's `file_ref` (`path:start-end`) also stores a TextQuoteSelector of the cited lines: `exact` is the lines' text, `prefix` and `suffix` up to 32 characters around them, read from the file when the finding is written. A `file_ref` whose file or lines cannot be read is refused with `INPUT_INVALID` reason `FILE_REF_UNREADABLE`.
+- A finding's `file_ref` stays the string `path:start-end`. A sibling `file_quote` stores a TextQuoteSelector of the cited lines: `exact` is the lines' text, `prefix` and `suffix` up to 32 characters around them, read from the file when the finding is written. A `file_ref` whose file or lines cannot be read is refused with `INPUT_INVALID` reason `FILE_REF_UNREADABLE`.
 
 Code map: `EvidenceVerdict`, `EvidenceRecord`, `CheckPin` and `DivergenceStatus::Accepted` (`records.rs`); `crates/canon-cli/src/cli/evidence.rs`, `evidence.rs`, `evidence_attach.rs`; the verdict readers in `canon-gate` (`spec_coverage.rs`, `checkbox.rs`, `ledger.rs`, `staleness.rs`, `coverage.rs`, `risk.rs`, `audit.rs`) and `canon-store/src/archive.rs`; `crates/canon-cli/src/status.rs` (`STATUS_VERSION`); `Finding` (`records.rs`) and `crates/canon-cli/src/finding.rs`.
 
@@ -179,7 +197,9 @@ Code map: `EvidenceVerdict`, `EvidenceRecord`, `CheckPin` and `DivergenceStatus:
 
 Breaking: a new record kind, `preservation_event`, the fourteenth.
 
-- A preservation event has `event_type`, `outcome`, `detail` (one line) and `objects`, with the envelope. `objects` lists what it acted on, each with its key or path and its digest. Its key derives from the operation it records (the policy digest and approval time; the signed record's key), so a rerun of the same operation finds the event already written.
+- A preservation event has `event_type`, `outcome`, `detail` (one line) and `objects`, with the envelope. `objects` lists what it acted on, each with its key or path and its digest. Its key is the SHA-256 of `event_type` and the operation's identity:
+  - a policy assignment: the policy digest and the approval time written to `.canon/policy.approval.json`;
+  - a signature validation: the sha256 of the signature bytes and the identity of the approval it signs (the evidence record's digest, or the strategy id and action).
 - `event_type` is a closed set of PREMIS 3.0 event-type labels, written as LOC spells them (`id.loc.gov/vocabulary/preservation/eventType`):
 
   | canon action | label (LOC code) | written by |
@@ -193,8 +213,13 @@ Breaking: a new record kind, `preservation_event`, the fourteenth.
   | a record is redacted | `redaction` (red) | not written: canon has no redaction |
   | a policy takes effect | `policy assignment` (poa) | `canon policy approve`, and `canon briefs approve` when it approves the policy |
 
+- Writing order, the same on each of the five emitting paths (`canon policy approve`, `canon briefs approve` approving the policy, `canon evidence add` with a signed approval, `canon strategies promote`, `canon strategies rollback`):
+  1. the event is written to `_staging` under its key, before the operation's first change;
+  2. the operation writes as today;
+  3. the event is promoted.
+  A stop after step 1 leaves a staged event; `canon gate promote` promotes it when its operation exists, and removes it, with a warning, when it does not. A rerun of the same operation finds the event under its key and writes no second one. Tests stop each path after each step.
 - An event is written only by a run that writes the operation it records. A refused run writes no event: its refusal is the record of the failure. `outcome` is therefore `success` in 0.58a; the field keeps `failure` for a later writer. Preview runs, `canon gate check` and every read write no event.
-- `canon gate check` reports the advisory `preservation-event-missing` for a policy approval or an accepted signed approval written by 0.58a without its event; rerunning the same command writes it.
+- `canon gate check` reports the advisory `preservation-event-missing` for a policy approval or an accepted signed approval written by 0.58a with no promoted event.
 - Work events (reviews, evidence judgments, findings, change decisions) are never preservation events; they keep their kinds and carry `activity` (F1). PREMIS `validation` and `deaccession` are not used for them.
 - `canon query --kind preservation_event` lists the events, and `canon context` lists the kind.
 
@@ -211,38 +236,46 @@ Code map: a new `RecordKind::PreservationEvent` with its struct, `CanonRecord` i
 - `state` uses the five words of the numbering agreement: `draft`, `candidate`, `stable`, `deprecated`, `withdrawn`. Every kind 0.57 writes is `stable`, `preservation_event` is `candidate`, and the retired `session` and `event` kinds are `withdrawn` with no schema. A change's own states (proposed, in progress, completed, archived) are work states and do not change.
 - `cargo xtask check-generated` and the canon-model drift test fail on a stale `kinds.json`.
 - A stability test reads every release tag (`v*`) reachable from HEAD with git: each release's `kinds.json`, or, for a release that has none, its schema files.
-  - A kind that was `stable` in any release stays protected, whatever its state now.
-  - When such a kind's schema differs from the latest release's, its `decision` must name a decision that no earlier release recorded for that kind. Otherwise the test fails, bumped generation or not, and committing a regenerated schema with the registry does not pass.
+  - A kind that was `stable` in any release stays protected, whatever its state now and even if a later release removed it.
+  - The baseline of a protected kind is the most recent release that published its schema. A schema that differs from that baseline, or a protected kind that is gone, is an incompatible change.
+  - An incompatible change needs a `decision` that no earlier release recorded for that kind. Otherwise the test fails, bumped generation or not, and committing a regenerated schema with the registry does not pass.
   - For 0.58a, the baseline is 0.57's schema files, and every changed kind names `guillotine:936`.
-  - A test cannot prove that a decision is the owner's: `decision` names a guillotine number or a team-memory id, and the release review checks it.
+  - A test cannot prove that a decision is the owner's or that it covers the change. `decision` names a guillotine number or a team-memory id, and the release review checks that the decision covers each incompatible change it is named for.
 
 Code map: `crates/canon-model/src/gen.rs` and `schema_export.rs`; `xtask`.
 
 ### F6 Locations as JSON Pointers
 
-Breaking: `error.field` values change for every refusal that names a flag today.
+Breaking: `error.field` values change for every refusal that names a flag today, and findings gain `--pointer`.
 
 - `canon findings create` takes `--pointer <record path>#<json pointer>`: the path of a committed record and an RFC 6901 pointer. The finding stores both and the target record's `digest` when it has one. A pointer that does not resolve in that record is refused with `INPUT_INVALID` reason `POINTER_UNRESOLVED`.
-- A refusal or a warning about one argument or one member of the input document sets `field` to the JSON Pointer of that member in the `--input` document. That is the argument's camelCase key (`/session` for `--session`), the index for a batch item (`/2/session`), and the path into a nested value, each token escaped by RFC 6901 (`~0` for `~`, `~1` for `/`). Warnings follow the same rule. A refusal about no single member leaves `field` absent. No refusal names a flag spelling there.
+- A refusal or a warning about one argument or one member of the input document sets `field` to the JSON Pointer of that member in the `--input` document. That is the argument's camelCase key (`/session` for `--session`), the index for a batch item (`/2/session`), and the path into a nested value, each token escaped by RFC 6901 (`~0` for `~`, `~1` for `/`). Warnings follow the same rule.
+- A refusal about no single member leaves `field` absent, and no refusal names a flag spelling there. A test walks every argument rule `canon schema` publishes and checks that each of its refusals sets `field` this way.
 
 Code map: the 69 `.field("--…")` calls and the `.field(flag)` calls in `crates/canon-cli/src` move to `atip::pointer`; `Finding` and `crates/canon-cli/src/finding.rs` for `--pointer`.
 
 ### F7 Consumers and repositories on the same day
 
+- The contracts 0.58a changes, all listed under `Breaking` in the release notes:
+  - CLI: `--verdict` replaced by `--verification` and `--validation`; `--relay-ref` required with `--relayed-via`; `canon findings create --pointer`;
+  - `--input` keys: `verdict` replaced by `verification` and `validation`, `pointer` added;
+  - records: the envelope fields, evidence judgments, review and acceptance `checks` pins, `file_quote` on findings, the `preservation_event` kind;
+  - files: `approval-relay.json` and `.canon/policy.approval.json` format 2, the `(approval)` mark on new `Approved:` lines, the new `kinds.json`;
+  - output: `canon status` `statusVersion` 5 with `validated`, and `error.field` as a JSON Pointer.
 - Every known reader and writer of canon's format, with its check and owner:
 
   | consumer | what it reads or writes | effect of 0.58a | check before publication | owner |
   | --- | --- | --- | --- | --- |
-  | pelago status tool | `canon query --kind evidence` (`verdict`, `schema`, `actor.role`), `canon status` | breaks: `verdict`, `statusVersion` | its tests pass on evidence and status fixtures written by the 0.58a build: `verification`, `validation`, `statusVersion` 5 | pelago-owner |
-  | effectrum tracer map (`map collect`) | `canon status` subject counts, `canon query` of evidence and reviews, pinned version | breaks: pin, `statusVersion`, evidence fields | pins 0.58a and `statusVersion` 5; its tests decode status, evidence and review output of the 0.58a build; usage lines of `status.schema.json` revised (Buzz d04beb80) | effectrum-owner |
+  | pelago status tool | `canon query --kind evidence` (`verdict`, `schema`, `actor.role`), `canon status` | breaks: `verdict`, `statusVersion` | its tests pass on query and status output of a 0.58a build over a repository holding both 0.57 and 0.58a records (`verdict` at the older generation, `verification` and `validation` at the new) | pelago-owner |
+  | effectrum tracer map (`map collect`) | `canon status` subject counts, `canon query` of evidence and reviews, pinned version | breaks: pin, `statusVersion`, evidence fields | pins 0.58a and `statusVersion` 5; its tests decode status, evidence and review output of a 0.58a build over that mixed repository; usage lines of `status.schema.json` revised (Buzz d04beb80) | effectrum-owner |
   | atip status collector | `canon status`, a digest over the `.canon/` files, pinned version | breaks: pin, `statusVersion` | pins 0.58a and `statusVersion` 5; its digest is recomputed on a repository that 0.58a wrote to | atip-owner |
   | lots product board | each repository's `status.json` (schemaVersion 3) that the tracer map writes | none while the tracer map keeps `status.json` at 3 | its tests pass on a `status.json` the 0.58a tracer map wrote | lots-owner |
   | lots guillotine | a brief's body and approval digest | none: neither changes | told; no pull request | lots-owner |
   | pelago `design.json` generator (named in the breaking-change register) | no canon output: pelago's tools hold no canon reader besides the status tool | none | pelago-owner confirms in the pelago pull request | pelago-owner |
   | evidence writers in every repository (CI `canon evidence add-all --from-ci` with reports, agents) | `canon evidence add`, `add-all` | none for report-derived verdicts; `--verdict` is refused | no script in the 25 repositories passes `--verdict` (searched) | each repository's owner |
 
-- Delivery is coordinated. The three pull requests are reviewed with their checks green against the 0.58a build before canon publishes, and they merge on the day canon publishes. Each of them pins its canon version, so until it merges it keeps reading 0.57 without breaking. canon-owner records each merge in canon's release pull request. A consumer that cannot merge that day is named there, with its owner and date.
-- On the day of release, canon-owner opens one `forca issue create` per repository that has a `canon.yaml`, naming the Breaking items. The list is the union of the breaking-change register's 22 repositories and the repositories with `canon.yaml` in the owner's workspace (25 today: 3d-oshiz-lab, agent-catalog, agent-governance, agent-memory, archive, atip, benthos, canon, effectrum, forca, intranet, kino, lots, lute, nabom-log, oshiz-qa, pelago-site, pelago, pelgram, pit-wall, pixel-forge, quire, rhei-ui, sprix, vivid-ui).
+- Delivery is coordinated, and canon 0.58a is not published until all three pull requests pass on that mixed-repository output and are approved, ready to merge. They merge on the day canon publishes, and canon's release pull request records each merge. A release with a consumer missing needs the owner's recorded decision for that exception.
+- On the day of release, the canon owner agent (canon-owner, or any maintainer acting in that role; no step needs the human) opens one `forca issue create` per repository that has a `canon.yaml`, naming the Breaking items. The list is the union of the breaking-change register's 22 repositories and the repositories with `canon.yaml` in the owner's workspace (25 today: 3d-oshiz-lab, agent-catalog, agent-governance, agent-memory, archive, atip, benthos, canon, effectrum, forca, intranet, kino, lots, lute, nabom-log, oshiz-qa, pelago-site, pelago, pelgram, pit-wall, pixel-forge, quire, rhei-ui, sprix, vivid-ui).
 - canon's release notes carry a `Breaking` section listing every Breaking item above, and say that 0.58b rewrites older records and moves signatures to DSSE.
 
 ## Acceptance
@@ -251,26 +284,28 @@ Code map: the 69 `.field("--…")` calls and the `.field(flag)` calls in `crates
 
 - F1 Scenario: a record written by any command carries a `digest` equal to the SHA-256 of its JCS form without `digest`. The JCS implementation passes the RFC 8785 test vectors. Failure path: a committed record with one changed byte fails `canon gate check` with `record-digest-mismatch` naming the file.
 - F1 Scenario: an evidence record written under the approved policy carries `authority: policy:sha256:<the approved digest>` and `activity: verification`. Failure path: with the policy file edited after approval, the same command writes `authority: unapproved-policy`.
-- F1 Scenario: a repository with 0.57 records passes `canon gate check` as before, and its older records read unchanged. Failure path: a record at the new generation without `digest` fails its read as malformed.
+- F1 Scenario: a repository holding 0.57 records in the ledger, the archive and `_staging` passes `canon gate check` as before, and its older records read unchanged. Failure path: three malformed records each fail with `RECORD_MALFORMED` and their reason, and the command writes nothing. They are a new-generation record without `digest`, an older-generation record with `digest`, and a record at an unknown generation.
+- F1 Scenario: each writer path of the `activity` table writes its value. Two records with equal `at` keep the file names and fold order today's code gives them. Failure path: a record with an `activity` outside the table fails its read as malformed.
 - F1 Scenario: a brief's approval digest is the same before and after 0.58a, and an attachment's sha256 is that of its raw bytes. Failure path: an edit to a brief after approval still makes the approval stale.
-- F2 Scenario: a relayed `canon briefs approve` writes the `approval-relay.json` entry with `ref`, `on_behalf_of`, `via` and `exact`, and an `Approved:` line with `(approval)`. Failure path: the same call without `--relay-ref` is refused with `INPUT_INVALID` reason `QUOTE_REQUIRED`.
+- F2 Scenario: a relayed `canon briefs approve` writes a format-2 `approval-relay.json` entry with `digest`, `approved_at`, `on_behalf_of` and `quoted_from`. Its `Approved:` line carries `(approval)`. A second approval of the same brief text after a reopen keeps two entries, and a 0.57 entry reads with its `ref` as a source with no words. Failure path: the same call without `--relay-ref` is refused with `INPUT_INVALID` reason `QUOTE_REQUIRED`.
 - F2 Scenario: relayed `canon changes defer`, `drop` and `reopen` each write a `change_state` record with `on_behalf_of`, `authority: decision:<source>` and `quoted_from`. Failure path: each of them without `--relay-ref`, with blank words, or with `--relay-ref not-a-source` is refused with `QUOTE_REQUIRED` or `QUOTE_INVALID` and writes nothing.
-- F2 Scenario: relayed `canon divergences accept`, `canon policy approve` and `canon migrate --commit` keep the source and words where the F2 table says. Failure path: each without `--relay-ref` is refused with `QUOTE_REQUIRED`.
+- F2 Scenario: relayed `canon divergences accept`, `canon policy approve` and `canon migrate --commit` keep the source and words where the F2 table says. Failure path: each without `--relay-ref`, with blank words, or with `--relay-ref not-a-source` is refused with `QUOTE_REQUIRED` or `QUOTE_INVALID`.
 - F2 Scenario: a direct `canon policy approve` writes `meaning: approval` and `authority` is not relayed. Failure path: a committed 0.58a `change_state` record with `on_behalf_of` and no `quoted_from` fails its read as malformed.
 - F3 Scenario: `canon evidence add --verification faithful` writes `verification: faithful`. Failure path: `--verification faithful` over a bound report with a failed case is refused.
-- F3 Scenario: `canon evidence add` with a bound report whose case failed and no flag writes `verification: divergent`. Failure path: `--verdict` is refused as an unknown argument.
+- F3 Scenario: `canon evidence add` with a bound report whose case failed and no flag writes `verification: divergent`, and `add-all --from-ci` derives every verification from the reports. Failure path: `--verdict` is refused as an unknown argument, and `add-all --from-ci --verification faithful` is refused before any write.
 - F3 Scenario: `canon evidence add --validation faithful --artifact <file>` writes a validation, and `canon status` counts it in `validated`. Failure path: `--validation` with `--report`, or on `add-all`, is refused with `INPUT_INVALID`.
 - F3 Scenario: one role's latest validation is divergent and another role's is faithful. The scenario reads as divergent in the gate and in `canon status`, and is not counted in `validated`. Failure path: an accepted divergence covering that validation lapses when a newer validation of that role is recorded.
+- F3 Scenario: one role's latest verification and latest validation are both divergent, and one accepted divergence covers the validation; the scenario reads divergent. Accepting the verification too makes it read as accepted. Failure path: an acceptance pinned to the verification does not cover the validation.
 - F3 Scenario: an older-generation evidence record with `verdict: faithful` reads as a faithful verification, and a review pinned to it still counts. Failure path: an audit record with `verification: divergent` leaves the scenario's own verification as it was.
-- F3 Scenario: a record bound to no file is counted as `no bound source` in the ALCOA+ summary. Failure path: a latest verification that differs from the one it superseded on the same code tree is reported as `evidence-inconsistent`.
+- F3 Scenario: the ALCOA+ summary counts a report-bound, an artifact-only, an unbound and an older-generation evidence record in their four groups. Failure path: a report-bound or artifact-only record whose file changed by one byte fails with the attachment violation. A latest verification that differs from the one it superseded on the same code tree is reported as `evidence-inconsistent`.
 - F3 Scenario: a finding with `--file-ref path:3-4` stores the two lines as `exact`. Failure path: a `--file-ref` to a missing file is refused with `FILE_REF_UNREADABLE`.
 - F4 Scenario: `canon policy approve` writes one `policy assignment` event with the policy file's digest, and so does `canon briefs approve` when it approves the policy. `canon query --kind preservation_event` lists them. Failure path: a refused `canon policy approve` writes no event.
 - F4 Scenario: an accepted risk approval, strategy promotion and strategy rollback each write one `digital signature validation` event. Failure path: each refused one writes no event, and an `event_type` outside the closed set fails the record's read as malformed.
-- F4 Scenario: a run stopped after the policy approval and before its event leaves `preservation-event-missing` in `canon gate check`, and a rerun writes the one event. Failure path: a second rerun writes no second event.
-- F5 Scenario: `kinds.json` lists the fourteen kinds and the two withdrawn ones with their states, schema digests and `guillotine:936`, and `cargo xtask check-generated` passes. Failure path: a field is added to the `review` schema and committed with the regenerated schema and `kinds.json`, keeping a decision an earlier release recorded. The stability test fails, with or without a generation bump.
+- F4 Scenario: each of the five emitting paths is stopped after step 1 and after step 2, and leaves a staged event. `canon gate promote` promotes it when the operation was written and removes it otherwise. A rerun of the operation then writes no second event. Failure path: a policy approval whose event is missing leaves `preservation-event-missing` in `canon gate check`.
+- F5 Scenario: `kinds.json` lists the fourteen kinds and the two withdrawn ones with their states, schema digests and `guillotine:936`, and `cargo xtask check-generated` passes. Failure path: a field is added to the `review` schema and committed with the regenerated schema and `kinds.json`, keeping a decision an earlier release recorded. The stability test fails, with or without a generation bump, and it also fails when a kind that was stable in an older release is removed.
 - F6 Scenario: `canon findings create --pointer <record>#/verification` stores the pointer and the target's digest. Failure path: a pointer that does not resolve is refused with `POINTER_UNRESOLVED`.
 - F6 Scenario: a refusal for `--session` has `field` `/session`, and the same refusal for the third item of an `--input` batch has `/2/session`. A refusal about a nested key `a/b` has `~1` in its pointer. Failure path: a refusal about no single argument has no `field`, and a warning about `--session` has `field` `/session`.
-- F7 Scenario: the pelago, effectrum and atip pull requests pass their checks against the 0.58a build's output. The lots board tests pass on a `status.json` the 0.58a tracer map wrote. Failure path: a consumer that has not merged keeps working on its pinned 0.57, and canon's release pull request names it with its owner and date.
+- F7 Scenario: the pelago, effectrum and atip pull requests pass their checks on the output of a 0.58a build. That build runs over a repository holding both 0.57 and 0.58a records. The lots board tests pass on a `status.json` the 0.58a tracer map wrote. Failure path: with one of the three pull requests not ready to merge, canon's release checklist refuses publication until the owner records an exception decision.
 
 ## Questions and assumptions
 
@@ -288,8 +323,15 @@ Assumptions:
 - Existing evidence reads as verification only. A validation cannot be inferred from a free-text class.
 - None of the 25 repositories sets `storage.mode: remote`; 0.58a changes nothing about remote mode beyond the records it writes.
 - `canon purge` writes no preservation event. The design's event table has no deletion row, and purge keeps its access-audit line.
+- Two scope choices go beyond the split #936 decided. They are assumed accepted unless the owner says otherwise at plan review:
+  - Deviations from design §5.3: canon writes only `policy assignment` and `digital signature validation` events in 0.58a (`migration` and `fixity check` in 0.58b). `creation`, `message digest calculation`, `digital signature generation`, `redaction` and events with `outcome: failure` are not written, because a refused run changes nothing and its refusal is returned to the caller. Read-only checks write none.
+  - Deviation from design §5.2: the TextQuoteSelector is on findings only. Evidence keeps its report and artifact bindings, which already pin the source bytes by sha256, and gains no line citation.
 
-Question for the archive owner, after release (design section 6 step 6): move archive's rule ids to the `<doc>/<kebab>` form. canon has no `STD-` ids, so guillotine #768 changes no existing canon id.
+Questions:
+
+- For the owner, at plan review: should a refused policy approval or signature check leave a preservation event with `outcome: failure`? 0.58a assumes no (above).
+- For the owner, at plan review: should evidence carry line citations as findings do? 0.58a assumes no (above).
+- For the archive owner, after release (design section 6 step 6): move archive's rule ids to the `<doc>/<kebab>` form. canon has no `STD-` ids, so guillotine #768 changes no existing canon id.
 
 ## Out of scope
 
