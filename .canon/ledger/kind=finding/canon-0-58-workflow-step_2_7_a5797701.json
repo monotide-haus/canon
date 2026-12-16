@@ -1,0 +1,22 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-wf-r1",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-wf-r1-s1"
+  },
+  "at": "2026-12-16T17:24:45.338739Z",
+  "change_id": "canon-0-58-workflow-step",
+  "code_tree": "c663750675e202eb59801d0672272107e01fd729",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZX8XEHACBX4TRNT2Z5GJWG",
+  "reviewed_sha": "795c90c4e1a7e761665c0b840db0c80596156a8c",
+  "reviewer": "canon-reviewer-wf-r1",
+  "round": 2,
+  "schema": 2,
+  "seq": 7,
+  "severity": "blocker",
+  "summary": "F2: immutability is bypassable. `check` writes the lock on first accept (a read-looking command mutates), and a deleted lock re-locks current bytes (assumption) so edit-in-place plus deleting the lock passes with only a warning; behavior of a record naming an unlocked version, and 'deleting a locked file is refused' (a check cannot refuse a deletion) are unspecified. Pin who may lock (e.g. a `workflows lock` step) and make a missing lock for a recorded version an error.",
+  "worktree_dirty": false
+}
