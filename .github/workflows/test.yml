@@ -7,15 +7,15 @@ name: Test
 #
 # Pull requests vs main/manual runs:
 # - `pull_request` runs a fast path targeting under 2 minutes wall clock:
-#   `scope` (`scripts/ci-scope.py`) inspects the PR diff and `cargo metadata` to
-#   select only affected crates (changed crates + transitive reverse dependents)
+#   `scope` (`scripts/ci-scope.py`) inspects the PR diff and workspace
+#   manifests to select affected crates (changed crates + transitive reverse
+#   dependents; unmapped non-metadata paths fail closed to the full workspace)
 #   and relevant JS/ATIP jobs. `rust-fmt-deny` checks formatting and `cargo deny`,
-#   `clippy` checks no-unwrap clippy + visibility + git boundary, `rust-pr-crates`
-#   runs nextest (sharded across 2 partitions when >3 non-CLI crates are affected)
-#   and doc tests on affected non-CLI crates, `rust-pr-cli` runs `canon-cli` unit
-#   tests (`--lib`), doc tests, and any directly modified integration test targets,
-#   and `atip-pr` runs fast ATIP L1 interface checks with `--fixture` when
-#   `canon-cli` or ATIP files are affected.
+#   `clippy` checks no-unwrap clippy + visibility + git boundary, `rust-pr-unit`
+#   runs nextest unit tests (`--workspace --lib -E ...`), `rust-pr-tests` runs
+#   targeted integration tests (`--workspace --test ...`), and `atip-pr` runs
+#   fast ATIP L1 interface checks with `--fixture` when `canon-cli` or ATIP
+#   files are affected.
 # - `push` (`main`) and `workflow_dispatch` run the complete verification suite
 #   without skipping any test: `rust` (`monotide-haus/ci rust.yml`), `offline`
 #   (all 3,943 offline tests in two partitions inside a network namespace + canon
@@ -44,6 +44,12 @@ on:
       - "Cargo.lock"
       - ".canon/**"
       - "canon.yaml"
+      - "conformance/**"
+      - "docs/cli/canon.cli.json"
+      - "canon/skills/**"
+      - "CHANGELOG.md"
+      - "packages/website/src/content/docs/**"
+      - "schemas/**"
       - "packages/cli/**"
       - "packages/dashboard/**"
       - "packages/*/package.json"
@@ -77,6 +83,12 @@ on:
       - "Cargo.lock"
       - ".canon/**"
       - "canon.yaml"
+      - "conformance/**"
+      - "docs/cli/canon.cli.json"
+      - "canon/skills/**"
+      - "CHANGELOG.md"
+      - "packages/website/src/content/docs/**"
+      - "schemas/**"
       - "packages/cli/**"
       - "packages/dashboard/**"
       - "packages/*/package.json"

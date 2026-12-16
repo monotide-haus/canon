@@ -33,14 +33,13 @@ REVERSE_DEPS = {
         "canon-store",
         "canon-ingest",
         "canon-gate",
-        "canon-policy",
         "canon-learn",
         "canon-report",
         "canon-cli",
         "canon-fmt",
-        "canon-plugin",
+        "canon-policy",
         "canon-vocab",
-        "canon-server",
+        "canon-plugin",
     },
     "canon-store": {"canon-ingest", "canon-gate", "canon-learn", "canon-report", "canon-cli", "canon-plugin"},
     "canon-ingest": {"canon-learn", "canon-report", "canon-cli"},
@@ -105,6 +104,78 @@ class ScopeSelectionTests(unittest.TestCase):
         self.assertTrue(got["atip_changed"])
         self.assertIn("--test atip_catalog_contract", str(got["changed_tests"]))
 
+    def test_conformance_cases_fail_closed_and_run_conformance_tests(self) -> None:
+        got = self.decide(["conformance/cases/gate-clean/expected/1.out"])
+        self.assertTrue(got["rust_changed"])
+        self.assertEqual(got["affected_crates"], ALL_CRATES)
+        self.assertEqual(got["pkg_filter"], "")
+        self.assertIn("--test conformance", str(got["changed_tests"]))
+        self.assertIn("--test conformance_schema_validation", str(got["changed_tests"]))
+
+    def test_cli_spec_json_fails_closed_and_runs_cli_spec_tests(self) -> None:
+        got = self.decide(["docs/cli/canon.cli.json"])
+        self.assertTrue(got["rust_changed"])
+        self.assertEqual(got["affected_crates"], ALL_CRATES)
+        self.assertEqual(got["pkg_filter"], "")
+        self.assertIn("--test cli_spec", str(got["changed_tests"]))
+        self.assertIn("--test atip_refusal_no_echo", str(got["changed_tests"]))
+
+    def test_canon_skills_fail_closed_and_run_docs_and_guide_tests(self) -> None:
+        got = self.decide(["canon/skills/reference/role-planner.md"])
+        self.assertTrue(got["rust_changed"])
+        self.assertEqual(got["affected_crates"], ALL_CRATES)
+        self.assertEqual(got["pkg_filter"], "")
+        self.assertIn("--test docs_generated", str(got["changed_tests"]))
+        self.assertIn("--test docs_lint", str(got["changed_tests"]))
+        self.assertIn("--test guide", str(got["changed_tests"]))
+        self.assertIn("--test secret_scan_repo_docs", str(got["changed_tests"]))
+
+    def test_changelog_and_website_cli_mdx_fail_closed_and_run_docs_generated(self) -> None:
+        for path in (
+            "CHANGELOG.md",
+            "packages/website/src/content/docs/cli.mdx",
+            "packages/website/src/content/docs/ko/cli.mdx",
+        ):
+            with self.subTest(path=path):
+                got = self.decide([path])
+                self.assertTrue(got["rust_changed"])
+                self.assertEqual(got["affected_crates"], ALL_CRATES)
+                self.assertEqual(got["pkg_filter"], "")
+                self.assertIn("--test docs_generated", str(got["changed_tests"]))
+
+    def test_dot_canon_and_canon_yaml_fail_closed_with_matching_tests(self) -> None:
+        got_canon = self.decide([".canon/policy.yaml"])
+        self.assertTrue(got_canon["rust_changed"])
+        self.assertEqual(got_canon["affected_crates"], ALL_CRATES)
+        self.assertIn("--test secret_scan_repo_docs", str(got_canon["changed_tests"]))
+
+        got_yaml = self.decide(["canon.yaml"])
+        self.assertTrue(got_yaml["rust_changed"])
+        self.assertEqual(got_yaml["affected_crates"], ALL_CRATES)
+        self.assertIn("--test canon_yaml_schema", str(got_yaml["changed_tests"]))
+        self.assertIn("--test real_canon_yaml", str(got_yaml["changed_tests"]))
+
+    def test_schemas_and_unmapped_files_fail_closed_to_full_workspace(self) -> None:
+        for path in ("schemas/record.schema.json", "README.md", "docs/design/note.md", ".gitignore"):
+            with self.subTest(path=path):
+                got = self.decide([path])
+                self.assertTrue(got["rust_changed"])
+                self.assertEqual(got["affected_crates"], ALL_CRATES)
+                self.assertEqual(got["pkg_filter"], "")
+
+    def test_crate_schemas_map_to_owning_crate_and_reverse_dependents(self) -> None:
+        got = self.decide(["crates/canon-model/schemas/approval-relay.schema.json"])
+        self.assertTrue(got["rust_changed"])
+        self.assertIn("canon-model", got["affected_crates"])
+        self.assertIn("canon-cli", got["affected_crates"])
+
+    def test_leaf_crate_plus_unmapped_file_fails_closed_to_full_workspace(self) -> None:
+        got = self.decide(["crates/canon-server/src/lib.rs", "conformance/cases/version/case.yaml"])
+        self.assertTrue(got["rust_changed"])
+        self.assertEqual(got["affected_crates"], ALL_CRATES)
+        self.assertEqual(got["pkg_filter"], "")
+        self.assertIn("--test conformance", str(got["changed_tests"]))
+
     def test_launcher_only_change_skips_rust_and_atip(self) -> None:
         got = self.decide(["packages/cli/src/index.ts"])
         self.assertFalse(got["rust_changed"])
@@ -127,13 +198,20 @@ class ScopeSelectionTests(unittest.TestCase):
         self.assertTrue(got["platformer_changed"])
         self.assertTrue(got["audit_changed"])
 
-    def test_docs_only_change_selects_nothing(self) -> None:
-        got = self.decide(["README.md", "docs/design/note.md"])
+    def test_pure_repository_metadata_selects_nothing(self) -> None:
+        got = self.decide(["LICENSE", "LICENSE-MIT", ".editorconfig", ".gitattributes"])
         self.assertFalse(got["rust_changed"])
+        self.assertEqual(got["affected_crates"], [])
         self.assertFalse(got["atip_changed"])
         self.assertFalse(got["launcher_changed"])
         self.assertFalse(got["platformer_changed"])
         self.assertFalse(got["audit_changed"])
+
+    def test_leaf_crate_plus_pure_metadata_keeps_narrow_selection(self) -> None:
+        got = self.decide(["crates/canon-server/src/lib.rs", "LICENSE"])
+        self.assertTrue(got["rust_changed"])
+        self.assertEqual(got["affected_crates"], ["canon-server"])
+        self.assertEqual(got["pkg_filter"], "package(canon-server)")
 
     def test_unknown_diff_fails_closed_to_everything(self) -> None:
         got = self.decide(None)

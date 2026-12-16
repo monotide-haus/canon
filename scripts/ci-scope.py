@@ -3,16 +3,27 @@
 
 Runs on `pull_request` in `.github/workflows/test.yml` so pull requests run only
 the fast checks relevant to the changed files while `push` to `main` and manual
-runs execute the full suite (all offline tests, witness, bench-shape, ATIP L2).
+runs execute the full suite (all 3,943 offline tests, witness, bench-shape, and
+deep ATIP L2).
 
-The changed files come from `git diff --no-renames --name-only -z <base> HEAD`
-using the checked-out merge commit's first parent (the base). The workspace
-crate dependency graph is parsed directly from `Cargo.toml` and each member's
-`Cargo.toml` with Python's stdlib `tomllib` (no `cargo` / toolchain install
-required). Any unreadable diff or manifest fails closed to selecting every
-crate and job.
-
-    ci-scope.py [--repo <dir>]
+Design:
+- Parses workspace `Cargo.toml` manifests directly with stdlib `tomllib` (no
+  `cargo metadata` invocation, so `scope` does not need a Rust toolchain).
+- Maps changed paths under crate directories to their owning crate and expands
+  through transitive reverse dependencies across `dependencies`,
+  `dev-dependencies`, and `build-dependencies`.
+- Fails closed to the full workspace whenever the diff is unavailable, a shared
+  workspace/workflow file changes, or any changed file outside crate directories
+  is not a pure repository metadata file or dedicated non-Rust package path
+  (such as `conformance/cases/**`, `docs/cli/canon.cli.json`, `canon/skills/**`,
+  `CHANGELOG.md`, `packages/website/src/content/docs/**`, `.canon/**`,
+  `canon.yaml`, `schemas/**`, etc.).
+- Keeps PR unit tests on `--workspace --lib` (filtered with `-E` to affected
+  crates) so Cargo preserves full workspace feature unification and never
+  recompiles external dependencies from the `main` cache.
+- Selects targeted integration tests (`--workspace --test <stem>`) for directly
+  modified integration test files, focused non-CLI crate changes, ATIP contract
+  tests, and non-crate files verified by specific integration targets.
 """
 
 from __future__ import annotations
@@ -24,21 +35,33 @@ import subprocess
 import sys
 import tomllib
 
-# Files that affect every workspace crate when touched.
-RUST_WORKSPACE_FILES = (
-    "Cargo.toml",
-    "Cargo.lock",
-    "rust-toolchain.toml",
-    "clippy.toml",
-    "deny.toml",
-    "mise.toml",
-    ".github/workflows/test.yml",
-    "scripts/check_visibility.sh",
-    "scripts/check_git_boundary.py",
-    "scripts/ci-scope.py",
+# Pure repository metadata files that never affect Rust or JS test outcomes.
+# Note: `.gitignore` is intentionally excluded because `canon-cli/tests/init.rs`
+# reads the repository's `.gitignore`, and `README.md` is excluded because
+# `atip_catalog_contract.rs` embeds it.
+IGNORED_META_NAMES = frozenset(
+    {
+        ".gitattributes",
+        ".editorconfig",
+        ".mailmap",
+        "LICENSE",
+        "COPYING",
+        "NOTICE",
+    }
 )
-RUST_WORKSPACE_DIRS = (
-    ".github/actions/setup-rust/",
+
+# Non-Rust paths covered exclusively by their dedicated JS/Bun jobs and never
+# read by Rust tests. Note: `packages/website/**` is NOT listed here because
+# `docs_generated.rs` checks `packages/website/src/content/docs/**/cli.mdx`.
+NON_RUST_ONLY_PATHS = (
+    "packages/cli/",
+    "packages/dashboard/",
+    "examples/platformer/",
+    "package.json",
+    "bun.lock",
+    "bunfig.toml",
+    ".oxlintrc.json",
+    ".oxfmtrc.json",
 )
 
 ATIP_EXTRA_PATHS = (
@@ -83,6 +106,19 @@ AUDIT_PATHS = (
 # Contract tests that assert `.github/workflows/test.yml` and the ATIP fixture agree.
 ATIP_CONTRACT_TESTS = ("atip_catalog_contract", "atip_batch_element_refusal")
 
+# Non-crate paths verified by specific Rust integration test targets. Touching
+# any of these both fails closed to the full workspace unit suite and adds the
+# verifying integration target(s) to `rust-pr-tests`.
+EXTRA_INTEGRATION_TESTS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("conformance/", ("conformance", "conformance_schema_validation")),
+    ("docs/cli/canon.cli.json", ("cli_spec", "atip_refusal_no_echo")),
+    ("canon/skills/", ("docs_generated", "docs_lint", "guide", "secret_scan_repo_docs")),
+    ("CHANGELOG.md", ("docs_generated",)),
+    ("packages/website/src/content/docs/", ("docs_generated",)),
+    (".canon/", ("secret_scan_repo_docs",)),
+    ("canon.yaml", ("canon_yaml_schema", "real_canon_yaml")),
+)
+
 # Crates whose tests invoke the DuckDB CLI.
 DUCKDB_CRATES = frozenset({"canon-store", "canon-report"})
 
@@ -94,6 +130,15 @@ def _matches(path: str, entries: tuple[str, ...]) -> bool:
 def _is_package_manifest(path: str) -> bool:
     parts = path.split("/")
     return len(parts) == 3 and parts[0] == "packages" and parts[2] == "package.json"
+
+
+def _is_ignored_meta(path: str) -> bool:
+    base = path.rsplit("/", 1)[-1]
+    return base in IGNORED_META_NAMES or base.startswith(("LICENSE.", "LICENSE-"))
+
+
+def _is_non_rust_only(path: str) -> bool:
+    return _matches(path, NON_RUST_ONLY_PATHS) or _is_package_manifest(path)
 
 
 def changed_files(repo: pathlib.Path) -> list[str] | None:
@@ -210,19 +255,26 @@ def decide(
             audit_changed=True,
         )
 
-    workspace_wide = any(
-        path in RUST_WORKSPACE_FILES or _matches(path, RUST_WORKSPACE_DIRS)
-        for path in files
-    )
+    workspace_wide = False
     direct: set[str] = set()
+    for path in files:
+        matched_crate: str | None = None
+        for prefix, crate in dir_to_crate.items():
+            if path.startswith(prefix):
+                matched_crate = crate
+                break
+        if matched_crate is not None:
+            direct.add(matched_crate)
+            continue
+        if _is_ignored_meta(path) or _is_non_rust_only(path):
+            continue
+        # Fail closed: any file outside crate directories, dedicated non-Rust
+        # packages, and pure repository metadata may be read by workspace tests.
+        workspace_wide = True
+
     if workspace_wide:
         affected = list(all_crates)
     else:
-        for path in files:
-            for prefix, crate in dir_to_crate.items():
-                if path.startswith(prefix):
-                    direct.add(crate)
-                    break
         affected = expand_reverse_deps(direct, reverse_deps) if direct else []
 
     cli_affected = "canon-cli" in affected
@@ -240,6 +292,9 @@ def decide(
                     if crate in DUCKDB_CRATES:
                         tests_duckdb = True
                 break
+        for pattern, targets in EXTRA_INTEGRATION_TESTS:
+            if path.startswith(pattern) if pattern.endswith("/") else path == pattern:
+                selected_tests.update(targets)
 
     # For focused non-CLI crate changes (1-3 non-CLI crates), also run their
     # integration test targets using `--workspace --test <stem>` (preserves full
@@ -311,23 +366,37 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", default=".", help="the checked-out repository")
     args = parser.parse_args(argv)
     repo = pathlib.Path(args.repo)
+
     graph = load_workspace_graph(repo)
     if graph is None:
-        all_crates = sorted(
-            p.name for p in (repo / "crates").iterdir() if p.is_dir() and (p / "Cargo.toml").is_file()
-        ) if (repo / "crates").is_dir() else []
-        result = decide(None, all_crates, {}, {}, {})
-        files: list[str] | None = None
+        result = _format_result(
+            all_crates=[],
+            affected=["workspace"],
+            changed_tests=list(ATIP_CONTRACT_TESTS),
+            tests_duckdb=False,
+            atip_changed=True,
+            launcher_changed=True,
+            dashboard_changed=True,
+            platformer_changed=True,
+            audit_changed=True,
+        )
+        result["pkg_filter"] = ""
     else:
         all_crates, dir_to_crate, reverse_deps, crate_tests = graph
         files = changed_files(repo)
         result = decide(files, all_crates, dir_to_crate, reverse_deps, crate_tests)
 
     print(
-        f"ci-scope: {'changed files unknown' if files is None else f'{len(files)} changed files'} -> "
-        f"crates={result['affected_crates']} tests='{result['changed_tests']}' atip={result['atip_changed']} "
-        f"launcher={result['launcher_changed']} platformer={result['platformer_changed']} audit={result['audit_changed']}"
+        f"scope: rust_changed={result['rust_changed']} "
+        f"affected={result['affected_crates']} "
+        f"pkg_filter={result['pkg_filter']!r} "
+        f"unit_duckdb={result['unit_duckdb']} "
+        f"changed_tests={result['changed_tests']!r} "
+        f"atip={result['atip_changed']} launcher={result['launcher_changed']} "
+        f"dashboard={result['dashboard_changed']} platformer={result['platformer_changed']} "
+        f"audit={result['audit_changed']}"
     )
+
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
         with open(out, "a", encoding="utf-8") as handle:
