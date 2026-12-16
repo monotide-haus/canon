@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test } from 'bun:test';
 import { findSpawn, LEVELS } from '../src/engine/level';
 import { COYOTE_TIME, FIXED_DT, GRAVITY, JUMP_VELOCITY, MAX_FALL } from '../src/engine/constants';
 import { spawnPlayer } from '../src/engine/player';

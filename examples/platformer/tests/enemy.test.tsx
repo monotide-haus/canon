@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import type { Sprite } from 'pixi.js';
 import { App } from '../src/App';
 import { aabbOverlap } from '../src/engine/collision';
@@ -8,10 +8,10 @@ import { updatePlayerSprite } from '../src/render/renderPlayer';
 import type { GameSimulation } from '../src/engine/simulation';
 import { level, placeOn, player, Screen, settle, simOf, step } from './harness';
 
-// WebGL is not available in jsdom; the stage only draws what the simulation
+// WebGL is not available in happy-dom; the stage only draws what the simulation
 // holds. renderPlayer's blink rule is pure; only its Sprite import is Pixi's.
-vi.mock('../src/render/PixiStage', () => ({ PixiStage: () => null }));
-vi.mock('pixi.js', () => ({ Sprite: class {} }));
+mock.module('../src/render/PixiStage', () => ({ PixiStage: () => null }));
+mock.module('pixi.js', () => ({ Sprite: class {} }));
 
 beforeEach(() => localStorage.clear());
 

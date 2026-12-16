@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { App } from '../src/App';
 import { LevelCompleteScreen } from '../src/hud/LevelCompleteScreen';
 import { LEVELS } from '../src/engine/level';
@@ -6,12 +6,12 @@ import { saveRecordIfBetter } from '../src/engine/records';
 import { GameSimulation } from '../src/engine/simulation';
 import { frozen, level, placeOn, player, Screen, settle, simOf, step } from './harness';
 
-vi.mock('../src/render/PixiStage', () => ({ PixiStage: () => null }));
+mock.module('../src/render/PixiStage', () => ({ PixiStage: () => null }));
 
 beforeEach(() => localStorage.clear());
 
 let screen: Screen | null = null;
-afterEach(() => { screen?.unmount(); screen = null; vi.restoreAllMocks(); });
+afterEach(() => { screen?.unmount(); screen = null; mock.restore(); });
 
 /** Start level one from the menu, collect `acorns` acorns, and reach the squirrel. */
 function winLevelOne(s: Screen, acorns: number): GameSimulation {
@@ -104,8 +104,8 @@ test('platformer.session.03: R restarts to a clean initial state', () => {
 });
 
 test('platformer.session.04: Idle and resize sessions stay error-free', () => {
-  const errors = vi.spyOn(console, 'error');
-  const warnings = vi.spyOn(console, 'warn');
+  const errors = spyOn(console, 'error');
+  const warnings = spyOn(console, 'warn');
   screen = new Screen(<App />);
   screen.click('Level 1');
   const sim = screen.sim;

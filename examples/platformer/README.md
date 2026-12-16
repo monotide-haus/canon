@@ -54,14 +54,15 @@ against.
 ## Tests
 
 ```bash
-bun run test        # vitest: one test per scenario in specs/
+bun run test        # bun test: one test per scenario in specs/
 bun run test:junit  # the same, plus reports/junit.xml (gitignored)
 ```
 
 `tests/` holds one test per scenario, named with its id
 (`platformer.hud.01: …`). Each test drives the game's own code: the
-engine headless, and the React screens in jsdom with real keyboard
-input. jsdom has no WebGL, so two things are stubbed: the `PixiStage`
+engine headless, and the React screens in happy-dom (registered by
+`tests/setup.ts`, the `bunfig.toml` preload) with real keyboard input.
+happy-dom has no WebGL, so two things are stubbed: the `PixiStage`
 component wherever a test mounts `<App/>`, and pixi.js's `Sprite` class
 in `enemy.test.tsx`, which lets the blink rule in `renderPlayer` run.
 Each test checks every Then of its scenario. One call binds the report

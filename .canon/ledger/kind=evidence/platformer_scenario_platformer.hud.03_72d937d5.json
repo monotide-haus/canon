@@ -1,0 +1,31 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T17:40:26.301953Z",
+  "attachments": [
+    {
+      "case": "platformer.hud.03: The pause key opens no pause menu outside play",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "5ab577d5f1533661c9055e79df379e29a8697376773507609fd7affefbc8c3c7"
+    }
+  ],
+  "code_tree": "035a659dd13233d91a4b4a0c5870bcddd216cec0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cd examples/platformer && bun run test:junit (bun test 1.4.5, happy-dom, 19 passed)"
+  },
+  "evidence_sha": "1dfd16804422c9b46dab15e17ab10d61898806b4",
+  "kind": "evidence",
+  "project_id": "platformer",
+  "proof": "package",
+  "run_seq": 31,
+  "scenario_id": "platformer.hud.03",
+  "schema": 1,
+  "staging_id": "f151e093",
+  "verdict": "faithful",
+  "worktree_dirty": false
+}
