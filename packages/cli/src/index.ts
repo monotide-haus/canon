@@ -174,9 +174,7 @@ if (!binary) {
   if (platformPkgName) {
     console.error(`  expected optional package: ${platformPkgName}`);
   } else {
-    console.error(
-      "  no @monotide/canon-core-<platform> package exists for this platform/arch yet",
-    );
+    console.error("  no @monotide/canon-core-<platform> package exists for this platform/arch yet");
   }
   console.error("  build from source: cargo build --release -p canon-cli");
   process.exit(1);
