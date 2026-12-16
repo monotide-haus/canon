@@ -153,7 +153,7 @@ pub(crate) fn check_arguments(
             "use your unit's actor id, without spaces, parentheses or quotes",
         )));
     }
-    resolve_session(session).map(|_| ())
+    resolve_session(session, SessionUse::Author).map(|_| ())
 }
 
 /// The environment variable that fills `--session`.
@@ -174,11 +174,32 @@ fn harness_session() -> Option<(&'static str, String)> {
     })
 }
 
+/// What a session is asked for, which names the next step when there is none: the three commands that resolve it say different things.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SessionUse {
+    /// `canon changes create` and `canon briefs attribute`: the author of a brief.
+    Author,
+    /// `canon briefs approve --delegated`: the approver.
+    Approval,
+    /// `canon reviews brief`: the reviewer of a plan.
+    PlanReview,
+}
+
+impl SessionUse {
+    fn hint(self) -> String {
+        match self {
+            Self::Author | Self::Approval => "give the session id of your harness session: a delegated approval is refused to the session of any author record".to_string(),
+            Self::PlanReview => format!("give the reviewer's own session id: a delegated approval compares it with the sessions that wrote the brief (SELF_REVIEW). A reviewer started as a child process of another harness inherits that harness's session variables: clear them (`env -u {} -u {SESSION_ENV}`) and pass --session <your session id>", HARNESS_SESSION_ENV.join(" -u ")),
+        }
+    }
+}
+
 /// The session a call records or approves as (0.56): `explicit` (`--session`, else `CANON_SESSION`), else the session the harness names
 /// ([`HARNESS_SESSION_ENV`]). An explicit session that differs from the harness's is refused, so a session cannot record under another
 /// session's id by mistake; with neither the call is refused too.
 pub(crate) fn resolve_session(
     explicit: Option<&canon_model::SessionId>,
+    purpose: SessionUse,
 ) -> Result<canon_model::SessionId, CliError> {
     let harness = harness_session();
     match (explicit, harness) {
@@ -190,13 +211,24 @@ pub(crate) fn resolve_session(
                 .hint(atip::Hint::text(format!("pass --session <your session id>, or fix {name}")))
         }),
         (None, None) => Err(crate::cli_error::refused("INPUT_INVALID", format!("a session is required: pass --session <your session id>, set {SESSION_ENV}, or run under a harness that sets {}", HARNESS_SESSION_ENV.join(", "))).reason("VALIDATOR").field("--session")
-            .hint(atip::Hint::text("give the session id of your harness session: a delegated approval is refused to the session of any author record"))),
+            .hint(atip::Hint::text(purpose.hint()))),
     }
 }
 
-/// [`resolve_session`] for a call whose arguments `validators::check` already checked: the session as text.
+/// [`resolve_session`] for a call whose arguments `validators::check` already checked: the session as text. A refusal here is a caller that
+/// skipped the check, which would record an empty session: it fails in debug builds (the tests), and records nothing a delegation could read.
 pub(crate) fn session_of(explicit: Option<&canon_model::SessionId>) -> String {
-    resolve_session(explicit).map_or_else(|_refused| String::new(), |session| session.to_string())
+    match resolve_session(explicit, SessionUse::Author) {
+        Ok(session) => session.to_string(),
+        Err(refused) => {
+            debug_assert!(
+                false,
+                "`session_of` is for calls whose arguments were checked: {}",
+                refused.message()
+            );
+            String::new()
+        }
+    }
 }
 
 /// What `canon briefs attribute` reports.

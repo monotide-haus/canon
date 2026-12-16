@@ -7,8 +7,9 @@ pub const SITES: &[Site] = &[
     site("brief_approve.rs:answer:APPROVAL_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["approver", "note"] }),
     site("brief_approve.rs:answer:APPROVAL_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["approver", "note"] }),
     site("brief_approve.rs:hint_for:APPROVAL_INVALID#1", Kind::Other("the next step the hint names for the code; not a check")),
-    site("brief_approve.rs:check_approve:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["actor", "relayed-via", "delegated"] }),
-    site("brief_approve.rs:check_approve:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["digest", "changes"] }),
+    site("brief_approve.rs:check_approve:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["digest", "relayed-via", "delegated"] }),
+    site("brief_approve.rs:check_approve:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["actor", "relayed-via", "delegated"] }),
+    site("brief_approve.rs:check_digests_cover:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["digest", "changes"] }),
     site("delegation.rs:check_arguments:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["delegated", "as"] }),
     site("delegation.rs:check_arguments:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["delegated", "actor"] }),
     site("delegation.rs:check_arguments:INPUT_INVALID#3", Kind::Validator { command: "briefs approve", arguments: &["delegated", "actor"] }),
@@ -18,7 +19,7 @@ pub const SITES: &[Site] = &[
     site("authors.rs:resolve_session:INPUT_INVALID#3", Kind::Validator { command: "briefs approve", arguments: &["delegated", "session"] }),
     // `changes create` and `briefs attribute` share the check of the author's actor; each declares the validator on its own `--actor`.
     site("authors.rs:check_arguments:INPUT_INVALID#1", Kind::Validator { command: "changes create", arguments: &["actor"] }),
-    site("brief_approve.rs:verify_shown:INPUT_INVALID#1", Kind::Precondition("a relayed approval of the repo's only live change (no operand names it) needs the digest the human was shown: the change is read from the repo first")),
+    site("brief_approve.rs:verify_shown:INPUT_INVALID#1", Kind::Precondition("an approval that gives --digest for the repo's only live change (no operand names it) needs the digest of that change: the change is read from the repo first")),
     // changes create
     site("validators.rs:check_change_slug:INPUT_INVALID#1", Kind::Validator { command: "changes create", arguments: &["id"] }),
     site("change.rs:run_new:CHANGE_ARGUMENT_INVALID#1", Kind::Unreachable("the staged brief is canon's own template and no --title (blank, several lines, a markdown heading, a colon, a tab) was found to make the plan adapter reject it; what is left is a failure of the staging directory, not an argument")),

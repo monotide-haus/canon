@@ -1,0 +1,66 @@
+{
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T11:07:33.636048Z",
+  "attachments": [
+    {
+      "case": "atip_l0_13_a_warning_is_a_coded_object_with_a_registered_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    },
+    {
+      "case": "atip_l0_13_every_warning_site_names_a_registered_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    },
+    {
+      "case": "atip_l0_13_a_warning_code_has_the_registry_shape_of_a_warning_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    },
+    {
+      "case": "atip_l0_13_every_warning_the_status_report_produces_has_a_registered_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    },
+    {
+      "case": "atip_l0_13_no_warning_macro_call_lacks_a_code_literal",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    },
+    {
+      "case": "atip_l0_13_status_json_carries_coded_warnings_in_meta_and_plain_lines_in_data",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    }
+  ],
+  "code_tree": "ce1d8778d373cf12df9fdb72e1bde31cfb07c67a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-model -p canon-store -p canon-gate -p canon-cli"
+  },
+  "evidence_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1828,
+  "scenario_id": "atip.l0.13",
+  "schema": 1,
+  "staging_id": "d6b48f3d",
+  "verdict": "faithful",
+  "worktree_dirty": true
+}

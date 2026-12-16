@@ -381,7 +381,7 @@ pub(crate) fn check_arguments(
             "use your unit's actor id, without spaces, parentheses or quotes",
         )));
     }
-    crate::authors::resolve_session(session)?;
+    crate::authors::resolve_session(session, crate::authors::SessionUse::Approval)?;
     Ok(())
 }
 
@@ -562,12 +562,12 @@ impl Unmet {
             "SCOPE_UNTOUCHED" => "a human approves this brief (`canon briefs approve --approver <name> --note <words>`): it declares something the delegation leaves to a human".to_string(),
             "SCOPE_WHEN" => "a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or the owner edits `when` of the entry and approves the policy again (`canon policy approve`)".to_string(),
             "POLICY_UNAPPROVED" => "a human reads `delegation:` and runs `canon policy approve --approver <human>`; an entry has no authority while the policy is not the approved one".to_string(),
-            "NO_REVIEW" => format!("an independent reviewer reads `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --round <n> --verdict approve|revise --digest {id}=<the digest shown>`"),
+            "NO_REVIEW" => format!("an independent reviewer reads `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise --digest {id}=<the digest shown>`"),
             "REVIEW_REVISE" => format!("fix the brief for each blocker finding (`canon findings list {id}`), close the findings (`canon findings close {id}_<n>_<k> --disposition fixed`), run `canon briefs check {id}`, then an independent reviewer records the next round with `canon reviews brief {id}`"),
             "UNATTRIBUTED" => format!("the planner who wrote the brief records itself with `canon briefs attribute {id} --actor <planner id> --session <its session>`; a brief edited without it, and a change created before 0.56, has no author record of its text, and recording one does not change the brief or a plan review bound to it"),
             "SAME_ACTOR" => "the plan review must be by another actor than the one approving: have an independent reviewer record it".to_string(),
             "SELF_APPROVAL" => "another session holding the delegated role approves the brief: the actor and the session that wrote any version of it (`authors.jsonl` of the change) are third parties to the approval, whatever actor id is used".to_string(),
-            "SELF_REVIEW" => format!("an independent reviewer, whose actor and session wrote no version of the brief, reads `canon briefs get {id} --body` and records a new plan review: `canon reviews brief {id} --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise --digest {id}=<the digest shown>`"),
+            "SELF_REVIEW" => format!("an independent reviewer, whose actor and session wrote no version of the brief, reads `canon briefs get {id} --body` and records a new plan review: `canon reviews brief {id} --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise --digest {id}=<the digest shown>`; a reviewer started as a child process of the author's harness inherits the author's session variables, so its spawner clears them (`env -u {} -u {}`) and the reviewer passes its own --session", crate::authors::HARNESS_SESSION_ENV.join(" -u "), crate::authors::SESSION_ENV),
             _ => format!("fix the brief for each open blocker finding (`canon findings list {id}`) and close it (`canon findings close {id}_<n>_<k> --disposition fixed`, or rejected with a reason), then run the call again; with the brief changed, an independent reviewer records a new plan review first"),
         };
         let hint = self
@@ -640,22 +640,35 @@ pub fn next_round(ctx: &GateContext, change: &ChangeId) -> u32 {
         .map_or(1, |round| round + 1)
 }
 
-/// The open blocker findings of `review`: the latest version of each of its findings that is a `blocker` and is neither `fixed` nor
-/// `rejected` (`deferred` is a problem that is still there), as `(<change>_<round>_<seq>, summary)`.
-fn open_blockers(ctx: &GateContext, change: &ChangeId, review: &Review) -> Vec<(String, String)> {
-    let Some(review_id) = review.review_id else {
-        return Vec::new();
-    };
+/// The open blocker findings of `reviews` (the plan reviews of one brief digest): the latest version of each finding of any of them that is a
+/// `blocker` and is neither `fixed` nor `rejected` (`deferred` is a problem that is still there), as `(<change>_<round>_<seq>, summary)`. A
+/// verdict is the latest review's alone, but an open blocker holds until it is closed, whichever reviewer recorded a review later, and two
+/// findings of two reviewers under one id are two ([`canon_model::Finding::identity_key`]).
+fn open_blockers(
+    ctx: &GateContext,
+    change: &ChangeId,
+    reviews: &[&Review],
+) -> Vec<(String, String)> {
+    let review_ids: Vec<canon_model::ReviewId> = reviews
+        .iter()
+        .filter_map(|review| review.review_id)
+        .collect();
     let latest = canon_gate::spec_coverage::latest_by_key(&ctx.findings, |finding| {
         (
             finding.change_id.as_str().to_string(),
             finding.round,
             finding.seq,
+            finding.identity_key(),
         )
     });
     latest
         .into_iter()
-        .filter(|finding| &finding.change_id == change && finding.review_id == Some(review_id))
+        .filter(|finding| {
+            &finding.change_id == change
+                && finding
+                    .review_id
+                    .is_some_and(|review_id| review_ids.contains(&review_id))
+        })
         .filter(|finding| {
             finding.severity == FindingSeverity::Blocker
                 && matches!(
@@ -848,7 +861,7 @@ pub fn check(
     ) {
         return Err(unmet("SELF_REVIEW", None, format!("the plan review {}, round {} by `{}`, is by an author of the brief: {}; an author does not review their own brief", review_id.as_deref().unwrap_or("(unrecorded)"), plan.round, latest.reviewer, record.describe())));
     }
-    let open = open_blockers(ctx, change, latest);
+    let open = open_blockers(ctx, change, &reviews);
     if !open.is_empty() {
         let named = open
             .iter()
@@ -861,7 +874,7 @@ pub fn check(
                 "OPEN_BLOCKER",
                 None,
                 format!(
-                    "the plan review, round {} by `{}`, has open blocker finding(s): {named}",
+                    "a plan review of the brief as it is now (round {} by `{}` is the latest) has open blocker finding(s): {named}",
                     plan.round, latest.reviewer
                 ),
             )

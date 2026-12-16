@@ -188,7 +188,7 @@ canon retrieve --for-role reviewer --domain dev --top 20 --json
 usage: canon reviews brief <CHANGE_ID> --actor <ACTOR_ID> --round <N> --verdict <approve|revise> --digest <DIGEST> [--project <PROJECT_ID>] [--session <SESSION_ID>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>]
 ```
 ```bash
-canon reviews brief add-login --actor alice --round 1 --verdict approve --digest add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --json
+canon reviews brief add-login --actor alice --round 1 --verdict approve --digest add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --session alice-session --json
 ```
 ```text
 # Write one attributed Review record for a chore change directly to the ledger (exactly one provenance ref required)
@@ -298,7 +298,7 @@ You run as a separate process with your own session id, never the session
 that wrote the code and evidence under another `--actor` or
 `--session` label. Pass your real session id as `--session` on
 everything you record. A harness with no subagent tool starts you (a new
-`codex exec` run in this repo, say). Review happens on every change.
+`codex exec` run in this repo, say). Such a child process inherits the session variables of the harness that started it (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, `CANON_SESSION`): whoever starts you clears them (`env -u PI_SESSION_ID -u CLAUDE_SESSION_ID -u ANTIGRAVITY_CONVERSATION_ID -u CANON_SESSION`) and you pass your own `--session`, or your review would carry the author's session and be refused as `SELF_REVIEW`. Review happens on every change.
 
 ## Read the PRD
 

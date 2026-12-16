@@ -198,6 +198,8 @@ const AUDIT: &[Row] = &[
     ("EVIDENCE_APPROVAL_INVALID", "SIGNATURE_MISMATCH", "sign the payload with a listed key"),
     ("EVIDENCE_INCOMPLETE", "PROMOTION_FAILED", "fix the promotion I/O failure, then run gate promote"),
     ("EVIDENCE_INCOMPLETE", "PROMOTION_INVALID", "fix the staged record, then run gate promote"),
+    ("FINDING_CONFLICT", "AMBIGUOUS", "record one of the findings again under the next free seq and remove its old record, then close the other"),
+    ("FINDING_CONFLICT", "STAGED", "run gate promote to commit the staged finding, then close it"),
     ("FINDING_INCOMPLETE", "PROMOTION_INVALID", "fix the staged record, then run gate promote"),
     ("HOOKS_INSTALL_INCOMPLETE", "WRITE_FAILED", "finish the write the message names, then install the hooks again"),
     ("INIT_INCOMPLETE", "CONFIG_INVALID", "fix the skills: section, then run skills install"),

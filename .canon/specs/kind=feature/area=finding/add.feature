@@ -269,3 +269,11 @@ Feature: finding add
     When canon findings create is given --introduced-rev together with --introduced-unknown
     Then it is refused with FINDING_ARGUMENT_INVALID, exit 2
     And nothing is staged
+
+  # canon: {"schema":1,"at":"2026-12-16T09:22:12Z","actor":{"agent_id":"canon-implementer-057","role":"implementer"}}
+  @subject:finding-lifecycle
+  @case:failure
+  @flow:canon-0-57-fixes.F3
+  @finding.add.44
+  Scenario: findings create at a taken change, round and seq is refused with FINDING_EXISTS, the hint names the next free seq, and no record is written
+    Given a step

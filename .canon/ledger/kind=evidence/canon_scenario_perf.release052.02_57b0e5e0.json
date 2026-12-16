@@ -1,0 +1,31 @@
+{
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T11:07:33.636048Z",
+  "attachments": [
+    {
+      "case": "perf_release052_02_the_structure_stage_is_the_whole_catalog_but_the_report_schemas",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    }
+  ],
+  "code_tree": "ce1d8778d373cf12df9fdb72e1bde31cfb07c67a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-model -p canon-store -p canon-gate -p canon-cli"
+  },
+  "evidence_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 17,
+  "scenario_id": "perf.release052.02",
+  "schema": 1,
+  "staging_id": "53606fae",
+  "verdict": "faithful",
+  "worktree_dirty": true
+}

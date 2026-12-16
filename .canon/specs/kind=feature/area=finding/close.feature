@@ -195,3 +195,19 @@ Feature: finding close
     When it is closed fixed and then closed rejected
     Then both transitions succeed
     And the new versions carry neither field
+
+  # canon: {"schema":1,"at":"2026-12-16T09:26:58Z","actor":{"agent_id":"canon-implementer-057","role":"implementer"}}
+  @subject:finding-lifecycle
+  @case:failure
+  @flow:canon-0-57-fixes.F5
+  @finding.close.90
+  Scenario: findings close of an id that names two different findings is refused with FINDING_CONFLICT reason AMBIGUOUS naming both, and nothing is written
+    Given a step
+
+  # canon: {"schema":1,"at":"2026-12-16T09:27:14Z","actor":{"agent_id":"canon-implementer-057","role":"implementer"}}
+  @subject:finding-lifecycle
+  @case:happy
+  @flow:canon-0-57-fixes.F5
+  @finding.close.91
+  Scenario: findings close of a finding that is open and has its own fixed close in an uncompacted ledger moves one finding as before, and a staged one is refused with reason STAGED
+    Given a step

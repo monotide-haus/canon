@@ -68,8 +68,12 @@ pub fn run(cmd: BriefCommand) -> ExitCode {
                     Ok(call) => call,
                     Err(e) => return ExitCode::from(e.emit("canon briefs approve", json)),
                 };
+                // The `--digest` entries were checked by `validators::check` before this ran; none means a 0.56 delegated approval.
+                let read: BTreeMap<String, String> =
+                    crate::brief_approve::shown_digests(&digests).unwrap_or_default();
                 let opts = crate::brief_approve::Opts {
                     delegated: Some(&call),
+                    shown: (!read.is_empty()).then_some(&read),
                     ..Default::default()
                 };
                 return ExitCode::from(crate::brief_approve::run_approve(

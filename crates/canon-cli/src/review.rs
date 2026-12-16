@@ -716,6 +716,15 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Ok(digest) => digest,
         Err(error) => return error.emit(COMMAND, args.json),
     };
+    // The session is the reviewer's own (0.57): `--session`, else `CANON_SESSION`, else the harness's, so a delegated approval can compare it
+    // with the sessions that wrote the brief (`SELF_REVIEW`). `validators::check` refused a call with none before this ran.
+    let session = match crate::authors::resolve_session(
+        args.session_id.as_ref(),
+        crate::authors::SessionUse::PlanReview,
+    ) {
+        Ok(session) => session,
+        Err(error) => return error.emit(COMMAND, args.json),
+    };
     let repo = resolve_repo_root(repo);
     if let Err(error) = crate::artifacts::storage_of(&repo) {
         return error.emit(COMMAND, args.json);
@@ -770,11 +779,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             Err(error) => return error.emit(COMMAND, args.json),
         };
     let reviewer_role = RoleId::parse("reviewer").expect("`reviewer` is a role id");
-    let actor = crate::role::attributed(
-        &args.actor_id,
-        Some(&reviewer_role),
-        args.session_id.as_ref(),
-    );
+    let actor = crate::role::attributed(&args.actor_id, Some(&reviewer_role), Some(&session));
     let mut review = Review::for_plan(
         Envelope::current(RecordKind::Review, Utc::now(), actor),
         project_id,

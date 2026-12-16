@@ -1,0 +1,23 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-057-r2",
+    "role": "reviewer",
+    "session_id": "01a27e08-5502-767d-8305-cf5d346c17d9"
+  },
+  "at": "2026-12-16T08:51:10.313217Z",
+  "change_id": "canon-0-57-fixes",
+  "kind": "review",
+  "pin": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "plan": {
+    "digest": "sha256:7f873576ed35d33751cd9e401cc455176c028a90bba9232e8be429192f7f7845",
+    "round": 2,
+    "verdict": "revise"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-57-fixes/brief.md"
+  },
+  "review_id": "01M9Z0RRB9KSJFKZAC26F8TG5S",
+  "reviewer": "canon-reviewer-057-r2",
+  "schema": 2
+}

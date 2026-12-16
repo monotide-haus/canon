@@ -1,0 +1,34 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-057-s1",
+    "role": "reviewer",
+    "session_id": "01a27ec2-b6d1-754c-ada8-5e9d417d4910"
+  },
+  "at": "2026-12-16T12:32:58.577592Z",
+  "code_tree": "ce1d8778d373cf12df9fdb72e1bde31cfb07c67a",
+  "kind": "review",
+  "pin": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:conformance_corpus_replays",
+          "junit:finding_list_refuses_a_malformed_change_id"
+        ],
+        "role": "implementer",
+        "verdict": "faithful"
+      }
+    ],
+    "scenario_digest": "a35204a20d410dd7c5fdefc70634097be2bfc88b284c74dcca58c912bbb18b65",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-57-fixes/brief.md"
+  },
+  "review_id": "01M9ZDEWPHVPZJ9XSSMYWEPH9E",
+  "reviewer": "canon-reviewer-057-s1",
+  "scenario_id": "finding.list.04",
+  "schema": 2,
+  "worktree_dirty": true
+}

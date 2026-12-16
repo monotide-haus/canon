@@ -752,25 +752,24 @@ fn atip_checkorder_08_a_constraint_is_answered_before_a_validator() {
 #[test]
 fn atip_checkorder_18_a_constraint_beside_a_validators_fault_answers_and_each_alone_keeps_its_code()
 {
-    // brief approve: `--digest` needs `--relayed-via` (a constraint, USAGE); a blank `--note` is a validator (APPROVAL_INVALID).
+    // brief approve: `--relay-ref` needs `--relayed-via` (a constraint, USAGE); a blank `--note` is a validator (APPROVAL_INVALID).
     let validator = empty(
         "canon briefs approve add-login --approver alice --note \" \"",
         &[],
     );
     assert_answer(&validator, "APPROVAL_INVALID", "/note");
-    let digest = "add-login=sha256:0123456789abcdef";
     let constraint = empty(
-        &format!("canon briefs approve add-login --approver alice --note ok --digest {digest}"),
+        "canon briefs approve add-login --approver alice --note ok --relay-ref ref1",
         &[],
     );
     assert_answer(&constraint, "INPUT_INVALID", "/relayedVia");
     let both = empty(
-        &format!("canon briefs approve add-login --approver alice --note \" \" --digest {digest}"),
+        "canon briefs approve add-login --approver alice --note \" \" --relay-ref ref1",
         &[],
     );
     assert_answer(&both, "INPUT_INVALID", "/relayedVia");
     let flipped = empty(
-        &format!("canon briefs approve add-login --digest {digest} --approver alice --note \" \""),
+        "canon briefs approve add-login --relay-ref ref1 --approver alice --note \" \"",
         &[],
     );
     assert_answer(&flipped, "INPUT_INVALID", "/relayedVia");

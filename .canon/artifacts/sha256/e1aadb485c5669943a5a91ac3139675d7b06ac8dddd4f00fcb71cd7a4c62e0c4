@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="15" skipped="0" failures="0" errors="0" uuid="7c19ea84-84f8-42cd-94cb-58e93ae1ad2b" timestamp="2026-12-16T19:05:31.234+09:00" time="7.403">
+    <testsuite name="canon-cli::delegated_digest" tests="9" skipped="0" errors="0" failures="0">
+        <testcase name="gate_delegated_digest_03_a_digest_of_another_change_is_refused" classname="canon-cli::delegated_digest" timestamp="2026-12-16T19:05:31.235+09:00" time="1.497"/>
+        <testcase name="gate_delegated_digest_02_a_stale_digest_is_refused_and_nothing_is_written" classname="canon-cli::delegated_digest" timestamp="2026-12-16T19:05:31.235+09:00" time="2.312"/>
+        <testcase name="gate_delegated_digest_01_the_digest_now_approves_as_a_plain_call_does" classname="canon-cli::delegated_digest" timestamp="2026-12-16T19:05:31.234+09:00" time="3.993"/>
+        <testcase name="gate_finding_fold_02_a_later_finding_under_the_same_id_does_not_hide_the_blocker" classname="canon-cli::delegated_digest" timestamp="2026-12-16T19:05:32.731+09:00" time="2.619"/>
+        <testcase name="gate_delegated_digest_04_the_digest_covers_every_change_the_call_approves" classname="canon-cli::delegated_digest" timestamp="2026-12-16T19:05:31.235+09:00" time="4.648"/>
+        <testcase name="gate_plan_session_01_the_harness_session_is_the_reviewers" classname="canon-cli::delegated_digest" timestamp="2026-12-16T19:05:35.228+09:00" time="1.324"/>
+        <testcase name="gate_finding_fold_03_a_later_reviewers_approve_does_not_hide_an_open_blocker" classname="canon-cli::delegated_digest" timestamp="2026-12-16T19:05:33.547+09:00" time="3.077"/>
+        <testcase name="gate_plan_session_02_a_review_from_the_authors_session_is_self_review" classname="canon-cli::delegated_digest" timestamp="2026-12-16T19:05:35.350+09:00" time="1.395"/>
+        <testcase name="gate_plan_session_03_a_missing_or_foreign_session_is_refused_and_no_review_written" classname="canon-cli::delegated_digest" timestamp="2026-12-16T19:05:35.883+09:00" time="1.013"/>
+    </testsuite>
+    <testsuite name="canon-cli::finding_identity" tests="6" skipped="0" errors="0" failures="0">
+        <testcase name="finding_close_90_an_id_naming_two_findings_is_refused" classname="canon-cli::finding_identity" timestamp="2026-12-16T19:05:36.625+09:00" time="0.507"/>
+        <testcase name="finding_list_06_two_findings_under_one_id_are_two_rows" classname="canon-cli::finding_identity" timestamp="2026-12-16T19:05:36.896+09:00" time="0.854"/>
+        <testcase name="gate_finding_fold_01_both_findings_count_for_the_gate" classname="canon-cli::finding_identity" timestamp="2026-12-16T19:05:37.132+09:00" time="0.683"/>
+        <testcase name="finding_close_91_one_finding_with_its_own_close_is_not_ambiguous" classname="canon-cli::finding_identity" timestamp="2026-12-16T19:05:36.745+09:00" time="1.349"/>
+        <testcase name="ledger_compact_01_compaction_keeps_both_findings_of_one_id" classname="canon-cli::finding_identity" timestamp="2026-12-16T19:05:37.750+09:00" time="0.474"/>
+        <testcase name="finding_add_44_a_taken_seq_is_refused_naming_the_next_free_seq" classname="canon-cli::finding_identity" timestamp="2026-12-16T19:05:36.552+09:00" time="2.085"/>
+    </testsuite>
+</testsuites>

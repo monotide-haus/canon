@@ -839,9 +839,16 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     }
     match occupied_by(&natural_key, &staging, &committed) {
         Ok(Some(occupant)) => {
-            return crate::cli_error::refused("FINDING_EXISTS", format!("{} is already occupied by a {occupant} finding (`{}`, round {}, seq {}); pick the next free --seq rather than authoring a second record under one finding's identity. To move THAT finding's disposition instead, use `canon findings close`.",
-                natural_key, args.change_id, args.round, args.seq
-            )).hint(atip::Hint::text("pick the next free --seq, or move the existing finding with `canon findings close`")).emit("canon findings create", args.json);
+            let next = match highest_seq(&args.change_id, args.round, [&staging, &committed]) {
+                Ok(highest) => highest.saturating_add(1),
+                Err(e) => {
+                    return crate::read_cause::repo_error(e.to_string())
+                        .emit("canon findings create", args.json);
+                }
+            };
+            return crate::cli_error::refused("FINDING_EXISTS", format!("{} is already occupied by a {occupant} finding (`{}`, round {}, seq {}); the next free seq of `{}` round {} is {next}: pick `--seq {next}` rather than authoring a second record under one finding's identity. To move THAT finding's disposition instead, use `canon findings close`.",
+                natural_key, args.change_id, args.round, args.seq, args.change_id, args.round
+            )).hint(atip::Hint::text(format!("run it again with `--seq {next}` (the next free seq of `{}` round {}), or move the existing finding with `canon findings close`", args.change_id, args.round))).emit("canon findings create", args.json);
         }
         Ok(None) => {}
         Err(e) => {
@@ -1144,32 +1151,62 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
     // and `canon gate promote` deliberately refuses two transitions of
     // one key in a single drain, since they have no defined order
     // between them. Editing the staged copy is the honest repair.
-    match find_finding(args, &staging) {
-        Ok(Some(_)) => {
+    match find_findings(args, &staging) {
+        Ok(held) if !held.is_empty() => {
             return crate::cli_error::refused("FINDING_CONFLICT", format!("`{}` round {} seq {} is still STAGED, never committed, so there is no recorded disposition to move. Run `canon gate promote` first, or delete the staged copy and re-author it with `canon findings create --disposition {}`.",
                 args.change_id,
                 args.round,
                 args.seq,
                 args.disposition.as_str()
-            )).hint(atip::Hint::text("run `canon gate promote` first, then close the finding")).emit("canon findings close", args.json);
+            )).reason("STAGED").hint(atip::Hint::text("run `canon gate promote` first, then close the finding")).emit("canon findings close", args.json);
         }
-        Ok(None) => {}
+        Ok(_) => {}
         Err(e) => {
             return crate::read_cause::repo_error(e.to_string())
                 .emit("canon findings close", args.json);
         }
     }
 
-    let existing = match find_finding(args, &committed) {
-        Ok(Some(finding)) => finding,
-        Ok(None) => {
-            return crate::cli_error::refused("FINDING_NOT_FOUND", format!("no committed finding at (`{}`, round {}, seq {}). `close` moves an EXISTING finding's disposition; authoring a new one is `canon findings create`.",
-                args.change_id, args.round, args.seq
-            )).hint(atip::Hint::text("`canon findings list` shows the committed findings; author a new one with `canon findings create`")).emit("canon findings close", args.json);
-        }
+    let mut held = match find_findings(args, &committed) {
+        Ok(held) => held,
         Err(e) => {
             return crate::read_cause::repo_error(e.to_string())
                 .emit("canon findings close", args.json);
+        }
+    };
+    // An id that names two different findings is refused: a close of it would move one of them, and the other reviewer's open blocker
+    // could read as closed. Nothing is written.
+    if held.len() > 1 {
+        let next = match highest_seq(&args.change_id, args.round, [&staging, &committed]) {
+            Ok(highest) => highest.saturating_add(1),
+            Err(e) => {
+                return crate::read_cause::repo_error(e.to_string())
+                    .emit("canon findings close", args.json);
+            }
+        };
+        let named = held
+            .iter()
+            .map(|held| {
+                format!(
+                    "reviewer `{}`, {}, \"{}\", record `{}`",
+                    held.finding.reviewer,
+                    severity_slug(held.finding.severity),
+                    held.finding.summary,
+                    held.file
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("; ");
+        return crate::cli_error::refused("FINDING_CONFLICT", format!("`{}_{}_{}` names {} different findings ({named}); closing it would move one of them, not necessarily the one meant, so nothing was recorded.",
+            args.change_id, args.round, args.seq, held.len()
+        )).reason("AMBIGUOUS").hint(atip::Hint::text(format!("record one of them again with `canon findings create` under `--seq {next}` (the next free seq of `{}` round {}) and remove its old record file, then run `canon findings close` for the other", args.change_id, args.round))).emit("canon findings close", args.json);
+    }
+    let existing = match held.pop() {
+        Some(held) => held.finding,
+        None => {
+            return crate::cli_error::refused("FINDING_NOT_FOUND", format!("no committed finding at (`{}`, round {}, seq {}). `close` moves an EXISTING finding's disposition; authoring a new one is `canon findings create`.",
+                args.change_id, args.round, args.seq
+            )).hint(atip::Hint::text("`canon findings list` shows the committed findings; author a new one with `canon findings create`")).emit("canon findings close", args.json);
         }
     };
 
@@ -1346,10 +1383,11 @@ pub struct FindingListArgs {
 }
 
 /// The current version of every committed finding on `change_id`, one
-/// per `(round, seq)`, ordered by round then seq. The fold is
-/// [`fold_latest_by_key`], the rule [`find_finding`] and the report use,
-/// so a closed finding lists with its closing disposition, never the
-/// one it was raised with.
+/// per `(round, seq, identity)`, ordered by round, seq, then the time it
+/// was raised: two reviewers' findings under one id are two rows
+/// ([`Finding::identity_key`]). The fold is [`fold_latest_by_key`], the
+/// rule [`find_findings`] and the report use, so a closed finding lists
+/// with its closing disposition, never the one it was raised with.
 fn current_findings(
     tier: &GitTier,
     change_id: &ChangeId,
@@ -1365,7 +1403,7 @@ fn current_findings(
         .collect();
     let mut current: Vec<Finding> = fold_latest_by_key(
         versions,
-        |(f, _)| (f.round, f.seq),
+        |(f, _)| (f.round, f.seq, f.identity_key()),
         |(f, _)| f.envelope.at,
         |(f, _)| f.envelope.schema,
         |(_, digest)| digest.as_str(),
@@ -1373,7 +1411,7 @@ fn current_findings(
     .into_values()
     .map(|(finding, _)| finding)
     .collect();
-    current.sort_by_key(|f| (f.round, f.seq));
+    current.sort_by_key(|f| (f.round, f.seq, f.envelope.at));
     Ok(current)
 }
 
@@ -1543,8 +1581,16 @@ fn render_finding_table(findings: &[Finding]) -> String {
     out
 }
 
-/// The CURRENT [`Finding`] `tier` holds under `args`' natural key, if
-/// any — the latest version, never merely the first one read.
+/// A finding `tier` holds under a natural key, at its latest version, and the record file of that version.
+struct Held {
+    finding: Finding,
+    /// `<change>_<round>_<seq>_<hash>.json`, the name the ledger gives the record.
+    file: String,
+}
+
+/// The CURRENT findings `tier` holds under `args`' natural key: one per identity
+/// ([`Finding::identity_key`]), each at its latest version, never merely the first one read. An id
+/// that two reviewers recorded in separate checkouts holds two.
 ///
 /// # Why a fold and not a first match
 /// A finding's key can legitimately carry more than one committed
@@ -1570,11 +1616,11 @@ fn render_finding_table(findings: &[Finding]) -> String {
 /// [`occupied_by`]'s stated reason: it carries no readable body, every
 /// consumer of the corpus already skips it, and `canon gate promote`
 /// refuses it on its own.
-fn find_finding(
+fn find_findings(
     args: &FindingCloseArgs,
     tier: &GitTier,
-) -> Result<Option<Finding>, canon_store::tier::StoreError> {
-    let versions: Vec<(Finding, String)> = tier
+) -> Result<Vec<Held>, canon_store::tier::StoreError> {
+    let versions: Vec<(Finding, String, serde_json::Value)> = tier
         .read(&TierQuery::kind(RecordKind::Finding))?
         .records
         .into_iter()
@@ -1583,19 +1629,52 @@ fn find_finding(
             (finding.change_id == args.change_id
                 && finding.round == args.round
                 && finding.seq == args.seq)
-                .then(|| (finding, content_digest(&raw.0)))
+                .then(|| (finding, content_digest(&raw.0), raw.0))
         })
         .collect();
     Ok(fold_latest_by_key(
         versions,
-        |_| (),
-        |(f, _)| f.envelope.at,
-        |(f, _)| f.envelope.schema,
-        |(_, digest)| digest.as_str(),
+        |(f, _, _)| f.identity_key(),
+        |(f, _, _)| f.envelope.at,
+        |(f, _, _)| f.envelope.schema,
+        |(_, digest, _)| digest.as_str(),
     )
     .into_values()
-    .map(|(finding, _)| finding)
-    .next())
+    .map(|(finding, _, body)| Held {
+        file: record_file(&body),
+        finding,
+    })
+    .collect())
+}
+
+/// The name the ledger gives the record `body`: `<change>_<round>_<seq>_<hash>.json`.
+fn record_file(body: &serde_json::Value) -> String {
+    canon_store::partition::expected_relative_path(RecordKind::Finding, body)
+        .ok()
+        .and_then(|path| {
+            path.file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+        })
+        .unwrap_or_else(|| "(unnamed)".to_string())
+}
+
+/// The highest seq of any finding of `change` in `round`, in any of `tiers` (0 when there is none): the next free seq is one past it.
+fn highest_seq(
+    change: &ChangeId,
+    round: u32,
+    tiers: [&GitTier; 2],
+) -> Result<u32, canon_store::tier::StoreError> {
+    let mut highest = 0;
+    for tier in tiers {
+        for raw in tier.read(&TierQuery::kind(RecordKind::Finding))?.records {
+            if let Ok(finding) = Finding::from_body(&raw.0) {
+                if &finding.change_id == change && finding.round == round {
+                    highest = highest.max(finding.seq);
+                }
+            }
+        }
+    }
+    Ok(highest)
 }
 
 /// Whether a review in the ledger or the archive carries `review_id` in its

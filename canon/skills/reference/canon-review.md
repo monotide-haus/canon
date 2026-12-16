@@ -344,10 +344,10 @@ whitespace, no control characters. Anything else is a usage error
 ## `canon reviews brief`
 
 ```bash
-canon reviews brief add-login --actor reviewer-1 --round 1 --verdict approve --digest add-login=sha256:0123456789abcdef
+canon reviews brief add-login --actor reviewer-1 --session reviewer-session --round 1 --verdict approve --digest add-login=sha256:0123456789abcdef
 ```
 
-`--verdict` is `approve` or `revise`; `--digest` is `<change>=sha256:<hex>`. `--project`, `--session`, `--reviewer-provider`, `--reviewer-model` and `--reviewer-harness` are as on `reviews change`.
+`--verdict` is `approve` or `revise`; `--digest` is `<change>=sha256:<hex>`. `--session` is the reviewer's own: `--session`, else `CANON_SESSION`, else the harness's (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`), and one of them is required (`INPUT_INVALID` without), since a delegated approval compares it with the sessions that wrote the brief (`SELF_REVIEW`). A reviewer started as a child process inherits its parent's variable: clear it (`env -u PI_SESSION_ID`) and pass `--session`. `--project`, `--reviewer-provider`, `--reviewer-model` and `--reviewer-harness` are as on `reviews change`.
 
 A plan review (0.46): an independent reviewer's verdict on a change's brief, written to the ledger as a `Review` with a `plan`
 (`round`, `verdict`, `digest`) and no `pins`. `--digest` is the digest `canon briefs get <change> --body` printed for the brief the

@@ -28,9 +28,8 @@ pub(crate) static TABLES: Tables = Tables {
             &[
                 Rule::at_least_one(&["approver", "delegated"]),
                 Rule::at_least_one(&["note", "delegated"]),
-                Rule::requires("digest", &["relayed-via"]),
                 Rule::requires("relay-ref", &["relayed-via"]),
-                Rule::forbids("delegated", &["approver", "note", "relayed-via", "relay-ref", "digest"]),
+                Rule::forbids("delegated", &["approver", "note", "relayed-via", "relay-ref"]),
             ],
         ),
         ("changes defer", &[Rule::requires("actor", &["relayed-via"])]),
@@ -90,6 +89,21 @@ pub(crate) static TABLES: Tables = Tables {
                     rejects: &["canon briefs approve add-login --approver alice --note ok --relayed-via ask --as implementer --actor impl --digest add-login=sha256:aa --digest add-login=sha256:bb"],
                 },
                 Validator {
+                    arguments: &["digest", "relayed-via", "delegated"],
+                    code: "INPUT_INVALID",
+                    description: "`--digest` comes with `--relayed-via` (the digest the human was shown) or `--delegated` (the digest the approver read): the human's own approval takes none.",
+                    rejects: &["canon briefs approve add-login --approver alice --note ok --digest add-login=sha256:0123456789abcdef"],
+                },
+                Validator {
+                    arguments: &["delegated", "digest", "changes"],
+                    code: "INPUT_INVALID",
+                    description: "A delegated approval may give `--digest <change>=sha256:<digest>`, the digest the approver read (`canon briefs get <change> --body` prints it). When it does, it names every change the approval covers once and no digest of a change it does not approve. With no change operand the repo's only live change is read, and its digest is checked then.",
+                    rejects: &[
+                        "canon briefs approve add-login add-search --as orchestrator --actor impl --session s1 --delegated --digest add-login=sha256:0123456789abcdef",
+                        "canon briefs approve add-login --as orchestrator --actor impl --session s1 --delegated --digest add-login=sha256:0123456789abcdef --digest other=sha256:0123456789abcdef",
+                    ],
+                },
+                Validator {
                     arguments: &["delegated", "as"],
                     code: "INPUT_INVALID",
                     description: "`--delegated` approves as the role a `delegation:` entry of the policy names: a role is declared, with `--as` or the `CANON_ROLE` variable.",
@@ -117,12 +131,20 @@ pub(crate) static TABLES: Tables = Tables {
         ),
         (
             "reviews brief",
-            &[Validator {
-                arguments: &["digest", "change"],
-                code: "INPUT_INVALID",
-                description: "`--digest` names the operand as its change: `<change>=sha256:<digest>` with the change `<change>` the one the review is of; a digest that is not the brief's now is `RELAY_DIGEST_STALE`.",
-                rejects: &["canon reviews brief add-login --actor alice --round 1 --verdict approve --digest other=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"],
-            }],
+            &[
+                Validator {
+                    arguments: &["digest", "change"],
+                    code: "INPUT_INVALID",
+                    description: "`--digest` names the operand as its change: `<change>=sha256:<digest>` with the change `<change>` the one the review is of; a digest that is not the brief's now is `RELAY_DIGEST_STALE`.",
+                    rejects: &["canon reviews brief add-login --actor alice --session s1 --round 1 --verdict approve --digest other=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"],
+                },
+                Validator {
+                    arguments: &["actor", "session"],
+                    code: "INPUT_INVALID",
+                    description: "A plan review names the reviewer's own session: `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set), since a delegated approval compares it with the sessions that wrote the brief (`SELF_REVIEW`); a `--session` that differs from the harness's is refused.",
+                    rejects: &["canon reviews brief add-login --actor alice --round 1 --verdict approve --digest add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"],
+                },
+            ],
         ),
         (
             "policy approve",
