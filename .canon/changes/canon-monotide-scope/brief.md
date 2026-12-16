@@ -12,7 +12,7 @@ canon lives in `monotide-haus/canon` but its five npm packages are still publish
 
 ## Category
 
-release
+build
 
 ## Invariants
 
