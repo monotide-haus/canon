@@ -126,6 +126,54 @@ pub fn pretty_family_schemas() -> Vec<(String, String)> {
         .collect()
 }
 
+/// The committed schemas of the files canon users write or commit ([`crate::files`], 0.57, #237), as
+/// `(file name, schema)`: one per document, since a validator checks one document against one root schema. Each
+/// carries its `$id` under [`crate::files::SCHEMA_ID_BASE`]; the brief's also carries the section set the template
+/// defines (`x-canon-sections`), which is markdown and so no part of the JSON the schema validates.
+pub fn file_schemas() -> Vec<(&'static str, schemars::Schema)> {
+    use crate::files::{approval, brief, canon_yaml, policy_yaml};
+    let mut relay = schema_for!(Vec<approval::ApprovalRelayEntry>);
+    relay.insert(
+        "title".to_string(),
+        "canon approval relay (.canon/changes/<slug>/approval-relay.json)".into(),
+    );
+    let mut frontmatter = schema_for!(brief::BriefFrontmatter);
+    frontmatter.insert("x-canon-sections".to_string(), brief::sections_annotation());
+    let mut files = vec![
+        ("brief.schema.json", frontmatter),
+        ("canon-yaml.schema.json", schema_for!(canon_yaml::CanonYaml)),
+        (
+            "policy-yaml.schema.json",
+            schema_for!(policy_yaml::PolicyYaml),
+        ),
+        (
+            "policy-approval.schema.json",
+            schema_for!(approval::PolicyApproval),
+        ),
+        ("approval-relay.schema.json", relay),
+    ];
+    for (name, schema) in &mut files {
+        schema.insert(
+            "$id".to_string(),
+            format!("{}{name}", crate::files::SCHEMA_ID_BASE).into(),
+        );
+    }
+    files
+}
+
+/// [`file_schemas`], pretty-printed with a trailing newline, keyed by file name.
+pub fn pretty_file_schemas() -> Vec<(String, String)> {
+    file_schemas()
+        .into_iter()
+        .map(|(name, schema)| {
+            let mut text =
+                serde_json::to_string_pretty(&schema).expect("Schema serializes to JSON");
+            text.push('\n');
+            (name.to_string(), text)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -158,5 +206,68 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// format.files.01 (F1): the five file schemas, one per document, each JSON Schema 2020-12 with its permanent `$id`.
+    #[test]
+    fn format_files_01_five_file_schemas_each_with_its_id() {
+        let schemas = file_schemas();
+        let names: Vec<&str> = schemas.iter().map(|(name, _)| *name).collect();
+        assert_eq!(
+            names,
+            [
+                "brief.schema.json",
+                "canon-yaml.schema.json",
+                "policy-yaml.schema.json",
+                "policy-approval.schema.json",
+                "approval-relay.schema.json"
+            ]
+        );
+        for (name, schema) in schemas {
+            let value = serde_json::to_value(&schema).unwrap();
+            assert_eq!(
+                value["$schema"],
+                "https://json-schema.org/draft/2020-12/schema"
+            );
+            assert_eq!(
+                value["$id"],
+                format!("https://github.com/monotide-haus/canon/crates/canon-model/schemas/{name}")
+            );
+        }
+    }
+
+    /// format.files.02 (F1, failure path): the policy schema's top-level keys are the gate's known keys, and the brief schema carries
+    /// the section set of the brief tables.
+    #[test]
+    fn format_files_02_policy_keys_and_brief_sections_come_from_one_source() {
+        use crate::files::brief::{CHORE_SECTIONS, FEATURE_SECTIONS};
+        use crate::files::policy_yaml::KNOWN_TOP_LEVEL_KEYS;
+        let schemas: std::collections::HashMap<_, _> = file_schemas()
+            .into_iter()
+            .map(|(name, schema)| (name, serde_json::to_value(&schema).unwrap()))
+            .collect();
+        let policy = &schemas["policy-yaml.schema.json"];
+        let mut keys: Vec<&str> = policy["properties"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        keys.sort_unstable();
+        assert_eq!(keys, KNOWN_TOP_LEVEL_KEYS);
+        assert_eq!(policy["additionalProperties"], false);
+        let sections = &schemas["brief.schema.json"]["x-canon-sections"];
+        let headings = |defs: &[crate::files::brief::SectionDef]| {
+            defs.iter().map(|def| def.heading).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            sections["feature"],
+            serde_json::json!(headings(&FEATURE_SECTIONS))
+        );
+        assert_eq!(
+            sections["chore"],
+            serde_json::json!(headings(&CHORE_SECTIONS))
+        );
+        assert_eq!(sections["optional"], serde_json::json!(["Materials"]));
     }
 }

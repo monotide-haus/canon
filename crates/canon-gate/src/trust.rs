@@ -248,8 +248,10 @@ impl GateCheck for ReleaseTrustCheck {
             let achieved = rung.green();
 
             if achieved.is_none_or(|level| level < required) {
-                let achieved_str =
-                    achieved.map_or_else(|| rung.as_str(), super::trust_ladder::TrustLevel::as_str);
+                let achieved_str = achieved.map_or_else(
+                    || rung.as_str(),
+                    canon_model::files::policy_yaml::TrustLevel::as_str,
+                );
                 violations.push(Violation::new(
                     FailureClass::TrustBelowRequired,
                     subject,
@@ -267,7 +269,7 @@ impl GateCheck for ReleaseTrustCheck {
 /// The `human` role a flag-clear's actor must carry (design decision
 /// 2's risk mitigation: "clear-records require an attested actor
 /// field the gate itself validates as never agent-originated") —
-/// matches [`crate::trust_ladder::TrustLevel::Human`]'s own wire
+/// matches [`canon_model::files::policy_yaml::TrustLevel::Human`]'s own wire
 /// string.
 pub const HUMAN_ROLE: &str = "human";
 

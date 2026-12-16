@@ -18,6 +18,7 @@ pub mod approval;
 pub mod envelope;
 pub mod evidence;
 pub mod family;
+pub mod files;
 pub mod fold;
 pub mod gen;
 pub mod handoff;

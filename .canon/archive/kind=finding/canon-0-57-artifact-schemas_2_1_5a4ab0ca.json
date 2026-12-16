@@ -1,0 +1,22 @@
+{
+  "actor": {
+    "agent_id": "canon-brief-reviewer-237-r2",
+    "role": "reviewer"
+  },
+  "at": "2026-12-16T08:37:34.961417Z",
+  "change_id": "canon-0-57-artifact-schemas",
+  "code_tree": "5c1c6ce221d2ed59b62cc2e6b6421e7e03ad2f30",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/src/brief_approve.rs:524",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9YZY5ZQGT6XQA8KHHZHMF35",
+  "reviewed_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "reviewer": "canon-brief-reviewer-237-r2",
+  "round": 2,
+  "schema": 2,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "[P1] F5 validates policy.yaml only in canon policy approve, but canon briefs approve also approves the policy (policy_approval::record_at at brief_approve.rs:524, the one-answer path the loop uses, also via the dashboard). A schema-breaking policy can still be approved there, contradicting 'a human never approves a policy the gate cannot read'. Validate in every path that writes policy.approval.json (POLICY_INVALID, nothing written) and add a briefs approve failure scenario.",
+  "worktree_dirty": false
+}

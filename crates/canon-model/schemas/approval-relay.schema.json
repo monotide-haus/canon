@@ -1,0 +1,32 @@
+{
+  "$id": "https://github.com/monotide-haus/canon/crates/canon-model/schemas/approval-relay.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "canon approval relay (.canon/changes/<slug>/approval-relay.json)",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/ApprovalRelayEntry"
+  },
+  "$defs": {
+    "ApprovalRelayEntry": {
+      "description": "One entry of `approval-relay.json`: the reference (`--relay-ref`) of the approval of the brief whose approval\ndigest is `digest`. The file is a list of entries, at most one per digest.",
+      "type": "object",
+      "properties": {
+        "digest": {
+          "description": "The brief's approval digest the reference belongs to (the `(brief sha256:…)` of its `Approved:` line).",
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "ref": {
+          "description": "What the human answered to: a question id, a message link.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "digest",
+        "ref"
+      ]
+    }
+  }
+}

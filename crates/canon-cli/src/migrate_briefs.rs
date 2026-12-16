@@ -43,7 +43,8 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use canon_ingest::brief::{self as reader, Brief, Kind, Role};
+use canon_ingest::brief::{self as reader, Brief};
+use canon_model::files::brief::{Kind, Role};
 use canon_model::{paths, PinnedSpec, RecordKind, Review};
 use canon_store::git_tier::GitTier;
 use canon_store::partition::expected_relative_path;

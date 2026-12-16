@@ -1,0 +1,23 @@
+{
+  "actor": {
+    "agent_id": "canon-brief-reviewer-237",
+    "role": "reviewer",
+    "session_id": "01a27df1-ef12-7763-9548-ee59b7f8350e"
+  },
+  "at": "2026-12-16T08:24:49.316942Z",
+  "change_id": "canon-0-57-artifact-schemas",
+  "code_tree": "5c1c6ce221d2ed59b62cc2e6b6421e7e03ad2f30",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-57-artifact-schemas/brief.md#F1,F4",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9YZ5Y0P65ZBRN9VG4T3TBT7",
+  "reviewed_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "reviewer": "canon-brief-reviewer-237",
+  "round": 1,
+  "schema": 2,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "[P1] canon.yaml section list omits the optional dashboard: section (context.rs:513, CONFIG_INVALID reason DASHBOARD); F4 refuses unknown top-level keys, so repos with dashboard: would be refused. Enumerate every top-level key canon reads (dashboard, language, briefs, ...) and add a test that the schema's property set equals the keys readers consume, as F1 does for policy.yaml; keep DASHBOARD/POLICY reasons in the F4 reason list.",
+  "worktree_dirty": false
+}

@@ -10,7 +10,9 @@
 
 use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
-use crate::policy::{PolicyDiagnostic, KNOWN_TOP_LEVEL_KEYS};
+use canon_model::files::policy_yaml::KNOWN_TOP_LEVEL_KEYS;
+
+use crate::policy::PolicyDiagnostic;
 
 /// One `uncovered-cell` violation per unknown top-level key, in file order.
 #[derive(Debug)]

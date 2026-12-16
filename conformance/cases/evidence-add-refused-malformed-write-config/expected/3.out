@@ -4,4 +4,5 @@
 [not configured] plans
 [FAIL] write: canon.yaml `write:` section is malformed (expected `write: { promote: auto | manual }`): unknown variant `always`, expected `auto` or `manual`
 [not configured] skills (providers: the install lock's, else the detected harnesses)
+[FAIL] schema: canon.yaml breaks canon-yaml.schema.json: at `write.promote` (`/write/promote`): "always" is not one of "auto", "manual"
 [WARN] gitignore: `.gitignore` lacks .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/index/, which canon writes and git would show as untracked; fix: `canon migrate`

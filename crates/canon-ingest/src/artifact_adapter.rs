@@ -24,54 +24,9 @@
 use std::path::PathBuf;
 
 use canon_model::evidence::RawRecord;
+use canon_model::files::canon_yaml::ArtifactSourceConfig;
 use canon_model::ids::{HandoffId, RoleId, ScenarioId, TaskId};
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
-
-/// The generic, `canon.yaml`-sourced configuration every
-/// `ArtifactAdapter` resolves its source location from. Every path
-/// field defaults to `None` — an unconfigured source is simply not
-/// scanned, NEVER silently defaulted to a hardcoded sibling repo (the
-/// exact violation this rescope removes: the S4 design as originally
-/// authored pointed the ledger/divergence adapters at a hardcoded
-/// donor-consumer-repo `spec/**` path and the handoff adapter at a
-/// prior session/event store's live hosted-Postgres `handoffs`
-/// table). The one non-path field,
-/// `native_records` (S15 P4, design D7), defaults `false` for the
-/// same reason — a native source is never silently scanned either.
-///
-/// Parsing this struct out of a repo's actual `canon.yaml` file is
-/// wave-2/CLI wiring (adapters take already-resolved paths rather than
-/// reading YAML themselves) —
-/// this type is the frozen SHAPE that wiring populates, deriving
-/// `Deserialize` so a future `serde_yaml::from_str::<ArtifactSourceConfig>`
-/// (or a field nested inside a larger `canon.yaml` document) needs no
-/// bespoke parser.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ArtifactSourceConfig {
-    /// Root of a Hive-partitioned ledger tree
-    /// (`kind=<kind>/[area=<area>/]*.json`, S4 design D1). The donor
-    /// consumer repo's `spec/ledger/` is the reference donor and
-    /// fixture-corpus origin — never a compiled-in default.
-    #[serde(default)]
-    pub ledger_root: Option<PathBuf>,
-    /// Root of a Hive-partitioned divergence tree
-    /// (`lane=<l>/area=<a>/surface=<s>/*.jsonl`, S4 design D2).
-    #[serde(default)]
-    pub divergences_root: Option<PathBuf>,
-    /// Enables the S15 P4 NATIVE verdict records-source adapters
-    /// (`review`/`divergence-native`, design D7) against canon's OWN
-    /// records. XOR-exclusive with `ledger_root`/`divergences_root`:
-    /// the two source families' verdict rows differ
-    /// slightly, so `trajectory_content_digest` (canon-cli) would not
-    /// dedupe them, silently double-counting the same underlying
-    /// evidence — `canon-cli::artifact_ingest`'s config-load step
-    /// rejects a config that sets both before any read runs (spec
-    /// `native-record-flywheel` Requirement 3). Defaults `false`, like
-    /// every other field here — never silently on.
-    #[serde(default)]
-    pub native_records: bool,
-}
 
 /// What one [`ArtifactAdapter::parse`] call actually reads — resolved
 /// from [`ArtifactSourceConfig`] (path-based sources) or supplied

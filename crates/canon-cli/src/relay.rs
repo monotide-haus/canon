@@ -20,6 +20,7 @@
 
 use std::path::Path;
 
+use canon_model::files::canon_yaml::{ApprovalSection, RelayMode};
 use canon_model::ApprovalRelay;
 
 /// The option that declares a relayed approval.
@@ -28,21 +29,6 @@ pub const FLAG: &str = "--relayed-via";
 pub const CONFIG_KEY: &str = "approval.relay";
 /// The environment variable that names the relaying agent's actor.
 pub const ACTOR_ENV: &str = "CANON_ACTOR";
-
-/// `canon.yaml`'s `approval:` section, strict once present.
-#[derive(Debug, Default, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawApprovalSection {
-    #[serde(default)]
-    relay: Option<RelayMode>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum RelayMode {
-    Allow,
-    Deny,
-}
 
 /// Whether `canon.yaml` at `repo` allows relayed approvals: `approval.relay`
 /// is `allow` (the default when the file, the section or the key is absent)
@@ -57,7 +43,7 @@ pub fn relay_allowed(repo: &Path) -> Result<bool, String> {
     let Some(section) = doc.get("approval") else {
         return Ok(true);
     };
-    let section: RawApprovalSection = serde_yaml::from_value(section.clone()).map_err(|e| format!("canon.yaml `approval:` section is malformed (expected `approval: {{ relay: allow | deny }}`): {e}"))?;
+    let section: ApprovalSection = serde_yaml::from_value(section.clone()).map_err(|e| format!("canon.yaml `approval:` section is malformed (expected `approval: {{ relay: allow | deny }}`): {e}"))?;
     Ok(section.relay != Some(RelayMode::Deny))
 }
 

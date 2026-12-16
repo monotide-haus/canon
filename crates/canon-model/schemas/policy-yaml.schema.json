@@ -1,0 +1,720 @@
+{
+  "$id": "https://github.com/monotide-haus/canon/crates/canon-model/schemas/policy-yaml.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "canon policy (.canon/policy.yaml)",
+  "description": "`.canon/policy.yaml`. Every section is optional: an absent one resolves to no entries or its documented default.",
+  "type": "object",
+  "properties": {
+    "adapter_capabilities": {
+      "description": "The capability budget an adapter response is authorized against.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CapabilityPolicy"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "allowed_signers": {
+      "description": "The earlier top-level spelling of `approval.allowed_signers`.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null,
+      "minLength": 1
+    },
+    "approval": {
+      "description": "The SSH allowed-signers file risk approvals are verified against.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ApprovalSignersSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "code_scopes": {
+      "description": "The paths each scenario area or surface covers (0.38), by key.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "default": null
+    },
+    "delegation": {
+      "description": "The approvals the owner delegates to a role (0.46), read by `canon briefs approve --delegated`.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "default": null,
+      "items": {
+        "$ref": "#/$defs/DelegationEntry"
+      }
+    },
+    "experimental": {
+      "description": "Experimental, opt-in features; parsed into [`ExperimentalSection`].",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExperimentalSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "query": {
+      "description": "What `canon query` and `canon export` may show.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/QuerySection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "risk_approvals": {
+      "description": "The earlier spelling of `approval`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ApprovalSignersSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "risk_routing": {
+      "description": "Which risk keys route to the coverage check.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/FlatOrCel4"
+      }
+    },
+    "risk_tiers": {
+      "description": "Effect-aware approval tiers, by tier name. Kept as YAML here so one malformed tier never discards the other\nsections; the gate parses each tier into [`RiskTierSection`].",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/RiskTierSection"
+      },
+      "default": null
+    },
+    "schema": {
+      "description": "Declared, not enforced yet.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint32",
+      "default": null,
+      "minimum": 0
+    },
+    "spec_coverage": {
+      "description": "Spec coverage, review, audit, CI-run and proof requirements; parsed into [`SpecCoverageSection`].",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SpecCoverageSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "staleness": {
+      "description": "When evidence goes stale.",
+      "$ref": "#/$defs/StalenessSection"
+    },
+    "trust_required": {
+      "description": "The trust level an evidence kind needs (`test-run: agent`).",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/FlatOrCel"
+      }
+    },
+    "trust_sample": {
+      "description": "The share of an evidence kind sampled for a trust check, 0 to 1.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/FlatOrCel2"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "ApprovalSignersSection": {
+      "description": "`approval:` (and its earlier spelling `risk_approvals:`).",
+      "type": "object",
+      "properties": {
+        "allowed_signers": {
+          "description": "The SSH allowed-signers file, relative to the repository.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "CapabilityPolicy": {
+      "description": "`adapter_capabilities:`: the budget a provider adapter's declared capabilities are authorized against.",
+      "type": "object",
+      "properties": {
+        "filesystem": {
+          "$ref": "#/$defs/FilesystemCapability",
+          "default": "none"
+        },
+        "network": {
+          "$ref": "#/$defs/NetworkCapability",
+          "default": "none"
+        },
+        "runtime_enforced": {
+          "type": "boolean",
+          "default": false
+        },
+        "secrets": {
+          "$ref": "#/$defs/SecretsCapability",
+          "default": "none"
+        }
+      },
+      "additionalProperties": false
+    },
+    "CelSpec": {
+      "description": "A predicate written as raw CEL: the single-key `{cel: \"<expression>\"}` mapping, the one on-disk shape that means\n\"this is a predicate, not a flat value\".",
+      "type": "object",
+      "properties": {
+        "cel": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "cel"
+      ]
+    },
+    "DelegationEntry": {
+      "description": "One `delegation` entry (0.46, 0.53). Parsed by hand (`canon-cli`'s `delegation`); this is its shape.",
+      "type": "object",
+      "properties": {
+        "acts": {
+          "description": "The acts delegated: `[brief-approve]`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "approver": {
+          "description": "The human who delegates.",
+          "type": "string",
+          "minLength": 1
+        },
+        "kinds": {
+          "description": "The kinds of brief the entry takes.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Kind"
+          }
+        },
+        "requires": {
+          "description": "The condition: `clean-plan-review`.",
+          "type": "string"
+        },
+        "to": {
+          "description": "The canon role the approval is delegated to.",
+          "type": "string"
+        },
+        "untouched": {
+          "description": "What a brief must not declare in `touches`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Touch"
+          }
+        },
+        "when": {
+          "description": "A CEL expression over the brief's `Change` record.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CelSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "approver",
+        "to",
+        "acts",
+        "requires"
+      ]
+    },
+    "EvidenceBindingSection": {
+      "description": "`experimental.evidence_binding`.",
+      "type": "object",
+      "properties": {
+        "case": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "lane": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "mode": {
+          "description": "`off` (the default), `warn` or `require`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "scope": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "strength": {
+          "description": "`artifact` (the default) or `report`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "ExperimentalSection": {
+      "description": "`experimental:`.",
+      "type": "object",
+      "properties": {
+        "evidence_binding": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceBindingSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "FilesystemCapability": {
+      "description": "How far an adapter may touch the filesystem.",
+      "type": "string",
+      "enum": [
+        "read-only",
+        "workspace-write",
+        "none"
+      ]
+    },
+    "FlatOrCel": {
+      "description": "A field that is a flat value or a CEL predicate.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TrustLevel"
+        },
+        {
+          "$ref": "#/$defs/CelSpec"
+        }
+      ]
+    },
+    "FlatOrCel2": {
+      "description": "A field that is a flat value or a CEL predicate.",
+      "anyOf": [
+        {
+          "type": "number",
+          "format": "double"
+        },
+        {
+          "$ref": "#/$defs/CelSpec"
+        }
+      ]
+    },
+    "FlatOrCel3": {
+      "description": "A field that is a flat value or a CEL predicate.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        {
+          "$ref": "#/$defs/CelSpec"
+        }
+      ]
+    },
+    "FlatOrCel4": {
+      "description": "A field that is a flat value or a CEL predicate.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/$defs/CelSpec"
+        }
+      ]
+    },
+    "Kind": {
+      "description": "What a change is: a `chore` changes how the subject is built or kept, never what it does.",
+      "type": "string",
+      "enum": [
+        "feature",
+        "chore"
+      ]
+    },
+    "NetworkCapability": {
+      "description": "How far an adapter may reach the network.",
+      "type": "string",
+      "enum": [
+        "none",
+        "allowlisted",
+        "full"
+      ]
+    },
+    "QuerySection": {
+      "description": "`query:`.",
+      "type": "object",
+      "properties": {
+        "allow_sensitive": {
+          "description": "Whether `--include-sensitive` may show sensitive fields.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "RequireAuditSection": {
+      "description": "`spec_coverage.require_audit`.",
+      "type": "object",
+      "properties": {
+        "rate": {
+          "description": "The share of in-scope scenarios sampled, 0 to 1.",
+          "type": "number",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0
+        },
+        "scope": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
+        },
+        "seed": {
+          "type": "string",
+          "default": ""
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rate"
+      ]
+    },
+    "RequireCiRunSection": {
+      "description": "`spec_coverage.require_ci_run`.",
+      "type": "object",
+      "properties": {
+        "min_cases": {
+          "description": "The fewest cases a run may have run, 1 or more. Untyped so a `null`, a `0`, a negative number and a\nnon-integer are each refused by name.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "default": null,
+          "minimum": 1
+        },
+        "scope": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "RequireProofSection": {
+      "description": "`spec_coverage.require_proof`.",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "description": "`require` (the default) or `warn`. Untyped so a `null`, a number and an unknown word are each refused by name.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "scope": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "RequireReviewSection": {
+      "description": "`spec_coverage.require_review`.",
+      "type": "object",
+      "properties": {
+        "block_on_findings": {
+          "type": "boolean",
+          "default": true
+        },
+        "distinct_actor": {
+          "type": "boolean",
+          "default": true
+        },
+        "scope": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "RiskTierSection": {
+      "description": "One `risk_tiers` entry. The gate's wildcard matcher treats `*` as spanning any characters, `/` included.",
+      "type": "object",
+      "properties": {
+        "effects": {
+          "description": "Kebab-case effect names.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "min_human_approvals": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rank": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rank",
+        "paths",
+        "effects",
+        "min_human_approvals"
+      ]
+    },
+    "SecretsCapability": {
+      "description": "How an adapter may hold secrets.",
+      "type": "string",
+      "enum": [
+        "none",
+        "brokered",
+        "direct"
+      ]
+    },
+    "SpecCoverageSection": {
+      "description": "`spec_coverage:`. Strict: a misspelled key in an opt-in, security-adjacent section is loud, never ignored.",
+      "type": "object",
+      "properties": {
+        "exclude_lanes": {
+          "description": "Scenario lanes excluded, as kebab slugs.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "require_audit": {
+          "description": "As `require_review`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequireAuditSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "require_cases": {
+          "description": "`@case:` values every feature surface must carry, as kebab slugs.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "require_ci_run": {
+          "description": "As `require_review`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequireCiRunSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "require_evidence": {
+          "type": "boolean",
+          "default": false
+        },
+        "require_proof": {
+          "description": "As `require_review`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequireProofSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "require_review": {
+          "description": "Kept as YAML until resolved, so `require_review: {}` (every default) and an explicit `null` can be told apart\nfrom a malformed body.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequireReviewSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "scope": {
+          "description": "Subject statuses whose scenarios are in scope; empty is every scenario.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "StalenessSection": {
+      "description": "`staleness:`.",
+      "type": "object",
+      "properties": {
+        "max_commits_behind": {
+          "description": "Evidence further behind `HEAD` than this many commits is stale (default 50).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FlatOrCel3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mode": {
+          "description": "`off`, `warn` or `require` (the default). Untyped so a wrong value is diagnosed by the gate and never\ndiscards the rest of the file.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "surface_scoped": {
+          "description": "Whether only a change to the files a scenario covers makes its evidence stale.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FlatOrCel4"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Touch": {
+      "description": "What a brief declares it touches in its `touches` frontmatter key (0.53): the four things a delegation can leave\nto a human.",
+      "type": "string",
+      "enum": [
+        "deletion",
+        "contact",
+        "hands",
+        "money"
+      ]
+    },
+    "TrustLevel": {
+      "description": "A trust level an evidence kind requires: `agent` < `human`.",
+      "type": "string",
+      "enum": [
+        "agent",
+        "human"
+      ]
+    }
+  }
+}

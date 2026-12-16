@@ -38,7 +38,7 @@
 //! (see [`trust`]'s and [`staleness`]'s own module docs for the
 //! three-way absent/well-formed/malformed read). [`trust_ladder`] now
 //! only re-exports the two DATA types from `canon_model` so
-//! [`TrustLadderState`]/[`TrustRung`]/[`TrustLevel`] keep compiling
+//! [`TrustLadderState`]/[`TrustRung`] keep compiling
 //! unchanged. [`ReleaseTrustCheck`]'s `class` companion is NOT one of
 //! the five migrated fields and stays a raw-JSON companion read
 //! (`trust`'s own module doc).
@@ -99,7 +99,7 @@ pub use policy::{
     allowed_signers_path, AllowedSignersError, AuditRate, BindingMode, BindingStrength,
     EvidenceBinding, FromPolicyValue, PolicyDiagnostic, PolicyField, PolicyResolution,
     PolicyResolveError, ProofMode, RequireAudit, RequireCiRun, RequireProof, RequireReview,
-    RiskTierRule, SpecCoverage, StalenessMode, StalenessPolicy, KNOWN_TOP_LEVEL_KEYS,
+    RiskTierRule, SpecCoverage, StalenessMode, StalenessPolicy,
 };
 pub use policy_keys::PolicyKeysCheck;
 pub use promote::{
@@ -115,4 +115,4 @@ pub use trust::{
     attempt_clear, is_human_actor, FlagClearRejected, ReleaseTrustCheck, TrustLadderCheck,
     HUMAN_ROLE,
 };
-pub use trust_ladder::{TrustLadderState, TrustLevel, TrustRung};
+pub use trust_ladder::{TrustLadderState, TrustRung};

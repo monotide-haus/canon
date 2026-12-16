@@ -4,3 +4,4 @@
 [PASS] plans
 [PASS] write (promote: auto)
 [PASS] skills (providers: omp)
+[PASS] schema (canon-yaml.schema.json)

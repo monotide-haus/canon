@@ -324,6 +324,29 @@ fn authoring_migrate_01_a_0_16_repo_moves_onto_the_0_17_layout() {
     );
 }
 
+/// format.files.09 (F4, failure path): a command that is not exempt refuses a `canon.yaml` holding `tiers:` with
+/// `CONFIG_INVALID` reason `STORAGE` and the hint to run `canon migrate`; `canon migrate` (exempt) previews and commits on
+/// it, after which the file validates and the command runs.
+#[test]
+fn format_files_09_a_removed_placement_key_is_refused_with_its_own_reason_and_migrate_still_runs() {
+    let dir = old_repo();
+    let repo = dir.path();
+    let out = canon(repo, &["status", "--json"]);
+    let body: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        (
+            out.status.code(),
+            body["error"]["code"].as_str(),
+            body["error"]["reason"].as_str()
+        ),
+        (Some(2), Some("CONFIG_INVALID"), Some("STORAGE")),
+        "{body}"
+    );
+    assert!(body.to_string().contains("canon migrate"), "{body}");
+    ok_commit(repo);
+    ok(repo, &["status"]);
+}
+
 /// authoring.migrate.02: a root other than the repo-level `specs` stays
 /// where it is and only drops its `features/` level; canon.yaml (CRLF,
 /// comments) is left byte-identical, and a repo outside git is moved

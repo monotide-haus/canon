@@ -606,7 +606,12 @@ fn latest_approval(repo: &Path, briefs: &[BriefStatus]) -> Option<SubjectApprova
             .1
             .split(')')
             .next()?;
+        // A file that cannot be read shows no reference and says so (0.57); `status` goes on.
         crate::approval_relay::reference_of(&repo.join(brief.brief.as_deref()?), digest)
+            .unwrap_or_else(|e| {
+                crate::json_out::warn("APPROVAL_RELAY_UNREADABLE", format!("{e}; the approval's reference is not shown (restore the file from git, or repair it)"));
+                None
+            })
     });
     Some(SubjectApproval {
         approved_by: by,
@@ -1178,7 +1183,7 @@ fn resolve_with(repo: &Path, pending_index: bool, references: bool) -> StatusRep
     };
     let promote_manual = !matches!(
         crate::write_mode::configured_promote_mode(&repo.join("canon.yaml")),
-        Ok(crate::write_mode::PromoteMode::Auto)
+        Ok(canon_model::files::canon_yaml::PromoteMode::Auto)
     );
     let mut owners: Vec<(std::ops::Range<usize>, String)> = Vec::new();
     if scenarios.is_empty() && !subjects.is_empty() && corpus_has_scenarios() {

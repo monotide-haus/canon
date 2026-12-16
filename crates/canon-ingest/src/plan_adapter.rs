@@ -16,7 +16,7 @@
 //! output meets a validated tiered write.
 //!
 //! # `PlanSourceConfig`/`PlanSourceHandle`: config vs. resolved source
-//! Mirrors [`crate::artifact_adapter::ArtifactSourceConfig`]/
+//! Mirrors [`canon_model::files::canon_yaml::ArtifactSourceConfig`]/
 //! [`crate::artifact_adapter::ArtifactSourceHandle`]'s split, adapted
 //! to how `canon.yaml`'s `plans:` section is actually shaped (design
 //! D2): a LIST of `{dialect, root}` pairs, not one named path field per
@@ -65,7 +65,7 @@ use serde::{Deserialize, Serialize};
 /// from — one already dialect-selected root (design D2: the driver
 /// picks the adapter via [`crate::plan_registry::find`] BEFORE
 /// building this config, so there is no per-dialect field to choose
-/// between, unlike [`crate::artifact_adapter::ArtifactSourceConfig`]'s
+/// between, unlike [`canon_model::files::canon_yaml::ArtifactSourceConfig`]'s
 /// several named fields). `root` defaults `None` — an unconfigured
 /// source is simply not scanned, never silently defaulted to a
 /// hardcoded path. Derives `Deserialize` for the same reason

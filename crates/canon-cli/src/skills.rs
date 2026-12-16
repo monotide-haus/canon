@@ -919,13 +919,6 @@ pub fn detected_providers(target_dir: &Path) -> Vec<Provider> {
         .collect()
 }
 
-/// `canon.yaml`'s `skills:` section, strict once present (0.17 D5).
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawSkillsSection {
-    providers: Vec<String>,
-}
-
 /// The shape a `skills:` section must have, for diagnostics.
 const SKILLS_SECTION_SHAPE: &str =
     "`skills: { providers: [claude, codex, omp, pi] }`, any subset, `[]` for none";
@@ -955,7 +948,7 @@ fn configured_providers_in(text: &str) -> Result<Option<Vec<Provider>>, SkillsCo
     let Some(section) = doc.get("skills") else {
         return Ok(None);
     };
-    let raw: RawSkillsSection =
+    let raw: canon_model::files::canon_yaml::SkillsSection =
         serde_yaml::from_value(section.clone()).map_err(SkillsConfigError::Section)?;
     let mut providers = Vec::new();
     for name in &raw.providers {

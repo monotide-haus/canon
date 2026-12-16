@@ -25,30 +25,16 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use canon_model::files::approval::PolicyApproval;
 use canon_model::{paths, ApprovalRelay};
 use chrono::{SecondsFormat, Utc};
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::cli_error::CliErrorExt as _;
 use crate::context::resolve_repo_root;
-
-/// The approval record's wire shape. Unknown keys are refused on read,
-/// like every other authored canon file, so a hand edit that adds a key
-/// reads as unreadable rather than as silently approved.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PolicyApproval {
-    pub policy_digest: String,
-    pub approved_by: String,
-    pub approved_at: String,
-    pub note: Option<String>,
-    /// Set when an agent recorded the approval for the human (0.32): its role,
-    /// actor and the tool the human was asked with. Absent for the human's own.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub relay: Option<ApprovalRelay>,
-}
+use crate::file_schema::{self, File};
 
 /// What the approval file says about the policy in force.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,6 +60,33 @@ pub fn policy_digest(bytes: &[u8]) -> String {
     format!("sha256:{:x}", Sha256::digest(bytes))
 }
 
+/// `Err(POLICY_INVALID)` when `.canon/policy.yaml` under `repo` breaks `policy-yaml.schema.json` (0.57): every path that
+/// approves the policy (`canon policy approve`, and `canon briefs approve` when it approves the policy with the brief)
+/// asks this before it writes anything, so a human never approves a policy the gate cannot read. A policy that is absent,
+/// unreadable or not YAML is left to the refusals those paths already give.
+pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliError> {
+    let Ok(text) = canon_store::eio::read_to_string(repo.join(paths::POLICY_FILE)) else {
+        return Ok(());
+    };
+    match file_schema::yaml_violations(File::PolicyYaml, &text) {
+        Some(violations) if !violations.is_empty() => Err(crate::cli_error::refused(
+            "POLICY_INVALID",
+            format!(
+                "{} breaks {}, so it cannot be approved: {}",
+                paths::POLICY_FILE,
+                File::PolicyYaml.schema(),
+                file_schema::describe(&violations)
+            ),
+        )
+        .hint(atip::Hint::text(format!(
+            "fix {} where the message points (the schema is crates/canon-model/schemas/{}), then approve it again",
+            paths::POLICY_FILE,
+            File::PolicyYaml.schema()
+        )))),
+        _ => Ok(()),
+    }
+}
+
 /// Read the policy and its approval under an already-resolved repo root.
 pub fn approval_state(repo: &Path) -> ApprovalState {
     let Ok(policy) = canon_store::eio::read(repo.join(paths::POLICY_FILE)) else {
@@ -88,7 +101,27 @@ pub fn approval_state(repo: &Path) -> ApprovalState {
             }
         }
     };
-    let approval: PolicyApproval = match serde_json::from_str(&text) {
+    // The record is read against `policy-approval.schema.json` (0.57) before it is parsed: a digest of the wrong shape or
+    // a time that is not RFC 3339 is unreadable, never a policy that "changed".
+    let value: serde_json::Value = match serde_json::from_str(&text) {
+        Ok(value) => value,
+        Err(e) => {
+            return ApprovalState::Unreadable {
+                detail: e.to_string(),
+            }
+        }
+    };
+    let violations = file_schema::violations(File::PolicyApproval, &value);
+    if !violations.is_empty() {
+        return ApprovalState::Unreadable {
+            detail: format!(
+                "it breaks {}: {}",
+                File::PolicyApproval.schema(),
+                file_schema::describe(&violations)
+            ),
+        };
+    }
+    let approval: PolicyApproval = match serde_json::from_value(value) {
         Ok(approval) => approval,
         Err(e) => {
             return ApprovalState::Unreadable {
@@ -411,6 +444,9 @@ pub fn run_approve(
     let existing = matching_approval(&repo, by, note, relay);
     let unchanged = existing.is_some();
     if !unchanged && !by.trim().is_empty() && repo.join(paths::POLICY_FILE).is_file() {
+        if let Err(refusal) = require_valid_policy(&repo) {
+            return refusal.emit("canon policy approve", json);
+        }
         if let Some(code) = crate::write_mode::refuse_unwritable(
             &[&repo.join(paths::POLICY_APPROVAL_FILE)],
             "canon policy approve",
@@ -542,5 +578,62 @@ mod tests {
             approval_state(dir.path()),
             ApprovalState::Unreadable { .. }
         ));
+    }
+
+    /// format.files.06 (F3, failure path): an approval that breaks `policy-approval.schema.json` reads as unreadable,
+    /// never as "changed".
+    #[test]
+    fn format_files_06_an_approval_breaking_its_schema_is_unreadable_not_changed() {
+        let dir = repo_with_policy("spec_coverage: {}\n");
+        let digest = policy_digest(b"spec_coverage: {}\n");
+        let approval = |digest: &str, at: &str| {
+            serde_json::json!({"policy_digest": digest, "approved_by": "alice", "approved_at": at, "note": null})
+                .to_string()
+        };
+        let file = dir.path().join(paths::POLICY_APPROVAL_FILE);
+        fs::write(&file, approval(&digest, "2026-12-16T08:00:00Z")).unwrap();
+        assert!(matches!(
+            approval_state(dir.path()),
+            ApprovalState::Approved(_)
+        ));
+        for broken in [
+            approval("sha256:00", "2026-12-16T08:00:00Z"),
+            approval(&digest, "yesterday"),
+        ] {
+            fs::write(&file, broken).unwrap();
+            assert!(matches!(
+                approval_state(dir.path()),
+                ApprovalState::Unreadable { .. }
+            ));
+            assert!(advisory(dir.path())
+                .is_some_and(|warning| warning.code == "POLICY_APPROVAL_UNREADABLE"));
+        }
+    }
+
+    /// format.files.10 (F5, failure path): `canon policy approve` accepts every starter policy and this repository's,
+    /// and refuses a policy that breaks `policy-yaml.schema.json` with `POLICY_INVALID`, writing nothing.
+    #[test]
+    fn format_files_10_policy_approve_validates_the_policy_against_its_schema() {
+        use crate::policy_level::{starter_policy, PolicyLevel};
+        let own = fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../.canon/policy.yaml"
+        ))
+        .unwrap();
+        let levels = [
+            PolicyLevel::Light,
+            PolicyLevel::Standard,
+            PolicyLevel::Strict,
+        ];
+        for policy in levels.into_iter().map(starter_policy).chain([own]) {
+            let dir = repo_with_policy(&policy);
+            assert_eq!(run_approve(dir.path(), "alice", None, None, false), 0);
+            assert!(dir.path().join(paths::POLICY_APPROVAL_FILE).is_file());
+        }
+        let dir = repo_with_policy("staleness:\n  max_commits_behind: lots\n");
+        let refusal = require_valid_policy(dir.path()).unwrap_err();
+        assert_eq!(refusal.code(), "POLICY_INVALID");
+        assert_eq!(run_approve(dir.path(), "alice", None, None, false), 2);
+        assert!(!dir.path().join(paths::POLICY_APPROVAL_FILE).exists());
     }
 }

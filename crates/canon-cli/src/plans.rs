@@ -123,7 +123,7 @@ use canon_store::cursor::{file_digest, CursorStore, SourceCursor};
 use canon_store::store::Store;
 use canon_store::tier::StoreError;
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
@@ -318,21 +318,6 @@ pub struct PlansOutcome {
 impl Report for PlansOutcome {
     /// 2.0 (0.51): the store member is `progressStore`.
     const SCHEMA_VERSION: &'static str = "2.0";
-}
-
-/// `canon.yaml`'s top-level `plans:` section — see module doc.
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawPlans {
-    #[serde(default)]
-    sources: Vec<RawPlanSource>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawPlanSource {
-    dialect: String,
-    root: PathBuf,
 }
 
 /// One `scan(digest) -> gate -> parse -> collision-filter -> persist`
@@ -1032,8 +1017,8 @@ fn configured_plan_sources(
         // Absent `plans:` -- clean, explicit no-op (task 3.2).
         return Ok(Vec::new());
     };
-    // PRESENT `plans:` -- strict from here on.
-    let raw: RawPlans = serde_yaml::from_value(plans_val.clone())
+    // PRESENT `plans:` -- strict from here on (the section type the canon.yaml schema is generated from).
+    let raw: canon_model::files::canon_yaml::PlansSection = serde_yaml::from_value(plans_val.clone())
         .map_err(|e| PlansError::Config(format!("canon.yaml `plans:` section is malformed (fail-loud -- a silent fallback would scan zero sources while appearing configured): {e}")))?;
 
     let mut sources = Vec::with_capacity(raw.sources.len());

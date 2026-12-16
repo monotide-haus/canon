@@ -56,7 +56,7 @@ fn stderr(output: &Output) -> String {
 /// this side of it.
 fn repo_with_plan_corpus(change_id: &str, rows: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a temp dir");
-    std::fs::write(dir.path().join("canon.yaml"), "project: demo\n").expect("writing canon.yaml");
+    std::fs::write(dir.path().join("canon.yaml"), "language: en\n").expect("writing canon.yaml");
     let change_dir = dir.path().join(".canon/changes").join(change_id);
     std::fs::create_dir_all(&change_dir).expect("creating the change dir");
     std::fs::write(
@@ -392,7 +392,7 @@ fn evidence_add_refuses_a_repo_that_configures_no_plan_sources() {
     // The same shape `crate::dispatch`'s own `repo_without_plan_sources`
     // fixture uses: a real `canon.yaml` carrying no `plans:` section at
     // all, so the corpus is CONSULTABLE and simply empty.
-    std::fs::write(dir.path().join("canon.yaml"), "project: demo\n").expect("writing canon.yaml");
+    std::fs::write(dir.path().join("canon.yaml"), "language: en\n").expect("writing canon.yaml");
     git_commit_fixture(dir.path());
 
     let output = run_canon(

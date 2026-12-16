@@ -48,6 +48,7 @@
 //! + join + timer + reward-write, never the transport.
 
 use canon_ingest::verdict::{Becomes, Polarity, VerdictRow};
+use canon_model::files::canon_yaml::{NoRollbackSection, WebhookSection};
 use canon_model::ids::{JoinKeyError, PrNumber, RoleId, Sha};
 use chrono::{DateTime, Duration, Utc};
 use serde::Deserialize;
@@ -403,21 +404,9 @@ pub fn check_no_rollback(
 #[derive(Debug, Clone, Default, Deserialize)]
 struct WebhookManifest {
     #[serde(default)]
-    webhook: Option<WebhookSectionRaw>,
+    webhook: Option<WebhookSection>,
     #[serde(default)]
-    no_rollback: Option<NoRollbackSectionRaw>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-struct WebhookSectionRaw {
-    #[serde(default)]
-    enabled: bool,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-struct NoRollbackSectionRaw {
-    #[serde(default)]
-    window_hours: Option<i64>,
+    no_rollback: Option<NoRollbackSection>,
 }
 
 /// A parsed, validated `canon.yaml` `webhook:`/`no_rollback:` section

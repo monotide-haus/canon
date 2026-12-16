@@ -303,6 +303,8 @@ struct Checked {
         reason = "three cases: the entry is left as it is, replaced by a ref, or deleted"
     )]
     entry: Option<Option<String>>,
+    /// The entries `approval-relay.json` holds now, read once by the check (0.57): the write replaces the one of `digest`.
+    relay_entries: Vec<canon_model::files::approval::ApprovalRelayEntry>,
     /// The `Approved:` line (and the policy approval with it) is written; a call that only changes the ref leaves them.
     write_line: bool,
 }
@@ -391,10 +393,21 @@ fn check_one(
     let policy_current = !policy_approved
         || crate::policy_approval::matching_approval(repo, by, Some(note), opts.relay).is_some();
     // The ref is part of "the same approval" (0.50): the entry of this digest is compared, and a call with no ref and no entry touches nothing.
+    // A present file that cannot be read is refused (0.57): whether this digest's entry changes cannot be told, and rewriting it would lose
+    // the entries it holds.
     let digest = approval_digest(&text);
     let want_ref = opts.relay_ref.map(str::to_string);
-    let entry =
-        (crate::approval_relay::reference_of(&path, &digest) != want_ref).then(|| want_ref.clone());
+    let relay_entries = crate::approval_relay::read(&path).map_err(|e| {
+        refuse("APPROVAL_RELAY_CORRUPT", &e.to_string()).hint(atip::Hint::text(format!(
+            "restore `{}` from git, or repair it to a list of {{\"digest\": \"sha256:<64 hex>\", \"ref\": \"<reference>\"}} entries, then run the command again",
+            e.path.display()
+        )))
+    })?;
+    let current_ref = relay_entries
+        .iter()
+        .find(|entry| entry.digest == digest)
+        .map(|entry| entry.reference.clone());
+    let entry = (current_ref != want_ref).then(|| want_ref.clone());
     let unchanged = line_same && policy_current && entry.is_none();
     let write_line = !(line_same && policy_current);
     if write_line {
@@ -420,6 +433,14 @@ fn check_one(
     let mut targets: Vec<&Path> = Vec::new();
     if write_line {
         if policy_approved {
+            // The policy is approved with the brief: unless these very bytes are approved already, one that breaks its
+            // schema is refused here, before anything is written (0.57).
+            if !matches!(
+                crate::policy_approval::approval_state(repo),
+                ApprovalState::Approved(_)
+            ) {
+                crate::policy_approval::require_valid_policy(repo)?;
+            }
             targets.push(approval_file.as_path());
         }
         targets.push(path.as_path());
@@ -445,6 +466,7 @@ fn check_one(
         digest,
         want_ref,
         entry,
+        relay_entries,
         write_line,
     })
 }
@@ -533,7 +555,7 @@ fn write_one(
                 crate::approval_relay::path(&checked.path),
             );
             let entries = crate::approval_relay::replaced(
-                crate::approval_relay::read(&checked.path),
+                checked.relay_entries.clone(),
                 &checked.digest,
                 want.as_deref(),
             );

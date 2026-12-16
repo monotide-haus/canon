@@ -38,7 +38,7 @@
 //! ("gathers candidates from a live store is `canon-cli`'s job"). This
 //! module therefore: resolves the item to recover its `regime_key` +
 //! `role`, reads that regime's trajectories, picks the per-role gate
-//! [`canon_learn::PromotionMode`] from `canon.yaml`, and evaluates.
+//! [`canon_model::files::canon_yaml::PromotionMode`] from `canon.yaml`, and evaluates.
 //!
 //! FAILS CLOSED, with no `--force` escape: `canon.yaml`'s own parser
 //! already rejects `promotion.<role>.n_min: 0` precisely because it
@@ -56,9 +56,10 @@ use canon_learn::{
     demote_strategy, evaluate_now, plan_promotion, promote_strategy, promote_strategy_approved,
     rollback_strategy_authenticated, AuthenticatedRollback, CrnPromotionGate, DemotionPolicy,
     LearnConfig, LearnError, OccurrencePromotionGate, ParquetStrategyStore, ParquetTrajectoryStore,
-    Promotion, PromotionApproval, PromotionDecision, PromotionEvaluation, PromotionMode,
-    StrategyId, StrategyLifecycle, StrategyStore, TrajectoryStore,
+    Promotion, PromotionApproval, PromotionDecision, PromotionEvaluation, StrategyId,
+    StrategyLifecycle, StrategyStore, TrajectoryStore,
 };
+use canon_model::files::canon_yaml::PromotionMode;
 use chrono::Utc;
 use schemars::JsonSchema;
 use serde::Serialize;

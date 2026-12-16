@@ -99,11 +99,21 @@ fn actor(id: &str, role: &str) -> Actor {
     Actor::new(id, RoleId::parse(role).unwrap())
 }
 
+/// The human's approval of the policy, written as `canon policy approve --approver Journey --note go` writes it: some
+/// tests approve `code_scopes` that are malformed on purpose, which `policy approve` refuses (0.57).
 fn approve_policy(repo: &Path) {
-    ok(
-        repo,
-        &["policy", "approve", "--approver", "Journey", "--note", "go"],
-    );
+    let policy = std::fs::read(repo.join(".canon/policy.yaml")).unwrap();
+    let approval = serde_json::json!({
+        "policy_digest": canon_cli::policy_approval::policy_digest(&policy),
+        "approved_by": "Journey",
+        "approved_at": "2026-12-16T00:00:00Z",
+        "note": "go"
+    });
+    std::fs::write(
+        repo.join(".canon/policy.approval.json"),
+        format!("{}\n", serde_json::to_string_pretty(&approval).unwrap()),
+    )
+    .unwrap();
 }
 
 /// A git repo with code in `core/`, `app/` and `app/bulk/`, three scenarios of subject `demo`

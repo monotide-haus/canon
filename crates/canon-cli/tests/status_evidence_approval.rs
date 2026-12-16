@@ -351,29 +351,152 @@ fn atip_release050_12_a_relay_file_that_cannot_be_written_refuses_before_the_lin
     );
 }
 
+/// The refusal `out` carries: exit, `error.code`.
+fn refusal(out: &Output) -> (Option<i32>, String) {
+    let body = json(out);
+    (
+        out.status.code(),
+        body["error"]["code"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string(),
+    )
+}
+
+fn sha256(bytes: &[u8]) -> String {
+    canon_cli::policy_approval::policy_digest(bytes)
+}
+
+/// format.files.04 (F2, failure path): a valid `approval-relay.json` is read and its reference shows in `canon status`;
+/// a file that is not JSON, has a short digest, an empty `ref` or an extra key, or a directory in its place, refuses
+/// `canon briefs approve` with `APPROVAL_RELAY_CORRUPT`, and the file and the brief stay byte for byte as they were.
 #[test]
-fn atip_release050_12_a_write_that_fails_after_the_checks_puts_the_line_back() {
+fn format_files_04_a_broken_relay_file_refuses_briefs_approve_and_is_left_as_it_was() {
     let dir = repo();
     let repo = dir.path();
-    // A directory stands where the file belongs: the checks pass, the rename over it fails.
+    let entry = |digest: &str, reference: &str| {
+        serde_json::json!([{ "digest": digest, "ref": reference }]).to_string()
+    };
+    let other = format!("sha256:{}", "c".repeat(64));
+    std::fs::write(relay_path(repo), entry(&other, "older#1")).unwrap();
+    assert!(relayed(repo, &["--relay-ref", "x#1"]).status.success());
+    let kept: Value = serde_json::from_slice(&std::fs::read(relay_path(repo)).unwrap()).unwrap();
+    assert_eq!(
+        kept.as_array().unwrap().len(),
+        2,
+        "the other entry is kept: {kept}"
+    );
+    assert_eq!(subject_of(&status(repo))["approval"]["relay"]["ref"], "x#1");
+
+    let short = entry("sha256:00", "x#1");
+    let empty_ref = entry(&other, "");
+    let extra = format!(r#"[{{"digest":"{other}","ref":"x#1","by":"Ana"}}]"#);
+    for broken in [
+        "{not json",
+        short.as_str(),
+        empty_ref.as_str(),
+        extra.as_str(),
+    ] {
+        std::fs::write(relay_path(repo), broken).unwrap();
+        let brief = std::fs::read(brief_path(repo)).unwrap();
+        let out = relayed(repo, &["--relay-ref", "y#2"]);
+        assert_eq!(
+            refusal(&out),
+            (Some(2), "APPROVAL_RELAY_CORRUPT".to_string()),
+            "{broken}"
+        );
+        assert_eq!(std::fs::read(relay_path(repo)).unwrap(), broken.as_bytes());
+        assert_eq!(std::fs::read(brief_path(repo)).unwrap(), brief);
+    }
+
+    std::fs::remove_file(relay_path(repo)).unwrap();
     std::fs::create_dir(relay_path(repo)).unwrap();
-    let before = std::fs::read(brief_path(repo)).unwrap();
-    let out = relayed(repo, &["--relay-ref", "x#1"]);
-    let body = json(&out);
+    let out = relayed(repo, &["--relay-ref", "y#2"]);
     assert_eq!(
-        (out.status.code(), body["error"]["code"].as_str()),
-        (Some(1), Some("BRIEF_WRITE_FAILED")),
-        "{body}"
+        refusal(&out),
+        (Some(2), "APPROVAL_RELAY_CORRUPT".to_string())
     );
-    assert_eq!(
-        std::fs::read(brief_path(repo)).unwrap(),
-        before,
-        "the line is as it was"
-    );
+    assert!(relay_path(repo).is_dir());
+}
+
+/// format.files.05 (F2, failure path): with a broken `approval-relay.json`, `canon status` still answers, warns
+/// `APPROVAL_RELAY_UNREADABLE` naming the file and shows no reference; `canon briefs approve` without `--relay-ref` on
+/// the same file is refused too, and the file stays as it was.
+#[test]
+fn format_files_05_status_warns_on_a_broken_relay_file_and_approve_without_a_ref_refuses() {
+    let dir = repo();
+    let repo = dir.path();
+    assert!(relayed(repo, &["--relay-ref", "x#1"]).status.success());
+    let broken = b"[{\"digest\": \"sha256:00\", \"ref\": \"x#1\"}]";
+    std::fs::write(relay_path(repo), broken).unwrap();
+
+    let report = status(repo);
+    let warning = report["meta"]["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["code"] == "APPROVAL_RELAY_UNREADABLE")
+        .unwrap_or_else(|| panic!("no APPROVAL_RELAY_UNREADABLE warning: {report}"));
     assert!(
-        !relay_path(repo).with_extension("json.tmp").exists(),
-        "the temporary file is gone"
+        warning["message"]
+            .as_str()
+            .unwrap()
+            .contains("add-login/approval-relay.json"),
+        "{warning}"
     );
+    let approval = &subject_of(&report)["approval"];
+    assert_eq!(approval["approvedBy"], "Ana");
+    assert!(approval["relay"].get("ref").is_none(), "{approval}");
+
+    let out = relayed(repo, &[]);
+    assert_eq!(
+        refusal(&out),
+        (Some(2), "APPROVAL_RELAY_CORRUPT".to_string())
+    );
+    assert_eq!(std::fs::read(relay_path(repo)).unwrap(), broken);
+}
+
+/// format.files.11 (F5, failure path): `canon briefs approve` approving a policy that breaks
+/// `policy-yaml.schema.json` is refused with `POLICY_INVALID` before anything is written; a policy whose bytes are
+/// approved already is not checked.
+#[test]
+fn format_files_11_briefs_approve_refuses_an_unapproved_policy_that_breaks_its_schema() {
+    let dir = repo();
+    let repo = dir.path();
+    let policy = b"staleness:\n  max_commits_behind: lots\n";
+    std::fs::write(repo.join(".canon/policy.yaml"), policy).unwrap();
+    let approval_file = repo.join(".canon/policy.approval.json");
+    let brief = std::fs::read(brief_path(repo)).unwrap();
+    let human = [
+        "briefs",
+        "approve",
+        "add-login",
+        "--approver",
+        "Ana",
+        "--note",
+        "yes",
+    ];
+    assert_eq!(
+        refusal(&run(repo, &human)),
+        (Some(2), "POLICY_INVALID".to_string())
+    );
+    assert_eq!(
+        refusal(&relayed(repo, &["--relay-ref", "x#1"])),
+        (Some(2), "POLICY_INVALID".to_string())
+    );
+    assert_eq!(std::fs::read(brief_path(repo)).unwrap(), brief);
+    assert!(!approval_file.exists());
+    assert!(!relay_path(repo).exists());
+
+    let approved = serde_json::json!({
+        "policy_digest": sha256(policy),
+        "approved_by": "Ana",
+        "approved_at": "2026-12-16T08:00:00Z",
+        "note": null
+    });
+    std::fs::write(&approval_file, approved.to_string()).unwrap();
+    let out = run(repo, &human);
+    assert!(out.status.success(), "{}", json(&out));
 }
 
 /// One scenario of `demo` with a JUnit report of 12 tests, 2 of them failed, bound to its evidence.

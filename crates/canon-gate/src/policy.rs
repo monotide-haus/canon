@@ -59,40 +59,30 @@ use canon_policy::{
     SchemaRegistry,
 };
 use chrono::{DateTime, Utc};
-use serde::Deserialize;
 
-use crate::trust_ladder::TrustLevel;
+// The raw (pre-compile) shapes `policy.yaml` is parsed with are canon-model's (0.57): the committed
+// `policy-yaml.schema.json` is generated from them. The gate keeps its own words for them.
+use canon_model::files::policy_yaml::KNOWN_TOP_LEVEL_KEYS;
+use canon_model::files::policy_yaml::{
+    EvidenceBindingSection as RawEvidenceBinding, ExperimentalSection as RawExperimental,
+    FlatOrCel as RawField, PolicyYaml as RawPolicy, RequireAuditSection as RawRequireAudit,
+    RequireCiRunSection as RawRequireCiRun, RequireProofSection as RawRequireProof,
+    RequireReviewSection as RawRequireReview, RiskTierSection as RawRiskTierRule,
+    SpecCoverageSection as RawSpecCoverage, TrustLevel,
+};
 
 /// `policy.yaml`'s fixed on-disk location relative to a repo root
 /// (infra layout doc: `<repo>/.canon/policy.yaml # required-cell
 /// derivation (D7 pattern)`) — not per-repo-configurable.
 pub const POLICY_YAML_RELATIVE_PATH: &str = canon_model::paths::POLICY_FILE;
 
-/// Every top-level `policy.yaml` key some canon reader consumes, sorted.
-/// Anything else is a [`PolicyDiagnostic::UnknownKey`]. The readers:
-/// `RawPolicy` (`schema`, `trust_required`, `trust_sample`, `staleness`,
-/// `risk_routing`, `risk_tiers`, `spec_coverage`, `experimental`),
-/// [`allowed_signers_path`] (`approval`, plus its compatibility aliases
-/// `risk_approvals` and `allowed_signers`), `canon-cli`'s retention
-/// (`query.allow_sensitive`), and `canon-cli`'s adapter authorization
-/// (`adapter_capabilities`), `canon-cli`'s chore scopes (`code_scopes`), and `canon-cli`'s approval delegation (`delegation`). A new reader adds its key here.
-pub const KNOWN_TOP_LEVEL_KEYS: &[&str] = &[
-    "adapter_capabilities",
-    "allowed_signers",
-    "approval",
-    "code_scopes",
-    "delegation",
-    "experimental",
-    "query",
-    "risk_approvals",
-    "risk_routing",
-    "risk_tiers",
-    "schema",
-    "spec_coverage",
-    "staleness",
-    "trust_required",
-    "trust_sample",
-];
+// Every top-level `policy.yaml` key some canon reader consumes is
+// [`KNOWN_TOP_LEVEL_KEYS`] (canon-model, beside the type the schema is generated from); anything else is a
+// [`PolicyDiagnostic::UnknownKey`]. The readers: `RawPolicy` (`schema`, `trust_required`, `trust_sample`, `staleness`,
+// `risk_routing`, `risk_tiers`, `spec_coverage`, `experimental`), [`allowed_signers_path`] (`approval`, plus its
+// compatibility aliases `risk_approvals` and `allowed_signers`), `canon-cli`'s retention (`query.allow_sensitive`),
+// adapter authorization (`adapter_capabilities`), chore scopes (`code_scopes`) and approval delegation (`delegation`).
+// A new reader adds its key to the canon-model type.
 
 /// The [`RecordKind`] every `policy.yaml` CEL predicate binds against
 /// (module doc) — the one `bindings_for` call [`PolicyResolution::resolve`]
@@ -349,85 +339,6 @@ impl std::fmt::Display for PolicyDiagnostic {
     }
 }
 
-/// A `policy.yaml` field written as a raw CEL predicate — a single-key
-/// `{cel: "<expression>"}` mapping (module doc), the ONLY on-disk
-/// shape that means "this is a predicate, not a flat value".
-#[derive(Debug, Clone, Deserialize)]
-struct CelSpec {
-    cel: String,
-}
-
-/// One `policy.yaml` field's RAW (pre-compile) on-disk shape.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(untagged)]
-enum RawField<T> {
-    Flat(T),
-    Cel(CelSpec),
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-struct RawStaleness {
-    #[serde(default)]
-    max_commits_behind: Option<RawField<u32>>,
-    #[serde(default)]
-    surface_scoped: Option<RawField<bool>>,
-    /// Untyped so a wrong value is diagnosed by [`resolve_staleness_mode`] and never discards the rest of the file.
-    #[serde(default)]
-    mode: Option<serde_yaml::Value>,
-    /// Every key above is known; any other is refused, never ignored.
-    #[serde(flatten)]
-    unknown: BTreeMap<String, serde_yaml::Value>,
-}
-
-/// `policy.yaml`'s raw on-disk schema (design decisions 3/7). Every
-/// top-level key is `#[serde(default)]` — an absent section resolves to
-/// "no entries"/documented defaults, never a parse failure (module
-/// doc).
-#[derive(Debug, Clone, Default, Deserialize)]
-struct RawPolicy {
-    /// Declared but not (yet) enforced — parity.py's own
-    /// `spec/policy.yaml:schema: 1` precedent (policy-derivation.md
-    /// §3.2: "a version key with nothing reading it ... the placement
-    /// convention is worth keeping; the enforcement has to be written
-    /// new"). Kept here as the same forward-declared convention;
-    /// `resolve()` does not yet reject a schema mismatch (no S5
-    /// wave-2 consumer of a second schema version exists to validate
-    /// against).
-    #[serde(default)]
-    #[expect(
-        dead_code,
-        reason = "forward-declared schema field; parsed but not yet enforced (see doc above)"
-    )]
-    schema: Option<u32>,
-    #[serde(default)]
-    trust_required: BTreeMap<String, RawField<TrustLevel>>,
-    #[serde(default)]
-    trust_sample: BTreeMap<String, RawField<f64>>,
-    #[serde(default)]
-    staleness: RawStaleness,
-    #[serde(default)]
-    risk_routing: BTreeMap<String, RawField<bool>>,
-    /// Declarative effect-aware approval rules. Kept untyped at the
-    /// section boundary so one malformed tier cannot discard sibling
-    /// policy sections.
-    #[serde(default)]
-    risk_tiers: Option<serde_yaml::Value>,
-    /// Deliberately an untyped [`serde_yaml::Value`], not a typed
-    /// struct: a typed field would make a malformed `spec_coverage:`
-    /// fail the WHOLE `RawPolicy` deserialize, and
-    /// [`load_raw_policy`] degrades that to `RawPolicy::default()` —
-    /// so one typo in this section would silently discard every
-    /// `trust_required`/`risk_routing` entry in the file. Parsing it
-    /// separately in [`resolve_spec_coverage`] keeps the blast radius
-    /// to this section.
-    #[serde(default)]
-    spec_coverage: Option<serde_yaml::Value>,
-    /// Experimental, opt-in features — parsed per feature, like
-    /// `spec_coverage`, so a typo in one never discards the rest.
-    #[serde(default)]
-    experimental: Option<serde_yaml::Value>,
-}
-
 /// One effect-aware approval tier in `policy.yaml`. The simple wildcard
 /// matcher used by the gate treats `*` as spanning any characters,
 /// including `/`; these are not CEL expressions.
@@ -439,14 +350,6 @@ pub struct RiskTierRule {
     pub min_human_approvals: u32,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawRiskTierRule {
-    rank: u32,
-    paths: Vec<String>,
-    effects: Vec<String>,
-    min_human_approvals: u32,
-}
 /// Resolve the declarative `risk_tiers:` section. A malformed section or
 /// entry is diagnosed and omitted from the usable map; the owning risk gate
 /// consumes that diagnostic and fails closed rather than treating it as absent.
@@ -791,89 +694,6 @@ impl RequireProof {
     }
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct RawRequireProof {
-    #[serde(default)]
-    scope: Option<Vec<String>>,
-    /// Untyped so a `null`, a number and an unknown word are each refused by name.
-    #[serde(default, deserialize_with = "present_yaml")]
-    mode: Option<serde_yaml::Value>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct RawRequireAudit {
-    rate: f64,
-    #[serde(default)]
-    seed: String,
-    #[serde(default)]
-    scope: Option<Vec<String>>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct RawRequireCiRun {
-    #[serde(default)]
-    scope: Option<Vec<String>>,
-    /// Untyped so a `null`, a `0`, a negative number and a non-integer are each refused by name.
-    #[serde(default, deserialize_with = "present_yaml")]
-    min_cases: Option<serde_yaml::Value>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct RawRequireReview {
-    #[serde(default)]
-    scope: Option<Vec<String>>,
-    #[serde(default = "default_true")]
-    distinct_actor: bool,
-    #[serde(default = "default_true")]
-    block_on_findings: bool,
-}
-
-fn default_true() -> bool {
-    true
-}
-
-/// The typed shape [`resolve_spec_coverage`] parses the untyped section
-/// into. `deny_unknown_fields` on purpose: a misspelled key in an
-/// opt-in security-adjacent section must be loud, not ignored.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct RawSpecCoverage {
-    #[serde(default)]
-    require_evidence: bool,
-    #[serde(default)]
-    scope: Vec<String>,
-    #[serde(default)]
-    exclude_lanes: Vec<String>,
-    #[serde(default)]
-    require_cases: Vec<String>,
-    /// Kept untyped until [`resolve_spec_coverage`] so an empty mapping
-    /// (`require_review: {}`, every default) and an explicit `null`
-    /// can be told apart from a malformed body.
-    #[serde(default, deserialize_with = "present_yaml")]
-    require_review: Option<serde_yaml::Value>,
-    /// Untyped for the same reason as `require_review`.
-    #[serde(default, deserialize_with = "present_yaml")]
-    require_audit: Option<serde_yaml::Value>,
-    /// Untyped for the same reason as `require_review`.
-    #[serde(default, deserialize_with = "present_yaml")]
-    require_ci_run: Option<serde_yaml::Value>,
-    /// Untyped for the same reason as `require_review`.
-    #[serde(default, deserialize_with = "present_yaml")]
-    require_proof: Option<serde_yaml::Value>,
-}
-
-/// A key that is present deserializes to `Some`, whatever its value —
-/// including `null`, which a plain `Option` would read as absent.
-fn present_yaml<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<serde_yaml::Value>, D::Error> {
-    serde_yaml::Value::deserialize(deserializer).map(Some)
-}
-
 /// Parse the `spec_coverage:` section, poisoning it (never dropping it)
 /// when it is present and broken.
 ///
@@ -1186,28 +1006,6 @@ pub enum EvidenceBinding {
     /// Present but unusable: the gate reports it instead of silently
     /// behaving like `off`.
     Invalid { detail: String },
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct RawExperimental {
-    #[serde(default)]
-    evidence_binding: Option<serde_yaml::Value>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct RawEvidenceBinding {
-    #[serde(default)]
-    mode: Option<String>,
-    #[serde(default)]
-    strength: Option<String>,
-    #[serde(default)]
-    case: Vec<String>,
-    #[serde(default)]
-    lane: Vec<String>,
-    #[serde(default)]
-    scope: Vec<String>,
 }
 
 /// Parse `experimental.evidence_binding`, poisoning (never dropping) a

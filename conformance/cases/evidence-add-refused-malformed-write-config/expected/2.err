@@ -1,2 +1,2 @@
-canon: CONFIG_INVALID: canon.yaml `write:` section is malformed (expected `write: { promote: auto | manual }`): unknown variant `always`, expected `auto` or `manual`
-  hint: fix canon.yaml so it parses (`canon init-check` reports what is wrong), then run the command again
+canon: CONFIG_INVALID: `<repo>/canon.yaml`: canon.yaml breaks canon-yaml.schema.json: at `write.promote` (`/write/promote`): "always" is not one of "auto", "manual"
+  hint: fix canon.yaml where the message points (`canon init-check` lists every problem; the schema is crates/canon-model/schemas/canon-yaml.schema.json), then run the command again

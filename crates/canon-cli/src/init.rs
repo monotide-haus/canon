@@ -1210,6 +1210,15 @@ pub fn run_check_config(repo: &Path, json: bool) -> u8 {
         }
     }
 
+    // The whole file against `canon-yaml.schema.json` (0.57): the problems the entry gate refuses every other command for.
+    match crate::context::canon_yaml_problems(&text) {
+        None => report.push_str("[PASS] schema (canon-yaml.schema.json)\n"),
+        Some((_, message)) => {
+            all_ok = false;
+            report.push_str(&format!("[FAIL] schema: {message}\n"));
+        }
+    }
+
     // The managed `.gitignore` lines (#105, #107): a gap is advice, not a
     // config failure, so it never changes the exit code.
     if let Some(gap) = gitignore_gap(repo) {
@@ -1305,7 +1314,7 @@ mod tests {
         crate::plans::load_plan_sources_from_config(&canon_yaml_path, dir.path()).unwrap();
         assert_eq!(
             crate::write_mode::configured_promote_mode(&canon_yaml_path).unwrap(),
-            crate::write_mode::PromoteMode::Auto,
+            canon_model::files::canon_yaml::PromoteMode::Auto,
             "a new repo promotes on write"
         );
     }

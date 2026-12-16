@@ -23,6 +23,7 @@
 use std::path::{Path, PathBuf};
 
 use canon_model::envelope::RecordKind;
+use canon_model::files::canon_yaml::{PromoteMode, WriteSection};
 use canon_store::storage::{placement, Placement, LEDGER_ROOT, PROGRESS_DB};
 
 use crate::cli_error::{CliError, CliErrorExt as _};
@@ -64,33 +65,6 @@ impl PromoteFlag {
     }
 }
 
-/// `canon.yaml`'s `write.promote`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum PromoteMode {
-    /// Staged writes promote themselves.
-    Auto,
-    /// Staged writes wait for `canon gate promote` (the default).
-    Manual,
-}
-
-impl PromoteMode {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Auto => "auto",
-            Self::Manual => "manual",
-        }
-    }
-}
-
-/// `canon.yaml`'s `write:` section, strict once present.
-#[derive(Debug, Default, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawWriteSection {
-    #[serde(default)]
-    promote: Option<PromoteMode>,
-}
-
 /// Why `canon.yaml`'s `write:` section cannot be read.
 #[derive(Debug, thiserror::Error)]
 pub enum WriteModeError {
@@ -115,7 +89,7 @@ pub fn configured_promote_mode(canon_yaml: &Path) -> Result<PromoteMode, WriteMo
     let Some(section) = doc.get("write") else {
         return Ok(PromoteMode::Manual);
     };
-    let section: RawWriteSection =
+    let section: WriteSection =
         serde_yaml::from_value(section.clone()).map_err(WriteModeError::Section)?;
     Ok(section.promote.unwrap_or(PromoteMode::Manual))
 }
