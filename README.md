@@ -2,7 +2,7 @@
 
 Harness knowledge substrate: systematic spec planning, machine-enforced task
 completion, and accumulation-driven harness
-improvement — one Rust core, distributed as `bunx @journeykit/canon` (installed bin:
+improvement — one Rust core, distributed as `bunx @monotide/canon` (installed bin:
 `canon`), usable from any repo.
 
 Named for the musical **canon**: one subject, taken up by many voices, each
@@ -13,7 +13,7 @@ strategy memory.
 ## Quick start
 
 ```bash
-bunx @journeykit/canon --help    # or: cargo install --path crates/canon-cli
+bunx @monotide/canon --help    # or: cargo install --path crates/canon-cli
 canon init                       # write a starter canon.yaml in your repo
 canon demo-init --repo /tmp/canon-demo   # or try the evidence loop in a sandbox
 canon format spec                # validate a spec corpus

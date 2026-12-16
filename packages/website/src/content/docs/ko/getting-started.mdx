@@ -9,11 +9,11 @@ canon은 **npm 런처 뒤에 있는 하나의 Rust 코어**로 배포됩니다: 
 빌드된 플랫폼 바이너리가 npm `optionalDependencies`이고, 얇은 JS
 쉼(shim)이 맞는 것을 골라 씁니다. [Bun](https://bun.sh)이 있다면
 이미 필요한 모든 것이 갖춰진 셈입니다. npm 패키지 이름은
-`@journeykit/canon`이며, 설치되는 바이너리 이름은 여전히 `canon`이므로
-`bun add -g @journeykit/canon` 후 그냥 `canon <cmd>`로 실행해도 됩니다.
+`@monotide/canon`이며, 설치되는 바이너리 이름은 여전히 `canon`이므로
+`bun add -g @monotide/canon` 후 그냥 `canon <cmd>`로 실행해도 됩니다.
 
 ```bash
-bunx @journeykit/canon --help
+bunx @monotide/canon --help
 ```
 
 **미리 빌드됨:** macOS arm64(macOS 15.0 이상) · Linux x64와 arm64(정적
@@ -31,10 +31,10 @@ canon을 실제 레포에 연결하기 전에, 일회용 데모로 trust spine�
 ```bash
 mkdir canon-demo && cd canon-demo
 
-bunx @journeykit/canon demo-init      # 일회용 evidence loop 스캐폴드
-bunx @journeykit/canon gate check     # RED  — gate가 거부
-bunx @journeykit/canon demo-review    # reviewer의 evidence 기록
-bunx @journeykit/canon gate check     # GREEN — gate 통과
+bunx @monotide/canon demo-init      # 일회용 evidence loop 스캐폴드
+bunx @monotide/canon gate check     # RED  — gate가 거부
+bunx @monotide/canon demo-review    # reviewer의 evidence 기록
+bunx @monotide/canon gate check     # GREEN — gate 통과
 ```
 
 첫 `gate check`는 실패하며, 빠진 evidence를 정확히 지목합니다:
@@ -87,7 +87,7 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
 1. **설정 파일 스캐폴드.** 레포 루트에서:
 
    ```bash
-   bunx @journeykit/canon init
+   bunx @monotide/canon init
    ```
 
    바로 동작하는 `canon.yaml` 스켈레톤을 씁니다 — `storage:` 블록,
@@ -141,14 +141,14 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
    수 있습니다:
 
    ```bash
-   bunx @journeykit/canon init-check
+   bunx @monotide/canon init-check
    ```
 
    설정을 손으로 고치지 않고 subject 아래에 change를 시작합니다:
 
    ```bash
-   bunx @journeykit/canon subjects create auth --domain dev --title "Auth"
-   bunx @journeykit/canon changes create --id add-login --subject auth --title "Add login"
+   bunx @monotide/canon subjects create auth --domain dev --title "Auth"
+   bunx @monotide/canon changes create --id add-login --subject auth --title "Add login"
    ```
 
    `changes create`는 `.canon/changes/add-login/brief.md`를 쓰고 change를
@@ -182,7 +182,7 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
    전에, 이 레포가 어떤 어휘와 스키마로 해석되는지 먼저 물어봅니다:
 
    ```bash
-   bunx @journeykit/canon context
+   bunx @monotide/canon context
    ```
 
    이것은 검증이 아니라 역량 *조회*(query)입니다 — 항상 exit 0으로
@@ -197,9 +197,9 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
    하나로 한 번에 씁니다(전부 검증된 뒤에야 쓰기 시작합니다):
 
    ```bash
-   bunx @journeykit/canon scenarios create --id auth.login.01 --title "Sign in" --feature .canon/specs/kind=feature/area=auth/login.feature
-   bunx @journeykit/canon format          # 먼저 코퍼스를 검증
-   bunx @journeykit/canon inventory sync  # 시나리오 레저 인덱스를 구체화
+   bunx @monotide/canon scenarios create --id auth.login.01 --title "Sign in" --feature .canon/specs/kind=feature/area=auth/login.feature
+   bunx @monotide/canon format          # 먼저 코퍼스를 검증
+   bunx @monotide/canon inventory sync  # 시나리오 레저 인덱스를 구체화
    ```
 
 4. **evidence 기록과 작업 게이트 통과.** 시나리오마다 evidence를 남기고(리뷰는
@@ -209,9 +209,9 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
    묶이며, 커밋하지 않은 코드에 대한 기록도 허용됩니다:
 
    ```bash
-   bunx @journeykit/canon evidence add --scenario auth.login.01 --class test-run --ref "npm test" --role implementer
-   bunx @journeykit/canon reviews scenario auth.login.01 --actor reviewer-1 --role reviewer --original-spec-ref docs/prd.md
-   bunx @journeykit/canon gate check
+   bunx @monotide/canon evidence add --scenario auth.login.01 --class test-run --ref "npm test" --role implementer
+   bunx @monotide/canon reviews scenario auth.login.01 --actor reviewer-1 --role reviewer --original-spec-ref docs/prd.md
+   bunx @monotide/canon gate check
    ```
 
    각 쓰기의 출력 끝에 `next:` 줄(`--json`이면 `meta.next`)이 다음 명령을 알려
@@ -221,8 +221,8 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
    파일이며 절대 손으로 편집하지 않음) 로컬 대시보드를 엽니다:
 
    ```bash
-   bunx @journeykit/canon report build
-   bunx @journeykit/canon dashboard
+   bunx @monotide/canon report build
+   bunx @monotide/canon dashboard
    ```
 
 </Steps>
@@ -250,18 +250,18 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
 
 ```bash
 # 네 provider에 canon 스킬 스텁을 설치하고 목록을 기록
-bunx @journeykit/canon skills-install --harness claude --harness codex --harness omp --harness pi
+bunx @monotide/canon skills-install --harness claude --harness codex --harness omp --harness pi
 
 # 쓰기 없이 설치 상태 확인
-bunx @journeykit/canon skills-check
-bunx @journeykit/canon skills-doctor
+bunx @monotide/canon skills-check
+bunx @monotide/canon skills-doctor
 
 # 에이전트가 읽는 가이드: 바이너리에서 출력
-bunx @journeykit/canon skills get canon
-bunx @journeykit/canon skills get role-implementer
+bunx @monotide/canon skills get canon
+bunx @monotide/canon skills get role-implementer
 
 # 태스크 시작 전에 역할별 전략 메모리를 노출
-bunx @journeykit/canon retrieve --for-role dev --regime "$(bunx @journeykit/canon regime-show --role-segment dev --repo-name my-repo --area core --hash abcdef012345)"
+bunx @monotide/canon retrieve --for-role dev --regime "$(bunx @monotide/canon regime-show --role-segment dev --repo-name my-repo --area core --hash abcdef012345)"
 ```
 
 `skills get <ID>`은 `canon`(핵심 가이드)이나 reference 이름(`role-implementer`,
@@ -289,9 +289,9 @@ feature·tool·service 등)이 함께 있는 다른 스킬도 알려 줍니다. 
 0.28.0 Upgrading에 있는 removed spellings 표). 기존 레포는 이 순서로 올립니다:
 
 ```bash
-bunx @journeykit/canon migrate
-bunx @journeykit/canon migrate --commit --plan-digest 0123456789abcdef
-bunx @journeykit/canon skills-install
+bunx @monotide/canon migrate
+bunx @monotide/canon migrate --commit --plan-digest 0123456789abcdef
+bunx @monotide/canon skills-install
 ```
 
 첫 줄은 미리보기(`planDigest`와 `effects`)이고, 둘째 줄의 digest는 그 출력의 값을

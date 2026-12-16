@@ -58,10 +58,10 @@ function runAs(
 
 describe.skipIf(process.platform === "win32")("launcher platform packages", () => {
   test.each([
-    ["darwin", "arm64", "@journeykit/canon-core-darwin-arm64"],
-    ["linux", "x64", "@journeykit/canon-core-linux-x64"],
-    ["linux", "arm64", "@journeykit/canon-core-linux-arm64"],
-    ["win32", "x64", "@journeykit/canon-core-win32-x64"],
+    ["darwin", "arm64", "@monotide/canon-core-darwin-arm64"],
+    ["linux", "x64", "@monotide/canon-core-linux-x64"],
+    ["linux", "arm64", "@monotide/canon-core-linux-arm64"],
+    ["win32", "x64", "@monotide/canon-core-win32-x64"],
   ])("%s/%s runs %s", (platform, arch, pkg) => {
     const run = runAs(platform, arch, []);
     expect(run.exitCode).toBe(1);
@@ -80,7 +80,7 @@ describe.skipIf(process.platform === "win32")("launcher platform packages", () =
     expect(run.exitCode).toBe(1);
     expect(run.stderr).toContain(`canon: no binary found for ${platform}/${arch}`);
     expect(run.stderr).toContain(
-      "no @journeykit/canon-core-<platform> package exists for this platform/arch yet",
+      "no @monotide/canon-core-<platform> package exists for this platform/arch yet",
     );
   });
 
@@ -92,7 +92,7 @@ describe.skipIf(process.platform === "win32")("launcher platform packages", () =
       for (const arch of ["x64", "arm64"]) {
         const run = runAs("linux", arch, [], { CANON_LIBC: libc });
         expect(run.stderr).toContain(
-          `expected optional package: @journeykit/canon-core-linux-${arch}`,
+          `expected optional package: @monotide/canon-core-linux-${arch}`,
         );
       }
     },

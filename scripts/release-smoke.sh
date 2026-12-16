@@ -140,7 +140,7 @@ echo "image: $(. /etc/os-release && echo "$PRETTY_NAME"); node $(node --version)
 prefix=/tmp/canon-prefix
 echo "+ npm install -g --prefix $prefix --offline launcher.tgz platform.tgz"
 npm install -g --prefix "$prefix" --offline --no-audit --no-fund --loglevel=error /tarballs/launcher.tgz /tarballs/platform.tgz
-ls "$prefix/lib/node_modules/@journeykit"
+ls "$prefix/lib/node_modules/@monotide"
 echo "+ canon --version"
 out=$("$prefix/bin/canon" --version)
 echo "$out"

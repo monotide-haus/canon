@@ -5,10 +5,10 @@ run-name: "release ${{ github.ref_name }}${{ github.event_name == 'workflow_disp
 # D3), simplified to canon's two-level package chain and a four-row
 # platform matrix: macOS arm64 (floor 15.0), Linux x64 and arm64 (static musl,
 # glibc is not a floor), Windows x64 (static C runtime). Naming (s34): the
-# launcher publishes as the SCOPED `@journeykit/canon` shipping
-# `bin: { canon: "./bin.js" }`, so `bunx @journeykit/canon` is the
+# launcher publishes as the SCOPED `@monotide/canon` shipping
+# `bin: { canon: "./bin.js" }`, so `bunx @monotide/canon` is the
 # friendly invocation while the installed bin stays `canon`; platform
-# binaries are `@journeykit/canon-core-<platform>`.
+# binaries are `@monotide/canon-core-<platform>`.
 #
 # Runners are pinned images, never `-latest` (their labels written down):
 # `ubuntu-26.04` and `ubuntu-26.04-arm`. This workflow builds nothing: the
@@ -408,7 +408,7 @@ jobs:
           mv packages/cli/package.json.tmp packages/cli/package.json
           echo "Packing all packages at $VERSION"
 
-      - name: Build @journeykit/canon launcher
+      - name: Build @monotide/canon launcher
         working-directory: packages/cli
         run: bun run build
 
@@ -416,7 +416,7 @@ jobs:
       # hooks see only its exit status. 0.8.0–0.9.0 shipped a launcher that
       # dropped the native binary's status and exited 0 on every refusal,
       # and no Rust test can see it. Fail the release before publishing.
-      - name: Test @journeykit/canon launcher exit status
+      - name: Test @monotide/canon launcher exit status
         working-directory: packages/cli
         run: bun test
 
@@ -505,22 +505,22 @@ jobs:
         settings:
           - runner: ubuntu-26.04
             platform_dir: core-linux-x64
-            platform_tarball: journeykit-canon-core-linux-x64
+            platform_tarball: monotide-canon-core-linux-x64
             image_name: node-26-bookworm-slim
             image: node:26-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
           - runner: ubuntu-26.04
             platform_dir: core-linux-x64
-            platform_tarball: journeykit-canon-core-linux-x64
+            platform_tarball: monotide-canon-core-linux-x64
             image_name: node-26-alpine
             image: node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
           - runner: ubuntu-26.04-arm
             platform_dir: core-linux-arm64
-            platform_tarball: journeykit-canon-core-linux-arm64
+            platform_tarball: monotide-canon-core-linux-arm64
             image_name: node-26-bookworm-slim
             image: node:26-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
           - runner: ubuntu-26.04-arm
             platform_dir: core-linux-arm64
-            platform_tarball: journeykit-canon-core-linux-arm64
+            platform_tarball: monotide-canon-core-linux-arm64
             image_name: node-26-alpine
             image: node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
     steps:
@@ -537,7 +537,7 @@ jobs:
           IMAGE: ${{ matrix.settings.image }}
           VERSION: ${{ needs.read-version.outputs.version }}
           PLATFORM_TARBALL: ${{ matrix.settings.platform_tarball }}
-        run: scripts/release-smoke.sh install --launcher "tarballs/journeykit-canon-$VERSION.tgz" --platform "tarballs/$PLATFORM_TARBALL-$VERSION.tgz" --image "$IMAGE" --version "$VERSION"
+        run: scripts/release-smoke.sh install --launcher "tarballs/monotide-canon-$VERSION.tgz" --platform "tarballs/$PLATFORM_TARBALL-$VERSION.tgz" --image "$IMAGE" --version "$VERSION"
 
   # The canon server image (`canon-0-51-remote-mode`): the two canon-server binaries `fetch-build` verified against the
   # attested manifest, in deploy/image/Dockerfile's `release` target (alpine with git and the CA certificates, pinned by
@@ -774,7 +774,7 @@ jobs:
 
       # Platform packages first, the new core-linux-arm64 FIRST of them (its
       # first publish depends on the token: if that fails, no other package
-      # of this version has gone out), then the @journeykit/canon wrapper LAST
+      # of this version has gone out), then the @monotide/canon wrapper LAST
       # (its optionalDependencies point at the platform packages, which
       # must already resolve on npm). Each step is idempotent: a re-run /
       # a recovery pass skips whatever already shipped at $VERSION.
@@ -782,10 +782,10 @@ jobs:
       # run with dry_run, false for a tag push and for dry_run=false), and the publish then writes nothing to the
       # registry. The variable lives on these five steps only: set on the job, it would also stop the
       # `npm install -g npm` above in a dry run. scripts/check-release-workflow-safety.py reads all of this.
-      - name: Publish @journeykit/canon-core-linux-arm64 (idempotent)
+      - name: Publish @monotide/canon-core-linux-arm64 (idempotent)
         env:
           VERSION: ${{ needs.read-version.outputs.version }}
-          PACKAGE: "@journeykit/canon-core-linux-arm64"
+          PACKAGE: "@monotide/canon-core-linux-arm64"
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
@@ -800,10 +800,10 @@ jobs:
             npm publish "$TARBALL" --provenance --access public
           fi
 
-      - name: Publish @journeykit/canon-core-darwin-arm64 (idempotent)
+      - name: Publish @monotide/canon-core-darwin-arm64 (idempotent)
         env:
           VERSION: ${{ needs.read-version.outputs.version }}
-          PACKAGE: "@journeykit/canon-core-darwin-arm64"
+          PACKAGE: "@monotide/canon-core-darwin-arm64"
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
@@ -818,10 +818,10 @@ jobs:
             npm publish "$TARBALL" --provenance --access public
           fi
 
-      - name: Publish @journeykit/canon-core-linux-x64 (idempotent)
+      - name: Publish @monotide/canon-core-linux-x64 (idempotent)
         env:
           VERSION: ${{ needs.read-version.outputs.version }}
-          PACKAGE: "@journeykit/canon-core-linux-x64"
+          PACKAGE: "@monotide/canon-core-linux-x64"
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
@@ -836,10 +836,10 @@ jobs:
             npm publish "$TARBALL" --provenance --access public
           fi
 
-      - name: Publish @journeykit/canon-core-win32-x64 (idempotent)
+      - name: Publish @monotide/canon-core-win32-x64 (idempotent)
         env:
           VERSION: ${{ needs.read-version.outputs.version }}
-          PACKAGE: "@journeykit/canon-core-win32-x64"
+          PACKAGE: "@monotide/canon-core-win32-x64"
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
@@ -854,10 +854,10 @@ jobs:
             npm publish "$TARBALL" --provenance --access public
           fi
 
-      - name: Publish @journeykit/canon launcher (idempotent)
+      - name: Publish @monotide/canon launcher (idempotent)
         env:
           VERSION: ${{ needs.read-version.outputs.version }}
-          PACKAGE: "@journeykit/canon"
+          PACKAGE: "@monotide/canon"
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |

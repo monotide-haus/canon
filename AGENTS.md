@@ -1,11 +1,11 @@
 # Agent instructions (canon)
 
-This repository holds Canon, a 12-crate Rust workspace (`crates/`) and Bun package workspace (`packages/`) shipping the `canon` CLI (`@journeykit/canon`). Read `README.md` for quick-start commands and `ARCHITECTURE.md` for subsystem boundaries, invariants, and knowledge ownership.
+This repository holds Canon, a 12-crate Rust workspace (`crates/`) and Bun package workspace (`packages/`) shipping the `canon` CLI (`@monotide/canon`). Read `README.md` for quick-start commands and `ARCHITECTURE.md` for subsystem boundaries, invariants, and knowledge ownership.
 
 ## Repository layout and knowledge classes
 
 - `crates/`: 12 Rust crates (`canon-model`, `canon-store`, `canon-ingest`, `canon-gate`, `canon-learn`, `canon-report`, `canon-cli`, `canon-fmt`, `canon-policy`, `canon-vocab`, `canon-plugin`, `canon-server`). `atip` is an external crates.io dependency (`0.8.0`), not a workspace member.
-- `packages/`: Bun workspace for the `@journeykit/canon` launcher (`packages/cli`), prebuilt native packages (`packages/core-*`), dashboard (`packages/dashboard`), and documentation site (`packages/website`).
+- `packages/`: Bun workspace for the `@monotide/canon` launcher (`packages/cli`), prebuilt native packages (`packages/core-*`), dashboard (`packages/dashboard`), and documentation site (`packages/website`).
 - `docs/`: Design records (`docs/design/`), generated CLI spec (`docs/cli/canon.cli.json`), remote deployment guides (`docs/remote/`), and research notes (`docs/research/`).
 - Canonical sources (`ARCHITECTURE.md`, `canon.yaml`, `crates/`, `.canon/specs/`, `canon/skills/SKILL.src.md`) are authoritative. Provider projections (`.claude/`, `.agents/`, `.omp/`, `.pi/`) are generated from `canon/skills/` with `canon skills-install --skills-source canon/skills` (or `canon skills-install` after rebuilding `canon-cli`); edit the canonical source and regenerate instead of editing projections by hand.
 - Empirical memory in `canon-learn` is evidence-derived and never rewrites canonical policy or architecture.

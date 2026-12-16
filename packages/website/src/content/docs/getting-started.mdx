@@ -8,11 +8,11 @@ import { Steps } from "@astrojs/starlight/components";
 canon ships as **one Rust core behind an npm launcher**: prebuilt platform
 binaries are npm `optionalDependencies`, and a thin JS shim picks the right
 one. If you have [Bun](https://bun.sh), you already have everything you need.
-The npm package is `@journeykit/canon`; the installed binary is still `canon`, so
-`bun add -g @journeykit/canon` followed by plain `canon <cmd>` also works.
+The npm package is `@monotide/canon`; the installed binary is still `canon`, so
+`bun add -g @monotide/canon` followed by plain `canon <cmd>` also works.
 
 ```bash
-bunx @journeykit/canon --help
+bunx @monotide/canon --help
 ```
 
 **Prebuilt:** macOS arm64 (macOS 15.0 or later) · Linux x64 and arm64
@@ -30,10 +30,10 @@ required up front.
 ```bash
 mkdir canon-demo && cd canon-demo
 
-bunx @journeykit/canon demo-init      # scaffold a throwaway evidence loop
-bunx @journeykit/canon gate check     # RED  — the gate refuses
-bunx @journeykit/canon demo-review   # record the reviewer's evidence
-bunx @journeykit/canon gate check     # GREEN — the gate passes
+bunx @monotide/canon demo-init      # scaffold a throwaway evidence loop
+bunx @monotide/canon gate check     # RED  — the gate refuses
+bunx @monotide/canon demo-review   # record the reviewer's evidence
+bunx @monotide/canon gate check     # GREEN — the gate passes
 ```
 
 The first `gate check` fails, naming the exact missing evidence:
@@ -67,7 +67,7 @@ is attributed, and is fresh — never on a self-report. See
 1. **Scaffold the config.** From your repo root:
 
    ```bash
-   bunx @journeykit/canon init
+   bunx @monotide/canon init
    ```
 
    This writes a working `canon.yaml` skeleton — the `storage:` block,
@@ -118,14 +118,14 @@ is attributed, and is fresh — never on a self-report. See
    with:
 
    ```bash
-   bunx @journeykit/canon init-check
+   bunx @monotide/canon init-check
    ```
 
    Start a change under a subject with no config edits:
 
    ```bash
-   bunx @journeykit/canon subjects create auth --domain dev --title "Auth"
-   bunx @journeykit/canon changes create --id add-login --subject auth --title "Add login"
+   bunx @monotide/canon subjects create auth --domain dev --title "Auth"
+   bunx @monotide/canon changes create --id add-login --subject auth --title "Add login"
    ```
 
    `changes create` writes `.canon/changes/add-login/brief.md` and adopts the
@@ -165,7 +165,7 @@ is attributed, and is fresh — never on a self-report. See
    the repo what vocabulary and schemas it resolves to:
 
    ```bash
-   bunx @journeykit/canon context
+   bunx @monotide/canon context
    ```
 
    This is a capability *query*, never validation — it always exits 0 and
@@ -176,23 +176,23 @@ is attributed, and is fresh — never on a self-report. See
    under a configured `specs.roots[]` entry:
 
    ```bash
-   bunx @journeykit/canon format          # validate the corpus first
-   bunx @journeykit/canon inventory sync   # materialize the scenario ledger index
+   bunx @monotide/canon format          # validate the corpus first
+   bunx @monotide/canon inventory sync   # materialize the scenario ledger index
    ```
 
 4. **Gate your work.** The trust spine checks coverage, the verdict ledger,
    and staleness — completion is evidence-gated, never self-reported:
 
    ```bash
-   bunx @journeykit/canon gate check
+   bunx @monotide/canon gate check
    ```
 
 5. **Read the room.** Generate the repo status report (generated, never
    edited) or open the local dashboard:
 
    ```bash
-   bunx @journeykit/canon report
-   bunx @journeykit/canon dashboard
+   bunx @monotide/canon report
+   bunx @monotide/canon dashboard
    ```
 
 </Steps>
@@ -257,14 +257,14 @@ harnesses its install lock records, then the detected `.claude`, `.codex`,
 
 ```bash
 # write the stub for all four harnesses and record the list
-bunx @journeykit/canon skills-install --harness claude --harness codex --harness omp --harness pi
+bunx @monotide/canon skills-install --harness claude --harness codex --harness omp --harness pi
 
 # inspect projections without writing
-bunx @journeykit/canon skills-check
-bunx @journeykit/canon skills-doctor
+bunx @monotide/canon skills-check
+bunx @monotide/canon skills-doctor
 
 # surface role-scoped strategy memory before a task starts
-bunx @journeykit/canon retrieve --for-role dev --regime "$(bunx @journeykit/canon regime-show --role-segment dev --repo-name my-repo --area core --hash abcdef012345)"
+bunx @monotide/canon retrieve --for-role dev --regime "$(bunx @monotide/canon regime-show --role-segment dev --repo-name my-repo --area core --hash abcdef012345)"
 ```
 
 `skills-check` and `skills-doctor` are read-only: `check` reports missing or

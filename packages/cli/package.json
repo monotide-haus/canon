@@ -1,5 +1,5 @@
 {
-  "name": "@journeykit/canon",
+  "name": "@monotide/canon",
   "version": "0.56.0",
   "description": "canon \u2014 harness knowledge substrate. JS launcher: platform detection + native binary resolution.",
   "license": "MIT",
@@ -36,10 +36,10 @@
   },
   "dependencies": {},
   "optionalDependencies": {
-    "@journeykit/canon-core-darwin-arm64": "workspace:*",
-    "@journeykit/canon-core-linux-arm64": "workspace:*",
-    "@journeykit/canon-core-linux-x64": "workspace:*",
-    "@journeykit/canon-core-win32-x64": "workspace:*"
+    "@monotide/canon-core-darwin-arm64": "workspace:*",
+    "@monotide/canon-core-linux-arm64": "workspace:*",
+    "@monotide/canon-core-linux-x64": "workspace:*",
+    "@monotide/canon-core-win32-x64": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

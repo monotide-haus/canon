@@ -18,7 +18,7 @@ import { Steps } from "@astrojs/starlight/components";
 1. **설정 파일 스캐폴드.**
 
    ```bash
-   bunx @journeykit/canon init
+   bunx @monotide/canon init
    ```
 
    바로 동작하는 `canon.yaml`을 씁니다. `canon init`은 내구성 있고
@@ -48,7 +48,7 @@ import { Steps } from "@astrojs/starlight/components";
    `.canon/progress.db`가 열리는지도 확인합니다):
 
    ```bash
-   bunx @journeykit/canon init-check
+   bunx @monotide/canon init-check
    ```
 
 2. **스펙 코퍼스 검증.** `.feature` 파일은 `specs.roots[]`가
@@ -56,7 +56,7 @@ import { Steps } from "@astrojs/starlight/components";
    `<root>/kind=feature/area=<area>/<surface>.feature`에 있습니다:
 
    ```bash
-   bunx @journeykit/canon format .canon/specs
+   bunx @monotide/canon format .canon/specs
    ```
 
    코퍼스를 canon의 아티팩트-패밀리 스키마와 레이아웃 디스크립터에
@@ -70,7 +70,7 @@ import { Steps } from "@astrojs/starlight/components";
 3. **레저 인덱스 구체화.**
 
    ```bash
-   bunx @journeykit/canon inventory sync
+   bunx @monotide/canon inventory sync
    ```
 
    설정된 각 root에 대해 동일한 `format` 검사를 다시 수행한
@@ -97,7 +97,7 @@ import { Steps } from "@astrojs/starlight/components";
 1. **시나리오 스텁 스캐폴드.**
 
    ```bash
-   bunx @journeykit/canon scenarios create --id auth.login.01 \
+   bunx @monotide/canon scenarios create --id auth.login.01 \
      --title "Login rejects bad password" \
      --subject auth-core --lane behavior --actor alice
    ```
@@ -123,7 +123,7 @@ import { Steps } from "@astrojs/starlight/components";
 2. **리뷰 부착.**
 
    ```bash
-   bunx @journeykit/canon reviews scenario auth.login.01 \
+   bunx @monotide/canon reviews scenario auth.login.01 \
      --project root \
      --actor alice \
      --original-spec-ref .canon/specs/kind=feature/area=auth/login.feature \
@@ -140,7 +140,7 @@ import { Steps } from "@astrojs/starlight/components";
 3. **작업 게이트 통과.**
 
    ```bash
-   bunx @journeykit/canon gate check
+   bunx @monotide/canon gate check
    ```
 
    증거 코퍼스에 대해 coverage / verdict-ledger / staleness /
@@ -155,7 +155,7 @@ import { Steps } from "@astrojs/starlight/components";
 4. **상태 리포트 렌더링.**
 
    ```bash
-   bunx @journeykit/canon report build
+   bunx @monotide/canon report build
    ```
 
    9개 리포트 mart(트러스트 매트릭스, 역할별 메모리,
@@ -191,13 +191,13 @@ superpowers `writing-plans` 플랜 문서를 `Change`/`Task` 코어
    또는 `canon.yaml`을 우회하는 일회성 가져오기:
 
    ```bash
-   bunx @journeykit/canon ingest-plans --dialect superpowers --plan-source docs/superpowers/plans
+   bunx @monotide/canon ingest-plans --dialect superpowers --plan-source docs/superpowers/plans
    ```
 
 2. **가져오기 실행.**
 
    ```bash
-   bunx @journeykit/canon ingest-plans
+   bunx @monotide/canon ingest-plans
    ```
 
    root 아래의 각 `*.md` 플랜 문서가 하나의 `Change`가 됩니다:
@@ -212,8 +212,8 @@ superpowers `writing-plans` 플랜 문서를 `Change`/`Task` 코어
 3. **미러 다시 읽기.**
 
    ```bash
-   bunx @journeykit/canon query --kind change --json
-   bunx @journeykit/canon query --kind task --json
+   bunx @monotide/canon query --kind change --json
+   bunx @monotide/canon query --kind task --json
    ```
 
    가져온 레코드는 평범한 코어 레코드입니다 — `canon query`는
@@ -241,7 +241,7 @@ superpowers `writing-plans` 플랜 문서를 `Change`/`Task` 코어
 1. **서브젝트를 먼저 저작.**
 
    ```bash
-   bunx @journeykit/canon subjects create checkout-revamp \
+   bunx @monotide/canon subjects create checkout-revamp \
      --domain dev --title "Checkout revamp" --owner-role implementer
    ```
 
@@ -252,7 +252,7 @@ superpowers `writing-plans` 플랜 문서를 `Change`/`Task` 코어
 2. **import된 plan change를 그 아래로 adopt.**
 
    ```bash
-   bunx @journeykit/canon subjects adopt checkout-revamp --change checkout-revamp-plan
+   bunx @monotide/canon subjects adopt checkout-revamp --change checkout-revamp-plan
    ```
 
    subject를 `Change.subject_ids`에, change를 서브젝트의 `change_ids`에
@@ -268,15 +268,15 @@ superpowers `writing-plans` 플랜 문서를 `Change`/`Task` 코어
    태그가 `Scenario` 레코드에 기록되게 합니다:
 
    ```bash
-   bunx @journeykit/canon scenarios create --id checkout.cart.01 \
+   bunx @monotide/canon scenarios create --id checkout.cart.01 \
      --title "Adding an item raises the count" --subject checkout-revamp
-   bunx @journeykit/canon inventory sync
+   bunx @monotide/canon inventory sync
    ```
 
 3. **작업 전 서브젝트 스코프 가이던스 retrieve.**
 
    ```bash
-   bunx @journeykit/canon retrieve --for-role dev --domain dev --subject checkout-revamp
+   bunx @monotide/canon retrieve --for-role dev --domain dev --subject checkout-revamp
    ```
 
    retrieval은 area 후보를 `dev-checkout-revamp` 다음 `dev` 순서(폴백)로
@@ -286,10 +286,10 @@ superpowers `writing-plans` 플랜 문서를 `Change`/`Task` 코어
 4. **라이프사이클 구동.**
 
    ```bash
-   bunx @journeykit/canon subjects move checkout-revamp --to specced
-   bunx @journeykit/canon subjects move checkout-revamp --to building
-   bunx @journeykit/canon subjects move checkout-revamp --to verifying
-   bunx @journeykit/canon subjects move checkout-revamp --to shipped
+   bunx @monotide/canon subjects move checkout-revamp --to specced
+   bunx @monotide/canon subjects move checkout-revamp --to building
+   bunx @monotide/canon subjects move checkout-revamp --to verifying
+   bunx @monotide/canon subjects move checkout-revamp --to shipped
    ```
 
    `verifying → shipped` 단계는 증거 게이팅됩니다: 서브젝트가 시나리오를
@@ -305,15 +305,15 @@ superpowers `writing-plans` 플랜 문서를 `Change`/`Task` 코어
    제시합니다:
 
    ```bash
-   bunx @journeykit/canon subjects move checkout-revamp --to verifying \
+   bunx @monotide/canon subjects move checkout-revamp --to verifying \
      --reason "follow-up: totals round per line" --actor impl
    ```
 
 5. **도메인별 관리 뷰 읽기.**
 
    ```bash
-   bunx @journeykit/canon query --kind subject --domain dev
-   bunx @journeykit/canon report build
+   bunx @monotide/canon query --kind subject --domain dev
+   bunx @monotide/canon report build
    ```
 
    `canon report`의 Subjects 패널이 도메인별로 각 서브젝트의 상태 ×

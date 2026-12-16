@@ -21,7 +21,7 @@ THESIS: canon's promise is shown as the screen its audience already trusts: a pu
 
 OWN-WORLD: GitHub-dark ground #0d1117, text #e6edf3, panel surfaces with 1px #30363d borders and 10–12px radii, horizontal row dividers only. State colours always come with a word: green passed, red failed and Merge blocked, grey waiting. Mona Sans bold for statements, Geist Mono for commands and logs.
 
-STORY: the visitor reads "Agents say done. canon makes them prove it.", sees the canon gate check row red with its log open and the merge blocked, and copies `bunx @journeykit/canon init`. Then they follow the loop as a PR timeline, compare tools in a sourced capability matrix, run the 60-second demo, read what canon does and does not prove, and enter the docs.
+STORY: the visitor reads "Agents say done. canon makes them prove it.", sees the canon gate check row red with its log open and the merge blocked, and copies `bunx @monotide/canon init`. Then they follow the loop as a PR timeline, compare tools in a sourced capability matrix, run the 60-second demo, read what canon does and does not prove, and enter the docs.
 
 FIRST VIEWPORT: left column: headline at about 92px, three lines; below it the command field with a divider and a Copy button (the primary action). Right column: the PR panel `agent/feat-cart → main` with a red Merge blocked badge and four check rows; the third row is expanded with its log `uncovered-cell cart.add.04 — spec scenario has no evidence record` and `exit 1`. Wordmark at top left, nav Docs, CLI, Concepts, GitHub at top right.
 

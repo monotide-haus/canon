@@ -4,7 +4,7 @@ description: canon의 크레이트 맵, 스토리지, 패키징 방식, 레포�
 ---
 
 canon은 **하나의 Rust 코어**를 단일 책임 크레이트로 나눈 뒤, 얇은 JS 런처로
-배포합니다. 로컬 Rust 툴체인 없이도 어느 레포에서든 `bunx @journeykit/canon`로 바로
+배포합니다. 로컬 Rust 툴체인 없이도 어느 레포에서든 `bunx @monotide/canon`로 바로
 실행할 수 있습니다.
 
 ## 크레이트 맵
@@ -24,7 +24,7 @@ canon은 **하나의 Rust 코어**를 단일 책임 크레이트로 나눈 뒤, 
 │    canon-report  report + dashboard data              │
 │    canon-cli     single entrypoint                    │
 │ packages/                                             │
-│    cli           JS launcher (npm: @journeykit/canon) │
+│    cli           JS launcher (npm: @monotide/canon) │
 │    core-<plat>   prebuilt binaries (optionalDeps)     │
 └───────────────────────────────────────────────────────┘
 ```
@@ -123,13 +123,13 @@ provider-neutral adapter protocol은 경계에서 검증될 뿐 sandbox로 강�
 ## 패키징
 
 canon은 검증된 Rust-core→npm 패키징 패턴(벤더링된 업스트림 런처
-프로젝트에서 적응)을 따릅니다: 배포되는 `@journeykit/canon` 패키지
+프로젝트에서 적응)을 따릅니다: 배포되는 `@monotide/canon` 패키지
 (`packages/cli`)는 자체 런타임 의존성이 없는 얇은 JS 런처입니다.
 플랫폼별 `canon-cli` 바이너리는 `optionalDependencies`로 배포됩니다
-(`@journeykit/canon-core-darwin-arm64`, `@journeykit/canon-core-linux-arm64`,
-`@journeykit/canon-core-linux-x64`, `@journeykit/canon-core-win32-x64`). npm/Bun은
+(`@monotide/canon-core-darwin-arm64`, `@monotide/canon-core-linux-arm64`,
+`@monotide/canon-core-linux-x64`, `@monotide/canon-core-win32-x64`). npm/Bun은
 현재 실행 중인 플랫폼에 맞는 것 하나만 설치하고, 런처의 `bin.js`가 그것을
-찾아 실행합니다. `bunx @journeykit/canon`가 로컬 Rust 툴체인 없이 어느 레포에서든
+찾아 실행합니다. `bunx @monotide/canon`가 로컬 Rust 툴체인 없이 어느 레포에서든
 동작하는 이유입니다.
 
 ## Consumer 레포 설정

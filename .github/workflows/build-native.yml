@@ -141,7 +141,7 @@ jobs:
 
   # The man pages are generated from the clap tree (`clap_mangen`, the
   # `man` feature of canon-cli: never built into the shipped binary) and
-  # shipped in the @journeykit/canon launcher package, which links them
+  # shipped in the @monotide/canon launcher package, which links them
   # (`directories.man`). One platform-independent build; no dashboard needed.
   man:
     name: Generate man pages

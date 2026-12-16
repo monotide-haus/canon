@@ -352,7 +352,7 @@ jobs:
           set -euo pipefail
           dir="$RUNNER_TEMP/canon-0.50.0"
           mkdir -p "$dir"
-          curl -fsSLo "$dir/package.tgz" https://registry.npmjs.org/@journeykit/canon-core-linux-x64/-/canon-core-linux-x64-0.50.0.tgz
+          curl -fsSLo "$dir/package.tgz" https://registry.npmjs.org/@monotide/canon-core-linux-x64/-/canon-core-linux-x64-0.50.0.tgz
           echo "e9398a14967ca5fe1f965e0aee1b441ade81563e0f0f89ec7da2577dfe3753b3  $dir/package.tgz" | sha256sum -c -
           tar -xzf "$dir/package.tgz" -C "$dir"
           chmod +x "$dir/package/bin/canon"
@@ -790,7 +790,7 @@ jobs:
         run: bun audit
 
   launcher:
-    name: "@journeykit/canon launcher (bun test)"
+    name: "@monotide/canon launcher (bun test)"
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     needs: tested

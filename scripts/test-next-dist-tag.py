@@ -57,14 +57,14 @@ class StepTests(unittest.TestCase):
             npm.chmod(npm.stat().st_mode | stat.S_IEXEC)
             env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
             env.pop("GITHUB_STEP_SUMMARY", None)
-            done = subprocess.run([sys.executable, str(ROOT / "next-dist-tag.py"), "--package", "@journeykit/canon", "--version", version, *extra], env=env, capture_output=True, text=True)
+            done = subprocess.run([sys.executable, str(ROOT / "next-dist-tag.py"), "--package", "@monotide/canon", "--version", version, *extra], env=env, capture_output=True, text=True)
             calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
             return done.returncode, calls
 
     def test_a_lower_next_is_moved_to_the_release(self) -> None:
         code, calls = self.run_step('{"latest":"0.49.0","next":"0.48.0-rc.1"}')
         self.assertEqual(code, 0)
-        self.assertIn("dist-tag add @journeykit/canon@0.50.0 next", calls)
+        self.assertIn("dist-tag add @monotide/canon@0.50.0 next", calls)
 
     def test_a_dry_run_moves_nothing(self) -> None:
         code, calls = self.run_step('{"latest":"0.49.0","next":"0.48.0-rc.1"}', "--dry-run")
