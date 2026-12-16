@@ -258,7 +258,7 @@ A repo that keeps a design document can make three citations a blocker: `briefs.
 briefs:
   require_refs:
     design:   { paths: ["docs/design/**/*.md"], anchor: true }   # anchor defaults to false
-    modules:  { map: docs/design/pelago/spec/architecture.md#module-structure }
+    modules:  { map: docs/design/app/spec/architecture.md#module-structure }
     imports:  { required: true }                                 # the default
 ```
 

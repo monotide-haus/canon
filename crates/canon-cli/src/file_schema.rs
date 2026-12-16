@@ -255,13 +255,13 @@ mod tests {
     fn artifact_schema_01_the_documents_canon_writes_conform() {
         let approval = serde_json::json!({
             "policy_digest": format!("sha256:{}", "a".repeat(64)),
-            "approved_by": "journey",
+            "approved_by": "alex",
             "approved_at": "2026-12-14T13:24:33Z",
             "note": null,
-            "relay": {"role": "orchestrator", "actor": "canon-PER", "tool": "guillotine"}
+            "relay": {"role": "orchestrator", "actor": "reviewer-1", "tool": "chat"}
         });
         assert_eq!(violations(File::PolicyApproval, &approval), []);
-        let relay = serde_json::json!([{"digest": format!("sha256:{}", "b".repeat(64)), "ref": "guillotine:257"}]);
+        let relay = serde_json::json!([{"digest": format!("sha256:{}", "b".repeat(64)), "ref": "ticket:257"}]);
         assert_eq!(violations(File::ApprovalRelay, &relay), []);
         assert_eq!(yaml_violations(File::CanonYaml, ""), Some(Vec::new()));
         assert_eq!(yaml_violations(File::PolicyYaml, ""), Some(Vec::new()));

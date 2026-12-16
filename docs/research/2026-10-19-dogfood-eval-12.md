@@ -4,7 +4,7 @@
 
 ## Setup
 - Repo `nyan-omp-025`: copy of `nyan-omp-024` after eval 11 (0.23 layout), skill from feat/0.24.
-- Binary: feat/0.24 build `/Volumes/External/canon/bin-024/canon`, first on PATH.
+- Binary: feat/0.24 build `<local-build>/canon`, first on PATH.
 - Run: `omp -p --auto-approve --max-time=4h`, prompt `@prompt-12.txt`, later turns `-c`.
 
 ## Turns

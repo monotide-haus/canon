@@ -396,7 +396,7 @@ fn authoring_brief_refs_05_a_module_the_map_does_not_list_is_a_blocker_naming_it
 fn authoring_brief_refs_06_a_list_of_imports_of_the_form_repo_at_sha_colon_path_passes() {
     let dir = repo(ALL_THREE);
     let r = dir.path();
-    let listed = "---\nmodules: [records]\nimports: [\"forca@abc1234:packages/launcher\", \"pelago@0123456789abcdef:modules/x\"]\n---\n";
+    let listed = "---\nmodules: [records]\nimports: [\"tools@abc1234:packages/launcher\", \"payments@0123456789abcdef:modules/x\"]\n---\n";
     write_brief(r, "add-login", &brief_text(listed, SOURCE, ""));
     let out = check(r, "add-login");
     assert_eq!(

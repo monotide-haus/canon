@@ -2489,7 +2489,7 @@
             "domain": {
               "pattern": "^\\p{White_Space}*[^\\p{White_Space}()\"']+\\p{White_Space}*$"
             },
-            "help": "With --relayed-via, where the human answered, one word (`guillotine#169`): kept in the change's `approval-relay.json` beside the digest of the approved brief, never on the `Approved:` line. `canon status` shows it as `approval.relay.ref`; a re-approval without it drops the earlier ref",
+            "help": "With --relayed-via, where the human answered, one word (`ticket#169`): kept in the change's `approval-relay.json` beside the digest of the approved brief, never on the `Approved:` line. `canon status` shows it as `approval.relay.ref`; a re-approval without it drops the earlier ref",
             "name": "relayRef"
           },
           "actor",
@@ -3385,7 +3385,7 @@
                 "type": "string"
               },
               "relayRef": {
-                "description": "With --relayed-via, where the human answered, one word (`guillotine#169`): kept in the change's `approval-relay.json` beside the digest of the approved brief, never on the `Approved:` line. `canon status` shows it as `approval.relay.ref`; a re-approval without it drops the earlier ref",
+                "description": "With --relayed-via, where the human answered, one word (`ticket#169`): kept in the change's `approval-relay.json` beside the digest of the approved brief, never on the `Approved:` line. `canon status` shows it as `approval.relay.ref`; a re-approval without it drops the earlier ref",
                 "pattern": "^\\p{White_Space}*[^\\p{White_Space}()\"']+\\p{White_Space}*$",
                 "type": "string"
               },
