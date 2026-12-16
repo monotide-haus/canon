@@ -1,0 +1,32 @@
+{
+  "actor": {
+    "agent_id": "canon-implementer-wf",
+    "role": "implementer",
+    "session_id": "wf058-impl"
+  },
+  "at": "2026-12-16T20:39:19.269349Z",
+  "attachments": [
+    {
+      "case": "workflow_scale_07_an_unlocked_or_edited_scale_file_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "1eed08f8e8373f4fa99b3a7096a284abc458a88dab0d339187174302206f780e"
+    }
+  ],
+  "code_tree": "b6fd733bc8ba29511c70d702fdea64b5714c765b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli --test workflows"
+  },
+  "evidence_sha": "a77bfd55ca14eb404a23e388de70c428cdaa1a72",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 7,
+  "scenario_id": "workflow.scale.07",
+  "schema": 1,
+  "staging_id": "fd085212",
+  "verdict": "faithful",
+  "worktree_dirty": false
+}
