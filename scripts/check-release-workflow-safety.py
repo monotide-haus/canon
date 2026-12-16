@@ -372,6 +372,8 @@ def runner_label_errors(text: str, workflow: str) -> list[str]:
     errors: list[str] = []
     for name in _job_names(text):
         job = _job_block(text, name)
+        if _field(job, "uses") is not None:
+            continue
         runs_on = _field(job, "runs-on")
         if runs_on is None:
             errors.append(f"{workflow}: job `{name}` has no `runs-on`")
@@ -1554,11 +1556,13 @@ def fetch_build_errors(text: str, workflow: str) -> list[str]:
         if mismatch not in (None, "error"):
             errors.append(f"{workflow}: the download of `{name}` sets `digest-mismatch: {mismatch}`; only `error` (the default) is allowed")
     positions = {key: [i for i, step in enumerate(steps) if marker in step] for key, marker in (
-        ("find", "release-build.py find"), ("verify", "release-build.py verify"), ("floor", f"- name: {BINARY_CHECK_STEP}"),
+        ("atip-gate", "check-atip-l2-gate.py"), ("find", "release-build.py find"), ("verify", "release-build.py verify"), ("floor", f"- name: {BINARY_CHECK_STEP}"),
     )}
     for key, found in positions.items():
         if len(found) != 1:
             errors.append(f"{workflow}: `{FETCH_JOB}` must have exactly one `{key}` step (found {len(found)})")
+    if len(positions["atip-gate"]) == 1 and re.search(r"^\s+if:", steps[positions["atip-gate"][0]], re.MULTILINE):
+        errors.append(f"{workflow}: the ATIP L2 gate step in `{FETCH_JOB}` must run on every release, with no `if:`")
     floor = _step_block(job, BINARY_CHECK_STEP)
     if re.search(r"^\s+if:", floor, re.MULTILINE):
         errors.append(f"{workflow}: step `{BINARY_CHECK_STEP}` in `{FETCH_JOB}` must run for every target, with no `if:`")
@@ -1569,13 +1573,13 @@ def fetch_build_errors(text: str, workflow: str) -> list[str]:
         elif targets[target] != (target == LG_PAGE_TARGET):
             errors.append(f"{workflow}: `--page-size skip` belongs to {LG_PAGE_TARGET} alone (its page size is read by `smoke-binary` on the arm runner); {target} has {'it' if targets[target] else 'not'}")
     if all(len(found) == 1 for found in positions.values()):
-        find_at, verify_at, floor_at = positions["find"][0], positions["verify"][0], positions["floor"][0]
+        gate_at, find_at, verify_at, floor_at = positions["atip-gate"][0], positions["find"][0], positions["verify"][0], positions["floor"][0]
         downloads = [i for i, step in enumerate(steps) if re.search(r"^\s+(?:- )?uses:\s*actions/download-artifact@", step, re.MULTILINE)]
-        if not downloads or not (find_at < min(downloads) and max(downloads) < verify_at):
-            errors.append(f"{workflow}: `{FETCH_JOB}` must find the run, then download, then verify")
+        if not downloads or not (gate_at < min(downloads) and find_at < min(downloads) and max(downloads) < verify_at):
+            errors.append(f"{workflow}: `{FETCH_JOB}` must check the ATIP L2 gate and find the run, then download, then verify")
         for i, step in enumerate(steps):
-            if re.search(r"^\s+(?:- )?uses:\s*actions/upload-artifact@", step, re.MULTILINE) and not (i > verify_at and i > floor_at):
-                errors.append(f"{workflow}: `{FETCH_JOB}` uploads before it has verified and read the floor of the binaries")
+            if re.search(r"^\s+(?:- )?uses:\s*actions/upload-artifact@", step, re.MULTILINE) and not (i > verify_at and i > floor_at and i > gate_at):
+                errors.append(f"{workflow}: `{FETCH_JOB}` uploads before it has verified the ATIP L2 gate, binaries, and floors")
                 break
     for name in ("package", "smoke-binary"):
         needs = _needs(_job_block(text, name))
@@ -1759,87 +1763,86 @@ def ci_call_errors(text: str, workflow: str) -> list[str]:
     return errors
 
 
-TESTED_JOB = "tested"
-RECORD_JOB = "record"
-SEEDED_JOBS = ("offline", "clippy", "atip", "bench-shape")
-SKIPPED_WHEN_SEEDING = ("launcher", "platformer")
-SEED_SCENARIOS = (
-    # (label, event, ref, `tested` output, seeding)
-    ("a push to main of a tested tree", "push", "refs/heads/main", "true", True),
-    ("a push to main, not tested", "push", "refs/heads/main", "false", False),
-    ("a push to main, an empty answer", "push", "refs/heads/main", "", False),
-    ("a push to main, no answer (the job failed)", "push", "refs/heads/main", None, False),
-    ("a pull request that reads `true`", "pull_request", "refs/pull/1/merge", "true", False),
-    ("a manual run that reads `true`", "workflow_dispatch", "refs/heads/main", "true", False),
-    ("a push to another branch that reads `true`", "push", "refs/heads/other", "true", False),
-)
+MAIN_ONLY_JOBS = ("rust", "offline", "witness", "bench-shape", "atip")
+PR_FAST_JOBS = ("scope", "rust-fmt-deny", "rust-pr-crates", "rust-pr-cli", "atip-pr")
+ATIP_ISSUE_JOB = "atip-l2-issue"
 
 
-def tested_errors(text: str, workflow: str) -> list[str]:
-    """test.yml: `tested` reads the artifacts API (`actions: read`) and nothing else; every other job waits for it, and runs when it failed or said nothing;
-    a run is a seeding run (the four cache jobs build no more than the cache holds; `launcher` and `platformer` do not run) only for a push to main of a tree
-    `tested` says `true` of; `record` waits for every other job (the six above and the calls of `CI_CALLS`), runs for a pull request and is the one job that uploads `tested-<tree>`."""
+def test_split_errors(text: str, workflow: str) -> list[str]:
+    """test.yml splits fast PR checks from the full main/manual verification suite:
+    - `rust`, `offline`, `witness`, `bench-shape`, and `atip` (`--deep L2`) skip on `pull_request` and run on `push` (`main`) and `workflow_dispatch`.
+    - `scope` and the PR fast jobs (`rust-fmt-deny`, `rust-pr-crates`, `rust-pr-cli`, `atip-pr`) run only on `pull_request`.
+    - `atip-pr` runs ATIP L1 with `--fixture` (never `--deep`), while `atip` runs `--deep` L2 and uploads `atip-l2-pass-<tree>`.
+    - `atip-l2-issue` runs on `main` push when `atip` fails, with `issues: write` restricted to that job alone.
+    """
     errors: list[str] = []
-    tested = _job_block(text, TESTED_JOB)
-    if not tested:
-        return [f"{workflow}: no `{TESTED_JOB}` job"]
-    permissions = _permissions(tested)
-    if permissions.get("actions") != "read":
-        errors.append(f"{workflow}: the `{TESTED_JOB}` job needs `actions: read` (it reads another run's artifacts)")
-    for scope, access in permissions.items():
-        if access != "read":
-            errors.append(f"{workflow}: the `{TESTED_JOB}` job must only read: `{scope}: {access}`")
-    if not re.search(r"^      tested:[ \t]*\$\{\{\s*steps\.\w+\.outputs\.tested\s*\}\}", tested, re.MULTILINE):
-        errors.append(f"{workflow}: the `{TESTED_JOB}` job must output `tested`")
-    for name in SEEDED_JOBS + SKIPPED_WHEN_SEEDING:
+    for name in MAIN_ONLY_JOBS:
         job = _job_block(text, name)
-        if TESTED_JOB not in _needs(job):
-            errors.append(f"{workflow}: job `{name}` must wait for `{TESTED_JOB}` (needs: {sorted(_needs(job))})")
+        if not job:
+            errors.append(f"{workflow}: missing full-suite job `{name}`")
+            continue
         condition = _field(job, "if")
-        for label, event, ref, answer, seeding in SEED_SCENARIOS:
-            context = {"github.event_name": event, "github.ref": ref, "needs.tested.outputs.tested": answer}
+        if condition is None:
+            errors.append(f"{workflow}: job `{name}` has no `if:` restricting it off pull requests")
+            continue
+        for event, want in (("pull_request", False), ("push", True), ("workflow_dispatch", True)):
+            context = {"github.event_name": event, "needs.offline.result": "success"}
             try:
-                if name in SKIPPED_WHEN_SEEDING:
-                    if condition is None:
-                        errors.append(f"{workflow}: job `{name}` has no `if:` that skips it in a seeding run")
-                        break
-                    got = _truthy(_Cond(_unwrap(condition), {**context}).parse())
-                    if got == seeding:
-                        errors.append(f"{workflow}: job `{name}` must {'be skipped' if seeding else 'run'} for {label}")
-                else:
-                    if condition is None or not _truthy(_Cond(_unwrap(condition), {**context}).parse()):
-                        errors.append(f"{workflow}: job `{name}` must run (its steps skip themselves in a seeding run, `if:` is `!cancelled()`) for {label}")
-                    seed = re.search(r"^      SEED:[ \t]*(.*?)[ \t]*$", job, re.MULTILINE)
-                    if not seed:
-                        errors.append(f"{workflow}: job `{name}` has no `env: SEED`")
-                        break
-                    got = _truthy(_Cond(_unwrap(seed.group(1)), {**context}).parse())
-                    if got != seeding:
-                        errors.append(f"{workflow}: job `{name}`: SEED must be {'true' if seeding else 'false'} for {label}")
+                got = _truthy(_Cond(_unwrap(condition), context).parse())
             except ValueError as error:
-                errors.append(f"{workflow}: job `{name}`: a condition cannot be read ({error})")
+                errors.append(f"{workflow}: job `{name}`: condition `{condition}` cannot be read ({error})")
                 break
-    record = _job_block(text, RECORD_JOB)
-    if not record:
-        errors.append(f"{workflow}: no `{RECORD_JOB}` job")
+            if got != want:
+                errors.append(f"{workflow}: job `{name}` must {'run' if want else 'be skipped'} on `{event}`")
+    for name in PR_FAST_JOBS:
+        job = _job_block(text, name)
+        if not job:
+            errors.append(f"{workflow}: missing PR fast job `{name}`")
+            continue
+        condition = _field(job, "if")
+        if condition is None:
+            errors.append(f"{workflow}: PR job `{name}` must have an `if:` limiting it to pull requests")
+            continue
+        for event, want in (("pull_request", True), ("push", False), ("workflow_dispatch", False)):
+            context = {
+                "github.event_name": event,
+                "needs.scope.outputs.rust_changed": "true",
+                "needs.scope.outputs.non_cli_flags": "-p canon-model",
+                "needs.scope.outputs.cli_affected": "true",
+                "needs.scope.outputs.atip_changed": "true",
+            }
+            try:
+                got = _truthy(_Cond(_unwrap(condition), context).parse())
+            except ValueError as error:
+                errors.append(f"{workflow}: job `{name}`: condition `{condition}` cannot be read ({error})")
+                break
+            if got != want:
+                errors.append(f"{workflow}: PR job `{name}` must {'run' if want else 'be skipped'} on `{event}`")
+    atip_pr = _job_block(text, "atip-pr")
+    if atip_pr:
+        if "--level L1" not in atip_pr or "--fixture crates/canon-cli/tests/atip/canon.fixture.json" not in atip_pr:
+            errors.append(f"{workflow}: `atip-pr` must run ATIP L1 with `--fixture crates/canon-cli/tests/atip/canon.fixture.json`")
+        if "--deep" in atip_pr:
+            errors.append(f"{workflow}: `atip-pr` must not pass `--deep` (reserved for main/release)")
+    atip_main = _job_block(text, "atip")
+    if atip_main:
+        uploads = _uses_steps(atip_main, "upload-artifact")
+        if not any((_with_value(step, "name") or "").startswith("atip-l2-pass-") and _with_value(step, "overwrite") == "true" for step in uploads):
+            errors.append(f"{workflow}: `atip` must upload `atip-l2-pass-<tree>` with `overwrite: true` for the release gate")
+    issue_job = _job_block(text, ATIP_ISSUE_JOB)
+    if not issue_job:
+        errors.append(f"{workflow}: missing `{ATIP_ISSUE_JOB}` job for main ATIP L2 failures")
     else:
-        missing = set(SEEDED_JOBS + SKIPPED_WHEN_SEEDING + tuple(CI_CALLS)) - _needs(record)
-        if missing:
-            errors.append(f"{workflow}: the `{RECORD_JOB}` job must wait for {sorted(missing)}")
-        condition = _field(record, "if")
-        try:
-            runs = lambda event: condition is not None and _truthy(_Cond(_unwrap(condition), {"github.event_name": event}).parse())
-            ok = runs("pull_request") and not runs("push") and not runs("workflow_dispatch")
-        except ValueError:
-            ok = False
-        if not ok:
-            errors.append(f"{workflow}: the `{RECORD_JOB}` job must run for a pull request and for nothing else")
-        uploads = _uses_steps(record, "upload-artifact")
-        if not any((_with_value(step, "name") or "").startswith("tested-") and _with_value(step, "overwrite") == "true" for step in uploads):
-            errors.append(f"{workflow}: the `{RECORD_JOB}` job must upload `tested-<tree>` with `overwrite: true`")
+        if "atip" not in _needs(issue_job):
+            errors.append(f"{workflow}: `{ATIP_ISSUE_JOB}` must wait for `atip`")
+        perms = _permissions(issue_job)
+        if perms != {"contents": "read", "issues": "write"}:
+            errors.append(f"{workflow}: `{ATIP_ISSUE_JOB}` must grant only `contents: read` and `issues: write`, found {perms}")
+        if "gh issue create" not in issue_job:
+            errors.append(f"{workflow}: `{ATIP_ISSUE_JOB}` must create a GitHub issue on main L2 failure")
     for name in _job_names(text):
-        if name != RECORD_JOB and any((_with_value(step, "name") or "").startswith("tested-") for step in _uses_steps(_job_block(text, name), "upload-artifact")):
-            errors.append(f"{workflow}: job `{name}` uploads a `tested-` artifact; only `{RECORD_JOB}` does")
+        if name != ATIP_ISSUE_JOB and _permissions(_job_block(text, name)).get("issues") == "write":
+            errors.append(f"{workflow}: job `{name}` grants `issues: write`; only `{ATIP_ISSUE_JOB}` may")
     return errors
 
 
@@ -2289,10 +2292,10 @@ def main(argv: list[str] | None = None) -> int:
     workflow_texts = {"build-native.yml": build_text, "publish.yml": publish_text, **other_texts}
     for name, text in workflow_texts.items():
         ERRORS.extend(timeout_errors(text, name))
-    for name in ("build-native.yml", "publish.yml"):
+    for name in ("build-native.yml", "publish.yml", "test.yml", "pr-guard.yml"):
         ERRORS.extend(runner_label_errors(workflow_texts[name], name))
+    for name in ("build-native.yml", "publish.yml"):
         ERRORS.extend(image_digest_errors(workflow_texts[name], name))
-    # The build rules are build-native.yml's alone: it is the one place that compiles.
     ERRORS.extend(macos_target_errors(top_level_env(build_text), "build-native.yml"))
     ERRORS.extend(build_row_errors(build_rows, "build-native.yml"))
     cargo_toml = read(ROOT / "crates/canon-cli/Cargo.toml")
@@ -2337,7 +2340,7 @@ def main(argv: list[str] | None = None) -> int:
     ERRORS.extend(mode_job_errors(build_text, "build-native.yml"))
     ERRORS.extend(matrix_mode_errors(build_text, "build-native.yml", build_scope_module.exclude_for))
     ERRORS.extend(cache_save_errors(build_text, "build-native.yml"))
-    ERRORS.extend(tested_errors(other_texts["test.yml"], "test.yml"))
+    ERRORS.extend(test_split_errors(other_texts["test.yml"], "test.yml"))
     ERRORS.extend(ci_call_errors(other_texts["test.yml"], "test.yml"))
     ERRORS.extend(retention_errors(build_text, "build-native.yml", BUILD_RETENTION))
     ERRORS.extend(retention_errors(publish_text, "publish.yml", PUBLISH_RETENTION))

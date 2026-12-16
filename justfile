@@ -72,7 +72,8 @@ release-check:
     python3 scripts/test-release-workflow-safety.py
     python3 scripts/test-check-release-binary.py
     python3 scripts/test-build-scope.py
-    python3 scripts/test-ci-tested.py
+    python3 scripts/test-ci-scope.py
+    python3 scripts/test-check-atip-l2-gate.py
     python3 scripts/test-release-build.py
     python3 scripts/test-next-dist-tag.py
     python3 scripts/test-pr-aggregate.py

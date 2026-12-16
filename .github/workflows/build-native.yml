@@ -28,20 +28,19 @@ name: Build Native
 # are days apart at most, and an expired one is rebuilt with
 # `gh workflow run build-native.yml --ref <ref>`.
 #
-# What a run builds (0.44, `canon-0-44-ci-optimize`): the binary of a pull request run is never published, so an ordinary pull request builds no more than
-# its change can break. The `scope` job (`scripts/build-scope.py`) writes the output `mode`:
+# What a run builds: native release binaries are built only for release runs
+# (`release/` pull requests and manual `workflow_dispatch` runs), never on
+# ordinary pull requests. The `scope` job (`scripts/build-scope.py`) writes the
+# output `mode`:
 #
-#   mode      when                                                            rows                 man pages, manifest
-#   release   a manual run, a `release/` head branch, a change that cannot    four                 yes
-#             be listed, any value this table does not name
-#   native    a pull request that touches Cargo.lock, a build.rs or .cargo/   four                 no
-#   quick     any other pull request that touches a path the build reads      x86_64 musl only     no
-#   skip      a pull request that touches none (`skip` is `true`)             none                 no
+#   mode      when                                              rows    man pages, manifest
+#   release   a manual run, a `release/` head branch, or an     four    yes
+#             empty/unknown head ref
+#   skip      any other pull request (`skip` is `true`)         none    no
 #
-# The dashboard app is built by every run that is not `skip` (16 seconds, and every row embeds it). A `quick` run leaves the other three rows out of the
-# matrix with `exclude`, a list `scope` writes from the `quick` field of the rows; no other mode excludes a row. A `release` run is what `publish.yml` needs:
-# the four binaries, the man pages and the `manifest` it finds the run by. `pr-guard.yml` checks the man-page generator and this workflow's safety check on
-# every pull request.
+# `pr-guard.yml` checks the man-page generator and this workflow's safety check
+# on every pull request; `test.yml` builds the dashboard app on pull requests
+# touching `packages/dashboard/`.
 #
 # Caches: `build` and `man` restore their cache on every run, by `canon-cli-<target>-cargo-<hash of Cargo.lock>`. Only a `release/` pull request run or a manual
 # run saves one, only when the restore was no exact match, and after the artifacts are uploaded: `scripts/ci-strip-workspace-build.sh` first takes the

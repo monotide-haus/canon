@@ -1513,56 +1513,36 @@ class CacheSaveTests(unittest.TestCase):
         self.assertTrue(self.check(mutate(workflow(self.NAME), "actions/cache/restore@", "actions/cache@")))
 
 
-class TestedTests(unittest.TestCase):
-    """test.yml: `tested` reads the artifacts, a seeding run is a push to main of a tree it says `true` of, `record` is the one uploader."""
+class TestSplitTests(unittest.TestCase):
+    """test.yml splits fast PR checks from the full main suite and files issues on main ATIP L2 failure."""
 
     NAME = "test.yml"
-    SEED = "${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.tested.outputs.tested == 'true' }}"
 
     def check(self, text: str | None = None) -> list[str]:
-        return CHECKER.tested_errors(text if text is not None else workflow(self.NAME), self.NAME)
+        return CHECKER.test_split_errors(text if text is not None else workflow(self.NAME), self.NAME)
 
     def test_accepts_the_shipped_workflow(self) -> None:
         self.assertEqual(self.check(), [])
 
-    def test_rejects_a_tested_job_that_cannot_read_the_artifacts_or_can_write(self) -> None:
-        self.assertTrue(self.check(mutate(workflow(self.NAME), "      actions: read\n", "")))
-        self.assertTrue(self.check(mutate(workflow(self.NAME), "      actions: read\n", "      actions: write\n")))
+    def test_rejects_heavy_job_running_on_pull_request(self) -> None:
+        for job in ("offline", "bench-shape", "atip", "rust"):
+            self.assertTrue(self.check(with_job_field(workflow(self.NAME), job, "if", "true")), job)
 
-    def test_rejects_a_job_that_does_not_wait_for_tested(self) -> None:
-        for job in ("offline", "launcher"):
-            self.assertTrue(self.check(with_job_field(workflow(self.NAME), job, "needs", "[]")), job)
+    def test_rejects_pr_fast_job_running_on_main_push(self) -> None:
+        for job in ("scope", "atip-pr", "rust-pr-cli"):
+            self.assertTrue(self.check(with_job_field(workflow(self.NAME), job, "if", "true")), job)
 
-    def test_rejects_a_job_that_runs_in_a_seeding_run_though_it_must_not(self) -> None:
-        for job in ("launcher", "platformer"):
-            self.assertTrue(self.check(with_job_field(workflow(self.NAME), job, "if", "${{ !cancelled() }}")), job)
+    def test_rejects_atip_pr_with_deep_or_without_fixture(self) -> None:
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "--level L1 --jobs 4 --fixture", "--level L1 --jobs 4 --deep --fixture")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "--level L1 --jobs 4 --fixture crates/canon-cli/tests/atip/canon.fixture.json", "--level L1 --jobs 4")))
 
-    def test_rejects_a_job_that_does_not_run_when_the_answer_is_not_true(self) -> None:
-        for job in ("launcher", "platformer"):
-            self.assertTrue(self.check(with_job_field(workflow(self.NAME), job, "if", "${{ !cancelled() && needs.tested.outputs.tested == 'false' }}")), job)
-        self.assertTrue(self.check(with_job_field(workflow(self.NAME), "offline", "if", "${{ needs.tested.result == 'success' }}")))
+    def test_rejects_missing_atip_l2_pass_upload_or_issue_job(self) -> None:
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "atip-l2-pass-", "other-marker-")))
+        self.assertTrue(self.check(workflow(self.NAME).replace(CHECKER._job_block(workflow(self.NAME), "atip-l2-issue"), "", 1)))
 
-    def test_rejects_a_seeding_run_that_is_not_a_push_to_main_of_a_tested_tree(self) -> None:
-        build = workflow(self.NAME)
-        for seed in (
-            "${{ needs.tested.outputs.tested == 'true' }}",
-            "${{ github.event_name == 'push' && needs.tested.outputs.tested == 'true' }}",
-            "${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.tested.outputs.tested != 'false' }}",
-            "${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}",
-        ):
-            self.assertTrue(self.check(mutate(build, "      SEED: " + self.SEED + "\n", "      SEED: " + seed + "\n", 1)), seed)
-
-    def test_rejects_a_record_that_does_not_wait_for_every_job_or_runs_for_more_than_a_pull_request(self) -> None:
-        self.assertTrue(self.check(with_job_field(workflow(self.NAME), "record", "needs", "[offline, clippy]")))
-        for condition in ("${{ github.event_name != 'workflow_dispatch' }}", "${{ always() }}", "true"):
-            self.assertTrue(self.check(with_job_field(workflow(self.NAME), "record", "if", condition)), condition)
-
-    def test_rejects_a_record_that_does_not_replace_the_marker_and_another_job_that_uploads_one(self) -> None:
-        self.assertTrue(self.check(mutate(workflow(self.NAME), "          overwrite: true\n", "")))
-        step = "      - name: Install workspace dependencies from the frozen lockfile\n"
-        text = mutate(workflow(self.NAME), step, "      - uses: actions/upload-artifact@x\n        with:\n          name: tested-x\n" + step, 1)
+    def test_rejects_issues_write_outside_atip_l2_issue(self) -> None:
+        text = mutate(workflow(self.NAME), "  clippy:\n    name: clippy without unwrap, visibility rule and git boundary\n", "  clippy:\n    name: clippy without unwrap, visibility rule and git boundary\n    permissions:\n      issues: write\n")
         self.assertTrue(self.check(text))
-
 
 class CiCallTests(unittest.TestCase):
     """test.yml's call of monotide-haus/ci's rust.yml: a full SHA, an allowed runner, `cache: github`, the two read permissions, and `record` waits for it."""
@@ -1596,11 +1576,8 @@ class CiCallTests(unittest.TestCase):
         self.assertTrue(self.check(workflow(self.NAME).replace(job, job.replace("      actions: read\n", ""), 1)))
         self.assertTrue(self.check(workflow(self.NAME).replace(job, job.replace("      contents: read\n", "      contents: write\n"), 1)))
 
-    def test_rejects_a_workflow_without_the_call_and_a_record_that_does_not_wait_for_it(self) -> None:
+    def test_rejects_a_workflow_without_the_call(self) -> None:
         self.assertTrue(self.check(workflow(self.NAME).replace(CHECKER._job_block(workflow(self.NAME), "rust"), "", 1)))
-        text = mutate(workflow(self.NAME), "bench-shape, rust, audit", "bench-shape, audit")
-        self.assertTrue(CHECKER.tested_errors(text, self.NAME))
-
 
 class DeployableTests(unittest.TestCase):
     """0.51: the canon server image and the canon-remote chart go out from publish.yml, from the binaries build-native.yml

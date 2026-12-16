@@ -159,6 +159,11 @@ jobs:
         with:
           fetch-depth: 2
 
+      - name: Verify ATIP L2 passed on main for this tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/check-atip-l2-gate.py --repo "$GITHUB_REPOSITORY"
+
       - name: Find the build-native run that built this tree
         id: find
         env:
