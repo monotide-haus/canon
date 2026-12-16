@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of scripts/ci-scope.py: affected crate reverse-dependency selection and disjoint crate groups."""
+"""Tests of scripts/ci-scope.py: affected crate reverse-dependency selection and PR job scoping."""
 
 from __future__ import annotations
 
@@ -54,55 +54,56 @@ REVERSE_DEPS = {
     "canon-cli": set(),
     "canon-server": set(),
 }
+CRATE_TESTS = {
+    "canon-server": ["dependencies", "server_forgejo"],
+    "canon-fmt": ["fixtures_check"],
+    "canon-report": ["snapshot"],
+}
 
 
 class ScopeSelectionTests(unittest.TestCase):
     def decide(self, files: list[str] | None) -> dict[str, object]:
-        return SCOPE.decide(files, ALL_CRATES, DIR_TO_CRATE, REVERSE_DEPS)
+        return SCOPE.decide(files, ALL_CRATES, DIR_TO_CRATE, REVERSE_DEPS, CRATE_TESTS)
 
-    def test_leaf_crate_change_selects_only_that_crate(self) -> None:
+    def test_leaf_crate_change_selects_only_that_crate_and_its_tests(self) -> None:
         got = self.decide(["crates/canon-server/src/lib.rs"])
         self.assertTrue(got["rust_changed"])
         self.assertEqual(got["affected_crates"], ["canon-server"])
-        self.assertEqual(got["non_cli_groups"], [{"name": "affected", "flags": "-p canon-server", "duckdb": False}])
-        self.assertFalse(got["cli_affected"])
+        self.assertEqual(got["pkg_filter"], "package(canon-server)")
+        self.assertEqual(got["changed_tests"], "--test dependencies --test server_forgejo")
+        self.assertFalse(got["unit_duckdb"])
+        self.assertFalse(got["tests_duckdb"])
         self.assertFalse(got["atip_changed"])
         self.assertFalse(got["launcher_changed"])
         self.assertFalse(got["platformer_changed"])
         self.assertFalse(got["audit_changed"])
 
-    def test_mid_graph_crate_selects_transitive_reverse_dependents_in_disjoint_groups(self) -> None:
+    def test_mid_graph_crate_selects_transitive_reverse_dependents(self) -> None:
         got = self.decide(["crates/canon-policy/src/eval.rs"])
         self.assertEqual(
             got["affected_crates"],
             ["canon-cli", "canon-gate", "canon-learn", "canon-policy", "canon-report", "canon-vocab"],
         )
-        groups = got["non_cli_groups"]
-        self.assertEqual(len(groups), 2)
-        self.assertTrue(got["cli_affected"])
+        self.assertIn("package(canon-policy)", str(got["pkg_filter"]))
+        self.assertIn("package(canon-cli)", str(got["pkg_filter"]))
+        self.assertTrue(got["unit_duckdb"])
         self.assertTrue(got["atip_changed"])
 
     def test_cli_test_file_change_selects_that_integration_target(self) -> None:
         got = self.decide(["crates/canon-cli/tests/gate.rs"])
         self.assertEqual(got["affected_crates"], ["canon-cli"])
-        self.assertEqual(got["non_cli_groups"], [])
-        self.assertTrue(got["cli_affected"])
+        self.assertEqual(got["pkg_filter"], "package(canon-cli)")
         self.assertTrue(got["atip_changed"])
-        self.assertIn("--test gate", str(got["cli_changed_tests"]))
-        self.assertIn("--test atip_catalog_contract", str(got["cli_changed_tests"]))
+        self.assertIn("--test gate", str(got["changed_tests"]))
+        self.assertIn("--test atip_catalog_contract", str(got["changed_tests"]))
 
-    def test_workspace_file_change_splits_non_cli_into_three_disjoint_groups(self) -> None:
+    def test_workspace_file_change_selects_all_crates_with_empty_filter(self) -> None:
         got = self.decide(["Cargo.toml"])
         self.assertEqual(got["affected_crates"], ALL_CRATES)
-        groups = got["non_cli_groups"]
-        self.assertEqual(len(groups), 3)
-        covered = []
-        for g in groups:
-            covered.extend(tok for tok in g["flags"].split() if tok != "-p")
-        self.assertEqual(sorted(covered), [c for c in ALL_CRATES if c != "canon-cli"])
-        self.assertEqual([g["duckdb"] for g in groups], [True, False, False])
-        self.assertTrue(got["cli_affected"])
+        self.assertEqual(got["pkg_filter"], "")
+        self.assertTrue(got["unit_duckdb"])
         self.assertTrue(got["atip_changed"])
+        self.assertIn("--test atip_catalog_contract", str(got["changed_tests"]))
 
     def test_launcher_only_change_skips_rust_and_atip(self) -> None:
         got = self.decide(["packages/cli/src/index.ts"])
@@ -138,8 +139,7 @@ class ScopeSelectionTests(unittest.TestCase):
         got = self.decide(None)
         self.assertTrue(got["rust_changed"])
         self.assertEqual(got["affected_crates"], ALL_CRATES)
-        self.assertEqual(len(got["non_cli_groups"]), 3)
-        self.assertTrue(got["cli_affected"])
+        self.assertEqual(got["pkg_filter"], "")
         self.assertTrue(got["atip_changed"])
         self.assertTrue(got["launcher_changed"])
         self.assertTrue(got["dashboard_changed"])
@@ -150,11 +150,12 @@ class ScopeSelectionTests(unittest.TestCase):
         graph = SCOPE.load_workspace_graph(ROOT.parent)
         self.assertIsNotNone(graph)
         assert graph is not None
-        crates, dir_to_crate, reverse_deps = graph
+        crates, dir_to_crate, reverse_deps, crate_tests = graph
         self.assertEqual(crates, ALL_CRATES)
         self.assertIn("crates/canon-cli/", dir_to_crate)
         self.assertIn("canon-cli", reverse_deps["canon-model"])
         self.assertIn("canon-gate", reverse_deps["canon-policy"])
+        self.assertIn("dependencies", crate_tests["canon-server"])
 
 
 if __name__ == "__main__":

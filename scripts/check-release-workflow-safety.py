@@ -1762,9 +1762,8 @@ def ci_call_errors(text: str, workflow: str) -> list[str]:
             errors.append(f"{workflow}: job `{name}` must grant `actions: read` and `contents: read` and nothing else, found {_permissions(job)}")
     return errors
 
-
 MAIN_ONLY_JOBS = ("rust", "offline", "witness", "bench-shape", "atip")
-PR_FAST_JOBS = ("scope", "rust-fmt-deny", "rust-pr-crates", "rust-pr-cli", "atip-pr")
+PR_FAST_JOBS = ("scope", "rust-fmt-deny", "rust-pr-unit", "rust-pr-tests", "atip-pr")
 ATIP_ISSUE_JOB = "atip-l2-issue"
 
 
@@ -1807,8 +1806,7 @@ def test_split_errors(text: str, workflow: str) -> list[str]:
             context = {
                 "github.event_name": event,
                 "needs.scope.outputs.rust_changed": "true",
-                "needs.scope.outputs.non_cli_flags": "-p canon-model",
-                "needs.scope.outputs.cli_affected": "true",
+                "needs.scope.outputs.changed_tests": "--test atip_catalog_contract",
                 "needs.scope.outputs.atip_changed": "true",
             }
             try:

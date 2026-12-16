@@ -1529,7 +1529,7 @@ class TestSplitTests(unittest.TestCase):
             self.assertTrue(self.check(with_job_field(workflow(self.NAME), job, "if", "true")), job)
 
     def test_rejects_pr_fast_job_running_on_main_push(self) -> None:
-        for job in ("scope", "atip-pr", "rust-pr-cli"):
+        for job in ("scope", "atip-pr", "rust-pr-unit", "rust-pr-tests"):
             self.assertTrue(self.check(with_job_field(workflow(self.NAME), job, "if", "true")), job)
 
     def test_rejects_atip_pr_with_deep_or_without_fixture(self) -> None:
