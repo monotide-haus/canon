@@ -20,6 +20,10 @@ canon records say what was done (a brief, evidence, a review, a finding) but not
 - `canon briefs`, `canon evidence add`, `canon reviews brief|scenario|change` and `canon findings create` take `--workflow <id>@<version>` and `--step <step-id>` and record both. An unknown workflow, version or step is refused and nothing is written.
 - With `workflows.required: true` in `canon.yaml`, a record without workflow and step is refused; without it, both stay optional.
 - Identifier patterns that belong to the team (ticket numbers, memory ids) are declared in `canon.yaml`, not built into canon.
+- Workflows compose. A workflow may `extend` another (an organization-wide one, a house's, a role's), inheriting its steps and adding, inserting or overriding steps by id; a cycle of `extends` is refused.
+- Scale is judged, not guessed. A repository defines its own scale levels (for example Quick, Standard, Full) with their criteria, and a selection rule per level saying which workflows and steps are required. A change records the level it was judged at and the reason; canon checks the reason against the criteria's required answers and requires the steps the level selects.
+- Each step names the role that does it and, where it needs one, the role that verifies it independently; a verification from the doer's session or actor is refused.
+- One workflow's outputs feed another. A step may declare that it hands an output to a step of another workflow, and that step's record must name the handed record.
 
 ## User flow
 
@@ -29,6 +33,10 @@ canon records say what was done (a brief, evidence, a review, a finding) but not
 4. F4 An agent records a later step while an earlier required step has no done or skipped record in the same change → refused, naming the missing step; a revise loop back to an earlier step is accepted.
 5. F5 An agent marks a skippable step skipped with a rationale, or records a done step with evidence whose value does not fit its kind → the skip is recorded; the bad evidence is refused.
 6. F6 A repository sets `workflows.required: true` → a record without workflow and step is refused.
+7. F7 A role's workflow extends a house workflow, which extends the organization's → `canon workflows check` resolves the effective steps; a cycle or an override of a step that does not exist is refused.
+8. F8 An agent opens a change and records its scale level with the answers to the criteria → the level's selected workflows and steps become required for that change; a level whose criteria answers do not fit is refused, and a change recorded below its level's steps is refused at the missing step.
+9. F9 A verifier records the verification of a step → accepted from another session and actor with the verifier role; refused when it is the doer's session or actor.
+10. F10 A step hands its output to a step of another workflow → the receiving step's record must name the handed record; a receiving record without it, or naming a record of the wrong step, is refused.
 
 ## Step detail
 
@@ -44,7 +52,7 @@ The first time `canon workflows check` accepts a version, it writes the version'
 
 ### F3 Workflow and step on records
 
-The flags are accepted by the commands that write a brief's frontmatter (`workflow:` and `step:` keys, checked by `canon briefs check`), `canon evidence add` (and its batch input), `canon reviews brief`, `canon reviews scenario`, `canon reviews change` and `canon findings create`. canon resolves `<id>@<version>` to a locked file and the step to a step of it before anything else is written. An unknown workflow or version is `INPUT_INVALID` with reason `WORKFLOW_UNKNOWN`; an unknown step is `INPUT_INVALID` with reason `STEP_UNKNOWN`; the hint lists the defined ids. The fields go into the record as `workflow` and `step` and are printed by `canon status`, `canon subjects get` and the dashboard's record views. If the record-envelope change (canon-0-58-format) lands first, the same two values fill its `activity` field instead of new top-level fields; this brief does not depend on it.
+The flags are accepted by the commands that write a brief's frontmatter (`workflow:` and `step:` keys, checked by `canon briefs check`), `canon evidence add` (and its batch input), `canon reviews brief`, `canon reviews scenario`, `canon reviews change` and `canon findings create`. canon resolves `<id>@<version>` to a locked file and the step to a step of it before anything else is written. An unknown workflow or version is `WORKFLOW_UNKNOWN`; an unknown step is `STEP_UNKNOWN`; the hint lists the defined ids. The fields go into the record as `workflow` and `step` and are printed by `canon status`, `canon subjects get` and the dashboard's record views. If the record-envelope change (canon-0-58-format) lands first, the same two values fill its `activity` field instead of new top-level fields; this brief does not depend on it.
 
 ### F4 Order and revise loops
 
@@ -52,11 +60,29 @@ A change's progress is computed from its own records; no separate state file exi
 
 ### F5 Skips and evidence patterns
 
-`canon workflows skip <change> --workflow <id>@<version> --step <id> --rationale <text>` records a skip; a step with `skippable: false` is refused with `STEP_NOT_SKIPPABLE`, and an empty rationale with `INPUT_INVALID`. Evidence for a step whose `evidence.required` is true must be given, and its value must fit the kind: `path` a relative path without `..`, `command` a non-empty command line, `review` a canon review id (26-character ULID), `record` a canon scenario id or finding id (`<change>_<round>_<seq>`). Other kinds (`ticket`, or any name) take their pattern from `canon.yaml` `workflows.patterns.<kind>` (a regular expression); a value that does not fit is `INPUT_INVALID` with reason `EVIDENCE_PATTERN`. canon ships no team-specific pattern.
+`canon workflows skip <change> --workflow <id>@<version> --step <id> --rationale <text>` records a skip; a step with `skippable: false` is refused with `STEP_NOT_SKIPPABLE`, and an empty rationale with `INPUT_INVALID`. Evidence for a step whose `evidence.required` is true must be given, and its value must fit the kind: `path` a relative path without `..`, `command` a non-empty command line, `review` a canon review id (26-character ULID), `record` a canon scenario id or finding id (`<change>_<round>_<seq>`). Other kinds (`ticket`, or any name) take their pattern from `canon.yaml` `workflows.patterns.<kind>` (a regular expression); a value that does not fit is `EVIDENCE_PATTERN`. canon ships no team-specific pattern.
 
 ### F6 Required mode
 
-`workflows.required: true` makes `--workflow` and `--step` mandatory on every command in F3; a missing pair is `INPUT_INVALID` with reason `WORKFLOW_REQUIRED`. Records written before the setting was turned on are not judged. The setting is read from `canon.yaml` and validated by its schema like the other sections.
+`workflows.required: true` makes `--workflow` and `--step` mandatory on every command in F3; a missing pair is `WORKFLOW_REQUIRED`. Records written before the setting was turned on are not judged. The setting is read from `canon.yaml` and validated by its schema like the other sections: the `workflows` section (`root`, `required`, `patterns`) is added to the canon.yaml schema, so an unknown key inside it stays `CONFIG_INVALID`.
+
+Every refusal code this change introduces (`WORKFLOW_INVALID`, `WORKFLOW_CHANGED`, `WORKFLOW_UNKNOWN`, `STEP_UNKNOWN`, `STEP_OUT_OF_ORDER`, `STEP_NOT_SKIPPABLE`, `EVIDENCE_PATTERN`, `WORKFLOW_REQUIRED`, `SCALE_TOO_LOW`, `SCALE_REQUIRED`, `ROLE_MISMATCH`, `SELF_VERIFY`, `HANDOFF_MISSING`, `HANDOFF_WRONG_SOURCE`) is a row of the error registry with its condition, exit code and retryability, like the existing `EVIDENCE_*` and `FINDING_*` codes; none is an `INPUT_INVALID` reason, because each depends on repository state rather than on parsing.
+
+### F7 Inheritance and composition
+
+A workflow file may set `extends: <id>@<version>` (one parent). Its effective steps are the parent's effective steps, then its own changes applied in order: a step with a new id is appended, or inserted with `after: <step-id>` or `before: <step-id>`; a step with an existing id and `override: true` replaces that step's fields it names; `remove: true` drops a step only if it is `skippable` in the parent and nothing else `requires` it. An existing id without `override` is `WORKFLOW_INVALID` (duplicate), and an override or anchor naming no step is `WORKFLOW_INVALID`. A cycle through `extends` is `WORKFLOW_INVALID` with the cycle printed. All F1 checks run on the effective workflow, and `canon workflows show <id>@<version> --effective` prints it. A workflow may also set `labels` (free key/value pairs such as `scope: house`, `house: writing`, `role: canon-owner`) that canon stores and filters on but gives no meaning; the organization, house and role layers are the repository's naming, not canon's.
+
+### F8 Scale levels
+
+`<root>/scale/<version>.yaml` (format `scale/1`, locked like workflows) defines `levels` in order from lightest to heaviest, each with `id`, `title` and `criteria`: a list of questions with `id`, `text` and the answer that forces at least this level (`yes`/`no`, or a number with `atLeast`). A level selects what it requires: `workflows` (list of `<id>@<version>`) and, per workflow, `steps` (`all`, or a list of step ids; steps not listed are skippable for that change even if the definition says otherwise). `canon workflows judge <change> --level <id> --answer <criterion>=<value> ...` records a scale judgement: the answers must cover every criterion, and canon computes the lowest level the answers allow; recording a level lower than that is refused with `SCALE_TOO_LOW` naming the criteria that force the higher level, and a higher level is accepted. A new judgement supersedes the last one; raising the level reopens the steps the higher level adds. With a scale definition present and `workflows.required: true`, the first record of a change without a judgement is refused with `SCALE_REQUIRED`. `canon workflows status` prints the level, the answers and who judged.
+
+### F9 Roles and independent verification
+
+A step may set `role` (who does it) and `verify: {role: <role>, independent: true}`. Roles are names the repository chooses; canon compares the record's `--role` (the existing flag on evidence and reviews, and a new one on the other commands of F3) with the step's role and refuses a mismatch with `ROLE_MISMATCH`. A step with `verify` counts as done only when it also has a verification record (`canon workflows verify <change> --step <id> --verdict pass|fail`, or a review whose step is that step) from the verifier role. canon refuses a verification whose session or actor wrote the step's done record with `SELF_VERIFY`, using the same session resolution as `canon reviews brief`. A `fail` verdict reopens the step.
+
+### F10 Handoffs between workflows
+
+A step may declare `handsTo: [{workflow: <id>@<version>, step: <step-id>, output: <name>}]`, where `output` names one of its `outputs`. The receiving step then requires, on its first record in a change, `--from <record>` naming the done record of the handing step (in the same change or another change of the repository). A receiving record without `--from`, or one naming a record of another step, is `HANDOFF_MISSING` or `HANDOFF_WRONG_SOURCE`. `canon workflows check` refuses a `handsTo` whose target workflow, step or output does not exist. Handoffs do not merge the two workflows' order checks: each change keeps its own progress.
 
 ## Acceptance
 
@@ -68,6 +94,10 @@ A change's progress is computed from its own records; no separate state file exi
 - With `workflows.required: true`, a record without workflow and step is refused; without it, the record is written as in 0.57.
 - `canon schema workflow --json`, the committed JSON Schema and the skills reference page describe the same format (generated from one source).
 - canon reads no file outside the repository's own tree for workflows and names no external catalog.
+- A three-layer `extends` chain resolves to the expected effective steps (`canon workflows show --effective`); a cycle, a duplicate id without `override`, an anchor or override naming no step, and a `remove` of a required step each fail with `WORKFLOW_INVALID`.
+- A scale judgement below the level its answers force is refused with `SCALE_TOO_LOW`; a judgement that misses a criterion is refused; raising the level reopens the steps it adds; with required mode and a scale definition, a change's first record without a judgement is refused with `SCALE_REQUIRED`.
+- A record whose role differs from its step's role is refused with `ROLE_MISMATCH`; a verification from the doer's session or actor is refused with `SELF_VERIFY`; a step with `verify` stays pending until a passing verification exists; a failing verification reopens it.
+- A receiving step's first record without `--from`, or with a record of the wrong step, is refused; with the handing step's done record it is accepted.
 
 ## Questions and assumptions
 
@@ -77,7 +107,7 @@ A change's progress is computed from its own records; no separate state file exi
 
 ## Out of scope
 
-- The three house workflows (house-dispatch, kotori-discipline, pamyo-principle); agent-catalog writes them in this format and runs `canon workflows check` in its own CI.
+- The organization's, houses' and roles' own workflows and scale levels; agent-catalog and the house owners write them in this format and run `canon workflows check` in their own CI.
 - Publishing workflows in any catalog, and any knowledge of agent-catalog, packs or `catalog.json`.
 - Migrating existing records; they carry no workflow and stay valid.
 - The record envelope, evidence verdict split and preservation events (canon-0-58-format).
