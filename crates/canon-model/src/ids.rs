@@ -773,6 +773,75 @@ impl JsonSchema for ReviewId {
     }
 }
 
+/// `event_id`: the ULID of one `workflow_event` record (0.58), made when
+/// `canon workflows done|skip|judge|verify` writes it. A `done` of a step
+/// that receives a handoff names the handing step's `done` by this id
+/// (`from`), and a step's `record` evidence may name it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct WorkflowEventId(ulid::Ulid);
+
+impl WorkflowEventId {
+    pub const GRAMMAR: &'static str = "ULID (Crockford base32, 26 chars) — `ulid::Ulid`";
+    pub const JOINS: &'static str = "workflow event ↔ handed workflow event (from) ↔ change";
+
+    pub fn new() -> Self {
+        Self(ulid::Ulid::new())
+    }
+
+    pub fn parse(s: impl AsRef<str>) -> Result<Self, JoinKeyError> {
+        #[expect(
+            clippy::map_err_ignore,
+            reason = "`JoinKeyError` names the key, value and grammar and has no field for a cause; the ULID decoder's error says nothing more than that the value is not a ULID"
+        )]
+        let ulid = ulid::Ulid::from_string(s.as_ref()).map_err(|_| JoinKeyError {
+            key: "WorkflowEventId",
+            value: s.as_ref().to_string(),
+            grammar: Self::GRAMMAR,
+        })?;
+        Ok(Self(ulid))
+    }
+}
+
+impl Default for WorkflowEventId {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl TryFrom<String> for WorkflowEventId {
+    type Error = JoinKeyError;
+    fn try_from(s: String) -> Result<Self, Self::Error> {
+        WorkflowEventId::parse(s)
+    }
+}
+
+impl From<WorkflowEventId> for String {
+    fn from(v: WorkflowEventId) -> String {
+        v.0.to_string()
+    }
+}
+
+impl fmt::Display for WorkflowEventId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl JsonSchema for WorkflowEventId {
+    fn schema_name() -> Cow<'static, str> {
+        Cow::Borrowed("WorkflowEventId")
+    }
+
+    fn json_schema(_generator: &mut SchemaGenerator) -> schemars::Schema {
+        json_schema!({
+            "type": "string",
+            "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "ULID (Crockford base32, 26 chars) — joins: workflow event ↔ handed workflow event (from) ↔ change",
+        })
+    }
+}
+
 /// `pr`: a GitHub pull-request number. Half of the combined `sha`/`pr`
 /// join-spine row (`["Joins": "reward signals ↔ trajectory"]` on
 /// [`Sha`]) — a positive integer, never a bare `u32` threaded through

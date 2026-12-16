@@ -19,6 +19,8 @@ pub const SITES: &[Site] = &[
     site("authors.rs:resolve_session:INPUT_INVALID#3", Kind::Validator { command: "briefs approve", arguments: &["delegated", "session"] }),
     // `changes create` and `briefs attribute` share the check of the author's actor; each declares the validator on its own `--actor`.
     site("authors.rs:check_arguments:INPUT_INVALID#1", Kind::Validator { command: "changes create", arguments: &["actor"] }),
+    // `workflows done|skip|judge|verify` (0.58): the writer is `--actor`, else `CANON_ACTOR`, in one word.
+    site("workflow/write.rs:writer:INPUT_INVALID#1", Kind::Precondition("the actor is --actor or else the CANON_ACTOR environment variable, which no catalog example carries; a verification compares it with the doer's")),
     site("brief_approve.rs:verify_shown:INPUT_INVALID#1", Kind::Precondition("an approval that gives --digest for the repo's only live change (no operand names it) needs the digest of that change: the change is read from the repo first")),
     // changes create
     site("validators.rs:check_change_slug:INPUT_INVALID#1", Kind::Validator { command: "changes create", arguments: &["id"] }),

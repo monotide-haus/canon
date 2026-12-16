@@ -98,3 +98,11 @@ subjects.move	subject.lifecycle.03,subject.lifecycle.08	subject.lifecycle.04,sub
 subjects.unadopt	subject.lifecycle.36	subject.lifecycle.37
 tasks.done	gate.task.02,gate.task.07	gate.task.01,gate.task.06
 trace	search.trace.01,search.trace.02	search.trace.04,search.graph.02
+workflows.check	workflow.define.01	workflow.define.02,workflow.define.04
+workflows.done	workflow.event.01	workflow.order.01,workflow.event.03
+workflows.judge	workflow.scale.01	workflow.scale.02,workflow.scale.03
+workflows.lock	workflow.lock.01	workflow.lock.02
+workflows.show	workflow.compose.01	workflow.lock.03
+workflows.skip	workflow.skip.01	workflow.skip.02
+workflows.status	workflow.event.06	workflow.event.03
+workflows.verify	workflow.verify.01	workflow.verify.02,workflow.verify.03

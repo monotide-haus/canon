@@ -1,0 +1,229 @@
+# canon-workflows
+
+A **workflow** is a repository's own definition of how it works: ordered steps, what each needs and produces, what
+proves it done, who does it and who verifies it. canon owns the format (`workflow/1`, and `scale/1` for scale
+levels), checks it, and records where each change stands in it. canon reads definitions only from the repository's
+own tree; it knows no external catalog.
+
+## Set it up
+
+`canon.yaml`:
+
+```yaml
+workflows:
+  root: workflows            # <root>/<workflow-id>/<version>.yaml
+  required: false            # true: every tagged command needs --workflow and --step
+  patterns:                  # one regular expression per evidence kind the repository declares
+    ticket: "^[A-Z]+-[0-9]+$"
+  scale: scale/1.0.0.yaml    # optional scale/1 file, outside root
+```
+
+A workflow version is one file, `workflows/<id>/<version>.yaml`, whose `id` and `version` equal its directory and file
+name. A published version never changes: `canon workflows lock` appends the digest of every version not yet locked to
+`.canon/workflows.lock` (commit it with the definitions). A version with no lock line is `WORKFLOW_UNLOCKED`, one whose
+bytes changed is `WORKFLOW_CHANGED`; to change a workflow, add a new version file.
+
+```yaml
+schema: workflow/1
+id: delivery
+version: 1.0.0
+title: Delivery
+steps:
+  - id: plan
+    title: Plan
+    evidence: { required: true, kind: review, description: the plan review }
+    role: planner
+    verify: { role: reviewer, independent: true }
+    next: [build]
+  - id: build
+    title: Build
+    evidence: { required: true, kind: command }
+    next: [ship]
+  - id: ship
+    title: Ship
+    skippable: true
+    next: []
+```
+
+`requires` defaults to the previous step; `next` is written on every step but a terminal one (an empty `next`). In a
+workflow that `extends` another, every added step states both, and every edge into it is added by overriding the step
+that leads to it.
+
+## Commands
+
+- `canon workflows check`: every problem with its file and JSON Pointer (`WORKFLOW_CHECK_FAILED`, exit 1), then each
+  version's lock state. Reads only.
+- `canon workflows lock`: lock the versions not yet locked.
+- `canon workflows show <id>@<version> [--effective]`: one version as written, or its steps after `extends`.
+- `canon workflows status <change>`: the scale judgement, each step (done, skipped, not selected, pending, reopened)
+  with the event that settled it, and the change's tagged records.
+- `canon workflows done <change> --workflow <id>@<version> --step <id> [--evidence <value>] [--workflow-role <name>]
+  [--from <event-id>]` records a step done; `canon workflows skip <change> --workflow <id>@<version> --step <id>
+  --rationale <text>` a skip; `canon workflows judge <change> --level <id> --answer <criterion>=<value>` (one `--answer`
+  per criterion) the scale level; `canon workflows verify <change> --workflow <id>@<version> --step <id> --result
+  pass` (or `fail`) a verification. Each writes a `workflow_event`.
+- `canon evidence add` (and `add-all`, and a batch), `canon reviews brief|scenario|change`, `canon findings
+  create|close` take `--workflow` and `--step` as a tag; a brief carries `workflow:` and `step:` in its frontmatter. A
+  tag is checked like an event and stored, but it never settles a step.
+- `canon schema workflow --json`, `canon schema scale --json`: the formats below as JSON Schema (`data.schemas.Workflow`,
+  `data.schemas.Scale`).
+
+## Rules a write is refused by
+
+Each name below is the refusal's `error.reason`; its `error.code` is the registry's `<SUBJECT>_<CONDITION>` spelling
+(`WORKFLOW_UNKNOWN` is reason of `WORKFLOW_NOT_FOUND`, `WORKFLOW_STEP_OUT_OF_ORDER` of `WORKFLOW_STEP_CONFLICT`; `canon
+schema --errors` lists them). All are refusals (exit 2, not retryable); `WORKFLOW_CHECK_FAILED` is a verdict (exit 1).
+
+- An unknown version or step: `WORKFLOW_UNKNOWN`, `WORKFLOW_STEP_UNKNOWN`.
+- A step whose `requires` holds a pending step: `WORKFLOW_STEP_OUT_OF_ORDER`. Done, skipped and not-selected steps
+  satisfy `requires`. A `done` of an earlier step (a revise loop) reopens the steps after it.
+- A skip of a selected step that is not `skippable`: `WORKFLOW_STEP_NOT_SKIPPABLE`; an empty rationale: `INPUT_INVALID`.
+- Evidence that is missing or does not fit the step's kind (`path`, `command`, `review`, `record`, or a kind from
+  `workflows.patterns`): `WORKFLOW_EVIDENCE_PATTERN`.
+- Under `workflows.required: true`, a record without a tag: `WORKFLOW_REQUIRED`; with a scale file, a change's first
+  event or tag before its judgement: `WORKFLOW_SCALE_REQUIRED`.
+- A judgement below the level its answers force: `WORKFLOW_SCALE_TOO_LOW`.
+- A `--workflow-role` outside the step's list: `WORKFLOW_ROLE_MISMATCH`; a verification from the session or actor that
+  recorded the step done: `WORKFLOW_SELF_VERIFY`.
+- A receiving step's first `done` without `--from`, from another step, or from a handing event that was reopened,
+  superseded or failed: `WORKFLOW_HANDOFF_MISSING`, `WORKFLOW_HANDOFF_WRONG_SOURCE`, `WORKFLOW_HANDOFF_STALE`.
+
+`canon gate check` fails when a record names a version missing from the lock or from the tree, and when two events of
+one change carry the same sequence number (two checkouts). It does not judge progress again.
+
+## How the rules read
+
+- Progress is computed from a change's `workflow_event` records in `seq` order. A `done` or `skip` of a step that was
+  settled before reopens every step reachable from it along `next` that was settled after the step's previous
+  settlement; a `fail` verification reopens the step and the steps settled after its `done` the same way.
+- A step with `verify` is done only once a passing `verify` follows its latest `done`. `independent: true` (the
+  default when `verify` is set) refuses a verification from the session or actor of that `done`; `independent: false`
+  lets the doer verify.
+- `review` and `record` evidence is checked for its form (a ULID; a scenario id, finding id or event id), not looked up.
+- A scale judgement is the judge's answers: canon checks that they are complete and that the level is at least the one
+  they force, not that they are true. A level's `steps` selects by step id in every workflow the change follows (an
+  extending workflow's effective steps included), or every step of a workflow whose `labels` match a `labels`
+  selector. A record naming a workflow the level does not list is accepted.
+- Under required mode `WORKFLOW_REQUIRED` is answered before `WORKFLOW_SCALE_REQUIRED`. The scale version is locked as
+  `scale:<version>`; a new scale version is a new file and a new `workflows.scale` value, and each `judge` event records
+  the version it was judged against. A `judge` event names no workflow and no step.
+- `--from` names the `done` of any step whose `handsTo` names the receiving step (several senders may hand to one step).
+
+## workflow/1
+
+<!-- canon:generated format-workflow begin -->
+Generated from `workflow.schema.json` (canon workflow definition (workflow/1)).
+
+The document:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `extends` | string or null | no | The one workflow this one builds on (`<id>@<version>`): its effective steps are the parent's, then this file's entries applied in order. |
+| `id` | string | yes | Kebab-case, at most 60 characters, equal to the directory name. |
+| `labels` | map of string | no | Free key/value pairs (`scope: house`, `role: canon-owner`) canon stores and a scale level selects by; canon gives them no meaning. |
+| `schema` | `WorkflowFormat` | yes | Always `workflow/1`. |
+| `steps` | list of `StepEntry` | yes | The steps in canonical order, never sorted. In a workflow with `extends`, the entries that add, override or remove steps of the parent. |
+| `title` | string | yes | The workflow's name for people. |
+| `version` | string | yes | Semver, equal to the file name without `.yaml`. |
+
+`EvidenceSpec`:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `description` | string or null | no | What the evidence is, in words. |
+| `kind` | string | yes | `path`, `command`, `review`, `record`, or a kind `canon.yaml` `workflows.patterns` declares (`ticket`, …). |
+| `required` | boolean | yes | Whether `canon workflows done` needs `--evidence` for the step. |
+
+`HandsTo`:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `output` | string | yes | One of this step's `outputs`. |
+| `step` | string | yes | The receiving step. |
+| `workflow` | string | yes | The receiving workflow version, `<id>@<version>`. |
+
+`RoleName`: string — One workflow role name in a list.
+
+`RoleNames`: string or list of `RoleName` — One workflow role name, or a non-empty list of them.
+
+`StepEntry`:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `after` | string or null | no | In a workflow with `extends`: insert the new step after this step of the parent (default: after the last). |
+| `before` | string or null | no | In a workflow with `extends`: insert the new step before this step of the parent. |
+| `doneWhen` | list of string or null | no | When the step counts as done, in words. |
+| `evidence` | `EvidenceSpec` or null | no | What `canon workflows done` takes as the step's evidence. Required on a step. |
+| `handsTo` | list of `HandsTo` or null | no | The steps of other workflows this step hands an output to. |
+| `id` | string | yes | Kebab-case, unique in the workflow. |
+| `inputs` | list of string or null | no | What the step reads. |
+| `next` | list of string or null | no | The steps that follow; empty only on a terminal step. A step may point back to an earlier step (a revise loop), never to itself. Required on a step. |
+| `outputs` | list of string or null | no | What the step produces; `handsTo` names one of them. |
+| `override` | boolean or null | no | In a workflow with `extends`: replace the fields this entry names on the parent's step of this id. |
+| `remove` | boolean or null | no | In a workflow with `extends`: drop the parent's step of this id (only a skippable one) with its edges. |
+| `requires` | list of string or null | no | Steps that must be done, skipped or not selected first. Default: the previous step in the array (none for the first); a workflow with `extends` states it on every step it adds. |
+| `role` | `RoleNames` or null | no | The workflow role (one name or a list) that does the step: the `--workflow-role` of `canon workflows done` must name it. |
+| `skippable` | boolean or null | no | Whether `canon workflows skip` may skip the step (default false). |
+| `title` | string or null | no | Required on a step; optional on an override. |
+| `verify` | `VerifySpec` or null | no | The independent verification the step needs before it counts as done. |
+
+`VerifySpec`:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `independent` | boolean | no | Whether the verification must come from another session and actor than the step's `done` (default true). |
+| `role` | `RoleNames` | yes | The workflow role (one name or a list) that verifies: the `--workflow-role` of `canon workflows verify` must name it. |
+
+`WorkflowFormat`: `workflow/1` — The `schema` value of a workflow file.
+<!-- canon:generated format-workflow end -->
+
+## scale/1
+
+<!-- canon:generated format-scale begin -->
+Generated from `scale.schema.json` (canon scale levels (scale/1)).
+
+The document:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `levels` | list of `ScaleLevel` | yes | From lightest to heaviest. |
+| `schema` | `ScaleFormat` | yes | Always `scale/1`. |
+| `title` | string or null | no |  |
+| `version` | string | yes | Semver; a `judge` event records it. |
+
+`AllSteps`: `all` — The word `all`.
+
+`Criterion`:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `atLeast` | number or null | no |  |
+| `id` | string | yes |  |
+| `no` | boolean or null | no |  |
+| `text` | string | yes |  |
+| `yes` | boolean or null | no |  |
+
+`LabelSelector`:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `labels` | map of string | yes |  |
+
+`ScaleFormat`: `scale/1` — The `schema` value of a scale file.
+
+`ScaleLevel`:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `always` | list of `WorkflowRef` | no | The workflows every change at this level follows (`<id>@<version>`). |
+| `criteria` | list of `Criterion` | no | The questions whose answers force at least this level: any one met forces it. |
+| `id` | string | yes |  |
+| `steps` | `StepSelection` or null | no | The steps this level requires of every workflow the change follows: `all` (the default), or a list of step ids and `{labels: {…}}` selectors (every step of a workflow whose labels hold all the pairs). |
+| `title` | string | yes | The level's name for people (`Quick`, `Standard`, `Full`). |
+
+`StepSelection`: `AllSteps` or list of `StepSelector` — What a level selects.
+
+`StepSelector`: string or `LabelSelector` — One entry of a level's step list.
+
+`WorkflowRef`: string — `<id>@<version>` in a scale level's `always`.
+<!-- canon:generated format-scale end -->

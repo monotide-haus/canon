@@ -1,0 +1,193 @@
+{
+  "$id": "https://github.com/monotide-haus/canon/crates/canon-model/schemas/scale.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "canon scale levels (scale/1)",
+  "description": "The scale levels of a repository (`scale/1`): the file `canon.yaml` `workflows.scale` names. A new version is a new\nfile and a new `workflows.scale` value; `canon workflows lock` locks it like a workflow.",
+  "type": "object",
+  "properties": {
+    "levels": {
+      "description": "From lightest to heaviest.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ScaleLevel"
+      },
+      "minItems": 1
+    },
+    "schema": {
+      "description": "Always `scale/1`.",
+      "$ref": "#/$defs/ScaleFormat"
+    },
+    "title": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "version": {
+      "description": "Semver; a `judge` event records it.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "levels"
+  ],
+  "$defs": {
+    "AllSteps": {
+      "description": "The word `all`.",
+      "type": "string",
+      "enum": [
+        "all"
+      ]
+    },
+    "Criterion": {
+      "description": "One question of a level. Exactly one of `yes`, `no` and `atLeast` is set: `yes: true` (a yes answer forces the\nlevel), `no: true` (a no answer forces it) or `atLeast: <n>` (a number at least `n` forces it).",
+      "type": "object",
+      "properties": {
+        "atLeast": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "no": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "yes": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "text"
+      ]
+    },
+    "LabelSelector": {
+      "description": "`{labels: {key: value, …}}`.",
+      "type": "object",
+      "properties": {
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "labels"
+      ]
+    },
+    "ScaleFormat": {
+      "description": "The `schema` value of a scale file.",
+      "type": "string",
+      "enum": [
+        "scale/1"
+      ]
+    },
+    "ScaleLevel": {
+      "description": "One scale level.",
+      "type": "object",
+      "properties": {
+        "always": {
+          "description": "The workflows every change at this level follows (`<id>@<version>`).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowRef"
+          }
+        },
+        "criteria": {
+          "description": "The questions whose answers force at least this level: any one met forces it.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Criterion"
+          }
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "steps": {
+          "description": "The steps this level requires of every workflow the change follows: `all` (the default), or a list of step ids\nand `{labels: {…}}` selectors (every step of a workflow whose labels hold all the pairs).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StepSelection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "description": "The level's name for people (`Quick`, `Standard`, `Full`).",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title"
+      ]
+    },
+    "StepSelection": {
+      "description": "What a level selects.",
+      "anyOf": [
+        {
+          "description": "`all`.",
+          "$ref": "#/$defs/AllSteps"
+        },
+        {
+          "description": "Step ids and label selectors.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StepSelector"
+          }
+        }
+      ]
+    },
+    "StepSelector": {
+      "description": "One entry of a level's step list.",
+      "anyOf": [
+        {
+          "description": "A step id, in whichever followed workflow has it.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        {
+          "description": "Every step of a followed workflow whose labels hold all these pairs.",
+          "$ref": "#/$defs/LabelSelector"
+        }
+      ]
+    },
+    "WorkflowRef": {
+      "description": "`<id>@<version>` in a scale level's `always`.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$"
+    }
+  }
+}

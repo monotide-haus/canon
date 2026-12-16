@@ -87,7 +87,8 @@ fn ok(dir: &Path, home: &Path, args: &[&str]) {
 }
 
 /// A repo with the story every example tells: subject `demo`, change
-/// `add-login`, scenario `auth.login.01` of spec root `root`, and finding 1.
+/// `add-login`, scenario `auth.login.01` of spec root `root`, finding 1, and
+/// the locked workflow `delivery@1.0.0` and scale file with `build` done (0.58).
 fn fixture(home: &Path) -> TempDir {
     let dir = TempDir::new().unwrap();
     let repo = dir.path();
@@ -109,6 +110,19 @@ fn fixture(home: &Path) -> TempDir {
         );
     }
     ok(repo, home, &["init", "--no-harness"]);
+    let config = std::fs::read_to_string(repo.join("canon.yaml")).unwrap();
+    harness::put(
+        repo,
+        "canon.yaml",
+        &format!("{}{config}", harness::WORKFLOWS_YAML),
+    );
+    harness::put(
+        repo,
+        "workflows/delivery/1.0.0.yaml",
+        harness::DELIVERY_WORKFLOW,
+    );
+    harness::put(repo, "workflows-scale/1.0.0.yaml", harness::STORY_SCALE);
+    ok(repo, home, &["workflows", "lock"]);
     ok(
         repo,
         home,
@@ -179,6 +193,25 @@ fn fixture(home: &Path) -> TempDir {
             "bob",
             "--summary",
             "Naming nit",
+        ],
+    );
+    ok(
+        repo,
+        home,
+        &[
+            "workflows",
+            "done",
+            "add-login",
+            "--workflow",
+            "delivery@1.0.0",
+            "--step",
+            "build",
+            "--evidence",
+            "cargo test",
+            "--actor",
+            "impl",
+            "--session",
+            "s1",
         ],
     );
     dir

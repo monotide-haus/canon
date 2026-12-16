@@ -244,7 +244,7 @@ fn atip_codestable_06_the_schema_registry_distinguishes_verdicts_from_execution_
         .map(|info| info.code)
         .collect();
     assert_eq!(listed, registry);
-    assert_eq!(listed.len(), 260);
+    assert_eq!(listed.len(), 274);
     assert!(v["errors"]
         .as_array()
         .unwrap()
@@ -270,7 +270,8 @@ fn atip_codestable_06_the_schema_registry_distinguishes_verdicts_from_execution_
             "GATE_CHECK_FAILED",
             "REPORT_CHECK_FAILED",
             "SELFTEST_FAILED",
-            "SKILLS_CHECK_FAILED"
+            "SKILLS_CHECK_FAILED",
+            "WORKFLOW_CHECK_FAILED"
         ]
     );
     assert!(v["errors"]

@@ -753,8 +753,119 @@ pub fn render(spec: &Value, name: &str, ko: bool) -> Option<String> {
         "removed-049" => Some(removed_table(spec, "0.49.0")),
         "removed-051" => Some(removed_table(spec, "0.51.0")),
         "removed-054" => Some(removed_table(spec, "0.54.0")),
+        "format-workflow" => Some(format_table("workflow.schema.json")),
+        "format-scale" => Some(format_table("scale.schema.json")),
         _ => None,
     }
+}
+
+/// The fields of a file format canon publishes (0.58: `workflow/1`, `scale/1`), from the same schema `canon schema
+/// workflow|scale --json` prints and `crates/canon-model/schemas/` commits: one table for the document and one per
+/// object it defines, in the schema's order of definitions.
+fn format_table(file: &str) -> String {
+    let schema = canon_model::schema_export::file_schemas()
+        .into_iter()
+        .find(|(name, _)| *name == file)
+        .map_or_else(
+            || panic!("canon-model publishes no {file}"),
+            |(_, schema)| serde_json::to_value(schema).expect("a schema serializes"),
+        );
+    let mut out = String::new();
+    let title = schema["title"].as_str().unwrap_or(file);
+    let _ = writeln!(out, "Generated from `{file}` ({title}).\n");
+    object_table(&mut out, "The document", &schema);
+    if let Some(defs) = schema["$defs"].as_object() {
+        for (name, def) in defs {
+            if def["properties"].is_object() {
+                object_table(&mut out, &format!("`{name}`"), def);
+            } else {
+                let _ = writeln!(out, "`{name}`: {} — {}\n", type_of(def), one_line(def));
+            }
+        }
+    }
+    out.truncate(out.trim_end().len());
+    out.push('\n');
+    out
+}
+
+fn object_table(out: &mut String, heading: &str, object: &Value) {
+    let required: Vec<&str> = object["required"]
+        .as_array()
+        .map_or_default(|r| r.iter().filter_map(Value::as_str).collect());
+    let _ = writeln!(out, "{heading}:\n");
+    let _ = writeln!(out, "| Field | Type | Required | Meaning |");
+    let _ = writeln!(out, "|---|---|---|---|");
+    for (field, value) in object["properties"].as_object().into_iter().flatten() {
+        let _ = writeln!(
+            out,
+            "| `{field}` | {} | {} | {} |",
+            type_of(value),
+            if required.contains(&field.as_str()) {
+                "yes"
+            } else {
+                "no"
+            },
+            one_line(value).replace('|', "\\|")
+        );
+    }
+    out.push('\n');
+}
+
+/// The type of a schema in words: `string`, `list of StepEntry`, `RoleNames`, `string or null`.
+fn type_of(schema: &Value) -> String {
+    if let Some(target) = schema["$ref"].as_str() {
+        return format!("`{}`", target.rsplit('/').next().unwrap_or(target));
+    }
+    for key in ["anyOf", "oneOf"] {
+        if let Some(arms) = schema[key].as_array() {
+            return arms.iter().map(type_of).collect::<Vec<_>>().join(" or ");
+        }
+    }
+    if let Some(values) = schema["enum"].as_array() {
+        return values
+            .iter()
+            .map(|v| {
+                format!(
+                    "`{}`",
+                    v.as_str().map_or_else(|| v.to_string(), str::to_string)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" or ");
+    }
+    if let Some(constant) = schema["const"].as_str() {
+        return format!("`{constant}`");
+    }
+    let kinds: Vec<String> = match &schema["type"] {
+        Value::String(kind) => vec![kind.clone()],
+        Value::Array(kinds) => kinds
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect(),
+        _ => Vec::new(),
+    };
+    kinds
+        .iter()
+        .map(|kind| match kind.as_str() {
+            "array" => format!("list of {}", type_of(&schema["items"])),
+            "object" if schema["additionalProperties"].is_object() => {
+                format!("map of {}", type_of(&schema["additionalProperties"]))
+            }
+            other => other.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" or ")
+}
+
+/// A schema's description on one line.
+fn one_line(schema: &Value) -> String {
+    schema["description"]
+        .as_str()
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The block name a line opens, if it is a `begin` marker.
@@ -907,6 +1018,9 @@ pub fn required_blocks(spec: &Value, rel: &str) -> Vec<String> {
             "removed-051".into(),
             "removed-054".into(),
         ];
+    }
+    if rel == "canon/skills/reference/canon-workflows.md" {
+        return vec!["format-workflow".into(), "format-scale".into()];
     }
     Vec::new()
 }

@@ -1,0 +1,1365 @@
+//! The definitions of a repository's workflows, as `canon workflows check` reads them (0.58).
+//!
+//! [`Definitions::load`] reads, from the repository's working tree only: `canon.yaml` `workflows:` ([`Config`]), every
+//! `<root>/<id>/<version>.yaml` (`workflow/1`), the scale file `workflows.scale` names (`scale/1`), and
+//! `.canon/workflows.lock`. It never fails on a definition: everything wrong with one is a [`Problem`] with its file and
+//! JSON Pointer, and a version with a problem of its own (or of a workflow it extends) is `broken`, so no command can
+//! record against it.
+//!
+//! # Composition
+//! A workflow with `extends: <id>@<version>` starts from its parent's effective steps and applies its own entries in
+//! order: a new id is inserted (after the last step, or at `after`/`before`), an `override: true` entry replaces the
+//! fields it names, a `remove: true` entry drops a skippable step with every edge into or out of it. An added step
+//! states `requires` and `next` itself: the default "previous step" of `requires` holds only without `extends`, so
+//! composition never rebinds an edge silently. Every check of a single workflow runs on the effective steps.
+//!
+//! # The lock
+//! `.canon/workflows.lock` holds one line per published version, `<id>@<version> sha256:<hex>` (the scale file's key is
+//! `scale:<version>`, which no workflow id can spell). Only `canon workflows lock` writes it, appending the versions it
+//! lacks and never rewriting a line; every other reader compares the file's bytes with it.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use canon_model::files::canon_yaml::WorkflowsSection;
+use canon_model::files::workflow::{
+    EvidenceSpec, HandsTo, ScaleFile, StepEntry, StepSelection, StepSelector, VerifySpec,
+    WorkflowFile, BUILT_IN_EVIDENCE_KINDS,
+};
+use schemars::JsonSchema;
+use serde::Serialize;
+use sha2::{Digest as _, Sha256};
+
+use crate::cli_error::CliError;
+
+/// The lock file, relative to the repository.
+pub const LOCK_FILE: &str = ".canon/workflows.lock";
+
+/// The prefix of the scale file's lock key: `scale:<version>`.
+pub const SCALE_KEY_PREFIX: &str = "scale:";
+
+/// `canon.yaml` `workflows:` as the commands read it.
+#[derive(Debug, Clone, Default)]
+pub struct Config {
+    /// `workflows.root`, relative to the repository, as written.
+    pub root: Option<String>,
+    pub required: bool,
+    pub patterns: BTreeMap<String, String>,
+    /// `workflows.scale`, relative to the repository, as written.
+    pub scale: Option<String>,
+}
+
+/// `canon.yaml` `workflows:` of the repository at `repo`; the default (nothing configured) without a `canon.yaml` or a
+/// `workflows:` section. The entry gate has already refused a section that breaks the canon.yaml schema.
+pub fn config(repo: &Path) -> Result<Config, CliError> {
+    let path = repo.join("canon.yaml");
+    let text = match canon_store::eio::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Config::default()),
+        Err(e) => {
+            return Err(crate::read_cause::config_error(format!(
+                "canon.yaml could not be read: {e}"
+            )))
+        }
+    };
+    let document: serde_yaml::Value = serde_yaml::from_str(&text)
+        .map_err(|e| crate::read_cause::config_error(format!("canon.yaml is not YAML: {e}")))?;
+    let Some(section) = document.get("workflows") else {
+        return Ok(Config::default());
+    };
+    if section.is_null() {
+        return Ok(Config::default());
+    }
+    let section: WorkflowsSection = serde_yaml::from_value(section.clone()).map_err(|e| {
+        crate::read_cause::config_error(format!("canon.yaml `workflows:` is malformed: {e}"))
+    })?;
+    Ok(Config {
+        root: section.root.map(|p| slash(&p)),
+        required: section.required.unwrap_or(false),
+        patterns: section.patterns,
+        scale: section.scale.map(|p| slash(&p)),
+    })
+}
+
+fn slash(path: &Path) -> String {
+    path.to_string_lossy()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_string()
+}
+
+/// `sha256:` and the hex digest of `bytes`: what a lock line holds.
+pub fn digest(bytes: &[u8]) -> String {
+    format!("sha256:{:x}", Sha256::digest(bytes))
+}
+
+/// One thing wrong with a definition: the file (relative to the repository), the JSON Pointer of the value inside it
+/// (`""` for the whole document), and what is wrong.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Problem {
+    pub file: String,
+    pub pointer: String,
+    pub message: String,
+}
+
+impl Problem {
+    fn new(file: &str, pointer: impl Into<String>, message: impl Into<String>) -> Self {
+        Self {
+            file: file.to_string(),
+            pointer: pointer.into(),
+            message: message.into(),
+        }
+    }
+
+    /// `<file>#<pointer>: <message>`, the line `canon workflows check` prints.
+    pub fn line(&self) -> String {
+        format!("{}#{}: {}", self.file, self.pointer, self.message)
+    }
+}
+
+/// One step of a workflow's effective definition, every default applied.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Step {
+    pub id: String,
+    pub title: String,
+    pub inputs: Vec<String>,
+    pub outputs: Vec<String>,
+    pub done_when: Vec<String>,
+    pub evidence: EvidenceSpec,
+    pub skippable: bool,
+    pub requires: Vec<String>,
+    pub next: Vec<String>,
+    /// The workflow roles that do the step; empty: any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub role: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verify: Option<VerifySpec>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hands_to: Vec<HandsTo>,
+    /// The workflow version whose file defined the step last (itself, or an ancestor it inherits the step from).
+    pub defined_in: String,
+    #[serde(skip)]
+    origin: Origin,
+}
+
+impl Step {
+    /// The verification's role list, empty when the step needs none.
+    pub fn verify_roles(&self) -> Vec<String> {
+        self.verify.as_ref().map_or_else(Vec::new, |verify| {
+            verify
+                .role
+                .names()
+                .into_iter()
+                .map(str::to_string)
+                .collect()
+        })
+    }
+}
+
+/// Where a step's entry is: the file and the pointer of the entry.
+#[derive(Debug, Clone, Default)]
+struct Origin {
+    file: String,
+    pointer: String,
+}
+
+/// A workflow version's effective definition: its steps after composition.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Effective {
+    /// `<id>@<version>`.
+    pub workflow: String,
+    pub id: String,
+    pub version: String,
+    pub title: String,
+    pub file: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extends: Option<String>,
+    /// The versions it is composed of, the root ancestor first and itself last.
+    pub chain: Vec<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub labels: BTreeMap<String, String>,
+    pub steps: Vec<Step>,
+}
+
+impl Effective {
+    pub fn step(&self, id: &str) -> Option<&Step> {
+        self.steps.iter().find(|step| step.id == id)
+    }
+
+    /// The step ids, in canonical order.
+    pub fn step_ids(&self) -> Vec<&str> {
+        self.steps.iter().map(|step| step.id.as_str()).collect()
+    }
+
+    /// Every step reachable from `from` along `next`, `from` itself only when a loop leads back to it.
+    pub fn reachable_from(&self, from: &str) -> BTreeSet<String> {
+        let mut seen = BTreeSet::new();
+        let mut todo: Vec<&str> = self
+            .step(from)
+            .map_or_default(|step| step.next.iter().map(String::as_str).collect());
+        while let Some(id) = todo.pop() {
+            if seen.insert(id.to_string()) {
+                if let Some(step) = self.step(id) {
+                    todo.extend(step.next.iter().map(String::as_str));
+                }
+            }
+        }
+        seen
+    }
+}
+
+/// One version file under the root.
+#[derive(Debug, Clone)]
+pub struct Version {
+    /// `<dir>@<file stem>`: the key its path gives it.
+    pub key: String,
+    pub file: String,
+    pub digest: String,
+    /// The parsed file; `None` when it breaks the schema.
+    pub def: Option<WorkflowFile>,
+}
+
+/// The scale file.
+#[derive(Debug, Clone)]
+pub struct Scale {
+    pub file: String,
+    /// `scale:<version>`; `None` when the file cannot be read or breaks its schema.
+    pub key: Option<String>,
+    pub digest: String,
+    pub def: Option<ScaleFile>,
+}
+
+/// Whether a version's bytes match `.canon/workflows.lock`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LockState {
+    Locked,
+    Unlocked,
+    /// The lock holds another digest.
+    Changed {
+        locked: String,
+    },
+}
+
+impl LockState {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            LockState::Locked => "locked",
+            LockState::Unlocked => "unlocked",
+            LockState::Changed { .. } => "changed",
+        }
+    }
+}
+
+/// `.canon/workflows.lock`.
+#[derive(Debug, Clone, Default)]
+pub struct Lock {
+    pub entries: BTreeMap<String, String>,
+    /// The lines as read, so an append keeps them byte for byte.
+    pub text: String,
+}
+
+/// Everything `canon workflows check` reads.
+#[derive(Debug, Clone, Default)]
+pub struct Definitions {
+    pub config: Config,
+    /// Whether `workflows.root` is set.
+    pub configured: bool,
+    pub versions: BTreeMap<String, Version>,
+    /// The versions whose effective definition passes every check.
+    pub effective: BTreeMap<String, Effective>,
+    pub problems: Vec<Problem>,
+    /// The versions with a problem of their own or of a version they extend.
+    pub broken: BTreeSet<String>,
+    pub lock: Lock,
+    pub scale: Option<Scale>,
+}
+
+impl Definitions {
+    /// Read every definition of the repository at `repo` (module doc).
+    pub fn load(repo: &Path) -> Result<Self, CliError> {
+        let config = config(repo)?;
+        let mut defs = Definitions {
+            configured: config.root.is_some(),
+            config,
+            ..Definitions::default()
+        };
+        defs.lock = read_lock(repo, &mut defs.problems)?;
+        let Some(root) = defs.config.root.clone() else {
+            return Ok(defs);
+        };
+        defs.check_patterns();
+        defs.read_versions(repo, &root);
+        defs.resolve_all();
+        defs.check_hands_to();
+        if let Some(scale) = defs.config.scale.clone() {
+            defs.read_scale(repo, &root, &scale);
+        }
+        Ok(defs)
+    }
+
+    /// The defined versions, as `<id>@<version>`.
+    pub fn keys(&self) -> Vec<&str> {
+        self.versions.keys().map(String::as_str).collect()
+    }
+
+    /// How the bytes of `key` (`digest`) stand against the lock.
+    pub fn lock_state(&self, key: &str, digest: &str) -> LockState {
+        match self.lock.entries.get(key) {
+            None => LockState::Unlocked,
+            Some(locked) if locked == digest => LockState::Locked,
+            Some(locked) => LockState::Changed {
+                locked: locked.clone(),
+            },
+        }
+    }
+
+    /// Every version and the scale file with its file, digest and lock state, in key order.
+    pub fn lock_states(&self) -> Vec<(String, String, String, LockState)> {
+        let mut out: Vec<(String, String, String, LockState)> = self
+            .versions
+            .values()
+            .map(|v| {
+                (
+                    v.key.clone(),
+                    v.file.clone(),
+                    v.digest.clone(),
+                    self.lock_state(&v.key, &v.digest),
+                )
+            })
+            .collect();
+        if let Some(Scale {
+            file,
+            key: Some(key),
+            digest,
+            ..
+        }) = &self.scale
+        {
+            out.push((
+                key.clone(),
+                file.clone(),
+                digest.clone(),
+                self.lock_state(key, digest),
+            ));
+        }
+        out
+    }
+
+    /// The refusal of a version that is not locked or whose bytes changed, `None` when it is locked as it stands.
+    fn lock_refusal(&self, key: &str, file: &str, digest: &str) -> Option<CliError> {
+        match self.lock_state(key, digest) {
+            LockState::Locked => None,
+            LockState::Unlocked => Some(super::define::refusal("WORKFLOW_LOCK_REQUIRED", "WORKFLOW_UNLOCKED", format!("`{key}` ({file}) has no line in {LOCK_FILE}: a version is published by locking it")).field("--workflow").hint(atip::Hint::text("run `canon workflows lock` and commit .canon/workflows.lock with the definition, then run the command again"))),
+            LockState::Changed { locked } => Some(super::define::refusal("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", format!("{file} (`{key}`) has digest {digest}, but {LOCK_FILE} locked it at {locked}: a published version never changes")).field("--workflow").hint(atip::Hint::text(format!("restore {file} (`git checkout -- {file}`) and put the change in a new version file, then run `canon workflows lock`")))),
+        }
+    }
+
+    /// The effective definition of `workflow` (`<id>@<version>`), refused when workflows are not configured, the version
+    /// is not defined (`WORKFLOW_UNKNOWN`), it or a version it extends is not locked as it stands (`WORKFLOW_UNLOCKED`,
+    /// `WORKFLOW_CHANGED`), or it does not pass `canon workflows check` (`WORKFLOW_UNKNOWN`).
+    pub fn resolve(&self, workflow: &str) -> Result<&Effective, CliError> {
+        if !self.configured {
+            return Err(super::define::refusal("WORKFLOW_NOT_FOUND", "WORKFLOW_UNKNOWN", format!("workflow `{workflow}` is not defined: canon.yaml names no `workflows.root`")).field("--workflow").hint(atip::Hint::text("add `workflows: { root: <dir> }` to canon.yaml and write the definitions there, or drop --workflow and --step")));
+        }
+        let Some(version) = self.versions.get(workflow) else {
+            return Err(self.unknown(workflow));
+        };
+        let chain: Vec<String> = match self.effective.get(workflow) {
+            Some(effective) => effective.chain.clone(),
+            None => vec![version.key.clone()],
+        };
+        for key in chain.iter().rev() {
+            if let Some(v) = self.versions.get(key) {
+                if let Some(refusal) = self.lock_refusal(&v.key, &v.file, &v.digest) {
+                    return Err(refusal);
+                }
+            }
+        }
+        match self.effective.get(workflow) {
+            Some(effective) if !self.broken.contains(workflow) => Ok(effective),
+            _ => {
+                let own: Vec<String> = self
+                    .problems
+                    .iter()
+                    .filter(|p| p.file == version.file)
+                    .take(3)
+                    .map(Problem::line)
+                    .collect();
+                Err(super::define::refusal("WORKFLOW_NOT_FOUND", "WORKFLOW_UNKNOWN", format!("workflow `{workflow}` does not pass `canon workflows check`{}", if own.is_empty() { String::new() } else { format!(": {}", own.join("; ")) })).field("--workflow").hint(atip::Hint::text("run `canon workflows check`, fix the definition in a new version file, and lock it")))
+            }
+        }
+    }
+
+    fn unknown(&self, workflow: &str) -> CliError {
+        let keys = self.keys();
+        let listed = if keys.is_empty() {
+            format!(
+                "none is defined under `{}`",
+                self.config.root.as_deref().unwrap_or_default()
+            )
+        } else {
+            format!("defined: {}", keys.join(", "))
+        };
+        super::define::refusal(
+            "WORKFLOW_NOT_FOUND",
+            "WORKFLOW_UNKNOWN",
+            format!("`{workflow}` names no workflow version; {listed}"),
+        )
+        .field("--workflow")
+        .expected(keys.iter().map(|k| (*k).to_string()))
+        .hint(atip::Hint::text(format!(
+            "pass --workflow <id>@<version>; {listed}"
+        )))
+    }
+
+    /// The step `step` of `effective`, refused with `WORKFLOW_STEP_UNKNOWN` naming the defined ids.
+    pub fn step<'a>(effective: &'a Effective, step: &str) -> Result<&'a Step, CliError> {
+        effective.step(step).ok_or_else(|| {
+            let ids = effective.step_ids();
+            super::define::refusal(
+                "WORKFLOW_STEP_NOT_FOUND",
+                "WORKFLOW_STEP_UNKNOWN",
+                format!(
+                    "`{}` has no step `{step}`; its steps: {}",
+                    effective.workflow,
+                    ids.join(", ")
+                ),
+            )
+            .field("--step")
+            .expected(ids.iter().map(|id| (*id).to_string()))
+            .hint(atip::Hint::text(format!(
+                "pass --step with one of: {}",
+                ids.join(", ")
+            )))
+        })
+    }
+
+    /// The scale file, refused like a workflow version when it is not locked as it stands or does not pass check;
+    /// `None` when the repository has none.
+    pub fn resolve_scale(&self) -> Result<Option<(&Scale, &ScaleFile)>, CliError> {
+        let Some(scale) = &self.scale else {
+            return Ok(None);
+        };
+        let (Some(key), Some(def)) = (&scale.key, &scale.def) else {
+            return Err(super::define::refusal(
+                "WORKFLOW_NOT_FOUND",
+                "WORKFLOW_UNKNOWN",
+                format!(
+                    "the scale file {} does not pass `canon workflows check`",
+                    scale.file
+                ),
+            )
+            .hint(atip::Hint::text(
+                "run `canon workflows check`, fix the scale file in a new version, and lock it",
+            )));
+        };
+        if let Some(refusal) = self.lock_refusal(key, &scale.file, &scale.digest) {
+            return Err(refusal);
+        }
+        if self.problems.iter().any(|p| p.file == scale.file) {
+            return Err(super::define::refusal(
+                "WORKFLOW_NOT_FOUND",
+                "WORKFLOW_UNKNOWN",
+                format!(
+                    "the scale file {} does not pass `canon workflows check`",
+                    scale.file
+                ),
+            )
+            .hint(atip::Hint::text(
+                "run `canon workflows check`, fix the scale file in a new version, and lock it",
+            )));
+        }
+        Ok(Some((scale, def)))
+    }
+
+    // ------------------------------------------------------------------------------------------------ reading
+
+    fn check_patterns(&mut self) {
+        for (kind, pattern) in &self.config.patterns {
+            let pointer = format!("/workflows/patterns/{}", escape(kind));
+            if BUILT_IN_EVIDENCE_KINDS.contains(&kind.as_str()) {
+                self.problems.push(Problem::new("canon.yaml", pointer, format!("`{kind}` is a kind canon defines; a pattern belongs only to a kind the repository declares")));
+            } else if let Err(e) = regex::Regex::new(pattern) {
+                self.problems.push(Problem::new(
+                    "canon.yaml",
+                    pointer,
+                    format!("not a regular expression: {e}"),
+                ));
+            }
+        }
+    }
+
+    fn read_versions(&mut self, repo: &Path, root: &str) {
+        let dir = repo.join(root);
+        let entries = match sorted_entries(&dir) {
+            Ok(entries) => entries,
+            Err(e) => {
+                self.problems.push(Problem::new(
+                    "canon.yaml",
+                    "/workflows/root",
+                    format!("`{root}` is not a directory canon can read: {e}"),
+                ));
+                return;
+            }
+        };
+        for (name, path) in entries {
+            if name.starts_with('.') {
+                continue;
+            }
+            if path.is_dir() {
+                let files = match sorted_entries(&path) {
+                    Ok(files) => files,
+                    Err(e) => {
+                        self.problems.push(Problem::new(
+                            &format!("{root}/{name}"),
+                            "",
+                            format!("cannot be read: {e}"),
+                        ));
+                        continue;
+                    }
+                };
+                for (file_name, file_path) in files {
+                    if let Some(stem) = file_name.strip_suffix(".yaml") {
+                        let file = format!("{root}/{name}/{file_name}");
+                        self.read_version(&file_path, &file, &name, stem);
+                    }
+                }
+            } else if name.ends_with(".yaml") {
+                self.problems.push(Problem::new(&format!("{root}/{name}"), "", "a workflow version belongs at <root>/<workflow-id>/<version>.yaml, not directly under the root"));
+            }
+        }
+    }
+
+    fn read_version(&mut self, path: &Path, file: &str, dir: &str, stem: &str) {
+        let key = format!("{dir}@{stem}");
+        let bytes = match canon_store::eio::read(path) {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                self.problems
+                    .push(Problem::new(file, "", format!("cannot be read: {e}")));
+                self.broken.insert(key);
+                return;
+            }
+        };
+        let digest = digest(&bytes);
+        let def = parse_file::<WorkflowFile>(
+            &bytes,
+            file,
+            crate::file_schema::File::Workflow,
+            &mut self.problems,
+        );
+        if let Some(def) = &def {
+            if def.id != dir {
+                self.problems.push(Problem::new(
+                    file,
+                    "/id",
+                    format!("id `{}` does not match its directory `{dir}`", def.id),
+                ));
+            }
+            if def.version != stem {
+                self.problems.push(Problem::new(
+                    file,
+                    "/version",
+                    format!(
+                        "version `{}` does not match its file name `{stem}.yaml`",
+                        def.version
+                    ),
+                ));
+            }
+        }
+        if def.is_none() || self.problems.iter().any(|p| p.file == file) {
+            self.broken.insert(key.clone());
+        }
+        self.versions.insert(
+            key.clone(),
+            Version {
+                key,
+                file: file.to_string(),
+                digest,
+                def,
+            },
+        );
+    }
+
+    fn read_scale(&mut self, repo: &Path, root: &str, file: &str) {
+        if file == root || file.starts_with(&format!("{root}/")) {
+            self.problems.push(Problem::new(
+                "canon.yaml",
+                "/workflows/scale",
+                format!("the scale file `{file}` lies under `workflows.root` (`{root}`); it belongs outside it"),
+            ));
+        }
+        let bytes = match canon_store::eio::read(repo.join(file)) {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                self.problems.push(Problem::new(
+                    "canon.yaml",
+                    "/workflows/scale",
+                    format!("the scale file `{file}` cannot be read: {e}"),
+                ));
+                self.scale = Some(Scale {
+                    file: file.to_string(),
+                    key: None,
+                    digest: String::new(),
+                    def: None,
+                });
+                return;
+            }
+        };
+        let digest = digest(&bytes);
+        let def = parse_file::<ScaleFile>(
+            &bytes,
+            file,
+            crate::file_schema::File::Scale,
+            &mut self.problems,
+        );
+        if let Some(def) = &def {
+            self.check_scale(file, def);
+        }
+        self.scale = Some(Scale {
+            file: file.to_string(),
+            key: def
+                .as_ref()
+                .map(|d| format!("{SCALE_KEY_PREFIX}{}", d.version)),
+            digest,
+            def,
+        });
+    }
+
+    fn check_scale(&mut self, file: &str, def: &ScaleFile) {
+        let mut ids = BTreeSet::new();
+        // criterion id -> (text, type, highest threshold so far, level index)
+        let mut criteria: BTreeMap<&str, (&str, Option<&str>, Option<f64>)> = BTreeMap::new();
+        let all_steps: BTreeSet<&str> = self
+            .effective
+            .values()
+            .flat_map(|e| e.steps.iter().map(|s| s.id.as_str()))
+            .collect();
+        for (i, level) in def.levels.iter().enumerate() {
+            let at = format!("/levels/{i}");
+            if !ids.insert(level.id.as_str()) {
+                self.problems.push(Problem::new(
+                    file,
+                    format!("{at}/id"),
+                    format!("duplicate level id `{}`", level.id),
+                ));
+            }
+            for (j, criterion) in level.criteria.iter().enumerate() {
+                let cat = format!("{at}/criteria/{j}");
+                let Some(kind) = criterion.answer_type() else {
+                    self.problems.push(Problem::new(file, cat, "a criterion sets exactly one of `yes: true`, `no: true` and `atLeast: <n>`"));
+                    continue;
+                };
+                match criteria.get_mut(criterion.id.as_str()) {
+                    None => {
+                        criteria.insert(
+                            criterion.id.as_str(),
+                            (
+                                criterion.text.as_str(),
+                                Some(kind.as_str()),
+                                criterion.at_least,
+                            ),
+                        );
+                    }
+                    Some((text, seen_kind, highest)) => {
+                        if *text != criterion.text {
+                            self.problems.push(Problem::new(file, format!("{cat}/text"), format!("criterion `{}` has another text than in a lighter level; it keeps one text in every level", criterion.id)));
+                        }
+                        if *seen_kind != Some(kind.as_str()) {
+                            self.problems.push(Problem::new(file, cat.clone(), format!("criterion `{}` is a {} question here and a {} question in a lighter level", criterion.id, kind.as_str(), seen_kind.unwrap_or("?"))));
+                        }
+                        if let (Some(previous), Some(now)) = (*highest, criterion.at_least) {
+                            if now < previous {
+                                self.problems.push(Problem::new(file, format!("{cat}/atLeast"), format!("criterion `{}` needs at least {now} here, less than the {previous} of a lighter level: thresholds do not decrease with heavier levels", criterion.id)));
+                            } else {
+                                *highest = Some(now);
+                            }
+                        }
+                    }
+                }
+            }
+            for (j, workflow) in level.always.iter().enumerate() {
+                if !self.versions.contains_key(&workflow.0) {
+                    self.problems.push(Problem::new(
+                        file,
+                        format!("{at}/always/{j}"),
+                        format!("`{}` names no workflow version", workflow.0),
+                    ));
+                }
+            }
+            if let Some(StepSelection::Some(selectors)) = &level.steps {
+                for (j, selector) in selectors.iter().enumerate() {
+                    if let StepSelector::Step(id) = selector {
+                        if !all_steps.contains(id.as_str()) {
+                            self.problems.push(Problem::new(
+                                file,
+                                format!("{at}/steps/{j}"),
+                                format!("`{id}` names no step of any workflow"),
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ composition
+
+    fn resolve_all(&mut self) {
+        let keys: Vec<String> = self.versions.keys().cloned().collect();
+        let mut memo: BTreeMap<String, Option<Effective>> = BTreeMap::new();
+        for key in keys {
+            let mut stack = Vec::new();
+            self.resolve_key(&key, &mut memo, &mut stack);
+        }
+        for (key, effective) in memo {
+            match effective {
+                Some(effective) => {
+                    self.effective.insert(key, effective);
+                }
+                None => {
+                    self.broken.insert(key);
+                }
+            }
+        }
+    }
+
+    fn resolve_key(
+        &mut self,
+        key: &str,
+        memo: &mut BTreeMap<String, Option<Effective>>,
+        stack: &mut Vec<String>,
+    ) -> Option<Effective> {
+        if let Some(done) = memo.get(key) {
+            return done.clone();
+        }
+        let version = self.versions.get(key)?.clone();
+        let def = version.def.clone()?;
+        if self.broken.contains(key) {
+            memo.insert(key.to_string(), None);
+            return None;
+        }
+        let file = version.file.as_str();
+        let before = self.problems.len();
+        let (steps, chain) = match &def.extends {
+            None => (self.base_steps(key, file, &def), vec![key.to_string()]),
+            Some(parent_key) => {
+                if let Some(at) = stack.iter().position(|k| k == parent_key) {
+                    let mut cycle: Vec<&str> = stack[at..].iter().map(String::as_str).collect();
+                    cycle.push(key);
+                    cycle.push(parent_key);
+                    self.problems.push(Problem::new(
+                        file,
+                        "/extends",
+                        format!("`extends` makes a cycle: {}", cycle.join(" → ")),
+                    ));
+                    memo.insert(key.to_string(), None);
+                    return None;
+                }
+                if parent_key == key {
+                    self.problems.push(Problem::new(
+                        file,
+                        "/extends",
+                        "a workflow cannot extend itself",
+                    ));
+                    memo.insert(key.to_string(), None);
+                    return None;
+                }
+                if !self.versions.contains_key(parent_key) {
+                    let defined = self.keys().join(", ");
+                    self.problems.push(Problem::new(
+                        file,
+                        "/extends",
+                        format!("`{parent_key}` names no workflow version; defined: {defined}"),
+                    ));
+                    memo.insert(key.to_string(), None);
+                    return None;
+                }
+                stack.push(key.to_string());
+                let parent = self.resolve_key(parent_key, memo, stack);
+                stack.pop();
+                let Some(parent) = parent else {
+                    if !self.problems[before..].iter().any(|p| p.file == file) {
+                        self.problems.push(Problem::new(
+                            file,
+                            "/extends",
+                            format!("extends `{parent_key}`, which does not pass check"),
+                        ));
+                    }
+                    memo.insert(key.to_string(), None);
+                    return None;
+                };
+                let steps = self.compose(key, file, &def, parent.steps);
+                let mut chain = parent.chain;
+                chain.push(key.to_string());
+                (steps, chain)
+            }
+        };
+        let effective = Effective {
+            workflow: key.to_string(),
+            id: def.id.clone(),
+            version: def.version.clone(),
+            title: def.title.clone(),
+            file: file.to_string(),
+            extends: def.extends.clone(),
+            chain,
+            labels: def.labels.clone(),
+            steps,
+        };
+        self.check_graph(file, &effective);
+        let ok = self.problems.len() == before;
+        let result = ok.then_some(effective);
+        memo.insert(key.to_string(), result.clone());
+        result
+    }
+
+    /// The steps of a workflow without `extends`: every entry a full step, `requires` defaulting to the previous step.
+    fn base_steps(&mut self, key: &str, file: &str, def: &WorkflowFile) -> Vec<Step> {
+        let mut steps: Vec<Step> = Vec::new();
+        for (i, entry) in def.steps.iter().enumerate() {
+            let at = format!("/steps/{i}");
+            for (set, field) in [
+                (entry.override_.is_some(), "override"),
+                (entry.remove.is_some(), "remove"),
+                (entry.after.is_some(), "after"),
+                (entry.before.is_some(), "before"),
+            ] {
+                if set {
+                    self.problems.push(Problem::new(
+                        file,
+                        format!("{at}/{field}"),
+                        format!("`{field}` is for a workflow that `extends` another"),
+                    ));
+                }
+            }
+            if steps.iter().any(|s| s.id == entry.id) {
+                self.problems.push(Problem::new(
+                    file,
+                    format!("{at}/id"),
+                    format!("duplicate step id `{}`", entry.id),
+                ));
+                continue;
+            }
+            let previous = steps.last().map_or_default(|s| vec![s.id.clone()]);
+            if let Some(step) = self.full_step(key, file, &at, entry, Some(previous)) {
+                steps.push(step);
+            }
+        }
+        steps
+    }
+
+    /// A step from an entry that must be complete: `title`, `evidence` and `next` (and `requires` when there is no
+    /// default) are required.
+    fn full_step(
+        &mut self,
+        key: &str,
+        file: &str,
+        at: &str,
+        entry: &StepEntry,
+        default_requires: Option<Vec<String>>,
+    ) -> Option<Step> {
+        let mut missing = Vec::new();
+        if entry.title.is_none() {
+            missing.push("title");
+        }
+        if entry.evidence.is_none() {
+            missing.push("evidence");
+        }
+        if entry.next.is_none() {
+            missing.push("next");
+        }
+        if entry.requires.is_none() && default_requires.is_none() {
+            missing.push("requires");
+        }
+        if !missing.is_empty() {
+            self.problems.push(Problem::new(
+                file,
+                at,
+                format!(
+                    "step `{}` lacks {}",
+                    entry.id,
+                    missing
+                        .iter()
+                        .map(|f| format!("`{f}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            ));
+            return None;
+        }
+        Some(Step {
+            id: entry.id.clone(),
+            title: entry.title.clone().unwrap_or_default(),
+            inputs: entry.inputs.clone().unwrap_or_default(),
+            outputs: entry.outputs.clone().unwrap_or_default(),
+            done_when: entry.done_when.clone().unwrap_or_default(),
+            evidence: entry.evidence.clone()?,
+            skippable: entry.skippable.unwrap_or(false),
+            requires: entry
+                .requires
+                .clone()
+                .or(default_requires)
+                .unwrap_or_default(),
+            next: entry.next.clone().unwrap_or_default(),
+            role: entry.role.as_ref().map_or_else(Vec::new, |r| {
+                r.names().into_iter().map(str::to_string).collect()
+            }),
+            verify: entry.verify.clone(),
+            hands_to: entry.hands_to.clone().unwrap_or_default(),
+            defined_in: key.to_string(),
+            origin: Origin {
+                file: file.to_string(),
+                pointer: at.to_string(),
+            },
+        })
+    }
+
+    /// The parent's effective steps with `def`'s entries applied in order (module doc).
+    fn compose(
+        &mut self,
+        key: &str,
+        file: &str,
+        def: &WorkflowFile,
+        mut steps: Vec<Step>,
+    ) -> Vec<Step> {
+        for (i, entry) in def.steps.iter().enumerate() {
+            let at = format!("/steps/{i}");
+            let existing = steps.iter().position(|s| s.id == entry.id);
+            if entry.remove == Some(true) {
+                let Some(index) = existing else {
+                    self.problems.push(Problem::new(
+                        file,
+                        format!("{at}/id"),
+                        format!("`remove` names no step `{}` of the parent", entry.id),
+                    ));
+                    continue;
+                };
+                if !steps[index].skippable {
+                    self.problems.push(Problem::new(file, format!("{at}/remove"), format!("step `{}` is required in the parent (not skippable), so it cannot be removed", entry.id)));
+                    continue;
+                }
+                let removed = steps.remove(index).id;
+                for step in &mut steps {
+                    step.next.retain(|id| *id != removed);
+                    step.requires.retain(|id| *id != removed);
+                }
+                continue;
+            }
+            if entry.override_ == Some(true) {
+                let Some(index) = existing else {
+                    self.problems.push(Problem::new(
+                        file,
+                        format!("{at}/id"),
+                        format!("`override` names no step `{}` of the parent", entry.id),
+                    ));
+                    continue;
+                };
+                let step = &mut steps[index];
+                if let Some(v) = &entry.title {
+                    step.title.clone_from(v);
+                }
+                if let Some(v) = &entry.inputs {
+                    step.inputs.clone_from(v);
+                }
+                if let Some(v) = &entry.outputs {
+                    step.outputs.clone_from(v);
+                }
+                if let Some(v) = &entry.done_when {
+                    step.done_when.clone_from(v);
+                }
+                if let Some(v) = &entry.evidence {
+                    step.evidence = v.clone();
+                }
+                if let Some(v) = entry.skippable {
+                    step.skippable = v;
+                }
+                if let Some(v) = &entry.requires {
+                    step.requires.clone_from(v);
+                }
+                if let Some(v) = &entry.next {
+                    step.next.clone_from(v);
+                }
+                if let Some(v) = &entry.role {
+                    step.role = v.names().into_iter().map(str::to_string).collect();
+                }
+                if let Some(v) = &entry.verify {
+                    step.verify = Some(v.clone());
+                }
+                if let Some(v) = &entry.hands_to {
+                    step.hands_to.clone_from(v);
+                }
+                step.defined_in = key.to_string();
+                step.origin = Origin {
+                    file: file.to_string(),
+                    pointer: at.clone(),
+                };
+                continue;
+            }
+            if existing.is_some() {
+                self.problems.push(Problem::new(file, format!("{at}/id"), format!("step `{}` is already defined by the parent: set `override: true` to replace its fields", entry.id)));
+                continue;
+            }
+            let Some(step) = self.full_step(key, file, &at, entry, None) else {
+                continue;
+            };
+            let anchor = match (&entry.after, &entry.before) {
+                (Some(_), Some(_)) => {
+                    self.problems.push(Problem::new(
+                        file,
+                        at.clone(),
+                        "set `after` or `before`, not both",
+                    ));
+                    continue;
+                }
+                (Some(after), None) => {
+                    if let Some(index) = steps.iter().position(|s| s.id == *after) {
+                        index + 1
+                    } else {
+                        self.problems.push(Problem::new(
+                            file,
+                            format!("{at}/after"),
+                            format!("`after` names no step `{after}`"),
+                        ));
+                        continue;
+                    }
+                }
+                (None, Some(before)) => {
+                    if let Some(index) = steps.iter().position(|s| s.id == *before) {
+                        index
+                    } else {
+                        self.problems.push(Problem::new(
+                            file,
+                            format!("{at}/before"),
+                            format!("`before` names no step `{before}`"),
+                        ));
+                        continue;
+                    }
+                }
+                (None, None) => steps.len(),
+            };
+            steps.insert(anchor, step);
+        }
+        steps
+    }
+
+    // ------------------------------------------------------------------------------------------------ checks
+
+    /// The checks of one effective workflow: edges that name no step, self-loops, reachability, terminal steps,
+    /// evidence kinds and `handsTo` outputs.
+    fn check_graph(&mut self, file: &str, effective: &Effective) {
+        if effective.steps.is_empty() {
+            self.problems.push(Problem::new(
+                file,
+                "/steps",
+                "a workflow has at least one step",
+            ));
+            return;
+        }
+        let ids: BTreeSet<&str> = effective.steps.iter().map(|s| s.id.as_str()).collect();
+        let mut edges_ok = true;
+        for step in &effective.steps {
+            let origin = &step.origin;
+            for (field, list) in [("next", &step.next), ("requires", &step.requires)] {
+                for target in list {
+                    if *target == step.id {
+                        edges_ok = false;
+                        self.problems.push(Problem::new(&origin.file, format!("{}/{field}", origin.pointer), format!("step `{}` names itself in `{field}`: a step may point back to an earlier step, never to itself", step.id)));
+                    } else if !ids.contains(target.as_str()) {
+                        edges_ok = false;
+                        self.problems.push(Problem::new(
+                            &origin.file,
+                            format!("{}/{field}", origin.pointer),
+                            format!("step `{}`: `{field}` names no step `{target}`", step.id),
+                        ));
+                    }
+                }
+            }
+            let kind = step.evidence.kind.as_str();
+            if !BUILT_IN_EVIDENCE_KINDS.contains(&kind) && !self.config.patterns.contains_key(kind)
+            {
+                self.problems.push(Problem::new(&origin.file, format!("{}/evidence/kind", origin.pointer), format!("evidence kind `{kind}` has no pattern: declare `workflows.patterns.{kind}` in canon.yaml, or use path, command, review or record")));
+            }
+            for (j, hand) in step.hands_to.iter().enumerate() {
+                if !step.outputs.contains(&hand.output) {
+                    self.problems.push(Problem::new(
+                        &origin.file,
+                        format!("{}/handsTo/{j}/output", origin.pointer),
+                        format!(
+                            "`{}` is not one of the outputs of step `{}`",
+                            hand.output, step.id
+                        ),
+                    ));
+                }
+            }
+        }
+        if !edges_ok {
+            return;
+        }
+        let first = effective.steps[0].id.as_str();
+        let mut reached = effective.reachable_from(first);
+        reached.insert(first.to_string());
+        let terminals: BTreeSet<&str> = effective
+            .steps
+            .iter()
+            .filter(|s| s.next.is_empty())
+            .map(|s| s.id.as_str())
+            .collect();
+        for step in &effective.steps {
+            if !reached.contains(&step.id) {
+                self.problems.push(Problem::new(
+                    &step.origin.file,
+                    step.origin.pointer.clone(),
+                    format!(
+                        "step `{}` is not reachable from the first step `{first}` along `next`",
+                        step.id
+                    ),
+                ));
+            }
+            if !step.next.is_empty()
+                && !effective
+                    .reachable_from(&step.id)
+                    .iter()
+                    .any(|id| terminals.contains(id.as_str()))
+            {
+                self.problems.push(Problem::new(
+                    &step.origin.file,
+                    format!("{}/next", step.origin.pointer),
+                    format!(
+                        "no terminal step (one with an empty `next`) is reachable from step `{}`",
+                        step.id
+                    ),
+                ));
+            }
+        }
+    }
+
+    /// The `handsTo` of every effective workflow: its target exists, and the edges make no cycle.
+    fn check_hands_to(&mut self) {
+        let mut edges: BTreeMap<(String, String), Vec<(String, String)>> = BTreeMap::new();
+        let mut found: Vec<(String, Problem)> = Vec::new();
+        for effective in self.effective.values() {
+            for step in &effective.steps {
+                for (j, hand) in step.hands_to.iter().enumerate() {
+                    let pointer = format!("{}/handsTo/{j}", step.origin.pointer);
+                    match self.effective.get(&hand.workflow) {
+                        None => found.push((
+                            effective.workflow.clone(),
+                            Problem::new(
+                                &step.origin.file,
+                                format!("{pointer}/workflow"),
+                                format!(
+                                    "`{}` names no workflow version that passes check",
+                                    hand.workflow
+                                ),
+                            ),
+                        )),
+                        Some(target) if target.step(&hand.step).is_none() => found.push((
+                            effective.workflow.clone(),
+                            Problem::new(
+                                &step.origin.file,
+                                format!("{pointer}/step"),
+                                format!("`{}` has no step `{}`", hand.workflow, hand.step),
+                            ),
+                        )),
+                        Some(_) => edges
+                            .entry((effective.workflow.clone(), step.id.clone()))
+                            .or_default()
+                            .push((hand.workflow.clone(), hand.step.clone())),
+                    }
+                }
+            }
+        }
+        if let Some(cycle) = find_cycle(&edges) {
+            let (workflow, step) = &cycle[0];
+            if let Some(origin) = self
+                .effective
+                .get(workflow)
+                .and_then(|e| e.step(step))
+                .map(|s| s.origin.clone())
+            {
+                let path: Vec<String> = cycle.iter().map(|(w, s)| format!("{w}:{s}")).collect();
+                for (w, _) in &cycle {
+                    self.broken.insert(w.clone());
+                }
+                found.push((
+                    workflow.clone(),
+                    Problem::new(
+                        &origin.file,
+                        format!("{}/handsTo", origin.pointer),
+                        format!("`handsTo` makes a cycle: {}", path.join(" → ")),
+                    ),
+                ));
+            }
+        }
+        for (workflow, problem) in found {
+            self.broken.insert(workflow);
+            self.problems.push(problem);
+        }
+    }
+
+    /// The lock text with a line for every version (and the scale file) not yet locked, and the keys it adds; `None`
+    /// when nothing is to add.
+    pub fn lock_appended(&self) -> Option<(String, Vec<String>)> {
+        let missing: Vec<(String, String)> = self
+            .lock_states()
+            .into_iter()
+            .filter(|(_, _, _, state)| *state == LockState::Unlocked)
+            .map(|(key, _, digest, _)| (key, digest))
+            .collect();
+        if missing.is_empty() {
+            return None;
+        }
+        let mut text = self.lock.text.clone();
+        if text.is_empty() {
+            text.push_str("# canon workflows lock: the digest of every published workflow and scale version.\n# Written by `canon workflows lock` only; a line is never rewritten. Commit it with the definitions.\n");
+        } else if !text.ends_with('\n') {
+            text.push('\n');
+        }
+        for (key, digest) in &missing {
+            text.push_str(&format!("{key} {digest}\n"));
+        }
+        Some((text, missing.into_iter().map(|(key, _)| key).collect()))
+    }
+}
+
+/// A JSON Pointer token of `key` (RFC 6901).
+fn escape(key: &str) -> String {
+    key.replace('~', "~0").replace('/', "~1")
+}
+
+fn sorted_entries(dir: &Path) -> std::io::Result<Vec<(String, PathBuf)>> {
+    let mut entries: Vec<(String, PathBuf)> = std::fs::read_dir(dir)?
+        .filter_map(Result::ok)
+        .map(|entry| {
+            (
+                entry.file_name().to_string_lossy().to_string(),
+                entry.path(),
+            )
+        })
+        .collect();
+    entries.sort();
+    Ok(entries)
+}
+
+/// `bytes` as a document of `schema`: its schema violations as problems, and the parsed value when there are none.
+fn parse_file<T: serde::de::DeserializeOwned>(
+    bytes: &[u8],
+    file: &str,
+    schema: crate::file_schema::File,
+    problems: &mut Vec<Problem>,
+) -> Option<T> {
+    let yaml: serde_yaml::Value = match serde_yaml::from_slice(bytes) {
+        Ok(yaml) => yaml,
+        Err(e) => {
+            problems.push(Problem::new(file, "", format!("not YAML: {e}")));
+            return None;
+        }
+    };
+    let violations = crate::file_schema::yaml_value_violations(schema, yaml.clone());
+    if !violations.is_empty() {
+        for violation in violations {
+            problems.push(Problem::new(file, violation.pointer, violation.message));
+        }
+        return None;
+    }
+    match serde_yaml::from_value::<T>(yaml) {
+        Ok(value) => Some(value),
+        Err(e) => {
+            problems.push(Problem::new(file, "", e.to_string()));
+            None
+        }
+    }
+}
+
+fn read_lock(repo: &Path, problems: &mut Vec<Problem>) -> Result<Lock, CliError> {
+    let text = match canon_store::eio::read_to_string(repo.join(LOCK_FILE)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Lock::default()),
+        Err(e) => {
+            return Err(crate::read_cause::repo_error(format!(
+                "{LOCK_FILE} could not be read: {e}"
+            )))
+        }
+    };
+    let mut entries = BTreeMap::new();
+    for (n, line) in text.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let mut parts = trimmed.split_whitespace();
+        match (parts.next(), parts.next(), parts.next()) {
+            (Some(key), Some(digest), None)
+                if digest.len() == 71
+                    && digest.starts_with("sha256:")
+                    && digest[7..]
+                        .bytes()
+                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) =>
+            {
+                if entries
+                    .insert(key.to_string(), digest.to_string())
+                    .is_some()
+                {
+                    problems.push(Problem::new(
+                        LOCK_FILE,
+                        "",
+                        format!("line {}: `{key}` is locked twice", n + 1),
+                    ));
+                }
+            }
+            _ => problems.push(Problem::new(
+                LOCK_FILE,
+                "",
+                format!(
+                    "line {}: not `<id>@<version> sha256:<64 hex digits>`",
+                    n + 1
+                ),
+            )),
+        }
+    }
+    Ok(Lock { entries, text })
+}
+
+/// One cycle of `edges`, as its nodes in order, when there is one.
+fn find_cycle(
+    edges: &BTreeMap<(String, String), Vec<(String, String)>>,
+) -> Option<Vec<(String, String)>> {
+    fn visit(
+        node: &(String, String),
+        edges: &BTreeMap<(String, String), Vec<(String, String)>>,
+        done: &mut BTreeSet<(String, String)>,
+        path: &mut Vec<(String, String)>,
+    ) -> Option<Vec<(String, String)>> {
+        if let Some(at) = path.iter().position(|n| n == node) {
+            return Some(path[at..].to_vec());
+        }
+        if done.contains(node) {
+            return None;
+        }
+        path.push(node.clone());
+        for next in edges.get(node).into_iter().flatten() {
+            if let Some(cycle) = visit(next, edges, done, path) {
+                return Some(cycle);
+            }
+        }
+        path.pop();
+        done.insert(node.clone());
+        None
+    }
+    let mut done = BTreeSet::new();
+    for node in edges.keys() {
+        let mut path = Vec::new();
+        if let Some(cycle) = visit(node, edges, &mut done, &mut path) {
+            return Some(cycle);
+        }
+    }
+    None
+}
+
+/// A refusal whose registry code (`<SUBJECT>_<CONDITION>`) carries the brief's name for the case as its reason:
+/// `WORKFLOW_NOT_FOUND` with reason `WORKFLOW_UNKNOWN`, `WORKFLOW_STEP_CONFLICT` with `WORKFLOW_STEP_OUT_OF_ORDER`, ...
+pub fn refusal(code: &'static str, reason: &'static str, message: impl Into<String>) -> CliError {
+    crate::cli_error::refused(code, message).reason(reason)
+}

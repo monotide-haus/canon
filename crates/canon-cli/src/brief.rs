@@ -354,6 +354,10 @@ pub struct BriefStatus {
     /// refuses them. Set by `canon status`; omitted when no scenario is held.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub held_scenarios: Option<usize>,
+    /// Where the change stands in its workflows (0.58): set by `canon status` when the repository configures workflows
+    /// and the change has an event or a tagged record.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<crate::workflow::commands::WorkflowSummary>,
 }
 
 impl BriefStatus {
@@ -454,6 +458,7 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
             advisory_rules: Vec::new(),
             old_format: None,
             held_scenarios: None,
+            workflow: None,
         });
     };
     let brief = canon_brief(repo, change);
@@ -501,6 +506,7 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
                 advisory_rules: Vec::new(),
                 old_format,
                 held_scenarios: None,
+                workflow: None,
             }
         }
         None if proposed => return None,
@@ -525,6 +531,7 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
             advisory_rules: Vec::new(),
             old_format: None,
             held_scenarios: None,
+            workflow: None,
         },
     };
     Some(status)

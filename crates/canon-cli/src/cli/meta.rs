@@ -6,6 +6,7 @@ use super::{
     DivergenceCliCommand, EvidenceCommand, FeatureCommand, FindingCommand, GateCommand,
     InventoryCommand, LedgerCommand, PluginCommand, PolicyCommand, PromptCommand, RemoteCommand,
     ReportCommand, ReviewCommand, ScenarioCommand, StrategyCommand, SubjectCommand, TaskCommand,
+    WorkflowCommand,
 };
 use crate::schema::{meta_for, CommandMeta};
 
@@ -88,6 +89,16 @@ pub fn path(cmd: &Command) -> &'static str {
             FindingCommand::Add(_) => "findings create",
             FindingCommand::Close(_) => "findings close",
             FindingCommand::List(_) => "findings list",
+        },
+        Command::Workflow { action } => match action {
+            WorkflowCommand::Check(_) => "workflows check",
+            WorkflowCommand::Lock(_) => "workflows lock",
+            WorkflowCommand::Show(_) => "workflows show",
+            WorkflowCommand::Status(_) => "workflows status",
+            WorkflowCommand::Done(_) => "workflows done",
+            WorkflowCommand::Skip(_) => "workflows skip",
+            WorkflowCommand::Judge(_) => "workflows judge",
+            WorkflowCommand::Verify(_) => "workflows verify",
         },
         Command::Review { action } => match action {
             ReviewCommand::Scenario(_) => "reviews scenario",

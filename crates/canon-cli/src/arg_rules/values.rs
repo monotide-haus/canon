@@ -130,6 +130,15 @@ pub(crate) static TABLES: Tables = Tables {
         ),
         name(&["strategies rollback"], "actor"),
         name(&["subjects move", "subjects create"], "actor"),
+        name(
+            &[
+                "workflows done",
+                "workflows skip",
+                "workflows judge",
+                "workflows verify",
+            ],
+            "actor",
+        ),
         // ------------------------------------------------------------------------------------------- a name: --approver
         name(
             &[

@@ -321,12 +321,21 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
 
 /// A git repo with the story every example tells: subject `demo`, change `add-login`,
 /// scenario `auth.login.01` (and `.02`, after the last index sync), finding 1, one
-/// evidence record; committed.
+/// evidence record, the locked workflow `delivery@1.0.0` and scale file with `build` done (0.58); committed.
 pub fn fixture(home: &Path) -> TempDir {
     let dir = TempDir::new().unwrap();
     let repo = dir.path();
     git(repo, &["init", "-q", "."]);
     ok(repo, home, &["init", "--no-harness"]);
+    let config = std::fs::read_to_string(repo.join("canon.yaml")).unwrap();
+    put(
+        repo,
+        "canon.yaml",
+        &format!("{WORKFLOWS_YAML}{config}"),
+    );
+    put(repo, "workflows/delivery/1.0.0.yaml", DELIVERY_WORKFLOW);
+    put(repo, "workflows-scale/1.0.0.yaml", STORY_SCALE);
+    ok(repo, home, &["workflows", "lock"]);
     ok(
         repo,
         home,
@@ -441,6 +450,26 @@ pub fn fixture(home: &Path) -> TempDir {
             "Sign out",
             "--feature",
             feature,
+        ],
+    );
+    // `build` of `delivery@1.0.0` done by another actor and session than the `workflows verify` example's.
+    ok(
+        repo,
+        home,
+        &[
+            "workflows",
+            "done",
+            "add-login",
+            "--workflow",
+            "delivery@1.0.0",
+            "--step",
+            "build",
+            "--evidence",
+            "cargo test",
+            "--actor",
+            "impl",
+            "--session",
+            "s1",
         ],
     );
     git(repo, &["add", "-A"]);
@@ -592,6 +621,16 @@ pub fn put(repo: &Path, rel: &str, content: &str) {
     std::fs::create_dir_all(target.parent().unwrap()).unwrap();
     std::fs::write(target, content).unwrap();
 }
+
+/// The `workflows:` section of the story's canon.yaml (0.58).
+pub const WORKFLOWS_YAML: &str =
+    "workflows:\n  root: workflows\n  scale: workflows-scale/1.0.0.yaml\n";
+
+/// The story's workflow: the examples record `build` done, skip `design` and verify `build`.
+pub const DELIVERY_WORKFLOW: &str = "schema: workflow/1\nid: delivery\nversion: 1.0.0\ntitle: Delivery\nsteps:\n  - {id: build, title: Build, requires: [], evidence: {required: true, kind: command}, next: [design]}\n  - {id: design, title: Design, requires: [], skippable: true, evidence: {required: false, kind: path}, next: [ship]}\n  - {id: ship, title: Ship, evidence: {required: false, kind: path}, next: []}\n";
+
+/// The story's scale file: the `workflows judge` example judges `standard`.
+pub const STORY_SCALE: &str = "schema: scale/1\nversion: 1.0.0\nlevels:\n  - id: standard\n    title: Standard\n    criteria:\n      - {id: touches-users, text: Does the change touch what users see?, yes: true}\n      - {id: files, text: How many files change?, atLeast: 3}\n    steps: all\n";
 
 pub const MANIFEST: &str = r#"{"manifestVersion":1,"capabilityVersion":1,"selectedDocs":[],"examples":[],"toolSchemas":[],"injectedGuidance":[]}"#;
 

@@ -137,7 +137,7 @@ canon evidence approval-payload --project root --scenario auth.login.01 --approv
 ```
 ```text
 # Export a redacted retention manifest without deleting records
-usage: canon export --kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state> [--before <TIMESTAMP>] [--after <TIMESTAMP>] [--output <FILE>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>] [--dry-run]
+usage: canon export --kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event> [--before <TIMESTAMP>] [--after <TIMESTAMP>] [--output <FILE>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>] [--dry-run]
 ```
 ```bash
 canon export --kind evidence --output evidence.json --json
@@ -267,7 +267,7 @@ canon purge --kind run --before 2020-01-01T00:00:00Z --json
 ```
 ```text
 # Read stored records
-usage: canon query --kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon query --kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon query --kind evidence --json
@@ -393,7 +393,7 @@ canon schema --json
 ```
 ```text
 # Search records, brief sections and scenario text, with each hit's neighbors in the record graph
-usage: canon search <TEXT> [--node-kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|brief>]* [--expand <N>] [--top <N>]
+usage: canon search <TEXT> [--node-kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|brief>]* [--expand <N>] [--top <N>]
 ```
 ```bash
 canon search timeout --node-kind finding --json
@@ -509,6 +509,62 @@ usage: canon trace <TRACE_ID>
 ```
 ```bash
 canon trace add-login_1_1 --json
+```
+```text
+# Check every workflow definition and the scale file (workflow/1, scale/1)
+usage: canon workflows check
+```
+```bash
+canon workflows check --json
+```
+```text
+# Record a step of a change done (a workflow_event); refused when a step it requires is pending, or its evidence does not fit the step's kind
+usage: canon workflows done <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --actor <ACTOR_ID> [--evidence <TEXT>] [--workflow-role <NAME>] [--from <EVENT_ID>] [--session <SESSION_ID>] [--dry-run]
+```
+```bash
+canon workflows done add-login --workflow delivery@1.0.0 --step build --evidence "cargo test" --actor impl-1 --session 0f3a9c --json
+```
+```text
+# Record the change's scale level with an answer to every criterion (a workflow_event); a level below the one the answers force is refused
+usage: canon workflows judge <CHANGE_ID> --level <LEVEL_ID> --actor <ACTOR_ID> [--answer <TEXT>]* [--session <SESSION_ID>] [--dry-run]
+```
+```bash
+canon workflows judge add-login --level standard --answer touches-users=yes --answer files=4 --actor planner-1 --session 0f3a9c --json
+```
+```text
+# Lock every well-formed workflow and scale version not yet locked
+usage: canon workflows lock
+```
+```bash
+canon workflows lock --json
+```
+```text
+# Show one workflow version as written, or with --effective its steps after composition (extends)
+usage: canon workflows show <ID> [--effective]
+```
+```bash
+canon workflows show delivery@1.0.0 --effective --json
+```
+```text
+# Record a skippable step of a change skipped, with the rationale (a workflow_event)
+usage: canon workflows skip <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --rationale <TEXT> --actor <ACTOR_ID> [--session <SESSION_ID>] [--dry-run]
+```
+```bash
+canon workflows skip add-login --workflow delivery@1.0.0 --step design --rationale "no UI in this change" --actor impl-1 --session 0f3a9c --json
+```
+```text
+# Show where a change stands in its workflows
+usage: canon workflows status <CHANGE_ID>
+```
+```bash
+canon workflows status add-login --json
+```
+```text
+# Record the independent verification of a done step (a workflow_event)
+usage: canon workflows verify <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --result <pass|fail> --actor <ACTOR_ID> [--workflow-role <NAME>] [--session <SESSION_ID>] [--dry-run]
+```
+```bash
+canon workflows verify add-login --workflow delivery@1.0.0 --step build --result pass --actor reviewer-1 --session 7b2e10 --json
 ```
 <!-- canon:generated commands-orchestrator end -->
 

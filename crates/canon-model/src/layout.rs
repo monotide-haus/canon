@@ -300,6 +300,9 @@ pub fn components(kind: RecordKind, json: &Value) -> Result<Vec<Component>, Evid
             Component::Int(int(json, "seq")?),
         ],
         RecordKind::ChangeState => vec![id(json, "change_id")?],
+        RecordKind::WorkflowEvent => {
+            vec![id(json, "change_id")?, Component::Int(int(json, "seq")?)]
+        }
     })
 }
 
@@ -320,6 +323,7 @@ pub fn template(kind: RecordKind) -> String {
         RecordKind::Subject => "{subject_id}",
         RecordKind::Finding => "{change_id}_{round}_{seq}",
         RecordKind::ChangeState => "{change_id}",
+        RecordKind::WorkflowEvent => "{change_id}_{seq}",
     };
     format!("kind={}/{parts}_{{digest8}}.json", kind.as_str())
 }

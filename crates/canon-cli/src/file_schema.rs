@@ -12,6 +12,8 @@ pub enum File {
     PolicyYaml,
     PolicyApproval,
     ApprovalRelay,
+    Workflow,
+    Scale,
 }
 
 impl File {
@@ -22,7 +24,33 @@ impl File {
             File::PolicyYaml => "policy-yaml.schema.json",
             File::PolicyApproval => "policy-approval.schema.json",
             File::ApprovalRelay => "approval-relay.schema.json",
+            File::Workflow => "workflow.schema.json",
+            File::Scale => "scale.schema.json",
         }
+    }
+
+    /// The published format `canon schema <name>` answers with (0.58): `workflow` and `scale`.
+    pub fn format(name: &str) -> Option<File> {
+        match name {
+            "workflow" => Some(File::Workflow),
+            "scale" => Some(File::Scale),
+            _ => None,
+        }
+    }
+
+    /// The name the catalog's `schemas` answer keys the format by (`Workflow` for `workflow/1`, `Scale` for `scale/1`;
+    /// a catalog schema name is one word of letters and digits); the file name for the others.
+    pub const fn schema_name(self) -> &'static str {
+        match self {
+            File::Workflow => "Workflow",
+            File::Scale => "Scale",
+            other => other.schema(),
+        }
+    }
+
+    /// The schema as a JSON value (`canon schema workflow|scale --json` prints it).
+    pub fn document(self) -> &'static serde_json::Value {
+        &compiled(self).0
     }
 }
 
@@ -240,7 +268,7 @@ mod tests {
     }
 
     /// Every section of canon.yaml with a valid value: the fixture of format.files.03.
-    const FIFTEEN_SECTIONS: &str = "\
+    const EVERY_SECTION: &str = "\
 handoff_templates: [gihoek]
 storage:
   mode: remote
@@ -292,29 +320,35 @@ webhook:
   enabled: true
 no_rollback:
   window_hours: 48
+workflows:
+  root: workflows
+  required: true
+  patterns:
+    ticket: \"^[A-Z]+-[0-9]+$\"
+  scale: scale/1.0.0.yaml
 ";
 
-    /// format.files.03 (F1, failure path): one canon.yaml carrying all fifteen sections validates against
+    /// format.files.03 (F1, failure path): one canon.yaml carrying all sixteen sections (0.58 added `workflows`) validates against
     /// `canon-yaml.schema.json` and every section's reader reads it; a key a reader reads but the schema lacks would
     /// fail the validation here.
     #[test]
     fn format_files_03_a_canon_yaml_with_every_section_validates_and_reads() {
-        assert_eq!(top_level_keys(File::CanonYaml).len(), 15);
-        let doc: serde_yaml::Mapping = serde_yaml::from_str(FIFTEEN_SECTIONS).unwrap();
+        assert_eq!(top_level_keys(File::CanonYaml).len(), 16);
+        let doc: serde_yaml::Mapping = serde_yaml::from_str(EVERY_SECTION).unwrap();
         let mut keys: Vec<&str> = doc.keys().filter_map(serde_yaml::Value::as_str).collect();
         let mut known = top_level_keys(File::CanonYaml);
         keys.sort_unstable();
         known.sort_unstable();
         assert_eq!(keys, known);
         assert_eq!(
-            yaml_violations(File::CanonYaml, FIFTEEN_SECTIONS),
+            yaml_violations(File::CanonYaml, EVERY_SECTION),
             Some(Vec::new())
         );
 
         let dir = tempfile::tempdir().unwrap();
         let repo = dir.path();
         let canon_yaml = repo.join("canon.yaml");
-        std::fs::write(&canon_yaml, FIFTEEN_SECTIONS).unwrap();
+        std::fs::write(&canon_yaml, EVERY_SECTION).unwrap();
         std::fs::create_dir_all(repo.join("plans")).unwrap();
         std::fs::create_dir_all(repo.join(".canon/specs")).unwrap();
         std::fs::create_dir_all(repo.join("docs")).unwrap();
@@ -323,8 +357,8 @@ no_rollback:
             "# Modules\n\n```yaml\nmodules:\n  - name: cli\n```\n",
         )
         .unwrap();
-        canon_model::TemplateRegistry::from_manifest(FIFTEEN_SECTIONS, Vec::new()).unwrap();
-        canon_store::storage::StorageConfig::from_yaml(FIFTEEN_SECTIONS).unwrap();
+        canon_model::TemplateRegistry::from_manifest(EVERY_SECTION, Vec::new()).unwrap();
+        canon_store::storage::StorageConfig::from_yaml(EVERY_SECTION).unwrap();
         let plans = crate::plans::load_plan_sources_from_config(&canon_yaml, repo).unwrap();
         assert_eq!(plans.len(), 1);
         assert_eq!(
@@ -334,8 +368,7 @@ no_rollback:
             1
         );
         assert!(
-            crate::artifact_ingest::load_artifact_source_config(repo, FIFTEEN_SECTIONS)
-                .native_records
+            crate::artifact_ingest::load_artifact_source_config(repo, EVERY_SECTION).native_records
         );
         assert_eq!(
             crate::skills::configured_providers(&canon_yaml)
@@ -343,7 +376,7 @@ no_rollback:
                 .map(|p| p.len()),
             Some(2)
         );
-        assert!(crate::language::declared_from_yaml(FIFTEEN_SECTIONS)
+        assert!(crate::language::declared_from_yaml(EVERY_SECTION)
             .unwrap()
             .is_some());
         assert_eq!(
@@ -355,9 +388,14 @@ no_rollback:
         assert!(crate::brief_refs::RequireRefs::load(repo)
             .unwrap()
             .is_some());
-        let learn = canon_learn::LearnConfig::from_manifest(FIFTEEN_SECTIONS).unwrap();
+        let learn = canon_learn::LearnConfig::from_manifest(EVERY_SECTION).unwrap();
         assert_eq!(learn.extra_roles.len(), 1);
-        let webhook = canon_learn::WebhookConfig::from_manifest(FIFTEEN_SECTIONS).unwrap();
+        let webhook = canon_learn::WebhookConfig::from_manifest(EVERY_SECTION).unwrap();
         assert!(webhook.enabled);
+        let workflows = crate::workflow::define::config(repo).unwrap();
+        assert_eq!(workflows.root.as_deref(), Some("workflows"));
+        assert!(workflows.required);
+        assert_eq!(workflows.patterns.len(), 1);
+        assert_eq!(workflows.scale.as_deref(), Some("scale/1.0.0.yaml"));
     }
 }

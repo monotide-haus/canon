@@ -16,7 +16,7 @@ use crate::family::FamilyKind;
 use crate::handoff::Handoff;
 use crate::records::{
     Change, ChangeState, Divergence, EvidenceRecord, Finding, Review, Run, Scenario, StrategyItem,
-    Subject, Task, Trajectory,
+    Subject, Task, Trajectory, WorkflowEvent,
 };
 
 /// One `(kind, schema)` pair per one of the twelve closed record kinds
@@ -40,6 +40,7 @@ pub fn record_schemas() -> Vec<(RecordKind, schemars::Schema)> {
         (RecordKind::Subject, schema_for!(Subject)),
         (RecordKind::Finding, schema_for!(Finding)),
         (RecordKind::ChangeState, schema_for!(ChangeState)),
+        (RecordKind::WorkflowEvent, schema_for!(WorkflowEvent)),
     ]
 }
 
@@ -131,7 +132,7 @@ pub fn pretty_family_schemas() -> Vec<(String, String)> {
 /// carries its `$id` under [`crate::files::SCHEMA_ID_BASE`]; the brief's also carries the section set the template
 /// defines (`x-canon-sections`), which is markdown and so no part of the JSON the schema validates.
 pub fn file_schemas() -> Vec<(&'static str, schemars::Schema)> {
-    use crate::files::{approval, brief, canon_yaml, policy_yaml};
+    use crate::files::{approval, brief, canon_yaml, policy_yaml, workflow};
     let mut relay = schema_for!(Vec<approval::ApprovalRelayEntry>);
     relay.insert(
         "title".to_string(),
@@ -151,6 +152,8 @@ pub fn file_schemas() -> Vec<(&'static str, schemars::Schema)> {
             schema_for!(approval::PolicyApproval),
         ),
         ("approval-relay.schema.json", relay),
+        ("workflow.schema.json", schema_for!(workflow::WorkflowFile)),
+        ("scale.schema.json", schema_for!(workflow::ScaleFile)),
     ];
     for (name, schema) in &mut files {
         schema.insert(
@@ -182,7 +185,7 @@ mod tests {
     #[test]
     fn tier_retired_12_emits_exactly_one_schema_per_record_kind() {
         let schemas = record_schemas();
-        assert_eq!(schemas.len(), 13);
+        assert_eq!(schemas.len(), 14);
         let mut seen = std::collections::HashSet::new();
         for (kind, _) in &schemas {
             assert!(seen.insert(*kind), "{kind:?} emitted twice");
@@ -210,7 +213,7 @@ mod tests {
 
     /// format.files.01 (F1): the five file schemas, one per document, each JSON Schema 2020-12 with its permanent `$id`.
     #[test]
-    fn format_files_01_five_file_schemas_each_with_its_id() {
+    fn format_files_01_every_file_schema_carries_its_id() {
         let schemas = file_schemas();
         let names: Vec<&str> = schemas.iter().map(|(name, _)| *name).collect();
         assert_eq!(
@@ -220,7 +223,9 @@ mod tests {
                 "canon-yaml.schema.json",
                 "policy-yaml.schema.json",
                 "policy-approval.schema.json",
-                "approval-relay.schema.json"
+                "approval-relay.schema.json",
+                "workflow.schema.json",
+                "scale.schema.json"
             ]
         );
         for (name, schema) in schemas {

@@ -37,6 +37,14 @@
         "type": "string"
       }
     },
+    "step": {
+      "description": "The step of `workflow` the brief was written in (0.58).",
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
     "touches": {
       "description": "What the brief deletes, whom it contacts, whose hands it needs, what it costs (0.53); `[]` declares none of the\nfour, no key declares nothing.",
       "type": [
@@ -56,6 +64,14 @@
       "items": {
         "$ref": "#/$defs/Waiver"
       }
+    },
+    "workflow": {
+      "description": "The workflow the brief was written in, `<id>@<version>` (0.58); set before approval with `step`.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$"
     }
   },
   "additionalProperties": false,

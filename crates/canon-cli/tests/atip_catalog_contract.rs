@@ -76,9 +76,23 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         operations.insert("briefs.attribute"),
         "duplicate briefs.attribute"
     );
+    // 0.58 added the `workflows` collection (`canon-0-58-workflow-step`).
+    for id in [
+        "workflows.check",
+        "workflows.lock",
+        "workflows.show",
+        "workflows.status",
+        "workflows.done",
+        "workflows.skip",
+        "workflows.judge",
+        "workflows.verify",
+    ] {
+        assert!(operations.insert(id), "duplicate {id}");
+    }
+    collections.insert("workflows");
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (96, 17, 6)
+        (104, 18, 6)
     );
     assert_eq!(
         tree["data"]["operations"]
@@ -567,7 +581,8 @@ fn atip_claim20_11_registry_declares_outcomes_without_exit_codes() {
             "GATE_CHECK_FAILED",
             "REPORT_CHECK_FAILED",
             "SELFTEST_FAILED",
-            "SKILLS_CHECK_FAILED"
+            "SKILLS_CHECK_FAILED",
+            "WORKFLOW_CHECK_FAILED"
         ])
     );
     assert_eq!(

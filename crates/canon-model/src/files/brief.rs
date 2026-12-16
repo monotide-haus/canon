@@ -222,6 +222,14 @@ pub struct BriefFrontmatter {
     /// The imports the change depends on (0.56): `<repo>@<sha>:<path>` strings, or `{ none: "<reason>" }`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub imports: Option<Imports>,
+    /// The workflow the brief was written in, `<id>@<version>` (0.58); set before approval with `step`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(pattern(crate::files::workflow::REF_PATTERN))]
+    pub workflow: Option<String>,
+    /// The step of `workflow` the brief was written in (0.58).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(pattern(crate::files::workflow::ID_PATTERN))]
+    pub step: Option<String>,
 }
 
 /// One `waive` entry: the rule and section of the finding it waives, why, and optionally text the finding must hold.

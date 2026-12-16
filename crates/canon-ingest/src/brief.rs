@@ -149,6 +149,15 @@ pub struct ImportsDecl {
     pub value: Imports,
 }
 
+/// The `workflow` and `step` keys of the frontmatter (0.58), as written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkflowTag {
+    /// The file line of the `workflow:` key (of `step:` when only that is written).
+    pub line: usize,
+    pub workflow: Option<String>,
+    pub step: Option<String>,
+}
+
 /// What the frontmatter said.
 #[derive(Debug, Clone, Default)]
 pub struct Frontmatter {
@@ -164,6 +173,8 @@ pub struct Frontmatter {
     pub modules: Option<Modules>,
     /// The `imports` it declares (0.56): `None` when the key is absent.
     pub imports: Option<ImportsDecl>,
+    /// The `workflow` and `step` it is tagged with (0.58): `None` when neither key is present.
+    pub tag: Option<WorkflowTag>,
     /// `(line, message)`: YAML that does not parse, an unknown key, an
     /// unknown kind, a `waive` that is not a list, a `touches` that is not a list of the four values, a `modules` that is not a list of text. Then no waiver is read.
     pub problems: Vec<(usize, String)>,
@@ -453,6 +464,27 @@ fn parse_frontmatter(text: &str, end_line: usize) -> Frontmatter {
                     value: imports_of(value),
                 });
             }
+            Some(key @ ("workflow" | "step")) => match value.as_str().map(str::trim) {
+                Some(given) if !given.is_empty() => {
+                    let tag = out.tag.get_or_insert_with(|| WorkflowTag {
+                        line: key_line(text, end_line, &format!("{key}:")),
+                        workflow: None,
+                        step: None,
+                    });
+                    if key == "workflow" {
+                        tag.line = key_line(text, end_line, "workflow:");
+                        tag.workflow = Some(given.to_string());
+                    } else {
+                        tag.step = Some(given.to_string());
+                    }
+                }
+                _ => out.problems.push((
+                    key_line(text, end_line, &format!("{key}:")),
+                    format!(
+                        "`{key}` must be text: `workflow: <id>@<version>` and `step: <step-id>`"
+                    ),
+                )),
+            },
             Some(other) => out.problems.push((
                 1,
                 format!(

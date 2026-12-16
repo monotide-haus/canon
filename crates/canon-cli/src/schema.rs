@@ -124,6 +124,14 @@ pub const META: &[CommandMeta] = &[
     row("findings create", Write, &[R]),
     row("findings close", Write, &[R]),
     row("findings list", Read, EVERYONE),
+    row("workflows check", Read, EVERYONE),
+    row("workflows lock", Write, &[P, O]),
+    row("workflows show", Read, EVERYONE),
+    row("workflows status", Read, EVERYONE),
+    row("workflows done", Write, EVERYONE),
+    row("workflows skip", Write, EVERYONE),
+    row("workflows judge", Write, &[P, O]),
+    row("workflows verify", Write, &[R, O]),
     row("format", Read, EVERYONE),
     row("gate check", Read, EVERYONE),
     row("gate install-hooks", Write, &[O]),
@@ -344,6 +352,27 @@ pub fn run(matches: &clap::ArgMatches, as_role: Option<Role>) -> u8 {
             "canon schema <OPERATION> --schemas --json",
         ))
         .emit(CMD, json);
+    }
+    // 0.58: the file formats canon publishes for a repository to write, `workflow/1` and `scale/1`, by their names. The answer
+    // is the catalog's `schemas` kind for `workflows.check`, the operation that validates them, holding the one format named.
+    if let (1, Some(file)) = (
+        arguments.len(),
+        arguments
+            .get("operation")
+            .and_then(Value::as_str)
+            .and_then(crate::file_schema::File::format),
+    ) {
+        let data = json!({
+            "kind": "schemas",
+            "operation": "workflows.check",
+            "schemas": { file.schema_name(): file.document() },
+        });
+        if json {
+            crate::json_out::data("schema", &SchemaReport(data));
+        } else {
+            print_human(&data);
+        }
+        return 0;
     }
     let catalog = &crate::spec::projection().catalog;
     let data = match catalog.schema_answer(&arguments) {

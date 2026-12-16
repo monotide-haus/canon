@@ -2746,6 +2746,10 @@ pub fn check_text(
         evaluation.approved = false;
         evaluation.approval = approval;
     }
+    // 0.58: the brief's `workflow:`/`step:` keys, checked like the tag of any record (F3, F6).
+    if !evaluation.legacy && !evaluation.old_format {
+        crate::workflow::commands::check_brief_tag(repo, &change, text, evaluation.approved)?;
+    }
     Ok(Checked {
         change,
         brief: rel(repo, path),

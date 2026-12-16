@@ -105,5 +105,6 @@ pub mod subject;
 pub mod suggest;
 pub mod timestamp;
 pub mod validators;
+pub mod workflow;
 pub mod write_lock;
 pub mod write_mode;

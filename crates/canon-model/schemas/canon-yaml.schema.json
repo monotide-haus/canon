@@ -155,6 +155,17 @@
         }
       ]
     },
+    "workflows": {
+      "description": "The workflow definitions, the scale file and the team's evidence patterns (0.58).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WorkflowsSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "write": {
       "description": "Whether a staged write promotes in the same run.",
       "anyOf": [
@@ -642,6 +653,42 @@
           "description": "Off by default: a repo without a public endpoint is unaffected.",
           "type": "boolean",
           "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "WorkflowsSection": {
+      "description": "`workflows:` (0.58): where the workflow definitions live, whether every record must name its workflow and step,\nthe evidence patterns of the kinds the repository declares, and the scale file.",
+      "type": "object",
+      "properties": {
+        "patterns": {
+          "description": "One regular expression per evidence kind the repository declares (`ticket: \"^[A-Z]+-[0-9]+$\"`).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "required": {
+          "description": "`true`: every tagged command (`evidence add`, `reviews brief|scenario|change`, `findings create|close`) needs\n`--workflow` and `--step`. Default false.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "root": {
+          "description": "The directory of the definitions, relative to the repository: `<root>/<workflow-id>/<version>.yaml`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scale": {
+          "description": "The scale file (`scale/1`), relative to the repository and outside `root`.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "additionalProperties": false

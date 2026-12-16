@@ -222,7 +222,7 @@ use canon_gate::{
 };
 use canon_ingest::task_rows::first_row_line_break;
 use canon_model::{
-    approval_payload_bytes, Actor, ApprovalPayload, AuditResult, BriefOverride, Envelope,
+    approval_payload_bytes, Actor, ApprovalPayload, AuditResult, BriefOverride, ChangeId, Envelope,
     EvidenceApproval, EvidenceAudit, EvidenceRecord, EvidenceVerdict, ProjectId, ProofLevel,
     ProvenanceRef, RawRecord, RecordKind, ReportFormat, Review, RoleId, RunId, Scenario,
     ScenarioId, SessionId, Sha, TaskId, WaivedViolation, APPROVAL_NAMESPACE,
@@ -593,6 +593,9 @@ pub struct EvidenceArgs {
     /// an enforced, unapproved brief ([`brief_refusals`]); recorded on the
     /// record as its [`BriefOverride`], with the actor.
     pub override_reason: Option<String>,
+    /// `--workflow` and `--step` (0.58): the tag every record of the run carries, checked before anything is written.
+    pub workflow: Option<String>,
+    pub step: Option<String>,
     /// `--promote`/`--no-promote` (0.16 D2): whether this run promotes
     /// the record it stages ([`crate::write_mode`]).
     pub promote: crate::write_mode::PromoteFlag,
@@ -1334,6 +1337,24 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
 
     let verdict = bound.verdict;
     let ledger_root = gate_context.ctx.ledger_root.clone();
+    // 0.58: the workflow tag, checked in every change the record belongs to before anything is written.
+    let tag = {
+        let flows = crate::brief_check::FlowChangesIndex::lazy();
+        let mut changes: Vec<ChangeId> = args.task_id.iter().map(TaskId::change_id).collect();
+        if let (Some(project), Some(scenario)) = (&args.project_id, &args.scenario_id) {
+            changes.extend(flows.changes_of(&repo, project, scenario).iter().cloned());
+        }
+        changes.dedup();
+        match crate::workflow::commands::check_tag(
+            &repo,
+            args.workflow.as_deref(),
+            args.step.as_deref(),
+            &changes,
+        ) {
+            Ok(tag) => tag,
+            Err(error) => return error.emit(&args.full(), args.json),
+        }
+    };
 
     let at = Utc::now();
     let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
@@ -1352,6 +1373,9 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     .with_code(&args.commit.code_tree, args.commit.worktree_dirty);
     if let Some(brief_override) = brief_override {
         record = record.with_brief_override(brief_override);
+    }
+    if let Some((workflow, step)) = &tag {
+        record = record.with_workflow_tag(workflow, step);
     }
     if let Some(audit) = audit {
         record = record.with_audit(audit);
@@ -2332,6 +2356,27 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
     }
 
     let ledger_root = gate_context.ctx.ledger_root.clone();
+    // 0.58: one tag for every record of the batch, checked in every change the batch's scenarios belong to.
+    let tag = {
+        let flows = crate::brief_check::FlowChangesIndex::lazy();
+        let mut changes: Vec<ChangeId> = Vec::new();
+        for &i in &kept {
+            for change in flows.changes_of(repo, project_id, &scenario_ids[i]) {
+                if !changes.contains(change) {
+                    changes.push(change.clone());
+                }
+            }
+        }
+        match crate::workflow::commands::check_tag(
+            repo,
+            args.workflow.as_deref(),
+            args.step.as_deref(),
+            &changes,
+        ) {
+            Ok(tag) => tag,
+            Err(error) => return error.emit(operation, args.json),
+        }
+    };
 
     let at = Utc::now();
     warn_unmatched_surface_refs(repo, &args.surface_ref);
@@ -2365,6 +2410,9 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             }
             if !args.surface_ref.is_empty() {
                 record = record.with_surface_ref(normalized_strings(&args.surface_ref));
+            }
+            if let Some((workflow, step)) = &tag {
+                record = record.with_workflow_tag(workflow, step);
             }
             record
         })
@@ -3267,6 +3315,8 @@ mod tests {
             evaluator_digest: None,
             audit_result: None,
             override_reason: None,
+            workflow: None,
+            step: None,
             promote: crate::write_mode::PromoteFlag::Config,
             json: false,
         }

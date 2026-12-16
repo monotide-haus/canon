@@ -18,6 +18,8 @@
 //! fold-ordering fields S11 will need, without claiming to already be
 //! that migration.
 
+use std::collections::BTreeMap;
+
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -26,7 +28,7 @@ use crate::envelope::{Actor, CanonRecord, Envelope, RecordKind};
 use crate::evidence::{EvidenceViolation, FailureClass};
 use crate::ids::{
     is_kebab_slug, ChangeId, PrNumber, ProjectId, RegimeKey, ReviewId, RoleId, RunId, ScenarioId,
-    SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder,
+    SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder, WorkflowEventId,
 };
 use crate::trust::{FlaggedOverlay, TrustLifecycle};
 
@@ -951,6 +953,13 @@ pub struct Review {
     /// folds or counts reviews by change tells the two apart. Absent on every other review, so those reserialize byte-identically.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<PlanReview>,
+    /// The workflow version (`<id>@<version>`) the record was made in (0.58, `--workflow`): a tag that names where
+    /// the record belongs and never settles the step. Absent on a record written without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<String>,
+    /// The step of `workflow` (0.58, `--step`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<String>,
 }
 
 /// A file a [`Review`] binds (0.16 D5): what the reviewer looked at,
@@ -1014,6 +1023,17 @@ pub struct PlanReview {
 }
 
 impl Review {
+    /// Tag the review with the workflow version and step it was made in (0.58).
+    pub fn with_workflow_tag(
+        mut self,
+        workflow: impl Into<String>,
+        step: impl Into<String>,
+    ) -> Self {
+        self.workflow = Some(workflow.into());
+        self.step = Some(step.into());
+        self
+    }
+
     /// Name the `canon reviews` run that wrote this review (0.30).
     pub fn with_review_id(mut self, review_id: ReviewId) -> Self {
         self.review_id = Some(review_id);
@@ -1054,6 +1074,8 @@ impl Review {
             worktree_dirty: None,
             review_id: None,
             plan: None,
+            workflow: None,
+            step: None,
         }
     }
 
@@ -1096,6 +1118,8 @@ impl Review {
             worktree_dirty: None,
             review_id: None,
             plan: None,
+            workflow: None,
+            step: None,
         }
     }
 
@@ -1929,6 +1953,13 @@ pub struct EvidenceRecord {
     /// text, required for `--proof live`. A claim: canon does not check it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub environment: Option<String>,
+    /// The workflow version (`<id>@<version>`) the record was made in (0.58, `--workflow`): a tag that names where
+    /// the record belongs and never settles the step. Absent on a record written without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<String>,
+    /// The step of `workflow` (0.58, `--step`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<String>,
 }
 
 impl EvidenceRecord {
@@ -1967,6 +1998,8 @@ impl EvidenceRecord {
             ci: None,
             proof: None,
             environment: None,
+            workflow: None,
+            step: None,
         }
     }
 
@@ -2041,6 +2074,17 @@ impl EvidenceRecord {
 
     pub fn with_brief_override(mut self, brief_override: BriefOverride) -> Self {
         self.brief_override = Some(brief_override);
+        self
+    }
+
+    /// Tag the record with the workflow version and step it was made in (0.58).
+    pub fn with_workflow_tag(
+        mut self,
+        workflow: impl Into<String>,
+        step: impl Into<String>,
+    ) -> Self {
+        self.workflow = Some(workflow.into());
+        self.step = Some(step.into());
         self
     }
 
@@ -2365,6 +2409,13 @@ pub struct Finding {
         deserialize_with = "present_value"
     )]
     pub resolution_worktree_dirty: Option<bool>,
+    /// The workflow version (`<id>@<version>`) the record was made in (0.58, `--workflow`): a tag that names where
+    /// the record belongs and never settles the step. Absent on a record written without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<String>,
+    /// The step of `workflow` (0.58, `--step`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<String>,
 }
 
 /// [`Finding`]'s deserialize-only twin: the SAME wire shape, with no
@@ -2422,6 +2473,10 @@ struct FindingWire {
     resolution_code_tree: Option<String>,
     #[serde(default, deserialize_with = "present_value")]
     resolution_worktree_dirty: Option<bool>,
+    #[serde(default, deserialize_with = "present_value")]
+    workflow: Option<String>,
+    #[serde(default, deserialize_with = "present_value")]
+    step: Option<String>,
 }
 
 impl FindingWire {
@@ -2449,6 +2504,8 @@ impl FindingWire {
             worktree_dirty: self.worktree_dirty,
             resolution_code_tree: self.resolution_code_tree,
             resolution_worktree_dirty: self.resolution_worktree_dirty,
+            workflow: self.workflow,
+            step: self.step,
         };
         finding.check_coherence()?;
         Ok(finding)
@@ -2518,7 +2575,21 @@ impl Finding {
             worktree_dirty: None,
             resolution_code_tree: None,
             resolution_worktree_dirty: None,
+            workflow: None,
+            step: None,
         }
+    }
+
+    /// Tag the finding version with the workflow version and step it was made in (0.58): state, not identity, so
+    /// a close may carry another tag than the finding it closes.
+    pub fn with_workflow_tag(
+        mut self,
+        workflow: impl Into<String>,
+        step: impl Into<String>,
+    ) -> Self {
+        self.workflow = Some(workflow.into());
+        self.step = Some(step.into());
+        self
     }
 
     /// Record the code the round reviewed (0.28 D7b).
@@ -2872,6 +2943,140 @@ impl ChangeState {
 
 impl CanonRecord for ChangeState {
     const KIND: RecordKind = RecordKind::ChangeState;
+    fn envelope(&self) -> &Envelope {
+        &self.envelope
+    }
+}
+
+/// What a [`WorkflowEvent`] records (0.58): a step done or skipped, a scale judgement, or a verification.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkflowEventKind {
+    Done,
+    Skip,
+    Judge,
+    Verify,
+}
+
+impl WorkflowEventKind {
+    /// Every kind, in the order `canon workflows` lists its writers.
+    pub const ALL: [WorkflowEventKind; 4] = [
+        WorkflowEventKind::Done,
+        WorkflowEventKind::Skip,
+        WorkflowEventKind::Judge,
+        WorkflowEventKind::Verify,
+    ];
+
+    /// The wire spelling.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            WorkflowEventKind::Done => "done",
+            WorkflowEventKind::Skip => "skip",
+            WorkflowEventKind::Judge => "judge",
+            WorkflowEventKind::Verify => "verify",
+        }
+    }
+}
+
+/// A verification's verdict (0.58): `pass` settles a step that needs verification, `fail` reopens it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum VerifyVerdict {
+    Pass,
+    Fail,
+}
+
+impl VerifyVerdict {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            VerifyVerdict::Pass => "pass",
+            VerifyVerdict::Fail => "fail",
+        }
+    }
+}
+
+/// One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows
+/// done|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state
+/// is kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two
+/// checkouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`
+/// reports.
+///
+/// `workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and
+/// carries `level`, `answers` and the `scale` version instead. The envelope's actor carries the actor and the session
+/// that wrote the event; `at` is when.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct WorkflowEvent {
+    #[serde(flatten)]
+    pub envelope: Envelope,
+    pub event_id: WorkflowEventId,
+    pub change_id: ChangeId,
+    /// The event's place in its change, from 1.
+    pub seq: u32,
+    pub event: WorkflowEventKind,
+    /// `<id>@<version>`; absent on a `judge`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<String>,
+    /// A step of `workflow`; absent on a `judge`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<String>,
+    /// `done`: the evidence value, of the step's evidence kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<String>,
+    /// `skip`: why.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rationale: Option<String>,
+    /// `judge`: the scale level judged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<String>,
+    /// `judge`: the version of the scale file judged against.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<String>,
+    /// `judge`: one answer per criterion id (`yes`, `no` or a number).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub answers: BTreeMap<String, String>,
+    /// `verify`: `pass` or `fail`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verdict: Option<VerifyVerdict>,
+    /// `done`, `verify`: the workflow role the writer acted as.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow_role: Option<String>,
+    /// `done` of a step that receives a handoff: the handing step's `done` event.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<WorkflowEventId>,
+}
+
+impl WorkflowEvent {
+    /// An event with only its identity set; the writer fills the fields of its kind.
+    pub fn new(
+        envelope: Envelope,
+        event_id: WorkflowEventId,
+        change_id: ChangeId,
+        seq: u32,
+        event: WorkflowEventKind,
+    ) -> Self {
+        debug_assert_eq!(envelope.kind, RecordKind::WorkflowEvent);
+        Self {
+            envelope,
+            event_id,
+            change_id,
+            seq,
+            event,
+            workflow: None,
+            step: None,
+            evidence: None,
+            rationale: None,
+            level: None,
+            scale: None,
+            answers: BTreeMap::new(),
+            verdict: None,
+            workflow_role: None,
+            from: None,
+        }
+    }
+}
+
+impl CanonRecord for WorkflowEvent {
+    const KIND: RecordKind = RecordKind::WorkflowEvent;
     fn envelope(&self) -> &Envelope {
         &self.envelope
     }

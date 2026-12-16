@@ -394,6 +394,10 @@ pub struct SubjectReport<'a> {
     /// waits, and by every other command.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub live_proof_waiting: Option<usize>,
+    /// `subjects get` only (0.58): where each of the subject's changes stands in its workflows; omitted when none has an
+    /// event or a tagged record, and by every other command.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub workflows: Vec<crate::workflow::commands::WorkflowSummary>,
 }
 
 impl<'a> SubjectReport<'a> {
@@ -402,6 +406,7 @@ impl<'a> SubjectReport<'a> {
             id: subject.subject_id.as_str(),
             subject,
             live_proof_waiting: None,
+            workflows: Vec::new(),
         }
     }
 }
@@ -1672,9 +1677,15 @@ pub fn run_show(repo: &Path, subject_id: &SubjectId, json: bool) -> u8 {
                     .emit("canon subjects get", json)
             }
         };
+    let workflows: Vec<crate::workflow::commands::WorkflowSummary> = subject
+        .change_ids
+        .iter()
+        .filter_map(|change| crate::workflow::commands::summary(&repo, change))
+        .collect();
     if json {
         let mut report = SubjectReport::of(&subject);
         report.live_proof_waiting = Some(live_proof_waiting).filter(|n| *n > 0);
+        report.workflows = workflows;
         crate::json_out::data("subjects get", &report);
     } else {
         println!(
@@ -1707,6 +1718,11 @@ pub fn run_show(repo: &Path, subject_id: &SubjectId, json: bool) -> u8 {
         }
         if live_proof_waiting > 0 {
             println!("  @proof:live waiting for live evidence: {live_proof_waiting}");
+        }
+        for summary in &workflows {
+            for line in summary.lines() {
+                println!("  workflow [{}]: {line}", summary.change);
+            }
         }
     }
     0
