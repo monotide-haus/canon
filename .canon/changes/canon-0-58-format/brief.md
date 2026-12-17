@@ -44,7 +44,7 @@ waive:
 ---
 # canon 0.58a: record envelope, decision provenance, verification and validation
 
-Source: nas:forca-storage/projects/pelago/2026-12-13-forca-pelago-integration/final-review/registry/canon-format.md (sha256 1941e7d1, historian review passed), sections 5 to 7; pelago GOAL 15.2 item 14; guillotine #936 (split into 0.58a and 0.58b, D1 to D3 decided, authority for the breaking schema changes of 0.58a), #938 (provisional approval for round 4 and Q1/Q2 recommendations), #946 (F4 `preservation_event` moved to 0.58b so all four PREMIS events sit on 0.58b's atomic journal and approval records), #764 and #768.
+Source: nas:forca-storage/projects/pelago/2026-12-13-forca-pelago-integration/final-review/registry/canon-format.md (sha256 1941e7d1, historian review passed), sections 5 to 7; pelago GOAL 15.2 item 14; guillotine #936 (split into 0.58a and 0.58b, D1 to D3 decided, authority for the breaking schema changes of 0.58a), #938 (provisional approval for round 4 and Q1/Q2 recommendations), #946 (`preservation_event`, former F4 of the earlier brief, moved to 0.58b so all four PREMIS events sit on 0.58b's atomic journal and approval records), #764 and #768.
 
 ## Intent
 
@@ -62,7 +62,7 @@ A canon record says which kind and generation it is, when it was written and by 
 
 ==**Every record canon 0.58a writes carries its own content digest and the authority it was written under.**== Relayed human decisions carry their source, approvals their meaning. Evidence judges verification and validation apart.
 
-0.58a is the first of two releases (guillotine #936, #946). It changes what canon writes and reads from now on. Existing records stay readable at their own generation. Release 0.58b adds `canon migrate`, the `preservation_event` kind on one atomic journal, approval records, and DSSE signatures.
+0.58a is the first of two releases (guillotine #936, #946). It changes what canon writes and reads from now on. Existing records stay readable at their own generation, and the existing layout-and-rebind `canon migrate` command stays runnable in 0.58a. Release 0.58b extends `canon migrate` to rewrite older records and retire `approval-relay.json`, adds the `preservation_event` kind on one atomic journal, replaces `Approved:` lines with approval records, and moves signatures to DSSE.
 
 - Every new closed-kind record has `digest`: `sha256:` and the SHA-256 of the record's RFC 8785 (JCS) form without that field. `digest` is a portable consistency check (not an authenticity proof: authorship and authority rest on repository history and approval provenance). Existing filename-digest verification stays in force, and `canon gate check` also recomputes `digest` for every record that carries one.
 - Every new record has `authority`. Work records (reviews, evidence, findings, change decisions) also have `activity`, a word from canon's own list.
@@ -138,7 +138,7 @@ Breaking: a relayed decision needs `--relay-ref`, and `approval-relay.json` and 
   - `canon policy approve`;
   - `canon changes defer`, `drop` and `reopen`;
   - `canon divergences accept`;
-  - `canon migrate --commit`.
+  - the existing layout-and-rebind `canon migrate --commit` (when it re-binds `Approved:` lines in 0.58a; 0.58b's record-format migration later retires `approval-relay.json` in favor of approval records).
   Without `--relay-ref` (or `relayRef` in `--input`) the command is refused with `INPUT_INVALID` reason `QUOTE_REQUIRED`. A source outside the grammar below is refused with reason `QUOTE_INVALID`, and blank words with reason `QUOTE_REQUIRED`. Each refusal writes nothing.
 - `quoted_from` has:
   - `source`, where the human said it, one of: `buzz:<message id>` (8 to 64 lowercase hex characters), `guillotine:<n>` (a positive decimal number), `session:<session id>#<turn>` (a session id that `canon_model::SessionId::parse` accepts, as `--session` is checked today, then a positive decimal number), or an absolute `https://` URL without white space;
@@ -153,7 +153,7 @@ Breaking: a relayed decision needs `--relay-ref`, and `approval-relay.json` and 
   | `canon divergences accept` | the divergence record's acceptance |
   | `canon briefs approve` | the change's `approval-relay.json` entry (format 2, below) |
   | `canon policy approve` | `.canon/policy.approval.json` (format 2, below) |
-  | `canon migrate --commit` that re-binds `Approved:` lines | the `approval-relay.json` entry of each re-bound approval, as for `canon briefs approve` |
+  | existing `canon migrate --commit` (0.58a layout/rebind path) | the `approval-relay.json` entry of each re-bound approval, as for `canon briefs approve` (retired in 0.58b when approval records replace the sidecar) |
 
   The existing relay provenance stays where each command keeps it today: the `relay` object (the recording agent's role, actor and tool) on `change_state`, divergence acceptance and `.canon/policy.approval.json`, and the `(relayed by …)` actor and tool marker on the brief's `Approved:` line (while `approval-relay.json` keeps its sidecar entries).
 - The two files get a versioned shape:
@@ -285,7 +285,7 @@ Code map: the 69 `.field("--…")` calls and the `.field(flag)` calls in `crates
 - F2 Scenario: a relayed `canon briefs approve` writes a format-2 `approval-relay.json` entry with `digest`, `approved_at`, `on_behalf_of` and `quoted_from`. Its `Approved:` line carries `(approval)`. `approved_at`, `approval_in` (reopening before vs after approval) and `approval-relay.json` lookup all succeed on both pre-0.58a lines (without `(approval)`) and 0.58a lines (with `(approval)`). A second approval of the same brief text after a reopen keeps two entries, and a 0.57 entry reads with its `ref` as a source with no words. Failure path: the same call is refused and writes nothing without `--relay-ref` (`QUOTE_REQUIRED`), with blank words (`QUOTE_REQUIRED`), or with `--relay-ref not-a-source` (`QUOTE_INVALID`).
 - F2 Scenario: entry-first crash recovery completes cleanly without misattributing provenance. Stop a relayed approval after its format-2 `approval-relay.json` entry and before its `Approved:` line. A same-inputs rerun reuses `approved_at` and writes the line once without duplicating the entry, even after an earlier reopened approval for the same digest. Retrying with different relay inputs (`--relay-ref` or `--note`) does not reuse the unpaired entry and writes its own entry and line. Failure path: a 0.58a relayed `Approved:` line missing its sidecar refuses with `RECORD_MALFORMED` (`QUOTE_MISSING`). A rerun over an already-paired approval with a different `--relay-ref` refuses with `INPUT_INVALID` (`APPROVAL_PROVENANCE_CONFLICT`). A relay file breaking its schema refuses with `RECORD_MALFORMED`. Each refusal writes nothing.
 - F2 Scenario: relayed `canon changes defer`, `drop` and `reopen` each write a `change_state` record with `on_behalf_of`, `authority: decision:<source>` and `quoted_from`. Failure path: each of them without `--relay-ref`, with blank words, or with `--relay-ref not-a-source` is refused with `QUOTE_REQUIRED` or `QUOTE_INVALID` and writes nothing.
-- F2 Scenario: relayed `canon divergences accept`, `canon policy approve` and `canon migrate --commit` keep the source and words where the F2 table says. Failure path: each without `--relay-ref`, with blank words, or with `--relay-ref not-a-source` is refused with `QUOTE_REQUIRED` or `QUOTE_INVALID` and writes nothing. A `session:` source whose id `SessionId::parse` refuses is `QUOTE_INVALID`.
+- F2 Scenario: relayed `canon divergences accept`, `canon policy approve` and the existing layout/rebind `canon migrate --commit` (re-binding an `Approved:` line in 0.58a) keep the source and words where the F2 table says. Failure path: each without `--relay-ref`, with blank words, or with `--relay-ref not-a-source` is refused with `QUOTE_REQUIRED` or `QUOTE_INVALID` and writes nothing. A `session:` source whose id `SessionId::parse` refuses is `QUOTE_INVALID`.
 - F2 Scenario: a direct `canon policy approve` writes `meaning: approval` and `authority` is not relayed. Failure path: a committed 0.58a `change_state` record with `on_behalf_of` and no `quoted_from` fails its read as malformed.
 - F3 Scenario: `canon evidence add --verification faithful` writes `verification: faithful`. Failure path: `--verification faithful` over a bound report with a failed case is refused.
 - F3 Scenario: `canon evidence add` with a bound report whose case failed and no flag writes `verification: divergent`, and `add-all --from-ci` derives every verification from the reports. Failure path: `--verdict` is refused as an unknown argument, and `add-all --from-ci --verification faithful` is refused before any write.
@@ -311,7 +311,7 @@ Decided by the owner in guillotine #936:
 - D2: the decision table of step F3.
 - D3: the key fingerprint spelling, used by 0.58b.
 - #936 is the recorded decision for every breaking schema change of 0.58a, recorded in F4's `decision` field.
-- #946 (decided by the owner, 2026-12-17, option `move-f4`): moves F4 (`preservation_event`) into 0.58b so all four PREMIS events (`policy assignment`, `digital signature validation`, `migration`, `fixity check`) sit on 0.58b's single atomic journal and approval records without a temporary 0.58a witness protocol.
+- #946 (decided by the owner, 2026-12-17, option `move-f4`): moves `preservation_event` (former F4 of the earlier brief) into 0.58b so all four PREMIS events (`policy assignment`, `digital signature validation`, `migration`, `fixity check`) sit on 0.58b's single atomic journal and approval records without a temporary 0.58a witness protocol.
 
 Assumptions:
 
