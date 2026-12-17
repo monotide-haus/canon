@@ -2049,16 +2049,60 @@ fn resolve_record_pointer(
             "--pointer `{raw}` carries an invalid path or RFC 6901 JSON Pointer"
         )));
     }
-    // Locate the committed record file (never `_staging`).
-    let candidate_paths = [repo.join(record_path), ledger_root.join(record_path)];
+    // Locate the committed record file (never absolute, never `..`, never `_staging`,
+    // and strictly inside a committed `kind=*` directory under ledger or archive).
+    let raw_rel = Path::new(record_path);
+    if raw_rel.is_absolute()
+        || raw_rel
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(unresolved(format!(
+            "--pointer target `{record_path}` must be a relative path inside the committed ledger or archive"
+        )));
+    }
+    let candidate_paths = [repo.join(raw_rel), ledger_root.join(raw_rel)];
     let resolved_path = candidate_paths
         .into_iter()
         .find(|p| p.is_file())
         .ok_or_else(|| unresolved(format!("--pointer target `{record_path}` does not exist")))?;
+    let canonical_target = std::fs::canonicalize(&resolved_path).map_err(|e| {
+        unresolved(format!(
+            "--pointer target `{record_path}` cannot be resolved: {e}"
+        ))
+    })?;
     let staging_dir = evidence_staging_dir(ledger_root);
-    if resolved_path.starts_with(&staging_dir) {
+    if std::fs::canonicalize(&staging_dir)
+        .is_ok_and(|canon_staging| canonical_target.starts_with(&canon_staging))
+        || resolved_path.starts_with(&staging_dir)
+    {
         return Err(unresolved(format!(
             "--pointer target `{record_path}` is staged, not committed"
+        )));
+    }
+    let is_committed_kind_file = |root: &Path| -> bool {
+        let Ok(canon_root) = std::fs::canonicalize(root) else {
+            return false;
+        };
+        let Ok(rel) = canonical_target.strip_prefix(&canon_root) else {
+            return false;
+        };
+        let mut comps = rel.components();
+        let Some(std::path::Component::Normal(dir)) = comps.next() else {
+            return false;
+        };
+        let Some(std::path::Component::Normal(_file)) = comps.next() else {
+            return false;
+        };
+        comps.next().is_none() && dir.to_string_lossy().starts_with("kind=")
+    };
+    let in_ledger = is_committed_kind_file(ledger_root);
+    let in_archive = canon_store::archive::archive_root_of(ledger_root)
+        .as_deref()
+        .is_some_and(is_committed_kind_file);
+    if !in_ledger && !in_archive {
+        return Err(unresolved(format!(
+            "--pointer target `{record_path}` is not a committed ledger or archive record"
         )));
     }
     let bytes = std::fs::read(&resolved_path).map_err(|e| {

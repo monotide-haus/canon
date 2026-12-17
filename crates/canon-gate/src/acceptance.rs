@@ -153,8 +153,12 @@ pub fn held_for(
 
 /// Legacy/convenience lookup: the latest verification acceptance of `scenario` (or first holding one).
 pub fn held(ctx: &GateContext, scenario: &Scenario) -> Option<Held> {
+    let mut fallback: Option<Held> = None;
     if let Some(h) = held_for(ctx, scenario, None, EvidenceJudgmentKind::Verification) {
-        return Some(h);
+        if matches!(h, Held::Holds(_)) {
+            return Some(h);
+        }
+        fallback = Some(h);
     }
     let verdicts = latest_verdicts(ctx);
     for ((_, role), entry) in verdicts_of(verdicts, scenario.scenario_id.as_str()) {
@@ -165,7 +169,10 @@ pub fn held(ctx: &GateContext, scenario: &Scenario) -> Option<Held> {
                 role.as_deref(),
                 EvidenceJudgmentKind::Verification,
             ) {
-                return Some(h);
+                if matches!(h, Held::Holds(_)) {
+                    return Some(h);
+                }
+                fallback.get_or_insert(h);
             }
         }
     }
@@ -178,11 +185,14 @@ pub fn held(ctx: &GateContext, scenario: &Scenario) -> Option<Held> {
                 role.as_deref(),
                 EvidenceJudgmentKind::Validation,
             ) {
-                return Some(h);
+                if matches!(h, Held::Holds(_)) {
+                    return Some(h);
+                }
+                fallback.get_or_insert(h);
             }
         }
     }
-    None
+    fallback
 }
 
 /// Returns the first uncovered divergent judgment `(judgment_kind, role, agent_id)` of

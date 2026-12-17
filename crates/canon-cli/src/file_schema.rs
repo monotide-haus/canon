@@ -2,7 +2,6 @@
 //! from the same `canon_model::schema_export::file_schemas` the committed `crates/canon-model/schemas/*.schema.json`
 //! are generated from, never from a second copy.
 
-use std::collections::HashMap;
 use std::sync::LazyLock;
 
 /// A file with a committed schema.
@@ -54,26 +53,42 @@ impl File {
     }
 }
 
-static VALIDATORS: LazyLock<HashMap<&'static str, (serde_json::Value, jsonschema::Validator)>> =
-    LazyLock::new(|| {
-        canon_model::schema_export::file_schemas()
-            .into_iter()
-            .map(|(name, schema)| {
-                let schema = serde_json::to_value(&schema)
-                    .expect("a schemars-generated schema always serializes to JSON");
-                let validator = jsonschema::options()
-                    .should_validate_formats(true)
-                    .build(&schema)
-                    .unwrap_or_else(|e| panic!("the schema {name} does not compile: {e}"));
-                (name, (schema, validator))
-            })
-            .collect()
-    });
+type CompiledFileSchema = (serde_json::Value, jsonschema::Validator);
 
-fn compiled(file: File) -> &'static (serde_json::Value, jsonschema::Validator) {
-    VALIDATORS
-        .get(file.schema())
-        .expect("every File has a generated schema")
+fn compile_one(name: &'static str) -> CompiledFileSchema {
+    let schema = canon_model::schema_export::file_schema(name)
+        .unwrap_or_else(|| panic!("missing generated file schema {name}"));
+    let schema = serde_json::to_value(&schema)
+        .expect("a schemars-generated schema always serializes to JSON");
+    let validator = jsonschema::options()
+        .should_validate_formats(true)
+        .build(&schema)
+        .unwrap_or_else(|e| panic!("the schema {name} does not compile: {e}"));
+    (schema, validator)
+}
+
+fn compiled(file: File) -> &'static CompiledFileSchema {
+    static CANON_YAML: LazyLock<CompiledFileSchema> =
+        LazyLock::new(|| compile_one(File::CanonYaml.schema()));
+    static POLICY_YAML: LazyLock<CompiledFileSchema> =
+        LazyLock::new(|| compile_one(File::PolicyYaml.schema()));
+    static POLICY_APPROVAL: LazyLock<CompiledFileSchema> =
+        LazyLock::new(|| compile_one(File::PolicyApproval.schema()));
+    static APPROVAL_RELAY: LazyLock<CompiledFileSchema> =
+        LazyLock::new(|| compile_one(File::ApprovalRelay.schema()));
+    static WORKFLOW: LazyLock<CompiledFileSchema> =
+        LazyLock::new(|| compile_one(File::Workflow.schema()));
+    static SCALE: LazyLock<CompiledFileSchema> =
+        LazyLock::new(|| compile_one(File::Scale.schema()));
+
+    match file {
+        File::CanonYaml => &CANON_YAML,
+        File::PolicyYaml => &POLICY_YAML,
+        File::PolicyApproval => &POLICY_APPROVAL,
+        File::ApprovalRelay => &APPROVAL_RELAY,
+        File::Workflow => &WORKFLOW,
+        File::Scale => &SCALE,
+    }
 }
 
 /// One place a document breaks its schema.

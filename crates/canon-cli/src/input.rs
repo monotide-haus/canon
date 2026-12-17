@@ -216,8 +216,7 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
             if matches!(
                 operation.as_str(),
                 "changes.defer" | "changes.drop" | "changes.reopen"
-            ) && error.code() == "INPUT_INVALID"
-                && error.reason_name() == Some("INVALID_VALUE")
+            ) && error.reason_name() == Some("INVALID_VALUE")
                 && error.field_pointer() == Some("/reason")
                 && leaf.matches.contains_id("relayed_via")
                 && leaf.matches.get_one::<String>("relayed_via").is_some()

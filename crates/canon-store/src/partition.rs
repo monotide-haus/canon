@@ -241,6 +241,18 @@ pub fn old_layout(actual_path: &std::path::Path) -> EvidenceViolation {
 /// `canon_model::fixtures::round_trip_well_formed`'s per-kind dispatch
 /// (S1), reused here as the git-tier read path's content-malformed gate.
 pub fn validate_body(kind: RecordKind, raw: &RawRecord) -> Result<(), EvidenceViolation> {
+    // 0.58a F1: strict generation-dispatch envelope, JCS digest, authority, activity and
+    // hybrid-field validation runs uniformly on every closed-kind read route.
+    crate::envelope_check::validate_record(kind, raw)?;
+    validate_body_after_envelope(kind, raw)
+}
+
+/// Deserialization-only half of [`validate_body`] for callers that already ran
+/// [`crate::envelope_check::validate_record`] (avoiding duplicate JCS hashing).
+pub(crate) fn validate_body_after_envelope(
+    kind: RecordKind,
+    raw: &RawRecord,
+) -> Result<(), EvidenceViolation> {
     use canon_model::records::{
         Change, ChangeState, Divergence, Finding, Review, Run, Scenario, StrategyItem, Subject,
         Task, Trajectory, WorkflowEvent,
@@ -256,10 +268,6 @@ pub fn validate_body(kind: RecordKind, raw: &RawRecord) -> Result<(), EvidenceVi
                 })
         };
     }
-    // 0.58a F1: strict generation-dispatch envelope, JCS digest, authority, activity and
-    // hybrid-field validation runs uniformly on every closed-kind read route.
-    crate::envelope_check::validate_record(kind, raw)?;
-
     match kind {
         RecordKind::Change => try_deserialize!(Change),
         RecordKind::Task => try_deserialize!(Task),
