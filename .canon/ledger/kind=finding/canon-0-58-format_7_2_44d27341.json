@@ -1,0 +1,26 @@
+{
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "planner"
+  },
+  "at": "2026-12-17T02:59:34.164106Z",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:202",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "Aligned status.validated with decision table (requires verification) and stated verification setup in F3 acceptance lines 292-295",
+  "resolution_code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "resolution_sha": "b27ab1f36dca9a2cdbd1f4e5010bd98fb0d14374",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MA0Q08J16NMZA680N8VNE00M",
+  "reviewed_sha": "8801e471359ac1b69fafc1284988bb85f5fc4f04",
+  "reviewer": "canon-reviewer-058a-s4",
+  "round": 7,
+  "schema": 2,
+  "seq": 2,
+  "severity": "blocker",
+  "summary": "P1: This counts a validation-only faithful scenario as validated, while 197 and 336 exclude validation-only scenarios from that count. The acceptance at 334 also leaves verification setup unstated.",
+  "worktree_dirty": false
+}

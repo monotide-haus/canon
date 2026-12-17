@@ -1,0 +1,27 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-058a-s3",
+    "role": "reviewer",
+    "session_id": "a8b86ef3-db26-4ec5-aa9f-e246768f2088"
+  },
+  "at": "2026-12-16T17:08:28.080763Z",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:167",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "Brief lines 190–200 and 324 define independent judgment pins and dual-divergence behavior",
+  "resolution_code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "resolution_sha": "f05b65c931c89eb035fd4fad79d4edff5aef018f",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9ZT0M7FQ94JBVA2P2FGE79R",
+  "reviewed_sha": "608d5de3001ce635430ba0ede6e81859332dd31c",
+  "reviewer": "canon-reviewer-058a-s1",
+  "round": 4,
+  "schema": 2,
+  "seq": 4,
+  "severity": "blocker",
+  "summary": "P1: The table ignores accepted versus uncovered judgments and leaves the result ambiguous when both judgments or several roles diverge and only one pin is covered.",
+  "worktree_dirty": false
+}

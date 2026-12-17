@@ -1,0 +1,27 @@
+{
+  "actor": {
+    "agent_id": "canon-planner-058",
+    "role": "planner",
+    "session_id": "01a27f1d-988f-71bb-8b94-98c73358ba65"
+  },
+  "at": "2026-12-16T14:36:35.486985Z",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:195",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "brief revised in 36246d1e5 (round 2 text)",
+  "resolution_code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "resolution_sha": "36246d1e56b1069f6d94c891eadc6e5e956e26de",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9ZKA0CSW94G1715P0RBSNQP",
+  "reviewed_sha": "6f9adc894b836ee92ac602aaa1061655ff822ed3",
+  "reviewer": "canon-reviewer-058-r1",
+  "round": 1,
+  "schema": 2,
+  "seq": 2,
+  "severity": "blocker",
+  "summary": "P1: A generation skip cannot recover a delete-before-write interruption or reconstruct the original plan digest and before/after manifest after writes have landed. It also gives no exactly-once rule for folded approvals or events.",
+  "worktree_dirty": false
+}
