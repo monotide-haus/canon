@@ -131,37 +131,57 @@ pub fn pretty_family_schemas() -> Vec<(String, String)> {
 /// `(file name, schema)`: one per document, since a validator checks one document against one root schema. Each
 /// carries its `$id` under [`crate::files::SCHEMA_ID_BASE`]; the brief's also carries the section set the template
 /// defines (`x-canon-sections`), which is markdown and so no part of the JSON the schema validates.
-pub fn file_schemas() -> Vec<(&'static str, schemars::Schema)> {
+pub const FILE_SCHEMA_NAMES: &[&str] = &[
+    "brief.schema.json",
+    "canon-yaml.schema.json",
+    "policy-yaml.schema.json",
+    "policy-approval.schema.json",
+    "approval-relay.schema.json",
+    "workflow.schema.json",
+    "scale.schema.json",
+];
+
+/// Build one published file schema by filename without generating the other six (startup cost).
+pub fn file_schema(name: &str) -> Option<schemars::Schema> {
     use crate::files::{approval, brief, canon_yaml, policy_yaml, workflow};
-    let mut relay = schema_for!(Vec<approval::ApprovalRelayEntry>);
-    relay.insert(
-        "title".to_string(),
-        "canon approval relay (.canon/changes/<slug>/approval-relay.json)".into(),
+    let mut schema = match name {
+        "brief.schema.json" => {
+            let mut frontmatter = schema_for!(brief::BriefFrontmatter);
+            frontmatter.insert("x-canon-sections".to_string(), brief::sections_annotation());
+            frontmatter
+        }
+        "canon-yaml.schema.json" => schema_for!(canon_yaml::CanonYaml),
+        "policy-yaml.schema.json" => schema_for!(policy_yaml::PolicyYaml),
+        "policy-approval.schema.json" => schema_for!(approval::PolicyApproval),
+        "approval-relay.schema.json" => {
+            let mut relay = schema_for!(Vec<approval::ApprovalRelayEntry>);
+            relay.insert(
+                "title".to_string(),
+                "canon approval relay (.canon/changes/<slug>/approval-relay.json)".into(),
+            );
+            relay
+        }
+        "workflow.schema.json" => schema_for!(workflow::WorkflowFile),
+        "scale.schema.json" => schema_for!(workflow::ScaleFile),
+        _ => return None,
+    };
+    schema.insert(
+        "$id".to_string(),
+        format!("{}{name}", crate::files::SCHEMA_ID_BASE).into(),
     );
-    let mut frontmatter = schema_for!(brief::BriefFrontmatter);
-    frontmatter.insert("x-canon-sections".to_string(), brief::sections_annotation());
-    let mut files = vec![
-        ("brief.schema.json", frontmatter),
-        ("canon-yaml.schema.json", schema_for!(canon_yaml::CanonYaml)),
-        (
-            "policy-yaml.schema.json",
-            schema_for!(policy_yaml::PolicyYaml),
-        ),
-        (
-            "policy-approval.schema.json",
-            schema_for!(approval::PolicyApproval),
-        ),
-        ("approval-relay.schema.json", relay),
-        ("workflow.schema.json", schema_for!(workflow::WorkflowFile)),
-        ("scale.schema.json", schema_for!(workflow::ScaleFile)),
-    ];
-    for (name, schema) in &mut files {
-        schema.insert(
-            "$id".to_string(),
-            format!("{}{name}", crate::files::SCHEMA_ID_BASE).into(),
-        );
-    }
-    files
+    Some(schema)
+}
+
+pub fn file_schemas() -> Vec<(&'static str, schemars::Schema)> {
+    FILE_SCHEMA_NAMES
+        .iter()
+        .map(|&name| {
+            (
+                name,
+                file_schema(name).expect("every FILE_SCHEMA_NAMES entry builds a schema"),
+            )
+        })
+        .collect()
 }
 
 /// [`file_schemas`], pretty-printed with a trailing newline, keyed by file name.

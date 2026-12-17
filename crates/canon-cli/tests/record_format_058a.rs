@@ -1538,6 +1538,49 @@ fn format_pointer_02_finding_pointer_resolves_across_archive_and_refuses_bad_tar
     assert_eq!(json_of(&bad_ptr)["error"]["reason"], "POINTER_UNRESOLVED");
     assert_eq!(snapshot_tree(r), before);
 
+    // Failure path 1b: parent traversal, absolute paths, and non-record JSON outside kind=* refuse.
+    write_file(
+        r,
+        "outside.json",
+        &serde_json::to_string(&json!({ "digest": first_digest, "x": 1 })).unwrap(),
+    );
+    for bad_target in [
+        format!("../{first_rel}#/verification"),
+        format!("{}#/verification", first_path.display()),
+        "outside.json#/x".to_string(),
+    ] {
+        let refused = canon(
+            r,
+            &[
+                "findings",
+                "create",
+                "--change",
+                "add-login",
+                "--round",
+                "1",
+                "--seq",
+                "1",
+                "--severity",
+                "blocker",
+                "--introduced-unknown",
+                "--actor",
+                "rev-1",
+                "--summary",
+                "bad pointer path",
+                "--pointer",
+                &bad_target,
+                "--json",
+            ],
+        );
+        assert_eq!(refused.status.code(), Some(2), "{bad_target}");
+        assert_eq!(
+            json_of(&refused)["error"]["reason"],
+            "POINTER_UNRESOLVED",
+            "{bad_target}"
+        );
+    }
+    std::fs::remove_file(r.join("outside.json")).unwrap();
+
     // Failure path 2: pointer into legacy gen-1 record -> POINTER_TARGET_LEGACY.
     let legacy = json!({
         "schema": 1,

@@ -100,7 +100,11 @@ fn summarize_complete(ctx: &GateContext) -> CompleteSummary {
             })
         })
         .collect();
-    let verified_any_project: BTreeSet<String> = verified.iter().map(|(_, s)| s.clone()).collect();
+    let verified_projectless: BTreeSet<String> = verified
+        .iter()
+        .filter(|(proj, _)| proj.is_none())
+        .map(|(_, s)| s.clone())
+        .collect();
 
     let scenarios = latest_scenarios(ctx);
     let exclude_lanes: BTreeSet<&str> = match ctx.policy.spec_coverage.as_ref() {
@@ -124,7 +128,7 @@ fn summarize_complete(ctx: &GateContext) -> CompleteSummary {
         let has_ver = verified.contains(&(
             Some(scenario.project_id.as_str().to_string()),
             scenario.scenario_id.as_str().to_string(),
-        )) || verified_any_project.contains(scenario.scenario_id.as_str());
+        )) || verified_projectless.contains(scenario.scenario_id.as_str());
         if !has_ver {
             unverified += 1;
         }

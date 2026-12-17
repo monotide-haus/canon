@@ -10,8 +10,7 @@ use canon_model::evidence::{EvidenceViolation, RawRecord};
 use canon_model::FailureClass;
 
 use crate::partition::{
-    content_digest, expected_relative_path, validate_body, validate_kind_matches_content,
-    validate_layout,
+    content_digest, expected_relative_path, validate_kind_matches_content, validate_layout,
 };
 use crate::storage::Placement;
 use crate::tier::{StoreError, StoredRecord, Tier, TierQuery, TierReadResult, WriteReceipt};
@@ -204,7 +203,8 @@ fn validate_file(
             at_file(violation, relative)
         }
     })?;
-    validate_body(kind, &raw).map_err(|violation| at_file(violation, relative))?;
+    crate::partition::validate_body_after_envelope(kind, &raw)
+        .map_err(|violation| at_file(violation, relative))?;
     Ok(raw)
 }
 
