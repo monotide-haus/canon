@@ -1,0 +1,32 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-PER",
+    "session_id": "01a282c9-b30e-7797-b7fa-7ee75de4da82"
+  },
+  "at": "2026-12-17T11:18:27.372345350Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-58-format",
+  "code_tree": "5918bc9afe52d9994f2a8b94ef86042f29398a98",
+  "digest": "sha256:7f8c59b82c6d59f9ba2b7384708ef64b1c00f19014424d59f01d2c090b9be69c",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "it is refused with `ACTOR_DENIED` (exit 2, not retryable) unless it records the\nanswer the human gave in the conversation: show them `.canon/policy.yaml`, ask,\nand on an explicit approval run it (the steps are in `canon skills get role-planner`) with `--relayed-via <tool>`, `--actor`,\n`--approver` and `--note` (their name and words); the file then carries `relay`\n(role, actor, tool). The human may run it themselves, for a policy-only change",
+    "prefix": "clared (`--as` or `CANON_ROLE`)\n",
+    "suffix": "\nor after the brief answer, supp"
+  },
+  "file_ref": "canon/skills/reference/canon-policy.md:166-170",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "49dcce5a66fc731cb0434895ff7ebb4c2ececc4f",
+  "resolution_sha": "0dcbd8b8883877218fcb0c00251ca4874ff79dce",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "3007d5791c4cd57401df956ca781d0f398f29803",
+  "reviewer": "canon-reviewer-058a-impl",
+  "round": 10,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "summary": "P2: canon-policy.md relayed policy approve prose omits --relay-ref, and record_format_058a.rs omits direct coverage for APPROVAL_PROVENANCE_CONFLICT, relayed drop/reopen/divergences/migrate refusals, and schema-walk refusal checks",
+  "worktree_dirty": true
+}
