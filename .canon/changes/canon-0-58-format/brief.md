@@ -344,3 +344,5 @@ Question for the archive owner, after release, from design section 6 step 6: mov
 - Standards read: RFC 8785; RFC 6901; atip 0.8 `error.field`.
 - Consumers read: pelago `tools/status/canon.ts`, effectrum `tools/tracer/src/map/canon.rs`, atip `scripts/status.ts`, lots `apps/products/src/domain/status.ts` and `apps/guillotine/src/contract.ts`; pelago `tools/` has no other canon reader. Survey: `.canon/policy.yaml` and `canon.yaml` of the 25 repositories, and their scripts for `--verdict` (none).
 - Earlier reviews of the combined brief (rounds 1 to 3, reviews 01M9ZKA0CSW94G1715P0RBSNQP, 01M9ZMVW4GFQ6ZACY3Y7NRQV5M, 01M9ZQARMA1WVRWN4K2VFE345B): `final-review/outsourcing/canon-owner-0-58-format-brief-review.r{1,2,3}.result.md`.
+
+Approved: journey 2026-12-17T03:23:36Z — "clean plan review: round 9 approve, no open blocker (review 01MA102QEE5NF27EBB9DYAPGVY)" (delegated to orchestrator secretariat-SEN under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MA102QEE5NF27EBB9DYAPGVY) (code tree fb0ad37d940a25fe0bbadc81cb790ab4b540efd4) (brief sha256:a4963d4a75bd964ef17438c14f6fa3d0610bf1429c599bf5a41a6d49d0630188)
