@@ -120,3 +120,40 @@ Feature: gate self-approval
     Given an attributed brief whose authors.jsonl holds, besides its records, a line that does not parse, and an approving plan review by r3
     When canon briefs approve --delegated runs as actor o2 in session s2, canon briefs get runs, and canon briefs attribute runs
     Then the approval is refused with UNATTRIBUTED naming the line and the hint says to fix or remove the line in the file, canon briefs get shows UNATTRIBUTED, canon briefs attribute does not repair the line, and nothing is written by the refused call
+
+  # canon: {"schema":1,"at":"2026-12-17T02:06:58Z","actor":{"agent_id":"canon-PER"}}
+  @subject:gate-trust-spine
+  @flow:canon-273-unattributed-early.F1
+  @gate.self-approval.13
+  Scenario: briefs check emits blocker brief.unattributed on an unattributed edit under delegation and clears after briefs attribute
+    Given a step
+
+  # canon: {"schema":1,"at":"2026-12-17T02:07:27Z","actor":{"agent_id":"canon-PER"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-273-unattributed-early.F1
+  @gate.self-approval.14
+  Scenario: corrupt or non-UTF-8 authors.jsonl yields brief.unattributed with repair hint and waiving brief.unattributed fails with brief.waiver-invalid
+    Given a step
+
+  # canon: {"schema":1,"at":"2026-12-17T02:07:55Z","actor":{"agent_id":"canon-PER"}}
+  @subject:gate-trust-spine
+  @flow:canon-273-unattributed-early.F1
+  @gate.self-approval.15
+  Scenario: repos without delegation, approved briefs, and human briefs approve are unaffected while --delegated keeps DELEGATION_REQUIRED UNATTRIBUTED
+    Given a step
+
+  # canon: {"schema":1,"at":"2026-12-17T02:08:22Z","actor":{"agent_id":"canon-PER"}}
+  @subject:gate-trust-spine
+  @flow:canon-273-unattributed-early.F2
+  @gate.self-approval.16
+  Scenario: reviews brief refuses an unattributed brief with BRIEF_INVALID UNATTRIBUTED and succeeds after briefs attribute
+    Given a step
+
+  # canon: {"schema":1,"at":"2026-12-17T02:08:46Z","actor":{"agent_id":"canon-PER"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-273-unattributed-early.F2
+  @gate.self-approval.17
+  Scenario: corrupt or non-UTF-8 authors.jsonl refuses reviews brief with repair hint while stale digest still fails RELAY_DIGEST_STALE first
+    Given a step

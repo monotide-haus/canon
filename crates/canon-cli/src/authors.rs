@@ -66,6 +66,22 @@ pub fn repair_hint(change: &ChangeId, line: usize) -> String {
     )
 }
 
+/// What recovers from an `authors.jsonl` that cannot be read as UTF-8 text (invalid UTF-8, a directory, permissions).
+pub fn file_repair_hint(change: &ChangeId) -> String {
+    format!(
+        "repair or replace `{}` so it is a readable UTF-8 JSONL file, then run the call again; `{COMMAND}` cannot repair unreadable bytes",
+        relative(change)
+    )
+}
+
+/// What recovers when no author record carries the brief's current digest.
+pub fn attribute_hint(change: &ChangeId) -> String {
+    format!(
+        "run `{COMMAND} {} --actor <planner id> --session <its session>` after editing the brief",
+        change.as_str()
+    )
+}
+
 /// What `authors.jsonl` of a change holds.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Records {
@@ -74,22 +90,83 @@ pub struct Records {
     /// The 1-based number of the first line that is no record (a merge conflict, a truncated write): an author may be lost with it, so
     /// a delegated approval is refused until the line is fixed or removed.
     pub bad_line: Option<usize>,
+    /// A non-NotFound error while reading `authors.jsonl` (such as invalid UTF-8 or a directory): an author may be lost with it, so
+    /// callers must surface a file-repair hint rather than treating the file as absent.
+    pub read_error: Option<String>,
 }
 
-/// The records of `change`; none when the file is absent.
+/// Why a brief's current digest lacks a clean author record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AttributionIssue {
+    ReadError(String),
+    BadLine(usize),
+    Missing,
+}
+
+impl AttributionIssue {
+    /// Human-readable reason naming the file, line, or digest.
+    pub fn message(&self, change: &ChangeId, digest: &str) -> String {
+        match self {
+            Self::ReadError(err) => format!(
+                "`{}` cannot be read as UTF-8 author records ({err}), so an author may be lost with it",
+                relative(change)
+            ),
+            Self::BadLine(line) => format!(
+                "line {line} of `{}` does not parse as an author record, so an author may be lost with it",
+                relative(change)
+            ),
+            Self::Missing => format!(
+                "no author record of the change carries the brief as it is now ({digest}): it was edited without `{COMMAND}`, or the change has none yet"
+            ),
+        }
+    }
+
+    /// Actionable recovery hint for the issue (never suggests `briefs attribute` for corrupt/unreadable files).
+    pub fn hint(&self, change: &ChangeId) -> String {
+        match self {
+            Self::ReadError(_) => file_repair_hint(change),
+            Self::BadLine(line) => repair_hint(change, *line),
+            Self::Missing => attribute_hint(change),
+        }
+    }
+}
+
+/// The records of `change`; empty only when the file is absent (`NotFound`).
 pub fn read(repo: &Path, change: &ChangeId) -> Records {
-    canon_store::eio::read_to_string(path(repo, change)).map_or_default(|text| {
-        let mut records = Records::default();
-        for (index, line) in text.lines().enumerate() {
-            match serde_json::from_str(line) {
-                Ok(author) => records.list.push(author),
-                Err(_) => {
-                    records.bad_line.get_or_insert(index + 1);
+    match canon_store::eio::read_to_string(path(repo, change)) {
+        Ok(text) => {
+            let mut records = Records::default();
+            for (index, line) in text.lines().enumerate() {
+                match serde_json::from_str(line) {
+                    Ok(author) => records.list.push(author),
+                    Err(_) => {
+                        records.bad_line.get_or_insert(index + 1);
+                    }
                 }
             }
+            records
         }
-        records
-    })
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Records::default(),
+        Err(e) => Records {
+            read_error: Some(e.to_string()),
+            ..Records::default()
+        },
+    }
+}
+
+/// Returns the attribution issue for `change` at `digest`, or `None` when `authors.jsonl` parses cleanly and carries `digest`.
+pub fn check_attribution(repo: &Path, change: &ChangeId, digest: &str) -> Option<AttributionIssue> {
+    let records = read(repo, change);
+    if let Some(err) = records.read_error {
+        return Some(AttributionIssue::ReadError(err));
+    }
+    if let Some(line) = records.bad_line {
+        return Some(AttributionIssue::BadLine(line));
+    }
+    if !carries(&records.list, digest) {
+        return Some(AttributionIssue::Missing);
+    }
+    None
 }
 
 /// The first record whose actor is one of `actors` or whose session is one of `sessions`.

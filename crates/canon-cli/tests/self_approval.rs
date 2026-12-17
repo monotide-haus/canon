@@ -753,3 +753,353 @@ fn gate_self_approval_12_an_unparsable_author_line_is_unattributed_naming_the_li
     let out = approve(r, "o2", Some("s2"));
     assert!(out.status.success(), "{}", text(&out));
 }
+
+/// gate.self-approval.13 (F1): editing a brief under a delegated policy causes `briefs check` to exit 1 with
+/// blocker `brief.unattributed` and a `canon briefs attribute` hint; attributing clears it to 0 blockers.
+#[test]
+fn gate_self_approval_13_briefs_check_blocks_unattributed_edit_in_delegated_repo() {
+    let dir = repo();
+    let r = dir.path();
+    std::fs::write(
+        brief_path(r, "a"),
+        brief().replace("Social sign-in.", "Social sign-in and passkeys."),
+    )
+    .unwrap();
+
+    let out = run(r, &["briefs", "check", "a", "--json"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let body = json(&out);
+    assert_eq!(body["error"]["code"], "BRIEF_CHECK_FAILED", "{body}");
+    let findings = body["data"]["findings"].as_array().unwrap();
+    let unattr = findings
+        .iter()
+        .find(|f| f["rule"] == "brief.unattributed")
+        .unwrap_or_else(|| panic!("expected brief.unattributed finding in {body}"));
+    assert_eq!(unattr["severity"], "blocker", "{body}");
+    assert!(
+        unattr["hint"]
+            .as_str()
+            .is_some_and(|h| h.contains("canon briefs attribute a")),
+        "hint must name briefs attribute: {body}"
+    );
+
+    assert!(attribute(r, "a", "p2", "s2").status.success());
+    let clean = run(r, &["briefs", "check", "a", "--json"]);
+    assert!(clean.status.success(), "{}", text(&clean));
+    assert_eq!(json(&clean)["data"]["counts"]["blockers"], 0);
+}
+
+/// gate.self-approval.14 (F1, failure path): invalid UTF-8 or a corrupt line in `authors.jsonl` produces
+/// `brief.unattributed` with a file-repair hint (never `briefs attribute`), and waiving `brief.unattributed`
+/// produces `brief.waiver-invalid`. Also verifies `delegation::check` surfaces invalid UTF-8 with repair hint.
+#[test]
+fn gate_self_approval_14_corrupt_or_non_utf8_authors_and_waiver_rejected_by_briefs_check() {
+    let dir = repo();
+    let r = dir.path();
+
+    // Corrupt line: repair hint naming the line, not `briefs attribute`.
+    let good = std::fs::read_to_string(authors_path(r, "a")).unwrap();
+    std::fs::write(authors_path(r, "a"), format!("{good}not-json\n")).unwrap();
+    let out = run(r, &["briefs", "check", "a", "--json"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let body = json(&out);
+    let finding = body["data"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["rule"] == "brief.unattributed")
+        .unwrap_or_else(|| panic!("expected brief.unattributed in {body}"));
+    assert!(
+        finding["excerpt"]
+            .as_str()
+            .is_some_and(|e| e.contains("line 3")),
+        "expected corrupt line number in {body}"
+    );
+    assert!(
+        finding["hint"]
+            .as_str()
+            .is_some_and(|h| h.contains("fix or remove line 3")),
+        "expected repair hint in {body}"
+    );
+
+    // Invalid UTF-8 bytes: repair hint (not `briefs attribute`), and `--delegated` also surfaces repair hint.
+    std::fs::write(authors_path(r, "a"), [0xff, 0xfe, 0x00, 0x80]).unwrap();
+    let out = run(r, &["briefs", "check", "a", "--json"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let body = json(&out);
+    let finding = body["data"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["rule"] == "brief.unattributed")
+        .unwrap_or_else(|| panic!("expected brief.unattributed for invalid UTF-8 in {body}"));
+    assert!(
+        finding["hint"]
+            .as_str()
+            .is_some_and(|h| h.contains("cannot repair unreadable bytes")),
+        "expected file-repair hint in {body}"
+    );
+    let del = approve(r, "o2", Some("s2"));
+    refused(&del, "DELEGATION_REQUIRED", "UNATTRIBUTED");
+    assert!(
+        json(&del)["error"]["hint"]["text"]
+            .as_str()
+            .is_some_and(|h| h.contains("cannot repair unreadable bytes")),
+        "expected file-repair hint on delegated approval: {}",
+        text(&del)
+    );
+
+    // Attempting to waive `brief.unattributed` in frontmatter is rejected as `brief.waiver-invalid`.
+    std::fs::write(authors_path(r, "a"), &good).unwrap();
+    let waived = format!(
+        "---\nwaive:\n  - rule: \"brief.unattributed\"\n    section: \"brief\"\n    reason: \"skip\"\n---\n{}",
+        brief()
+    );
+    std::fs::write(brief_path(r, "a"), waived).unwrap();
+    let out = run(r, &["briefs", "check", "a", "--json"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let body = json(&out);
+    let rules: Vec<&str> = body["data"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f["rule"].as_str())
+        .collect();
+    assert!(
+        rules.contains(&"brief.waiver-invalid"),
+        "expected brief.waiver-invalid in {body}"
+    );
+    assert!(
+        rules.contains(&"brief.unattributed"),
+        "waiver must not suppress brief.unattributed in {body}"
+    );
+}
+
+/// gate.self-approval.15 (F1): repos without `delegation:` and already-approved briefs emit no `brief.unattributed`;
+/// human `briefs approve --approver` still succeeds without `authors.jsonl`, and `--delegated` keeps `DELEGATION_REQUIRED / UNATTRIBUTED`.
+#[test]
+fn gate_self_approval_15_non_delegated_approved_and_human_approval_unaffected() {
+    // 1. Delegated repo: human approval works without authors.jsonl, and approved brief emits no brief.unattributed.
+    let dir = repo();
+    let r = dir.path();
+    std::fs::remove_file(authors_path(r, "a")).unwrap();
+    let del = approve(r, "o2", Some("s2"));
+    refused(&del, "DELEGATION_REQUIRED", "UNATTRIBUTED");
+
+    let human = run(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--approver",
+            "Ana",
+            "--note",
+            "Approved.",
+            "--json",
+        ],
+    );
+    assert!(human.status.success(), "{}", text(&human));
+    let after = run(r, &["briefs", "check", "a", "--json"]);
+    assert!(after.status.success(), "{}", text(&after));
+    assert_eq!(json(&after)["data"]["counts"]["blockers"], 0);
+
+    // 2. Non-delegated repo (no `delegation:` in policy): unattributed brief emits no brief.unattributed.
+    let dir2 = repo();
+    let r2 = dir2.path();
+    let policy_path = r2.join(".canon/policy.yaml");
+    let policy_text = std::fs::read_to_string(&policy_path).unwrap();
+    let stripped = policy_text
+        .split("\ndelegation:")
+        .next()
+        .unwrap()
+        .to_string();
+    std::fs::write(&policy_path, stripped).unwrap();
+    std::fs::remove_file(authors_path(r2, "a")).unwrap();
+    let check = run(r2, &["briefs", "check", "a", "--json"]);
+    assert!(check.status.success(), "{}", text(&check));
+    assert_eq!(json(&check)["data"]["counts"]["blockers"], 0);
+}
+
+/// gate.self-approval.16 (F2): `canon reviews brief` on an unattributed brief exits 2 with `BRIEF_INVALID`
+/// reason `UNATTRIBUTED`, hints `canon briefs attribute`, and writes nothing; after attributing, it succeeds.
+#[test]
+fn gate_self_approval_16_reviews_brief_refuses_unattributed_and_succeeds_after_attribute() {
+    let dir = repo();
+    let r = dir.path();
+    std::fs::write(
+        brief_path(r, "a"),
+        brief().replace("Social sign-in.", "Social sign-in and hardware keys."),
+    )
+    .unwrap();
+    let d = digest(r, "a");
+    let before = state(r);
+    let out = run(
+        r,
+        &[
+            "reviews",
+            "brief",
+            "a",
+            "--as",
+            "reviewer",
+            "--actor",
+            "r3",
+            "--session",
+            "s3",
+            "--round",
+            "1",
+            "--verdict",
+            "approve",
+            "--digest",
+            &format!("a={d}"),
+            "--json",
+        ],
+    );
+    refused(&out, "BRIEF_INVALID", "UNATTRIBUTED");
+    assert!(
+        json(&out)["error"]["hint"]["text"]
+            .as_str()
+            .is_some_and(|h| h.contains("canon briefs attribute a")),
+        "expected attribute hint: {}",
+        text(&out)
+    );
+    assert_eq!(state(r), before, "refused reviews brief must write nothing");
+
+    assert!(attribute(r, "a", "p2", "s2").status.success());
+    let ok_out = run(
+        r,
+        &[
+            "reviews",
+            "brief",
+            "a",
+            "--as",
+            "reviewer",
+            "--actor",
+            "r3",
+            "--session",
+            "s3",
+            "--round",
+            "1",
+            "--verdict",
+            "approve",
+            "--digest",
+            &format!("a={d}"),
+            "--json",
+        ],
+    );
+    assert!(ok_out.status.success(), "{}", text(&ok_out));
+}
+
+/// gate.self-approval.17 (F2, failure path): invalid UTF-8 or a corrupt line in `authors.jsonl` refuses
+/// `reviews brief` with `BRIEF_INVALID` reason `UNATTRIBUTED` and a repair hint, while a stale `--digest`
+/// still refuses with `RELAY_DIGEST_STALE` first.
+#[test]
+fn gate_self_approval_17_reviews_brief_corrupt_or_non_utf8_authors_and_stale_digest_order() {
+    let dir = repo();
+    let r = dir.path();
+    let d = digest(r, "a");
+
+    // Stale digest still fails with RELAY_DIGEST_STALE even when authors.jsonl is missing.
+    std::fs::remove_file(authors_path(r, "a")).unwrap();
+    let stale = run(
+        r,
+        &[
+            "reviews",
+            "brief",
+            "a",
+            "--as",
+            "reviewer",
+            "--actor",
+            "r3",
+            "--session",
+            "s3",
+            "--round",
+            "1",
+            "--verdict",
+            "approve",
+            "--digest",
+            &format!("a=sha256:{}", "0".repeat(64)),
+            "--json",
+        ],
+    );
+    assert_eq!(stale.status.code(), Some(2), "{}", text(&stale));
+    assert_eq!(
+        error_of(&stale, "code"),
+        "RELAY_DIGEST_STALE",
+        "{}",
+        text(&stale)
+    );
+
+    // Corrupt line in authors.jsonl: BRIEF_INVALID / UNATTRIBUTED with line-repair hint.
+    std::fs::write(authors_path(r, "a"), "corrupt-line\n").unwrap();
+    let before = state(r);
+    let bad_line = run(
+        r,
+        &[
+            "reviews",
+            "brief",
+            "a",
+            "--as",
+            "reviewer",
+            "--actor",
+            "r3",
+            "--session",
+            "s3",
+            "--round",
+            "1",
+            "--verdict",
+            "approve",
+            "--digest",
+            &format!("a={d}"),
+            "--json",
+        ],
+    );
+    refused(&bad_line, "BRIEF_INVALID", "UNATTRIBUTED");
+    assert!(
+        error_of(&bad_line, "message").contains("line 1"),
+        "expected corrupt line number: {}",
+        text(&bad_line)
+    );
+    assert!(
+        json(&bad_line)["error"]["hint"]["text"]
+            .as_str()
+            .is_some_and(|h| h.contains("fix or remove line 1")),
+        "expected repair hint: {}",
+        text(&bad_line)
+    );
+    assert_eq!(state(r), before);
+
+    // Invalid UTF-8 bytes in authors.jsonl: BRIEF_INVALID / UNATTRIBUTED with file-repair hint.
+    std::fs::write(authors_path(r, "a"), [0xff, 0xfe, 0x80]).unwrap();
+    let before = state(r);
+    let non_utf8 = run(
+        r,
+        &[
+            "reviews",
+            "brief",
+            "a",
+            "--as",
+            "reviewer",
+            "--actor",
+            "r3",
+            "--session",
+            "s3",
+            "--round",
+            "1",
+            "--verdict",
+            "approve",
+            "--digest",
+            &format!("a={d}"),
+            "--json",
+        ],
+    );
+    refused(&non_utf8, "BRIEF_INVALID", "UNATTRIBUTED");
+    assert!(
+        json(&non_utf8)["error"]["hint"]["text"]
+            .as_str()
+            .is_some_and(|h| h.contains("cannot repair unreadable bytes")),
+        "expected file-repair hint: {}",
+        text(&non_utf8)
+    );
+    assert_eq!(state(r), before);
+}

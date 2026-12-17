@@ -213,6 +213,7 @@ fn repo_files(extra: &str, files: &[(&str, &str)]) -> TempDir {
         ],
     );
     write(r, ".canon/changes/a/brief.md", &brief(""));
+    ok(r, &["briefs", "attribute", "a"]);
     ok(
         r,
         &[

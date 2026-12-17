@@ -138,7 +138,7 @@ impl Severity {
 }
 
 /// Every rule id and its severity. A waiver names one of these.
-pub const RULES: [(&str, Severity); 35] = [
+pub const RULES: [(&str, Severity); 36] = [
     ("brief.section-missing", Severity::Blocker),
     ("brief.section-duplicate", Severity::Blocker),
     ("brief.section-order", Severity::Blocker),
@@ -157,6 +157,7 @@ pub const RULES: [(&str, Severity); 35] = [
     ("brief.design-ref", Severity::Blocker),
     ("brief.module-place", Severity::Blocker),
     ("brief.imports", Severity::Blocker),
+    ("brief.unattributed", Severity::Blocker),
     ("brief.legacy", Severity::Advisory),
     ("prose.evaluative", Severity::Advisory),
     ("prose.connective", Severity::Advisory),
@@ -180,6 +181,9 @@ pub const RULES: [(&str, Severity); 35] = [
 /// the brief itself. They gate shipping; `canon briefs approve` ignores them,
 /// since a scope is approved before its scenarios exist (0.19 D3).
 pub const COVERAGE_RULES: [&str; 2] = ["brief.flow-uncovered", "brief.flow-no-failure"];
+
+/// The non-waivable blocker emitted when an unapproved brief in a delegated repo lacks a valid author record.
+pub const UNATTRIBUTED_RULE: &str = "brief.unattributed";
 
 fn severity_of(rule: &str) -> Option<Severity> {
     RULES
@@ -1123,7 +1127,7 @@ fn apply_waivers(
             .rule
             .as_deref()
             .map(str::trim)
-            .filter(|r| severity_of(r).is_some());
+            .filter(|r| severity_of(r).is_some() && *r != UNATTRIBUTED_RULE);
         let section = entry
             .section
             .as_deref()
@@ -2749,6 +2753,9 @@ pub fn check_text(
     // 0.58: the brief's `workflow:`/`step:` keys, checked like the tag of any record (F3, F6).
     if !evaluation.legacy && !evaluation.old_format {
         crate::workflow::commands::check_brief_tag(repo, &change, text, evaluation.approved)?;
+        if let Some(finding) = unattributed_finding(repo, &change, text, evaluation.approved) {
+            evaluation.findings.insert(0, finding);
+        }
     }
     Ok(Checked {
         change,
@@ -2891,9 +2898,12 @@ pub fn status_report(
         None
     };
     let refs = refs_soft(repo, change, &path, &text);
-    let evaluation = evaluate(&text, &language, flows.as_ref(), refs.as_ref());
+    let mut evaluation = evaluate(&text, &language, flows.as_ref(), refs.as_ref());
     if evaluation.legacy || evaluation.old_format {
         return None;
+    }
+    if let Some(finding) = unattributed_finding(repo, change, &text, evaluation.approved) {
+        evaluation.findings.insert(0, finding);
     }
     let mut per_rule: BTreeMap<&str, usize> = BTreeMap::new();
     for f in evaluation
@@ -2912,6 +2922,30 @@ pub fn status_report(
             .map(|(rule, _)| rule.to_string())
             .collect(),
     ))
+}
+
+/// Emits blocker `brief.unattributed` on an unapproved brief in a repo with `delegation:` when `authors.jsonl` is unreadable,
+/// corrupt, or carries no record for the brief's current digest.
+fn unattributed_finding(
+    repo: &Path,
+    change: &ChangeId,
+    text: &str,
+    approved: bool,
+) -> Option<Finding> {
+    if approved || !crate::delegation::read(repo).declares() {
+        return None;
+    }
+    let digest = crate::brief_approve::approval_digest(text);
+    let issue = crate::authors::check_attribution(repo, change, &digest)?;
+    Some(Finding {
+        rule: UNATTRIBUTED_RULE.to_string(),
+        severity: Severity::Blocker,
+        section: None,
+        line: 1,
+        excerpt: excerpt(&issue.message(change, &digest)),
+        matched: None,
+        hint: issue.hint(change),
+    })
 }
 
 // ───────────────────────────── commands ─────────────────────────────
@@ -3124,7 +3158,7 @@ fn next_steps(ev: &Evaluation, delegated: Vec<Step>) -> Vec<Step> {
             why: "prose advisories remain in the brief".to_string(),
         });
     }
-    if ev.counts().blockers == 0 && !ev.approved {
+    if crate::brief_approve::approval_blockers(&ev.findings).is_empty() && !ev.approved {
         steps.extend(delegated);
         steps.push(approve_step(ev, "no blockers; the human answers the brief"));
     }
@@ -3178,7 +3212,10 @@ fn delegation_view(repo: &Path, checked: &Checked) -> (Vec<Step>, Vec<crate::del
         return (Vec::new(), Vec::new());
     };
     let entries = crate::delegation::entries(&ctx, &standing, &checked.change, &facts);
-    let waiting = !ev.approved && !ev.old_format && !ev.legacy && ev.counts().blockers == 0;
+    let waiting = !ev.approved
+        && !ev.old_format
+        && !ev.legacy
+        && crate::brief_approve::approval_blockers(&ev.findings).is_empty();
     let steps = if waiting {
         crate::delegation::steps(&ctx, &standing, &checked.change, &checked.brief)
             .into_iter()

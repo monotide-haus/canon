@@ -1,0 +1,52 @@
+{
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "implementer"
+  },
+  "at": "2026-12-17T03:52:52.140974745Z",
+  "attachments": [
+    {
+      "case": "git::tests::gate_git_boundary_09_a_limit_applies_to_each_stream_and_exactly_the_limit_is_allowed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "eafd9efa679ec32520804b6e9cfe92251839142733dffc3fa3a3cb6af79b1937"
+    },
+    {
+      "case": "git::tests::gate_git_boundary_09_nine_mib_is_past_the_default_limit_and_inside_the_tree_listing_limit",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "eafd9efa679ec32520804b6e9cfe92251839142733dffc3fa3a3cb6af79b1937"
+    },
+    {
+      "case": "git::tests::gate_git_boundary_09_a_grandchild_that_holds_the_pipes_is_not_waited_for",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "eafd9efa679ec32520804b6e9cfe92251839142733dffc3fa3a3cb6af79b1937"
+    },
+    {
+      "case": "git::tests::gate_git_boundary_09_a_call_past_its_deadline_is_stopped",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "eafd9efa679ec32520804b6e9cfe92251839142733dffc3fa3a3cb6af79b1937"
+    }
+  ],
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "071dd4040f68a7f2fc3886045df44eba77382463",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 434,
+  "scenario_id": "gate.git-boundary.09",
+  "schema": 1,
+  "staging_id": "a930728d",
+  "verdict": "faithful",
+  "worktree_dirty": false
+}

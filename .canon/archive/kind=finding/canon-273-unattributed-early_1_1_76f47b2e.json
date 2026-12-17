@@ -1,0 +1,21 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-273",
+    "role": "reviewer"
+  },
+  "at": "2026-12-17T01:53:51.379782Z",
+  "change_id": "canon-273-unattributed-early",
+  "code_tree": "ad75ceedecfbb04984e79fa3b8922637d825f68b",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MA0V771A4M1G26PESFD1G5G9",
+  "reviewed_sha": "520565b225306d22847c5f70d20de3984c4af881",
+  "reviewer": "canon-reviewer-273",
+  "round": 1,
+  "schema": 2,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "P1: F1 and F2 promise a line and repair hint for a corrupt authors.jsonl. authors::read defaults to empty records on any read_to_string error, so invalid UTF-8 never sets bad_line and canon points at briefs attribute, which cannot repair the corrupt bytes. Define and test corruption handling for invalid UTF-8 and distinguish absence from read failures.",
+  "worktree_dirty": false
+}
