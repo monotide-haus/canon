@@ -86,7 +86,10 @@ fn ids_of(entries: &Value, key: &str) -> Vec<String> {
 
 /// The operation ids of the spec, in the order of the tree.
 fn spec_operations() -> Vec<String> {
-    ids_of(&harness::spec()["tree"], "operations")
+    ids_of(
+        canon_cli::spec::tree(harness::spec()).unwrap(),
+        "operations",
+    )
 }
 
 /// atip.schemadoc.01: `canon schema --json` is a `tree` that claims L2, lists every collection and operation once, in the order of the spec,
@@ -161,7 +164,7 @@ fn atip_schemadoc_01_the_tree_lists_every_collection_and_operation_once_and_clai
         if matches!(id.as_str(), "schema" | "skills.get" | "skills.list") {
             continue;
         }
-        let roles = &harness::spec()["operations"][&id]["x-canon"]["roles"];
+        let roles = &canon_cli::spec::operation(harness::spec(), &id).unwrap()["x-canon"]["roles"];
         assert!(
             roles == "all" || harness::strings(roles).contains(&"reviewer".to_string()),
             "{id}: {roles}"
@@ -267,7 +270,7 @@ fn atip_schemadoc_03_a_collection_lists_its_operations_and_an_operation_is_named
         json!({ "operation": "findings.close" })
     );
     // Every collection of the tree answers with the operations the tree lists under it.
-    let tree = &harness::spec()["tree"];
+    let tree = canon_cli::spec::tree(harness::spec()).unwrap();
     let listed = ids_of(tree, "operations");
     for collection in ids_of(tree, "collections") {
         let (code, doc, _) = answer(&["schema", &collection, "--json"]);
@@ -332,7 +335,10 @@ fn atip_schemadoc_04_an_unknown_id_names_what_is_valid_and_overlapping_selectors
 fn atip_schemadoc_03_a_collection_under_as_lists_what_the_roles_tree_lists() {
     let dir = tempfile::tempdir().expect("tempdir");
     let roles = ["planner", "implementer", "reviewer", "orchestrator"];
-    let collections = ids_of(&harness::spec()["tree"], "collections");
+    let collections = ids_of(
+        canon_cli::spec::tree(harness::spec()).unwrap(),
+        "collections",
+    );
     let mut calls: Vec<Vec<String>> = Vec::new();
     for role in roles {
         calls.push(
@@ -764,7 +770,7 @@ fn atip_schemadoc_07_errors_outputs_and_schemas_hold_together_in_every_operation
                 .as_str()
                 .and_then(|reference| reference.strip_prefix("#/schemas/"))
                 .expect("a #/schemas ref");
-            if harness::spec()["schemas"][operation]["schemas"]
+            if canon_cli::spec::operation_schemas(harness::spec(), operation).unwrap()["schemas"]
                 .get(name)
                 .is_none()
             {
@@ -871,7 +877,8 @@ fn atip_schemadoc_09_the_input_schema_and_every_example_hold() {
     let mut checked = 0;
     for node in harness::leaves() {
         let operation = node["operation"].as_str().expect("operation");
-        let schemas = &harness::spec()["schemas"][operation]["schemas"];
+        let schemas =
+            &canon_cli::spec::operation_schemas(harness::spec(), operation).unwrap()["schemas"];
         let Some(input) = schemas
             .as_object()
             .and_then(|schemas| schemas.keys().find(|name| name.ends_with("Input")).cloned())
@@ -1029,16 +1036,17 @@ fn atip_schemadoc_13_the_spec_file_is_the_tree_and_the_answers_of_every_operatio
             .expect("the spec file"),
     )
     .expect("the spec file is JSON");
-    assert_eq!(file["tree"]["level"], "L2");
+    let file_tree = canon_cli::spec::tree(&file).expect("the spec file holds a tree answer");
+    assert_eq!(file_tree["level"], "L2");
     assert_eq!(file["contractVersion"], "2.0");
     assert_eq!(file["specVersion"], canon_cli::spec::SPEC_VERSION);
     let (_, tree, _) = answer(&["schema", "--json"]);
     assert_eq!(
         machine("tree", &tree["data"]),
-        machine("tree", &file["tree"]),
+        machine("tree", file_tree),
         "the file's tree and the answer differ"
     );
-    let operations = file["operations"].as_object().expect("operations");
+    let operations = canon_cli::spec::operations(&file);
     assert!(!operations.is_empty());
     let dir = tempfile::tempdir().expect("tempdir");
     let argvs: Vec<Vec<String>> = operations

@@ -515,7 +515,10 @@ fn markdown_commands(spec_root: &Path) -> Vec<Cmd> {
 
 fn registry_commands(spec: &Value, root: &clap::Command) -> Vec<Cmd> {
     let mut out = Vec::new();
-    for error in spec["errors"]["errors"].as_array().expect("errors") {
+    for error in canon_cli::spec::errors(spec).expect("errors")["errors"]
+        .as_array()
+        .expect("errors")
+    {
         let code = error["code"].as_str().expect("code");
         out.extend(extract(
             error["fix"].as_str().unwrap_or_default(),
@@ -660,7 +663,7 @@ fn next_commands(spec: &Value) -> Vec<Cmd> {
     ok(repo, home.path(), &["inventory", "sync"]);
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
-    for leaf in spec["operations"].as_object().expect("operations").values() {
+    for leaf in canon_cli::spec::operations(spec).into_values() {
         let command = leaf["operation"].as_str().expect("operation");
         if matches!(command, "dashboard" | "init") {
             continue;

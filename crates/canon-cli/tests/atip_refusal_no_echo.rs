@@ -94,12 +94,12 @@ fn argument<'a>(entry: &'a Value, shared: &'a [Value]) -> Option<&'a Value> {
 #[test]
 fn atip_release052_07_no_framework_refusal_repeats_what_the_caller_sent() {
     let catalog = catalog();
-    let shared = catalog["tree"]["arguments"]
+    let shared = canon_cli::spec::tree(&catalog).expect("tree")["arguments"]
         .as_array()
         .cloned()
         .unwrap_or_default();
     let mut calls: Vec<(Vec<String>, &str)> = Vec::new();
-    for (id, operation) in catalog["operations"].as_object().expect("operations") {
+    for (id, operation) in canon_cli::spec::operations(&catalog) {
         let words: Vec<String> = id.split('.').map(str::to_string).collect();
         let call = |tail: &[&str]| {
             words
@@ -131,11 +131,7 @@ fn atip_release052_07_no_framework_refusal_repeats_what_the_caller_sent() {
             }
         }
     }
-    for collection in catalog["collections"]
-        .as_object()
-        .expect("collections")
-        .keys()
-    {
+    for collection in canon_cli::spec::collections(&catalog).keys() {
         let words: Vec<String> = collection
             .split('.')
             .map(str::to_string)

@@ -165,7 +165,7 @@ fn atip_claim20_03_collection_verbs_cannot_be_change_ids() {
 fn atip_claim20_05_batch_output_schemas_declare_only_items() {
     let spec = canon_cli::spec::generate();
     let mut checked = false;
-    for (id, operation) in spec["operations"].as_object().unwrap() {
+    for (id, operation) in canon_cli::spec::operations(&spec) {
         for output in operation["outputs"]
             .as_array()
             .unwrap()
@@ -177,7 +177,7 @@ fn atip_claim20_05_batch_output_schemas_declare_only_items() {
                 .unwrap()
                 .strip_prefix("#/schemas/")
                 .unwrap();
-            let schema = &spec["schemas"][id]["schemas"][name];
+            let schema = &canon_cli::spec::operation_schemas(&spec, id).unwrap()["schemas"][name];
             let properties = schema["properties"].as_object().unwrap();
             assert_eq!(
                 properties.keys().map(String::as_str).collect::<Vec<_>>(),
@@ -201,7 +201,7 @@ fn atip_claim20_05_batch_output_schemas_declare_only_items() {
         0,
     );
     let output = reply["meta"]["output"].as_str().unwrap();
-    let schema = serde_json::json!({"$ref": format!("#/schemas/{output}"), "schemas": spec["schemas"]["features.create"]["schemas"]});
+    let schema = serde_json::json!({"$ref": format!("#/schemas/{output}"), "schemas": canon_cli::spec::operation_schemas(&spec, "features.create").unwrap()["schemas"]});
     assert!(
         atip::schema::compile(&schema)
             .unwrap()
@@ -599,14 +599,17 @@ fn atip_claim20_13_the_live_catalog_matches_the_generated_spec_and_filters_roles
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
     let spec = canon_cli::spec::generate();
-    assert_eq!(call(repo, &["schema"], 0)["data"], spec["tree"]);
+    assert_eq!(
+        call(repo, &["schema"], 0)["data"],
+        *canon_cli::spec::tree(&spec).unwrap()
+    );
     assert_eq!(
         call(repo, &["schema", "--errors"], 0)["data"],
-        spec["errors"]
+        *canon_cli::spec::errors(&spec).unwrap()
     );
     assert_eq!(
         call(repo, &["schema", "changes.create"], 0)["data"],
-        spec["operations"]["changes.create"]
+        *canon_cli::spec::operation(&spec, "changes.create").unwrap()
     );
     let reviewer = call(repo, &["schema", "--as", "reviewer"], 0);
     let ids: BTreeSet<_> = reviewer["data"]["operations"]
@@ -615,18 +618,16 @@ fn atip_claim20_13_the_live_catalog_matches_the_generated_spec_and_filters_roles
         .iter()
         .map(|op| op["operation"].as_str().unwrap())
         .collect();
-    let expected: BTreeSet<_> = spec["operations"]
-        .as_object()
-        .unwrap()
-        .iter()
+    let expected: BTreeSet<_> = canon_cli::spec::operations(&spec)
+        .into_iter()
         .filter_map(|(id, doc)| {
             let roles = &doc["x-canon"]["roles"];
-            (matches!(id.as_str(), "schema" | "skills.list" | "skills.get")
+            (matches!(id, "schema" | "skills.list" | "skills.get")
                 || roles == "all"
                 || roles
                     .as_array()
                     .is_some_and(|roles| roles.iter().any(|role| role == "reviewer")))
-            .then_some(id.as_str())
+            .then_some(id)
         })
         .collect();
     assert_eq!(ids, expected);

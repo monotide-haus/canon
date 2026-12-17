@@ -119,9 +119,16 @@ fn blank_paths(value: &mut Value, paths: &[&str]) {
     blank(value, &mut Vec::new(), &patterns);
 }
 
-/// `docs/cli/canon.cli.json` with its prose emptied.
+/// `docs/cli/canon.cli.json` (or a single `canon schema` `data` document) with its prose emptied.
 pub fn spec_document(value: &mut Value) {
     blank_paths(value, SCHEMA_DOCUMENT);
+    if let Some(entries) = value.get_mut("answers").and_then(Value::as_array_mut) {
+        for entry in entries {
+            if let Some(data) = entry.get_mut("data") {
+                blank_paths(data, SCHEMA_DOCUMENT);
+            }
+        }
+    }
 }
 
 /// One envelope with its prose emptied; the `data` of `canon schema` is a schema document.

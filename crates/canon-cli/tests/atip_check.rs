@@ -45,7 +45,7 @@ const ENTRY_KEYS: [&str; 8] = [
 
 /// The name of the input schema of an operation: the one `schemas` has that ends in `Input`.
 fn input_schema(operation: &str) -> Option<String> {
-    harness::spec()["schemas"][operation]["schemas"]
+    canon_cli::spec::operation_schemas(harness::spec(), operation)?["schemas"]
         .as_object()?
         .keys()
         .find(|name| name.ends_with("Input"))
@@ -69,7 +69,7 @@ fn problems(fixture: &Value) -> Vec<String> {
             "`registry` is `from-schema`: the checker reads canon's own registry".to_string(),
         );
     }
-    let known = |operation: &str| harness::spec()["operations"].get(operation).is_some();
+    let known = |operation: &str| canon_cli::spec::operation(harness::spec(), operation).is_some();
     let request_problems =
         |at: &str, request: &Value, under: Option<&str>, found: &mut Vec<String>| {
             let Some(operation) = request["operation"].as_str() else {
@@ -149,11 +149,13 @@ fn problems(fixture: &Value) -> Vec<String> {
                     }
                 }
                 "domainRejects" => {
-                    let arguments: BTreeSet<String> =
-                        harness::arguments(&harness::spec()["operations"][operation])
-                            .iter()
-                            .filter_map(|argument| argument["name"].as_str().map(str::to_string))
-                            .collect();
+                    let arguments: BTreeSet<String> = harness::arguments(
+                        canon_cli::spec::operation(harness::spec(), operation)
+                            .unwrap_or_else(|| panic!("unknown operation `{operation}`")),
+                    )
+                    .iter()
+                    .filter_map(|argument| argument["name"].as_str().map(str::to_string))
+                    .collect();
                     for name in value
                         .as_object()
                         .into_iter()

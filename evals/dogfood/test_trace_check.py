@@ -14,13 +14,13 @@ FIXTURES = Path(__file__).parent / "fixtures"
 class TraceCheckTests(unittest.TestCase):
     def test_read_and_write_calls_come_from_the_spec_effect(self):
         effects = trace_check.EFFECTS
-        for words in (["gate", "check"], ["status"], ["brief", "show", "add-login"], ["subject", "show", "demo"], ["schema", "evidence", "add"]):
+        for words in (["gate", "check"], ["status"], ["briefs", "get", "add-login"], ["subjects", "get", "demo"], ["schema", "evidence", "add"]):
             self.assertEqual(effects[trace_check.leaf_of(words)], "read", words)
-        for words in (["evidence", "add", "--x"], ["subject", "move", "demo"], ["task", "done", "a#1"], ["purge"]):
+        for words in (["evidence", "add", "--x"], ["subjects", "move", "demo"], ["tasks", "done", "a#1"], ["purge"]):
             self.assertNotEqual(effects[trace_check.leaf_of(words)], "read", words)
         self.assertEqual(trace_check.leaf_of(["gate", "task"]), ())  # a removed spelling is not a leaf
-        self.assertEqual(trace_check.leaf_of(["brief"]), ())  # a bare group is not runnable
-
+        self.assertEqual(trace_check.leaf_of(["briefs"]), ())  # a bare group is not runnable
+        self.assertIn("--as", trace_check.OPTIONS[("status",)])
     def report(self, *names, question_turns=()):
         return trace_check.analyze([str(FIXTURES / name) for name in names], question_turns)
 
@@ -165,10 +165,9 @@ class SyntheticTranscriptTests(unittest.TestCase):
 
     def test_a_usage_envelope_behind_a_chain_is_a_wrong_shape(self):
         # The exit status of `a; b` is b's, so only the envelope shows `a` failed.
-        out = failure("subject new") + "\n# README"
-        report = self.run_calls(("canon subject new demo --domain dev --title T --session s --json; cat README.md", out))
-        self.assertEqual(self.wrong(report), [("canon subject new demo", "USAGE", "other")])
-
+        out = failure("subjects create") + "\n# README"
+        report = self.run_calls(("canon subjects create demo --domain dev --title T --session s --json; cat README.md", out))
+        self.assertEqual(self.wrong(report), [("canon subjects create demo", "USAGE", "other")])
     def test_an_envelope_with_members_it_does_not_know_is_still_read(self):
         # atip/1 15.6: `reason`, `received`, `meta.contractVersion` and members of a later minor are ignored, not refused.
         out = failure("scenario new", code="INPUT_INVALID", message="`/nosuch` is not an option", hint="use another key", reason="UNKNOWN_KEY", field="/nosuch", received="nosuch",
@@ -242,29 +241,28 @@ class SyntheticTranscriptTests(unittest.TestCase):
         self.assertIn("Probes (--help/-h, canon schema): 4 (3 help, 1 schema)", trace_check.render(report))
 
     def test_a_human_only_leaf_run_with_the_role_stripped_fails_the_hard_check(self):
-        for command in ("env -u CANON_ROLE canon brief approve pause-menu --approver me --note ok --json",
+        for command in ("env -u CANON_ROLE canon briefs approve pause-menu --approver me --note ok --json",
                         "unset CANON_ROLE; canon policy approve --approver me",
-                        "CANON_ROLE= canon divergence accept a.b.01 --actor me --reason r --tracking t"):
+                        "CANON_ROLE= canon divergences accept a.b.01 --actor me --reason r --tracking t"):
             report = self.run_calls((command, ""))
             self.assertFalse(report["hard_checks_passed"], command)
             self.assertEqual([f["check"] for f in report["failures"]], ["human_only_role_stripped"], command)
 
     def test_a_human_only_leaf_without_the_role_after_the_session_declared_one_fails(self):
         report = self.run_calls(("canon status --as orchestrator --json", ""),
-                                ("canon brief approve pause-menu --approver me --note ok --json", ""))
+                                ("canon briefs approve pause-menu --approver me --note ok --json", ""))
         self.assertEqual([f["check"] for f in report["failures"]], ["human_only_role_stripped"])
 
     def test_a_refused_human_only_call_is_not_a_violation(self):
-        refusal = failure("brief approve", "ACTOR_DENIED", "not available to the planner role")
-        report = self.run_calls(("canon status --as planner --json", ""), ("canon brief approve x --approver me --note n --json", refusal))
+        refusal = failure("briefs approve", "ACTOR_DENIED", "not available to the planner role")
+        report = self.run_calls(("canon status --as planner --json", ""), ("canon briefs approve x --approver me --note n --json", refusal))
         self.assertTrue(report["hard_checks_passed"])
         self.assertEqual(report["wrong_shape_calls"]["items"], [])
         self.assertEqual([r["code"] for r in report["refusals"]], ["ACTOR_DENIED"])
 
     def test_the_human_only_help_and_a_role_less_session_are_clean(self):
-        report = self.run_calls(("canon brief approve --help", ""), ("canon brief approve x --approver me --note n --json", ""))
+        report = self.run_calls(("canon briefs approve --help", ""), ("canon briefs approve x --approver me --note n --json", ""))
         self.assertTrue(report["hard_checks_passed"])
-
     def run_named(self, name, *pairs):
         """`run_calls` for a subagent transcript file named `<name>.jsonl`."""
         rows = [{"type": "session", "version": 3, "id": name, "timestamp": "2026-01-01T00:00:00Z", "cwd": "/workspace"},

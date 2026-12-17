@@ -1078,24 +1078,22 @@ fn atip_l0_26_the_spec_and_the_conformance_corpus_are_the_new_contract() {
     let spec = canon_cli::spec::generate();
     assert_eq!(spec["contractVersion"], declared, "the spec declares it");
     assert_eq!(spec["contract"], "atip/2");
-    assert_eq!(spec["tree"]["level"], "L2");
-    assert_eq!(spec["tree"]["binding"], "cli");
-    // The spec holds the atip/2 form: the operation documents are the call surface (`arguments`, `effect`, `outputs`) with no `path` or `schemas`; the schemas answers are beside them.
+    let tree = canon_cli::spec::tree(&spec).expect("tree");
+    assert_eq!(tree["level"], "L2");
+    assert_eq!(tree["binding"], "cli");
+    // The spec holds the atip/2 form as an `answers` array: operation documents are the call surface (`arguments`, `effect`, `outputs`) with no `path` or `schemas`; the schemas answers are separate entries.
+    let ops = canon_cli::spec::operations(&spec);
     assert!(
-        spec["operations"]
-            .as_object()
-            .is_some_and(|docs| !docs.is_empty()
-                && docs.values().all(|doc| doc["kind"] == "operation"
-                    && doc.get("path").is_none()
-                    && doc.get("schemas").is_none()
-                    && doc["arguments"].is_array())),
+        !ops.is_empty()
+            && ops.values().all(|doc| doc["kind"] == "operation"
+                && doc.get("path").is_none()
+                && doc.get("schemas").is_none()
+                && doc["arguments"].is_array()),
         "operation documents are the call surface only"
     );
     assert!(
-        spec["schemas"]
-            .as_object()
-            .is_some_and(|schemas| !schemas.is_empty()),
-        "the schemas answers are the top-level `schemas` map"
+        !canon_cli::spec::schemas(&spec).is_empty(),
+        "the schemas answers are present in `answers`"
     );
     // The frozen corpus uses this same contract. T8 validates its shapes, and the live checker validates exchanges.
     let mut envelopes = 0;
@@ -1385,7 +1383,8 @@ fn atip_contract11_04_every_reason_canon_emits_is_registered_under_its_code_and_
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), count, "{}: a reason appears once", info.code);
-        let row = canon_cli::spec::generate()["errors"]["errors"]
+        let generated = canon_cli::spec::generate();
+        let row = canon_cli::spec::errors(&generated).unwrap()["errors"]
             .as_array()
             .unwrap()
             .iter()

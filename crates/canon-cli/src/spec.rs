@@ -35,9 +35,8 @@ use crate::role::Role;
 use crate::schema::{error_codes, example_for, meta_for};
 use crate::spec_facts::{facts_for, OutputKind, OutputMeta};
 
-/// The version of this document's own layout: `4` holds the `schema` answers of atip/2 (the tree, the collections, the
-/// operations, their `schemas` and the registries); `3` held the atip/1 1.4 documents.
-pub const SPEC_VERSION: &str = "4";
+/// The version of this document's own layout: `5` holds the ATIP self-description `answers` array (`{arguments, data}` per `canon schema` answer, matching `atip check --static --spec`); `4` held top-level `tree`/`collections`/`operations`/`schemas`/`errors`/`warnings`; `3` held the atip/1 1.4 documents.
+pub const SPEC_VERSION: &str = "5";
 
 /// The repo-relative path of the checked-in spec.
 pub const SPEC_PATH: &str = "docs/cli/canon.cli.json";
@@ -1050,19 +1049,34 @@ fn records() -> Value {
     json!({ "kinds": kinds, "families": families })
 }
 
-/// The whole spec: the `schema` answers of the catalog ([`projection`]), the tree, every collection, every operation and its
-/// `schemas` answer, and the two registries, with what the catalog has no member for (the environment, the removed spellings,
-/// the record kinds).
+/// The whole spec: the `answers` array of every `canon schema` answer (the tree, every operation and its `--schemas` answer,
+/// every collection, and the error/warning registries) in the ATIP self-description format (`{"answers": [{"arguments": ..., "data": ...}]}`),
+/// beside what the catalog has no member for (the environment, the removed spellings, the record kinds).
 ///
 /// # Panics
 /// As [`projection`].
 pub fn generate() -> Value {
     let catalog = &projection().catalog;
-    let answer = |selector: &str| {
-        catalog
+    let mut answers: Vec<Value> = Vec::new();
+    answers.push(json!({ "arguments": {}, "data": catalog.tree }));
+    for (id, doc) in &catalog.operations {
+        answers.push(json!({ "arguments": { "operation": id }, "data": doc }));
+        if let Some(schemas) = catalog.schemas.get(id) {
+            answers.push(json!({
+                "arguments": { "operation": id, "schemas": true },
+                "data": schemas,
+            }));
+        }
+    }
+    for (name, doc) in &catalog.collections {
+        answers.push(json!({ "arguments": { "collection": name }, "data": doc }));
+    }
+    for selector in ["errors", "warnings"] {
+        let data = catalog
             .schema_answer(&Map::from_iter([(selector.to_string(), Value::Bool(true))]))
-            .expect("a registry answers")
-    };
+            .expect("a registry answers");
+        answers.push(json!({ "arguments": { selector: true }, "data": data }));
+    }
     let root = crate::cli::command();
     json!({
         "_doNotEdit": "GENERATED from the clap tree and the tables beside it: do not edit. Regenerate with `CANON_BLESS_CLI_SPEC=1 cargo test -p canon-cli --test cli_spec`.",
@@ -1075,15 +1089,87 @@ pub fn generate() -> Value {
         "envVars": ENV_VARS.iter().map(|v| json!({ "name": v.name, "about": v.about })).collect::<Vec<_>>(),
         "contract": atip::CONTRACT,
         "contractVersion": crate::json_out::DECLARED_MINOR,
-        "tree": catalog.tree,
-        "collections": catalog.collections,
-        "operations": catalog.operations,
-        "schemas": catalog.schemas,
-        "errors": answer("errors"),
-        "warnings": answer("warnings"),
+        "answers": answers,
         "removed": removed_rows(),
         "records": records(),
     })
+}
+
+/// Every `{"arguments", "data"}` entry of a generated spec document ([`generate`] / `docs/cli/canon.cli.json`).
+pub fn answers(doc: &Value) -> &[Value] {
+    doc.get("answers")
+        .and_then(Value::as_array)
+        .map_or(&[], Vec::as_slice)
+}
+
+/// The `data` of the `tree` answer in a generated spec document.
+pub fn tree(doc: &Value) -> Option<&Value> {
+    answers(doc)
+        .iter()
+        .map(|entry| &entry["data"])
+        .find(|data| data["kind"] == "tree")
+}
+
+/// Every `operation` answer in a generated spec document, keyed by operation id.
+pub fn operations(doc: &Value) -> BTreeMap<&str, &Value> {
+    answers(doc)
+        .iter()
+        .map(|entry| &entry["data"])
+        .filter(|data| data["kind"] == "operation")
+        .filter_map(|data| data["operation"].as_str().map(|id| (id, data)))
+        .collect()
+}
+
+/// One `operation` answer in a generated spec document by operation id.
+pub fn operation<'a>(doc: &'a Value, id: &str) -> Option<&'a Value> {
+    answers(doc)
+        .iter()
+        .map(|entry| &entry["data"])
+        .find(|data| data["kind"] == "operation" && data["operation"] == id)
+}
+
+/// Every `collection` answer in a generated spec document, keyed by collection name.
+pub fn collections(doc: &Value) -> BTreeMap<&str, &Value> {
+    answers(doc)
+        .iter()
+        .map(|entry| &entry["data"])
+        .filter(|data| data["kind"] == "collection")
+        .filter_map(|data| data["collection"].as_str().map(|name| (name, data)))
+        .collect()
+}
+
+/// Every `--schemas` answer in a generated spec document, keyed by operation id.
+pub fn schemas(doc: &Value) -> BTreeMap<&str, &Value> {
+    answers(doc)
+        .iter()
+        .map(|entry| &entry["data"])
+        .filter(|data| data["kind"] == "schemas")
+        .filter_map(|data| data["operation"].as_str().map(|id| (id, data)))
+        .collect()
+}
+
+/// One `--schemas` answer in a generated spec document by operation id.
+pub fn operation_schemas<'a>(doc: &'a Value, id: &str) -> Option<&'a Value> {
+    answers(doc)
+        .iter()
+        .map(|entry| &entry["data"])
+        .find(|data| data["kind"] == "schemas" && data["operation"] == id)
+}
+
+/// The `errors` registry answer in a generated spec document.
+pub fn errors(doc: &Value) -> Option<&Value> {
+    answers(doc)
+        .iter()
+        .map(|entry| &entry["data"])
+        .find(|data| data["kind"] == "errors")
+}
+
+/// The `warnings` registry answer in a generated spec document.
+pub fn warnings(doc: &Value) -> Option<&Value> {
+    answers(doc)
+        .iter()
+        .map(|entry| &entry["data"])
+        .find(|data| data["kind"] == "warnings")
 }
 
 /// [`generate`] as the text of `docs/cli/canon.cli.json`: pretty-printed, one

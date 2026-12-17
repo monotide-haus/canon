@@ -388,10 +388,8 @@ fn every_read_leaf_leaves_the_repo_tree_unchanged_or_declares_its_write() {
     let base = fixture(home.path());
     let catalog: Value =
         serde_json::from_str(&canon_cli::spec::render()).expect("the generated catalog");
-    let leaves: std::collections::BTreeMap<_, _> = catalog["operations"]
-        .as_object()
-        .expect("catalog operations")
-        .iter()
+    let leaves: std::collections::BTreeMap<_, _> = canon_cli::spec::operations(&catalog)
+        .into_iter()
         .filter(|(_, doc)| doc["effect"] == "read")
         .map(|(id, doc)| (canon_cli::spec::path_of(id), doc))
         .collect();

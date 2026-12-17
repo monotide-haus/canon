@@ -18,25 +18,40 @@ SHELLS = {"sh", "bash", "zsh", "dash"}
 SPEC_PATH = Path(__file__).resolve().parents[2] / "docs" / "cli" / "canon.cli.json"
 
 
-def load_effects(path=SPEC_PATH):
-    """`{command path tuple: effect}` for every command of the generated spec (`read`, `write` or `destructive`); a 1.4 command entry names itself in `command` ("finding add")."""
+def _kebab(name):
+    return re.sub(r"([A-Z])", lambda m: "-" + m.group(1).lower(), name)
+
+
+def _operations(path=SPEC_PATH):
     with open(path, encoding="utf-8") as stream:
         spec = json.load(stream)
-    return {tuple(node["command"].split()): node["effect"] for node in spec["commands"]}
+    return [
+        entry["data"]
+        for entry in spec["answers"]
+        if isinstance(entry.get("data"), dict) and entry["data"].get("kind") == "operation"
+    ]
+
+
+def load_effects(path=SPEC_PATH):
+    """`{command path tuple: effect}` for every operation of the generated spec (`read`, `write` or `destructive`)."""
+    return {tuple(node["operation"].split(".")): node["effect"] for node in _operations(path)}
 
 
 EFFECTS = load_effects()
 
 
 def load_options(path=SPEC_PATH):
-    """`{command path tuple: set of long option names (`--x`)}` for every command; `--as` is one of its options. An entry of a 1.4 command's `options` is a NAME of a tree option (defined once in `tree.options`) or its own option object."""
-    with open(path, encoding="utf-8") as stream:
-        spec = json.load(stream)
-    return {tuple(node["command"].split()): {f"--{o if isinstance(o, str) else o['name']}" for o in node.get("options", [])} for node in spec["commands"]}
+    """`{command path tuple: set of long option names (`--x`)}` for every operation; `--as` is one of its options."""
+    return {
+        tuple(node["operation"].split(".")): {
+            f"--{_kebab(a if isinstance(a, str) else a['name'])}"
+            for a in node.get("arguments", [])
+        }
+        for node in _operations(path)
+    }
 
 
 OPTIONS = load_options()
-
 
 def leaf_of(words):
     """The longest leaf command path that starts `words`, or `()` for a spelling the spec does not know."""
@@ -87,7 +102,14 @@ def classify_failure(output):
 
 
 # Leaves that record a human's decision: an agent never runs them, with or without its role.
-HUMAN_DECISION_LEAVES = {("brief", "approve"), ("policy", "approve"), ("divergence", "accept")}
+HUMAN_DECISION_LEAVES = {
+    ("briefs", "approve"),
+    ("policy", "approve"),
+    ("divergences", "accept"),
+    ("changes", "defer"),
+    ("changes", "drop"),
+    ("changes", "reopen"),
+}
 ROLE_VARIABLE = "CANON_ROLE"
 # `error.code`s of a call whose shape the CLI refused: a wrong or unknown option, operand or input key.
 SHAPE_CODES = {"USAGE", "UNKNOWN_COMMAND", "COMMAND_REQUIRED"}
