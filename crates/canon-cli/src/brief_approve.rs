@@ -595,8 +595,7 @@ fn write_one(
     };
     let op_id = crate::op_journal::new_operation_id();
     let at_dt = chrono::DateTime::parse_from_rfc3339(effective_when)
-        .map(|dt| dt.with_timezone(&Utc))
-        .unwrap_or_else(|_| Utc::now());
+        .map_or_else(|_| Utc::now(), |dt| dt.with_timezone(&Utc));
     let actor = match (&checked.delegation, relay) {
         (Some(del), _) => canon_model::RoleId::parse(del.role.clone()).map_or_else(
             |_| canon_model::Actor::new_unattributed(&del.actor),
@@ -630,7 +629,7 @@ fn write_one(
     cs.words = Some(checked.note.clone());
     cs.meaning = Some(canon_model::ApprovalMeaning::Approval);
     cs.envelope.activity = Some(canon_model::RecordActivity::Approval);
-    cs.code_tree = checked.tree.clone();
+    cs.code_tree.clone_from(&checked.tree);
     cs.review_id = checked
         .delegation
         .as_ref()
@@ -638,7 +637,7 @@ fn write_one(
     cs.relay = relay.cloned();
     if relay.is_some() {
         cs.on_behalf_of = Some(checked.by.clone());
-        cs.quoted_from = checked.quoted_from.clone();
+        cs.quoted_from.clone_from(&checked.quoted_from);
     }
     let co_approve_policy = checked.write_line && policy_approved && checked.delegation.is_none();
     if co_approve_policy {
@@ -702,8 +701,9 @@ fn write_one(
         targets,
         pres_event.as_ref(),
     )
-    .map_err(|e| e.into_cli_error())?;
-    crate::op_journal::execute_op(repo, &journal).map_err(|e| e.into_cli_error())?;
+    .map_err(super::op_journal::OpJournalError::into_cli_error)?;
+    crate::op_journal::execute_op(repo, &journal)
+        .map_err(super::op_journal::OpJournalError::into_cli_error)?;
 
     let digest = brief_digest(line.as_deref().unwrap_or(&checked.text));
     Ok(Approved {
@@ -757,7 +757,8 @@ fn approve_checked(
     note: &str,
     expected_sha256: Option<&str>,
 ) -> Result<(Approved, bool), CliError> {
-    crate::op_journal::reconcile_ops(repo).map_err(|e| e.into_cli_error())?;
+    crate::op_journal::reconcile_ops(repo)
+        .map_err(super::op_journal::OpJournalError::into_cli_error)?;
     let (by, note) = answer(by, note)?;
     let (policy_approved, held) = policy_plan(repo);
     let tree = crate::git_rev::code_tree_if_committed(repo)?;
@@ -848,7 +849,8 @@ pub fn approve_all_with(
     note: &str,
     opts: Opts<'_>,
 ) -> Result<Many, CliError> {
-    crate::op_journal::reconcile_ops(repo).map_err(|e| e.into_cli_error())?;
+    crate::op_journal::reconcile_ops(repo)
+        .map_err(super::op_journal::OpJournalError::into_cli_error)?;
     // A delegated call has no answer of a human's: the name and the words are the policy's and canon's, read per id.
     let (by, note) = if opts.delegated.is_some() {
         (String::new(), String::new())

@@ -270,8 +270,7 @@ fn inspect_target(repo: &Path, target: &OpTarget) -> Result<(TargetState, String
                 .find_by_id(&id)
                 .map_err(|e| OpJournalError::Store(e.to_string()))?
                 .and_then(|item| item.lifecycle)
-                .map(lifecycle_to_str)
-                .unwrap_or("none");
+                .map_or("none", lifecycle_to_str);
             if current == after_lifecycle {
                 Ok((TargetState::MatchesAfter, format!("{strategy_id} == after")))
             } else if current == before_lifecycle {

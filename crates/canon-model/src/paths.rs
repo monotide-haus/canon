@@ -167,6 +167,37 @@ pub const INDEX_FILE: &str = ".canon/index/search.db";
 /// The `.gitignore` line covering [`INDEX_DIR`].
 pub const INDEX_GITIGNORE: &str = ".canon/index/";
 
+/// The 0.58b format-version marker written by `canon init` and `canon migrate --commit`.
+/// Tracked in git; contains `"0.58\n"`.
+pub const FORMAT_FILE: &str = ".canon/format";
+
+/// Current repository format version string stored in [`FORMAT_FILE`].
+pub const FORMAT_VERSION: &str = "0.58";
+
+/// Local runtime directory for `canon migrate` crash-safe journal and pre-migration backups (gitignored).
+pub const MIGRATE_DIR: &str = ".canon/migrate";
+
+/// The `.gitignore` line covering [`MIGRATE_DIR`].
+pub const MIGRATE_GITIGNORE: &str = ".canon/migrate/";
+
+/// Crash-safe migration journal written atomically inside [`MIGRATE_DIR`].
+pub const MIGRATE_JOURNAL_FILE: &str = ".canon/migrate/journal.json";
+
+/// Pre-migration copy of `.canon/progress.db` kept for `--abort` / `--restore-progress`.
+pub const MIGRATE_PROGRESS_BEFORE_FILE: &str = ".canon/migrate/progress.db.before";
+
+/// Pre-migration row manifest for `.canon/progress.db`.
+pub const MIGRATE_PROGRESS_MANIFEST_FILE: &str = ".canon/migrate/progress.before.json";
+
+/// Tracked 0.57 historical copy directory for retired SSH approval bytes.
+pub const HISTORY_057_DIR: &str = ".canon/history/0.57";
+
+/// Gitignored local-only 0.57 historical copy directory for retired gitignored learn strategy bytes.
+pub const LEARN_HISTORY_057_DIR: &str = ".canon/learn/history/0.57";
+
+/// Manifest inside [`LEARN_HISTORY_057_DIR`] mapping retired local-only strategy originals.
+pub const LEARN_HISTORY_057_MANIFEST: &str = ".canon/learn/history/0.57/manifest.json";
+
 #[cfg(test)]
 mod tests {
     use super::*;

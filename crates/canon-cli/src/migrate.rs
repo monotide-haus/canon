@@ -329,6 +329,10 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
             return crate::cli_error::refused("CONFIG_REQUIRED", format!("`{}` does not exist; run it in a repo canon manages (`canon init` sets one up)", canon_yaml.display())).hint(atip::Hint::text("run `canon init` in the repository root first")).emit("canon migrate", json);
         }
     };
+    // 0.58b F1/F2/F3: format cutover migration, approval fold, SSH retirement, SQLite upgrade, crash-safe journal.
+    if let Some(code) = crate::migrate_058b::maybe_run(&repo, mode, &relay_args, json) {
+        return code;
+    }
     let git = in_git_work_tree(&repo);
     // 0.51 F9: the progress database's move is planned first. In remote mode it is the only step, and without the old file
     // there is nothing `canon migrate` does there.

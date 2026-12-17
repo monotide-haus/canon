@@ -1074,7 +1074,7 @@ pub fn run_approval_payload(repo: &Path, args: &ApprovalPayloadArgs) -> u8 {
                 .map(|byte| format!("{byte:02x}"))
                 .collect();
             let stmt_val = serde_json::to_value(&binding.statement)
-                .unwrap_or_else(|_| serde_json::Value::Null);
+                .unwrap_or(serde_json::Value::Null);
             crate::json_out::data(
                 "evidence approval-payload",
                 &EvidenceApprovalPayloadReport {
@@ -1747,7 +1747,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             }],
             op_id.clone(),
         );
-        pres_event.idempotency_key = args.idempotency_key.clone();
+        pres_event.idempotency_key.clone_from(&args.idempotency_key);
         pending_sig_event = Some((op_id.clone(), pres_event));
         record = record.with_approval(EvidenceApproval {
             approver: approver.clone(),

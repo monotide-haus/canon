@@ -339,8 +339,8 @@ impl GateCheck for DsseEnvelopeCheck {
             let subj = approval
                 .subject
                 .as_deref()
-                .or_else(|| record.scenario_id.as_ref().map(|s| s.as_str()))
-                .or_else(|| record.task_id.as_ref().map(|t| t.as_str()))
+                .or_else(|| record.scenario_id.as_ref().map(canon_model::ScenarioId::as_str))
+                .or_else(|| record.task_id.as_ref().map(canon_model::TaskId::as_str))
                 .unwrap_or("evidence");
             if let Some(envelope) = approval.envelope.as_ref() {
                 let signers = match get_signers() {
@@ -358,8 +358,7 @@ impl GateCheck for DsseEnvelopeCheck {
                     .artifact_sha
                     .as_ref()
                     .or(record.evidence_sha.as_ref())
-                    .map(ToString::to_string)
-                    .unwrap_or_default();
+                    .map_or_default(ToString::to_string);
                 let project = approval
                     .project_id
                     .as_ref()
@@ -478,7 +477,7 @@ pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
         let subj = approval
             .subject
             .as_deref()
-            .or_else(|| record.scenario_id.as_ref().map(|s| s.as_str()))
+            .or_else(|| record.scenario_id.as_ref().map(canon_model::ScenarioId::as_str))
             .unwrap_or("evidence");
         if approval.retired.is_some() {
             out.push(GateAdvisory {

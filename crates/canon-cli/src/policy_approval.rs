@@ -499,8 +499,7 @@ pub fn plan_policy_approval_target(
     let relay_source = quoted_from.map(|q| q.source.as_str());
     let authority = crate::authority::for_decision(relay_source);
     let at_dt = chrono::DateTime::parse_from_rfc3339(approved_at)
-        .map(|dt| dt.with_timezone(&Utc))
-        .unwrap_or_else(|_| Utc::now());
+        .map_or_else(|_| Utc::now(), |dt| dt.with_timezone(&Utc));
     let mut ev_env = Envelope::current(RecordKind::PreservationEvent, at_dt, actor);
     ev_env.authority = Some(authority);
     let mut event = PreservationEvent::new(

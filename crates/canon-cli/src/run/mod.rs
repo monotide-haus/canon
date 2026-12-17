@@ -169,19 +169,33 @@ pub fn run(cli: Cli) -> ExitCode {
             actor,
             approver,
             note,
-            ..
-        }) => ExitCode::from(crate::migrate::run(
-            &repo,
-            &safety.mode(),
-            crate::migrate::RelayArgs {
-                via: relayed_via,
-                relay_ref,
-                actor,
-                approver,
-                note,
-            },
-            json,
-        )),
+            abort,
+            prune_backup,
+            restore_progress,
+        }) => {
+            let root = crate::context::resolve_repo_root(&repo);
+            if abort {
+                return ExitCode::from(crate::migrate_058b::run_abort(&root, json));
+            }
+            if prune_backup {
+                return ExitCode::from(crate::migrate_058b::run_prune_backup(&root, json));
+            }
+            if restore_progress {
+                return ExitCode::from(crate::migrate_058b::run_restore_progress(&root, json));
+            }
+            ExitCode::from(crate::migrate::run(
+                &repo,
+                &safety.mode(),
+                crate::migrate::RelayArgs {
+                    via: relayed_via,
+                    relay_ref,
+                    actor,
+                    approver,
+                    note,
+                },
+                json,
+            ))
+        }
         Command::MigrateRevert(MigrateRevertArgs {
             repo,
             safety,

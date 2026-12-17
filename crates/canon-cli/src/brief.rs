@@ -236,8 +236,7 @@ pub fn approval_in(repo: &Path, change: &ChangeId, text: &str) -> Approval {
         return Approval::Missing;
     };
     let display_line = field(text, "Approved:")
-        .map(str::to_string)
-        .unwrap_or_else(|| format_record_display_line(head));
+        .map_or_else(|| format_record_display_line(head), str::to_string);
     match head.state {
         canon_model::ChangeDecision::Approved => {
             let current = brief_digest(text);
@@ -542,8 +541,7 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
             let approval = if reopened.is_none() {
                 head_record.as_ref().map(|head| {
                     field(&text, "Approved:")
-                        .map(str::to_string)
-                        .unwrap_or_else(|| format_record_display_line(head))
+                        .map_or_else(|| format_record_display_line(head), str::to_string)
                 })
             } else {
                 None

@@ -340,7 +340,7 @@ pub fn run_promote_with_options(
                             ),
                             item.regime_key.clone(),
                             item.role.clone(),
-                            item.content.clone(),
+                            item.content,
                             None,
                         );
                         ledger_item.envelope.authority =
@@ -684,17 +684,20 @@ pub fn run_approval_payload_with_options(req: &StrategyApprovalPayloadRequest<'_
             .emit("canon strategies approval-payload", req.json),
         );
     };
-    let resolved_fp = req.fingerprint.map(str::to_string).unwrap_or_else(|| {
-        canon_gate::policy::allowed_signers_path(&repo)
-            .ok()
-            .flatten()
-            .and_then(|path| load_allowed_signers(&path).ok())
-            .and_then(|signers| {
-                find_signer_by_principal(&signers, req.approver)
-                    .map(|entry| entry.fingerprint.clone())
-            })
-            .unwrap_or_else(|| "sha256:<signer-spki-der-sha256>".to_string())
-    });
+    let resolved_fp = req.fingerprint.map_or_else(
+        || {
+            canon_gate::policy::allowed_signers_path(&repo)
+                .ok()
+                .flatten()
+                .and_then(|path| load_allowed_signers(&path).ok())
+                .and_then(|signers| {
+                    find_signer_by_principal(&signers, req.approver)
+                        .map(|entry| entry.fingerprint.clone())
+                })
+                .unwrap_or_else(|| "sha256:<signer-spki-der-sha256>".to_string())
+        },
+        str::to_string,
+    );
     let signed_at = req
         .approval_at
         .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);

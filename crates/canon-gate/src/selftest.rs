@@ -552,7 +552,7 @@ fn build_approval_envelope_malformed(dir: &Path) {
         operation_id: None,
         subject: Some(scenario_id.as_str().to_string()),
         project_id: None,
-        artifact_sha: Some(Sha::parse(&"a".repeat(40)).expect("valid sha")),
+        artifact_sha: Some(Sha::parse("a".repeat(40)).expect("valid sha")),
         run_id: None,
         surface: Vec::new(),
         effects: Vec::new(),
