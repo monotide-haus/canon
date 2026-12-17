@@ -1,0 +1,23 @@
+{
+  "actor": {
+    "agent_id": "canon-reviewer-058b-s3",
+    "role": "reviewer",
+    "session_id": "01a28268-4451-71f3-bcb7-15b21942ed8f"
+  },
+  "at": "2026-12-17T05:13:57.278469Z",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-58b-migrate-dsse/brief.md:128",
+  "introduced_by": "efcb5d1575f55911229b29980a5da8c06f8cf26d",
+  "kind": "finding",
+  "review_id": "01MA16J5HTQXGCDNVDKZVQVZG6",
+  "reviewed_sha": "45849152268d0cabadc0946bdeef32c855fd78ae",
+  "reviewer": "canon-reviewer-058b-s3",
+  "round": 3,
+  "schema": 2,
+  "seq": 4,
+  "severity": "blocker",
+  "summary": "P1: Preserve the source visibility of SSH retirement artifacts. A referenced signature beneath the checkout can be ignored or otherwise local-only, yet F2 copies any in-repo bytes into migration history without limiting what the migration commit publishes; retain local-only originals privately or record only their digest.",
+  "worktree_dirty": false
+}

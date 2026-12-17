@@ -1,0 +1,26 @@
+{
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "planner"
+  },
+  "at": "2026-12-17T04:42:09.300738Z",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58b-migrate-dsse/brief.md:181",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "F5 marks deliberate refusal alignments/new reasons, adds unreadable/empty/malformed signature and envelope codes, fixes Intent SSH claim and entry.rs code map",
+  "resolution_code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "resolution_sha": "a137d100db615c11ac373956db0b8c0ea2b89ef3",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9ZS7WQ527GWEX9KDT4TDCSF",
+  "reviewed_sha": "30352c00ad327409ab34fb522fc8bb592bd6e2c1",
+  "reviewer": "canon-reviewer-058b-s1",
+  "round": 1,
+  "schema": 2,
+  "seq": 11,
+  "severity": "should_fix",
+  "summary": "P2: Specify signer input errors and correct refusal and interoperability claims",
+  "worktree_dirty": false
+}

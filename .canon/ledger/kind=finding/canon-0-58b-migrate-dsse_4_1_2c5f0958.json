@@ -1,0 +1,24 @@
+{
+  "actor": {
+    "agent_id": "canon-PER"
+  },
+  "at": "2026-12-17T09:44:42.281279Z",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58b-migrate-dsse/brief.md:185",
+  "introduced_by": "bf7332e98fb4d696953b4c70b172941b776ac02c",
+  "kind": "finding",
+  "resolution_code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "resolution_sha": "6174f8afb8cc1cd13fef0f8a718917ed456e403a",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MA17G2V2H5DWC5PJ49G98RXC",
+  "reviewed_sha": "57dbe32bfd5c7dff430f8e46014a262cc1e4ad42",
+  "reviewer": "canon-reviewer-058b-s4",
+  "round": 4,
+  "schema": 2,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "P1: F4 promotes the policy assignment event before writing the Approved display line, but F6 forbids promotion until every output is durable. A crash in that window leaves a promoted success event over a partial operation. Align both flows so publication follows the durable display line.",
+  "worktree_dirty": false
+}
