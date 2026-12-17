@@ -1,0 +1,31 @@
+{
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "implementer"
+  },
+  "at": "2026-12-17T02:49:24.188270Z",
+  "attachments": [
+    {
+      "case": "gate_self_approval_07_a_third_party_approves_an_attributed_brief",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "cb34ee27fdc1c1a524751699f49798e7b8e08d745b8b88ab0a47f3fea5e90e6b"
+    }
+  ],
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "fb408654b779e422002c4cf3b2a028b537f5e6b6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 64,
+  "scenario_id": "gate.self-approval.07",
+  "schema": 1,
+  "staging_id": "ffa12ec8",
+  "verdict": "faithful",
+  "worktree_dirty": false
+}

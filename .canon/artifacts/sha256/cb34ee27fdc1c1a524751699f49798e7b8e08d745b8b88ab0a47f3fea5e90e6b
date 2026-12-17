@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="17" skipped="0" failures="0" errors="0" uuid="3ade45f6-b38d-489f-aea5-8db490d13b15" timestamp="2026-12-17T02:24:31.610+00:00" time="5.252">
+    <testsuite name="canon-cli::self_approval" tests="17" skipped="0" errors="0" failures="0">
+        <testcase name="gate_self_approval_02_a_missing_session_is_refused_and_writes_nothing" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:31.611+00:00" time="1.685"/>
+        <testcase name="gate_self_approval_01_create_and_attribute_accumulate_author_records" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:31.611+00:00" time="1.806"/>
+        <testcase name="gate_self_approval_03_an_unchanged_brief_gets_no_second_record_and_check_writes_nothing" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:31.611+00:00" time="1.835"/>
+        <testcase name="gate_self_approval_09_a_human_approval_has_no_author_check" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:31.611+00:00" time="2.066"/>
+        <testcase name="gate_self_approval_04_the_authors_actor_is_refused_in_any_session" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:31.611+00:00" time="2.426"/>
+        <testcase name="gate_self_approval_05_the_authors_session_is_refused_under_any_actor_and_a_session_is_required" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:31.611+00:00" time="2.722"/>
+        <testcase name="gate_self_approval_07_a_third_party_approves_an_attributed_brief" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:31.611+00:00" time="2.986"/>
+        <testcase name="gate_self_approval_08_an_open_blocker_is_refused_as_before" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:31.611+00:00" time="3.389"/>
+        <testcase name="gate_self_approval_06_an_edit_without_attribute_is_unattributed_and_briefs_get_says_so" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:31.611+00:00" time="3.472"/>
+        <testcase name="gate_self_approval_12_an_unparsable_author_line_is_unattributed_naming_the_line" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:31.611+00:00" time="3.846"/>
+        <testcase name="gate_self_approval_13_briefs_check_blocks_unattributed_edit_in_delegated_repo" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:33.299+00:00" time="2.212"/>
+        <testcase name="gate_self_approval_14_corrupt_or_non_utf8_authors_and_waiver_rejected_by_briefs_check" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:33.420+00:00" time="2.193"/>
+        <testcase name="gate_self_approval_16_reviews_brief_refuses_unattributed_and_succeeds_after_attribute" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:33.680+00:00" time="2.091"/>
+        <testcase name="gate_self_approval_11_the_harness_session_fills_in_and_a_different_one_is_refused" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:31.611+00:00" time="4.165"/>
+        <testcase name="gate_self_approval_17_reviews_brief_corrupt_or_non_utf8_authors_and_stale_digest_order" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:34.039+00:00" time="1.834"/>
+        <testcase name="gate_self_approval_15_non_delegated_approved_and_human_approval_unaffected" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:33.450+00:00" time="3.050"/>
+        <testcase name="gate_self_approval_10_a_plan_review_by_an_author_is_refused_as_self_review" classname="canon-cli::self_approval" timestamp="2026-12-17T02:24:31.611+00:00" time="5.251"/>
+    </testsuite>
+</testsuites>
