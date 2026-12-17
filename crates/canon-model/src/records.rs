@@ -3151,7 +3151,8 @@ impl ChangeState {
         approver: impl Into<String>,
     ) -> Self {
         debug_assert_eq!(envelope.kind, RecordKind::ChangeState);
-        if envelope.schema >= RecordKind::ChangeState.schema_version() && envelope.activity.is_none()
+        if envelope.schema >= RecordKind::ChangeState.schema_version()
+            && envelope.activity.is_none()
         {
             envelope.activity = Some(match state {
                 ChangeDecision::Deferred => RecordActivity::Deferral,

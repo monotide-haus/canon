@@ -90,12 +90,13 @@ mod tests {
     // Official RFC 8785 Section 3.2.2.2 string escaping test vector.
     #[test]
     fn rfc8785_section_3_2_2_2_strings() {
-        let input: Value = serde_json::from_str(
-            r#"{"string":"\u20ac$\u000F\nA'B\"\\\\\"\/"}"#,
-        )
-        .expect("valid json");
+        let input: Value = serde_json::from_str(r#"{"string":"\u20ac$\u000F\nA'B\"\\\\\"\/"}"#)
+            .expect("valid json");
         let canonical = canonicalize_value(&input).expect("canonicalize");
-        assert_eq!(canonical, "{\"string\":\"\u{20ac}$\\u000f\\nA'B\\\"\\\\\\\\\\\"/\"}");
+        assert_eq!(
+            canonical,
+            "{\"string\":\"\u{20ac}$\\u000f\\nA'B\\\"\\\\\\\\\\\"/\"}"
+        );
     }
 
     // Official RFC 8785 Appendix B combined structure test vector.

@@ -70,12 +70,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use canon_model::fold::{fold_to_current_state, FoldedState};
+#[cfg(test)]
+use canon_model::EvidenceVerdict;
 use canon_model::{
     Change, ChangeId, EvidenceRecord, ProjectId, Scenario, ScenarioId, Subject, SubjectId,
     SubjectStatus,
 };
-#[cfg(test)]
-use canon_model::EvidenceVerdict;
 
 use crate::context::{GateCheck, GateContext};
 use crate::derived::{latest_of, stamps_of};

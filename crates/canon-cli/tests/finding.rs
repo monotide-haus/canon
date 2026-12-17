@@ -1814,7 +1814,15 @@ fn finding_close_02_a_close_adds_only_the_disposition_resolution_sha_reason_acto
 
     let strip = |mut body: serde_json::Value| {
         let object = body.as_object_mut().unwrap();
-        for key in ["disposition", "resolution_sha", "reason", "actor", "at", "activity", "digest"] {
+        for key in [
+            "disposition",
+            "resolution_sha",
+            "reason",
+            "actor",
+            "at",
+            "activity",
+            "digest",
+        ] {
             object.remove(key);
         }
         body

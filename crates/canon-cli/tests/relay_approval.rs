@@ -415,7 +415,14 @@ fn subject_lifecycle_53_a_relayed_approval_with_a_wrong_or_missing_digest_writes
     let before = snapshot(r);
     let a = digest_arg(r, "a");
     let stale = format!("a=sha256:{}", "0".repeat(64));
-    let base = ["--relayed-via", "ask", "--relay-ref", "issue:1", "--actor", "plan-1"];
+    let base = [
+        "--relayed-via",
+        "ask",
+        "--relay-ref",
+        "issue:1",
+        "--actor",
+        "plan-1",
+    ];
     let call = |ids: &[&str], digests: &[&str]| {
         let mut args = vec!["briefs", "approve", "--json"];
         args.extend(ids);

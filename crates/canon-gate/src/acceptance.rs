@@ -380,7 +380,9 @@ pub fn refusal(
     let verdicts = latest_verdicts(ctx);
     let validations = latest_validations(ctx);
     let latest_ver: Vec<_> = verdicts_of(verdicts, id).map(|(_, entry)| entry).collect();
-    let latest_val: Vec<_> = validations_of(validations, id).map(|(_, entry)| entry).collect();
+    let latest_val: Vec<_> = validations_of(validations, id)
+        .map(|(_, entry)| entry)
+        .collect();
     if latest_ver.is_empty() && latest_val.is_empty() {
         return Some(Refusal::not_divergent(format!(
             "{id} has no evidence: only a divergent verdict can be accepted as a known gap"

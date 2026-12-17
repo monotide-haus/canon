@@ -693,16 +693,21 @@ pub fn run_accept(repo: &Path, args: &AcceptArgs) -> u8 {
     }
     // Every refusal is behind us: the index refresh this writer owes (`effectNote`) happens now, with the first acceptance.
     crate::inventory::refresh_stale_index(&repo, CMD);
-    let decision_authority = crate::authority::for_decision(
-        args.quoted_from.as_ref().map(|q| q.source.as_str()),
-    );
+    let decision_authority =
+        crate::authority::for_decision(args.quoted_from.as_ref().map(|q| q.source.as_str()));
     // Resolve the target `(role, judgment_kind)` cell for every scenario before writing anything.
-    let mut targets: Vec<(&canon_model::Scenario, Option<RoleId>, canon_model::EvidenceJudgmentKind)> =
-        Vec::with_capacity(scenarios.len());
+    let mut targets: Vec<(
+        &canon_model::Scenario,
+        Option<RoleId>,
+        canon_model::EvidenceJudgmentKind,
+    )> = Vec::with_capacity(scenarios.len());
     for scenario in &scenarios {
-        let Some((target_role, target_kind)) =
-            resolve_accept_target(&context, scenario, args.judgment, args.evidence_role.as_ref())
-        else {
+        let Some((target_role, target_kind)) = resolve_accept_target(
+            &context,
+            scenario,
+            args.judgment,
+            args.evidence_role.as_ref(),
+        ) else {
             return crate::cli_error::refused(
                 "DIVERGENCE_CONFLICT",
                 format!(
@@ -819,26 +824,30 @@ fn resolve_accept_target(
 ) -> Option<(Option<RoleId>, canon_model::EvidenceJudgmentKind)> {
     let id = scenario.scenario_id.as_str();
     let mut candidates: Vec<(Option<RoleId>, canon_model::EvidenceJudgmentKind, bool)> = Vec::new();
-    let collect = |map: &std::collections::BTreeMap<canon_gate::ledger::CellKey, canon_gate::ledger::LedgerEntry>,
-                   kind: canon_model::EvidenceJudgmentKind,
-                   out: &mut Vec<(Option<RoleId>, canon_model::EvidenceJudgmentKind, bool)>| {
-        for ((_, role_opt), entry) in canon_gate::ledger::verdicts_of(map, id) {
-            if entry.verdict != canon_model::EvidenceVerdict::Divergent {
-                continue;
-            }
-            if let Some(req_role) = want_role {
-                if role_opt.as_deref() != Some(req_role.as_str()) {
+    let collect =
+        |map: &std::collections::BTreeMap<
+            canon_gate::ledger::CellKey,
+            canon_gate::ledger::LedgerEntry,
+        >,
+         kind: canon_model::EvidenceJudgmentKind,
+         out: &mut Vec<(Option<RoleId>, canon_model::EvidenceJudgmentKind, bool)>| {
+            for ((_, role_opt), entry) in canon_gate::ledger::verdicts_of(map, id) {
+                if entry.verdict != canon_model::EvidenceVerdict::Divergent {
                     continue;
                 }
+                if let Some(req_role) = want_role {
+                    if role_opt.as_deref() != Some(req_role.as_str()) {
+                        continue;
+                    }
+                }
+                let parsed_role = role_opt.as_deref().and_then(|r| RoleId::parse(r).ok());
+                let covered = matches!(
+                    canon_gate::acceptance::held_for(ctx, scenario, role_opt.as_deref(), kind),
+                    Some(canon_gate::acceptance::Held::Holds(_))
+                );
+                out.push((parsed_role, kind, covered));
             }
-            let parsed_role = role_opt.as_deref().and_then(|r| RoleId::parse(r).ok());
-            let covered = matches!(
-                canon_gate::acceptance::held_for(ctx, scenario, role_opt.as_deref(), kind),
-                Some(canon_gate::acceptance::Held::Holds(_))
-            );
-            out.push((parsed_role, kind, covered));
-        }
-    };
+        };
     if want_kind.is_none() || want_kind == Some(canon_model::EvidenceJudgmentKind::Verification) {
         collect(
             canon_gate::ledger::latest_verdicts(ctx),

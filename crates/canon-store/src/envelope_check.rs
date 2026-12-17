@@ -50,7 +50,10 @@ pub fn seal_record(kind: RecordKind, json: &mut Value) -> Result<(), EvidenceVio
             record_malformed("digest", format!("failed to canonicalize record: {e}"))
         })?;
         let Some(obj) = json.as_object_mut() else {
-            return Err(record_malformed("<candidate>", "record body is not a JSON object"));
+            return Err(record_malformed(
+                "<candidate>",
+                "record body is not a JSON object",
+            ));
         };
         obj.insert("digest".to_string(), Value::String(digest));
     }
@@ -61,7 +64,10 @@ pub fn seal_record(kind: RecordKind, json: &mut Value) -> Result<(), EvidenceVio
 /// write route (ledger partition, `_staging`, archive, git-tier unarchived).
 pub fn validate_record(kind: RecordKind, raw: &RawRecord) -> Result<(), EvidenceViolation> {
     let Some(obj) = raw.0.as_object() else {
-        return Err(record_malformed("<candidate>", "record body is not a JSON object"));
+        return Err(record_malformed(
+            "<candidate>",
+            "record body is not a JSON object",
+        ));
     };
     let schema = extract_schema(&raw.0)?;
     if !kind.valid_generations().contains(&schema) {
@@ -96,9 +102,8 @@ pub fn validate_optional_overlay_digest(json: &Value) -> Result<(), EvidenceViol
             "overlay `digest` `{found}` is not a valid `sha256:<64-lower-hex>` digest"
         )));
     }
-    let expected = record_jcs_digest(json).map_err(|e| {
-        digest_mismatch(format!("failed to compute JCS digest for overlay: {e}"))
-    })?;
+    let expected = record_jcs_digest(json)
+        .map_err(|e| digest_mismatch(format!("failed to compute JCS digest for overlay: {e}")))?;
     if found != expected {
         return Err(digest_mismatch(format!(
             "overlay digest mismatch: expected `{expected}`, found `{found}`"
@@ -142,7 +147,11 @@ fn validate_legacy_generation(
         }
     }
     if kind == RecordKind::Divergence {
-        if let Some(accepted) = obj.get("status").and_then(|s| s.get("accepted")).and_then(Value::as_object) {
+        if let Some(accepted) = obj
+            .get("status")
+            .and_then(|s| s.get("accepted"))
+            .and_then(Value::as_object)
+        {
             for field in ["on_behalf_of", "quoted_from", "role", "judgment_kind"] {
                 if accepted.contains_key(field) {
                     return Err(record_malformed(
@@ -237,9 +246,8 @@ fn validate_newest_generation(
             "`digest` `{found_digest}` is not a valid `sha256:<64-lower-hex>` digest"
         )));
     }
-    let expected_digest = record_jcs_digest(json).map_err(|e| {
-        record_malformed("digest", format!("failed to recompute JCS digest: {e}"))
-    })?;
+    let expected_digest = record_jcs_digest(json)
+        .map_err(|e| record_malformed("digest", format!("failed to recompute JCS digest: {e}")))?;
     if found_digest != expected_digest {
         return Err(digest_mismatch(format!(
             "record digest mismatch: expected `{expected_digest}`, found `{found_digest}`"
@@ -408,7 +416,10 @@ fn validate_on_behalf_of_quote(
         ));
     };
     let qf: QuotedFrom = serde_json::from_value(qf_val.clone()).map_err(|e| {
-        record_malformed("quoted_from", format!("QUOTE_MISSING: invalid `quoted_from`: {e}"))
+        record_malformed(
+            "quoted_from",
+            format!("QUOTE_MISSING: invalid `quoted_from`: {e}"),
+        )
     })?;
     if !qf.is_well_formed() {
         return Err(record_malformed(
@@ -479,7 +490,10 @@ mod tests {
 
         // Unknown generation -> UNKNOWN_GENERATION.
         let mut bad_gen = val;
-        bad_gen.as_object_mut().unwrap().insert("schema".into(), json!(99));
+        bad_gen
+            .as_object_mut()
+            .unwrap()
+            .insert("schema".into(), json!(99));
         let err = validate_record(RecordKind::Evidence, &RawRecord(bad_gen)).unwrap_err();
         assert_eq!(err.class, FailureClass::RecordMalformed);
         assert!(err.detail.contains("UNKNOWN_GENERATION"));
@@ -499,10 +513,10 @@ mod tests {
         ))
         .unwrap();
         validate_record(RecordKind::Evidence, &RawRecord(old_rec.clone())).unwrap();
-        old_rec
-            .as_object_mut()
-            .unwrap()
-            .insert("digest".into(), json!("sha256:0000000000000000000000000000000000000000000000000000000000000000"));
+        old_rec.as_object_mut().unwrap().insert(
+            "digest".into(),
+            json!("sha256:0000000000000000000000000000000000000000000000000000000000000000"),
+        );
         let err = validate_record(RecordKind::Evidence, &RawRecord(old_rec)).unwrap_err();
         assert_eq!(err.class, FailureClass::RecordMalformed);
         assert!(err.detail.contains("HYBRID_FIELDS"));

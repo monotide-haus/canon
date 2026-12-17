@@ -218,7 +218,10 @@ fn check_actor_of(call: &Call<'_>) -> Result<(), crate::cli_error::CliError> {
 
 /// A relayed approval carries the human's own name and non-blank words:
 /// blank words refuse with `INPUT_INVALID` reason `QUOTE_REQUIRED` (0.58a F2).
-pub(crate) fn check_answer(command: &str, call: &Call<'_>) -> Result<(), crate::cli_error::CliError> {
+pub(crate) fn check_answer(
+    command: &str,
+    call: &Call<'_>,
+) -> Result<(), crate::cli_error::CliError> {
     if call.via.is_none() {
         return Ok(());
     }

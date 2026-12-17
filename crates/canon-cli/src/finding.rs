@@ -2050,18 +2050,11 @@ fn resolve_record_pointer(
         )));
     }
     // Locate the committed record file (never `_staging`).
-    let candidate_paths = [
-        repo.join(record_path),
-        ledger_root.join(record_path),
-    ];
+    let candidate_paths = [repo.join(record_path), ledger_root.join(record_path)];
     let resolved_path = candidate_paths
         .into_iter()
         .find(|p| p.is_file())
-        .ok_or_else(|| {
-            unresolved(format!(
-                "--pointer target `{record_path}` does not exist"
-            ))
-        })?;
+        .ok_or_else(|| unresolved(format!("--pointer target `{record_path}` does not exist")))?;
     let staging_dir = evidence_staging_dir(ledger_root);
     if resolved_path.starts_with(&staging_dir) {
         return Err(unresolved(format!(
@@ -2149,7 +2142,9 @@ fn resolve_pointer_by_digest(
                 let Ok(doc) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
                     continue;
                 };
-                if doc.get("digest").and_then(serde_json::Value::as_str) != Some(ptr.digest.as_str()) {
+                if doc.get("digest").and_then(serde_json::Value::as_str)
+                    != Some(ptr.digest.as_str())
+                {
                     continue;
                 }
                 let value = match doc.pointer(&ptr.pointer)? {

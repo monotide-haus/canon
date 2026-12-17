@@ -11,11 +11,11 @@
 //! approve` refuses it (`RECORD_CORRUPT`) rather than overwrite the entries it holds, and `canon status` warns
 //! (`APPROVAL_RELAY_UNREADABLE`).
 
-use std::path::{Path, PathBuf};
 use canon_model::files::approval::{
     ApprovalRelayEntry, ApprovalRelayEntryV1, ApprovalRelayEntryV2,
 };
 use canon_model::QuotedFrom;
+use std::path::{Path, PathBuf};
 
 use crate::file_schema::{self, File};
 

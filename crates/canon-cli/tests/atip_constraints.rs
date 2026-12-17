@@ -1072,7 +1072,9 @@ fn atip_constraints_15_a_relayed_approval_without_role_actor_or_answer_is_refuse
         } else {
             ""
         };
-        let base = format!("{command} --approver alice --note ok --relayed-via ask --relay-ref issue:1 {extra}");
+        let base = format!(
+            "{command} --approver alice --note ok --relayed-via ask --relay-ref issue:1 {extra}"
+        );
         check(
             &format!("{base} --actor impl"),
             &[],

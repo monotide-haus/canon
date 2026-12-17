@@ -225,10 +225,7 @@ fn classify_divergence(raw: &RawRecord) -> Judged {
     // by `(at, run_seq, round)`, which a later non-accepted one does not
     // replace.
     if let Some(accepted) = json.get("status").and_then(|status| status.get("accepted")) {
-        let role = accepted
-            .get("role")
-            .and_then(Value::as_str)
-            .unwrap_or("*");
+        let role = accepted.get("role").and_then(Value::as_str).unwrap_or("*");
         let judgment_kind = accepted
             .get("judgment_kind")
             .and_then(Value::as_str)

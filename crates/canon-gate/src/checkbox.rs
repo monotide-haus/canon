@@ -84,7 +84,12 @@ fn default_evidence_text(record: &EvidenceRecord) -> String {
 /// A row used to carry ONE record's summary, so a task backed by nine
 /// records read as if one test had run.
 fn aggregate_note(records: &[&EvidenceRecord], latest: &str) -> String {
-    let count = |verdict| records.iter().filter(|r| r.effective_verdict() == verdict).count();
+    let count = |verdict| {
+        records
+            .iter()
+            .filter(|r| r.effective_verdict() == verdict)
+            .count()
+    };
     let counts: Vec<String> = [
         (EvidenceVerdict::Faithful, "faithful"),
         (EvidenceVerdict::NotApplicable, "not-applicable"),
@@ -137,7 +142,11 @@ pub fn gate_task(
     let latest_passing = records
         .iter()
         .copied()
-        .filter(|record| record.verification_verdict().is_some_and(|v| v != EvidenceVerdict::Divergent))
+        .filter(|record| {
+            record
+                .verification_verdict()
+                .is_some_and(|v| v != EvidenceVerdict::Divergent)
+        })
         .max_by_key(|record| record.envelope.at);
 
     let Some(record) = latest_passing else {

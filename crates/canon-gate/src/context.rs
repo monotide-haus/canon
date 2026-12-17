@@ -226,9 +226,8 @@ impl GateContext {
         // A file named by the 0.29 rule or failing 0.58a strict envelope/digest checks is
         // reported whatever kind it is (F1/F2): never silently skipped.
         violations.extend(tier.legacy_kind_dir_violations()?);
-        let (blocking_corpus, corpus_violations): (Vec<_>, Vec<_>) = corpus_violations
-            .into_iter()
-            .partition(|(_, violation)| {
+        let (blocking_corpus, corpus_violations): (Vec<_>, Vec<_>) =
+            corpus_violations.into_iter().partition(|(_, violation)| {
                 matches!(
                     violation.class,
                     canon_model::FailureClass::OldLayout
@@ -474,7 +473,10 @@ mod tests {
             .expect("load over a fixture with one real record");
         assert_eq!(gate_context.evidence.len(), 1);
         assert!(gate_context.violations.is_empty());
-        assert_eq!(gate_context.evidence[0].verification_verdict(), Some(EvidenceVerdict::Faithful));
+        assert_eq!(
+            gate_context.evidence[0].verification_verdict(),
+            Some(EvidenceVerdict::Faithful)
+        );
     }
 
     /// Plant `body` at the exact ledger path its own content resolves to,

@@ -1721,7 +1721,9 @@ fn an_absent_require_review_is_byte_identical() {
     );
     assert_eq!(plain.2, "", "no guard output without the policy");
     assert!(
-        plain.4.starts_with("canon gate check: clean (0 violations)\n"),
+        plain
+            .4
+            .starts_with("canon gate check: clean (0 violations)\n"),
         "{}",
         plain.4
     );

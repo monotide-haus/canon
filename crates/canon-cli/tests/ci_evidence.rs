@@ -689,7 +689,10 @@ fn evidence_ci_run_09_from_ci_refuses_rev_and_verdict() {
     write(repo, REPORT, SUITE);
     let before = evidence_files(repo);
     let sha = head(repo);
-    for extra in [vec!["--rev", sha.as_str()], vec!["--verification", "faithful"]] {
+    for extra in [
+        vec!["--rev", sha.as_str()],
+        vec!["--verification", "faithful"],
+    ] {
         let mut args = vec!["--json"];
         args.extend(extra.iter().copied());
         let out = ci_batch(repo, REPORT, "1", &args);

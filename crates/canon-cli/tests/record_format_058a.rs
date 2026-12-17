@@ -154,10 +154,19 @@ fn seed_repo() -> TempDir {
     When the user submits an invalid password\n\
     Then the sign-in is refused\n",
     );
-    write_file(r, "src/auth.rs", "fn a() {}\nfn login() {\n    verify();\n}\nfn b() {}\n");
+    write_file(
+        r,
+        "src/auth.rs",
+        "fn a() {}\nfn login() {\n    verify();\n}\nfn b() {}\n",
+    );
     git(r, &["add", "-A"]);
     git(r, &["commit", "-q", "-m", "seed"]);
-    ok(r, &["subjects", "create", "--id", "auth", "--domain", "app", "--title", "Auth"]);
+    ok(
+        r,
+        &[
+            "subjects", "create", "--id", "auth", "--domain", "app", "--title", "Auth",
+        ],
+    );
     ok(
         r,
         &[
@@ -338,7 +347,8 @@ fn format_envelope_02_legacy_generations_pass_and_malformed_fail_closed() {
         "evidence": {"kind": "test-run", "ref": "cargo test"},
         "run_seq": 1
     });
-    let rel = canon_store::partition::expected_relative_path(RecordKind::Evidence, &legacy).unwrap();
+    let rel =
+        canon_store::partition::expected_relative_path(RecordKind::Evidence, &legacy).unwrap();
     let abs = r.join(".canon/ledger").join(&rel);
     std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
     std::fs::write(&abs, serde_json::to_vec_pretty(&legacy).unwrap()).unwrap();
@@ -441,7 +451,12 @@ fn format_envelope_02_legacy_generations_pass_and_malformed_fail_closed() {
             "expected record-malformed + {reason}: {text}"
         );
         let q = canon(r, &["query", "--kind", kind.as_str(), "--json"]);
-        assert_eq!(q.status.code(), Some(2), "{reason} query must refuse: {}", String::from_utf8_lossy(&q.stdout));
+        assert_eq!(
+            q.status.code(),
+            Some(2),
+            "{reason} query must refuse: {}",
+            String::from_utf8_lossy(&q.stdout)
+        );
         let qj = json_of(&q);
         assert_eq!(qj["error"]["code"], "RECORD_CORRUPT", "{qj}");
         assert_eq!(qj["error"]["reason"], reason, "{qj}");
@@ -451,8 +466,16 @@ fn format_envelope_02_legacy_generations_pass_and_malformed_fail_closed() {
         let arch = r.join(".canon/archive").join(&p);
         std::fs::create_dir_all(arch.parent().unwrap()).unwrap();
         std::fs::write(&arch, &bytes).unwrap();
-        let qa = canon(r, &["query", "--kind", kind.as_str(), "--history", "--json"]);
-        assert_eq!(qa.status.code(), Some(2), "{reason} archive query must refuse: {}", String::from_utf8_lossy(&qa.stdout));
+        let qa = canon(
+            r,
+            &["query", "--kind", kind.as_str(), "--history", "--json"],
+        );
+        assert_eq!(
+            qa.status.code(),
+            Some(2),
+            "{reason} archive query must refuse: {}",
+            String::from_utf8_lossy(&qa.stdout)
+        );
         let qaj = json_of(&qa);
         assert_eq!(qaj["error"]["code"], "RECORD_CORRUPT", "{qaj}");
         assert_eq!(qaj["error"]["reason"], reason, "{qaj}");
@@ -467,11 +490,19 @@ fn format_envelope_02_legacy_generations_pass_and_malformed_fail_closed() {
             std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
             std::fs::write(&staged, &bytes).unwrap();
             let pr = canon(r, &["gate", "promote", "--json"]);
-            assert_eq!(pr.status.code(), Some(2), "{reason} promote must refuse: {}", String::from_utf8_lossy(&pr.stdout));
+            assert_eq!(
+                pr.status.code(),
+                Some(2),
+                "{reason} promote must refuse: {}",
+                String::from_utf8_lossy(&pr.stdout)
+            );
             let prj = json_of(&pr);
             assert_eq!(prj["error"]["code"], "RECORD_CORRUPT", "{prj}");
             assert_eq!(prj["error"]["reason"], reason, "{prj}");
-            assert!(!target.exists(), "refused promotion must write nothing to ledger");
+            assert!(
+                !target.exists(),
+                "refused promotion must write nothing to ledger"
+            );
             std::fs::remove_file(&staged).unwrap();
         }
     }
@@ -490,12 +521,22 @@ fn format_envelope_02_legacy_generations_pass_and_malformed_fail_closed() {
         "run_seq": 1,
         "round": 1
     });
-    let staged_p = canon_store::partition::expected_relative_path(RecordKind::Evidence, &staged_unknown).unwrap();
+    let staged_p =
+        canon_store::partition::expected_relative_path(RecordKind::Evidence, &staged_unknown)
+            .unwrap();
     let staged_path = r.join(".canon/ledger/_staging").join(&staged_p);
     std::fs::create_dir_all(staged_path.parent().unwrap()).unwrap();
-    std::fs::write(&staged_path, serde_json::to_vec_pretty(&staged_unknown).unwrap()).unwrap();
+    std::fs::write(
+        &staged_path,
+        serde_json::to_vec_pretty(&staged_unknown).unwrap(),
+    )
+    .unwrap();
     let pr_u = canon(r, &["gate", "promote", "--json"]);
-    assert_eq!(pr_u.status.code(), Some(2), "UNKNOWN_GENERATION promote must refuse");
+    assert_eq!(
+        pr_u.status.code(),
+        Some(2),
+        "UNKNOWN_GENERATION promote must refuse"
+    );
     let pr_uj = json_of(&pr_u);
     assert_eq!(pr_uj["error"]["code"], "RECORD_CORRUPT", "{pr_uj}");
     assert_eq!(pr_uj["error"]["reason"], "UNKNOWN_GENERATION", "{pr_uj}");
@@ -523,7 +564,11 @@ fn format_envelope_02_overlay_optional_digest_and_tamper_failure() {
     overlay["digest"] = json!(dig);
     let join_keys = vec!["root".to_string(), "auth.login.01".to_string()];
     let loc = tier
-        .write_namespaced("demo.note", &join_keys, canon_model::RawRecord(overlay.clone()))
+        .write_namespaced(
+            "demo.note",
+            &join_keys,
+            canon_model::RawRecord(overlay.clone()),
+        )
         .unwrap()
         .location;
     let (recs, viols) = tier.scan_namespaced_kind("demo.note").unwrap();
@@ -702,7 +747,11 @@ fn format_provenance_01_relayed_brief_format2_crash_recovery_and_failures() {
             "--json",
         ],
     );
-    assert!(recover.status.success(), "{}", String::from_utf8_lossy(&recover.stdout));
+    assert!(
+        recover.status.success(),
+        "{}",
+        String::from_utf8_lossy(&recover.stdout)
+    );
     let entries_after = read_json(&relay_path);
     assert_eq!(
         entries_after.as_array().unwrap().len(),
@@ -800,7 +849,11 @@ fn format_provenance_02_relayed_change_state_and_policy_provenance_failures() {
             "--json",
         ],
     );
-    assert!(deferred.status.success(), "{}", String::from_utf8_lossy(&deferred.stdout));
+    assert!(
+        deferred.status.success(),
+        "{}",
+        String::from_utf8_lossy(&deferred.stdout)
+    );
     let cs_files = ledger_files(r, "change_state");
     assert_eq!(cs_files.len(), 1);
     let cs = read_json(&cs_files[0]);
@@ -834,7 +887,11 @@ fn format_provenance_02_relayed_change_state_and_policy_provenance_failures() {
                 "--json",
             ],
         );
-        assert_eq!(blank.status.code(), Some(2), "relayed changes {verb} blank reason must refuse");
+        assert_eq!(
+            blank.status.code(),
+            Some(2),
+            "relayed changes {verb} blank reason must refuse"
+        );
         let j = json_of(&blank);
         assert_eq!(j["error"]["code"], "INPUT_INVALID", "{j}");
         assert_eq!(j["error"]["reason"], "QUOTE_REQUIRED", "{j}");
@@ -866,10 +923,25 @@ fn format_provenance_02_relayed_change_state_and_policy_provenance_failures() {
             "--json",
         ],
     );
-    assert_eq!(div_bad.status.code(), Some(2), "{}", String::from_utf8_lossy(&div_bad.stdout));
+    assert_eq!(
+        div_bad.status.code(),
+        Some(2),
+        "{}",
+        String::from_utf8_lossy(&div_bad.stdout)
+    );
     assert_eq!(json_of(&div_bad)["error"]["reason"], "QUOTE_REQUIRED");
     // Direct policy approve writes meaning: approval with no relay.
-    ok(r, &["policy", "approve", "--approver", "Ana", "--note", "Looks good."]);
+    ok(
+        r,
+        &[
+            "policy",
+            "approve",
+            "--approver",
+            "Ana",
+            "--note",
+            "Looks good.",
+        ],
+    );
     let pol = read_json(&r.join(".canon/policy.approval.json"));
     assert_eq!(pol["format"], 2);
     // Reopen deferred `add-login` via relayed `changes reopen`, then verify
@@ -896,7 +968,11 @@ fn format_provenance_02_relayed_change_state_and_policy_provenance_failures() {
             "--json",
         ],
     );
-    assert!(reopened.status.success(), "{}", String::from_utf8_lossy(&reopened.stdout));
+    assert!(
+        reopened.status.success(),
+        "{}",
+        String::from_utf8_lossy(&reopened.stdout)
+    );
     let digest = shown_digest(r, "add-login");
     let d_arg = format!("add-login={digest}");
     let first_ok = canon_as(
@@ -921,7 +997,11 @@ fn format_provenance_02_relayed_change_state_and_policy_provenance_failures() {
             "--json",
         ],
     );
-    assert!(first_ok.status.success(), "{}", String::from_utf8_lossy(&first_ok.stdout));
+    assert!(
+        first_ok.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first_ok.stdout)
+    );
     let conflict = canon_as(
         r,
         "planner",
@@ -944,10 +1024,18 @@ fn format_provenance_02_relayed_change_state_and_policy_provenance_failures() {
             "--json",
         ],
     );
-    assert_eq!(conflict.status.code(), Some(2), "{}", String::from_utf8_lossy(&conflict.stdout));
+    assert_eq!(
+        conflict.status.code(),
+        Some(2),
+        "{}",
+        String::from_utf8_lossy(&conflict.stdout)
+    );
     let cj = json_of(&conflict);
     assert_eq!(cj["error"]["code"], "INPUT_INVALID", "{cj}");
-    assert_eq!(cj["error"]["reason"], "APPROVAL_PROVENANCE_CONFLICT", "{cj}");
+    assert_eq!(
+        cj["error"]["reason"], "APPROVAL_PROVENANCE_CONFLICT",
+        "{cj}"
+    );
 }
 
 // ── F3: Verification vs. Validation, ALCOA+, Ranged --file-ref ──
@@ -1231,7 +1319,10 @@ fn format_evidence_02_alcoa_summary_and_ranged_file_ref_failures() {
     );
     let gate = json_of(&canon(r, &["gate", "check", "--json"]));
     assert!(
-        gate["data"]["alcoa"]["original"]["noBoundSource"].as_u64().unwrap_or(0) >= 2,
+        gate["data"]["alcoa"]["original"]["noBoundSource"]
+            .as_u64()
+            .unwrap_or(0)
+            >= 2,
         "ALCOA+ original summary missing: {gate}"
     );
     assert!(
@@ -1264,7 +1355,10 @@ fn format_evidence_02_alcoa_summary_and_ranged_file_ref_failures() {
         ],
     );
     assert_eq!(bad_range.status.code(), Some(2));
-    assert_eq!(json_of(&bad_range)["error"]["reason"], "FILE_REF_UNREADABLE");
+    assert_eq!(
+        json_of(&bad_range)["error"]["reason"],
+        "FILE_REF_UNREADABLE"
+    );
 
     ok(
         r,
@@ -1288,11 +1382,17 @@ fn format_evidence_02_alcoa_summary_and_ranged_file_ref_failures() {
             "src/auth.rs:2-3",
         ],
     );
-    let listed = json_of(&ok(r, &["findings", "list", "--change", "add-login", "--json"]));
+    let listed = json_of(&ok(
+        r,
+        &["findings", "list", "--change", "add-login", "--json"],
+    ));
     let f0 = &listed["data"]["items"][0];
     assert_eq!(f0["fileRef"], "src/auth.rs:2-3", "{listed}");
     assert!(
-        f0["fileQuote"]["exact"].as_str().unwrap_or("").contains("fn login()"),
+        f0["fileQuote"]["exact"]
+            .as_str()
+            .unwrap_or("")
+            .contains("fn login()"),
         "expected fileQuote.exact: {f0}"
     );
 }
@@ -1311,7 +1411,11 @@ fn format_registry_01_kinds_registry_lists_stable_and_withdrawn_kinds() {
         .filter(|k| k["state"] == "withdrawn")
         .filter_map(|k| k["id"].as_str())
         .collect();
-    assert_eq!(stable.len(), 14, "expected 14 stable closed kinds (13 + workflow_event)");
+    assert_eq!(
+        stable.len(),
+        14,
+        "expected 14 stable closed kinds (13 + workflow_event)"
+    );
     assert_eq!(withdrawn, vec!["session", "event"]);
     for entry in &stable {
         let schema_path = entry["schema"]["path"].as_str().expect("schema.path");
@@ -1445,7 +1549,8 @@ fn format_pointer_02_finding_pointer_resolves_across_archive_and_refuses_bad_tar
         "verdict": "faithful",
         "run_seq": 1
     });
-    let leg_rel = canon_store::partition::expected_relative_path(RecordKind::Evidence, &legacy).unwrap();
+    let leg_rel =
+        canon_store::partition::expected_relative_path(RecordKind::Evidence, &legacy).unwrap();
     let leg_abs = r.join(".canon/ledger").join(&leg_rel);
     std::fs::create_dir_all(leg_abs.parent().unwrap()).unwrap();
     std::fs::write(&leg_abs, serde_json::to_vec_pretty(&legacy).unwrap()).unwrap();
@@ -1543,14 +1648,20 @@ fn format_pointer_02_finding_pointer_resolves_across_archive_and_refuses_bad_tar
             "rev-1",
         ],
     );
-    let listed = json_of(&ok(r, &["findings", "list", "--change", "add-login", "--json"]));
+    let listed = json_of(&ok(
+        r,
+        &["findings", "list", "--change", "add-login", "--json"],
+    ));
     let f = &listed["data"]["items"][0];
     assert_eq!(f["pointer"]["digest"], first_digest, "{listed}");
     assert_eq!(f["pointer"]["pointer"], "/verification");
     assert_eq!(f["pointer"]["path"], first_rel);
     // Target was compacted to `.canon/archive/`, so `first_rel` no longer exists in ledger,
     // yet `findings list` resolves the pointer by `digest` across archive.
-    assert!(!r.join(&first_rel).exists(), "compacted target should be out of live ledger");
+    assert!(
+        !r.join(&first_rel).exists(),
+        "compacted target should be out of live ledger"
+    );
     assert_eq!(f["pointerResolved"]["archived"], true, "{listed}");
     assert!(
         f["pointerResolved"]["path"]
@@ -1631,7 +1742,10 @@ fn format_pointer_01_json_pointer_fields_and_schema_walk() {
             }
         }
     }
-    assert!(ops_checked > 50, "expected full CLI operation walk, got {ops_checked}");
+    assert!(
+        ops_checked > 50,
+        "expected full CLI operation walk, got {ops_checked}"
+    );
 }
 
 // ── F6: Mixed 0.57 / 0.58a fixture & caller audit ──
@@ -1782,7 +1896,10 @@ fn format_consumer_02_mixed_generation_corrupt_record_fails_gate_and_query() {
     std::fs::write(&bad_path, serde_json::to_vec_pretty(&bad).unwrap()).unwrap();
 
     let gate = canon(r, &["gate", "check", "--json"]);
-    assert!(!gate.status.success(), "corrupt mixed-generation record must fail gate check");
+    assert!(
+        !gate.status.success(),
+        "corrupt mixed-generation record must fail gate check"
+    );
     let gate_json = json_of(&gate);
     assert!(
         gate_json.to_string().contains("record-malformed"),
@@ -1801,6 +1918,10 @@ fn format_consumer_02_mixed_generation_corrupt_record_fails_gate_and_query() {
             "--json",
         ],
     );
-    assert_eq!(stale.status.code(), Some(2), "removed --verdict must refuse with exit 2");
+    assert_eq!(
+        stale.status.code(),
+        Some(2),
+        "removed --verdict must refuse with exit 2"
+    );
     assert_eq!(json_of(&stale)["error"]["code"], "INPUT_INVALID");
 }

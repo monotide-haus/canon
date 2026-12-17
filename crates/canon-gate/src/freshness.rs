@@ -102,7 +102,12 @@ pub fn check_identity(record: &EvidenceRecord) -> Vec<String> {
 /// What `scenario`'s verification evidence says now: per role, the latest verification record's
 /// verdict and check identity, in normalized pin order.
 pub fn current_checks(ctx: &GateContext, scenario: &Scenario) -> Vec<CheckPin> {
-    current_checks_for(ctx, scenario, None, canon_model::EvidenceJudgmentKind::Verification)
+    current_checks_for(
+        ctx,
+        scenario,
+        None,
+        canon_model::EvidenceJudgmentKind::Verification,
+    )
 }
 
 /// What `scenario`'s evidence says now for a specific judgment kind (and optional single role):
@@ -113,26 +118,31 @@ pub fn current_checks_for(
     filter_role: Option<&str>,
     want_kind: canon_model::EvidenceJudgmentKind,
 ) -> Vec<CheckPin> {
-    let matching = scenario_evidence_at(ctx, scenario).into_iter().filter(|&i| {
-        let rec = &ctx.evidence[i];
-        let kind_ok = match want_kind {
-            canon_model::EvidenceJudgmentKind::Verification => rec.verification_verdict().is_some(),
-            canon_model::EvidenceJudgmentKind::Validation => rec.validation_verdict().is_some(),
-        };
-        if !kind_ok {
-            return false;
-        }
-        match filter_role {
-            Some(r) => rec
-                .envelope
-                .actor
-                .role
-                .as_ref()
-                .map(canon_model::RoleId::as_str)
-                == Some(r),
-            None => true,
-        }
-    });
+    let matching = scenario_evidence_at(ctx, scenario)
+        .into_iter()
+        .filter(|&i| {
+            let rec = &ctx.evidence[i];
+            let kind_ok = match want_kind {
+                canon_model::EvidenceJudgmentKind::Verification => {
+                    rec.verification_verdict().is_some()
+                }
+                canon_model::EvidenceJudgmentKind::Validation => rec.validation_verdict().is_some(),
+            };
+            if !kind_ok {
+                return false;
+            }
+            match filter_role {
+                Some(r) => {
+                    rec.envelope
+                        .actor
+                        .role
+                        .as_ref()
+                        .map(canon_model::RoleId::as_str)
+                        == Some(r)
+                }
+                None => true,
+            }
+        });
     let latest = latest_of(&ctx.evidence_index().stamps, matching, |i| {
         ctx.evidence[i]
             .envelope
@@ -168,7 +178,10 @@ pub fn current_checks_for(
 
 type NormalizedPin = (
     Option<String>,
-    Option<(canon_model::EvidenceJudgmentKind, canon_model::EvidenceVerdict)>,
+    Option<(
+        canon_model::EvidenceJudgmentKind,
+        canon_model::EvidenceVerdict,
+    )>,
     Vec<String>,
 );
 

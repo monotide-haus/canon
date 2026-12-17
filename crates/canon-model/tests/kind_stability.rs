@@ -36,8 +36,17 @@ fn repo_root() -> std::path::PathBuf {
 
 /// Every reachable `v*` tag ordered oldest-to-newest by version sort.
 fn reachable_release_tags(repo: &Path) -> Vec<String> {
-    let Some(out) = git(repo, &["tag", "--merged", "HEAD", "--sort=v:refname", "--list", "v*"])
-    else {
+    let Some(out) = git(
+        repo,
+        &[
+            "tag",
+            "--merged",
+            "HEAD",
+            "--sort=v:refname",
+            "--list",
+            "v*",
+        ],
+    ) else {
         return Vec::new();
     };
     out.lines()
@@ -56,7 +65,13 @@ struct ReleaseSnapshot {
 
 fn load_release(repo: &Path, tag: &str) -> Option<ReleaseSnapshot> {
     // Prefer `kinds.json` when the tag published one.
-    if let Some(kinds_raw) = git(repo, &["show", &format!("{tag}:crates/canon-model/schemas/kinds.json")]) {
+    if let Some(kinds_raw) = git(
+        repo,
+        &[
+            "show",
+            &format!("{tag}:crates/canon-model/schemas/kinds.json"),
+        ],
+    ) {
         let reg: KindRegistry = serde_json::from_str(&kinds_raw).ok()?;
         let mut stable_kinds = BTreeSet::new();
         let mut schemas = BTreeMap::new();
@@ -85,7 +100,10 @@ fn load_release(repo: &Path, tag: &str) -> Option<ReleaseSnapshot> {
     }
 
     // Pre-0.58a releases (e.g. v0.57.0) had no `kinds.json`: read closed-kind `schemas/<id>.schema.json`.
-    let tree = git(repo, &["ls-tree", "--name-only", tag, "crates/canon-model/schemas/"])?;
+    let tree = git(
+        repo,
+        &["ls-tree", "--name-only", tag, "crates/canon-model/schemas/"],
+    )?;
     let mut stable_kinds = BTreeSet::new();
     let mut schemas = BTreeMap::new();
     let file_schema_names: BTreeSet<&str> = [
@@ -173,7 +191,9 @@ fn check_registry_against_releases(
         let used_decisions = prior_decisions.get(&id);
 
         let incompatibility = match (entry, cand_schema) {
-            (None, _) | (_, None) => vec![format!("protected stable kind `{id}` (baseline {base_tag}) was removed")],
+            (None, _) | (_, None) => vec![format!(
+                "protected stable kind `{id}` (baseline {base_tag}) was removed"
+            )],
             (Some(_), Some(cand)) => check_schema_compatibility(base_schema, cand),
         };
 
@@ -209,12 +229,26 @@ fn kind_stability_guard_against_reachable_release_tags() {
     let mut registry_tags: Vec<&str> = Vec::new();
     let mut latest_pre_registry: Option<&str> = None;
     for tag in &tags {
-        if git(&repo, &["cat-file", "-e", &format!("{tag}:crates/canon-model/schemas/kinds.json")])
-            .is_some()
+        if git(
+            &repo,
+            &[
+                "cat-file",
+                "-e",
+                &format!("{tag}:crates/canon-model/schemas/kinds.json"),
+            ],
+        )
+        .is_some()
         {
             registry_tags.push(tag.as_str());
-        } else if git(&repo, &["cat-file", "-e", &format!("{tag}:crates/canon-model/schemas")])
-            .is_some()
+        } else if git(
+            &repo,
+            &[
+                "cat-file",
+                "-e",
+                &format!("{tag}:crates/canon-model/schemas"),
+            ],
+        )
+        .is_some()
         {
             latest_pre_registry = Some(tag.as_str());
         }
@@ -318,7 +352,10 @@ fn kind_stability_guard_refuses_reused_decision_and_removal() {
             .collect(),
     };
     let errs_fresh = check_registry_against_releases(&[rel2], &reg, &schemas);
-    assert!(errs_fresh.is_empty(), "fresh decision should pass: {errs_fresh:?}");
+    assert!(
+        errs_fresh.is_empty(),
+        "fresh decision should pass: {errs_fresh:?}"
+    );
 
     // Removing a protected kind without a fresh decision must fail.
     let rel3 = ReleaseSnapshot {

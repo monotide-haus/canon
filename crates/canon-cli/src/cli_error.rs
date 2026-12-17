@@ -954,9 +954,7 @@ pub(crate) fn record_corrupt_reason(detail: &str) -> Option<&'static str> {
 /// Build a `RECORD_CORRUPT` refusal naming the file from a `RecordMalformed` violation (0.58a F1/F2).
 pub(crate) fn record_corrupt_from_violation(v: &canon_model::EvidenceViolation) -> CliError {
     let err = refused("RECORD_CORRUPT", format!("{}: {}", v.subject, v.detail)).hint(
-        atip::Hint::text(
-            "inspect the file named in the error and restore a well-formed record",
-        ),
+        atip::Hint::text("inspect the file named in the error and restore a well-formed record"),
     );
     match record_corrupt_reason(&v.detail) {
         Some(reason) => err.reason(reason),

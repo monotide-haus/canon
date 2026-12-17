@@ -265,10 +265,7 @@ fn same_values(state: &ChangeState, call: &Call<'_>) -> bool {
         list.iter().map(String::as_str).collect()
     }
     let relay_ref_same = match (call.relayed_via, call.relay_ref.map(str::trim)) {
-        (Some(_), Some(src)) => state
-            .quoted_from
-            .as_ref()
-            .is_some_and(|q| q.source == src),
+        (Some(_), Some(src)) => state.quoted_from.as_ref().is_some_and(|q| q.source == src),
         (None, _) => true,
         _ => false,
     };
@@ -792,9 +789,7 @@ fn execute(
             ),
             None => Actor::new_unattributed(call.approver),
         };
-        let relay_source = relay
-            .as_ref()
-            .and_then(|_| call.relay_ref.map(str::trim));
+        let relay_source = relay.as_ref().and_then(|_| call.relay_ref.map(str::trim));
         let authority = crate::authority::for_decision(relay_source);
         let mut stored = ChangeState::new(
             Envelope::current(RecordKind::ChangeState, now, actor).with_authority(authority),

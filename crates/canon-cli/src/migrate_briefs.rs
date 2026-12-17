@@ -950,14 +950,11 @@ pub fn apply(
                 let approved_at = canon_ingest::markdown::field(&brief.new_text, "Approved:")
                     .and_then(crate::brief::approved_at_token)
                     .map_or_else(
-                        || {
-                            chrono::Utc::now()
-                                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
-                        },
+                        || chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
                         str::to_string,
                     );
-                let entries = crate::approval_relay::read(&brief_path)
-                    .map_err(|e| e.to_string())?;
+                let entries =
+                    crate::approval_relay::read(&brief_path).map_err(|e| e.to_string())?;
                 let updated = crate::approval_relay::appended_v2(
                     entries,
                     &brief.new_digest,

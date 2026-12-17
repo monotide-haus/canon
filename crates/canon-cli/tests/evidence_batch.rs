@@ -226,7 +226,11 @@ fn evidence_add_81_a_faithful_claim_over_a_failed_case_refuses_the_batch() {
     let repo = dir.path();
     write(repo, "reports/junit.xml", MIXED);
 
-    let out = attest_all(repo, "junit:reports/junit.xml", &["--verification", "faithful"]);
+    let out = attest_all(
+        repo,
+        "junit:reports/junit.xml",
+        &["--verification", "faithful"],
+    );
     assert_eq!(
         out.status.code(),
         Some(2),

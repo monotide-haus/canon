@@ -419,8 +419,8 @@ fn check_one(
                 crate::brief::Approval::Bound { .. } | crate::brief::Approval::Unbound { .. }
             )
     });
-    let line_same =
-        has_current_valid_line && already_approved_so(&text, by, note, opts.relay, delegation, tree);
+    let line_same = has_current_valid_line
+        && already_approved_so(&text, by, note, opts.relay, delegation, tree);
     let policy_current = !policy_approved
         || crate::policy_approval::matching_approval_with_quote(
             repo,
@@ -637,10 +637,7 @@ fn stale_hint(delegated: bool) -> &'static str {
 /// The answer's own two lines, trimmed: refused up front, for every id alike.
 fn answer(by: &str, note: &str) -> Result<(String, String), CliError> {
     let (by, note) = (by.trim(), note.trim());
-    for (flag, ptr, value) in [
-        ("--approver", "/approver", by),
-        ("--note", "/note", note),
-    ] {
+    for (flag, ptr, value) in [("--approver", "/approver", by), ("--note", "/note", note)] {
         if value.is_empty() {
             return Err(refuse(
                 "APPROVAL_INVALID",
@@ -649,9 +646,7 @@ fn answer(by: &str, note: &str) -> Result<(String, String), CliError> {
             .field(ptr));
         }
         if value.contains(['\n', '\r']) {
-            return Err(
-                refuse("APPROVAL_INVALID", &format!("{flag} must be one line")).field(ptr),
-            );
+            return Err(refuse("APPROVAL_INVALID", &format!("{flag} must be one line")).field(ptr));
         }
     }
     Ok((by.to_string(), note.to_string()))

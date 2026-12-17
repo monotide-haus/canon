@@ -234,9 +234,7 @@ fn required_set(node: &Value) -> BTreeSet<String> {
 }
 
 fn is_closed_object(node: &Value) -> bool {
-    node.get("additionalProperties")
-        .and_then(Value::as_bool)
-        == Some(false)
+    node.get("additionalProperties").and_then(Value::as_bool) == Some(false)
 }
 
 fn compare_nodes(
@@ -248,8 +246,14 @@ fn compare_nodes(
     visited: &mut BTreeSet<(String, Option<String>, Option<String>)>,
     diffs: &mut Vec<String>,
 ) {
-    let base_ref = base_raw.get("$ref").and_then(Value::as_str).map(str::to_string);
-    let cand_ref = cand_raw.get("$ref").and_then(Value::as_str).map(str::to_string);
+    let base_ref = base_raw
+        .get("$ref")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    let cand_ref = cand_raw
+        .get("$ref")
+        .and_then(Value::as_str)
+        .map(str::to_string);
     if base_ref.is_some() || cand_ref.is_some() {
         let key = (path.to_string(), base_ref, cand_ref);
         if !visited.insert(key) {
@@ -280,7 +284,9 @@ fn compare_nodes(
             }
         }
         (Some(_), None) => diffs.push(format!("{path}: closed enum widened to unconstrained type")),
-        (None, Some(_)) => diffs.push(format!("{path}: unconstrained type narrowed to closed enum")),
+        (None, Some(_)) => diffs.push(format!(
+            "{path}: unconstrained type narrowed to closed enum"
+        )),
         (None, None) => {}
     }
 

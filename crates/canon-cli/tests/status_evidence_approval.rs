@@ -208,9 +208,17 @@ fn atip_release050_11_the_same_approval_again_writes_nothing_and_another_ref_rep
     );
     // 0.58a F2: rerunning a paired relayed approval with a different `--relay-ref` refuses with `APPROVAL_PROVENANCE_CONFLICT` and writes nothing.
     let other = relayed(repo, &["--relay-ref", "issue:2"]);
-    assert_eq!(other.status.code(), Some(2), "{}", String::from_utf8_lossy(&other.stdout));
+    assert_eq!(
+        other.status.code(),
+        Some(2),
+        "{}",
+        String::from_utf8_lossy(&other.stdout)
+    );
     assert_eq!(json(&other)["error"]["code"], "INPUT_INVALID");
-    assert_eq!(json(&other)["error"]["reason"], "APPROVAL_PROVENANCE_CONFLICT");
+    assert_eq!(
+        json(&other)["error"]["reason"],
+        "APPROVAL_PROVENANCE_CONFLICT"
+    );
     assert_eq!(
         (
             std::fs::read(brief_path(repo)).unwrap(),
@@ -231,7 +239,12 @@ fn atip_release050_12_a_relayed_approval_without_a_ref_is_refused() {
     let repo = dir.path();
     assert!(relayed(repo, &["--relay-ref", "issue:1"]).status.success());
     let missing = relayed(repo, &[]);
-    assert_eq!(missing.status.code(), Some(2), "{}", String::from_utf8_lossy(&missing.stdout));
+    assert_eq!(
+        missing.status.code(),
+        Some(2),
+        "{}",
+        String::from_utf8_lossy(&missing.stdout)
+    );
     assert_eq!(json(&missing)["error"]["code"], "INPUT_INVALID");
     assert_eq!(json(&missing)["error"]["reason"], "QUOTE_REQUIRED");
     assert_eq!(
@@ -372,7 +385,10 @@ fn format_files_04_a_broken_relay_file_refuses_briefs_approve_and_is_left_as_it_
         2,
         "the other entry is kept: {kept}"
     );
-    assert_eq!(subject_of(&status(repo))["approval"]["relay"]["ref"], "issue:1");
+    assert_eq!(
+        subject_of(&status(repo))["approval"]["relay"]["ref"],
+        "issue:1"
+    );
 
     let short = entry("sha256:00", "x#1");
     let empty_ref = entry(&other, "");
@@ -398,10 +414,7 @@ fn format_files_04_a_broken_relay_file_refuses_briefs_approve_and_is_left_as_it_
     std::fs::remove_file(relay_path(repo)).unwrap();
     std::fs::create_dir(relay_path(repo)).unwrap();
     let out = relayed(repo, &["--relay-ref", "issue:2"]);
-    assert_eq!(
-        refusal(&out),
-        (Some(2), "RECORD_CORRUPT".to_string())
-    );
+    assert_eq!(refusal(&out), (Some(2), "RECORD_CORRUPT".to_string()));
     assert!(relay_path(repo).is_dir());
 }
 
@@ -435,10 +448,7 @@ fn format_files_05_status_warns_on_a_broken_relay_file_and_approve_without_a_ref
     assert!(approval["relay"].get("ref").is_none(), "{approval}");
 
     let out = relayed(repo, &["--relay-ref", "issue:2"]);
-    assert_eq!(
-        refusal(&out),
-        (Some(2), "RECORD_CORRUPT".to_string())
-    );
+    assert_eq!(refusal(&out), (Some(2), "RECORD_CORRUPT".to_string()));
     assert_eq!(std::fs::read(relay_path(repo)).unwrap(), broken);
 }
 
@@ -714,7 +724,11 @@ fn atip_release050_17_a_new_ref_alone_changes_the_digest_because_approval_relay_
         "digest": format!("sha256:{}", "d".repeat(64)),
         "ref": "issue:2"
     }));
-    std::fs::write(relay_path(repo), serde_json::to_vec_pretty(&entries).unwrap()).unwrap();
+    std::fs::write(
+        relay_path(repo),
+        serde_json::to_vec_pretty(&entries).unwrap(),
+    )
+    .unwrap();
     assert_eq!(
         std::fs::read(brief_path(repo)).unwrap(),
         brief,

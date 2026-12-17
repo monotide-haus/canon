@@ -142,7 +142,10 @@ pub fn approval_state(repo: &Path) -> ApprovalState {
     }
     if approval.format.is_some_and(|f| f != 2) {
         return ApprovalState::Unreadable {
-            detail: format!("unsupported policy approval format `{}`", approval.format.unwrap_or(0)),
+            detail: format!(
+                "unsupported policy approval format `{}`",
+                approval.format.unwrap_or(0)
+            ),
         };
     }
     let current_digest = policy_digest(&policy);
@@ -524,7 +527,10 @@ pub fn run_approve_with_quote(
             return code;
         }
     }
-    match existing.map_or_else(|| record_with_quote(&repo, by, note, relay, quoted_from), Ok) {
+    match existing.map_or_else(
+        || record_with_quote(&repo, by, note, relay, quoted_from),
+        Ok,
+    ) {
         Ok(approval) => {
             if unchanged {
                 crate::json_out::mark_unchanged();
