@@ -1,0 +1,26 @@
+{
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "planner"
+  },
+  "at": "2026-12-17T04:41:38.992863Z",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58b-migrate-dsse/brief.md:121",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "F2 specifies deterministic legacy approval selector, non-selected line history placement, and exact equal-timestamp tie precedence matching 0.57/0.58a",
+  "resolution_code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "resolution_sha": "a137d100db615c11ac373956db0b8c0ea2b89ef3",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9ZS7WQ527GWEX9KDT4TDCSF",
+  "reviewed_sha": "30352c00ad327409ab34fb522fc8bb592bd6e2c1",
+  "reviewer": "canon-reviewer-058b-s1",
+  "round": 1,
+  "schema": 2,
+  "seq": 5,
+  "severity": "blocker",
+  "summary": "P1: Specify the effective legacy approval selector and tie precedence",
+  "worktree_dirty": false
+}
