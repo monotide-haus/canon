@@ -63,6 +63,7 @@ pub mod migrate_storage;
 pub mod next;
 pub mod old_briefs;
 pub mod old_layout;
+pub mod op_journal;
 pub mod paging;
 pub mod plans;
 pub mod plugin_sync;

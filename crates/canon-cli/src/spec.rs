@@ -915,39 +915,42 @@ struct OperationSpec {
     input: atip::doc::InputDoc,
 }
 
-static OPERATION_SPECS: std::sync::LazyLock<BTreeMap<String, OperationSpec>> =
+static OPERATION_SPECS: std::sync::LazyLock<BTreeMap<String, std::sync::OnceLock<OperationSpec>>> =
     std::sync::LazyLock::new(|| {
-        let structure = structure();
-        let catalog = structure.for_crate();
-        structure
+        structure()
             .operations()
             .iter()
-            .map(|doc| {
-                let item = catalog
-                    .operation(&doc.operation)
-                    .is_some_and(|operation| catalog.is_item_operation(operation));
-                let arguments = atip::input::full_arguments(
-                    &doc.arguments,
-                    &doc.outputs,
-                    &structure.tree().arguments,
-                    item,
-                    true,
-                );
-                (
-                    doc.operation.clone(),
-                    OperationSpec {
-                        arguments,
-                        constraints: doc.constraints.clone(),
-                        input: doc.input,
-                    },
-                )
-            })
+            .map(|doc| (doc.operation.clone(), std::sync::OnceLock::new()))
             .collect()
     });
 
 /// The request processing of the operation `id` (ATIP-0034 3.2), or none for an id the catalog lacks.
 pub fn input_spec(id: &str) -> Option<atip::input::Spec<'static>> {
-    let (operation, spec) = OPERATION_SPECS.get_key_value(id)?;
+    let (operation, cell) = OPERATION_SPECS.get_key_value(id)?;
+    let spec = cell.get_or_init(|| {
+        let structure = structure();
+        let catalog = structure.for_crate();
+        let doc = structure
+            .operations()
+            .iter()
+            .find(|doc| doc.operation == operation.as_str())
+            .expect("OPERATION_SPECS keys are built from structure().operations()");
+        let item = catalog
+            .operation(&doc.operation)
+            .is_some_and(|op| catalog.is_item_operation(op));
+        let arguments = atip::input::full_arguments(
+            &doc.arguments,
+            &doc.outputs,
+            &structure.tree().arguments,
+            item,
+            true,
+        );
+        OperationSpec {
+            arguments,
+            constraints: doc.constraints.clone(),
+            input: doc.input,
+        }
+    });
     Some(atip::input::Spec {
         operation,
         arguments: &spec.arguments,

@@ -374,6 +374,11 @@ pub fn run_check(
         crate::say_raw!(json, "\nadvisory: {message}:\n  {}\n", cell.detail);
         advisories.push(advisory("proof_missing", message, vec![cell.detail]));
     }
+    for adv in canon_gate::risk::collect_advisories(&gate_context) {
+        let message = format!("{} — {} — not failing the gate", adv.subject, adv.detail);
+        crate::say_raw!(json, "\nadvisory: [{}] {message}\n", adv.rule);
+        advisories.push(advisory(adv.rule, message, vec![adv.detail]));
+    }
     if let Some(summary) = canon_gate::binding_summary(&gate_context) {
         crate::say_raw!(json, "{}", format_binding_summary(&summary));
         let gaps = if summary.mode == canon_gate::BindingMode::Warn {
@@ -1481,13 +1486,24 @@ fn holds_a_file(dir: &Path) -> bool {
 /// committing it twice, and still exits `0`.
 pub fn run_promote(repo: &Path, kind: Option<RecordKind>, dry_run: bool, json: bool) -> u8 {
     let repo = resolve_repo_root(repo);
+    if !dry_run {
+        match crate::op_journal::reconcile_ops(&repo) {
+            Ok(summary) => {
+                for warning in summary.warnings {
+                    crate::human_err!("canon gate promote: warning: {warning}");
+                }
+            }
+            Err(err) => {
+                return err.into_cli_error().emit("canon gate promote", json);
+            }
+        }
+    }
     let ctx = match checked_ctx(&repo) {
         Ok(ctx) => ctx,
         Err(e) => {
             return e.emit("canon gate promote", json);
         }
     };
-    // Something staged is about to move into the ledger: both directories must take it before the first record moves. An empty staging area writes nothing and is not refused.
     let staging_dir = evidence_staging_dir(&ctx.ledger_root);
     if !dry_run && holds_a_file(&staging_dir) {
         if let Some(code) = crate::write_mode::refuse_unwritable(

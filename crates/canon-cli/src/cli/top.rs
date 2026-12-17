@@ -65,6 +65,15 @@ pub struct MigrateArgs {
     /// With --relayed-via, the human's answer as they gave it
     #[arg(long, value_name = "TEXT")]
     pub note: Option<String>,
+    /// Roll back an unfinished (or uncommitted) 0.58b migration using `.canon/migrate/journal.json`
+    #[arg(long)]
+    pub abort: bool,
+    /// Remove the retained pre-migration `.canon/migrate/progress.db.before` backup after verifying the cutover
+    #[arg(long)]
+    pub prune_backup: bool,
+    /// After `git revert <migration commit>`, restore owned pre-migration rows in `.canon/progress.db` from `.canon/migrate/progress.db.before`
+    #[arg(long)]
+    pub restore_progress: bool,
     #[arg(from_global)]
     pub json: bool,
 }

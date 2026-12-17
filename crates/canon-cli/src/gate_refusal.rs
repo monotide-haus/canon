@@ -30,6 +30,9 @@ pub fn subject_code(class: FailureClass) -> &'static str {
         | FailureClass::MalformedEvidence
         | FailureClass::RecordDigestMismatch
         | FailureClass::RecordMalformed
+        | FailureClass::ChangeStateFork
+        | FailureClass::ApprovalEnvelopeMalformed
+        | FailureClass::ApprovalSignatureInvalid
         | FailureClass::Flagged
         | FailureClass::FabricatedEvidence
         | FailureClass::OpenBlocker
@@ -44,7 +47,10 @@ pub fn subject_reason(class: FailureClass) -> Option<&'static str> {
         FailureClass::FalseSuccess => Some("FALSE_SUCCESS"),
         FailureClass::MalformedEvidence
         | FailureClass::RecordDigestMismatch
-        | FailureClass::RecordMalformed => Some("MALFORMED_EVIDENCE"),
+        | FailureClass::RecordMalformed
+        | FailureClass::ChangeStateFork
+        | FailureClass::ApprovalEnvelopeMalformed
+        | FailureClass::ApprovalSignatureInvalid => Some("MALFORMED_EVIDENCE"),
         FailureClass::OpenBlocker => Some("OPEN_BLOCKER"),
         FailureClass::TrustBelowRequired
         | FailureClass::Flagged

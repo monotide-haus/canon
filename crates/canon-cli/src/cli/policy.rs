@@ -28,6 +28,9 @@ pub struct PolicyApproveArgs {
     /// With --relayed-via, the agent's actor id (default: the CANON_ACTOR environment variable)
     #[arg(long, env = "CANON_ACTOR", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
     pub actor: Option<String>,
+    /// Optional idempotency key for the `policy assignment` preservation event
+    #[arg(long, value_name = "KEY", value_parser = crate::cli::trimmed)]
+    pub idempotency_key: Option<String>,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
     #[arg(from_global)]

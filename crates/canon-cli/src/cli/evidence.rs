@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 #[derive(Debug, Subcommand)]
 pub enum EvidenceCommand {
-    /// Emit exact bytes for external `ssh-keygen -Y sign -n canon-approval-v1`
+    /// Emit DSSE 1.0.2 JCS statement and PAE bytes for external Ed25519 signing
     ApprovalPayload(EvidenceApprovalPayloadArgs),
     /// Record one attributed EvidenceRecord for a task or scenario (promoted in the same run under `write: { promote: auto }` or with --promote; under `write.promote: manual`, commit it with `canon gate promote`)
     #[command(
@@ -47,11 +47,18 @@ pub struct EvidenceApprovalPayloadArgs {
     #[arg(long = "surface-ref", value_parser = crate::evidence::accept_surface_ref, value_name = "PATH_OR_EFFECT")]
     pub surface_ref: Vec<String>,
     /// Who approved (the human whose detached signature the payload is for)
+    /// Who approved (the human whose Ed25519 signature the payload is for)
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub approver: String,
     /// The approval time that is signed into the payload: an RFC 3339 date-time (`2030-01-01T10:00:00Z`; a date alone is refused). Fix it once and give the same value to the signature and to `evidence add`
     #[arg(long, value_name = "TIMESTAMP")]
     pub approval_at: String,
+    /// Signing meaning recorded in the DSSE statement (default: `approval`; any other value refuses at intake)
+    #[arg(long, default_value = "approval", value_name = "MEANING", value_parser = crate::cli::trimmed)]
+    pub meaning: String,
+    /// Ed25519 SPKI DER key fingerprint (`sha256:<hex>`); inferred from `approval.allowed_signers` when omitted
+    #[arg(long, value_name = "SHA256", value_parser = crate::cli::trimmed)]
+    pub fingerprint: Option<String>,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
     #[arg(from_global)]
@@ -108,12 +115,21 @@ pub struct EvidenceAddArgs {
     /// Approval role; only human is eligible for risk approval.
     #[arg(long, value_parser = crate::cli_error::closed_set(["human"], |word| RoleId::parse(word)), value_name = "ROLE")]
     pub approval_role: Option<RoleId>,
-    /// Armored SSH detached signature file. Canon never signs on the user's behalf.
+    /// Ed25519 detached signature file (64 raw bytes or standard base64 decoding to 64 bytes). Canon never signs on the user's behalf.
     #[arg(long, value_name = "FILE")]
     pub signature_file: Option<PathBuf>,
-    /// The approval time included in the signed approval payload: an RFC 3339 date-time (`2030-01-01T10:00:00Z`; a date alone is refused), the value the signature was made over
+    /// The approval time included in the signed DSSE statement: an RFC 3339 date-time (`2030-01-01T10:00:00Z`; a date alone is refused), the value the signature was made over
     #[arg(long, value_name = "TIMESTAMP")]
     pub approval_at: Option<String>,
+    /// Signing meaning verified inside the DSSE statement (default: `approval`; any other value refuses with `MEANING_NOT_AUTHORIZING`)
+    #[arg(long, default_value = "approval", value_name = "MEANING", value_parser = crate::cli::trimmed)]
+    pub approval_meaning: String,
+    /// Optional Ed25519 SPKI DER key fingerprint (`sha256:<hex>`); inferred from `approval.allowed_signers` when omitted
+    #[arg(long, value_name = "SHA256", value_parser = crate::cli::trimmed)]
+    pub fingerprint: Option<String>,
+    /// Optional idempotency key for the `digital signature validation` preservation event
+    #[arg(long, value_name = "KEY", value_parser = crate::cli::trimmed)]
+    pub idempotency_key: Option<String>,
     #[command(flatten)]
     pub rev: crate::cli::RevArgs,
     /// EXPERIMENTAL: bind any file (trace, screenshots, agent QA log, report) by sha256; repeatable; must be inside the repo; with `evidence add-all` only as <scenario-id>=<path>, bound to that scenario's record alone
@@ -244,6 +260,9 @@ impl EvidenceAddAllArgs {
             approval_role: None,
             signature_file: None,
             approval_at: None,
+            approval_meaning: "approval".to_string(),
+            fingerprint: None,
+            idempotency_key: None,
             rev: self.rev,
             artifacts: self.artifacts,
             reports: self.reports,

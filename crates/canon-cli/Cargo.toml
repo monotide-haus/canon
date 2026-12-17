@@ -62,6 +62,7 @@ sha2 = { workspace = true }
 regex = "1.13"
 # The derived search index (`canon search`, `canon trace`): SQLite with FTS5 and its trigram tokenizer, built from the records on demand.
 rusqlite = { version = "0.43", features = ["bundled"] }
+ulid.workspace = true
 thiserror = { workspace = true }
 # The embedded dashboard app is stored gzip-compressed and decompressed for a browser that does not accept gzip.
 flate2 = { workspace = true }
