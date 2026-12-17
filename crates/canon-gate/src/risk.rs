@@ -101,7 +101,7 @@ impl GateCheck for RiskApprovalCheck {
                             && record.evidence_sha.as_ref() == Some(current_sha)
                             && record.project_id == current.project_id
                             && record.run_id == current.run_id
-                            && record.verdict == EvidenceVerdict::Faithful)
+                            && record.verification_verdict() == Some(EvidenceVerdict::Faithful))
                         .collect(),
                     None => Vec::new(),
                 };
@@ -151,7 +151,7 @@ impl GateCheck for RiskApprovalCheck {
                 if !analysis_known {
                     return Some(Violation::new(FailureClass::UncoveredCell, subject.as_str(), format!("risk tier `{tier_name}` requires a resolvable artifact Git SHA; unknown analysis cannot establish safety")));
                 }
-                if current.verdict != EvidenceVerdict::Faithful {
+                if current.verification_verdict() != Some(EvidenceVerdict::Faithful) {
                     return Some(Violation::new(FailureClass::UncoveredCell, subject.as_str(), format!("risk tier `{tier_name}` has no current faithful verdict; old approvals cannot override divergence")));
                 }
                 let Some(current_sha) = current.evidence_sha.as_ref() else {

@@ -180,7 +180,7 @@ fn evidence_add_80_one_report_writes_one_record_per_owned_scenario() {
         ("shop.cart.03", "faithful"),
     ] {
         let record = records.iter().find(|r| r["scenario_id"] == id).unwrap();
-        assert_eq!(record["verdict"], verdict, "{id}: {record}");
+        assert_eq!(record["verification"], verdict, "{id}: {record}");
     }
     let digests: Vec<&str> = records
         .iter()
@@ -226,7 +226,11 @@ fn evidence_add_81_a_faithful_claim_over_a_failed_case_refuses_the_batch() {
     let repo = dir.path();
     write(repo, "reports/junit.xml", MIXED);
 
-    let out = attest_all(repo, "junit:reports/junit.xml", &["--verdict", "faithful"]);
+    let out = attest_all(
+        repo,
+        "junit:reports/junit.xml",
+        &["--verification", "faithful"],
+    );
     assert_eq!(
         out.status.code(),
         Some(2),
@@ -1136,7 +1140,7 @@ fn evidence_add_84_a_task_report_without_a_scenario_binds_every_case() {
                 "c-demo#1.1",
                 "--report",
                 report,
-                "--verdict",
+                "--verification",
                 "faithful",
                 "--class",
                 "test-run",
@@ -1205,7 +1209,7 @@ fn evidence_add_85_a_swift_testing_stream_binds_every_scenario() {
             .iter()
             .find(|r| r["scenario_id"] == id)
             .unwrap_or_else(|| panic!("no record of {id}"));
-        assert_eq!(record["verdict"], verdict, "{id}: {record}");
+        assert_eq!(record["verification"], verdict, "{id}: {record}");
     }
     let four = committed_evidence(repo)
         .into_iter()
@@ -1365,7 +1369,7 @@ fn evidence_add_86_a_write_that_stales_a_pinned_review_names_the_re_pin() {
             "implementer",
             "--actor",
             "impl-agent",
-            "--verdict",
+            "--verification",
             "not-applicable",
             "--summary",
             "skipped in this run",

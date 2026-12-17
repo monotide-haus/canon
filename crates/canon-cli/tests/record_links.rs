@@ -186,7 +186,7 @@ fn review_add_101_one_review_run_gives_every_scenario_it_writes_the_same_review_
     assert_eq!(stored.len(), 3);
     for (path, body) in &stored {
         assert_eq!(body["review_id"], ids[0].1.as_str());
-        assert_eq!(body["schema"], 2);
+        assert_eq!(body["schema"], 3);
         assert!(
             !path
                 .file_name()

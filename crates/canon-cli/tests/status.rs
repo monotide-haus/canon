@@ -171,11 +171,13 @@ fn pinned(repo: &Path, mut review: Review) -> Review {
 
 fn seed_review(repo: &Path, scenario: &str, reviewer: &str) {
     let envelope = Envelope::new(
-        1,
+        RecordKind::Review.schema_version(),
         RecordKind::Review,
         Utc::now(),
         actor(reviewer, "reviewer"),
-    );
+    )
+    .with_authority("unapproved-policy")
+    .with_activity(canon_model::envelope::RecordActivity::ScenarioReview);
     let review = Review::new(
         envelope,
         ProjectId::parse("demo").unwrap(),
@@ -535,7 +537,7 @@ fn status_counts_each_subject_through_the_gates_joins() {
     seed_blocker(dir.path(), "c-demo");
 
     let report = status_json(dir.path());
-    assert_eq!(report["statusVersion"], 4);
+    assert_eq!(report["statusVersion"], 5);
     assert_eq!(report["canonVersion"], env!("CARGO_PKG_VERSION"));
     assert_eq!(report["policy"]["present"], true);
     assert_eq!(
@@ -689,7 +691,7 @@ fn status_next_names_the_command_for_each_gap() {
         commands(&report),
         [
             "canon scenarios create --id world.demo.03 --title \"<what happens on this path>\" --subject demo-subject --case failure --actor <unit> --session <session>",
-            "canon evidence add --scenario world.demo.02 --project demo --class test-run --role implementer --actor <unit> --session <session> --verdict faithful --ref \"<test command>\"",
+            "canon evidence add --scenario world.demo.02 --project demo --class test-run --role implementer --actor <unit> --session <session> --verification faithful --ref \"<test command>\"",
             "canon findings close c-demo-subject_1_1 --disposition fixed --actor <unit> --session <session>",
             "canon reviews scenario world.demo.01 --project demo --actor <reviewer> --session <review-session> --role reviewer --original-spec-ref \"<feature file>\"",
             "canon scenarios create --id <area>.<surface>.01 --title \"<behavior>\" --subject empty-subject --case happy --actor <unit> --session <session>",

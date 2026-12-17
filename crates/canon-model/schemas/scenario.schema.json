@@ -4,12 +4,30 @@
   "description": "A scenario (join-spine `scenario_id` row: spec ↔ test ↔ ledger ↔\ndivergence). A ledger INDEX record (design D2) — `project_id` +\n`scenario_id` are the composite identity (design D6: `project_id`\nis REQUIRED, clean-cutover, no legacy `Option` branch); `title`/\n`description` are a denormalized nicety kept for free. The GENERAL\nindex is `envelope + project_id + scenario_id + title + description +\nsource_digest` ONLY (s15 P3a/task 3.3) — rich facts (steps,\nprovenance, `covered_by`) stay in the S11-validated family\ndocuments; `canon inventory sync` derives this index from the\n`.feature` corpus ALONE, never a second source of truth for those\ndocuments. `covered`/`surface_ref` are deliberately NOT core fields\n(P1 shipped them, P3a removed them). Coverage stays `canon-gate`'s\nown `uncovered-cell` authority. Any donor-inventory-derived\nenrichment (for example a donor `covered_by` join) stays\nplugin-extensible: a future s16 porting plugin owns it as a\nforeign-namespace overlay record, never as a field that core\nre-materializes here, because a plugin cannot safely own a field\nthat core clobbers on every sync.",
   "type": "object",
   "properties": {
+    "activity": {
+      "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordActivity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "actor": {
       "$ref": "#/$defs/Actor"
     },
     "at": {
       "type": "string",
       "format": "date-time"
+    },
+    "authority": {
+      "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "case": {
       "description": "Which path of the behavior the scenario specifies — `happy`,\n`failure`, `edge` in the base vocabulary, from its `@case:<slug>`\ntag. Shape-validated here; membership is checked by `canon\ninventory sync` against the repository's activated `case` enum.\n`spec_coverage.require_cases` reads it to refuse a feature\nsurface whose spec covers only its golden path. Additive and\nskipped when absent, so an untagged `Scenario` is byte-identical\non the wire (its `at` is derivation time, so no schema bump).",
@@ -20,6 +38,13 @@
     },
     "description": {
       "type": "string"
+    },
+    "digest": {
+      "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "kind": {
       "$ref": "#/$defs/RecordKind"
@@ -162,6 +187,23 @@
         "package",
         "stack",
         "live"
+      ]
+    },
+    "RecordActivity": {
+      "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+      "type": "string",
+      "enum": [
+        "plan-review",
+        "change-review",
+        "scenario-review",
+        "verification",
+        "validation",
+        "audit",
+        "finding-raised",
+        "finding-closed",
+        "deferral",
+        "drop",
+        "reopening"
       ]
     },
     "RecordKind": {

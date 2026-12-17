@@ -689,7 +689,10 @@ fn evidence_ci_run_09_from_ci_refuses_rev_and_verdict() {
     write(repo, REPORT, SUITE);
     let before = evidence_files(repo);
     let sha = head(repo);
-    for extra in [vec!["--rev", sha.as_str()], vec!["--verdict", "faithful"]] {
+    for extra in [
+        vec!["--rev", sha.as_str()],
+        vec!["--verification", "faithful"],
+    ] {
         let mut args = vec!["--json"];
         args.extend(extra.iter().copied());
         let out = ci_batch(repo, REPORT, "1", &args);
@@ -952,6 +955,10 @@ fn rewrite_newest(repo: &Path, scenario: &str, change: impl FnOnce(&mut Value)) 
     files.sort_by(|a, b| a.0["at"].as_str().cmp(&b.0["at"].as_str()));
     let (mut body, path) = files.pop().expect("a record of the scenario");
     change(&mut body);
+    if body.get("digest").is_some() {
+        let d = canon_model::jcs::record_jcs_digest(&body).unwrap();
+        body["digest"] = json!(d);
+    }
     let name = path.file_name().unwrap().to_string_lossy().to_string();
     let stem = name.rsplit_once('_').unwrap().0;
     let renamed = dir.join(format!(
@@ -1382,8 +1389,12 @@ fn gate_ci_run_11_without_the_policy_the_answers_are_those_of_0_39() {
         "verdict",
         "worktree_dirty",
     ];
-    // 0.56 adds `proof` (`package` unless `--proof` says otherwise) to a declared record; `environment` only with `--proof live`.
-    let known_now: Vec<&str> = known_in_0_39.iter().copied().chain(["proof"]).collect();
+    // 0.56 adds `proof`; 0.58a replaces `verdict` with `verification` and adds `activity`, `authority`, `digest`.
+    let known_now: Vec<&str> = known_in_0_39
+        .iter()
+        .copied()
+        .chain(["proof", "activity", "authority", "digest", "verification"])
+        .collect();
     assert!(
         keys.iter().all(|key| known_now.contains(&key.as_str())),
         "the keys of a record written without --from-ci are the ones 0.39 writes, and `proof`: {keys:?}"

@@ -514,8 +514,8 @@ fn change_drop_10_the_scenarios_only_a_closed_change_made_are_set_aside_and_its_
         body["data"]["statusVersion"]
             .as_u64()
             .or(body["data"]["status_version"].as_u64()),
-        Some(4),
-        "statusVersion stays 4"
+        Some(5),
+        "statusVersion is 5"
     );
 }
 

@@ -4,10 +4,12 @@
     "role": "implementer"
   },
   "at": "2026-07-10T12:00:00Z",
+  "authority": "unapproved-policy",
+  "digest": "sha256:78f0aca2b3e452d41ac4d56de4b1c15ce02535a82cba2b71fdf51f1493400cb7",
   "ended_at": "2026-07-10T12:00:00Z",
   "kind": "run",
   "run_id": "01J0Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9",
-  "schema": 1,
+  "schema": 2,
   "session_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
   "started_at": "2026-07-10T11:00:00Z",
   "status": "succeeded",

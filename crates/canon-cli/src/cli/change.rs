@@ -14,7 +14,7 @@ Examples:
   canon changes defer canon-0-41-ci-nextest --reason 'the offline job is over budget' \\
       --ref https://example.com/pull/147 --approver Ana
   canon changes defer add-login --reason 'waiting on the vendor' --ref 'chat 2026-11-16' \\
-      --approver Ana --relayed-via ask --actor impl-1 --as orchestrator
+      --approver Ana --relayed-via ask --relay-ref issue:1 --actor impl-1 --as orchestrator
 
 Records the decision as a `change_state` record (read it with `canon query --kind
 change_state`, find it with `canon search`). A deferred change reads as if it were not on
@@ -41,7 +41,7 @@ Examples:
   canon changes drop add-cart --reason 'the owner chose another design' \\
       --ref https://example.com/issues/42 --approver Ana
   canon changes drop add-cart --reason 'the owner chose another design' --ref 'chat 2026-11-16' \\
-      --approver Ana --relayed-via ask --actor impl-1 --as orchestrator
+      --approver Ana --relayed-via ask --relay-ref issue:1 --actor impl-1 --as orchestrator
 
 The same as `canon changes defer`, with state `dropped`: options, human-only rule, refusals,
 warning and report. A deferred change can be dropped. A dropped change takes no other state
@@ -54,7 +54,7 @@ the work back, write a new change (`canon changes create`) and name the dropped 
 Examples:
   canon changes reopen add-login --reason 'the vendor answered' --approver Ana
   canon changes reopen add-login --reason 'the vendor answered' --ref 'chat 2026-11-20' \\
-      --approver Ana --relayed-via ask --actor impl-1 --as orchestrator
+      --approver Ana --relayed-via ask --relay-ref issue:1 --actor impl-1 --as orchestrator
 
 Only a deferred change reopens (CHANGE_CONFLICT with reason DROPPED for a dropped one, whose
 hint says to write a new change; NOT_DEFERRED for a change that is not deferred). The change
@@ -107,6 +107,9 @@ pub struct ChangeCloseArgs {
     /// Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may run the call only with it
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub relayed_via: Option<String>,
+    /// With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed decisions
+    #[arg(long, value_name = "REF", value_parser = crate::cli::trimmed)]
+    pub relay_ref: Option<String>,
     /// With --relayed-via, the agent's actor id (default: the CANON_ACTOR environment variable)
     #[arg(long, env = "CANON_ACTOR", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
     pub actor: Option<String>,
@@ -136,6 +139,9 @@ pub struct ChangeReopenArgs {
     /// Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may run the call only with it
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub relayed_via: Option<String>,
+    /// With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed decisions
+    #[arg(long, value_name = "REF", value_parser = crate::cli::trimmed)]
+    pub relay_ref: Option<String>,
     /// With --relayed-via, the agent's actor id (default: the CANON_ACTOR environment variable)
     #[arg(long, env = "CANON_ACTOR", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
     pub actor: Option<String>,

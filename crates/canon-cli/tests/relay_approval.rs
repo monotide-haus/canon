@@ -308,6 +308,8 @@ fn subject_lifecycle_52_a_relayed_approval_of_two_briefs_marks_both_lines_and_st
         "b",
         "--relayed-via",
         "AskUserQuestion",
+        "--relay-ref",
+        "issue:1",
         "--actor",
         "plan-1",
         "--digest",
@@ -413,7 +415,14 @@ fn subject_lifecycle_53_a_relayed_approval_with_a_wrong_or_missing_digest_writes
     let before = snapshot(r);
     let a = digest_arg(r, "a");
     let stale = format!("a=sha256:{}", "0".repeat(64));
-    let base = ["--relayed-via", "ask", "--actor", "plan-1"];
+    let base = [
+        "--relayed-via",
+        "ask",
+        "--relay-ref",
+        "issue:1",
+        "--actor",
+        "plan-1",
+    ];
     let call = |ids: &[&str], digests: &[&str]| {
         let mut args = vec!["briefs", "approve", "--json"];
         args.extend(ids);
@@ -537,6 +546,8 @@ fn subject_lifecycle_54_a_relayed_approval_without_name_answer_actor_or_role_is_
             "a",
             "--relayed-via",
             "ask",
+            "--relay-ref",
+            "issue:1",
             "--approver",
             "Ana",
             "--note",
@@ -561,6 +572,7 @@ fn subject_lifecycle_54_a_relayed_approval_without_name_answer_actor_or_role_is_
     );
     std::fs::write(brief_path(r, "a"), &before[0].1).unwrap();
     std::fs::remove_file(r.join(".canon/policy.approval.json")).unwrap();
+    let _ = std::fs::remove_file(r.join(".canon/changes/a/approval-relay.json"));
     assert_eq!(snapshot(r), before, "the refused calls wrote nothing");
 }
 
@@ -729,6 +741,8 @@ fn subject_lifecycle_56_a_relayed_policy_approval_records_its_relay_and_refuses_
             "Yes, the policy is fine.",
             "--relayed-via",
             "chat",
+            "--relay-ref",
+            "issue:1",
             "--actor",
             "rev-1",
             "--json",
@@ -833,6 +847,8 @@ fn subject_lifecycle_58_old_approved_lines_read_as_before_and_the_marker_is_outs
         "Go.",
         "--relayed-via",
         "ask",
+        "--relay-ref",
+        "issue:1",
         "--actor",
         "plan-1",
         "--digest",
@@ -877,6 +893,8 @@ fn subject_lifecycle_59_a_denied_relay_is_human_only_and_the_hint_names_the_key(
             "ok",
             "--relayed-via",
             "ask",
+            "--relay-ref",
+            "issue:1",
             "--actor",
             "plan-1",
             "--digest",
@@ -896,6 +914,8 @@ fn subject_lifecycle_59_a_denied_relay_is_human_only_and_the_hint_names_the_key(
             "ok",
             "--relayed-via",
             "ask",
+            "--relay-ref",
+            "issue:1",
             "--actor",
             "plan-1",
             "--json",
@@ -939,6 +959,8 @@ fn subject_lifecycle_59_a_denied_relay_is_human_only_and_the_hint_names_the_key(
             &digest,
             "--relayed-via",
             "ask",
+            "--relay-ref",
+            "issue:1",
             "--actor",
             "plan-1",
             "--approver",
@@ -993,6 +1015,8 @@ fn subject_lifecycle_59_a_denied_relay_is_human_only_and_the_hint_names_the_key(
             "ok",
             "--relayed-via",
             "ask",
+            "--relay-ref",
+            "issue:1",
             "--actor",
             "plan-1",
             "--json",
@@ -1035,6 +1059,8 @@ fn subject_lifecycle_60_without_the_key_relaying_is_allowed_and_init_shows_it_co
             "ok",
             "--relayed-via",
             "ask",
+            "--relay-ref",
+            "issue:1",
             "--actor",
             "plan-1",
             "--digest",
@@ -1059,6 +1085,8 @@ fn subject_lifecycle_60_without_the_key_relaying_is_allowed_and_init_shows_it_co
             "ok",
             "--relayed-via",
             "ask",
+            "--relay-ref",
+            "issue:1",
             "--actor",
             "plan-1",
         ],
@@ -1166,6 +1194,8 @@ fn subject_lifecycle_57_the_relay_option_of_migrate_is_never_ignored() {
     let relayed = [
         "--relayed-via",
         "ask",
+        "--relay-ref",
+        "issue:1",
         "--actor",
         "plan-1",
         "--approver",

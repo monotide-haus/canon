@@ -1,0 +1,219 @@
+{
+  "dublin_core": {
+    "actor": "creator",
+    "at": "created",
+    "quoted_from": "source"
+  },
+  "kinds": [
+    {
+      "id": "change",
+      "name": "Change",
+      "state": "stable",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/change.schema.json"
+      },
+      "generation": 3,
+      "schema_digest": "sha256:298f9e939c094f844160f9253894496a7008bb0dac40e59b4d8e73ecfe6cb7ca",
+      "decision": "pr:262"
+    },
+    {
+      "id": "task",
+      "name": "Task",
+      "state": "stable",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/task.schema.json"
+      },
+      "generation": 3,
+      "schema_digest": "sha256:cbac9cfd7225c7208058f9304f7335f3e256fb8d5d1e8bd58b92463caed3f855",
+      "decision": "pr:262"
+    },
+    {
+      "id": "scenario",
+      "name": "Scenario",
+      "state": "stable",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/scenario.schema.json"
+      },
+      "generation": 2,
+      "schema_digest": "sha256:285408c62022ba80b16362b8131e64a5a9c90217becf40c046c9f8effa55c46a",
+      "decision": "pr:262"
+    },
+    {
+      "id": "run",
+      "name": "Run",
+      "state": "stable",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/run.schema.json"
+      },
+      "generation": 2,
+      "schema_digest": "sha256:0f8f8c330e815ceb776f5535dc0d0edab42d4e8641e78e6f67973bdaa7d0e0b7",
+      "decision": "pr:262"
+    },
+    {
+      "id": "handoff",
+      "name": "Handoff",
+      "state": "stable",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/handoff.schema.json"
+      },
+      "generation": 2,
+      "schema_digest": "sha256:88fb779e29512defd3e14bc322b15f371d0382a656153860158ce82a57e55070",
+      "decision": "pr:262"
+    },
+    {
+      "id": "review",
+      "name": "Review",
+      "state": "stable",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/review.schema.json"
+      },
+      "generation": 3,
+      "schema_digest": "sha256:81d7876edad949995bb83e2302afa4172516952a86296371eae134a44731eac7",
+      "decision": "pr:262"
+    },
+    {
+      "id": "divergence",
+      "name": "Divergence",
+      "state": "stable",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/divergence.schema.json"
+      },
+      "generation": 2,
+      "schema_digest": "sha256:357911462af4de485ffbd8abdc6888a1e73bcb6da7898964fcfedc6b2b68657d",
+      "decision": "pr:262"
+    },
+    {
+      "id": "trajectory",
+      "name": "Trajectory",
+      "state": "stable",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/trajectory.schema.json"
+      },
+      "generation": 2,
+      "schema_digest": "sha256:5bcf190225b6d7b118ed773d527d702c247e10d08dc947ea02ed005dc0f398eb",
+      "decision": "pr:262"
+    },
+    {
+      "id": "strategy_item",
+      "name": "StrategyItem",
+      "state": "stable",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/strategy_item.schema.json"
+      },
+      "generation": 2,
+      "schema_digest": "sha256:aee0617812c6f6af5a0ea1a7b7bb1903d055a038e8f6df8ab83741397c83adc8",
+      "decision": "pr:262"
+    },
+    {
+      "id": "evidence",
+      "name": "Evidence",
+      "state": "stable",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/evidence.schema.json"
+      },
+      "generation": 2,
+      "schema_digest": "sha256:281b1a169d65ec7c78db2e01e7641d141776dbd2edb7ff5970e676a96f0f490e",
+      "decision": "pr:262"
+    },
+    {
+      "id": "subject",
+      "name": "Subject",
+      "state": "stable",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/subject.schema.json"
+      },
+      "generation": 2,
+      "schema_digest": "sha256:89a5386dbd548baba8778f7b42df52f0b3a16474ad39087b9b12719a10bc09bb",
+      "decision": "pr:262"
+    },
+    {
+      "id": "finding",
+      "name": "Finding",
+      "state": "stable",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/finding.schema.json"
+      },
+      "generation": 3,
+      "schema_digest": "sha256:70c0db6b1861cc60f72ce49fbc3a1efc17e2729b2afa14fc6ca8408d3778c0e5",
+      "decision": "pr:262"
+    },
+    {
+      "id": "change_state",
+      "name": "ChangeState",
+      "state": "stable",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/change_state.schema.json"
+      },
+      "generation": 2,
+      "schema_digest": "sha256:9272eb63f33e81c67a0e36ecc8c0cba27635d2fd3c2d987f06302aaff1bc271d",
+      "decision": "pr:262"
+    },
+    {
+      "id": "workflow_event",
+      "name": "WorkflowEvent",
+      "state": "stable",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/workflow_event.schema.json"
+      },
+      "generation": 2,
+      "schema_digest": "sha256:9976dcf1243964d2a5d73abeed0ea827241da6691ec47ba8c0bf108b710a9ad3",
+      "decision": "pr:262"
+    },
+    {
+      "id": "session",
+      "name": "Session",
+      "state": "withdrawn",
+      "tier": "canonical",
+      "owner": "canon"
+    },
+    {
+      "id": "event",
+      "name": "Event",
+      "state": "withdrawn",
+      "tier": "canonical",
+      "owner": "canon"
+    }
+  ]
+}

@@ -47,6 +47,13 @@ pub enum FailureClass {
     /// digest, `kind=evidence_record/`): canon 0.30 never uses it for a
     /// judgement, and its hint is `canon migrate` (0.30 `ledger-naming`).
     OldLayout,
+    /// A record's JCS `digest` field does not match the recomputed SHA-256 of
+    /// its RFC 8785 canonical form without `digest` (0.58a F1).
+    RecordDigestMismatch,
+    /// A record failed 0.58a strict generation-dispatch validation
+    /// (`UNKNOWN_GENERATION`, `HYBRID_FIELDS`, `DIGEST_MISSING`, `QUOTE_MISSING`,
+    /// invalid `authority` or `activity`).
+    RecordMalformed,
 }
 
 impl FailureClass {
@@ -62,6 +69,8 @@ impl FailureClass {
             FailureClass::UnregisteredHandoffDomain => "unregistered-handoff-domain",
             FailureClass::InvalidHandoffBody => "invalid-handoff-body",
             FailureClass::OldLayout => "old-layout",
+            FailureClass::RecordDigestMismatch => "record-digest-mismatch",
+            FailureClass::RecordMalformed => "record-malformed",
         }
     }
 
@@ -76,6 +85,8 @@ impl FailureClass {
             FailureClass::UnregisteredHandoffDomain,
             FailureClass::InvalidHandoffBody,
             FailureClass::OldLayout,
+            FailureClass::RecordDigestMismatch,
+            FailureClass::RecordMalformed,
         ]
         .into_iter()
         .find(|c| c.as_str() == s)
@@ -223,6 +234,49 @@ fn parse_evidence(candidate: &RawRecord) -> Result<EvidenceRecord, EvidenceViola
     let record = EvidenceRecord::deserialize(&candidate.0).map_err(|e| {
         EvidenceViolation::new(FailureClass::Malformed, "<candidate>", e.to_string())
     })?;
+    // 0.58a F3: generation-specific verdict/judgment check.
+    let is_legacy = record.envelope.schema < crate::envelope::RecordKind::Evidence.schema_version();
+    if is_legacy {
+        if record.verification.is_some() || record.validation.is_some() {
+            return Err(EvidenceViolation::new(
+                FailureClass::RecordMalformed,
+                "verification",
+                "HYBRID_FIELDS: older-generation evidence record must not carry `verification` or `validation`",
+            ));
+        }
+        if record.verdict.is_none() {
+            return Err(EvidenceViolation::new(
+                FailureClass::Malformed,
+                "verdict",
+                "missing `verdict` on generation-1 evidence record",
+            ));
+        }
+    } else {
+        if record.verdict.is_some() {
+            return Err(EvidenceViolation::new(
+                FailureClass::RecordMalformed,
+                "verdict",
+                "HYBRID_FIELDS: generation-2 evidence record must not carry legacy `verdict`",
+            ));
+        }
+        match (record.verification, record.validation) {
+            (Some(_), None) | (None, Some(_)) => {}
+            (Some(_), Some(_)) => {
+                return Err(EvidenceViolation::new(
+                    FailureClass::RecordMalformed,
+                    "validation",
+                    "evidence record must carry exactly one of `verification` or `validation`, not both",
+                ));
+            }
+            (None, None) => {
+                return Err(EvidenceViolation::new(
+                    FailureClass::RecordMalformed,
+                    "verification",
+                    "generation-2 evidence record must carry `verification` or `validation`",
+                ));
+            }
+        }
+    }
     // F5: a record that names no task, scenario or run has no name in any
     // store, so the model refuses it for every writer.
     if record.task_id.is_none() && record.scenario_id.is_none() && record.run_id.is_none() {
@@ -340,6 +394,8 @@ mod tests {
             FailureClass::UnregisteredHandoffDomain,
             FailureClass::InvalidHandoffBody,
             FailureClass::OldLayout,
+            FailureClass::RecordDigestMismatch,
+            FailureClass::RecordMalformed,
         ] {
             let json = serde_json::to_string(&class).unwrap();
             assert_eq!(json, format!("\"{}\"", class.as_str()));

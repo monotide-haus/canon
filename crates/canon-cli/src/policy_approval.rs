@@ -129,6 +129,25 @@ pub fn approval_state(repo: &Path) -> ApprovalState {
             }
         }
     };
+    // 0.58a F2: format-2 file with `on_behalf_of` must carry well-formed `quoted_from`.
+    if approval.on_behalf_of.is_some()
+        && !approval
+            .quoted_from
+            .as_ref()
+            .is_some_and(canon_model::QuotedFrom::is_well_formed)
+    {
+        return ApprovalState::Unreadable {
+            detail: "QUOTE_MISSING: policy approval with `on_behalf_of` must carry well-formed `quoted_from`".to_string(),
+        };
+    }
+    if approval.format.is_some_and(|f| f != 2) {
+        return ApprovalState::Unreadable {
+            detail: format!(
+                "unsupported policy approval format `{}`",
+                approval.format.unwrap_or(0)
+            ),
+        };
+    }
     let current_digest = policy_digest(&policy);
     if approval.policy_digest == current_digest {
         ApprovalState::Approved(approval)
@@ -315,18 +334,31 @@ pub fn run_show(repo: &Path, json: bool) -> u8 {
 }
 
 /// The recorded approval when it already covers the policy's current bytes
-/// and says what a repeat of `by` with `note` would record, up to its time.
+/// and says what a repeat of `by` with `note` and `quoted_from` would record, up to its time.
 pub fn matching_approval(
     repo: &Path,
     by: &str,
     note: Option<&str>,
     relay: Option<&ApprovalRelay>,
 ) -> Option<PolicyApproval> {
+    matching_approval_with_quote(repo, by, note, relay, None)
+}
+
+pub fn matching_approval_with_quote(
+    repo: &Path,
+    by: &str,
+    note: Option<&str>,
+    relay: Option<&ApprovalRelay>,
+    quoted_from: Option<&canon_model::QuotedFrom>,
+) -> Option<PolicyApproval> {
+    let on_behalf_of = relay.map(|_| by.to_string());
     match approval_state(repo) {
         ApprovalState::Approved(approval)
             if approval.approved_by == by
                 && approval.note.as_deref() == note
-                && approval.relay.as_ref() == relay =>
+                && approval.relay.as_ref() == relay
+                && approval.on_behalf_of == on_behalf_of
+                && approval.quoted_from.as_ref() == quoted_from =>
         {
             Some(approval)
         }
@@ -369,12 +401,23 @@ pub fn record(
     note: Option<&str>,
     relay: Option<&ApprovalRelay>,
 ) -> Result<PolicyApproval, PolicyApprovalError> {
-    record_at(
+    record_with_quote(repo, by, note, relay, None)
+}
+
+pub fn record_with_quote(
+    repo: &Path,
+    by: &str,
+    note: Option<&str>,
+    relay: Option<&ApprovalRelay>,
+    quoted_from: Option<&canon_model::QuotedFrom>,
+) -> Result<PolicyApproval, PolicyApprovalError> {
+    record_at_with_quote(
         repo,
         by,
         note,
         &Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
         relay,
+        quoted_from,
     )
 }
 
@@ -386,6 +429,17 @@ pub fn record_at(
     note: Option<&str>,
     approved_at: &str,
     relay: Option<&ApprovalRelay>,
+) -> Result<PolicyApproval, PolicyApprovalError> {
+    record_at_with_quote(repo, by, note, approved_at, relay, None)
+}
+
+pub fn record_at_with_quote(
+    repo: &Path,
+    by: &str,
+    note: Option<&str>,
+    approved_at: &str,
+    relay: Option<&ApprovalRelay>,
+    quoted_from: Option<&canon_model::QuotedFrom>,
 ) -> Result<PolicyApproval, PolicyApprovalError> {
     if by.trim().is_empty() {
         return Err(PolicyApprovalError::BlankApprover);
@@ -403,21 +457,28 @@ pub fn record_at(
             })
         }
     };
-    // Approving what is approved already, by the same approver in the same words, writes nothing: the record keeps its time.
+    let on_behalf_of = relay.map(|_| by.to_string());
+    // Approving what is approved already, by the same approver in the same words and provenance, writes nothing.
     if let ApprovalState::Approved(existing) = approval_state(repo) {
         if existing.approved_by == by
             && existing.note.as_deref() == note
             && existing.relay.as_ref() == relay
+            && existing.on_behalf_of == on_behalf_of
+            && existing.quoted_from.as_ref() == quoted_from
         {
             return Ok(existing);
         }
     }
     let approval = PolicyApproval {
+        format: Some(2),
         policy_digest: policy_digest(&policy),
         approved_by: by.to_string(),
         approved_at: approved_at.to_string(),
+        meaning: Some(canon_model::ApprovalMeaning::Approval),
         note: note.map(str::to_string),
         relay: relay.cloned(),
+        on_behalf_of,
+        quoted_from: quoted_from.cloned(),
     };
     let approval_path = repo.join(paths::POLICY_APPROVAL_FILE);
     let mut body =
@@ -440,8 +501,19 @@ pub fn run_approve(
     relay: Option<&ApprovalRelay>,
     json: bool,
 ) -> u8 {
+    run_approve_with_quote(repo, by, note, relay, None, json)
+}
+
+pub fn run_approve_with_quote(
+    repo: &Path,
+    by: &str,
+    note: Option<&str>,
+    relay: Option<&ApprovalRelay>,
+    quoted_from: Option<&canon_model::QuotedFrom>,
+    json: bool,
+) -> u8 {
     let repo = resolve_repo_root(repo);
-    let existing = matching_approval(&repo, by, note, relay);
+    let existing = matching_approval_with_quote(&repo, by, note, relay, quoted_from);
     let unchanged = existing.is_some();
     if !unchanged && !by.trim().is_empty() && repo.join(paths::POLICY_FILE).is_file() {
         if let Err(refusal) = require_valid_policy(&repo) {
@@ -455,7 +527,10 @@ pub fn run_approve(
             return code;
         }
     }
-    match existing.map_or_else(|| record(&repo, by, note, relay), Ok) {
+    match existing.map_or_else(
+        || record_with_quote(&repo, by, note, relay, quoted_from),
+        Ok,
+    ) {
         Ok(approval) => {
             if unchanged {
                 crate::json_out::mark_unchanged();
@@ -501,7 +576,7 @@ pub fn run_approve(
             };
             let refusal = crate::cli_error::refused(code, e.to_string()).hint(atip::Hint::text("with no policy, `canon init` writes a starter one; otherwise check that .canon/policy.yaml is readable and writable, then run `canon policy approve --approver <name>` again"));
             let refusal = if matches!(e, PolicyApprovalError::BlankApprover) {
-                refusal.field("--approver")
+                refusal.field("/approver")
             } else {
                 refusal
             };

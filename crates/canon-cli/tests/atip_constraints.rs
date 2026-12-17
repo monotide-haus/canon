@@ -1072,7 +1072,9 @@ fn atip_constraints_15_a_relayed_approval_without_role_actor_or_answer_is_refuse
         } else {
             ""
         };
-        let base = format!("{command} --approver alice --note ok --relayed-via ask {extra}");
+        let base = format!(
+            "{command} --approver alice --note ok --relayed-via ask --relay-ref issue:1 {extra}"
+        );
         check(
             &format!("{base} --actor impl"),
             &[],
@@ -1086,8 +1088,8 @@ fn atip_constraints_15_a_relayed_approval_without_role_actor_or_answer_is_refuse
             "/relayedVia",
         );
         // A blank name is the domain of `--approver` (0.37), whichever path the call is on: the human's own code.
-        check(&format!("{command} --note ok --relayed-via ask {extra} --as implementer --actor impl --approver \" \""), &[], "INPUT_INVALID", "/approver");
-        check(&format!("{command} --approver alice --relayed-via ask {extra} --as implementer --actor impl --note \" \""), &[], "INPUT_INVALID", "/note");
+        check(&format!("{command} --note ok --relayed-via ask --relay-ref issue:1 {extra} --as implementer --actor impl --approver \" \""), &[], "INPUT_INVALID", "/approver");
+        check(&format!("{command} --approver alice --relayed-via ask --relay-ref issue:1 {extra} --as implementer --actor impl --note \" \""), &[], "INPUT_INVALID", "/note");
         // The environment is a stateless input: CANON_ACTOR and CANON_ROLE fill them, and the call goes on to the repository (`CONFIG_REQUIRED`).
         let outcome = rule_support::run_empty_with(
             &words(&base),

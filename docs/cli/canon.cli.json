@@ -2487,9 +2487,9 @@
               "valueName": "REF"
             },
             "domain": {
-              "pattern": "^\\p{White_Space}*[^\\p{White_Space}()\"']+\\p{White_Space}*$"
+              "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$"
             },
-            "help": "With --relayed-via, where the human answered, one word (`ticket#169`): kept in the change's `approval-relay.json` beside the digest of the approved brief, never on the `Approved:` line. `canon status` shows it as `approval.relay.ref`; a re-approval without it drops the earlier ref",
+            "help": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed approvals, recorded in format-2 `approval-relay.json` beside the brief",
             "name": "relayRef"
           },
           "actor",
@@ -2565,7 +2565,6 @@
         "errors": [
           "ACTOR_DENIED",
           "APPROVAL_INVALID",
-          "APPROVAL_RELAY_CORRUPT",
           "BRIEF_APPROVAL_INCOMPLETE",
           "BRIEF_DENIED",
           "BRIEF_INVALID",
@@ -2583,6 +2582,7 @@
           "OWNER_DENIED",
           "POLICY_APPROVAL_FAILED",
           "POLICY_INVALID",
+          "RECORD_CORRUPT",
           "RELAY_DIGEST_STALE",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -2690,6 +2690,14 @@
             ],
             "code": "INPUT_INVALID",
             "description": "A relayed approval carries the human's own name and answer word for word: with `--relayed-via`, `--approver` and `--note` are not blank."
+          },
+          {
+            "arguments": [
+              "relayedVia",
+              "relayRef"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "A relayed approval names where the human answered with `--relay-ref <source>` (`session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL)."
           },
           {
             "arguments": [
@@ -2864,6 +2872,36 @@
                 "add-login=sha256:0123456789abcdef"
               ],
               "note": " ",
+              "relayRef": "issue:1",
+              "relayedVia": "ask"
+            }
+          ],
+          [
+            {
+              "actor": "impl",
+              "approver": "alice",
+              "as": "implementer",
+              "changes": [
+                "add-login"
+              ],
+              "digest": [
+                "add-login=sha256:0123456789abcdef"
+              ],
+              "note": "ok",
+              "relayedVia": "ask"
+            },
+            {
+              "actor": "impl",
+              "approver": "alice",
+              "as": "implementer",
+              "changes": [
+                "add-login"
+              ],
+              "digest": [
+                "add-login=sha256:0123456789abcdef"
+              ],
+              "note": "ok",
+              "relayRef": "not-a-source",
               "relayedVia": "ask"
             }
           ],
@@ -2885,6 +2923,7 @@
                 "add-login"
               ],
               "note": "ok",
+              "relayRef": "issue:1",
               "relayedVia": "ask"
             },
             {
@@ -2899,6 +2938,7 @@
                 "other=sha256:0123456789abcdef"
               ],
               "note": "ok",
+              "relayRef": "issue:1",
               "relayedVia": "ask"
             }
           ],
@@ -2915,6 +2955,7 @@
                 "add-login=sha256:bb"
               ],
               "note": "ok",
+              "relayRef": "issue:1",
               "relayedVia": "ask"
             }
           ],
@@ -3385,8 +3426,8 @@
                 "type": "string"
               },
               "relayRef": {
-                "description": "With --relayed-via, where the human answered, one word (`ticket#169`): kept in the change's `approval-relay.json` beside the digest of the approved brief, never on the `Approved:` line. `canon status` shows it as `approval.relay.ref`; a re-approval without it drops the earlier ref",
-                "pattern": "^\\p{White_Space}*[^\\p{White_Space}()\"']+\\p{White_Space}*$",
+                "description": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed approvals, recorded in format-2 `approval-relay.json` beside the brief",
+                "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$",
                 "type": "string"
               },
               "relayedVia": {
@@ -5069,6 +5110,16 @@
           "relayedVia",
           {
             "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$"
+            },
+            "help": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed decisions",
+            "name": "relayRef"
+          },
+          {
+            "cli": {
               "env": "CANON_ACTOR",
               "valueName": "ACTOR_ID"
             },
@@ -5091,6 +5142,15 @@
           {
             "if": {
               "name": "actor"
+            },
+            "require": [
+              "relayedVia"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "relayRef"
             },
             "require": [
               "relayedVia"
@@ -5586,6 +5646,11 @@
                 "minItems": 1,
                 "type": "array"
               },
+              "relayRef": {
+                "description": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed decisions",
+                "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$",
+                "type": "string"
+              },
               "relayedVia": {
                 "description": "Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may run the call only with it",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
@@ -5702,6 +5767,16 @@
           "relayedVia",
           {
             "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$"
+            },
+            "help": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed decisions",
+            "name": "relayRef"
+          },
+          {
+            "cli": {
               "env": "CANON_ACTOR",
               "valueName": "ACTOR_ID"
             },
@@ -5724,6 +5799,15 @@
           {
             "if": {
               "name": "actor"
+            },
+            "require": [
+              "relayedVia"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "relayRef"
             },
             "require": [
               "relayedVia"
@@ -6219,6 +6303,11 @@
                 "minItems": 1,
                 "type": "array"
               },
+              "relayRef": {
+                "description": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed decisions",
+                "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$",
+                "type": "string"
+              },
               "relayedVia": {
                 "description": "Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may run the call only with it",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
@@ -6334,6 +6423,16 @@
           "relayedVia",
           {
             "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$"
+            },
+            "help": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed decisions",
+            "name": "relayRef"
+          },
+          {
+            "cli": {
               "env": "CANON_ACTOR",
               "valueName": "ACTOR_ID"
             },
@@ -6356,6 +6455,15 @@
           {
             "if": {
               "name": "actor"
+            },
+            "require": [
+              "relayedVia"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "relayRef"
             },
             "require": [
               "relayedVia"
@@ -6831,6 +6939,11 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "relayRef": {
+                "description": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed decisions",
+                "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$",
+                "type": "string"
               },
               "relayedVia": {
                 "description": "Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may run the call only with it",
@@ -10005,6 +10118,28 @@
           },
           {
             "cli": {
+              "valueName": "KIND"
+            },
+            "help": "Which divergent judgment kind to accept (`verification` or `validation`); inferred when only one kind is divergent",
+            "name": "judgment",
+            "possibleValues": [
+              "verification",
+              "validation"
+            ],
+            "valueType": "enum"
+          },
+          {
+            "cli": {
+              "valueName": "ROLE"
+            },
+            "domain": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "help": "Which evidence role's divergent judgment to accept; inferred when only one role is divergent",
+            "name": "evidenceRole"
+          },
+          {
+            "cli": {
               "valueName": "NAME"
             },
             "domain": {
@@ -10012,6 +10147,16 @@
             },
             "help": "Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may run the call only with it, and then --approver and --note are required",
             "name": "relayedVia"
+          },
+          {
+            "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$"
+            },
+            "help": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed decisions",
+            "name": "relayRef"
           },
           {
             "cli": {
@@ -10046,6 +10191,15 @@
           {
             "if": {
               "name": "note"
+            },
+            "require": [
+              "relayedVia"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "relayRef"
             },
             "require": [
               "relayedVia"
@@ -10413,9 +10567,22 @@
                 ],
                 "type": "string"
               },
+              "evidenceRole": {
+                "description": "Which evidence role's divergent judgment to accept; inferred when only one role is divergent",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
               "expiry": {
                 "description": "When the acceptance stops holding: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`); none means it holds until new evidence",
                 "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?$",
+                "type": "string"
+              },
+              "judgment": {
+                "description": "Which divergent judgment kind to accept (`verification` or `validation`); inferred when only one kind is divergent",
+                "enum": [
+                  "verification",
+                  "validation"
+                ],
                 "type": "string"
               },
               "note": {
@@ -10430,6 +10597,11 @@
               "reason": {
                 "description": "Why the gap is accepted",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "relayRef": {
+                "description": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed decisions",
+                "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$",
                 "type": "string"
               },
               "relayedVia": {
@@ -12049,9 +12221,24 @@
             "name": "ref"
           },
           {
-            "defaultNote": "derived from the bound cases when a --report is given, else faithful",
-            "help": "faithful / not-applicable / divergent. Given a --report and no --verdict, the verdict is derived from the bound cases (any failed: divergent; a skipped case and none failed: not-applicable; else faithful), one record at a time with `evidence add-all`; with no report the default is faithful. An explicit faithful over a failed or skipped case is refused",
-            "name": "verdict",
+            "cli": {
+              "valueName": "VERDICT"
+            },
+            "help": "Verification judgment: faithful / not-applicable / divergent. Given a --report and no --verification, derived from the bound cases (any failed: divergent; a skipped case and none failed: not-applicable; else faithful); with no report the default is faithful. An explicit faithful over a failed or skipped case is refused",
+            "name": "verification",
+            "possibleValues": [
+              "faithful",
+              "not-applicable",
+              "divergent"
+            ],
+            "valueType": "enum"
+          },
+          {
+            "cli": {
+              "valueName": "VERDICT"
+            },
+            "help": "Validation judgment (does it serve its real user on a real device): faithful / not-applicable / divergent. Exclusive with --verification and --report; --artifact may bind files",
+            "name": "validation",
             "possibleValues": [
               "faithful",
               "not-applicable",
@@ -12255,6 +12442,17 @@
             "rule": "atLeastOne"
           },
           {
+            "forbid": [
+              "verification",
+              "report"
+            ],
+            "help": "A validation record carries no --verification and no --report; use --artifact to bind files.",
+            "if": {
+              "name": "validation"
+            },
+            "rule": "forbids"
+          },
+          {
             "code": "EVIDENCE_ARGUMENT_REQUIRED",
             "help": "--report-case names a case of a --report.",
             "if": {
@@ -12382,6 +12580,7 @@
           "PLAN_SOURCES_REQUIRED",
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
+          "RECORD_CORRUPT",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -13100,8 +13299,17 @@
                 "pattern": "^[a-z0-9]+(-[a-z0-9]+)*#[0-9]+(\\.[0-9]+)*$",
                 "type": "string"
               },
-              "verdict": {
-                "description": "faithful / not-applicable / divergent. Given a --report and no --verdict, the verdict is derived from the bound cases (any failed: divergent; a skipped case and none failed: not-applicable; else faithful), one record at a time with `evidence add-all`; with no report the default is faithful. An explicit faithful over a failed or skipped case is refused",
+              "validation": {
+                "description": "Validation judgment (does it serve its real user on a real device): faithful / not-applicable / divergent. Exclusive with --verification and --report; --artifact may bind files",
+                "enum": [
+                  "faithful",
+                  "not-applicable",
+                  "divergent"
+                ],
+                "type": "string"
+              },
+              "verification": {
+                "description": "Verification judgment: faithful / not-applicable / divergent. Given a --report and no --verification, derived from the bound cases (any failed: divergent; a skipped case and none failed: not-applicable; else faithful); with no report the default is faithful. An explicit faithful over a failed or skipped case is refused",
                 "enum": [
                   "faithful",
                   "not-applicable",
@@ -13256,8 +13464,11 @@
             "name": "ref"
           },
           {
-            "help": "faithful / not-applicable / divergent for every record; without it each record's verdict is derived from its bound cases (any failed: divergent; a skipped case and none failed: not-applicable; else faithful). An explicit faithful over a failed or skipped case is refused",
-            "name": "verdict",
+            "cli": {
+              "valueName": "VERDICT"
+            },
+            "help": "Verification judgment (faithful / not-applicable / divergent) for every record; without it each record's verification is derived from its bound cases (any failed: divergent; a skipped case and none failed: not-applicable; else faithful). An explicit faithful over a failed or skipped case is refused",
+            "name": "verification",
             "possibleValues": [
               "faithful",
               "not-applicable",
@@ -13419,7 +13630,7 @@
             "code": "EVIDENCE_ARGUMENT_CONFLICT",
             "forbid": [
               "rev",
-              "verdict"
+              "verification"
             ],
             "help": "--from-ci records the work tree the tests ran in and the verdicts of the report's own cases.",
             "if": {
@@ -13494,6 +13705,7 @@
           "PLAN_SOURCES_REQUIRED",
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
+          "RECORD_CORRUPT",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -14149,8 +14361,8 @@
                 },
                 "type": "array"
               },
-              "verdict": {
-                "description": "faithful / not-applicable / divergent for every record; without it each record's verdict is derived from its bound cases (any failed: divergent; a skipped case and none failed: not-applicable; else faithful). An explicit faithful over a failed or skipped case is refused",
+              "verification": {
+                "description": "Verification judgment (faithful / not-applicable / divergent) for every record; without it each record's verification is derived from its bound cases (any failed: divergent; a skipped case and none failed: not-applicable; else faithful). An explicit faithful over a failed or skipped case is refused",
                 "enum": [
                   "faithful",
                   "not-applicable",
@@ -14921,6 +15133,7 @@
           "OWNER_DENIED",
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
+          "RECORD_CORRUPT",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -17380,8 +17593,12 @@
             "domain": {
               "pattern": "^[\\P{White_Space}\\p{Zs}\\t]*$"
             },
-            "help": "Where in the tree, as path/to/file.rs:120-134 (line breaks refused)",
+            "help": "Where in the tree: plain `path/to/file.rs` or ranged `path/to/file.rs:120` / `path/to/file.rs:120-134` (ranged citations are quoted against --rev; line breaks refused)",
             "name": "fileRef"
+          },
+          {
+            "help": "RFC 6901 JSON Pointer target inside a committed newest-generation record (`<record-path>#<json-pointer>`, 0.58a F5)",
+            "name": "pointer"
           },
           {
             "cli": {
@@ -17855,7 +18072,7 @@
                 "type": "string"
               },
               "fileRef": {
-                "description": "Where in the tree, as path/to/file.rs:120-134 (line breaks refused)",
+                "description": "Where in the tree: plain `path/to/file.rs` or ranged `path/to/file.rs:120` / `path/to/file.rs:120-134` (ranged citations are quoted against --rev; line breaks refused)",
                 "pattern": "^[\\P{White_Space}\\p{Zs}\\t]*$",
                 "type": "string"
               },
@@ -17871,6 +18088,10 @@
               "noPromote": {
                 "description": "Keep this write staged even under canon.yaml `write: { promote: auto }`",
                 "type": "boolean"
+              },
+              "pointer": {
+                "description": "RFC 6901 JSON Pointer target inside a committed newest-generation record (`<record-path>#<json-pointer>`, 0.58a F5)",
+                "type": "string"
               },
               "promote": {
                 "description": "Promote the record this run staged, in the same run; records others staged stay staged (the default under canon.yaml `write: { promote: auto }`)",
@@ -18045,6 +18266,7 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "OWNER_DENIED",
+          "RECORD_CORRUPT",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
           "REMOTE_DENIED",
@@ -18088,7 +18310,10 @@
                 "closedBy",
                 "closedRole",
                 "disposition",
+                "fileQuote",
                 "fileRef",
+                "pointer",
+                "pointerResolved",
                 "reason",
                 "resolutionSha",
                 "reviewer",
@@ -18156,6 +18381,16 @@
               "disposition": {
                 "type": "string"
               },
+              "fileQuote": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/TextQuote"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "fileRef": {
                 "type": [
                   "string",
@@ -18165,6 +18400,26 @@
               "id": {
                 "description": "The item's id: `<change>_<round>_<seq>`.",
                 "type": "string"
+              },
+              "pointer": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordPointer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "pointerResolved": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ResolvedRecordPointer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "reason": {
                 "type": [
@@ -18264,6 +18519,76 @@
             },
             "required": [
               "change"
+            ],
+            "type": "object"
+          },
+          "RecordPointer": {
+            "description": "RFC 6901 JSON Pointer target stored on a finding (F5).",
+            "properties": {
+              "digest": {
+                "description": "Target record's JCS `digest` (`sha256:<64-lower-hex>`), used to resolve across ledger and archive.",
+                "type": "string"
+              },
+              "path": {
+                "description": "Record path as written when the finding was created.",
+                "type": "string"
+              },
+              "pointer": {
+                "description": "RFC 6901 JSON Pointer into the target record (e.g. `/verification`).",
+                "type": "string"
+              }
+            },
+            "required": [
+              "digest",
+              "pointer",
+              "path"
+            ],
+            "type": "object"
+          },
+          "ResolvedRecordPointer": {
+            "description": "A finding's [`canon_model::RecordPointer`] resolved by `digest` across the ledger and archive (0.58a F5).",
+            "properties": {
+              "archived": {
+                "description": "`true` when the target record was resolved from `.canon/archive/`.",
+                "type": "boolean"
+              },
+              "path": {
+                "description": "Current repo-relative path where the target record lives (ledger or archive).",
+                "type": "string"
+              },
+              "value": {
+                "description": "Stringified JSON value at `pointer` inside the resolved target record.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "archived",
+              "value"
+            ],
+            "type": "object"
+          },
+          "TextQuote": {
+            "description": "W3C Web Annotation TextQuoteSelector for a finding's ranged file citation (F3).",
+            "properties": {
+              "exact": {
+                "type": "string"
+              },
+              "prefix": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "suffix": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "exact"
             ],
             "type": "object"
           }
@@ -18531,6 +18856,84 @@
             ],
             "type": "object"
           },
+          "GateAlcoaComplete": {
+            "description": "ALCOA+ `Complete` scenario verification completeness summary (0.58a F3).",
+            "properties": {
+              "specCoverageConfigured": {
+                "type": "boolean"
+              },
+              "totalScenarios": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unverifiedScenarios": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "totalScenarios",
+              "unverifiedScenarios",
+              "specCoverageConfigured"
+            ],
+            "type": "object"
+          },
+          "GateAlcoaOriginal": {
+            "description": "ALCOA+ `Original` evidence provenance grouping (0.58a F3).",
+            "properties": {
+              "artifactOnly": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "noBoundSource": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "noDigest": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "reportBound": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "reportBound",
+              "artifactOnly",
+              "noBoundSource",
+              "noDigest"
+            ],
+            "type": "object"
+          },
+          "GateAlcoaSummary": {
+            "description": "ALCOA+ summary reported by `canon gate check` (0.58a F3).",
+            "properties": {
+              "complete": {
+                "$ref": "#/schemas/GateAlcoaComplete"
+              },
+              "inconsistent": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "original": {
+                "$ref": "#/schemas/GateAlcoaOriginal"
+              }
+            },
+            "required": [
+              "original",
+              "complete",
+              "inconsistent"
+            ],
+            "type": "object"
+          },
           "GateCheckReport": {
             "description": "`canon gate check`: violations and advisories. On exit 1 the report stays in `data`.",
             "properties": {
@@ -18539,6 +18942,10 @@
                   "$ref": "#/schemas/GateAdvisory"
                 },
                 "type": "array"
+              },
+              "alcoa": {
+                "$ref": "#/schemas/GateAlcoaSummary",
+                "description": "ALCOA+ evidence provenance, completeness, and consistency summary (0.58a F3)."
               },
               "clean": {
                 "type": "boolean"
@@ -18560,7 +18967,8 @@
             "required": [
               "clean",
               "violations",
-              "advisories"
+              "advisories",
+              "alcoa"
             ],
             "title": "GateCheckReport",
             "type": "object"
@@ -18973,6 +19381,7 @@
           "OWNER_DENIED",
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
+          "RECORD_CORRUPT",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -19502,6 +19911,17 @@
           "Change": {
             "description": "A change: the top of the join spine's `change_id` row (change ↔\ntasks ↔ specs). `subject_ids` links an imported plan change to every\ndurable [`Subject`] it was adopted under (0.18 D4: a change may belong\nto several subjects; per-task subjects are out of scope). It is a\nplain `pub` field left empty by [`Change::new`] and appended to by\n`canon-cli`'s `subjects adopt` at adoption time (a plain field set\noutside this crate), never derived\nhere. Skipped when empty, so an unadopted change carries no key.\n\n# Old records\nThe ledger is append-only. A change written before 0.18 carries a\nsingle `subject_id` string; it reads as a one-element `subject_ids`\n([`one_or_many_subjects`]) and is never rewritten. Renaming the field\nis a format generation change on a kind whose `at` can be byte-stable\n(plan import), so [`RecordKind::Change`] is at schema `2`.",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -19509,8 +19929,22 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_id": {
                 "$ref": "#/schemas/ChangeId"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "kind": {
                 "$ref": "#/schemas/RecordKind"
@@ -19871,6 +20305,23 @@
             ],
             "type": "object"
           },
+          "RecordActivity": {
+            "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+            "enum": [
+              "plan-review",
+              "change-review",
+              "scenario-review",
+              "verification",
+              "validation",
+              "audit",
+              "finding-raised",
+              "finding-closed",
+              "deferral",
+              "drop",
+              "reopening"
+            ],
+            "type": "string"
+          },
           "RecordKind": {
             "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
             "enum": [
@@ -19910,6 +20361,17 @@
           "Task": {
             "description": "A task within a change (join-spine `task_id` row: task ↔ evidence ↔\ntrajectory). `change_id` is never a separate field — `task_id`\nalready embeds it; use [`TaskId::change_id`] to decompose.",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -19917,12 +20379,26 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "depends_on": {
                 "description": "Optional, declaratively-authored DEPENDENCY references (s37\n`execution-graph-topology`, subject `flywheel-execution-graph`)\n— which sibling `Task`(s) in the SAME change this task's own\nplan text declares it comes after. Populated ONLY from a\ndependency expression the dialect's corpus demonstrably uses\n(canon's own change dirs' in-row `depends on <n>`/`after <n>`\nmarker prose; the superpowers dialect's `- Consumes: … from\nTask <n>` interface line), never from a syntax invented for\ncanon's convenience and never from dotted-numbering nesting —\n`<change>#6.2` does NOT implicitly depend on `<change>#6`. A\nreference that fails to resolve to a real sibling row is\nDROPPED with a named import diagnostic, never an import\nfailure, because prose is ambiguous and \"malformed evidence is\nno evidence\".\n\nDECLARED INTENT ONLY: canon never schedules, orders, blocks, or\nexecutes anything from this field. It is the PLAN-side half of\nthe execution graph — the half s37's plan-vs-actual diff reads\nagainst `Run.parent_run_id`'s OBSERVED dispatch lineage, which\nis what makes a declared-but-never-honored ordering visible to\nthe reward flywheel at all.\n\nEmpty by default, mirroring [`Task::scenario_refs`]'s own\nadditive-field shape (and, like it, `skip_serializing_if` so an\nempty vec never introduces a spurious key — every pre-s37\n`Task` stays byte-identical on the wire, and its content digest\nwith it).\n\nThis field IS nonetheless what bumped `Task` to\n[`RecordKind::schema_version`] `2`\n(`s38-evidence-bearing-memory`), and NOT because the wire form\nbroke — it did not. A `Task`'s `Envelope.at` is\n`file_modified_at(<source plan doc>)` (s20 D7), byte-stable so an\nunchanged plan re-imports idempotently; adding this field changed\nthe PARSER, not the source document's mtime, so the stale and\nfresh record for one `task_id` carry an IDENTICAL `at` and\n`canon_store::fold::fold_latest_by_key` needs a generation signal\nto order them. Without the bump it fell through to the\nlexicographic digest tie-break and surfaced this field on an\narbitrary SUBSET of one file's rows. See\n[`RecordKind::schema_version`] for why `Run`/`Handoff` gained\nfields on the same branch and correctly stayed at `1`.",
                 "items": {
                   "$ref": "#/schemas/TaskId"
                 },
                 "type": "array"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "evidence_note": {
                 "type": [
@@ -21649,6 +22125,16 @@
           },
           {
             "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$"
+            },
+            "help": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed commits that re-bind `Approved:` lines",
+            "name": "relayRef"
+          },
+          {
+            "cli": {
               "env": "CANON_ACTOR",
               "valueName": "ACTOR_ID"
             },
@@ -21727,6 +22213,15 @@
           {
             "if": {
               "name": "note"
+            },
+            "require": [
+              "relayedVia"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "relayRef"
             },
             "require": [
               "relayedVia"
@@ -21903,6 +22398,11 @@
               },
               "planDigest": {
                 "description": "The digest of the preview this commit carries out.",
+                "type": "string"
+              },
+              "relayRef": {
+                "description": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed commits that re-bind `Approved:` lines",
+                "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$",
                 "type": "string"
               },
               "relayedVia": {
@@ -22839,6 +23339,16 @@
           },
           {
             "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$"
+            },
+            "help": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed approvals",
+            "name": "relayRef"
+          },
+          {
+            "cli": {
               "env": "CANON_ACTOR",
               "valueName": "ACTOR_ID"
             },
@@ -22856,6 +23366,15 @@
           {
             "if": {
               "name": "actor"
+            },
+            "require": [
+              "relayedVia"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "relayRef"
             },
             "require": [
               "relayedVia"
@@ -23189,6 +23708,11 @@
               },
               "note": {
                 "description": "Why, or what was reviewed",
+                "type": "string"
+              },
+              "relayRef": {
+                "description": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed approvals",
+                "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$",
                 "type": "string"
               },
               "relayedVia": {
@@ -24642,6 +25166,7 @@
           "OWNER_DENIED",
           "QUERY_ARGUMENT_INVALID",
           "QUERY_FAILED",
+          "RECORD_CORRUPT",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
           "REMOTE_DENIED",
@@ -24676,6 +25201,7 @@
             "fields": {
               "paths": [
                 "abandoned_at",
+                "activity",
                 "actor",
                 "answers",
                 "approval",
@@ -24684,6 +25210,7 @@
                 "at",
                 "attachments",
                 "audit",
+                "authority",
                 "body",
                 "brief_override",
                 "case",
@@ -24699,6 +25226,7 @@
                 "depends_on",
                 "description",
                 "detail",
+                "digest",
                 "disposition",
                 "domain",
                 "ended_at",
@@ -24708,6 +25236,7 @@
                 "evidence",
                 "evidence_note",
                 "evidence_sha",
+                "file_quote",
                 "file_ref",
                 "flagged",
                 "from",
@@ -24721,6 +25250,7 @@
                 "level",
                 "lifecycle",
                 "lineage",
+                "on_behalf_of",
                 "openspec_change_slug",
                 "outcome",
                 "overlay",
@@ -24730,11 +25260,13 @@
                 "pin",
                 "pins",
                 "plan",
+                "pointer",
                 "pr",
                 "project_id",
                 "proof",
                 "proof_invalid",
                 "provenance_ref",
+                "quoted_from",
                 "rationale",
                 "reason",
                 "refs",
@@ -24784,7 +25316,9 @@
                 "task_id",
                 "title",
                 "to_role",
+                "validation",
                 "verdict",
+                "verification",
                 "workflow",
                 "workflow_role",
                 "worktree_dirty"
@@ -25019,6 +25553,9 @@
               "abandoned_at": {
                 "description": "a member of the records of: handoff"
               },
+              "activity": {
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event"
+              },
               "actor": {
                 "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event"
               },
@@ -25042,6 +25579,9 @@
               },
               "audit": {
                 "description": "a member of the records of: evidence"
+              },
+              "authority": {
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event"
               },
               "body": {
                 "description": "a member of the records of: handoff"
@@ -25088,6 +25628,9 @@
               "detail": {
                 "description": "a member of the records of: divergence"
               },
+              "digest": {
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event"
+              },
               "disposition": {
                 "description": "a member of the records of: finding"
               },
@@ -25114,6 +25657,9 @@
               },
               "evidence_sha": {
                 "description": "a member of the records of: evidence"
+              },
+              "file_quote": {
+                "description": "a member of the records of: finding"
               },
               "file_ref": {
                 "description": "a member of the records of: finding"
@@ -25154,6 +25700,9 @@
               "lineage": {
                 "description": "a member of the records of: run"
               },
+              "on_behalf_of": {
+                "description": "a member of the records of: change_state"
+              },
               "openspec_change_slug": {
                 "description": "a member of the records of: handoff"
               },
@@ -25181,6 +25730,9 @@
               "plan": {
                 "description": "a member of the records of: review"
               },
+              "pointer": {
+                "description": "a member of the records of: finding"
+              },
               "pr": {
                 "description": "a member of the records of: trajectory"
               },
@@ -25195,6 +25747,9 @@
               },
               "provenance_ref": {
                 "description": "a member of the records of: review"
+              },
+              "quoted_from": {
+                "description": "a member of the records of: change_state"
               },
               "rationale": {
                 "description": "a member of the records of: workflow_event"
@@ -25343,8 +25898,14 @@
               "to_role": {
                 "description": "a member of the records of: handoff"
               },
+              "validation": {
+                "description": "a member of the records of: evidence"
+              },
               "verdict": {
                 "description": "a member of the records of: evidence, workflow_event"
+              },
+              "verification": {
+                "description": "a member of the records of: evidence"
               },
               "workflow": {
                 "description": "a member of the records of: review, evidence, finding, workflow_event"
@@ -34602,7 +35163,7 @@
                 "type": "array"
               },
               "divergent": {
-                "description": "Counted scenarios whose latest verdict (for some role) is divergent.",
+                "description": "Counted scenarios whose latest verification or validation is divergent and uncovered (0.58a F3).",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -34619,7 +35180,7 @@
                 "description": "The JUnit totals of the evidence bound to the subject's scenarios (0.50): the tests and failures of each distinct JUnit report the\nlatest evidence of a counted scenario binds, and the latest `at` among that evidence. Omitted when no JUnit report could be read."
               },
               "evidenced": {
-                "description": "Counted scenarios with a ledger verdict.",
+                "description": "Counted scenarios with a verification judgment.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -34719,6 +35280,12 @@
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
+              },
+              "validated": {
+                "description": "Counted scenarios that have a verification, at least one faithful validation, and no divergent validation (0.58a F3).",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
               }
             },
             "required": [
@@ -34728,6 +35295,7 @@
               "scenarios",
               "excluded",
               "evidenced",
+              "validated",
               "divergent",
               "reviewed",
               "staleReviews",
@@ -36092,6 +36660,23 @@
               }
             ]
           },
+          "RecordActivity": {
+            "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+            "enum": [
+              "plan-review",
+              "change-review",
+              "scenario-review",
+              "verification",
+              "validation",
+              "audit",
+              "finding-raised",
+              "finding-closed",
+              "deferral",
+              "drop",
+              "reopening"
+            ],
+            "type": "string"
+          },
           "RecordKind": {
             "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
             "enum": [
@@ -36255,6 +36840,17 @@
           "SubjectAdoptReport": {
             "description": "`data` of the subject leaves: the item's `id` (the subject id, ATIP-0018 1.2) and the Subject record, embedded verbatim (it keeps the\nledger record's own schema and snake_case keys).",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -36262,11 +36858,25 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_ids": {
                 "items": {
                   "$ref": "#/schemas/ChangeId"
                 },
                 "type": "array"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "domain": {
                 "type": "string"
@@ -36371,6 +36981,17 @@
           "SubjectReport": {
             "description": "`data` of the subject leaves: the item's `id` (the subject id, ATIP-0018 1.2) and the Subject record, embedded verbatim (it keeps the\nledger record's own schema and snake_case keys).",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -36378,11 +36999,25 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_ids": {
                 "items": {
                   "$ref": "#/schemas/ChangeId"
                 },
                 "type": "array"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "domain": {
                 "type": "string"
@@ -36908,6 +37543,23 @@
               }
             ]
           },
+          "RecordActivity": {
+            "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+            "enum": [
+              "plan-review",
+              "change-review",
+              "scenario-review",
+              "verification",
+              "validation",
+              "audit",
+              "finding-raised",
+              "finding-closed",
+              "deferral",
+              "drop",
+              "reopening"
+            ],
+            "type": "string"
+          },
           "RecordKind": {
             "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
             "enum": [
@@ -37075,6 +37727,17 @@
           "SubjectNewReport": {
             "description": "`data` of the subject leaves: the item's `id` (the subject id, ATIP-0018 1.2) and the Subject record, embedded verbatim (it keeps the\nledger record's own schema and snake_case keys).",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -37082,11 +37745,25 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_ids": {
                 "items": {
                   "$ref": "#/schemas/ChangeId"
                 },
                 "type": "array"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "domain": {
                 "type": "string"
@@ -37187,6 +37864,17 @@
           "SubjectReport": {
             "description": "`data` of the subject leaves: the item's `id` (the subject id, ATIP-0018 1.2) and the Subject record, embedded verbatim (it keeps the\nledger record's own schema and snake_case keys).",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -37194,11 +37882,25 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_ids": {
                 "items": {
                   "$ref": "#/schemas/ChangeId"
                 },
                 "type": "array"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "domain": {
                 "type": "string"
@@ -37538,6 +38240,23 @@
             ],
             "type": "object"
           },
+          "RecordActivity": {
+            "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+            "enum": [
+              "plan-review",
+              "change-review",
+              "scenario-review",
+              "verification",
+              "validation",
+              "audit",
+              "finding-raised",
+              "finding-closed",
+              "deferral",
+              "drop",
+              "reopening"
+            ],
+            "type": "string"
+          },
           "RecordKind": {
             "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
             "enum": [
@@ -37705,6 +38424,17 @@
           "SubjectShowReport": {
             "description": "`data` of the subject leaves: the item's `id` (the subject id, ATIP-0018 1.2) and the Subject record, embedded verbatim (it keeps the\nledger record's own schema and snake_case keys).",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -37712,11 +38442,25 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_ids": {
                 "items": {
                   "$ref": "#/schemas/ChangeId"
                 },
                 "type": "array"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "domain": {
                 "type": "string"
@@ -37997,6 +38741,7 @@
           "POLICY_APPROVAL_STALE",
           "POLICY_APPROVAL_UNAVAILABLE",
           "PROMOTION_INVALID",
+          "RECORD_CORRUPT",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -38165,6 +38910,17 @@
           "BatchSubjectMoveReportSubjectMoveReport": {
             "description": "`data` of `subjects move`: the Subject record, plus the refusals `--override-reason` waived (D12).",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -38172,11 +38928,25 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_ids": {
                 "items": {
                   "$ref": "#/schemas/ChangeId"
                 },
                 "type": "array"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "domain": {
                 "type": "string"
@@ -38370,6 +39140,23 @@
             ],
             "type": "object"
           },
+          "RecordActivity": {
+            "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+            "enum": [
+              "plan-review",
+              "change-review",
+              "scenario-review",
+              "verification",
+              "validation",
+              "audit",
+              "finding-raised",
+              "finding-closed",
+              "deferral",
+              "drop",
+              "reopening"
+            ],
+            "type": "string"
+          },
           "RecordKind": {
             "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
             "enum": [
@@ -38483,6 +39270,17 @@
           "SubjectMoveReport": {
             "description": "`data` of `subjects move`: the Subject record, plus the refusals `--override-reason` waived (D12).",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -38490,11 +39288,25 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_ids": {
                 "items": {
                   "$ref": "#/schemas/ChangeId"
                 },
                 "type": "array"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "domain": {
                 "type": "string"
@@ -38901,6 +39713,23 @@
               }
             ]
           },
+          "RecordActivity": {
+            "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+            "enum": [
+              "plan-review",
+              "change-review",
+              "scenario-review",
+              "verification",
+              "validation",
+              "audit",
+              "finding-raised",
+              "finding-closed",
+              "deferral",
+              "drop",
+              "reopening"
+            ],
+            "type": "string"
+          },
           "RecordKind": {
             "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
             "enum": [
@@ -39068,6 +39897,17 @@
           "SubjectReport": {
             "description": "`data` of the subject leaves: the item's `id` (the subject id, ATIP-0018 1.2) and the Subject record, embedded verbatim (it keeps the\nledger record's own schema and snake_case keys).",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -39075,11 +39915,25 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_ids": {
                 "items": {
                   "$ref": "#/schemas/ChangeId"
                 },
                 "type": "array"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "domain": {
                 "type": "string"
@@ -39191,6 +40045,17 @@
           "SubjectUnadoptReport": {
             "description": "`data` of the subject leaves: the item's `id` (the subject id, ATIP-0018 1.2) and the Subject record, embedded verbatim (it keeps the\nledger record's own schema and snake_case keys).",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -39198,11 +40063,25 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_ids": {
                 "items": {
                   "$ref": "#/schemas/ChangeId"
                 },
                 "type": "array"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "domain": {
                 "type": "string"
@@ -39419,6 +40298,7 @@
           "PLAN_DOCUMENT_INVALID",
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
+          "RECORD_CORRUPT",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -40551,6 +41431,23 @@
               }
             ]
           },
+          "RecordActivity": {
+            "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+            "enum": [
+              "plan-review",
+              "change-review",
+              "scenario-review",
+              "verification",
+              "validation",
+              "audit",
+              "finding-raised",
+              "finding-closed",
+              "deferral",
+              "drop",
+              "reopening"
+            ],
+            "type": "string"
+          },
           "RecordKind": {
             "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
             "enum": [
@@ -40685,6 +41582,17 @@
           "WorkflowEvent": {
             "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. The envelope's actor carries the actor and the session\nthat wrote the event; `at` is when.",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -40699,8 +41607,22 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_id": {
                 "$ref": "#/schemas/ChangeId"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "event": {
                 "$ref": "#/schemas/WorkflowEventKind"
@@ -41187,6 +42109,23 @@
               }
             ]
           },
+          "RecordActivity": {
+            "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+            "enum": [
+              "plan-review",
+              "change-review",
+              "scenario-review",
+              "verification",
+              "validation",
+              "audit",
+              "finding-raised",
+              "finding-closed",
+              "deferral",
+              "drop",
+              "reopening"
+            ],
+            "type": "string"
+          },
           "RecordKind": {
             "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
             "enum": [
@@ -41280,6 +42219,17 @@
           "WorkflowEvent": {
             "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. The envelope's actor carries the actor and the session\nthat wrote the event; `at` is when.",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -41294,8 +42244,22 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_id": {
                 "$ref": "#/schemas/ChangeId"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "event": {
                 "$ref": "#/schemas/WorkflowEventKind"
@@ -42654,6 +43618,23 @@
               }
             ]
           },
+          "RecordActivity": {
+            "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+            "enum": [
+              "plan-review",
+              "change-review",
+              "scenario-review",
+              "verification",
+              "validation",
+              "audit",
+              "finding-raised",
+              "finding-closed",
+              "deferral",
+              "drop",
+              "reopening"
+            ],
+            "type": "string"
+          },
           "RecordKind": {
             "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
             "enum": [
@@ -42747,6 +43728,17 @@
           "WorkflowEvent": {
             "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. The envelope's actor carries the actor and the session\nthat wrote the event; `at` is when.",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -42761,8 +43753,22 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_id": {
                 "$ref": "#/schemas/ChangeId"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "event": {
                 "$ref": "#/schemas/WorkflowEventKind"
@@ -43157,6 +44163,23 @@
             ],
             "type": "object"
           },
+          "RecordActivity": {
+            "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+            "enum": [
+              "plan-review",
+              "change-review",
+              "scenario-review",
+              "verification",
+              "validation",
+              "audit",
+              "finding-raised",
+              "finding-closed",
+              "deferral",
+              "drop",
+              "reopening"
+            ],
+            "type": "string"
+          },
           "RecordKind": {
             "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
             "enum": [
@@ -43276,6 +44299,17 @@
           "WorkflowEvent": {
             "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. The envelope's actor carries the actor and the session\nthat wrote the event; `at` is when.",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -43290,8 +44324,22 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_id": {
                 "$ref": "#/schemas/ChangeId"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "event": {
                 "$ref": "#/schemas/WorkflowEventKind"
@@ -43849,6 +44897,23 @@
               }
             ]
           },
+          "RecordActivity": {
+            "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+            "enum": [
+              "plan-review",
+              "change-review",
+              "scenario-review",
+              "verification",
+              "validation",
+              "audit",
+              "finding-raised",
+              "finding-closed",
+              "deferral",
+              "drop",
+              "reopening"
+            ],
+            "type": "string"
+          },
           "RecordKind": {
             "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
             "enum": [
@@ -43942,6 +45007,17 @@
           "WorkflowEvent": {
             "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. The envelope's actor carries the actor and the session\nthat wrote the event; `at` is when.",
             "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
               "actor": {
                 "$ref": "#/schemas/Actor"
               },
@@ -43956,8 +45032,22 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "change_id": {
                 "$ref": "#/schemas/ChangeId"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "event": {
                 "$ref": "#/schemas/WorkflowEventKind"
@@ -44946,13 +46036,6 @@
             "code": "APPROVAL_INVALID",
             "fix": "Pass the human's own answer, each one non-empty line: --approver and --note to `canon briefs approve`, --approver to `canon policy approve`, --approver and --reason to `canon changes defer|drop|reopen`.",
             "meaning": "the human's answer an approval records is blank or not one line: `briefs approve` got an empty or multi-line --approver or --note, `policy approve` got a blank --approver, or `changes defer`, `changes drop` or `changes reopen` got a blank or multi-line --approver",
-            "refused": true,
-            "retryable": false
-          },
-          {
-            "code": "APPROVAL_RELAY_CORRUPT",
-            "fix": "Restore the file from git, or repair it to a list of `{\"digest\": \"sha256:<hex>\", \"ref\": \"<reference>\"}` entries, then run the command again.",
-            "meaning": "`briefs approve` found the change's `approval-relay.json` present but unreadable: not JSON, or a document that breaks `approval-relay.schema.json` (a digest that is not `sha256:` and 64 hex digits, an empty `ref`, a key the file does not have). Rewriting it would lose the references it holds, so nothing was written",
             "refused": true,
             "retryable": false
           },
@@ -46073,6 +47156,11 @@
             "meaning": "the input breaks the command's arguments: the command line does not parse, an option is unknown, a required argument is missing, a value is of the wrong type or outside its set or domain, the arguments break a constraint or a validator of the command, or `--input` cannot be read or framed (empty, not JSON or NDJSON, not an object, a file or stdin that cannot be read, stdin a terminal, an array on a command that takes one object); `field` is the JSON Pointer of the argument at fault (`\"\"` the document as a whole) and `reason` says which",
             "reasons": [
               {
+                "fix": "Keep the existing approval provenance, or reopen/edit the brief before recording a new human approval.",
+                "meaning": "the brief already carries a matching relayed approval whose `approval-relay.json` provenance differs from the new `--relay-ref` or quote",
+                "reason": "APPROVAL_PROVENANCE_CONFLICT"
+              },
+              {
                 "fix": "Pass one JSON object and run the command once per item.",
                 "meaning": "the document is an array or NDJSON and the command takes one object",
                 "reason": "BATCH_UNSUPPORTED"
@@ -46093,6 +47181,11 @@
                 "reason": "EMPTY"
               },
               {
+                "fix": "Pass a valid line range at `--rev` (or cite the plain path without line numbers for a missing or deleted file).",
+                "meaning": "a ranged `--file-ref` (`path:L` or `path:start-end`) names a file missing at the reviewed revision or a line range out of bounds",
+                "reason": "FILE_REF_UNREADABLE"
+              },
+              {
                 "fix": "Give the argument a value of the type and domain `canon schema <command> --json` lists, or omit it.",
                 "meaning": "a value has the wrong type, is outside its closed set or its domain, or is null",
                 "reason": "INVALID_VALUE"
@@ -46111,6 +47204,26 @@
                 "fix": "Pass an object, or an array of objects.",
                 "meaning": "the document, or an item of a batch, is JSON but not an object",
                 "reason": "NOT_OBJECT"
+              },
+              {
+                "fix": "Point `--pointer` at a newest-generation committed record that carries a `digest`.",
+                "meaning": "`--pointer` names an older-generation record that carries no JCS `digest`",
+                "reason": "POINTER_TARGET_LEGACY"
+              },
+              {
+                "fix": "Pass `<committed-record-path>#<json-pointer>` pointing at an existing member of a committed record.",
+                "meaning": "`--pointer` names a record path or RFC 6901 JSON Pointer that does not resolve to a committed record member",
+                "reason": "POINTER_UNRESOLVED"
+              },
+              {
+                "fix": "Pass a valid `--relay-ref` source (`session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`).",
+                "meaning": "`--relay-ref` does not match the decision source grammar (`session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL)",
+                "reason": "QUOTE_INVALID"
+              },
+              {
+                "fix": "Pass `--relay-ref <source>` and the human's verbatim non-blank words.",
+                "meaning": "a relayed decision (`--relayed-via`) is missing `--relay-ref` or has blank quoted words (`--note` / `--reason`)",
+                "reason": "QUOTE_REQUIRED"
               },
               {
                 "fix": "Pipe the document in, or pass it inline or as a file.",
@@ -46506,6 +47619,35 @@
             "fix": "Check that the ledger is readable, then run the query again.",
             "meaning": "the query could not read the ledger",
             "refused": false,
+            "retryable": false
+          },
+          {
+            "code": "RECORD_CORRUPT",
+            "fix": "Inspect the file named in the error and restore a well-formed record or sidecar.",
+            "meaning": "a stored record or approval sidecar violates its format generation rules (unknown generation, hybrid fields, missing digest, missing quote, or schema violation); nothing was written",
+            "reasons": [
+              {
+                "fix": "Restore or rewrite the record through canon so its `digest` is sealed.",
+                "meaning": "a newest-generation closed-kind record is missing its required JCS `digest` field",
+                "reason": "DIGEST_MISSING"
+              },
+              {
+                "fix": "Remove the newer-generation field or rewrite the record at the current generation.",
+                "meaning": "an older-generation record carries a field introduced by a newer format generation",
+                "reason": "HYBRID_FIELDS"
+              },
+              {
+                "fix": "Restore the matching `approval-relay.json` entry or record the decision with a valid `quoted_from`.",
+                "meaning": "a format-2 relayed approval or newest-generation relayed decision has `on_behalf_of` (or a 0.58a relayed `Approved:` line) without a matching well-formed `quoted_from` entry",
+                "reason": "QUOTE_MISSING"
+              },
+              {
+                "fix": "Restore a valid record generation or upgrade to a canon release that defines it.",
+                "meaning": "a record declares a schema generation that canon never defined for its kind",
+                "reason": "UNKNOWN_GENERATION"
+              }
+            ],
+            "refused": true,
             "retryable": false
           },
           {
@@ -47539,8 +48681,8 @@
         "warnings": [
           {
             "code": "APPROVAL_RELAY_UNREADABLE",
-            "fix": "Restore the file from git, or repair it to a list of `{\"digest\": \"sha256:<hex>\", \"ref\": \"<reference>\"}` entries.",
-            "meaning": "a change's `approval-relay.json` is present but unreadable (not JSON, or it breaks `approval-relay.schema.json`), so `status` shows no reference for the approval it describes; `briefs approve` refuses the file with `APPROVAL_RELAY_CORRUPT`"
+            "fix": "Restore the file from git, or repair it to valid `approval-relay.schema.json` entries.",
+            "meaning": "a change's `approval-relay.json` is present but unreadable (not JSON, or it breaks `approval-relay.schema.json`), so `status` shows no reference for the approval it describes; `briefs approve` refuses the file with `RECORD_CORRUPT`"
           },
           {
             "code": "BRIEF_ADOPTION_UNAPPROVED",
@@ -47913,85 +49055,85 @@
         "kind": "change",
         "partition": "kind=change/{change_id}_{digest8}.json",
         "schema": "crates/canon-model/schemas/change.schema.json",
-        "schemaVersion": 2
+        "schemaVersion": 3
       },
       {
         "kind": "task",
         "partition": "kind=task/{task_id}_{digest8}.json",
         "schema": "crates/canon-model/schemas/task.schema.json",
-        "schemaVersion": 2
+        "schemaVersion": 3
       },
       {
         "kind": "scenario",
         "partition": "kind=scenario/{project_id}_{scenario_id}_{digest8}.json",
         "schema": "crates/canon-model/schemas/scenario.schema.json",
-        "schemaVersion": 1
+        "schemaVersion": 2
       },
       {
         "kind": "run",
         "partition": "kind=run/{run_id}_{digest8}.json",
         "schema": "crates/canon-model/schemas/run.schema.json",
-        "schemaVersion": 1
+        "schemaVersion": 2
       },
       {
         "kind": "handoff",
         "partition": "kind=handoff/{id}_{digest8}.json",
         "schema": "crates/canon-model/schemas/handoff.schema.json",
-        "schemaVersion": 1
+        "schemaVersion": 2
       },
       {
         "kind": "review",
         "partition": "kind=review/{project_id}_(scenario_{scenario_id}|change_{change_id})_{digest8}.json",
         "schema": "crates/canon-model/schemas/review.schema.json",
-        "schemaVersion": 2
+        "schemaVersion": 3
       },
       {
         "kind": "divergence",
         "partition": "kind=divergence/{project_id}_{scenario_id}_{run_seq}_{round}_{digest8}.json",
         "schema": "crates/canon-model/schemas/divergence.schema.json",
-        "schemaVersion": 1
+        "schemaVersion": 2
       },
       {
         "kind": "trajectory",
         "partition": "kind=trajectory/{run_id}_{digest8}.json",
         "schema": "crates/canon-model/schemas/trajectory.schema.json",
-        "schemaVersion": 1
+        "schemaVersion": 2
       },
       {
         "kind": "strategy_item",
         "partition": "kind=strategy_item/{regime_key}_{digest8}.json",
         "schema": "crates/canon-model/schemas/strategy_item.schema.json",
-        "schemaVersion": 1
+        "schemaVersion": 2
       },
       {
         "kind": "evidence",
         "partition": "kind=evidence/{project_id|-}_(task_{task_id}|scenario_{scenario_id}|run_{run_id})_{digest8}.json",
         "schema": "crates/canon-model/schemas/evidence.schema.json",
-        "schemaVersion": 1
+        "schemaVersion": 2
       },
       {
         "kind": "subject",
         "partition": "kind=subject/{subject_id}_{digest8}.json",
         "schema": "crates/canon-model/schemas/subject.schema.json",
-        "schemaVersion": 1
+        "schemaVersion": 2
       },
       {
         "kind": "finding",
         "partition": "kind=finding/{change_id}_{round}_{seq}_{digest8}.json",
         "schema": "crates/canon-model/schemas/finding.schema.json",
-        "schemaVersion": 2
+        "schemaVersion": 3
       },
       {
         "kind": "change_state",
         "partition": "kind=change_state/{change_id}_{digest8}.json",
         "schema": "crates/canon-model/schemas/change_state.schema.json",
-        "schemaVersion": 1
+        "schemaVersion": 2
       },
       {
         "kind": "workflow_event",
         "partition": "kind=workflow_event/{change_id}_{seq}_{digest8}.json",
         "schema": "crates/canon-model/schemas/workflow_event.schema.json",
-        "schemaVersion": 1
+        "schemaVersion": 2
       }
     ]
   },

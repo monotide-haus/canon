@@ -240,12 +240,22 @@ pub fn approval_in(repo: &Path, change: &ChangeId, text: &str) -> Approval {
 }
 
 /// When the human approved: the `<when>` of an `Approved:` line,
-/// `<who> <when> — "<words>" (brief sha256:<digest>)`. Written as a UTC
-/// RFC 3339 time (0.22); a line from before that carries only a date,
-/// read as the start of that day, UTC. `None` when no time is readable.
+/// `<who> <when> [(<meaning>)] — "<words>" (brief sha256:<digest>)`.
+/// Strips an optional trailing `(<meaning>)` token from the closed 0.58a set
+/// (`approval`, `review`, `authorship`, `responsibility`) before parsing `<when>`.
 pub fn approved_at(line: &str) -> Option<DateTime<Utc>> {
     let head = line.split_once(" — ").map_or(line, |(head, _)| head);
-    let when = head.split_whitespace().next_back()?;
+    let mut tokens = head.split_whitespace();
+    let last = tokens.next_back()?;
+    let when = if last
+        .strip_prefix('(')
+        .and_then(|s| s.strip_suffix(')'))
+        .is_some_and(|m| canon_model::ApprovalMeaning::parse(m).is_some())
+    {
+        tokens.next_back()?
+    } else {
+        last
+    };
     DateTime::parse_from_rfc3339(when)
         .map(|at| at.with_timezone(&Utc))
         .ok()
@@ -257,6 +267,31 @@ pub fn approved_at(line: &str) -> Option<DateTime<Utc>> {
         })
 }
 
+/// The raw `<when>` token from an `Approved:` line (preserving its exact RFC 3339 spelling
+/// for `(digest, approved_at)` lookup in format-2 `approval-relay.json`).
+pub fn approved_at_token(line: &str) -> Option<&str> {
+    let head = line.split_once(" — ").map_or(line, |(head, _)| head);
+    let mut tokens = head.split_whitespace();
+    let last = tokens.next_back()?;
+    if last
+        .strip_prefix('(')
+        .and_then(|s| s.strip_suffix(')'))
+        .is_some_and(|m| canon_model::ApprovalMeaning::parse(m).is_some())
+    {
+        tokens.next_back()
+    } else {
+        Some(last)
+    }
+}
+
+/// Whether `line` carries the 0.58a `(approval)` meaning token before ` — `.
+pub fn has_approval_meaning(line: &str) -> bool {
+    let head = line.split_once(" — ").map_or(line, |(head, _)| head);
+    head.split_whitespace()
+        .next_back()
+        .and_then(|t| t.strip_prefix('(').and_then(|s| s.strip_suffix(')')))
+        .is_some_and(|m| canon_model::ApprovalMeaning::parse(m).is_some())
+}
 /// The scenarios a chore does not ask evidence for by code scope (0.38).
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -383,7 +418,7 @@ impl BriefStatus {
     /// The re-approval advice for a digest-less or changed approval: the human's call, never the agent's.
     pub fn record_digest_hint(&self) -> String {
         format!(
-            "show the human the brief (`canon briefs get {0} --body`), ask them, and on their explicit approval record it with `canon briefs approve {0} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --actor <your actor id> --digest {0}=<the digest shown>` (or the human approves on `canon dashboard`); never unset your role to run it",
+            "show the human the brief (`canon briefs get {0} --body`), ask them, and on their explicit approval record it with `canon briefs approve {0} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id> --digest {0}=<the digest shown>` (or the human approves on `canon dashboard`); never unset your role to run it",
             self.change.as_deref().unwrap_or("<change>")
         )
     }
@@ -393,7 +428,7 @@ impl BriefStatus {
         if self.changed {
             return self.record_digest_hint();
         }
-        let call = format!("show the human the brief (`canon briefs get {0} --body`), ask them, and on their explicit approval record it with `canon briefs approve {0} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --actor <your actor id> --digest {0}=<the digest shown>` (or the human approves on `canon dashboard`); never unset your role to run it", self.change.as_deref().unwrap_or("<change>"));
+        let call = format!("show the human the brief (`canon briefs get {0} --body`), ask them, and on their explicit approval record it with `canon briefs approve {0} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id> --digest {0}=<the digest shown>` (or the human approves on `canon dashboard`); never unset your role to run it", self.change.as_deref().unwrap_or("<change>"));
         format!("when they answer, {call}")
     }
 }
@@ -729,7 +764,7 @@ pub fn approve_all_call(blockers: &[&BriefStatus]) -> String {
         .filter_map(|b| b.change.as_deref())
         .collect::<Vec<_>>()
         .join(" ");
-    format!("show the human each brief (`canon briefs get <change> --body`), ask them, and on their explicit approval record it with `canon briefs approve {ids} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --actor <your actor id>` and a `--digest <change>=<the digest shown>` for each (or the human approves on `canon dashboard`); never unset your role to run it")
+    format!("show the human each brief (`canon briefs get <change> --body`), ask them, and on their explicit approval record it with `canon briefs approve {ids} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` and a `--digest <change>=<the digest shown>` for each (or the human approves on `canon dashboard`); never unset your role to run it")
 }
 
 /// When `subject` first adopted a change: the earliest of its own record

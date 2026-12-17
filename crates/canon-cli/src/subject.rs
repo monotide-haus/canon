@@ -594,7 +594,7 @@ pub fn run_new(repo: &Path, new: &NewSubject, actor: Actor, json: bool) -> u8 {
         .hint(atip::Hint::text(
             "`canon schema subjects.create` lists the accepted arguments and their forms",
         ))
-        .field("--domain")
+        .field("/domain")
         .emit("canon subjects create", json);
     }
 
@@ -638,12 +638,12 @@ pub fn run_new(repo: &Path, new: &NewSubject, actor: Actor, json: bool) -> u8 {
         return code;
     }
 
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Subject,
         Utc::now(),
         crate::role::attributed(actor_id, Some(owner_role), session),
-    );
+    )
+    .with_authority(crate::authority::for_policy(&repo));
     let subject = Subject::new(
         envelope,
         subject_id.clone(),
@@ -880,9 +880,13 @@ fn unadopt_change(
         return Ok(UnadoptOutcome::Failed(error));
     }
     let now = Utc::now();
+    let authority = crate::authority::for_policy(repo);
     if on_subject {
         subject.change_ids.retain(|id| id != change_id);
         subject.envelope.at = now;
+        subject.envelope.schema = RecordKind::Subject.schema_version();
+        subject.envelope.digest = None;
+        subject.envelope.authority = Some(authority.clone());
         if dry_run {
             registry.check_persist::<Subject>().map_err(|e| {
                 unwritten(format!(
@@ -901,6 +905,8 @@ fn unadopt_change(
         change.subject_ids.retain(|id| id != subject_id);
         change.envelope.at = now;
         change.envelope.schema = RecordKind::Change.schema_version();
+        change.envelope.digest = None;
+        change.envelope.authority = Some(authority);
         let written = if dry_run {
             registry.check_persist::<Change>()
         } else {
@@ -1192,9 +1198,13 @@ pub(crate) fn persist_adoption(
     adoption_writable(&canon_yaml_path, needs_subject, needs_change)?;
 
     let now = Utc::now();
+    let authority = crate::authority::for_policy(&repo);
     if needs_subject {
         subject.change_ids.push(change.change_id.clone());
         subject.envelope.at = now;
+        subject.envelope.schema = RecordKind::Subject.schema_version();
+        subject.envelope.digest = None;
+        subject.envelope.authority = Some(authority.clone());
         registry
             .persist(&subject)
             .map_err(|e| AdoptionWriteError::new(false, e))?;
@@ -1203,6 +1213,8 @@ pub(crate) fn persist_adoption(
         change.subject_ids.push(subject.subject_id.clone());
         change.envelope.at = now;
         change.envelope.schema = RecordKind::Change.schema_version();
+        change.envelope.digest = None;
+        change.envelope.authority = Some(authority);
         registry
             .persist(&change)
             .map_err(|e| AdoptionWriteError::new(needs_subject, e))?;
@@ -1306,14 +1318,14 @@ pub fn run_move(
         return crate::cli_error::refused("SUBJECT_CONFLICT", format!("invalid transition {} → {} (allowed: the chain proposed → specced → building → verifying → shipped, shipped → verifying to reopen with --reason, or any non-retired state → retired)",
             status_str(current),
             status_str(target)
-        )).hint(atip::Hint::text("follow the chain proposed → specced → building → verifying → shipped; `canon subjects move <id>` shows where the subject stands")).field("--to").reason("TRANSITION").expected(["proposed", "specced", "building", "verifying", "shipped", "retired"].into_iter().filter(|s| parse_status(s).is_ok_and(|to| is_valid_transition(current, to)))).emit("canon subjects move", json);
+        )).hint(atip::Hint::text("follow the chain proposed → specced → building → verifying → shipped; `canon subjects move <id>` shows where the subject stands")).field("/to").reason("TRANSITION").expected(["proposed", "specced", "building", "verifying", "shipped", "retired"].into_iter().filter(|s| parse_status(s).is_ok_and(|to| is_valid_transition(current, to)))).emit("canon subjects move", json);
     }
     let reopens = current == SubjectStatus::Shipped && target == SubjectStatus::Verifying;
     if reopens && reason.is_none() {
         return crate::cli_error::refused("SUBJECT_REASON_REQUIRED", format!("reopening {} (shipped → verifying) needs --reason <text>: why it reopens, recorded on the subject with the actor",
             subject_id.as_str()
         ))
-        .field("--reason").hint(atip::Hint::text(format!("canon subjects move {} --to verifying --reason <REASON> --as <ROLE>", subject_id.as_str())))
+        .field("/reason").hint(atip::Hint::text(format!("canon subjects move {} --to verifying --reason <REASON> --as <ROLE>", subject_id.as_str())))
         .emit("canon subjects move", json);
     }
     if let Some(code) = crate::write_mode::refuse_unwritable_kinds(
@@ -1527,7 +1539,7 @@ pub fn run_move(
             if brief_gap.is_some() {
                 fixes.push(match &approve_call {
                     Some(call) => format!("get the human's answer to the briefs; {call}"),
-                    None => "get the human's answer to the brief (show it with `canon briefs get --body`, ask, and record an explicit approval with `canon briefs approve --relayed-via <tool>`)".to_string(),
+                    None => "get the human's answer to the brief (show it with `canon briefs get --body`, ask, and record an explicit approval with `canon briefs approve --relayed-via <tool> --relay-ref <source>`)".to_string(),
                 });
             }
             let reverify: Vec<&Violation> = waivable
@@ -1619,7 +1631,9 @@ pub fn run_move(
 
     subject.status = target;
     subject.envelope.at = Utc::now();
-
+    subject.envelope.schema = RecordKind::Subject.schema_version();
+    subject.envelope.digest = None;
+    subject.envelope.authority = Some(crate::authority::for_policy(&repo));
     // Every refusal is behind us: the refresh this writer owes (`effectNote`) happens now, with the write it belongs to.
     crate::inventory::refresh_stale_index(&repo, "canon subjects move");
     match registry.persist(&subject) {

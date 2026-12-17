@@ -417,11 +417,11 @@ fn usage_errors_name_the_argument_and_its_possible_values() {
             "r",
             "--role",
             "implementer",
-            "--verdict",
+            "--verification",
             "nope",
         ],
     );
-    assert_eq!(e["field"], "/verdict");
+    assert_eq!(e["field"], "/verification");
     assert_eq!(
         strings(&e["expected"]),
         ["faithful", "not-applicable", "divergent"]
@@ -602,7 +602,7 @@ fn evidence_that_differs_is_a_new_record_and_only_the_latest_one_counts_as_the_r
     let dir = repo();
     assert!(evidence(dir.path(), &[]).status.success());
     // A different verdict is a new fact.
-    assert!(evidence(dir.path(), &["--verdict", "divergent"])
+    assert!(evidence(dir.path(), &["--verification", "divergent"])
         .status
         .success());
     assert_eq!(files_under(dir.path(), "evidence"), 2);

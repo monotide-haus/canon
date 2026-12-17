@@ -722,6 +722,8 @@ fn aged_copy(repo: &Repo, days: i64, digest: &str) {
             .to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
     );
     record["attachments"][0]["sha256"] = Value::String(digest.to_string());
+    canon_store::seal_record(canon_model::RecordKind::Evidence, &mut record)
+        .expect("re-seal aged evidence record");
     let relative =
         canon_store::partition::expected_relative_path(canon_model::RecordKind::Evidence, &record)
             .expect("the aged record has a layout name");

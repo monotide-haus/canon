@@ -46,6 +46,8 @@ pub enum QueryError {
     Open(#[from] StoreCliError),
     #[error(transparent)]
     Store(#[from] StoreError),
+    #[error("{}: {}", .0.subject, .0.detail)]
+    Corrupt(canon_model::EvidenceViolation),
 }
 
 #[derive(Debug)]
@@ -234,14 +236,14 @@ impl ScopeError {
             .hint(atip::Hint::text(
                 "`canon schema query` lists the accepted filters and their values",
             ))
-            .field("--status")
+            .field("/status")
             .expected(valid.iter().cloned()),
             ScopeError::InvalidStatus { valid, .. } => {
                 crate::cli_error::refused("QUERY_ARGUMENT_INVALID", self.to_string())
                     .hint(atip::Hint::text(
                         "`canon schema query` lists the accepted filters and their values",
                     ))
-                    .field("--status")
+                    .field("/status")
                     .expected(valid.iter().cloned())
             }
         }
@@ -655,6 +657,13 @@ pub fn run(
         result
             .records
             .sort_by_cached_key(|raw| canon_store::partition::record_order(kind, raw));
+    }
+    if let Some(corrupt) = result
+        .violations
+        .iter()
+        .find(|v| v.class == canon_model::FailureClass::RecordMalformed)
+    {
+        return Err(QueryError::Corrupt(corrupt.clone()));
     }
     let violation_count = result.violations.len();
     let records = if history {
@@ -1224,6 +1233,13 @@ pub fn run_with_plugin(
     }
 
     let result = registry.query(&query)?;
+    if let Some(corrupt) = result
+        .violations
+        .iter()
+        .find(|v| v.class == canon_model::FailureClass::RecordMalformed)
+    {
+        return Err(QueryError::Corrupt(corrupt.clone()));
+    }
     let violation_count = result.violations.len();
     let records = fold_progress_kind(kind, result.records);
     let records = fold_rewritten_kind(kind, records);

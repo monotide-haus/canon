@@ -37,8 +37,8 @@ use canon_gate::spec_coverage::{latest_by_key, latest_scenarios};
 use canon_gate::{GateContext, GateCtx};
 use canon_model::EvidenceViolation;
 use canon_model::{
-    Divergence, DivergenceStatus, EvidencePin, PinnedSpec, ProjectId, RecordKind, Review, Scenario,
-    ScenarioId,
+    CheckPin, Divergence, DivergenceStatus, EvidencePin, PinnedSpec, ProjectId, RecordKind, Review,
+    Scenario, ScenarioId,
 };
 use canon_policy::SchemaRegistry;
 use canon_store::git_tier::GitTier;
@@ -240,7 +240,15 @@ pub fn run_in(
             continue;
         }
         let mut pinned = review.clone();
-        pinned.pins = Some(current_pins(&ctx, scenario));
+        let mut pins = current_pins(&ctx, scenario);
+        if let Some(checks) = pins.checks.take() {
+            pins.checks = Some(checks_for_schema(
+                checks,
+                pinned.envelope.schema,
+                RecordKind::Review.schema_version(),
+            ));
+        }
+        pinned.pins = Some(pins);
         report.rewrites.push(rewrite(
             &prefix,
             &on_disk,
@@ -279,9 +287,13 @@ pub fn run_in(
             reason,
             tracking,
             expiry,
+            role,
+            judgment_kind,
             checks: None,
             evidence,
             relay,
+            on_behalf_of,
+            quoted_from,
         } = &latest.status
         else {
             continue;
@@ -298,9 +310,17 @@ pub fn run_in(
             reason: reason.clone(),
             tracking: tracking.clone(),
             expiry: *expiry,
-            checks: Some(current_checks(&ctx, scenario)),
+            role: role.clone(),
+            judgment_kind: *judgment_kind,
+            checks: Some(checks_for_schema(
+                current_checks(&ctx, scenario),
+                pinned.envelope.schema,
+                RecordKind::Divergence.schema_version(),
+            )),
             evidence: Vec::new(),
             relay: relay.clone(),
+            on_behalf_of: on_behalf_of.clone(),
+            quoted_from: quoted_from.clone(),
         };
         report.rewrites.push(rewrite(
             &prefix,
@@ -322,6 +342,28 @@ pub fn run_in(
         )?;
     }
     Ok(report)
+}
+
+/// Match each pin's wire shape to the record generation being rewritten so an
+/// older-generation review or divergence keeps legacy `verdict` pins rather
+/// than mixing 0.58a `verification` fields onto a pre-0.58a schema.
+fn checks_for_schema(checks: Vec<CheckPin>, schema: u32, current: u32) -> Vec<CheckPin> {
+    if schema >= current {
+        return checks;
+    }
+    checks
+        .into_iter()
+        .map(|pin| {
+            let verdict = pin.effective_verdict();
+            CheckPin {
+                role: pin.role,
+                verdict,
+                verification: None,
+                validation: None,
+                checks: pin.checks,
+            }
+        })
+        .collect()
 }
 
 /// Whether `review` is current under the rule it was written under.

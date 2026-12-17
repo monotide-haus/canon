@@ -1,10 +1,13 @@
 {
+  "activity": "finding-closed",
   "actor": {
     "agent_id": "codex-cli",
     "role": "reviewer"
   },
   "at": "2026-07-30T09:15:00Z",
+  "authority": "unapproved-policy",
   "change_id": "s42-close-the-open-loops",
+  "digest": "sha256:399231e03696684218e2af5e11a90bffb20cd9da724d6bfd307b63f959800682",
   "disposition": "fixed",
   "file_ref": "crates/canon-ingest/src/artifact_adapter.rs:120-134",
   "introduced_by": "3f9a12c4b7de8051aa6c0f2d94e77b1358cc4d20",
@@ -14,7 +17,7 @@
   "reviewed_sha": "8c81f9e13e9bda0a6a5ee29ba1b6b5137e7bf552",
   "reviewer": "review-voice",
   "round": 11,
-  "schema": 2,
+  "schema": 3,
   "seq": 4,
   "severity": "blocker",
   "summary": "CodeReviewFinding is classified during ingest and then dropped for want of a record kind"

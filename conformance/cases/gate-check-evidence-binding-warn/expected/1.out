@@ -7,3 +7,5 @@ advisory: policy not approved: .canon/policy.yaml has no approval record (.canon
 experimental evidence binding (warn, requires artifact): report 1, artifact 0, attested-only 1
   1 advisory(ies) — not failing the gate:
   warn cart.add.02 — latest evidence is attested but experimental evidence binding requires artifact — bind it with `canon evidence add --artifact <path>` or `--report <junit|cucumber>:<path>`
+
+alcoa+: original(report-bound=1, artifact-only=0, no-bound-source=0, no-digest=1) complete(verified=2/2, unverified=0)

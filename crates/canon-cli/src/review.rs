@@ -397,11 +397,14 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         actor = actor.with_session(session_id.clone());
     }
     let at = Utc::now();
+    let authority = crate::authority::for_policy(&repo);
     let review_id = ReviewId::new();
     let mut reviews: Vec<(Review, String)> = Vec::new();
     if let (Some(change), Some(digest)) = (&args.change, brief_digest) {
         let mut review = Review::for_change(
-            Envelope::current(RecordKind::Review, at, actor.clone()),
+            Envelope::current(RecordKind::Review, at, actor.clone())
+                .with_authority(authority.clone())
+                .with_activity(canon_model::envelope::RecordActivity::ChangeReview),
             args.project_id.clone(),
             change.clone(),
             &args.reviewer,
@@ -430,7 +433,9 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
     reviews.extend(found.into_iter().filter_map(|(_, scenario)| scenario.copied()).map(|scenario| {
         let pins = current_pins(&gate_context, scenario);
         let mut review = Review::new(
-            Envelope::current(RecordKind::Review, at, actor.clone()),
+            Envelope::current(RecordKind::Review, at, actor.clone())
+                .with_authority(authority.clone())
+                .with_activity(canon_model::envelope::RecordActivity::ScenarioReview),
             args.project_id.clone(),
             scenario.scenario_id.clone(),
             &args.reviewer,
@@ -732,7 +737,7 @@ pub(crate) fn plan_digest_of(change: &ChangeId, given: &str) -> Result<String, C
             "--digest takes `<change>=sha256:<digest>`, the change being the one reviewed",
         )
         .reason("INVALID_VALUE")
-        .field("--digest")
+        .field("/digest")
         .hint(atip::Hint::text(
             "copy the `digest:` line `canon briefs get <change> --body` printed, after `<change>=`",
         ))
@@ -783,7 +788,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     let now = crate::brief_approve::approval_digest(&text);
     if !digest.eq_ignore_ascii_case(&now) {
         return crate::cli_error::refused("RELAY_DIGEST_STALE", format!("{} is {now} now, but the reviewer read {digest}; a plan review binds to the brief as it was read, so nothing was recorded", checked.brief))
-            .field("--digest").hint(atip::Hint::text(format!("run `canon briefs get {0} --body` again, read the brief as it is, and record the review with the digest it prints", args.change.as_str())))
+            .field("/digest").hint(atip::Hint::text(format!("run `canon briefs get {0} --body` again, read the brief as it is, and record the review with the digest it prints", args.change.as_str())))
             .emit(COMMAND, args.json);
     }
     // What is stored, reported and compared later is the digest as the brief hashes now, never the caller's spelling of it.
@@ -828,8 +833,11 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     };
     let reviewer_role = RoleId::parse("reviewer").expect("`reviewer` is a role id");
     let actor = crate::role::attributed(&args.actor_id, Some(&reviewer_role), Some(&session));
+    let plan_authority = crate::authority::for_policy(&repo);
     let mut review = Review::for_plan(
-        Envelope::current(RecordKind::Review, Utc::now(), actor),
+        Envelope::current(RecordKind::Review, Utc::now(), actor)
+            .with_authority(plan_authority)
+            .with_activity(canon_model::envelope::RecordActivity::PlanReview),
         project_id,
         checked.change.clone(),
         &args.actor_id,
@@ -1296,8 +1304,8 @@ mod tests {
         let checks = second.pins.unwrap().checks.unwrap();
         assert_eq!(checks.len(), 1);
         assert_eq!(
-            (checks[0].role.as_deref(), checks[0].verdict),
-            (Some("implementer"), EvidenceVerdict::Faithful)
+            (checks[0].role.as_deref(), checks[0].verification),
+            (Some("implementer"), Some(EvidenceVerdict::Faithful))
         );
     }
 

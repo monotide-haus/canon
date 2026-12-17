@@ -329,7 +329,7 @@ fn review_add_32_a_changed_verdict_stales_the_review() {
             "implementer",
             "--actor",
             "impl-agent",
-            "--verdict",
+            "--verification",
             "divergent",
             "--summary",
             "the count is off by one",

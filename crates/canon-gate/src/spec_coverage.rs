@@ -70,15 +70,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use canon_model::fold::{fold_to_current_state, FoldedState};
+#[cfg(test)]
+use canon_model::EvidenceVerdict;
 use canon_model::{
-    Change, ChangeId, EvidenceRecord, EvidenceVerdict, ProjectId, Scenario, ScenarioId, Subject,
-    SubjectId, SubjectStatus,
+    Change, ChangeId, EvidenceRecord, ProjectId, Scenario, ScenarioId, Subject, SubjectId,
+    SubjectStatus,
 };
 
 use crate::context::{GateCheck, GateContext};
 use crate::derived::{latest_of, stamps_of};
 use crate::failure_class::{FailureClass, Violation};
-use crate::ledger::{latest_verdicts, verdicts_of};
 use crate::policy::SpecCoverage;
 use crate::review_gate;
 
@@ -160,7 +161,6 @@ impl GateCheck for SpecCoverageCheck {
         let evidenced = evidenced_scenarios(ctx);
         let divergence_states =
             fold_to_current_state(&ctx.divergences, &live_bindings(ctx), ctx.now);
-        let verdicts = latest_verdicts(ctx);
         let subject_status: BTreeMap<&str, SubjectStatus> = latest_subjects(ctx)
             .into_iter()
             .map(|s| (s.subject_id.as_str(), s.status))
@@ -239,27 +239,20 @@ impl GateCheck for SpecCoverageCheck {
                 }
             }
 
-            if let Some(entry) = verdicts_of(verdicts, scenario.scenario_id.as_str())
-                .next()
-                .map(|(_, entry)| entry)
-            {
-                if entry.verdict == EvidenceVerdict::Divergent
-                    && !crate::acceptance::is_accepted(ctx, scenario)
-                {
-                    let cell = [(
-                        scenario.project_id.as_str().to_string(),
-                        scenario.scenario_id.as_str().to_string(),
-                    )];
-                    violations.push(Violation::new(
-                        FailureClass::UncoveredCell,
-                        scenario.scenario_id.as_str(),
-                        format!(
-                            "{}; {}",
-                            crate::acceptance::divergent_detail(ctx, scenario, &entry.agent_id),
-                            crate::acceptance::hint(&cell)
-                        ),
-                    ));
-                }
+            if let Some((_, _, agent_id)) = crate::acceptance::uncovered_divergence(ctx, scenario) {
+                let cell = [(
+                    scenario.project_id.as_str().to_string(),
+                    scenario.scenario_id.as_str().to_string(),
+                )];
+                violations.push(Violation::new(
+                    FailureClass::UncoveredCell,
+                    scenario.scenario_id.as_str(),
+                    format!(
+                        "{}; {}",
+                        crate::acceptance::divergent_detail(ctx, scenario, &agent_id),
+                        crate::acceptance::hint(&cell)
+                    ),
+                ));
             }
         }
         violations.extend(
@@ -543,6 +536,7 @@ pub fn change_subjects<'a>(ctx: &'a GateContext, change: &ChangeId) -> Vec<&'a S
 fn evidenced_scenarios(ctx: &GateContext) -> BTreeSet<(ProjectId, ScenarioId)> {
     ctx.evidence
         .iter()
+        .filter(|record| record.verification_verdict().is_some())
         .filter_map(|record| Some((record.project_id.clone()?, record.scenario_id.clone()?)))
         .collect()
 }
@@ -1203,11 +1197,11 @@ mod tests {
         review.pins = Some(canon_model::ReviewPins {
             scenario_digest: SpecDigest::of(b"bytes"),
             scenario_digest_scope: canon_model::PinnedSpec::File,
-            checks: Some(vec![canon_model::CheckPin {
-                role: Some("implementer".into()),
-                verdict: EvidenceVerdict::Faithful,
-                checks: Vec::new(),
-            }]),
+            checks: Some(vec![canon_model::CheckPin::for_verification(
+                Some("implementer".into()),
+                EvidenceVerdict::Faithful,
+                Vec::new(),
+            )]),
             evidence: Vec::new(),
         });
         review

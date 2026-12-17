@@ -195,7 +195,7 @@
       }
     },
     {"operation": "scenarios.create", "arguments": {"id": "fixture.probe.01", "title": "Exercise fixture behavior"}},
-    {"operation": "evidence.add", "arguments": {"scenario": "fixture.probe.01", "class": "test-run", "ref": "fixture failing test", "role": "implementer", "verdict": "divergent"}},
+    {"operation": "evidence.add", "arguments": {"scenario": "fixture.probe.01", "class": "test-run", "ref": "fixture failing test", "role": "implementer", "verification": "divergent"}},
     {"operation": "changes.create", "arguments": {"id": "fixture-deferred", "subject": "alpha", "title": "Deferred fixture change", "actor": "fixture-planner", "session": "fixture-planner-session"}},
     {"operation": "changes.defer", "arguments": {"id": "fixture-deferred", "reason": "Fixture setup", "ref": ["fixture decision"], "approver": "Fixture owner"}},
     {"operation": "changes.create", "arguments": {"id": "fixture-chore", "subject": "alpha", "title": "Fixture chore", "changeKind": "chore", "actor": "fixture-planner", "session": "fixture-planner-session"}},

@@ -4,6 +4,17 @@
   "description": "A task within a change (join-spine `task_id` row: task ↔ evidence ↔\ntrajectory). `change_id` is never a separate field — `task_id`\nalready embeds it; use [`TaskId::change_id`] to decompose.",
   "type": "object",
   "properties": {
+    "activity": {
+      "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordActivity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "actor": {
       "$ref": "#/$defs/Actor"
     },
@@ -11,12 +22,26 @@
       "type": "string",
       "format": "date-time"
     },
+    "authority": {
+      "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "depends_on": {
       "description": "Optional, declaratively-authored DEPENDENCY references (s37\n`execution-graph-topology`, subject `flywheel-execution-graph`)\n— which sibling `Task`(s) in the SAME change this task's own\nplan text declares it comes after. Populated ONLY from a\ndependency expression the dialect's corpus demonstrably uses\n(canon's own change dirs' in-row `depends on <n>`/`after <n>`\nmarker prose; the superpowers dialect's `- Consumes: … from\nTask <n>` interface line), never from a syntax invented for\ncanon's convenience and never from dotted-numbering nesting —\n`<change>#6.2` does NOT implicitly depend on `<change>#6`. A\nreference that fails to resolve to a real sibling row is\nDROPPED with a named import diagnostic, never an import\nfailure, because prose is ambiguous and \"malformed evidence is\nno evidence\".\n\nDECLARED INTENT ONLY: canon never schedules, orders, blocks, or\nexecutes anything from this field. It is the PLAN-side half of\nthe execution graph — the half s37's plan-vs-actual diff reads\nagainst `Run.parent_run_id`'s OBSERVED dispatch lineage, which\nis what makes a declared-but-never-honored ordering visible to\nthe reward flywheel at all.\n\nEmpty by default, mirroring [`Task::scenario_refs`]'s own\nadditive-field shape (and, like it, `skip_serializing_if` so an\nempty vec never introduces a spurious key — every pre-s37\n`Task` stays byte-identical on the wire, and its content digest\nwith it).\n\nThis field IS nonetheless what bumped `Task` to\n[`RecordKind::schema_version`] `2`\n(`s38-evidence-bearing-memory`), and NOT because the wire form\nbroke — it did not. A `Task`'s `Envelope.at` is\n`file_modified_at(<source plan doc>)` (s20 D7), byte-stable so an\nunchanged plan re-imports idempotently; adding this field changed\nthe PARSER, not the source document's mtime, so the stale and\nfresh record for one `task_id` carry an IDENTICAL `at` and\n`canon_store::fold::fold_latest_by_key` needs a generation signal\nto order them. Without the bump it fell through to the\nlexicographic digest tie-break and surfaced this field on an\narbitrary SUBSET of one file's rows. See\n[`RecordKind::schema_version`] for why `Run`/`Handoff` gained\nfields on the same branch and correctly stayed at `1`.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/TaskId"
       }
+    },
+    "digest": {
+      "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "evidence_note": {
       "type": [
@@ -96,6 +121,23 @@
       },
       "required": [
         "agent_id"
+      ]
+    },
+    "RecordActivity": {
+      "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+      "type": "string",
+      "enum": [
+        "plan-review",
+        "change-review",
+        "scenario-review",
+        "verification",
+        "validation",
+        "audit",
+        "finding-raised",
+        "finding-closed",
+        "deferral",
+        "drop",
+        "reopening"
       ]
     },
     "RecordKind": {

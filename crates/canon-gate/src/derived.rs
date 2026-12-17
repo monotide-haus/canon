@@ -30,7 +30,10 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
 
-use canon_model::{ChangeId, DivergenceStatus, EvidenceRecord, ProjectId, ScenarioId, SubjectId};
+use canon_model::{
+    ChangeId, DivergenceStatus, EvidenceJudgmentKind, EvidenceRecord, ProjectId, ScenarioId,
+    SubjectId,
+};
 use canon_store::fold::fold_latest_by_key;
 use chrono::{DateTime, Utc};
 
@@ -276,6 +279,8 @@ fn group_by_scenario(records: &[EvidenceRecord]) -> HashMap<String, Vec<usize>> 
     grouped
 }
 
+type AcceptanceKey = (ProjectId, ScenarioId, Option<String>, EvidenceJudgmentKind);
+
 /// Everything a [`GateContext`] derives from its corpus (module doc).
 #[derive(Debug, Default)]
 pub struct Derived {
@@ -287,8 +292,9 @@ pub struct Derived {
     pub(crate) current_reviews: OnceLock<Vec<usize>>,
     findings: OnceLock<Vec<usize>>,
     evidence: OnceLock<EvidenceIndex>,
-    acceptances: OnceLock<HashMap<(ProjectId, ScenarioId), usize>>,
+    acceptances: OnceLock<HashMap<AcceptanceKey, usize>>,
     pub(crate) verdicts: OnceLock<BTreeMap<CellKey, LedgerEntry>>,
+    pub(crate) validations: OnceLock<BTreeMap<CellKey, LedgerEntry>>,
     archive: OnceLock<Archive>,
     staleness: OnceLock<crate::staleness::Staleness>,
 }
@@ -312,6 +318,7 @@ impl GateContext {
     pub fn invalidate_evidence(&mut self) {
         self.derived.evidence = OnceLock::new();
         self.derived.verdicts = OnceLock::new();
+        self.derived.validations = OnceLock::new();
         self.derived.staleness = OnceLock::new();
         self.derived.current_reviews = OnceLock::new();
     }
@@ -384,20 +391,35 @@ impl GateContext {
             .get_or_init(|| EvidenceIndex::build(self))
     }
 
-    /// The position in `self.divergences` of each scenario's latest
-    /// acceptance, by record time then `(run_seq, round)`; the last of equals
-    /// wins.
-    pub(crate) fn acceptance_fold(&self) -> &HashMap<(ProjectId, ScenarioId), usize> {
+    /// The position in `self.divergences` of each `(project, scenario, role, judgment_kind)`
+    /// latest acceptance, by record time then `(run_seq, round)`; the last of equals wins.
+    /// Older-generation acceptances (absent `role` and `judgment_kind`) key as `(project,
+    /// scenario, None, Verification)` covering every role's verification.
+    pub(crate) fn acceptance_fold(
+        &self,
+    ) -> &HashMap<(ProjectId, ScenarioId, Option<String>, EvidenceJudgmentKind), usize> {
         self.derived.acceptances.get_or_init(|| {
-            let mut latest: HashMap<(ProjectId, ScenarioId), usize> = HashMap::new();
+            let mut latest: HashMap<
+                (ProjectId, ScenarioId, Option<String>, EvidenceJudgmentKind),
+                usize,
+            > = HashMap::new();
             for (i, d) in self.divergences.iter().enumerate() {
-                if !matches!(d.status, DivergenceStatus::Accepted { .. }) {
+                let DivergenceStatus::Accepted {
+                    role,
+                    judgment_kind,
+                    ..
+                } = &d.status
+                else {
                     continue;
-                }
+                };
+                let key = (
+                    d.project_id.clone(),
+                    d.scenario_id.clone(),
+                    role.as_ref().map(|r| r.as_str().to_string()),
+                    judgment_kind.unwrap_or(EvidenceJudgmentKind::Verification),
+                );
                 let order = |d: &canon_model::Divergence| (d.envelope.at, d.run_seq, d.round);
-                let slot = latest
-                    .entry((d.project_id.clone(), d.scenario_id.clone()))
-                    .or_insert(i);
+                let slot = latest.entry(key).or_insert(i);
                 if order(d) >= order(&self.divergences[*slot]) {
                     *slot = i;
                 }

@@ -56,12 +56,12 @@ fn ledger_root(repo: &Path) -> PathBuf {
 fn write_evidence(repo: &Path, agent: &str, role: &str) -> Result<(), String> {
     let scenario = ScenarioId::parse(DEMO_SCENARIO).map_err(|e| e.to_string())?;
     let role_id = RoleId::parse(role).map_err(|e| e.to_string())?;
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Evidence,
         chrono::Utc::now(),
         Actor::new(agent, role_id),
-    );
+    )
+    .with_authority(crate::authority::for_policy(repo));
     let record = EvidenceRecord::new(
         envelope,
         None,

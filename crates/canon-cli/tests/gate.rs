@@ -2316,7 +2316,7 @@ fn evidence_add_with_a_report_refuses_a_failed_case_and_binds_a_passing_one() {
         &scenario_add_args(&[
             "--report",
             "junit:junit.xml",
-            "--verdict",
+            "--verification",
             "faithful",
             "--json",
         ]),

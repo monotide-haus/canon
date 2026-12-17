@@ -225,7 +225,7 @@ pub(crate) fn check_arguments(
             "--actor must be one word: the author record is compared with the approving actor",
         )
         .reason("VALIDATOR")
-        .field("--actor")
+        .field("/actor")
         .hint(atip::Hint::text(
             "use your unit's actor id, without spaces, parentheses or quotes",
         )));
@@ -283,14 +283,14 @@ pub(crate) fn resolve_session(
 ) -> Result<canon_model::SessionId, CliError> {
     let harness = harness_session();
     match (explicit, harness) {
-        (Some(given), Some((name, value))) if given.as_str() != value => Err(crate::cli_error::refused("INPUT_INVALID", format!("--session (or {SESSION_ENV}) names another session than {name}, the session this harness runs under")).reason("VALIDATOR").field("--session")
+        (Some(given), Some((name, value))) if given.as_str() != value => Err(crate::cli_error::refused("INPUT_INVALID", format!("--session (or {SESSION_ENV}) names another session than {name}, the session this harness runs under")).reason("VALIDATOR").field("/session")
             .hint(atip::Hint::text(format!("drop --session and {SESSION_ENV} and let {name} fill it, or unset {name} when this really is another session")))),
         (Some(given), _) => Ok(given.clone()),
         (None, Some((name, value))) => canon_model::SessionId::parse(value).map_err(|_unparsed| {
-            crate::cli_error::refused("INPUT_INVALID", format!("{name} is not a session id canon accepts")).reason("VALIDATOR").field("--session")
+            crate::cli_error::refused("INPUT_INVALID", format!("{name} is not a session id canon accepts")).reason("VALIDATOR").field("/session")
                 .hint(atip::Hint::text(format!("pass --session <your session id>, or fix {name}")))
         }),
-        (None, None) => Err(crate::cli_error::refused("INPUT_INVALID", format!("a session is required: pass --session <your session id>, set {SESSION_ENV}, or run under a harness that sets {}", HARNESS_SESSION_ENV.join(", "))).reason("VALIDATOR").field("--session")
+        (None, None) => Err(crate::cli_error::refused("INPUT_INVALID", format!("a session is required: pass --session <your session id>, set {SESSION_ENV}, or run under a harness that sets {}", HARNESS_SESSION_ENV.join(", "))).reason("VALIDATOR").field("/session")
             .hint(atip::Hint::text(purpose.hint()))),
     }
 }

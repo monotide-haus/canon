@@ -165,9 +165,9 @@ loop). `canon briefs approve` records both in one call. `canon policy
 approve` is a human's decision: with a role declared (`--as` or `CANON_ROLE`)
 it is refused with `ACTOR_DENIED` (exit 2, not retryable) unless it records the
 answer the human gave in the conversation: show them `.canon/policy.yaml`, ask,
-and on an explicit approval run it (the steps are in `canon skills get role-planner`) with `--relayed-via <tool>`, `--actor`,
-`--approver` and `--note` (their name and words); the file then carries `relay`
-(role, actor, tool). The human may run it themselves, for a policy-only change
+and on an explicit approval run it (the steps are in `canon skills get role-planner`) with `--relayed-via <tool>`, `--relay-ref <source>`, `--actor`,
+`--approver` and `--note` (their name and words); the file then carries `on_behalf_of` and `quoted_from` (plus `relay`
+with role, actor, tool). The human may run it themselves, for a policy-only change
 or after the brief answer, supplying `--approver` and `--note`. It
 writes `.canon/policy.approval.json` directly (nothing to promote):
 

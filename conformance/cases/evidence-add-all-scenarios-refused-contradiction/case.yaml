@@ -1,8 +1,8 @@
-description: "0.18 D1: `--all-scenarios --verdict faithful` over a report in which one scenario's case failed refuses the whole batch (exit 2) naming the scenario and case, and nothing is staged; `--all-scenarios` with `--scenario` is refused (exit 2); a lone spec root makes `--project` optional (exit 0)"
+description: "0.18 D1: `--all-scenarios --verification faithful` over a report in which one scenario's case failed refuses the whole batch (exit 2) naming the scenario and case, and nothing is staged; `--all-scenarios` with `--scenario` is refused (exit 2); a lone spec root makes `--project` optional (exit 0)"
 steps:
   - args: [inventory, sync]
     exit: 0
-  - args: [evidence, add-all, --project, root, --verdict, faithful, --report, junit:reports/junit.xml, --class, test-run, --ref, "npm test", --role, implementer, --actor, impl-agent]
+  - args: [evidence, add-all, --project, root, --verification, faithful, --report, junit:reports/junit.xml, --class, test-run, --ref, "npm test", --role, implementer, --actor, impl-agent]
     exit: 2
   - args: [evidence, add-all, --project, root, --scenario, cart.add.01, --report, junit:reports/junit.xml, --class, test-run, --ref, "npm test", --role, implementer]
     exit: 2

@@ -8,7 +8,18 @@
   },
   "$defs": {
     "ApprovalRelayEntry": {
-      "description": "One entry of `approval-relay.json`: the reference (`--relay-ref`) of the approval of the brief whose approval\ndigest is `digest`. The file is a list of entries, at most one per digest.",
+      "description": "One entry of `approval-relay.json`: either a 0.58a format-2 entry (`{format: 2, digest, approved_at,\non_behalf_of, quoted_from}`) or a legacy 0.57 entry (`{digest, ref}`).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ApprovalRelayEntryV2"
+        },
+        {
+          "$ref": "#/$defs/ApprovalRelayEntryV1"
+        }
+      ]
+    },
+    "ApprovalRelayEntryV1": {
+      "description": "Legacy 0.57 entry of `approval-relay.json`: `{digest, ref}` with no `format` field.",
       "type": "object",
       "properties": {
         "digest": {
@@ -17,7 +28,7 @@
           "pattern": "^sha256:[0-9a-f]{64}$"
         },
         "ref": {
-          "description": "What the human answered to: a question id, a message link.",
+          "description": "What the human answered to: a question id, a message link. Source only; never presented as a quote.",
           "type": "string",
           "minLength": 1
         }
@@ -26,6 +37,80 @@
       "required": [
         "digest",
         "ref"
+      ]
+    },
+    "ApprovalRelayEntryV2": {
+      "description": "0.58a format-2 entry of `approval-relay.json`, keyed by `(digest, approved_at)`.",
+      "type": "object",
+      "properties": {
+        "approved_at": {
+          "description": "The UTC timestamp on the corresponding `Approved:` line.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "digest": {
+          "description": "The brief's approval digest (`sha256:<hex>`).",
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "format": {
+          "description": "Format version (`2`).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "on_behalf_of": {
+          "description": "The human on whose behalf the approval was relayed.",
+          "type": "string",
+          "minLength": 1
+        },
+        "quoted_from": {
+          "description": "Verbatim source and words of the human's approval.",
+          "$ref": "#/$defs/QuotedFrom"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "digest",
+        "approved_at",
+        "on_behalf_of",
+        "quoted_from"
+      ]
+    },
+    "QuotedFrom": {
+      "description": "W3C Web Annotation TextQuoteSelector for a relayed human decision (F2).",
+      "type": "object",
+      "properties": {
+        "exact": {
+          "description": "Verbatim words as given by the human; never blank.",
+          "type": "string"
+        },
+        "prefix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Where the human said the words (`session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`).",
+          "type": "string"
+        },
+        "suffix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "via": {
+          "description": "The question tool used to ask the human (`ask`, `AskUserQuestion`, `chat`, ...).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "via",
+        "exact"
       ]
     }
   }

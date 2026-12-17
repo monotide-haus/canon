@@ -58,9 +58,12 @@ pub struct FindingAddArgs {
     /// The review this finding came out of: the review id `canon reviews scenario` or `canon reviews change` printed. Refused when no review in the ledger or the archive carries it; a close copies it
     #[arg(long = "review", value_name = "REVIEW_ID", value_parser = crate::finding::parse_review_id)]
     pub review_id: Option<ReviewId>,
-    /// Where in the tree, as path/to/file.rs:120-134 (line breaks refused)
+    /// Where in the tree: plain `path/to/file.rs` or ranged `path/to/file.rs:120` / `path/to/file.rs:120-134` (ranged citations are quoted against --rev; line breaks refused)
     #[arg(long, value_name = "TEXT")]
     pub file_ref: Option<String>,
+    /// RFC 6901 JSON Pointer target inside a committed newest-generation record (`<record-path>#<json-pointer>`, 0.58a F5)
+    #[arg(long, value_name = "POINTER")]
+    pub pointer: Option<String>,
     /// A scenario this finding is about (repeatable). After a `fixed` close, fresh evidence for these scenarios alone re-verifies the fix; with none named, every evidenced scenario of the subject does. Each must be a scenario the index knows; a close inherits the list
     #[arg(long = "scenario", value_parser = crate::review::parse_scenario_id, value_name = "SCENARIO_ID")]
     pub scenario_ids: Vec<ScenarioId>,

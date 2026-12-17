@@ -38,7 +38,7 @@ const APPROVAL_TOGETHER: &str = "The four approval options (`--approver`, `--app
 
 pub(crate) static TABLES: Tables = Tables {
     rules: &[
-        ("divergences accept", &[Rule::requires("approver", &["relayed-via"]), Rule::requires("note", &["relayed-via"])]),
+        ("divergences accept", &[Rule::requires("approver", &["relayed-via"]), Rule::requires("note", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
         ("divergences add", &[Rule::requires_in("state", &["deferred"], &["reason", "expiry"]).code("DIVERGENCE_ARGUMENT_INVALID").help("A deferred divergence records why it is deferred and when the deferral lapses.")]),
         (
             "evidence add",
@@ -46,6 +46,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Rule::at_least_one(&["class", "report"]),
                 Rule::at_least_one(&["ref", "report"]),
                 Rule::at_least_one(&["task", "scenario"]).code("EVIDENCE_REQUIRED").help("A record needs a coverage subject: a task or a scenario (one record per scenario of a report is `evidence add-all`)."),
+                Rule::forbids("validation", &["verification", "report"]).help("A validation record carries no --verification and no --report; use --artifact to bind files."),
                 Rule::requires("report-case", &["report"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("--report-case names a case of a --report."),
                 Rule::requires("command-result", &["summary"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("The captured output backs a --summary."),
                 Rule::requires_in("proof", &["live"], &["environment"]).code("EVIDENCE_ARGUMENT_REQUIRED").help(PROOF_LIVE_NEEDS_ENVIRONMENT),
@@ -59,7 +60,7 @@ pub(crate) static TABLES: Tables = Tables {
             "evidence add-all",
             &[
                 Rule::requires("from-ci", &["ref"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("--from-ci records the whole suite: it needs an explicit --ref, the command line that ran it."),
-                Rule::forbids("from-ci", &["rev", "verdict"])
+                Rule::forbids("from-ci", &["rev", "verification"])
                     .code("EVIDENCE_ARGUMENT_CONFLICT")
                     .help("--from-ci records the work tree the tests ran in and the verdicts of the report's own cases."),
                 Rule::requires("command-result", &["summary"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("The captured output backs a --summary."),

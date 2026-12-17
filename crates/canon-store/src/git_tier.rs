@@ -194,14 +194,16 @@ fn validate_file(
         )
     })?;
     validate_kind_matches_content(kind, &json).map_err(|violation| at_file(violation, relative))?;
-    validate_layout(kind, relative, &json).map_err(|violation| {
+    let raw = RawRecord(json);
+    crate::envelope_check::validate_record(kind, &raw)
+        .map_err(|violation| at_file(violation, relative))?;
+    validate_layout(kind, relative, &raw.0).map_err(|violation| {
         if violation.class == FailureClass::OldLayout {
             violation
         } else {
             at_file(violation, relative)
         }
     })?;
-    let raw = RawRecord(json);
     validate_body(kind, &raw).map_err(|violation| at_file(violation, relative))?;
     Ok(raw)
 }
@@ -836,6 +838,10 @@ impl GitTier {
                 ));
                 continue;
             };
+            if let Err(violation) = crate::envelope_check::validate_optional_overlay_digest(&json) {
+                violations.push(at_file(violation, &relative));
+                continue;
+            }
             if suffix != digest {
                 violations.push(EvidenceViolation::new(
                     FailureClass::Malformed,
@@ -853,10 +859,40 @@ impl GitTier {
                 ));
                 continue;
             }
-
             records.push((relative, RawRecord(json)));
         }
         Ok((records, violations))
+    }
+
+    /// Verify optional JCS `digest` fields across every namespaced overlay kind
+    /// directory (`kind=<ns>.<kind>`) without exposing overlay record payloads.
+    pub fn verify_overlay_digests(&self) -> Result<Vec<EvidenceViolation>, StoreError> {
+        let mut violations = Vec::new();
+        let entries = match std::fs::read_dir(&self.root) {
+            Ok(entries) => entries,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(violations),
+            Err(err) => return Err(err.into()),
+        };
+        for entry in entries.flatten() {
+            if !entry.file_type().is_ok_and(|t| t.is_dir()) {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let Some(kind_str) = name.strip_prefix("kind=") else {
+                continue;
+            };
+            if RecordKind::ALL.iter().any(|k| k.as_str() == kind_str) {
+                continue;
+            }
+            if let Ok((_, ns_violations)) = self.scan_namespaced_kind(kind_str) {
+                for v in ns_violations {
+                    if v.class == FailureClass::RecordDigestMismatch {
+                        violations.push(v);
+                    }
+                }
+            }
+        }
+        Ok(violations)
     }
 
     /// The refusal of a write whose path is taken: the same bytes is a
@@ -898,7 +934,8 @@ impl GitTier {
     /// not hold that path with other bytes (R7).
     fn plan_write(&self, record: &dyn StoredRecord) -> Result<PlannedWrite, StoreError> {
         let kind = record.kind();
-        let raw = record.to_raw();
+        let mut raw = record.to_raw();
+        crate::envelope_check::seal_record(kind, &mut raw.0)?;
         let relative = expected_relative_path(kind, &raw.0)?;
         let absolute = self.absolute(&relative);
         let bytes = serde_json::to_vec_pretty(&raw.0)?;

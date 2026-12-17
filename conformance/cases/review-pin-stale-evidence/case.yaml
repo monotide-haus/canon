@@ -4,7 +4,7 @@ steps:
     exit: 0
   - args: [subjects, move, cart, --to, verifying]
     exit: 0
-  - args: [evidence, add, --scenario, cart.add.01, --project, root, --class, test-run, --ref, cargo test cart_add, --role, implementer, --actor, impl-agent, --session, sess-impl, --verdict, not-applicable, --summary, case skipped in this run]
+  - args: [evidence, add, --scenario, cart.add.01, --project, root, --class, test-run, --ref, cargo test cart_add, --role, implementer, --actor, impl-agent, --session, sess-impl, --verification, not-applicable, --summary, case skipped in this run]
     exit: 0
   - args: [gate, promote]
     exit: 0

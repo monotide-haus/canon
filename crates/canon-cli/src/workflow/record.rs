@@ -137,7 +137,7 @@ impl Context {
             let status = progress
                 .status(first)
                 .map_or("pending", |s| s.status.as_str());
-            return Err(super::define::refusal("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_OUT_OF_ORDER", format!("step `{}` of `{}` requires `{first}`, which is {status} in change `{}`{}", step.id, effective.workflow, change.as_str(), if pending.len() > 1 { format!(" (also pending: {})", pending[1..].join(", ")) } else { String::new() })).field("--step").hint(atip::Hint::text(format!("settle `{first}` first: `canon workflows done {} --workflow {} --step {first}` (or `canon workflows skip` for a skippable step)", change.as_str(), effective.workflow))));
+            return Err(super::define::refusal("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_OUT_OF_ORDER", format!("step `{}` of `{}` requires `{first}`, which is {status} in change `{}`{}", step.id, effective.workflow, change.as_str(), if pending.len() > 1 { format!(" (also pending: {})", pending[1..].join(", ")) } else { String::new() })).field("/step").hint(atip::Hint::text(format!("settle `{first}` first: `canon workflows done {} --workflow {} --step {first}` (or `canon workflows skip` for a skippable step)", change.as_str(), effective.workflow))));
         }
         Ok(())
     }
@@ -162,7 +162,7 @@ impl Context {
                     "WORKFLOW_UNKNOWN",
                     "--step names a step of no workflow: give --workflow <id>@<version> with it",
                 )
-                .field("--workflow")
+                .field("/workflow")
                 .hint(atip::Hint::text("pass --workflow and --step together"))),
                 (Some(_), None) => {
                     return Err(super::define::refusal(
@@ -170,7 +170,7 @@ impl Context {
                         "WORKFLOW_STEP_UNKNOWN",
                         "--workflow needs --step: the step of the workflow the record was made in",
                     )
-                    .field("--step")
+                    .field("/step")
                     .hint(atip::Hint::text("pass --workflow and --step together")))
                 }
             };
@@ -186,7 +186,7 @@ impl Context {
 
 /// `WORKFLOW_REQUIRED`.
 pub fn required() -> CliError {
-    crate::cli_error::refused("WORKFLOW_REQUIRED", "canon.yaml sets `workflows.required: true`, so the record must name --workflow <id>@<version> and --step <step-id>").field("--workflow").hint(atip::Hint::text("pass --workflow and --step (`canon workflows status <change>` shows the change's steps)"))
+    crate::cli_error::refused("WORKFLOW_REQUIRED", "canon.yaml sets `workflows.required: true`, so the record must name --workflow <id>@<version> and --step <step-id>").field("/workflow").hint(atip::Hint::text("pass --workflow and --step (`canon workflows status <change>` shows the change's steps)"))
 }
 
 /// The checks of a tag for a command that writes a record: run only when the call gives a tag or the repository is in

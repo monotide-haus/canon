@@ -54,6 +54,7 @@ flate2 = "1.1"
 serde = { version = "1.0", features = ["derive"] }
 # 1.0.157 at least: RUSTSEC-2026-0649 covers 1.0.131–1.0.156
 serde_json = "1.0.157"
+serde_json_canonicalizer = "0.4.1"
 
 # Error handling
 thiserror = "2"

@@ -4,9 +4,11 @@
     "role": "implementer"
   },
   "at": "2026-07-10T12:00:00Z",
+  "authority": "unapproved-policy",
+  "digest": "sha256:5b355e3cee281ae88f8af19872d25cc184119363739721eda4a1ef2a8e147174",
   "evidence_note": "EXPECTED-violations.json covers all four malformed variants",
   "kind": "task",
-  "schema": 2,
+  "schema": 3,
   "status": "done",
   "task_id": "s1-state-model-join-spine#6.2",
   "title": "fixture corpus"

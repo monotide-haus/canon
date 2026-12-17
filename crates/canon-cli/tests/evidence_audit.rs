@@ -401,7 +401,7 @@ fn audit_flags_are_required_on_evidence_audit_and_refused_on_evidence_add() {
     assert!(out.contains("evidence audit"), "{out}");
     refused(
         repo,
-        &audit_args("game.run.01", "confirmed", &["--verdict", "faithful"]),
+        &audit_args("game.run.01", "confirmed", &["--verification", "faithful"]),
     );
     refused(
         repo,
@@ -445,7 +445,7 @@ fn a_refuted_audit_is_false_success_until_a_newer_audit_confirms() {
     let audit = committed(repo).pop().unwrap();
     assert_eq!(audit["evidence"]["kind"], "audit");
     assert_eq!(
-        audit["verdict"], "divergent",
+        audit["verification"], "divergent",
         "a refuted audit carries the failing verdict: {audit}"
     );
     assert_eq!(
@@ -757,7 +757,7 @@ fn evidence_audit_derives_the_verdict_from_the_result() {
         record(repo, &audit_args("game.run.01", result, &[]));
         let rec = committed(repo).pop().unwrap();
         assert_eq!(rec["evidence"]["kind"], "audit", "{rec}");
-        assert_eq!(rec["verdict"], verdict, "{rec}");
+        assert_eq!(rec["verification"], verdict, "{rec}");
         assert_eq!(rec["audit"]["result"], result, "{rec}");
         assert_eq!(rec["audit"]["evaluator_id"], "testjack", "{rec}");
         assert_eq!(rec["audit"]["evaluator_version"], "1.4.0", "{rec}");

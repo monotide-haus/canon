@@ -415,6 +415,52 @@ fn build_fabricated_evidence(dir: &Path) -> (String, TaskId, Vec<EvidenceNote>) 
     )
 }
 
+/// A committed newest-generation evidence record whose body was edited after sealing
+/// so its JCS `digest` no longer matches (0.58a F1).
+fn build_record_digest_mismatch(dir: &Path) {
+    let kind_dir = ledger_root(dir).join("kind=evidence");
+    std::fs::create_dir_all(&kind_dir).expect("create kind=evidence dir");
+    let mut body = serde_json::json!({
+        "schema": 2,
+        "kind": "evidence",
+        "at": "2026-07-10T12:00:00Z",
+        "actor": {"agent_id": "selftest-agent", "role": "implementer"},
+        "authority": "unapproved-policy",
+        "activity": "verification",
+        "task_id": "s5-selftest-digest#1",
+        "verification": "faithful"
+    });
+    canon_store::seal_record(RecordKind::Evidence, &mut body).expect("seal fixture");
+    // Tamper with a field without re-sealing `digest`.
+    body["verification"] = serde_json::Value::String("divergent".to_string());
+    std::fs::write(
+        kind_dir.join("tampered.json"),
+        serde_json::to_vec_pretty(&body).expect("serialize tampered"),
+    )
+    .expect("write tampered fixture");
+}
+
+/// A committed newest-generation evidence record missing its required `digest` (0.58a F1).
+fn build_record_malformed(dir: &Path) {
+    let kind_dir = ledger_root(dir).join("kind=evidence");
+    std::fs::create_dir_all(&kind_dir).expect("create kind=evidence dir");
+    let body = serde_json::json!({
+        "schema": 2,
+        "kind": "evidence",
+        "at": "2026-07-10T12:00:00Z",
+        "actor": {"agent_id": "selftest-agent", "role": "implementer"},
+        "authority": "unapproved-policy",
+        "activity": "verification",
+        "task_id": "s5-selftest-malformed#1",
+        "verification": "faithful"
+    });
+    std::fs::write(
+        kind_dir.join("missing_digest.json"),
+        serde_json::to_vec_pretty(&body).expect("serialize malformed"),
+    )
+    .expect("write malformed fixture");
+}
+
 // ── runners: reduce one fixture's build to its actual `(class, subject)` set ──
 
 fn run_check_fixture(build: fn(&Path), now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
@@ -495,6 +541,12 @@ fn run_open_blocker(now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
 fn run_false_success(now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
     run_check_fixture(build_false_success, now)
 }
+fn run_record_digest_mismatch(now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
+    run_check_fixture(build_record_digest_mismatch, now)
+}
+fn run_record_malformed(now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
+    run_check_fixture(build_record_malformed, now)
+}
 
 fn fixtures() -> Vec<Fixture> {
     vec![
@@ -552,6 +604,16 @@ fn fixtures() -> Vec<Fixture> {
             class: FailureClass::OldLayout,
             run: run_old_layout,
             expected: include_str!("../fixtures/old-layout/expected_failures.txt"),
+        },
+        Fixture {
+            class: FailureClass::RecordDigestMismatch,
+            run: run_record_digest_mismatch,
+            expected: include_str!("../fixtures/record-digest-mismatch/expected_failures.txt"),
+        },
+        Fixture {
+            class: FailureClass::RecordMalformed,
+            run: run_record_malformed,
+            expected: include_str!("../fixtures/record-malformed/expected_failures.txt"),
         },
     ]
 }

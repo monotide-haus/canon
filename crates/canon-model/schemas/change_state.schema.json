@@ -4,6 +4,17 @@
   "description": "One human decision about a change (0.42 `change-drop`): `canon changes\ndefer|drop|reopen` appends it. It is its own kind, not a field of\n[`Change`]: a `Change` record is rewritten by every import of its brief\n(its `at` is the brief file's modification time), so a decision kept there\nwould be overwritten. The natural key is the change id, so the latest\nrecord is the current state and the versions it supersedes are the history\n(the archive, `canon query --history`). The time of the decision is\n[`Envelope::at`].\n\n`reason` is the human's words as given; `refs` are what a reader can open\n(a link, a commit, a file, the date of a conversation), at least one for a\ndeferral or a drop; `approver` is the human who decided. `relay` is\npresent only when an agent recorded the human's answer for them.",
   "type": "object",
   "properties": {
+    "activity": {
+      "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordActivity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "actor": {
       "$ref": "#/$defs/Actor"
     },
@@ -14,11 +25,43 @@
       "type": "string",
       "format": "date-time"
     },
+    "authority": {
+      "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "change_id": {
       "$ref": "#/$defs/ChangeId"
     },
+    "digest": {
+      "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "kind": {
       "$ref": "#/$defs/RecordKind"
+    },
+    "on_behalf_of": {
+      "description": "Human principal on whose behalf an agent relayed this decision (0.58a F2).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "quoted_from": {
+      "description": "Source and verbatim quote for a relayed decision (0.58a F2).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/QuotedFrom"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "reason": {
       "type": "string"
@@ -147,6 +190,58 @@
     "ChangeId": {
       "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
       "type": "string"
+    },
+    "QuotedFrom": {
+      "description": "W3C Web Annotation TextQuoteSelector for a relayed human decision (F2).",
+      "type": "object",
+      "properties": {
+        "exact": {
+          "description": "Verbatim words as given by the human; never blank.",
+          "type": "string"
+        },
+        "prefix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Where the human said the words (`session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`).",
+          "type": "string"
+        },
+        "suffix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "via": {
+          "description": "The question tool used to ask the human (`ask`, `AskUserQuestion`, `chat`, ...).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "via",
+        "exact"
+      ]
+    },
+    "RecordActivity": {
+      "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+      "type": "string",
+      "enum": [
+        "plan-review",
+        "change-review",
+        "scenario-review",
+        "verification",
+        "validation",
+        "audit",
+        "finding-raised",
+        "finding-closed",
+        "deferral",
+        "drop",
+        "reopening"
+      ]
     },
     "RecordKind": {
       "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",

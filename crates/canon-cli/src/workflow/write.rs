@@ -142,7 +142,7 @@ pub struct Writer {
 pub fn writer(actor: Option<&str>, session: Option<&SessionId>) -> Result<Writer, CliError> {
     let actor = actor.unwrap_or_default().trim();
     if actor.is_empty() || !crate::relay::is_token(actor) {
-        return Err(crate::cli_error::refused("INPUT_INVALID", "--actor (or CANON_ACTOR) must name the writer in one word: a verification is compared with it").reason("VALIDATOR").field("--actor").hint(atip::Hint::text("pass --actor <your actor id>, without spaces, parentheses or quotes")));
+        return Err(crate::cli_error::refused("INPUT_INVALID", "--actor (or CANON_ACTOR) must name the writer in one word: a verification is compared with it").reason("VALIDATOR").field("/actor").hint(atip::Hint::text("pass --actor <your actor id>, without spaces, parentheses or quotes")));
     }
     let session =
         crate::authors::resolve_session(session, crate::authors::SessionUse::WorkflowEvent)?;
@@ -333,7 +333,8 @@ fn write_event(
     };
     actor = actor.with_session(writer.session.clone());
     let mut event = WorkflowEvent::new(
-        Envelope::current(RecordKind::WorkflowEvent, Utc::now(), actor),
+        Envelope::current(RecordKind::WorkflowEvent, Utc::now(), actor)
+            .with_authority(crate::authority::for_policy(repo)),
         WorkflowEventId::new(),
         change.clone(),
         ctx.next_seq(change),
@@ -358,7 +359,7 @@ fn write_event(
             let (effective, step) = resolve_step(&ctx, change, skip.workflow, skip.step)?;
             ctx.check_order(change, effective, step)?;
             if !step.skippable && ctx.is_selected(change, effective, &step.id)? {
-                return Err(super::define::refusal("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_NOT_SKIPPABLE", format!("step `{}` of `{}` is not skippable (its definition says `skippable: false`) and the change's scale level selects it", step.id, effective.workflow)).field("--step").hint(atip::Hint::text(format!("do the step and record it: `canon workflows done {} --workflow {} --step {}`", change.as_str(), effective.workflow, step.id))));
+                return Err(super::define::refusal("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_NOT_SKIPPABLE", format!("step `{}` of `{}` is not skippable (its definition says `skippable: false`) and the change's scale level selects it", step.id, effective.workflow)).field("/step").hint(atip::Hint::text(format!("do the step and record it: `canon workflows done {} --workflow {} --step {}`", change.as_str(), effective.workflow, step.id))));
             }
             event.event = WorkflowEventKind::Skip;
             fill_step(&mut event, effective, step);
@@ -390,7 +391,7 @@ fn write_event(
                         current.map_or("pending", |s| s.status.as_str())
                     ),
                 )
-                .field("--step")
+                .field("/step")
                 .hint(atip::Hint::text(format!(
                     "record the step done first: `canon workflows done {} --workflow {} --step {}`",
                     change.as_str(),
@@ -417,7 +418,7 @@ fn write_event(
                         (true, false) => format!("session `{}`", writer.session),
                         _ => format!("actor `{}`", writer.actor),
                     };
-                    return Err(super::define::refusal("WORKFLOW_ROLE_DENIED", "WORKFLOW_SELF_VERIFY", format!("step `{}` was recorded done by {who} (event {}); its verification must come from another session and actor", step.id, done.event_id)).field("--actor").hint(atip::Hint::text("have another session and actor with the verifier role run `canon workflows verify`")));
+                    return Err(super::define::refusal("WORKFLOW_ROLE_DENIED", "WORKFLOW_SELF_VERIFY", format!("step `{}` was recorded done by {who} (event {}); its verification must come from another session and actor", step.id, done.event_id)).field("/actor").hint(atip::Hint::text("have another session and actor with the verifier role run `canon workflows verify`")));
                 }
             }
             event.event = WorkflowEventKind::Verify;
@@ -507,7 +508,7 @@ fn check_role(
                 step.id
             ),
         )
-        .field("--workflow-role")
+        .field("/workflowRole")
         .expected(roles.iter().cloned())
         .hint(atip::Hint::text(format!(
             "pass --workflow-role with one of: {}",
@@ -522,7 +523,7 @@ fn check_role(
                 roles.join(", ")
             ),
         )
-        .field("--workflow-role")
+        .field("/workflowRole")
         .expected(roles.iter().cloned())
         .hint(atip::Hint::text(format!(
             "pass --workflow-role with one of: {}",
@@ -548,7 +549,7 @@ fn check_evidence(ctx: &Context, step: &Step, evidence: Option<&str>) -> Result<
                         .map_or_default(|d| format!(" ({d})"))
                 ),
             )
-            .field("--evidence")
+            .field("/evidence")
             .hint(atip::Hint::text(format!("pass --evidence <{kind}>"))));
         }
         return Ok(());
@@ -588,7 +589,7 @@ fn check_evidence(ctx: &Context, step: &Step, evidence: Option<&str>) -> Result<
                 .map_or_default(String::as_str)
         ),
     };
-    Err(super::define::refusal("WORKFLOW_EVIDENCE_INVALID", "WORKFLOW_EVIDENCE_PATTERN", format!("--evidence `{value}` does not fit evidence kind `{kind}` of step `{}`: it must be {form}", step.id)).field("--evidence").hint(atip::Hint::text(format!("pass --evidence as {form}"))))
+    Err(super::define::refusal("WORKFLOW_EVIDENCE_INVALID", "WORKFLOW_EVIDENCE_PATTERN", format!("--evidence `{value}` does not fit evidence kind `{kind}` of step `{}`: it must be {form}", step.id)).field("/evidence").hint(atip::Hint::text(format!("pass --evidence as {form}"))))
 }
 
 /// Whether `value` reads as a path inside the repository: not empty, relative (no leading `/`, `\` or drive letter),
@@ -631,7 +632,7 @@ fn check_handoff(
         .join(", ");
     if senders.is_empty() {
         if let Some(from) = from {
-            return Err(super::define::refusal("WORKFLOW_HANDOFF_INVALID", "WORKFLOW_HANDOFF_WRONG_SOURCE", format!("--from `{from}`: step `{}` of `{}` receives no handoff (no step names it in `handsTo`)", step.id, effective.workflow)).field("--from").hint(atip::Hint::text("drop --from")));
+            return Err(super::define::refusal("WORKFLOW_HANDOFF_INVALID", "WORKFLOW_HANDOFF_WRONG_SOURCE", format!("--from `{from}`: step `{}` of `{}` receives no handoff (no step names it in `handsTo`)", step.id, effective.workflow)).field("/from").hint(atip::Hint::text("drop --from")));
         }
         return Ok(());
     }
@@ -643,7 +644,7 @@ fn check_handoff(
     });
     let Some(from) = from else {
         if first_done {
-            return Err(super::define::refusal("WORKFLOW_HANDOFF_REQUIRED", "WORKFLOW_HANDOFF_MISSING", format!("step `{}` of `{}` receives a handoff from {listed}; its first `done` in change `{}` must name the handing `done` event with --from", step.id, effective.workflow, change.as_str())).field("--from").hint(atip::Hint::text("pass --from <event-id>: the handing step's current `done` (`canon workflows status <handing change>` prints it)")));
+            return Err(super::define::refusal("WORKFLOW_HANDOFF_REQUIRED", "WORKFLOW_HANDOFF_MISSING", format!("step `{}` of `{}` receives a handoff from {listed}; its first `done` in change `{}` must name the handing `done` event with --from", step.id, effective.workflow, change.as_str())).field("/from").hint(atip::Hint::text("pass --from <event-id>: the handing step's current `done` (`canon workflows status <handing change>` prints it)")));
         }
         return Ok(());
     };
@@ -665,7 +666,7 @@ fn check_handoff(
                 step.id
             ),
         )
-        .field("--from")
+        .field("/from")
         .hint(atip::Hint::text(format!(
             "pass the `done` event of one of: {listed}"
         ))));
@@ -697,7 +698,7 @@ fn check_handoff(
             Some(status) => format!("the step is {} now", status.as_str()),
             None => "the handing workflow no longer passes check".to_string(),
         };
-        return Err(crate::cli_error::refused("WORKFLOW_HANDOFF_STALE", format!("--from `{from}` ({workflow}:{handing} in change `{}`) no longer settles the handing step: {why}", source.change_id.as_str())).field("--from").hint(atip::Hint::text(format!("pass the current `done` of {workflow}:{handing}{}", current.and_then(|s| s.event).map_or_default(|e| format!(" ({e})"))))));
+        return Err(crate::cli_error::refused("WORKFLOW_HANDOFF_STALE", format!("--from `{from}` ({workflow}:{handing} in change `{}`) no longer settles the handing step: {why}", source.change_id.as_str())).field("/from").hint(atip::Hint::text(format!("pass the current `done` of {workflow}:{handing}{}", current.and_then(|s| s.event).map_or_default(|e| format!(" ({e})"))))));
     }
     Ok(())
 }
@@ -714,7 +715,7 @@ fn check_judgement(
             "WORKFLOW_UNKNOWN",
             "the repository has no scale file: canon.yaml names no `workflows.scale`",
         )
-        .field("--level")
+        .field("/level")
         .hint(atip::Hint::text(
             "add `workflows.scale: <file>` (format scale/1) to canon.yaml, lock it, then judge",
         )));
@@ -730,7 +731,7 @@ fn check_judgement(
                 levels.join(", ")
             ),
         )
-        .field("--level")
+        .field("/level")
         .expected(levels.iter().map(|l| (*l).to_string()))
         .hint(atip::Hint::text(format!(
             "pass --level with one of: {}",
@@ -809,7 +810,7 @@ fn check_judgement(
 
 fn too_low(message: String) -> CliError {
     super::define::refusal("WORKFLOW_SCALE_INVALID", "WORKFLOW_SCALE_TOO_LOW", message)
-        .field("--answer")
+        .field("/answer")
         .hint(atip::Hint::text("answer every criterion (`--answer <criterion>=yes|no|<number>`, once per criterion) and judge at least the level the answers force"))
 }
 

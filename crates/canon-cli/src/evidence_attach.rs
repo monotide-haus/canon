@@ -1057,7 +1057,7 @@ pub fn bind_all_scenarios(request: &BatchRequest<'_>) -> Result<BatchBound, Bind
     }
     if !contradictions.is_empty() {
         return Err(BindError::Contradiction(format!(
-            "{}; {FAITHFUL_NEEDS_PASSES}, so no record of the batch is written (drop --verdict to record each scenario's own verdict)",
+            "{}; {FAITHFUL_NEEDS_PASSES}, so no record of the batch is written (drop --verification to record each scenario's own verification)",
             contradictions.join("; ")
         )));
     }

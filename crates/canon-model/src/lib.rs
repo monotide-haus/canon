@@ -23,10 +23,13 @@ pub mod fold;
 pub mod gen;
 pub mod handoff;
 pub mod ids;
+pub mod jcs;
 pub mod join_spine_doc;
+pub mod kind_registry;
 pub mod layout;
 pub mod path_glob;
 pub mod paths;
+pub mod provenance;
 pub mod records;
 pub mod remote;
 pub mod schema_export;
@@ -34,7 +37,7 @@ pub mod secret_scan;
 pub mod trust;
 
 pub use approval::{approval_payload_bytes, ApprovalPayload, APPROVAL_NAMESPACE};
-pub use envelope::{Actor, CanonRecord, Envelope, RecordKind};
+pub use envelope::{Actor, CanonRecord, Envelope, RecordActivity, RecordKind};
 pub use evidence::{
     validate_evidence, validate_evidence_batch, EvidenceViolation, FailureClass, RawRecord,
 };
@@ -47,6 +50,12 @@ pub use ids::{
     regime_key, ChangeId, HandoffId, JoinKeyError, PrNumber, ProjectId, RegimeKey, ReviewId,
     RoleId, RunId, ScenarioId, SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder,
     WorkflowEventId,
+};
+pub use jcs::{canonicalize_value, is_valid_jcs_digest, record_jcs_digest};
+pub use provenance::{
+    decision_authority, delegation_authority, is_valid_authority, policy_authority,
+    validate_quote_source, ApprovalMeaning, EvidenceJudgmentKind, QuotedFrom, RecordPointer,
+    TextQuote, UNAPPROVED_POLICY_AUTHORITY,
 };
 pub use records::{
     ApprovalRelay, AuditResult, BriefOverride, Change, ChangeDecision, ChangeState, ChangeStatus,

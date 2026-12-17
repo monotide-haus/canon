@@ -371,7 +371,7 @@ fn latest_verdicts(repo: &Path, scenario: &str) -> Vec<String> {
         .map(|r| {
             (
                 r["at"].as_str().unwrap().to_string(),
-                r["verdict"].as_str().unwrap().to_string(),
+                r["verification"].as_str().unwrap().to_string(),
             )
         })
         .collect();
@@ -409,7 +409,7 @@ fn a_bound_report_decides_the_verdict_of_a_single_scenario_add() {
     };
     let baseline = latest_verdicts(r, "shop.cart.01").len();
 
-    let refused = add("junit:skipped.xml", &["--verdict", "faithful"]);
+    let refused = add("junit:skipped.xml", &["--verification", "faithful"]);
     assert_eq!(
         refused.status.code(),
         Some(2),
@@ -431,7 +431,7 @@ fn a_bound_report_decides_the_verdict_of_a_single_scenario_add() {
         Some("not_applicable")
     );
 
-    let refused = add("junit:failed.xml", &["--verdict", "faithful"]);
+    let refused = add("junit:failed.xml", &["--verification", "faithful"]);
     assert_eq!(refused.status.code(), Some(2), "{}", text(&refused.stderr));
     let out = add("junit:failed.xml", &[]);
     assert!(out.status.success(), "{}", text(&out.stderr));

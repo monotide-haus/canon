@@ -1,12 +1,21 @@
 {
+  "activity": "deferral",
   "actor": {
     "agent_id": "codex-cli",
     "role": "implementer"
   },
   "approver": "journey",
   "at": "2026-11-14T09:30:00Z",
+  "authority": "decision:https://github.com/monotide-haus/canon/pull/147",
   "change_id": "canon-0-41-ci-nextest",
+  "digest": "sha256:17d36f372ec00d2edb14d55b35d25234e7d49127c9eb8de10055c9d7ae59f39b",
   "kind": "change_state",
+  "on_behalf_of": "journey",
+  "quoted_from": {
+    "exact": "the offline job takes 33 minutes 32 seconds, longer than the 30 minutes 1 second it replaces",
+    "source": "https://github.com/monotide-haus/canon/pull/147",
+    "via": "ask"
+  },
   "reason": "the offline job takes 33 minutes 32 seconds, longer than the 30 minutes 1 second it replaces",
   "refs": [
     "https://github.com/monotide-haus/canon/pull/147"
@@ -16,6 +25,6 @@
     "role": "planner",
     "tool": "ask"
   },
-  "schema": 1,
+  "schema": 2,
   "state": "deferred"
 }

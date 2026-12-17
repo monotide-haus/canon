@@ -259,10 +259,16 @@ fn masked(text: &str) -> String {
             && word
                 .chars()
                 .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
-        let digest = (digits >= 40 || digits == 8)
+        let digest = ((digits >= 40 || digits == 8)
             && word
                 .chars()
-                .all(|c| c.is_ascii_digit() || matches!(c, 'a'..='f'));
+                .all(|c| c.is_ascii_digit() || matches!(c, 'a'..='f')))
+            || word.strip_prefix("sha256:").is_some_and(|hex| {
+                hex.len() == 64
+                    && hex
+                        .chars()
+                        .all(|c| c.is_ascii_digit() || matches!(c, 'a'..='f'))
+            });
         out.push_str(&if timestamp {
             format!("<time>{suffix}")
         } else if ulid {

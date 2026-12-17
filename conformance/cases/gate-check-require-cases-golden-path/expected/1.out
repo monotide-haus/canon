@@ -4,3 +4,5 @@ uncovered-cell (1):
   uncovered-cell cart.add — feature surface `cart.add` (root `root`) has no `@case:failure` scenario among its 2 in-scope scenario(s) — its spec covers only other paths; specify what happens on that path
 
 advisory: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
+
+alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=0, no-digest=0) complete(verified=0/4, unverified=4)

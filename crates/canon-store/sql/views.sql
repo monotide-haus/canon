@@ -662,7 +662,7 @@ FROM read_parquet(getenv('CANON_LEARN_ROOT') || '/trajectories/*/*/*/*/*.parquet
 -- it ships the trust-spine logic this is meant to mirror.
 CREATE OR REPLACE VIEW int_evidence_verdicts AS
 SELECT
-    body ->> '$.verdict' AS verdict,
+    coalesce(body ->> '$.verification', body ->> '$.validation', body ->> '$.verdict') AS verdict,
     count(*)             AS n
 FROM stg_records
 WHERE kind = 'evidence'
@@ -688,7 +688,7 @@ CREATE OR REPLACE VIEW int_task_evidence AS
 SELECT
     body ->> '$.task_id'               AS task_id,
     "at"                               AS evidence_at,
-    body ->> '$.verdict'               AS verdict,
+    coalesce(body ->> '$.verification', body ->> '$.verdict') AS verdict,
     body -> '$.actor' ->> '$.agent_id' AS who,
     version_rank
 FROM stg_records
@@ -936,11 +936,12 @@ scenario_evidence AS (
     SELECT
         body ->> '$.project_id'  AS project_id,
         body ->> '$.scenario_id' AS scenario_id,
-        body ->> '$.verdict'     AS verdict
+        coalesce(body ->> '$.verification', body ->> '$.verdict') AS verdict
     FROM stg_records
     WHERE kind = 'evidence'
       AND (body ->> '$.scenario_id') IS NOT NULL
       AND (body ->> '$.project_id') IS NOT NULL
+      AND coalesce(body ->> '$.verification', body ->> '$.verdict') IS NOT NULL
     QUALIFY row_number() OVER (
         PARTITION BY body ->> '$.project_id', body ->> '$.scenario_id'
         ORDER BY version_rank DESC
@@ -1333,9 +1334,9 @@ CREATE OR REPLACE VIEW mart_review_burndown AS
 WITH by_day AS (
     SELECT
         date_trunc('day', "at") AS day,
-        count(*) FILTER (WHERE kind = 'evidence' AND (body ->> '$.verdict') = 'faithful')       AS evidence_faithful,
-        count(*) FILTER (WHERE kind = 'evidence' AND (body ->> '$.verdict') = 'divergent')      AS evidence_divergent,
-        count(*) FILTER (WHERE kind = 'evidence' AND (body ->> '$.verdict') = 'not_applicable') AS evidence_not_applicable,
+        count(*) FILTER (WHERE kind = 'evidence' AND coalesce(body ->> '$.verification', body ->> '$.validation', body ->> '$.verdict') = 'faithful')       AS evidence_faithful,
+        count(*) FILTER (WHERE kind = 'evidence' AND coalesce(body ->> '$.verification', body ->> '$.validation', body ->> '$.verdict') = 'divergent')      AS evidence_divergent,
+        count(*) FILTER (WHERE kind = 'evidence' AND coalesce(body ->> '$.verification', body ->> '$.validation', body ->> '$.verdict') = 'not_applicable') AS evidence_not_applicable,
         count(*) FILTER (WHERE kind = 'divergence' AND (body ->> '$.status') = 'open')                 AS divergence_opened,
         count(*) FILTER (WHERE kind = 'divergence' AND (body ->> '$.status') = 'resolved')              AS divergence_resolved
     FROM stg_records
@@ -1435,9 +1436,11 @@ subject_scenarios AS (
 scenario_latest_verdict AS (
     SELECT
         body ->> '$.scenario_id' AS scenario_id,
-        body ->> '$.verdict'     AS latest_verdict
+        coalesce(body ->> '$.verification', body ->> '$.verdict') AS latest_verdict
     FROM stg_records
-    WHERE kind = 'evidence' AND (body ->> '$.scenario_id') IS NOT NULL
+    WHERE kind = 'evidence'
+      AND (body ->> '$.scenario_id') IS NOT NULL
+      AND coalesce(body ->> '$.verification', body ->> '$.verdict') IS NOT NULL
     QUALIFY row_number() OVER (PARTITION BY body ->> '$.scenario_id' ORDER BY version_rank DESC) = 1
 ),
 coverage AS (

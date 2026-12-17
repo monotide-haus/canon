@@ -410,7 +410,7 @@ impl Planner {
                     .as_ref()
                     .and_then(|change| crate::change_state::closed_refusal(&self.repo_root, change))
                 {
-                    return Err(error.field("--change"));
+                    return Err(error.field("/change"));
                 }
                 let key = (
                     spec.subject.as_ref().map(|s| s.as_str().to_string()),
@@ -438,9 +438,9 @@ impl Planner {
                     .clone();
                 Some(found.map_err(|(old, e)| {
                     if old {
-                        crate::cli_error::refused(crate::old_briefs::CODE, e).hint(atip::Hint::text("run `canon migrate --json` to preview the rewrite, then the human runs `canon migrate --commit --plan-digest <digest>` when it re-binds an approval; nothing was written")).field("--flow")
+                        crate::cli_error::refused(crate::old_briefs::CODE, e).hint(atip::Hint::text("run `canon migrate --json` to preview the rewrite, then the human runs `canon migrate --commit --plan-digest <digest>` when it re-binds an approval; nothing was written")).field("/flow")
                     } else {
-                        crate::cli_error::refused("SCAFFOLD_ARGUMENT_INVALID", e).hint(atip::Hint::text("`canon schema scenarios.create` lists the accepted arguments and their forms")).field("--flow")
+                        crate::cli_error::refused("SCAFFOLD_ARGUMENT_INVALID", e).hint(atip::Hint::text("`canon schema scenarios.create` lists the accepted arguments and their forms")).field("/flow")
                     }
                 })?)
             }
@@ -453,7 +453,7 @@ impl Planner {
                 if let Some(violation) =
                     crate::subject::enum_membership_violation(&self.repo_root, axis, value)
                 {
-                    return Err(crate::cli_error::refused("SCAFFOLD_ARGUMENT_INVALID", violation).hint(atip::Hint::text("`canon schema scenarios.create` lists the accepted arguments and their forms")).field(axis));
+                    return Err(crate::cli_error::refused("SCAFFOLD_ARGUMENT_INVALID", violation).hint(atip::Hint::text("`canon schema scenarios.create` lists the accepted arguments and their forms")).field(atip::pointer([axis])));
                 }
             }
         }
@@ -469,7 +469,7 @@ impl Planner {
                 // own root selection — the SAME [`resolve_spec_root`], so
                 // `--project` means one thing across both commands and an
                 // unresolvable root is never guessed at.
-                let root = resolve_spec_root("canon scenarios create", &self.roots, spec.project.as_ref()).map_err(|msg| crate::cli_error::refused("SPEC_ROOT_REQUIRED", msg).hint(atip::Hint::text("pass --project <id> naming a configured spec root (`specs.roots[]` in canon.yaml)")).field("--project"))?;
+                let root = resolve_spec_root("canon scenarios create", &self.roots, spec.project.as_ref()).map_err(|msg| crate::cli_error::refused("SPEC_ROOT_REQUIRED", msg).hint(atip::Hint::text("pass --project <id> naming a configured spec root (`specs.roots[]` in canon.yaml)")).field("/project"))?;
                 resolve_feature_path(root, tag.area(), tag.surface())
             }
             Some(feature) => {
@@ -485,7 +485,7 @@ impl Planner {
                     return Err(crate::cli_error::refused("FEATURE_PATH_INVALID", format!("`{}` does not resolve under any configured `specs.roots[]` entry ({}); never a silent orphan write outside the validated corpus",
                         resolved.display(),
                         self.roots.iter().map(|r| r.root.display().to_string()).collect::<Vec<_>>().join(", ")
-                    )).hint(atip::Hint::text("put the file under a configured `specs.roots[]` entry, or add its root to canon.yaml")).field("--feature"));
+                    )).hint(atip::Hint::text("put the file under a configured `specs.roots[]` entry, or add its root to canon.yaml")).field("/feature"));
                 }
                 resolved
             }

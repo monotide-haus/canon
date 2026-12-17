@@ -236,11 +236,15 @@ jobs:
   # files, focused non-CLI crate integration targets, and ATIP contract tests
   # under `--workspace --test ...` (zero external dependency recompilation).
   rust-pr-tests:
-    name: targeted integration tests (PR)
+    name: targeted integration tests (PR, ${{ matrix.partition }}/4)
     needs: scope
     if: github.event_name == 'pull_request' && needs.scope.outputs.changed_tests != ''
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -275,11 +279,11 @@ jobs:
       - name: cargo nextest run (targeted integration tests)
         env:
           CHANGED_TESTS: ${{ needs.scope.outputs.changed_tests }}
+          PARTITION: ${{ matrix.partition }}
         run: |
           set -euo pipefail
           read -r -a test_args <<< "$CHANGED_TESTS"
-          cargo nextest run --locked --offline --workspace "${test_args[@]}"
-
+          cargo nextest run --locked --offline --workspace --partition "count:${PARTITION}/4" --no-tests=pass "${test_args[@]}"
   # Fast PR ATIP check: L2 `--static` against `docs/cli/canon.cli.json` and the
   # fixture (no binary build) so L2 fixture coverage and declarations are verified
   # on every PR touching canon-cli, docs/cli/canon.cli.json, or ATIP files, while

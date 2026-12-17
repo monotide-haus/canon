@@ -4,3 +4,5 @@ uncovered-cell (1):
   uncovered-cell experimental.evidence_binding — `experimental.evidence_binding` is present but invalid (`strict` is not a valid value for `mode` (expected one of: off, warn, require)); fix it or remove it — a broken section never reads as off
 
 advisory: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
+
+alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=0, no-digest=0) complete(verified=0/0, unverified=0)

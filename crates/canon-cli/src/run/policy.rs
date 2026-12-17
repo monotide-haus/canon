@@ -13,6 +13,7 @@ pub fn run(cmd: PolicyCommand) -> ExitCode {
             approver,
             note,
             relayed_via,
+            relay_ref,
             actor,
             repo,
             json,
@@ -24,22 +25,27 @@ pub fn run(cmd: PolicyCommand) -> ExitCode {
                 actor: actor.as_deref(),
                 approver: Some(&approver),
                 note: note.as_deref(),
+                relay_ref: relay_ref.as_deref(),
             };
             let relay = match crate::relay::authorize(
                 "canon policy approve",
                 "canon policy approve --approver <their name> --note \"<what they reviewed>\"",
-                "canon policy approve --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --actor <your actor id>",
+                "canon policy approve --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>",
                 &root,
                 call,
             ) {
                 Ok(relay) => relay,
                 Err(e) => return ExitCode::from(e.emit("canon policy approve", json)),
             };
-            ExitCode::from(crate::policy_approval::run_approve(
+            let quoted_from = relay
+                .as_ref()
+                .and_then(|_| crate::relay::quoted_from_of(&call));
+            ExitCode::from(crate::policy_approval::run_approve_with_quote(
                 &repo,
                 &approver,
                 note.as_deref(),
                 relay.as_ref(),
+                quoted_from.as_ref(),
                 json,
             ))
         }

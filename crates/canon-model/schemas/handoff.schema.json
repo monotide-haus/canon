@@ -12,12 +12,30 @@
       "format": "date-time",
       "default": null
     },
+    "activity": {
+      "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordActivity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "actor": {
       "$ref": "#/$defs/Actor"
     },
     "at": {
       "type": "string",
       "format": "date-time"
+    },
+    "authority": {
+      "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "body": {
       "$ref": "#/$defs/HandoffBody"
@@ -48,6 +66,13 @@
       ],
       "format": "date-time",
       "default": null
+    },
+    "digest": {
+      "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "from_role": {
       "description": "The role this handoff's work came FROM — the edge's source\nendpoint (s37-execution-graph-topology). `chain_id`/\n`parent_handoff_id`/`seq` already make a handoff a directed edge\nin a chain, but that edge had no endpoints: `claimed_by` names\nwhoever picked the work up (a claimant, set by\n[`Handoff::transition_to`], absent until `in-progress`) and\n`envelope.actor.role` names whoever WROTE the record, and\nneither is a source→target pair. Without these two, a chain of\nhandoffs cannot answer \"which role handed to which\" — the\nrole-scoped question the flywheel's strategy memory\n(`canon retrieve --role`) and the trust matrix are both keyed on.\n\nCanon-only, like `envelope`/`body`: the donor `handoffs` table\nhas no `from_role`/`to_role` column, so these are NOT part of\nthis type's column-for-column state-machine core (see the\nstruct doc above and `every_field_maps_to_a_handoffs_ts_column`,\nwhich asserts them separately from the donor column table).\n`Option` + `#[serde(default, skip_serializing_if =\n\"Option::is_none\")]`: a handoff written before this field\nexisted, or by the donor CLI (which cannot supply it),\ndeserializes unchanged with `None` — an additive field, no\n`Envelope.schema` bump. The `skip_serializing_if` half is\nload-bearing, not cosmetic, and is why this pair does NOT follow\nthe always-`null` shape of its donor-column siblings\n(`parent_handoff_id`/`claimed_by`, which mirror columns that\nalways exist): a bare `#[serde(default)]` would make every\nalready-stored handoff reserialize with two new `null` keys,\nchanging its content digest and so breaking the write-time\nidempotence that `canon report --check`'s drift gate and ingest\nwatermarks both rest on. An unset endpoint is an ABSENT key,\nbyte-identical to a pre-s37 row — the same discipline\n[`crate::records::Change::subject_ids`] and `Actor::role` already\nfollow.",
@@ -221,6 +246,23 @@
         "in-progress",
         "done",
         "abandoned"
+      ]
+    },
+    "RecordActivity": {
+      "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+      "type": "string",
+      "enum": [
+        "plan-review",
+        "change-review",
+        "scenario-review",
+        "verification",
+        "validation",
+        "audit",
+        "finding-raised",
+        "finding-closed",
+        "deferral",
+        "drop",
+        "reopening"
       ]
     },
     "RecordKind": {

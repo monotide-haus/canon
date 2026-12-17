@@ -923,6 +923,7 @@ fn scenario_records_without_at(repo: &Path) -> Vec<String> {
         .into_iter()
         .map(|mut record| {
             record.as_object_mut().unwrap().remove("at");
+            record.as_object_mut().unwrap().remove("digest");
             record.to_string()
         })
         .collect();

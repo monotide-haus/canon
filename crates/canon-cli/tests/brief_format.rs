@@ -1434,7 +1434,7 @@ fn evidence_add_131_is_refused_when_a_brief_it_judges_is_old_format_and_an_overr
                 "test-run",
                 "--ref",
                 "cargo test",
-                "--verdict",
+                "--verification",
                 "faithful",
                 "--role",
                 "implementer",
@@ -1513,7 +1513,7 @@ fn evidence_add_131_every_governing_change_of_the_subject_is_checked() {
             "test-run",
             "--ref",
             "cargo test",
-            "--verdict",
+            "--verification",
             "faithful",
             "--role",
             "implementer",
@@ -2242,6 +2242,7 @@ fn old_chore_with_review(r: &Path) -> Value {
     let (path, mut body) = found[0].clone();
     body["pins"]["scenario_digest"] =
         Value::from(canon_cli::brief::brief_spec_digest(&old_d).as_str());
+    canon_store::envelope_check::seal_record(canon_model::RecordKind::Review, &mut body).unwrap();
     fs::remove_file(r.join(&path)).unwrap();
     let ledger = Path::new(&path)
         .ancestors()
@@ -2373,6 +2374,8 @@ fn authoring_migrate_22_commit_rewrites_every_brief_keeps_approvals_and_a_second
     );
     let mut expected = old_review;
     expected["pins"]["scenario_digest"] = Value::from(new_pin.as_str());
+    canon_store::envelope_check::seal_record(canon_model::RecordKind::Review, &mut expected)
+        .unwrap();
     assert_eq!(
         new_versions[0].1, expected,
         "every field but the pin is as before"
@@ -2571,6 +2574,8 @@ fn subject_lifecycle_57_a_relayed_migrate_commit_records_the_relay_in_the_backup
             "--json",
             "--relayed-via",
             "AskUserQuestion",
+            "--relay-ref",
+            "issue:1",
         ];
         args.extend(extra);
         canon_as(r, Some("planner"), &args)

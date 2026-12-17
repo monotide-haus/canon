@@ -334,20 +334,22 @@ fn staging_candidate_id(staged_body: &serde_json::Value) -> String {
 /// disagree — the whole recovery guarantee rests on a later call being
 /// able to find, by that field, the record an earlier call wrote here.
 fn committed_body(
+    kind: RecordKind,
     staged_body: &serde_json::Value,
     run_seq: u64,
     staging_id: &str,
-) -> serde_json::Value {
+) -> Result<serde_json::Value, StoreError> {
     let mut body = staged_body.clone();
     let object = body
         .as_object_mut()
-        .expect("an EvidenceRecord's raw body is always a JSON object");
+        .expect("a staged record's raw body is always a JSON object");
     object.insert("run_seq".to_string(), serde_json::json!(run_seq));
     object.insert(
         STAGING_ID_KEY.to_string(),
         serde_json::Value::String(staging_id.to_string()),
     );
-    body
+    canon_store::seal_record(kind, &mut body).map_err(StoreError::Layout)?;
+    Ok(body)
 }
 
 /// Where one already-committed `staging_id` landed — the `run_seq` the
@@ -370,10 +372,14 @@ struct RecoveredCommit {
 /// checks `canon gate promote` makes of a staged evidence candidate (it reads as a record of its kind; it carries the `actor.role`
 /// and the scenario or task that give its `run_seq` partition). A batch that stages many records asks this of each before its first write.
 pub fn judge_evidence_body(body: &serde_json::Value) -> Result<(), Refused> {
-    if let Some(violation) = GitTier::staged_body_violation(RecordKind::Evidence, body) {
+    let mut sealed = body.clone();
+    if let Err(violation) = canon_store::seal_record(RecordKind::Evidence, &mut sealed) {
         return Err(refuse(violation.subject, violation.detail));
     }
-    match serde_json::from_value::<EvidenceRecord>(body.clone()) {
+    if let Some(violation) = GitTier::staged_body_violation(RecordKind::Evidence, &sealed) {
+        return Err(refuse(violation.subject, violation.detail));
+    }
+    match serde_json::from_value::<EvidenceRecord>(sealed) {
         Ok(record) if partition_key(&record).is_some() => Ok(()),
         Ok(record) => Err(refuse(subject_of(&record), "no derivable (role, surface) run_seq partition key: record carries no `actor.role`, or neither a `scenario_id` nor a `task_id`")),
         Err(e) => Err(refuse("<staging>", format!("candidate re-parse failed after passing the staging read's own validation: {e}"))),
@@ -1290,7 +1296,7 @@ fn promote_evidence_candidates(
             *slot
         };
 
-        let body = committed_body(&raw.0, seq, &staging_id);
+        let body = committed_body(RecordKind::Evidence, &raw.0, seq, &staging_id)?;
         let target =
             expected_relative_path(RecordKind::Evidence, &body).map_err(StoreError::Layout)?;
 
@@ -1538,7 +1544,7 @@ fn promote_divergences(
             *slot += 1;
             *slot
         };
-        let body = committed_body(&raw.0, seq, &staging_id);
+        let body = committed_body(RecordKind::Divergence, &raw.0, seq, &staging_id)?;
         let target =
             expected_relative_path(RecordKind::Divergence, &body).map_err(StoreError::Layout)?;
         if !dry_run {

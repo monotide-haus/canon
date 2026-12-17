@@ -289,7 +289,7 @@ fn evidence_add_107_one_invalid_element_writes_nothing_and_points_at_it() {
     let r = f.path();
     let before = tree(r);
 
-    let bad_value = json!([evidence_doc("auth.login.01", "npm test"), {"scenario": "auth.login.02", "class": "test-run", "ref": "npm test", "role": "implementer", "verdict": "great"}]);
+    let bad_value = json!([evidence_doc("auth.login.01", "npm test"), {"scenario": "auth.login.02", "class": "test-run", "ref": "npm test", "role": "implementer", "verification": "great"}]);
     let out = f.run(&[
         "evidence",
         "add",
@@ -300,7 +300,7 @@ fn evidence_add_107_one_invalid_element_writes_nothing_and_points_at_it() {
     let body = json_of(&out);
     assert_eq!(out.status.code(), Some(2), "{body}");
     assert_eq!(body["ok"], false);
-    assert_eq!(body["error"]["field"], "/1/verdict", "{body}");
+    assert_eq!(body["error"]["field"], "/1/verification", "{body}");
     assert_eq!(
         tree(r),
         before,
@@ -388,12 +388,12 @@ fn evidence_add_113_an_explicit_faithful_verdict_over_a_skipped_or_failed_case_i
             "--json",
         ];
         if let Some(verdict) = verdict {
-            args.extend(["--verdict", verdict]);
+            args.extend(["--verification", verdict]);
         }
         f.run(&args)
     };
     let verdict = || {
-        committed(r, "evidence")[0]["verdict"]
+        committed(r, "evidence")[0]["verification"]
             .as_str()
             .unwrap()
             .to_string()
@@ -490,14 +490,14 @@ fn finding_add_09_a_finding_is_a_recorded_observation_never_checked_against_the_
         "--summary",
         "the retry loop never ends",
         "--file-ref",
-        "no/such/file.rs:1-2",
+        "no/such/file.rs",
     ]);
     let findings = committed(r, "finding");
     assert_eq!(findings.len(), 1);
     let finding = &findings[0];
     assert_eq!(finding["summary"], "the retry loop never ends");
     assert_eq!(
-        finding["file_ref"], "no/such/file.rs:1-2",
+        finding["file_ref"], "no/such/file.rs",
         "a path that does not exist is recorded as given"
     );
     assert_eq!(

@@ -415,6 +415,8 @@ fn f1_an_unapproved_or_changed_delegation_is_held_by_both_human_and_relayed_appr
             "Go.",
             "--relayed-via",
             "chat",
+            "--relay-ref",
+            "issue:1",
             "--actor",
             "agent-1",
             "--digest",

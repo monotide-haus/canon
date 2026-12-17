@@ -58,6 +58,15 @@ pub enum DivergenceStateError {
     Unknown(String),
 }
 
+/// `--judgment` clap value parser (`verification` or `validation`, 0.58a F3).
+pub fn judgment_parser(
+) -> impl clap::builder::TypedValueParser<Value = canon_model::EvidenceJudgmentKind> {
+    crate::cli_error::closed_set(["verification", "validation"], |word| {
+        canon_model::EvidenceJudgmentKind::parse(word)
+            .ok_or("expected one of: verification, validation")
+    })
+}
+
 /// `canon divergences add --state <state>`'s state-string ->
 /// `DivergenceStatus` builder (module doc: `stage` accepts ANY
 /// status, not only `Open`). `--reason`/`--expiry` are REQUIRED
@@ -225,6 +234,7 @@ pub fn run_stage(
         detail,
         actor: actor_in(actor_id, role, session),
         at: Utc::now(),
+        authority: crate::authority::for_policy(&repo),
     });
 
     // The scenario's newest divergence already says exactly this: a repeat
@@ -311,6 +321,7 @@ struct CandidateSpec<'a> {
     detail: &'a str,
     actor: Actor,
     at: DateTime<Utc>,
+    authority: String,
 }
 
 /// The staged shape of one divergence: the full record, `run_seq` not yet
@@ -327,9 +338,10 @@ fn candidate(spec: CandidateSpec<'_>) -> Divergence {
         detail,
         actor,
         at,
+        authority,
     } = spec;
     let record = Divergence::new(DivergenceFields {
-        envelope: Envelope::new(1, RecordKind::Divergence, at, actor),
+        envelope: Envelope::current(RecordKind::Divergence, at, actor).with_authority(authority),
         project_id: project_id.clone(),
         scenario_id: scenario_id.clone(),
         sha: sha.clone(),
@@ -437,6 +449,7 @@ fn run_commit(verb: &str, status: DivergenceStatus, args: CommitArgs<'_>) -> u8 
         detail,
         actor: actor_in(actor_id, role, session),
         at: Utc::now(),
+        authority: crate::authority::for_policy(&repo),
     });
 
     // The record is staged, then promoted into the ledger: both must take it before the first write.
@@ -504,8 +517,16 @@ pub struct AcceptArgs {
     pub actor_id: String,
     pub role: RoleId,
     pub session_id: Option<SessionId>,
+    /// Optional target judgment kind (`verification` or `validation`, 0.58a F3).
+    pub judgment: Option<canon_model::EvidenceJudgmentKind>,
+    /// Optional target evidence role (0.58a F3).
+    pub evidence_role: Option<RoleId>,
     /// Set when an agent records the acceptance for a human (0.32).
     pub relay: Option<canon_model::ApprovalRelay>,
+    /// Human principal on whose behalf an agent relayed this acceptance (0.58a F2).
+    pub on_behalf_of: Option<String>,
+    /// Source and verbatim quote for a relayed acceptance (0.58a F2).
+    pub quoted_from: Option<canon_model::QuotedFrom>,
     pub json: bool,
 }
 
@@ -519,7 +540,7 @@ fn not_reviewer(role: &RoleId) -> CliError {
         ),
     )
     .reason("NOT_REVIEWER")
-    .field("--role")
+    .field("/role")
     .hint(atip::Hint::text(
         "pass --role reviewer (or declare --as reviewer)",
     ))
@@ -544,9 +565,9 @@ pub(crate) fn check_role(role: Option<&RoleId>) -> Result<(), CliError> {
 /// code: `0` on success, `2` refused.
 pub fn run_accept(repo: &Path, args: &AcceptArgs) -> u8 {
     const CMD: &str = "canon divergences accept";
-    let invalid = |message: String, field: &str| {
+    let invalid = |message: String, ptr: &str| {
         crate::cli_error::refused("DIVERGENCE_ARGUMENT_INVALID", message)
-            .field(field).hint(atip::Hint::text(format!("give {field} a value and run `canon divergences accept` again; `canon schema divergences.accept --json` lists every flag")))
+            .field(ptr).hint(atip::Hint::text("give the argument a value and run `canon divergences accept` again; `canon schema divergences.accept --json` lists every flag"))
             .emit(CMD, args.json)
     };
     if args.role.as_str() != "reviewer" {
@@ -556,19 +577,19 @@ pub fn run_accept(repo: &Path, args: &AcceptArgs) -> u8 {
         return invalid(
             "--tracking is empty: name where the gap is tracked (an issue URL or reference)"
                 .to_string(),
-            "--tracking",
+            "/tracking",
         );
     }
     if args.reason.trim().is_empty() {
         return invalid(
             "--reason is empty: say why the gap is accepted".to_string(),
-            "--reason",
+            "/reason",
         );
     }
     if args.scenario_ids.is_empty() {
         return invalid(
             "no scenario to accept: give --scenario <id> (repeatable)".to_string(),
-            "--scenario",
+            "/scenarios",
         );
     }
     let mut scenario_ids: Vec<&ScenarioId> = Vec::new();
@@ -672,14 +693,42 @@ pub fn run_accept(repo: &Path, args: &AcceptArgs) -> u8 {
     }
     // Every refusal is behind us: the index refresh this writer owes (`effectNote`) happens now, with the first acceptance.
     crate::inventory::refresh_stale_index(&repo, CMD);
-    let mut wrote: Vec<(String, std::path::PathBuf)> = Vec::new();
+    let decision_authority =
+        crate::authority::for_decision(args.quoted_from.as_ref().map(|q| q.source.as_str()));
+    // Resolve the target `(role, judgment_kind)` cell for every scenario before writing anything.
+    let mut targets: Vec<(
+        &canon_model::Scenario,
+        Option<RoleId>,
+        canon_model::EvidenceJudgmentKind,
+    )> = Vec::with_capacity(scenarios.len());
     for scenario in &scenarios {
+        let Some((target_role, target_kind)) = resolve_accept_target(
+            &context,
+            scenario,
+            args.judgment,
+            args.evidence_role.as_ref(),
+        ) else {
+            return crate::cli_error::refused(
+                "DIVERGENCE_CONFLICT",
+                format!(
+                    "{} has no divergent {} judgment to accept",
+                    scenario.scenario_id.as_str(),
+                    args.judgment.map_or("evidence", canon_model::EvidenceJudgmentKind::as_str)
+                ),
+            )
+            .reason("NOT_DIVERGENT")
+            .hint(atip::Hint::text(
+                "pass `--judgment verification|validation` matching a divergent latest judgment on the scenario",
+            ))
+            .emit(CMD, args.json);
+        };
+        targets.push((scenario, target_role, target_kind));
+    }
+    let mut wrote: Vec<(String, std::path::PathBuf)> = Vec::new();
+    for (scenario, target_role, target_kind) in &targets {
         let record = candidate(CandidateSpec {
             project_id: &scenario.project_id,
             scenario_id: &scenario.scenario_id,
-            // The commit the divergent evidence was attested against; an
-            // acceptance binds to evidence, not to an app state, so a
-            // scenario whose evidence carries no commit gets the null one.
             sha: &canon_gate::acceptance::evidence_sha(&context, scenario)
                 .unwrap_or_else(|| Sha::parse("0".repeat(40)).expect("forty hex digits")),
             code: None,
@@ -687,15 +736,25 @@ pub fn run_accept(repo: &Path, args: &AcceptArgs) -> u8 {
                 reason: args.reason.clone(),
                 tracking: args.tracking.clone(),
                 expiry: args.expiry,
-                checks: Some(canon_gate::freshness::current_checks(&context, scenario)),
+                role: target_role.clone(),
+                judgment_kind: Some(*target_kind),
+                checks: Some(canon_gate::freshness::current_checks_for(
+                    &context,
+                    scenario,
+                    target_role.as_ref().map(RoleId::as_str),
+                    *target_kind,
+                )),
                 evidence: Vec::new(),
                 relay: args.relay.clone(),
+                on_behalf_of: args.on_behalf_of.clone(),
+                quoted_from: args.quoted_from.clone(),
             },
             round: 1,
             reviewer: &args.reviewer,
             detail: &args.reason,
             actor: actor.clone(),
             at,
+            authority: decision_authority.clone(),
         });
         let failure = match stage_and_promote(&context.ctx.ledger_root, &record) {
             Ok(target) => {
@@ -752,6 +811,62 @@ pub fn run_accept(repo: &Path, args: &AcceptArgs) -> u8 {
         },
     );
     0
+}
+
+/// Select the `(evidence_role, judgment_kind)` cell to accept for `scenario` (0.58a F3):
+/// respects explicit `--judgment` / `--evidence-role`, prefers an uncovered divergent judgment
+/// over an already-covered one, and accepts a divergent validation even when no verification exists.
+fn resolve_accept_target(
+    ctx: &canon_gate::GateContext,
+    scenario: &canon_model::Scenario,
+    want_kind: Option<canon_model::EvidenceJudgmentKind>,
+    want_role: Option<&RoleId>,
+) -> Option<(Option<RoleId>, canon_model::EvidenceJudgmentKind)> {
+    let id = scenario.scenario_id.as_str();
+    let mut candidates: Vec<(Option<RoleId>, canon_model::EvidenceJudgmentKind, bool)> = Vec::new();
+    let collect =
+        |map: &std::collections::BTreeMap<
+            canon_gate::ledger::CellKey,
+            canon_gate::ledger::LedgerEntry,
+        >,
+         kind: canon_model::EvidenceJudgmentKind,
+         out: &mut Vec<(Option<RoleId>, canon_model::EvidenceJudgmentKind, bool)>| {
+            for ((_, role_opt), entry) in canon_gate::ledger::verdicts_of(map, id) {
+                if entry.verdict != canon_model::EvidenceVerdict::Divergent {
+                    continue;
+                }
+                if let Some(req_role) = want_role {
+                    if role_opt.as_deref() != Some(req_role.as_str()) {
+                        continue;
+                    }
+                }
+                let parsed_role = role_opt.as_deref().and_then(|r| RoleId::parse(r).ok());
+                let covered = matches!(
+                    canon_gate::acceptance::held_for(ctx, scenario, role_opt.as_deref(), kind),
+                    Some(canon_gate::acceptance::Held::Holds(_))
+                );
+                out.push((parsed_role, kind, covered));
+            }
+        };
+    if want_kind.is_none() || want_kind == Some(canon_model::EvidenceJudgmentKind::Verification) {
+        collect(
+            canon_gate::ledger::latest_verdicts(ctx),
+            canon_model::EvidenceJudgmentKind::Verification,
+            &mut candidates,
+        );
+    }
+    if want_kind.is_none() || want_kind == Some(canon_model::EvidenceJudgmentKind::Validation) {
+        collect(
+            canon_gate::ledger::latest_validations(ctx),
+            canon_model::EvidenceJudgmentKind::Validation,
+            &mut candidates,
+        );
+    }
+    candidates
+        .iter()
+        .find(|(_, _, covered)| !covered)
+        .or_else(|| candidates.first())
+        .map(|(role, kind, _)| (role.clone(), *kind))
 }
 
 /// `canon divergences list [--as-of <timestamp>]` (task 4.5): the S9
@@ -1018,6 +1133,7 @@ mod tests {
             detail: "",
             actor: Actor::new_unattributed("legacy-writer"),
             at: Utc::now(),
+            authority: "unapproved-policy".to_string(),
         });
         let malformed_location = stage(&gate_ctx_root(&dir), &malformed).unwrap();
 

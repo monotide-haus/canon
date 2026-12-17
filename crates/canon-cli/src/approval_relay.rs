@@ -8,12 +8,14 @@
 //!
 //! The file's format is `crates/canon-model/schemas/approval-relay.schema.json` (0.57, #237), generated from
 //! [`ApprovalRelayEntry`]. A file that is not JSON or breaks the schema is [`Unreadable`], never read as empty: `canon briefs
-//! approve` refuses it (`APPROVAL_RELAY_CORRUPT`) rather than overwrite the entries it holds, and `canon status` warns
+//! approve` refuses it (`RECORD_CORRUPT`) rather than overwrite the entries it holds, and `canon status` warns
 //! (`APPROVAL_RELAY_UNREADABLE`).
 
+use canon_model::files::approval::{
+    ApprovalRelayEntry, ApprovalRelayEntryV1, ApprovalRelayEntryV2,
+};
+use canon_model::QuotedFrom;
 use std::path::{Path, PathBuf};
-
-use canon_model::files::approval::ApprovalRelayEntry;
 
 use crate::file_schema::{self, File};
 
@@ -61,29 +63,112 @@ pub fn read(brief: &Path) -> Result<Vec<ApprovalRelayEntry>, Unreadable> {
             file_schema::describe(&violations)
         )));
     }
-    serde_json::from_value(value).map_err(|e| unreadable(e.to_string()))
+    let entries: Vec<ApprovalRelayEntry> =
+        serde_json::from_value(value).map_err(|e| unreadable(e.to_string()))?;
+    // 0.58a F2: validate format-2 entries carry format==2 and well-formed quoted_from.
+    for entry in &entries {
+        if let ApprovalRelayEntry::V2(v2) = entry {
+            if v2.format != 2 {
+                return Err(unreadable(format!(
+                    "unsupported approval-relay entry format `{}` (expected 2)",
+                    v2.format
+                )));
+            }
+            if v2.on_behalf_of.trim().is_empty() || !v2.quoted_from.is_well_formed() {
+                return Err(unreadable(
+                    "QUOTE_MISSING: format-2 entry carries invalid `on_behalf_of` or `quoted_from`"
+                        .to_string(),
+                ));
+            }
+        }
+    }
+    Ok(entries)
 }
 
-/// The reference recorded for the approval at `digest`.
+/// Find a format-2 entry matching `(digest, approved_at)`, else fall back to a legacy
+/// format-1 entry matching `digest`.
+pub fn entry_of(
+    brief: &Path,
+    digest: &str,
+    approved_at: Option<&str>,
+) -> Result<Option<ApprovalRelayEntry>, Unreadable> {
+    let entries = read(brief)?;
+    if let Some(at) = approved_at {
+        if let Some(found) = entries.iter().find(|e| match e {
+            ApprovalRelayEntry::V2(v2) => v2.digest == digest && v2.approved_at == at,
+            ApprovalRelayEntry::V1(_) => false,
+        }) {
+            return Ok(Some(found.clone()));
+        }
+    }
+    Ok(entries
+        .into_iter()
+        .find(|e| matches!(e, ApprovalRelayEntry::V1(v1) if v1.digest == digest)))
+}
+
+/// The reference recorded for the approval at `digest` (and optional `approved_at`).
 pub fn reference_of(brief: &Path, digest: &str) -> Result<Option<String>, Unreadable> {
     Ok(read(brief)?
         .into_iter()
-        .find(|entry| entry.digest == digest)
-        .map(|entry| entry.reference))
+        .rev()
+        .find(|entry| entry.digest() == digest)
+        .map(|entry| entry.reference().to_string()))
 }
 
-/// `entries` with the entry of `digest` replaced by `reference`, or deleted when there is none.
+/// Find a format-2 entry matching `(digest, approved_at)`.
+pub fn find_v2<'a>(
+    entries: &'a [ApprovalRelayEntry],
+    digest: &str,
+    approved_at: &str,
+) -> Option<&'a ApprovalRelayEntryV2> {
+    entries.iter().find_map(|e| match e {
+        ApprovalRelayEntry::V2(v2) if v2.digest == digest && v2.approved_at == approved_at => {
+            Some(v2)
+        }
+        _ => None,
+    })
+}
+
+/// Append a 0.58a format-2 entry keyed by `(digest, approved_at)` without clobbering
+/// earlier approvals of the same digest (two approvals of one brief text keep two entries).
+pub fn appended_v2(
+    mut entries: Vec<ApprovalRelayEntry>,
+    digest: &str,
+    approved_at: &str,
+    on_behalf_of: &str,
+    quoted_from: QuotedFrom,
+) -> Vec<ApprovalRelayEntry> {
+    let exists = entries.iter().any(|e| {
+        matches!(
+            e,
+            ApprovalRelayEntry::V2(v2)
+                if v2.digest == digest && v2.approved_at == approved_at
+        )
+    });
+    if !exists {
+        entries.push(ApprovalRelayEntry::V2(ApprovalRelayEntryV2 {
+            format: 2,
+            digest: digest.to_string(),
+            approved_at: approved_at.to_string(),
+            on_behalf_of: on_behalf_of.to_string(),
+            quoted_from,
+        }));
+    }
+    entries
+}
+
+/// Legacy replacement helper (retained for tests / V1 compatibility).
 pub fn replaced(
     mut entries: Vec<ApprovalRelayEntry>,
     digest: &str,
     reference: Option<&str>,
 ) -> Vec<ApprovalRelayEntry> {
-    entries.retain(|entry| entry.digest != digest);
+    entries.retain(|entry| entry.digest() != digest);
     if let Some(reference) = reference {
-        entries.push(ApprovalRelayEntry {
+        entries.push(ApprovalRelayEntry::V1(ApprovalRelayEntryV1 {
             digest: digest.to_string(),
             reference: reference.to_string(),
-        });
+        }));
     }
     entries
 }
@@ -100,25 +185,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_digest_has_one_entry_and_a_missing_reference_deletes_it() {
-        let entries = replaced(Vec::new(), "sha256:a", Some("one"));
-        let entries = replaced(entries, "sha256:b", Some("two"));
-        let entries = replaced(entries, "sha256:a", Some("three"));
-        assert_eq!(
-            entries
-                .iter()
-                .filter(|entry| entry.digest == "sha256:a")
-                .map(|entry| entry.reference.as_str())
-                .collect::<Vec<_>>(),
-            ["three"]
+    fn v2_entries_keep_two_approvals_of_one_digest() {
+        let qf = QuotedFrom {
+            source: "issue:123".into(),
+            via: "ask".into(),
+            exact: "approved".into(),
+            prefix: None,
+            suffix: None,
+        };
+        let entries = appended_v2(
+            Vec::new(),
+            "sha256:a",
+            "2026-12-17T01:00:00Z",
+            "alice",
+            qf.clone(),
         );
-        let entries = replaced(entries, "sha256:a", None);
-        assert_eq!(
-            entries,
-            vec![ApprovalRelayEntry {
-                digest: "sha256:b".into(),
-                reference: "two".into()
-            }]
-        );
+        let entries = appended_v2(entries, "sha256:a", "2026-12-17T02:00:00Z", "alice", qf);
+        assert_eq!(entries.len(), 2);
     }
 }

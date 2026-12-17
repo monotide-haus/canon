@@ -4,3 +4,5 @@ malformed-evidence (1):
   malformed-evidence kind=finding/c-cart_1_1_<digest8>.json — unreadable finding record: resolution_sha: disposition is `fixed` but no `resolution_sha` names the commit that closed it (malformed); require_review.block_on_findings cannot tell whether it is an open blocker, so the gate fails closed — fix or remove the record
 
 advisory: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
+
+alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=0, no-digest=1) complete(verified=1/1, unverified=0)

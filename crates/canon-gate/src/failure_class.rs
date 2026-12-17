@@ -103,14 +103,20 @@ pub enum FailureClass {
     /// never uses it for a verdict; `canon migrate` renames it (0.30
     /// `ledger-naming`). Always on, whatever the policy.
     OldLayout,
+    /// A committed record's JCS `digest` does not match its recomputed
+    /// RFC 8785 digest (0.58a F1, `canon-gate/record-digest-mismatch`).
+    RecordDigestMismatch,
+    /// A committed record failed strict generation-dispatch validation
+    /// (`UNKNOWN_GENERATION`, `HYBRID_FIELDS`, `DIGEST_MISSING`,
+    /// `QUOTE_MISSING`, invalid `authority` or `activity`; 0.58a F1).
+    RecordMalformed,
 }
 
 impl FailureClass {
-    /// All eleven classes, in [`FAILURE_CLASSES`]'s own order — the one
+    /// All thirteen classes, in [`FAILURE_CLASSES`]'s own order — the one
     /// iteration point [`FAILURE_CLASSES`] and
-    /// [`FailureClass::from_str_exact`] both walk, so "ten classes"
-    /// is asserted structurally, not by a comment that can drift.
-    pub const ALL: [FailureClass; 11] = [
+    /// [`FailureClass::from_str_exact`] both walk.
+    pub const ALL: [FailureClass; 13] = [
         FailureClass::UncoveredCell,
         FailureClass::UnreviewedPromotion,
         FailureClass::TrustBelowRequired,
@@ -122,6 +128,8 @@ impl FailureClass {
         FailureClass::OpenBlocker,
         FailureClass::FalseSuccess,
         FailureClass::OldLayout,
+        FailureClass::RecordDigestMismatch,
+        FailureClass::RecordMalformed,
     ];
 
     /// The stable, grep-able wire string. Matches
@@ -141,6 +149,8 @@ impl FailureClass {
             FailureClass::OpenBlocker => "open-blocker",
             FailureClass::FalseSuccess => "false-success",
             FailureClass::OldLayout => "old-layout",
+            FailureClass::RecordDigestMismatch => "record-digest-mismatch",
+            FailureClass::RecordMalformed => "record-malformed",
         }
     }
 
@@ -158,7 +168,7 @@ impl FailureClass {
 /// enum, is what a shell hook or a fixture's `expected_failures.txt`
 /// greps against (static-gate.md §3.1's rationale for a plain string
 /// list over an `Enum`).
-pub const FAILURE_CLASSES: [&str; 11] = [
+pub const FAILURE_CLASSES: [&str; 13] = [
     "uncovered-cell",
     "unreviewed-promotion",
     "trust-below-required",
@@ -170,9 +180,9 @@ pub const FAILURE_CLASSES: [&str; 11] = [
     "open-blocker",
     "false-success",
     "old-layout",
+    "record-digest-mismatch",
+    "record-malformed",
 ];
-
-/// One gate violation — mirrors `tools/parity.py::Violation(cls,
 /// subject, detail)` + its `.line()` wire-format renderer exactly
 /// (static-gate.md §3.1).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -274,7 +284,7 @@ mod tests {
     }
 
     #[test]
-    fn all_has_exactly_eleven_classes_no_duplicates() {
+    fn all_has_exactly_thirteen_classes_no_duplicates() {
         let mut seen = std::collections::HashSet::new();
         for class in FailureClass::ALL {
             assert!(
@@ -283,6 +293,6 @@ mod tests {
                 class.as_str()
             );
         }
-        assert_eq!(seen.len(), 11);
+        assert_eq!(seen.len(), 13);
     }
 }

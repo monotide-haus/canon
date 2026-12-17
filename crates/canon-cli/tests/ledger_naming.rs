@@ -34,7 +34,12 @@ fn well_formed(kind: &str) -> Value {
 
 /// First 8 hex digits of SHA-256 over the canonical JSON (sorted keys, compact).
 fn d8(body: &Value) -> String {
-    Sha256::digest(serde_json::to_vec(body).unwrap())
+    let mut body = body.clone();
+    if body.get("digest").is_some() {
+        let d = canon_model::jcs::record_jcs_digest(&body).unwrap();
+        body["digest"] = json!(d);
+    }
+    Sha256::digest(serde_json::to_vec(&body).unwrap())
         .iter()
         .take(4)
         .map(|b| format!("{b:02x}"))
@@ -608,6 +613,7 @@ fn ledger_naming_05_a_long_name_hashes_its_free_text_component() {
 fn finding_n(seq: u64) -> Value {
     let mut f = well_formed("finding");
     f["seq"] = json!(seq);
+    canon_store::envelope_check::seal_record(RecordKind::Finding, &mut f).unwrap();
     f
 }
 
@@ -824,7 +830,7 @@ fn evidence_add(repo: &Path, extra: &[&str]) -> Output {
         "test-run",
         "--ref",
         "r",
-        "--verdict",
+        "--verification",
         "faithful",
         "--actor",
         "a",
@@ -1654,7 +1660,7 @@ fn ledger_naming_18_keyless_evidence_is_refused_by_the_model_for_every_writer() 
             "test-run",
             "--ref",
             "r",
-            "--verdict",
+            "--verification",
             "faithful",
             "--summary",
             "s",

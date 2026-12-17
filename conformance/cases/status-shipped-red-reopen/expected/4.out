@@ -1,2 +1,2 @@
 canon subjects move: checkout → verifying — written directly; nothing to promote
-next: canon evidence add --scenario checkout.pay.03 --project root --class test-run --role implementer --actor <unit> --session <session> --verdict faithful --ref "<test command>" — checkout: 1 of 3 scenario(s) have no evidence; attest each, then `canon gate promote` (`write.promote: manual`)
+next: canon evidence add --scenario checkout.pay.03 --project root --class test-run --role implementer --actor <unit> --session <session> --verification faithful --ref "<test command>" — checkout: 1 of 3 scenario(s) have no evidence; attest each, then `canon gate promote` (`write.promote: manual`)

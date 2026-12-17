@@ -306,6 +306,7 @@ fn index_changes(repo: &Path, plan: &Plan, names: &migrate_names::Plan) -> bool 
 #[derive(Debug, Default)]
 pub struct RelayArgs {
     pub via: Option<String>,
+    pub relay_ref: Option<String>,
     pub actor: Option<String>,
     pub approver: Option<String>,
     pub note: Option<String>,
@@ -489,17 +490,22 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
     };
     // A plan that re-binds an `Approved:` line or a review pin is the human's to commit.
     let mut relay = None;
+    let mut quoted_from = None;
     if matches!(mode, Mode::Commit(_)) && (briefs.rebinds() || relay_args.via.is_some()) {
         let human_call = safe_plan.commit_command();
-        let relay_call = format!("{human_call} --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --actor <your actor id>");
+        let relay_call = format!("{human_call} --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>");
         let call = crate::relay::Call {
             via: relay_args.via.as_deref(),
             actor: relay_args.actor.as_deref(),
             approver: relay_args.approver.as_deref(),
             note: relay_args.note.as_deref(),
+            relay_ref: relay_args.relay_ref.as_deref(),
         };
         match crate::relay::authorize("canon migrate", &human_call, &relay_call, &repo, call) {
             Ok(found) => {
+                quoted_from = found
+                    .as_ref()
+                    .and_then(|_| crate::relay::quoted_from_of(&call));
                 relay = found.map(|found| canon_model::ApprovalRelay {
                     approver: relay_args.approver.as_ref().map(|a| a.trim().to_string()),
                     answer: relay_args.note.as_ref().map(|n| n.trim().to_string()),
@@ -658,7 +664,9 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
         log.line(format!("canon migrate: renamed {} record file(s) to the 0.30 rule (kind=<kind>/<components>_<digest8>.json)", names.moves.len()));
     }
     if let Some(dir) = backup_path.as_ref() {
-        if let Err(e) = migrate_briefs::apply(&repo, &briefs, dir, relay.as_ref()) {
+        if let Err(e) =
+            migrate_briefs::apply(&repo, &briefs, dir, relay.as_ref(), quoted_from.as_ref())
+        {
             return stopped("STOPPED", format!("{e}; running `canon migrate` again finishes the rest"), "fix what the message names, then run `canon migrate` again; the originals are in .canon/migrate-backup/")
                 .emit("canon migrate", json);
         }

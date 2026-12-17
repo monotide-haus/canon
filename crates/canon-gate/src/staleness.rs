@@ -216,7 +216,7 @@ fn fold_latest_green_cells(ctx: &GateContext) -> Vec<GreenCell> {
         |c| c.digest.as_str(),
     )
     .into_values()
-    .filter(|c| matches!(c.record.verdict, EvidenceVerdict::Faithful))
+    .filter(|c| c.record.verification_verdict() == Some(EvidenceVerdict::Faithful))
     .filter(|c| !c.of_an_undeclared_scenario(ctx) && !c.of_a_set_aside_scenario(ctx))
     .map(|c| GreenCell {
         subject: c.subject,

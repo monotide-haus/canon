@@ -1,13 +1,16 @@
 {
+  "activity": "verification",
   "actor": {
     "agent_id": "codex-cli",
     "role": "implementer"
   },
   "at": "2026-07-10T12:00:00Z",
+  "authority": "unapproved-policy",
+  "digest": "sha256:fa1521d657f2353d70d7743ae2de058bd32d11ea5337aa5cd83cf2ed0ffa2b17",
   "kind": "evidence",
   "run_id": "01J0Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9",
   "scenario_id": "world.place-lock.01",
-  "schema": 1,
+  "schema": 2,
   "task_id": "s1-state-model-join-spine#6.2",
-  "verdict": "faithful"
+  "verification": "faithful"
 }

@@ -654,8 +654,8 @@ mod tests {
         assert_eq!(handoff.to_role, None);
         assert_eq!(
             handoff.envelope.schema,
-            1,
-            "`Handoff` gained the role endpoints and correctly stayed at generation 1: a `Handoff`'s `at` is derivation-time, so two generations of one `handoff_id` can never tie on `at` and the fold needs no discriminator between them (`RecordKind::schema_version`'s bump rule, `s38-evidence-bearing-memory`) — additive-ness alone is NOT the reason"
+            RecordKind::Handoff.schema_version(),
+            "0.58a F1 bumped every closed kind's generation by one (`Handoff` 1 -> 2)"
         );
 
         let json = serde_json::to_value(&handoff).unwrap();

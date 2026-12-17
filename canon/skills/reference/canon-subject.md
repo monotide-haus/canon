@@ -448,7 +448,7 @@ release, ask with the harness question tool, count only an explicit answer, then
 record it:
 
 ```text
-canon changes defer <change> --reason "<their words>" --ref <link or date> --approver <their name> --relayed-via <the question tool> --actor <your actor id>
+canon changes defer <change> --reason "<their words>" --ref <link or date> --approver <their name> --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>
 ```
 
 `canon changes drop <change>` takes the same options (`canon skills get
@@ -804,7 +804,7 @@ Status fails closed rather than suggest progress the gate would refuse:
 
 ```json
 {
-  "statusVersion": 4,
+  "statusVersion": 5,
   "canonVersion": "0.29.0",
   "policy": { "present": true, "spec_coverage": { "require_evidence": true, "scope": [], "exclude_lanes": [], "require_cases": ["failure"], "require_review": { "scope": ["verifying", "shipped"], "distinct_actor": true, "block_on_findings": true } } },
   "warnings": [],
@@ -884,7 +884,7 @@ in 0.16, when `next[].command` stopped always being a command line
 0.17, when `brief.proposal` was removed: the canon `brief.md` is
 `brief.brief`, with `briefExists` and `source`. It is `4` since 0.31, when the
 `brief` object became the `briefs` list.
-The two set-aside fields are additions: `statusVersion` stays `4`.
+The two set-aside fields are additions; `statusVersion` became `5` in 0.58a when verification and validation split (`validated` added alongside `evidenced`, `divergent`, `accepted`).
 
 `subjects create`, `adopt`, `unadopt` and `move` write their records directly; the
 human-readable success line ends `— written directly; nothing to

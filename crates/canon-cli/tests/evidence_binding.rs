@@ -108,7 +108,7 @@ fn require_mode_holds_a_scenario_to_a_passing_report_and_warn_never_fails() {
         &[
             "--report",
             "junit:reports/junit.xml",
-            "--verdict",
+            "--verification",
             "faithful",
         ],
     );

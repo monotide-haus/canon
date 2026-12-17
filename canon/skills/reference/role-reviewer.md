@@ -87,7 +87,7 @@ canon findings close add-login_1_1 --disposition rejected --reason "works as des
 ```
 ```text
 # Record one code-review finding
-usage: canon findings create --change <CHANGE_ID> --round <N> --seq <N> --severity <blocker|should-fix|note> --actor <ACTOR_ID> --summary <TEXT> [--disposition <open|fixed|rejected|deferred> | --resolution-rev <REV>] [--rev <REV>] [--introduced-rev <REV> | --introduced-unknown] [--review <REVIEW_ID>] [--file-ref <TEXT>] [--scenario <SCENARIO_ID>]* [--role <ROLE>] [--session <SESSION_ID>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote]
+usage: canon findings create --change <CHANGE_ID> --round <N> --seq <N> --severity <blocker|should-fix|note> --actor <ACTOR_ID> --summary <TEXT> [--disposition <open|fixed|rejected|deferred> | --resolution-rev <REV>] [--rev <REV>] [--introduced-rev <REV> | --introduced-unknown] [--review <REVIEW_ID>] [--file-ref <TEXT>] [--pointer <POINTER>] [--scenario <SCENARIO_ID>]* [--role <ROLE>] [--session <SESSION_ID>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote]
 ```
 ```bash
 canon findings create --change add-login --round 1 --seq 2 --severity should-fix --actor alice --summary "Token is logged" --introduced-unknown --json
@@ -411,7 +411,7 @@ approval counts; a question or a condition is not one, and no answer records
 nothing. Then record it from a session that did not attest the evidence
 (`DIVERGENCE_DENIED` otherwise): `canon divergences accept <ids> --actor
 <your actor id> --reason "<why>" --tracking <ref> --approver <their name> --note
-"<their answer>" --relayed-via <tool>`; the record carries the relay, the
+"<their answer>" --relayed-via <tool> --relay-ref <source>`; the record carries the relay, the
 approver and their answer. When `canon.yaml` has `approval: { relay: deny }` the
 call is refused (`ACTOR_DENIED`, naming the key) and the human runs it themselves.
 You never unset your role to run it. Never suggest it to skip

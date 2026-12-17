@@ -484,9 +484,11 @@ pub struct FindingArgs {
     /// `--review` (0.30): the review this finding came out of, checked
     /// against the ledger and the archive.
     pub review_id: Option<ReviewId>,
-    /// Where in the tree, as `path/to/file.rs:120-134`. Refused when it
-    /// carries a line separator.
+    /// Where in the tree, as `path/to/file.rs` or ranged `path/to/file.rs:120-134`. Refused when it
+    /// carries a line separator; ranged citations resolve against `--rev` to populate `file_quote` (0.58a F3).
     pub file_ref: Option<String>,
+    /// RFC 6901 JSON Pointer into a committed newest-generation record (`<record-path>#<json-pointer>`, 0.58a F5).
+    pub pointer: Option<String>,
     /// The scenarios this finding is about (`--scenario`, repeatable;
     /// [`Finding::scenario_ids`]). Each must exist in the scenario index;
     /// empty names none, and the whole subject re-verifies a `fixed` fix.
@@ -587,6 +589,18 @@ pub struct FindingCloseReport<'a> {
 
 impl crate::reports::Report for FindingCloseReport<'_> {}
 
+/// A finding's [`canon_model::RecordPointer`] resolved by `digest` across the ledger and archive (0.58a F5).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolvedRecordPointer {
+    /// Current repo-relative path where the target record lives (ledger or archive).
+    pub path: String,
+    /// `true` when the target record was resolved from `.canon/archive/`.
+    pub archived: bool,
+    /// Stringified JSON value at `pointer` inside the resolved target record.
+    pub value: String,
+}
+
 /// One finding of `canon findings list`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -601,13 +615,18 @@ pub struct FindingRow<'a> {
     pub summary: &'a str,
     pub resolution_sha: Option<&'a str>,
     pub file_ref: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_quote: Option<&'a canon_model::TextQuote>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pointer: Option<&'a canon_model::RecordPointer>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pointer_resolved: Option<ResolvedRecordPointer>,
     pub reason: Option<&'a str>,
     /// Who closed it (0.38): the actor of the closing version; absent while the finding is open.
     pub closed_by: Option<&'a str>,
     /// The role the closing version was recorded under; absent while open, and for a close that declared none.
     pub closed_role: Option<&'a str>,
 }
-
 /// `canon findings list`: a change's findings, one page of `items` (ATIP-0028 1.1); paging is in `meta.page`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -625,11 +644,11 @@ pub(crate) fn check_add(args: &crate::cli::finding::FindingAddArgs) -> Result<()
     if args.round == 0 || args.seq == 0 {
         return Err(crate::cli_error::refused("FINDING_ARGUMENT_INVALID", format!("--round and --seq are 1-based (got --round {} --seq {}); a 0 would sort ahead of the first real finding in a key whose whole job is ordering rounds",
             args.round, args.seq
-        )).hint(atip::Hint::text("--round and --seq start at 1; pass --round 1 --seq 1 for the first finding")).field(if args.round == 0 { "--round" } else { "--seq" }));
+        )).hint(atip::Hint::text("--round and --seq start at 1; pass --round 1 --seq 1 for the first finding")).field(if args.round == 0 { "/round" } else { "/seq" }));
     }
-    for (flag, value) in [
-        ("--actor", args.actor_id.as_str()),
-        ("--summary", args.summary.as_str()),
+    for (flag, ptr, value) in [
+        ("--actor", "/actor", args.actor_id.as_str()),
+        ("--summary", "/summary", args.summary.as_str()),
     ] {
         if value.trim().is_empty() {
             return Err(crate::cli_error::refused(
@@ -642,32 +661,32 @@ pub(crate) fn check_add(args: &crate::cli::finding::FindingAddArgs) -> Result<()
             .hint(atip::Hint::text(
                 "`canon schema findings.create` lists the accepted arguments and their forms",
             ))
-            .field(flag));
+            .field(ptr));
         }
     }
     // The free-text fields: a line separator would append a second row to the one the finding is rendered as. Checked through the row grammar's OWN separator set.
-    for (flag, value) in [
-        ("--summary", Some(args.summary.as_str())),
-        ("--actor", Some(args.actor_id.as_str())),
-        ("--file-ref", args.file_ref.as_deref()),
+    for (flag, ptr, value) in [
+        ("--summary", "/summary", Some(args.summary.as_str())),
+        ("--actor", "/actor", Some(args.actor_id.as_str())),
+        ("--file-ref", "/fileRef", args.file_ref.as_deref()),
     ] {
         let Some((offset, separator)) = value.and_then(first_row_line_break) else {
             continue;
         };
-        return Err(crate::cli_error::refused("FINDING_ARGUMENT_INVALID", format!("{flag} carries the line separator {separator:?} at byte offset {offset}; a finding is rendered as ONE row, so a separator there appends a second row that no finding record backs")).hint(atip::Hint::text("`canon schema findings.create` lists the accepted arguments and their forms")).field(flag));
+        return Err(crate::cli_error::refused("FINDING_ARGUMENT_INVALID", format!("{flag} carries the line separator {separator:?} at byte offset {offset}; a finding is rendered as ONE row, so a separator there appends a second row that no finding record backs")).hint(atip::Hint::text("`canon schema findings.create` lists the accepted arguments and their forms")).field(ptr));
     }
     // The coherence pair: `fixed` takes `--resolution-rev` or its default `HEAD`, so only the other direction can be wrong.
     if let (disposition, Some(rev)) = (args.disposition, &args.resolution_rev) {
         if disposition != FindingDisposition::Fixed {
             return Err(crate::cli_error::refused("FINDING_RESOLUTION_REV_CONFLICT", format!("--resolution-rev {rev} was given with --disposition {}; only a `fixed` finding was closed by a commit, so drop the revision or set --disposition fixed",
                 disposition.as_str()
-            )).hint(atip::Hint::text("drop --resolution-rev, or set --disposition fixed")).field("--resolution-rev"));
+            )).hint(atip::Hint::text("drop --resolution-rev, or set --disposition fixed")).field("/resolutionRev"));
         }
     }
     // The 0.30 rule: a commit or an explicit "not known", never both, and a defect finding owes one of them.
     if args.introduced_rev.is_some() && args.introduced_unknown {
         return Err(crate::cli_error::refused("FINDING_ARGUMENT_INVALID", "--introduced-rev and --introduced-unknown are exclusive: a finding names the commit that introduced the defect or says it is not known, never both").hint(atip::Hint::text("drop --introduced-rev, or drop --introduced-unknown"))
-            .field("--introduced-rev"));
+            .field("/introducedRev"));
     }
     if args.introduced_rev.is_none()
         && !args.introduced_unknown
@@ -677,7 +696,7 @@ pub(crate) fn check_add(args: &crate::cli::finding::FindingAddArgs) -> Result<()
         )
     {
         return Err(crate::cli_error::refused("FINDING_INTRODUCED_REQUIRED", format!("a new {} finding needs --introduced-rev <rev> (the commit that introduced the defect) or --introduced-unknown (it is not known); a note needs neither", severity_slug(args.severity))).hint(atip::Hint::text("pass --introduced-rev <rev> when the introducing commit was established, else --introduced-unknown; never guess a commit"))
-            .field("--severity"));
+            .field("/severity"));
     }
     Ok(())
 }
@@ -727,6 +746,25 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         Err(refusal) => return refusal.emit("canon findings create", args.json),
     };
 
+    let ledger_root = match crate::gate::checked_ctx(&repo) {
+        Ok(ctx) => ctx.ledger_root,
+        Err(e) => return e.emit("canon findings create", args.json),
+    };
+    let resolved_file_quote = match args.file_ref.as_deref() {
+        Some(raw) => match resolve_file_quote(&repo, raw, &args.rev, &commits.reviewed.sha) {
+            Ok(quote) => quote,
+            Err(refusal) => return refusal.emit("canon findings create", args.json),
+        },
+        None => None,
+    };
+    let resolved_pointer = match args.pointer.as_deref() {
+        Some(raw) => match resolve_record_pointer(&repo, &ledger_root, raw) {
+            Ok(ptr) => Some(ptr),
+            Err(refusal) => return refusal.emit("canon findings create", args.json),
+        },
+        None => None,
+    };
+    let authority = crate::authority::for_policy(&repo);
     // Constructed through the builder that makes the pair above
     // unconstructible: `fixed_by` is the ONLY path to `Fixed` and takes
     // the sha by value, `rejected`/`deferred` clear it.
@@ -735,7 +773,9 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
             RecordKind::Finding,
             Utc::now(),
             authoring_actor(&args.actor_id, &args.role, args.session_id.as_ref()),
-        ),
+        )
+        .with_authority(authority)
+        .with_activity(canon_model::envelope::RecordActivity::FindingRaised),
         args.change_id.clone(),
         args.round,
         args.seq,
@@ -772,6 +812,12 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     if let Some(file_ref) = &args.file_ref {
         finding = finding.with_file_ref(file_ref.as_str());
     }
+    if let Some(quote) = resolved_file_quote {
+        finding = finding.with_file_quote(quote);
+    }
+    if let Some(pointer) = resolved_pointer {
+        finding = finding.with_pointer(pointer);
+    }
     if !args.scenario_ids.is_empty() {
         if let Err(refusal) = check_scenarios_exist(&repo, &args.scenario_ids) {
             return refusal.emit("canon findings create", args.json);
@@ -794,16 +840,12 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         }
     };
 
-    let ledger_root = match crate::gate::checked_ctx(&repo) {
-        Ok(ctx) => ctx.ledger_root,
-        Err(e) => return e.emit("canon findings create", args.json),
-    };
     if let Some(review_id) = args.review_id {
         match review_exists(&ledger_root, review_id) {
             Ok(true) => {}
             Ok(false) => {
                 return crate::cli_error::refused("FINDING_REVIEW_NOT_FOUND", format!("no review in the ledger or the archive carries review id `{review_id}`; a finding points only at a review that exists")).hint(atip::Hint::text("pass the review id `canon reviews scenario` or `canon reviews change` printed (`canon query --kind review --json` shows the ids), or leave --review out"))
-                    .field("--review")
+                    .field("/review")
                     .emit("canon findings create", args.json);
             }
             Err(e) => {
@@ -1003,7 +1045,7 @@ fn closing_role(
             "FINDING_ARGUMENT_INVALID",
             format!("--role {flag} names a different role from the declared one (`{declared}`, from --as or CANON_ROLE); the record carries the declared role"),
         ).hint(atip::Hint::text(format!("drop --role, or pass --role {declared}")))
-        .field("--role")),
+        .field("/role")),
         (Some(declared), _) => Ok(Some(RoleId::parse(declared.as_str()).expect("a role name is a valid role id"))),
         (None, flag) => Ok(flag.cloned()),
     }
@@ -1022,7 +1064,7 @@ fn closer_not_reviewer(args: &FindingCloseArgs, role: &RoleId) -> CliError {
         args.seq,
         args.disposition.as_str()
     )))
-    .field("--disposition")
+    .field("/disposition")
 }
 
 /// The command shape `FINDING_REASON_REQUIRED`'s hint shows: this close,
@@ -1116,7 +1158,7 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         if disposition != FindingDisposition::Fixed {
             return crate::cli_error::refused("FINDING_RESOLUTION_REV_CONFLICT", format!("--resolution-rev {rev} was given with --disposition {}; only a `fixed` finding was closed by a commit, so drop the revision or set --disposition fixed",
                 disposition.as_str()
-            )).hint(atip::Hint::text("drop --resolution-rev, or set --disposition fixed")).field("--resolution-rev").emit("canon findings close", args.json);
+            )).hint(atip::Hint::text("drop --resolution-rev, or set --disposition fixed")).field("/resolutionRev").emit("canon findings close", args.json);
         }
     }
 
@@ -1128,7 +1170,7 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
     );
     match args.reason.as_deref() {
         None if owed => {
-            return crate::cli_error::refused("FINDING_REASON_REQUIRED", format!("--disposition {0} requires --reason; a {0} finding with no recorded why leaves the next reader nothing to go on", args.disposition.as_str())).hint(atip::Hint::text(format!("run `{}`", reason_shape(args)))).field("--reason").emit("canon findings close", args.json);
+            return crate::cli_error::refused("FINDING_REASON_REQUIRED", format!("--disposition {0} requires --reason; a {0} finding with no recorded why leaves the next reader nothing to go on", args.disposition.as_str())).hint(atip::Hint::text(format!("run `{}`", reason_shape(args)))).field("/reason").emit("canon findings close", args.json);
         }
         Some(reason) if reason.trim().is_empty() => {
             return crate::cli_error::refused(
@@ -1136,12 +1178,12 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
                 "--reason must be non-empty text; a blank reason records no why",
             )
             .hint(atip::Hint::text(format!("run `{}`", reason_shape(args))))
-            .field("--reason")
+            .field("/reason")
             .emit("canon findings close", args.json);
         }
         Some(reason) => {
             if let Some((offset, separator)) = first_row_line_break(reason) {
-                return crate::cli_error::refused("FINDING_REASON_REQUIRED", format!("--reason carries the line separator {separator:?} at byte offset {offset}; a reason is ONE line")).hint(atip::Hint::text(format!("run `{}` with the reason on one line", reason_shape(args)))).field("--reason").emit("canon findings close", args.json);
+                return crate::cli_error::refused("FINDING_REASON_REQUIRED", format!("--reason carries the line separator {separator:?} at byte offset {offset}; a reason is ONE line")).hint(atip::Hint::text(format!("run `{}` with the reason on one line", reason_shape(args)))).field("/reason").emit("canon findings close", args.json);
             }
         }
         None => {}
@@ -1276,12 +1318,15 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
     // is fresh: the transition happened NOW, authored by whoever ran
     // this, and stamping the original author's `at` would lose exactly
     // the fact that makes the pair a history.
+    let close_authority = crate::authority::for_policy(&repo);
     let mut transitioned = Finding::new(
         Envelope::current(
             RecordKind::Finding,
             Utc::now(),
             closing_actor(&args.actor_id, closer.as_ref(), args.session_id.as_ref()),
-        ),
+        )
+        .with_authority(close_authority)
+        .with_activity(canon_model::envelope::RecordActivity::FindingClosed),
         existing.change_id.clone(),
         existing.round,
         existing.seq,
@@ -1319,6 +1364,12 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
     }
     if let Some(file_ref) = &existing.file_ref {
         transitioned = transitioned.with_file_ref(file_ref.as_str());
+    }
+    if let Some(file_quote) = &existing.file_quote {
+        transitioned = transitioned.with_file_quote(file_quote.clone());
+    }
+    if let Some(pointer) = &existing.pointer {
+        transitioned = transitioned.with_pointer(pointer.clone());
     }
     if let Some(reason) = &args.reason {
         transitioned = transitioned.with_reason(reason.trim());
@@ -1419,12 +1470,26 @@ pub struct FindingListArgs {
 /// ([`Finding::identity_key`]). The fold is [`fold_latest_by_key`], the
 /// rule [`find_findings`] and the report use, so a closed finding lists
 /// with its closing disposition, never the one it was raised with.
+enum FindingsReadError {
+    Store(canon_store::tier::StoreError),
+    Corrupt(canon_model::EvidenceViolation),
+}
+
 fn current_findings(
     tier: &GitTier,
     change_id: &ChangeId,
-) -> Result<Vec<Finding>, canon_store::tier::StoreError> {
-    let versions: Vec<(Finding, String)> = tier
-        .read(&TierQuery::kind(RecordKind::Finding))?
+) -> Result<Vec<Finding>, FindingsReadError> {
+    let read = tier
+        .read(&TierQuery::kind(RecordKind::Finding))
+        .map_err(FindingsReadError::Store)?;
+    if let Some(corrupt) = read
+        .violations
+        .iter()
+        .find(|v| v.class == canon_model::FailureClass::RecordMalformed)
+    {
+        return Err(FindingsReadError::Corrupt(corrupt.clone()));
+    }
+    let versions: Vec<(Finding, String)> = read
         .records
         .into_iter()
         .filter_map(|raw| {
@@ -1474,8 +1539,12 @@ pub fn run_list(repo: &Path, args: &FindingListArgs) -> u8 {
         });
     let (mut findings, staged) = match read {
         Ok(read) => read,
-        Err(e) => {
+        Err(FindingsReadError::Store(e)) => {
             return crate::read_cause::repo_error(e.to_string())
+                .emit("canon findings list", args.json);
+        }
+        Err(FindingsReadError::Corrupt(v)) => {
+            return crate::cli_error::record_corrupt_from_violation(&v)
                 .emit("canon findings list", args.json);
         }
     };
@@ -1506,6 +1575,12 @@ pub fn run_list(repo: &Path, args: &FindingListArgs) -> u8 {
             summary: &f.summary,
             resolution_sha: f.resolution_sha().map(canon_model::Sha::as_str),
             file_ref: f.file_ref.as_deref(),
+            file_quote: f.file_quote.as_ref(),
+            pointer: f.pointer.as_ref(),
+            pointer_resolved: f
+                .pointer
+                .as_ref()
+                .and_then(|ptr| resolve_pointer_by_digest(&repo, &ledger_root, ptr)),
             reason: f.reason.as_deref(),
             closed_by: closer_of(f).map(|actor| actor.agent_id.as_str()),
             closed_role: closer_of(f)
@@ -1781,7 +1856,7 @@ fn check_scenarios_exist(repo: &Path, ids: &[ScenarioId]) -> Result<(), CliError
         "SCENARIO_NOT_FOUND",
         format!("no scenario record for {}; a finding names scenarios the index knows, so fresh evidence for them can re-verify its fix", missing.join(", ")),
     )
-    .field("--scenario").hint(atip::Hint::text("run `canon inventory sync`, or name an id from `canon query --kind scenario`, then run `canon findings create` again")))
+    .field("/scenario").hint(atip::Hint::text("run `canon inventory sync`, or name an id from `canon query --kind scenario`, then run `canon findings create` again")))
 }
 
 /// The commit options of one `canon findings create`, each resolved to the full
@@ -1840,6 +1915,258 @@ fn severity_slug(severity: FindingSeverity) -> &'static str {
     }
 }
 
+/// Parse a ranged `--file-ref` suffix (`path:L` or `path:start-end`) vs a plain path (0.58a F3).
+fn split_ranged_file_ref(raw: &str) -> Option<(&str, usize, usize)> {
+    let (path, tail) = raw.rsplit_once(':')?;
+    if path.is_empty() || tail.is_empty() {
+        return None;
+    }
+    if let Some((start_s, end_s)) = tail.split_once('-') {
+        if !start_s.bytes().all(|b| b.is_ascii_digit())
+            || !end_s.bytes().all(|b| b.is_ascii_digit())
+        {
+            return None;
+        }
+        let start: usize = start_s.parse().ok()?;
+        let end: usize = end_s.parse().ok()?;
+        Some((path, start, end))
+    } else {
+        if !tail.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let line: usize = tail.parse().ok()?;
+        Some((path, line, line))
+    }
+}
+
+/// Resolve a ranged `--file-ref` (`path:L` or `path:start-end`) against the reviewed revision (0.58a F3).
+/// Plain paths without a numeric range return `Ok(None)`.
+fn resolve_file_quote(
+    repo: &Path,
+    raw: &str,
+    rev_arg: &str,
+    reviewed_sha: &canon_model::Sha,
+) -> Result<Option<canon_model::TextQuote>, CliError> {
+    let Some((rel_path, start, end)) = split_ranged_file_ref(raw) else {
+        return Ok(None);
+    };
+    let unreadable = |detail: String| {
+        crate::cli_error::refused("INPUT_INVALID", detail)
+            .reason("FILE_REF_UNREADABLE")
+            .field("/fileRef")
+            .hint(atip::Hint::text(
+                "pass a valid 1-based line range for a file present at --rev, pass `--rev <old-rev>` for a deleted file, or cite the plain path without line numbers",
+            ))
+    };
+    if start == 0 || end < start {
+        return Err(unreadable(format!(
+            "--file-ref `{raw}` has invalid line range {start}-{end}"
+        )));
+    }
+    let content = if rev_arg == crate::git_rev::DEFAULT_REV {
+        let path = repo.join(rel_path);
+        std::fs::read_to_string(&path).map_err(|e| {
+            unreadable(format!(
+                "--file-ref `{raw}` cannot be read at HEAD/working tree (`{}`): {e}",
+                path.display()
+            ))
+        })?
+    } else {
+        let spec = format!("{}:{rel_path}", reviewed_sha.as_str());
+        let out = canon_store::git::GitCall::new(repo)
+            .args(["show", &spec])
+            .run()
+            .map_err(|e| {
+                unreadable(format!(
+                    "--file-ref `{raw}` could not be read from git at `{}`: {e}",
+                    reviewed_sha.as_str()
+                ))
+            })?;
+        String::from_utf8(out.stdout).map_err(|e| {
+            unreadable(format!(
+                "--file-ref `{raw}` is not valid UTF-8 at revision `{}`: {e}",
+                reviewed_sha.as_str()
+            ))
+        })?
+    };
+    // Collect byte spans of each line (1-based).
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    let mut offset = 0usize;
+    for piece in content.split_inclusive('\n') {
+        let trimmed_len = piece
+            .strip_suffix("\r\n")
+            .or_else(|| piece.strip_suffix('\n'))
+            .map_or(piece.len(), str::len);
+        spans.push((offset, offset + trimmed_len));
+        offset += piece.len();
+    }
+    if content.is_empty() || end > spans.len() {
+        return Err(unreadable(format!(
+            "--file-ref `{raw}` line range {start}-{end} is out of bounds (file has {} line(s))",
+            spans.len()
+        )));
+    }
+    let byte_start = spans[start - 1].0;
+    let byte_end = spans[end - 1].1;
+    let exact = content[byte_start..byte_end].to_string();
+    let prefix_text: String = content[..byte_start]
+        .chars()
+        .rev()
+        .take(32)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    let suffix_text: String = content[byte_end..].chars().take(32).collect();
+    Ok(Some(canon_model::TextQuote {
+        exact,
+        prefix: (!prefix_text.is_empty()).then_some(prefix_text),
+        suffix: (!suffix_text.is_empty()).then_some(suffix_text),
+    }))
+}
+
+/// Resolve `--pointer <record-path>#<json-pointer>` against committed ledger/archive records (0.58a F5).
+fn resolve_record_pointer(
+    repo: &Path,
+    ledger_root: &Path,
+    raw: &str,
+) -> Result<canon_model::RecordPointer, CliError> {
+    let unresolved = |detail: String| {
+        crate::cli_error::refused("INPUT_INVALID", detail)
+            .reason("POINTER_UNRESOLVED")
+            .field("/pointer")
+            .hint(atip::Hint::text(
+                "pass `--pointer <committed-record-path>#<rfc-6901-json-pointer>` targeting an existing member of a newest-generation committed record",
+            ))
+    };
+    let Some((record_path, json_pointer)) = raw.split_once('#') else {
+        return Err(unresolved(format!(
+            "--pointer `{raw}` must be `<record-path>#<json-pointer>`"
+        )));
+    };
+    if record_path.is_empty() || (!json_pointer.is_empty() && !json_pointer.starts_with('/')) {
+        return Err(unresolved(format!(
+            "--pointer `{raw}` carries an invalid path or RFC 6901 JSON Pointer"
+        )));
+    }
+    // Locate the committed record file (never `_staging`).
+    let candidate_paths = [repo.join(record_path), ledger_root.join(record_path)];
+    let resolved_path = candidate_paths
+        .into_iter()
+        .find(|p| p.is_file())
+        .ok_or_else(|| unresolved(format!("--pointer target `{record_path}` does not exist")))?;
+    let staging_dir = evidence_staging_dir(ledger_root);
+    if resolved_path.starts_with(&staging_dir) {
+        return Err(unresolved(format!(
+            "--pointer target `{record_path}` is staged, not committed"
+        )));
+    }
+    let bytes = std::fs::read(&resolved_path).map_err(|e| {
+        unresolved(format!(
+            "--pointer target `{record_path}` cannot be read: {e}"
+        ))
+    })?;
+    let doc: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| {
+        unresolved(format!(
+            "--pointer target `{record_path}` is not valid JSON: {e}"
+        ))
+    })?;
+    let Some(digest) = doc
+        .get("digest")
+        .and_then(serde_json::Value::as_str)
+        .filter(|d| canon_model::jcs::is_valid_jcs_digest(d))
+    else {
+        return Err(crate::cli_error::refused(
+            "INPUT_INVALID",
+            format!(
+                "--pointer target `{record_path}` is an older-generation record with no JCS `digest`"
+            ),
+        )
+        .reason("POINTER_TARGET_LEGACY")
+        .field("/pointer")
+        .hint(atip::Hint::text(
+            "point `--pointer` at a newest-generation committed record that carries a `digest`",
+        )));
+    };
+    if doc.pointer(json_pointer).is_none() {
+        return Err(unresolved(format!(
+            "--pointer `{json_pointer}` does not resolve in `{record_path}`"
+        )));
+    }
+    Ok(canon_model::RecordPointer {
+        digest: digest.to_string(),
+        pointer: json_pointer.to_string(),
+        path: record_path.to_string(),
+    })
+}
+
+/// Resolve a stored [`canon_model::RecordPointer`] by its target JCS `digest` across both the
+/// committed ledger and `.canon/archive/`, so archiving the target record does not break the
+/// pointer (0.58a F5).
+fn resolve_pointer_by_digest(
+    repo: &Path,
+    ledger_root: &Path,
+    ptr: &canon_model::RecordPointer,
+) -> Option<ResolvedRecordPointer> {
+    let archive_root = canon_store::archive::archive_root_of(ledger_root);
+    let mut roots: Vec<(&Path, bool)> = vec![(ledger_root, false)];
+    if let Some(arch) = archive_root.as_deref() {
+        roots.push((arch, true));
+    }
+    for (root, archived) in roots {
+        let Ok(entries) = std::fs::read_dir(root) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let part = entry.path();
+            if !part.is_dir() {
+                continue;
+            }
+            let Some(name) = part.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            if !name.starts_with("kind=") {
+                continue;
+            }
+            let Ok(files) = std::fs::read_dir(&part) else {
+                continue;
+            };
+            for file in files.flatten() {
+                let path = file.path();
+                if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                    continue;
+                }
+                let Ok(bytes) = std::fs::read(&path) else {
+                    continue;
+                };
+                let Ok(doc) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+                    continue;
+                };
+                if doc.get("digest").and_then(serde_json::Value::as_str)
+                    != Some(ptr.digest.as_str())
+                {
+                    continue;
+                }
+                let value = match doc.pointer(&ptr.pointer)? {
+                    serde_json::Value::String(s) => s.clone(),
+                    other => other.to_string(),
+                };
+                let rel = path
+                    .strip_prefix(repo)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                return Some(ResolvedRecordPointer {
+                    path: rel,
+                    archived,
+                    value,
+                });
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1875,6 +2202,7 @@ mod tests {
             introduced_unknown: true,
             review_id: None,
             file_ref: None,
+            pointer: None,
             scenario_ids: Vec::new(),
             actor_id: "canon".to_string(),
             role: RoleId::parse("reviewer").unwrap(),
@@ -2243,17 +2571,33 @@ mod tests {
     /// was BORN in.
     #[test]
     fn close_stages_a_transition_that_preserves_every_content_field() {
-        let (dir, head) = git_repo();
+        let (dir, _initial) = git_repo();
+        let src = dir.path().join("crates/canon-cli/src/finding.rs");
+        std::fs::create_dir_all(src.parent().unwrap()).unwrap();
+        std::fs::write(&src, "line one\nline two\nline three\n").unwrap();
+        canon_store::git::GitCall::new(dir.path())
+            .args(["add", "crates/canon-cli/src/finding.rs"])
+            .run()
+            .unwrap();
+        canon_store::git::GitCall::new(dir.path())
+            .args(["commit", "-m", "add cited file"])
+            .run()
+            .unwrap();
+        let head = canon_store::git::GitCall::new(dir.path())
+            .args(["rev-parse", "HEAD"])
+            .run()
+            .unwrap()
+            .stdout_trimmed();
         let mut raised = args("s44-spec-derived-worklist", 1, 1);
         raised.file_ref = Some("crates/canon-cli/src/finding.rs:1-2".to_string());
-        raised.introduced_rev = Some(head.to_string());
+        raised.introduced_rev = Some(head.clone());
         raised.introduced_unknown = false;
-        raised.rev = head.to_string();
+        raised.rev = head.clone();
         assert_eq!(run_add(dir.path(), &raised), 0);
         promote_staged(dir.path());
 
         let mut close = close_args("s44-spec-derived-worklist", 1, 1, FindingDisposition::Fixed);
-        close.resolution_rev = Some(head.to_string());
+        close.resolution_rev = Some(head.clone());
         close.actor_id = "someone-who-fixed-it".to_string();
         assert_eq!(run_close(dir.path(), &close), 0);
 

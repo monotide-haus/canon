@@ -24,12 +24,13 @@ use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::envelope::{Actor, CanonRecord, Envelope, RecordKind};
+use crate::envelope::{Actor, CanonRecord, Envelope, RecordActivity, RecordKind};
 use crate::evidence::{EvidenceViolation, FailureClass};
 use crate::ids::{
     is_kebab_slug, ChangeId, PrNumber, ProjectId, RegimeKey, ReviewId, RoleId, RunId, ScenarioId,
     SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder, WorkflowEventId,
 };
+use crate::provenance::{EvidenceJudgmentKind, QuotedFrom, RecordPointer, TextQuote};
 use crate::trust::{FlaggedOverlay, TrustLifecycle};
 
 /// A `Change`'s lifecycle state (proposal → tasks → archive).
@@ -1194,9 +1195,66 @@ pub struct ReviewPins {
 pub struct CheckPin {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
-    pub verdict: EvidenceVerdict,
+    /// Legacy pre-0.58a verdict (reads as `verification`). Absent on 0.58a+ records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verdict: Option<EvidenceVerdict>,
+    /// 0.58a verification verdict (F3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification: Option<EvidenceVerdict>,
+    /// 0.58a validation verdict (F3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validation: Option<EvidenceVerdict>,
     /// Sorted, each once.
     pub checks: Vec<String>,
+}
+
+impl CheckPin {
+    /// Build a 0.58a verification check pin.
+    pub fn for_verification(
+        role: Option<String>,
+        verdict: EvidenceVerdict,
+        checks: Vec<String>,
+    ) -> Self {
+        Self {
+            role,
+            verdict: None,
+            verification: Some(verdict),
+            validation: None,
+            checks,
+        }
+    }
+
+    /// Build a 0.58a validation check pin.
+    pub fn for_validation(
+        role: Option<String>,
+        verdict: EvidenceVerdict,
+        checks: Vec<String>,
+    ) -> Self {
+        Self {
+            role,
+            verdict: None,
+            verification: None,
+            validation: Some(verdict),
+            checks,
+        }
+    }
+
+    /// Resolve the pin's `(judgment_kind, verdict)` across legacy (`verdict`) and 0.58a (`verification`/`validation`).
+    pub fn judgment(&self) -> Option<(EvidenceJudgmentKind, EvidenceVerdict)> {
+        if let Some(v) = self.verification {
+            Some((EvidenceJudgmentKind::Verification, v))
+        } else if let Some(v) = self.validation {
+            Some((EvidenceJudgmentKind::Validation, v))
+        } else {
+            self.verdict
+                .map(|v| (EvidenceJudgmentKind::Verification, v))
+        }
+    }
+
+    /// Effective verdict regardless of generation or judgment kind.
+    pub fn effective_verdict(&self) -> Option<EvidenceVerdict> {
+        self.judgment().map(|(_, v)| v)
+    }
 }
 
 /// What a review's spec pin covers (0.15 D1).
@@ -1320,6 +1378,10 @@ pub struct ApprovalRelay {
 /// and `canon gate check` read it ([`crate::fold`] only reports it).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "Accepted carries provenance fields and keeps flat serde wire shape"
+)]
 pub enum DivergenceStatus {
     Open,
     Resolved,
@@ -1334,6 +1396,14 @@ pub enum DivergenceStatus {
         tracking: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         expiry: Option<DateTime<Utc>>,
+        /// Role whose divergent judgment this acceptance covers (0.58a F3). Absent on pre-0.58a acceptances
+        /// (which cover every role's verification).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        role: Option<RoleId>,
+        /// Which judgment kind this acceptance covers (`verification` or `validation`, 0.58a F3).
+        /// Absent on pre-0.58a acceptances (which cover `verification`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        judgment_kind: Option<EvidenceJudgmentKind>,
         /// The scenario's latest evidence at acceptance (0.23): verdict and
         /// checks per role, the pin a review carries.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1345,6 +1415,12 @@ pub enum DivergenceStatus {
         /// Set when an agent recorded the acceptance for a human (0.32).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         relay: Option<ApprovalRelay>,
+        /// Human principal on whose behalf an agent relayed this acceptance (0.58a F2).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        on_behalf_of: Option<String>,
+        /// Source and verbatim quote for a relayed acceptance (0.58a F2).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quoted_from: Option<QuotedFrom>,
     },
 }
 
@@ -1884,7 +1960,15 @@ pub struct EvidenceRecord {
     pub scenario_id: Option<ScenarioId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run_id: Option<RunId>,
-    pub verdict: EvidenceVerdict,
+    /// Legacy pre-0.58a verdict (gen 1 only; reads as `verification`). Absent on gen 2+ records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verdict: Option<EvidenceVerdict>,
+    /// 0.58a verification judgment (gen 2+, mutually exclusive with `validation`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification: Option<EvidenceVerdict>,
+    /// 0.58a validation judgment (gen 2+, mutually exclusive with `verification`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validation: Option<EvidenceVerdict>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -1969,21 +2053,29 @@ impl EvidenceRecord {
     /// `injected_guidance: Vec::new()` precedent for an additive field
     /// no early caller needs to set. Use the `with_*` builders below to
     /// set them.
+    /// Construct a verification evidence record. For gen 2+ envelopes stamps `verification`
+    /// (and `activity: verification` when absent); for gen 1 legacy envelopes stamps `verdict`.
     pub fn new(
-        envelope: Envelope,
+        mut envelope: Envelope,
         task_id: Option<TaskId>,
         scenario_id: Option<ScenarioId>,
         run_id: Option<RunId>,
         verdict: EvidenceVerdict,
     ) -> Self {
         debug_assert_eq!(envelope.kind, RecordKind::Evidence);
+        let is_legacy = envelope.schema < RecordKind::Evidence.schema_version();
+        if !is_legacy && envelope.activity.is_none() {
+            envelope.activity = Some(RecordActivity::Verification);
+        }
         Self {
             envelope,
             project_id: None,
             task_id,
             scenario_id,
             run_id,
-            verdict,
+            verdict: is_legacy.then_some(verdict),
+            verification: (!is_legacy).then_some(verdict),
+            validation: None,
             lifecycle: None,
             flagged: None,
             evidence_sha: None,
@@ -2003,6 +2095,76 @@ impl EvidenceRecord {
         }
     }
 
+    /// Construct a 0.58a validation evidence record (`validation` + `activity: validation`).
+    pub fn new_validation(
+        mut envelope: Envelope,
+        task_id: Option<TaskId>,
+        scenario_id: Option<ScenarioId>,
+        run_id: Option<RunId>,
+        validation: EvidenceVerdict,
+    ) -> Self {
+        debug_assert_eq!(envelope.kind, RecordKind::Evidence);
+        envelope.activity = Some(RecordActivity::Validation);
+        Self {
+            envelope,
+            project_id: None,
+            task_id,
+            scenario_id,
+            run_id,
+            verdict: None,
+            verification: None,
+            validation: Some(validation),
+            lifecycle: None,
+            flagged: None,
+            evidence_sha: None,
+            run_seq: None,
+            surface_ref: Vec::new(),
+            approval: None,
+            attachments: Vec::new(),
+            audit: None,
+            brief_override: None,
+            code_tree: None,
+            worktree_dirty: None,
+            ci: None,
+            proof: None,
+            environment: None,
+            workflow: None,
+            step: None,
+        }
+    }
+
+    /// Resolve this record's judgment kind and verdict across gen 1 (`verdict` -> Verification)
+    /// and gen 2+ (`verification` or `validation`).
+    pub fn judgment(&self) -> Option<(EvidenceJudgmentKind, EvidenceVerdict)> {
+        if let Some(v) = self.verification {
+            Some((EvidenceJudgmentKind::Verification, v))
+        } else if let Some(v) = self.validation {
+            Some((EvidenceJudgmentKind::Validation, v))
+        } else {
+            self.verdict
+                .map(|v| (EvidenceJudgmentKind::Verification, v))
+        }
+    }
+
+    /// Effective verdict value (verification, validation, or legacy `verdict`).
+    pub fn effective_verdict(&self) -> EvidenceVerdict {
+        self.judgment()
+            .map_or(EvidenceVerdict::Divergent, |(_, v)| v)
+    }
+
+    /// Verification verdict (gen 2 `verification` or gen 1 `verdict`), `None` for validation records.
+    pub fn verification_verdict(&self) -> Option<EvidenceVerdict> {
+        if self.validation.is_some() {
+            None
+        } else {
+            self.verification.or(self.verdict)
+        }
+    }
+
+    /// Validation verdict (`None` for verification/legacy records).
+    pub fn validation_verdict(&self) -> Option<EvidenceVerdict> {
+        self.validation
+    }
     /// The level this record proves at: its `proof`, `package` when it names none.
     pub fn proof_level(&self) -> ProofLevel {
         self.proof.unwrap_or(ProofLevel::DEFAULT)
@@ -2069,6 +2231,9 @@ impl EvidenceRecord {
 
     pub fn with_audit(mut self, audit: EvidenceAudit) -> Self {
         self.audit = Some(audit);
+        if self.envelope.schema >= RecordKind::Evidence.schema_version() {
+            self.envelope.activity = Some(RecordActivity::Audit);
+        }
         self
     }
 
@@ -2088,9 +2253,14 @@ impl EvidenceRecord {
         self
     }
 
-    /// Whether this is an audited outcome rather than a declared one.
+    /// Whether this is an audited outcome rather than a declared one (gen 1: `audit` payload;
+    /// gen 2+: `activity == audit`).
     pub fn is_audit(&self) -> bool {
-        self.audit.is_some()
+        if self.envelope.schema >= RecordKind::Evidence.schema_version() {
+            self.envelope.activity == Some(RecordActivity::Audit)
+        } else {
+            self.audit.is_some()
+        }
     }
 }
 
@@ -2355,7 +2525,20 @@ pub struct Finding {
         deserialize_with = "present_value"
     )]
     pub file_ref: Option<String>,
-    /// The scenarios this finding is about (0.24.1, #87), as scenario ids.
+    /// TextQuoteSelector lines extracted from a ranged `--file-ref` at the reviewed revision (0.58a F3).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
+    pub file_quote: Option<TextQuote>,
+    /// RFC 6901 JSON Pointer target inside a committed newest-generation record (0.58a F5).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
+    pub pointer: Option<RecordPointer>,
     /// After a `fixed` close, fresh evidence for these alone re-verifies
     /// the fix; empty (the default, and absent from the wire) means the
     /// whole subject, as before 0.24.1. An id names the scenario in every
@@ -2461,6 +2644,10 @@ struct FindingWire {
     review_id: Option<ReviewId>,
     #[serde(default, deserialize_with = "present_value")]
     file_ref: Option<String>,
+    #[serde(default, deserialize_with = "present_value")]
+    file_quote: Option<TextQuote>,
+    #[serde(default, deserialize_with = "present_value")]
+    pointer: Option<RecordPointer>,
     #[serde(default)]
     scenario_ids: Vec<ScenarioId>,
     #[serde(default, deserialize_with = "present_value")]
@@ -2498,6 +2685,8 @@ impl FindingWire {
             introduced_unknown: self.introduced_unknown,
             review_id: self.review_id,
             file_ref: self.file_ref,
+            file_quote: self.file_quote,
+            pointer: self.pointer,
             scenario_ids: self.scenario_ids,
             reason: self.reason,
             code_tree: self.code_tree,
@@ -2545,7 +2734,7 @@ impl Finding {
     /// is what makes the `disposition`/`resolution_sha` pairing
     /// unconstructible-wrong through this API (see the type doc).
     pub fn new(
-        envelope: Envelope,
+        mut envelope: Envelope,
         change_id: ChangeId,
         round: u32,
         seq: u32,
@@ -2554,6 +2743,9 @@ impl Finding {
         summary: impl Into<String>,
     ) -> Self {
         debug_assert_eq!(envelope.kind, RecordKind::Finding);
+        if envelope.schema >= RecordKind::Finding.schema_version() && envelope.activity.is_none() {
+            envelope.activity = Some(RecordActivity::FindingRaised);
+        }
         Self {
             envelope,
             change_id,
@@ -2569,6 +2761,8 @@ impl Finding {
             introduced_unknown: false,
             review_id: None,
             file_ref: None,
+            file_quote: None,
+            pointer: None,
             scenario_ids: Vec::new(),
             reason: None,
             code_tree: None,
@@ -2640,6 +2834,9 @@ impl Finding {
     pub fn fixed_by(mut self, resolution_sha: Sha) -> Self {
         self.disposition = FindingDisposition::Fixed;
         self.resolution_sha = Some(resolution_sha);
+        if self.envelope.schema >= RecordKind::Finding.schema_version() {
+            self.envelope.activity = Some(RecordActivity::FindingClosed);
+        }
         self
     }
 
@@ -2651,6 +2848,9 @@ impl Finding {
         self.resolution_sha = None;
         self.resolution_code_tree = None;
         self.resolution_worktree_dirty = None;
+        if self.envelope.schema >= RecordKind::Finding.schema_version() {
+            self.envelope.activity = Some(RecordActivity::FindingClosed);
+        }
         self
     }
 
@@ -2660,6 +2860,9 @@ impl Finding {
         self.resolution_sha = None;
         self.resolution_code_tree = None;
         self.resolution_worktree_dirty = None;
+        if self.envelope.schema >= RecordKind::Finding.schema_version() {
+            self.envelope.activity = Some(RecordActivity::FindingClosed);
+        }
         self
     }
 
@@ -2696,6 +2899,15 @@ impl Finding {
         self
     }
 
+    pub fn with_file_quote(mut self, file_quote: TextQuote) -> Self {
+        self.file_quote = Some(file_quote);
+        self
+    }
+
+    pub fn with_pointer(mut self, pointer: RecordPointer) -> Self {
+        self.pointer = Some(pointer);
+        self
+    }
     /// Name the scenarios this finding is about (see
     /// [`Finding::scenario_ids`]); each id once, in the order given.
     pub fn with_scenario_ids(mut self, scenario_ids: impl IntoIterator<Item = ScenarioId>) -> Self {
@@ -2766,6 +2978,8 @@ impl Finding {
             introduced_unknown: bool,
             review_id: Option<&'a ReviewId>,
             file_ref: Option<&'a str>,
+            file_quote: Option<&'a TextQuote>,
+            pointer: Option<&'a RecordPointer>,
             scenario_ids: &'a [ScenarioId],
         }
         serde_json::to_string(&Identity {
@@ -2782,6 +2996,8 @@ impl Finding {
             introduced_unknown: self.introduced_unknown,
             review_id: self.review_id.as_ref(),
             file_ref: self.file_ref.as_deref(),
+            file_quote: self.file_quote.as_ref(),
+            pointer: self.pointer.as_ref(),
             scenario_ids: &self.scenario_ids,
         })
         .expect("a finding identity always serializes")
@@ -2917,11 +3133,17 @@ pub struct ChangeState {
     pub approver: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relay: Option<ApprovalRelay>,
+    /// Human principal on whose behalf an agent relayed this decision (0.58a F2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_behalf_of: Option<String>,
+    /// Source and verbatim quote for a relayed decision (0.58a F2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quoted_from: Option<QuotedFrom>,
 }
 
 impl ChangeState {
     pub fn new(
-        envelope: Envelope,
+        mut envelope: Envelope,
         change_id: ChangeId,
         state: ChangeDecision,
         reason: impl Into<String>,
@@ -2929,6 +3151,15 @@ impl ChangeState {
         approver: impl Into<String>,
     ) -> Self {
         debug_assert_eq!(envelope.kind, RecordKind::ChangeState);
+        if envelope.schema >= RecordKind::ChangeState.schema_version()
+            && envelope.activity.is_none()
+        {
+            envelope.activity = Some(match state {
+                ChangeDecision::Deferred => RecordActivity::Deferral,
+                ChangeDecision::Dropped => RecordActivity::Drop,
+                ChangeDecision::Reopened => RecordActivity::Reopening,
+            });
+        }
         Self {
             envelope,
             change_id,
@@ -2937,6 +3168,8 @@ impl ChangeState {
             refs,
             approver: approver.into(),
             relay: None,
+            on_behalf_of: None,
+            quoted_from: None,
         }
     }
 }
@@ -3893,11 +4126,11 @@ mod tests {
         review.reviewer_provider = Some("openai".into());
         review.reviewer_model = Some("gpt-x".into());
         review.reviewer_harness = Some("codex".into());
-        review.pins.as_mut().unwrap().checks = Some(vec![CheckPin {
-            role: Some("implementer".into()),
-            verdict: EvidenceVerdict::Faithful,
-            checks: vec!["junit:cart.add.01".into()],
-        }]);
+        review.pins.as_mut().unwrap().checks = Some(vec![CheckPin::for_verification(
+            Some("implementer".into()),
+            EvidenceVerdict::Faithful,
+            vec!["junit:cart.add.01".into()],
+        )]);
         let json = serde_json::to_value(&review).unwrap();
         assert_eq!(json["outcome"], "indeterminate");
         assert_eq!(serde_json::from_value::<Review>(json).unwrap(), review);

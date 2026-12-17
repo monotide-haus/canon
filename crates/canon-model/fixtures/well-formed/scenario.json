@@ -4,11 +4,13 @@
     "role": "implementer"
   },
   "at": "2026-07-10T12:00:00Z",
+  "authority": "unapproved-policy",
   "description": "first-buy hotdeal overlay",
+  "digest": "sha256:eaeb590d928fef1d20c8e2c463ab9e58ff9f94d49141222c832ace8f280581e2",
   "kind": "scenario",
   "project_id": "root",
   "scenario_id": "world.firstbuy-hotdeal.26",
-  "schema": 1,
+  "schema": 2,
   "source_digest": "35c8108febef5114231270499c009815415cc2257cf048184cd3704de212e428",
   "steps": [
     {

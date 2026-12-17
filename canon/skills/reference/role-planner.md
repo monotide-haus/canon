@@ -414,7 +414,7 @@ ids); the human step comes after it. A policy that no longer matches its approva
    `/briefs.html`); you never click Approve or fill that form yourself.
 5. **Record the answer you were given.** Run `briefs approve` with the relay
    option: `canon briefs approve add-login --approver <their name> --note "<their
-   answer, as they gave it>" --relayed-via <ask|AskUserQuestion|chat> --actor
+   answer, as they gave it>" --relayed-via <ask|AskUserQuestion|chat> --relay-ref <source> --actor
    <your actor id> --digest add-login=<the digest you showed>` (several slugs:
    one `--digest <slug>=<digest>` each, one answer for all, nothing written if
    any is refused). `--actor` may be `CANON_ACTOR` instead. The record keeps
@@ -433,7 +433,7 @@ ids); the human step comes after it. A policy that no longer matches its approva
    remove or unset your role (`env -u CANON_ROLE`, dropping `--as`) to run it.
    `canon policy approve`, `canon divergences accept` and `canon migrate
    --commit --plan-digest <d>` follow the same procedure, each taking
-   `--approver <their name> --note "<their answer>" --relayed-via <tool>` (and
+   `--approver <their name> --note "<their answer>" --relayed-via <tool> --relay-ref <source>` (and
    `--actor <your actor id>`, which `divergences accept` already requires): show what is approved (the policy file, the divergent
    evidence with its reason and tracking reference, the migrate plan), ask,
    count only an explicit approval, then record with the relay option.
@@ -482,7 +482,7 @@ editing files or by `subjects unadopt`; you ask, then record their answer.
    Claude Code, otherwise in the chat): defer it (not this release), drop it
    (the end of it) or keep it. Count only an explicit answer; no answer closes
    nothing.
-2. **Record it:** `canon changes defer <slug> --reason "<their words>" --ref <link or date> --approver <their name> --relayed-via <the question tool> --actor <your actor id>`.
+2. **Record it:** `canon changes defer <slug> --reason "<their words>" --ref <link or date> --approver <their name> --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>`.
    `canon changes drop <slug>` takes the same options. `--ref` names where the
    decision lives (an issue link or a date) and may repeat. Never remove or
    unset your role to run it.
