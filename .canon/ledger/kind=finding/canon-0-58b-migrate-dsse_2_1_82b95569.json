@@ -1,0 +1,26 @@
+{
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "planner"
+  },
+  "at": "2026-12-17T05:07:30.512442Z",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58b-migrate-dsse/brief.md:162",
+  "introduced_by": "a137d100db615c11ac373956db0b8c0ea2b89ef3",
+  "kind": "finding",
+  "reason": "F3 requires non-owned .canon/ paths to match baseline_tree unchanged and mandates write_atomic/sync_dir before journal state transitions",
+  "resolution_code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "resolution_sha": "efcb5d1575f55911229b29980a5da8c06f8cf26d",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MA15CZD9XDAEJTGE4DRTBY2D",
+  "reviewed_sha": "3f751b70b1e77b504576113c390c77795de804c3",
+  "reviewer": "canon-reviewer-058b-s2",
+  "round": 2,
+  "schema": 2,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "P1: Resume rejects every path outside the intent list, including unchanged baseline paths. Compare non-owned paths against the correct baseline and require affected file and directory durability before publishing journal completion.",
+  "worktree_dirty": false
+}
