@@ -580,7 +580,7 @@
             "effect": "read",
             "on": "collection",
             "operation": "evidence.approval-payload",
-            "summary": "Emit exact bytes for external `ssh-keygen -Y sign -n canon-approval-v1`"
+            "summary": "Emit DSSE 1.0.2 JCS statement and PAE bytes for external Ed25519 signing"
           },
           {
             "effect": "write",
@@ -1032,6 +1032,8 @@
           "ADAPTER_FILE_NOT_FOUND",
           "ADAPTER_FILE_UNAVAILABLE",
           "CONFIG_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -1218,6 +1220,8 @@
           "ADAPTER_FILE_UNAVAILABLE",
           "ADAPTER_VALIDATION_FAILED",
           "CONFIG_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -1556,6 +1560,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "REMOTE_OPERATION_UNSUPPORTED",
           "REPO_DENIED",
           "REPO_INVALID",
@@ -1991,6 +1997,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -2296,6 +2304,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "EVIDENCE_BINDING_STALE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -2509,6 +2519,16 @@
           "session",
           {
             "cli": {
+              "valueName": "KEY"
+            },
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "Optional idempotency key for the co-approved `policy assignment` preservation event",
+            "name": "idempotencyKey"
+          },
+          {
+            "cli": {
               "position": 0,
               "valueName": "CHANGE_ID",
               "variadic": true
@@ -2579,7 +2599,10 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "DELEGATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "PLAN_STALE",
           "POLICY_APPROVAL_FAILED",
           "POLICY_INVALID",
           "RECORD_CORRUPT",
@@ -3421,6 +3444,11 @@
                 },
                 "type": "array"
               },
+              "idempotencyKey": {
+                "description": "Optional idempotency key for the co-approved `policy assignment` preservation event",
+                "pattern": "^[!-~]{1,255}$",
+                "type": "string"
+              },
               "note": {
                 "description": "The human's own words. Required unless --delegated",
                 "type": "string"
@@ -3600,6 +3628,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -3967,6 +3997,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -4306,6 +4338,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -4732,6 +4766,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -5171,6 +5207,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -5828,6 +5866,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -6484,6 +6524,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -7559,6 +7601,17 @@
               "partition": {
                 "$ref": "#/schemas/PartitionLayout"
               },
+              "premis": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/PremisEventMapping"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PREMIS 3.0 event-type vocabulary mapping for `preservation_event` (0.58b F6)."
+              },
               "schema": {
                 "description": "The kind's JSON Schema, relative to the repository root of canon itself.",
                 "type": "string"
@@ -7749,6 +7802,34 @@
               "spec_coverage",
               "clean",
               "diagnostics"
+            ],
+            "type": "object"
+          },
+          "PremisEventMapping": {
+            "description": "PREMIS 3.0 event-type vocabulary mapping for `preservation_event` (0.58b F6/F7).",
+            "properties": {
+              "digital_signature_validation": {
+                "type": "string"
+              },
+              "fixity_check": {
+                "type": "string"
+              },
+              "migration": {
+                "type": "string"
+              },
+              "policy_assignment": {
+                "type": "string"
+              },
+              "vocabulary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "vocabulary",
+              "policy_assignment",
+              "digital_signature_validation",
+              "migration",
+              "fixity_check"
             ],
             "type": "object"
           },
@@ -8230,6 +8311,8 @@
           "CONTEXT_PACK_CORRUPT",
           "CONTEXT_PACK_NOT_FOUND",
           "CONTEXT_PATH_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMPT_BUNDLE_INVALID",
           "REMOTE_BRANCH_DENIED",
@@ -8873,6 +8956,8 @@
           "CONTEXT_PACK_CORRUPT",
           "CONTEXT_PACK_NOT_FOUND",
           "CONTEXT_PATH_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMPT_BUNDLE_INVALID",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -9311,6 +9396,8 @@
           "CONTEXT_PACK_NOT_FOUND",
           "CONTEXT_PACK_VERIFY_FAILED",
           "CONTEXT_PATH_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMPT_BUNDLE_INVALID",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -9480,6 +9567,8 @@
           "DASHBOARD_REQUEST_DENIED",
           "DASHBOARD_REQUEST_INVALID",
           "DASHBOARD_UNSUPPORTED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "REPO_DENIED",
           "REPO_INVALID",
           "REPO_LOCK_UNAVAILABLE",
@@ -9842,6 +9931,8 @@
         "effect": "write",
         "errors": [
           "DEMO_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "ROLE_INVALID",
           "WRITE_DENIED",
           "WRITE_FAILED",
@@ -10219,6 +10310,8 @@
           "DIVERGENCE_CONFLICT",
           "DIVERGENCE_DENIED",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -10808,6 +10901,8 @@
           "DIVERGENCE_DENIED",
           "DIVERGENCE_INCOMPLETE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMOTION_FAILED",
           "REMOTE_BRANCH_DENIED",
@@ -11234,6 +11329,8 @@
           "DIVERGENCE_DENIED",
           "DIVERGENCE_INVALID",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -11582,6 +11679,8 @@
           "DIVERGENCE_ARGUMENT_INVALID",
           "DIVERGENCE_CONFLICT",
           "DIVERGENCE_DENIED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -11913,6 +12012,8 @@
           "DIVERGENCE_DENIED",
           "DIVERGENCE_INVALID",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -12333,7 +12434,7 @@
             "cli": {
               "valueName": "FILE"
             },
-            "help": "Armored SSH detached signature file. Canon never signs on the user's behalf",
+            "help": "Ed25519 detached signature file (64 raw bytes or standard base64 decoding to 64 bytes). Canon never signs on the user's behalf",
             "name": "signatureFile",
             "valueType": "path"
           },
@@ -12344,8 +12445,33 @@
             "domain": {
               "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2})$"
             },
-            "help": "The approval time included in the signed approval payload: an RFC 3339 date-time (`2030-01-01T10:00:00Z`; a date alone is refused), the value the signature was made over",
+            "help": "The approval time included in the signed DSSE statement: an RFC 3339 date-time (`2030-01-01T10:00:00Z`; a date alone is refused), the value the signature was made over",
             "name": "approvalAt"
+          },
+          {
+            "cli": {
+              "valueName": "MEANING"
+            },
+            "default": "approval",
+            "help": "Signing meaning verified inside the DSSE statement (default: `approval`; any other value refuses with `MEANING_NOT_AUTHORIZING`)",
+            "name": "approvalMeaning"
+          },
+          {
+            "cli": {
+              "valueName": "SHA256"
+            },
+            "help": "Optional Ed25519 SPKI DER key fingerprint (`sha256:<hex>`); inferred from `approval.allowed_signers` when omitted",
+            "name": "fingerprint"
+          },
+          {
+            "cli": {
+              "valueName": "KEY"
+            },
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "Optional idempotency key for the `digital signature validation` preservation event",
+            "name": "idempotencyKey"
           },
           "rev",
           "artifact",
@@ -12573,11 +12699,14 @@
           "EVIDENCE_REQUIRED",
           "EVIDENCE_STALE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PLAN_CORPUS_DENIED",
           "PLAN_CORPUS_INVALID",
           "PLAN_CORPUS_UNAVAILABLE",
           "PLAN_SOURCES_REQUIRED",
+          "PLAN_STALE",
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
           "RECORD_CORRUPT",
@@ -12601,6 +12730,7 @@
           "REPO_LOCK_UNAVAILABLE",
           "REPO_UNAVAILABLE",
           "ROLE_INVALID",
+          "SERIALIZE_FAILED",
           "SPEC_ROOT_NOT_FOUND",
           "STORAGE_FILE_CONFLICT",
           "STORAGE_MIGRATION_REQUIRED",
@@ -13144,8 +13274,13 @@
                 "type": "string"
               },
               "approvalAt": {
-                "description": "The approval time included in the signed approval payload: an RFC 3339 date-time (`2030-01-01T10:00:00Z`; a date alone is refused), the value the signature was made over",
+                "description": "The approval time included in the signed DSSE statement: an RFC 3339 date-time (`2030-01-01T10:00:00Z`; a date alone is refused), the value the signature was made over",
                 "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2})$",
+                "type": "string"
+              },
+              "approvalMeaning": {
+                "default": "approval",
+                "description": "Signing meaning verified inside the DSSE statement (default: `approval`; any other value refuses with `MEANING_NOT_AUTHORIZING`)",
                 "type": "string"
               },
               "approvalRole": {
@@ -13188,6 +13323,15 @@
               },
               "environment": {
                 "description": "The host or device and the build the run was on (for example `gift-amd64b, serve image sha256:…`): one non-blank line, required for `--proof live` and refused for the other levels. Canon records it and does not check it; the reviewer does",
+                "type": "string"
+              },
+              "fingerprint": {
+                "description": "Optional Ed25519 SPKI DER key fingerprint (`sha256:<hex>`); inferred from `approval.allowed_signers` when omitted",
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "description": "Optional idempotency key for the `digital signature validation` preservation event",
+                "pattern": "^[!-~]{1,255}$",
                 "type": "string"
               },
               "maxArtifactMib": {
@@ -13274,7 +13418,7 @@
                 "type": "string"
               },
               "signatureFile": {
-                "description": "Armored SSH detached signature file. Canon never signs on the user's behalf",
+                "description": "Ed25519 detached signature file (64 raw bytes or standard base64 decoding to 64 bytes). Canon never signs on the user's behalf",
                 "type": "string"
               },
               "step": {
@@ -13698,6 +13842,8 @@
           "EVIDENCE_REQUIRED",
           "EVIDENCE_STALE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PLAN_CORPUS_DENIED",
           "PLAN_CORPUS_INVALID",
@@ -14617,7 +14763,7 @@
             "domain": {
               "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
             },
-            "help": "Who approved (the human whose detached signature the payload is for)",
+            "help": "Who approved (the human whose detached signature the payload is for) Who approved (the human whose Ed25519 signature the payload is for)",
             "name": "approver",
             "required": true
           },
@@ -14631,6 +14777,18 @@
             "help": "The approval time that is signed into the payload: an RFC 3339 date-time (`2030-01-01T10:00:00Z`; a date alone is refused). Fix it once and give the same value to the signature and to `evidence add`",
             "name": "approvalAt",
             "required": true
+          },
+          {
+            "default": "approval",
+            "help": "Signing meaning recorded in the DSSE statement (default: `approval`; any other value refuses at intake)",
+            "name": "meaning"
+          },
+          {
+            "cli": {
+              "valueName": "SHA256"
+            },
+            "help": "Ed25519 SPKI DER key fingerprint (`sha256:<hex>`); inferred from `approval.allowed_signers` when omitted",
+            "name": "fingerprint"
           },
           "repo",
           "as"
@@ -14655,6 +14813,8 @@
           "CONFIG_UNAVAILABLE",
           "EVIDENCE_ARGUMENT_REQUIRED",
           "EVIDENCE_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PLAN_CORPUS_DENIED",
           "PLAN_CORPUS_INVALID",
@@ -14704,7 +14864,7 @@
             "schemaRef": "#/schemas/EvidenceApprovalPayloadReport"
           }
         ],
-        "summary": "Emit exact bytes for external `ssh-keygen -Y sign -n canon-approval-v1`",
+        "summary": "Emit DSSE 1.0.2 JCS statement and PAE bytes for external Ed25519 signing",
         "validators": [
           {
             "arguments": [
@@ -14778,7 +14938,7 @@
         ],
         "schemas": {
           "EvidenceApprovalPayloadReport": {
-            "description": "`canon evidence approval-payload --json`: the bytes an external signer signs.",
+            "description": "`canon evidence approval-payload --json`: the DSSE 1.0.2 statement and PAE bytes an external signer signs.",
             "properties": {
               "effects": {
                 "items": {
@@ -14786,17 +14946,29 @@
                 },
                 "type": "array"
               },
+              "paeBase64": {
+                "description": "The DSSE PAE bytes, standard base64-encoded.",
+                "type": "string"
+              },
               "payload": {
-                "description": "The payload as text; `null` when it is not UTF-8.",
+                "description": "The JCS statement JSON as UTF-8 text.",
                 "type": [
                   "string",
                   "null"
                 ]
               },
               "payloadHex": {
-                "description": "The payload bytes, hex-encoded.",
+                "description": "The DSSE PAE bytes, hex-encoded.",
                 "type": "string"
               },
+              "payloadType": {
+                "type": "string"
+              },
+              "signingCommand": {
+                "description": "Example external signing command (Canon never reads private keys).",
+                "type": "string"
+              },
+              "statement": true,
               "surface": {
                 "items": {
                   "type": "string"
@@ -14805,8 +14977,12 @@
               }
             },
             "required": [
+              "payloadType",
+              "statement",
+              "paeBase64",
               "payloadHex",
               "payload",
+              "signingCommand",
               "surface",
               "effects"
             ],
@@ -14822,7 +14998,7 @@
                 "type": "string"
               },
               "approver": {
-                "description": "Who approved (the human whose detached signature the payload is for)",
+                "description": "Who approved (the human whose detached signature the payload is for) Who approved (the human whose Ed25519 signature the payload is for)",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
@@ -14834,6 +15010,15 @@
                   "reviewer",
                   "orchestrator"
                 ],
+                "type": "string"
+              },
+              "fingerprint": {
+                "description": "Ed25519 SPKI DER key fingerprint (`sha256:<hex>`); inferred from `approval.allowed_signers` when omitted",
+                "type": "string"
+              },
+              "meaning": {
+                "default": "approval",
+                "description": "Signing meaning recorded in the DSSE statement (default: `approval`; any other value refuses at intake)",
                 "type": "string"
               },
               "project": {
@@ -15130,6 +15315,8 @@
           "EVIDENCE_REQUIRED",
           "EVIDENCE_STALE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
@@ -15154,6 +15341,7 @@
           "REPO_LOCK_UNAVAILABLE",
           "REPO_UNAVAILABLE",
           "ROLE_INVALID",
+          "SERIALIZE_FAILED",
           "SPEC_ROOT_NOT_FOUND",
           "STORAGE_FILE_CONFLICT",
           "STORAGE_MIGRATION_REQUIRED",
@@ -15889,7 +16077,8 @@
               "subject",
               "finding",
               "change_state",
-              "workflow_event"
+              "workflow_event",
+              "preservation_event"
             ],
             "required": true,
             "valueType": "enum"
@@ -15970,6 +16159,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "REPO_DENIED",
           "REPO_INVALID",
           "REPO_UNAVAILABLE",
@@ -16574,7 +16765,8 @@
                   "subject",
                   "finding",
                   "change_state",
-                  "workflow_event"
+                  "workflow_event",
+                  "preservation_event"
                 ],
                 "type": "string"
               },
@@ -16697,6 +16889,8 @@
           "CONFIG_UNAVAILABLE",
           "FEATURE_EXISTS",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -17121,6 +17315,8 @@
           "FINDING_RESOLUTION_REV_CONFLICT",
           "FINDING_ROLE_DENIED",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMOTION_FAILED",
           "REMOTE_BRANCH_DENIED",
@@ -17709,6 +17905,8 @@
           "FINDING_REVIEW_NOT_FOUND",
           "FINDING_ROLE_DENIED",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMOTION_FAILED",
           "REMOTE_BRANCH_DENIED",
@@ -18265,6 +18463,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "RECORD_CORRUPT",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -18620,6 +18820,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "FORMAT_CHECK_FAILED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -18782,6 +18984,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "GATE_CHECK_FAILED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -19091,6 +19295,8 @@
           "HOOKS_FILE_UNAVAILABLE",
           "HOOKS_INSTALL_INCOMPLETE",
           "HOOKS_REPO_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -19379,6 +19585,7 @@
           "EVIDENCE_STALE",
           "LAYOUT_MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "PLAN_STALE",
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
           "RECORD_CORRUPT",
@@ -19751,6 +19958,8 @@
           "INGEST_FAILED",
           "INGEST_SOURCE_INVALID",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PLAN_CORPUS_UNAVAILABLE",
           "REMOTE_BRANCH_DENIED",
@@ -20318,7 +20527,8 @@
               "finding-closed",
               "deferral",
               "drop",
-              "reopening"
+              "reopening",
+              "approval"
             ],
             "type": "string"
           },
@@ -20338,7 +20548,8 @@
               "subject",
               "finding",
               "change_state",
-              "workflow_event"
+              "workflow_event",
+              "preservation_event"
             ],
             "type": "string"
           },
@@ -20508,6 +20719,8 @@
           "CONFIG_UNAVAILABLE",
           "INGEST_FAILED",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -21516,6 +21729,8 @@
           "INVENTORY_INDEX_UNAVAILABLE",
           "INVENTORY_INVALID",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "REPO_DENIED",
           "REPO_INVALID",
           "REPO_LOCK_UNAVAILABLE",
@@ -21878,6 +22093,8 @@
           "LAYOUT_MIGRATION_REQUIRED",
           "LEDGER_ARCHIVE_INVALID",
           "LEDGER_COMPACT_INCOMPLETE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "REMOTE_OPERATION_UNSUPPORTED",
           "REPO_DENIED",
           "REPO_INVALID",
@@ -22162,6 +22379,21 @@
             "help": "With --relayed-via, the human's answer as they gave it",
             "name": "note"
           },
+          {
+            "help": "Roll back an unfinished (or uncommitted) 0.58b migration using `.canon/migrate/journal.json`",
+            "name": "abort",
+            "valueType": "boolean"
+          },
+          {
+            "help": "Remove the retained pre-migration `.canon/migrate/progress.db.before` backup after verifying the cutover",
+            "name": "pruneBackup",
+            "valueType": "boolean"
+          },
+          {
+            "help": "After `git revert <migration commit>`, restore owned pre-migration rows in `.canon/progress.db` from `.canon/migrate/progress.db.before`",
+            "name": "restoreProgress",
+            "valueType": "boolean"
+          },
           "as"
         ],
         "constraints": [
@@ -22240,8 +22472,10 @@
           "MIGRATION_DENIED",
           "MIGRATION_INCOMPLETE",
           "MIGRATION_INVALID",
+          "MIGRATION_REQUIRED",
           "MIGRATION_UNAVAILABLE",
           "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_UNAVAILABLE",
           "REPO_DENIED",
           "REPO_INVALID",
           "REPO_LOCK_UNAVAILABLE",
@@ -22368,6 +22602,10 @@
           "Input": {
             "additionalProperties": false,
             "properties": {
+              "abort": {
+                "description": "Roll back an unfinished (or uncommitted) 0.58b migration using `.canon/migrate/journal.json`",
+                "type": "boolean"
+              },
               "actor": {
                 "description": "With --relayed-via, the agent's actor id (default: the CANON_ACTOR environment variable)",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
@@ -22400,6 +22638,10 @@
                 "description": "The digest of the preview this commit carries out.",
                 "type": "string"
               },
+              "pruneBackup": {
+                "description": "Remove the retained pre-migration `.canon/migrate/progress.db.before` backup after verifying the cutover",
+                "type": "boolean"
+              },
               "relayRef": {
                 "description": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed commits that re-bind `Approved:` lines",
                 "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$",
@@ -22413,6 +22655,10 @@
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
+              },
+              "restoreProgress": {
+                "description": "After `git revert <migration commit>`, restore owned pre-migration rows in `.canon/progress.db` from `.canon/migrate/progress.db.before`",
+                "type": "boolean"
               }
             },
             "type": "object"
@@ -22973,6 +23219,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PLUGIN_REQUIRED",
           "PLUGIN_SYNC_INCOMPLETE",
@@ -23359,6 +23607,16 @@
             "help": "With --relayed-via, the agent's actor id (default: the CANON_ACTOR environment variable)",
             "name": "actor"
           },
+          {
+            "cli": {
+              "valueName": "KEY"
+            },
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "Optional idempotency key for the `policy assignment` preservation event",
+            "name": "idempotencyKey"
+          },
           "repo",
           "as"
         ],
@@ -23400,7 +23658,10 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "PLAN_STALE",
           "POLICY_APPROVAL_FAILED",
           "POLICY_DENIED",
           "POLICY_INVALID",
@@ -23706,6 +23967,11 @@
                 ],
                 "type": "string"
               },
+              "idempotencyKey": {
+                "description": "Optional idempotency key for the `policy assignment` preservation event",
+                "pattern": "^[!-~]{1,255}$",
+                "type": "string"
+              },
               "note": {
                 "description": "Why, or what was reviewed",
                 "type": "string"
@@ -23827,6 +24093,8 @@
         "effect": "read",
         "errors": [
           "CONFIG_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -24043,6 +24311,8 @@
           "CONTEXT_PACK_CORRUPT",
           "CONTEXT_PACK_NOT_FOUND",
           "CONTEXT_PATH_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMPT_BUNDLE_INVALID",
           "REMOTE_BRANCH_DENIED",
@@ -24435,6 +24705,8 @@
           "CONTEXT_PACK_CORRUPT",
           "CONTEXT_PACK_NOT_FOUND",
           "CONTEXT_PATH_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMPT_BUNDLE_INVALID",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -24719,6 +24991,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "REMOTE_OPERATION_UNSUPPORTED",
           "REPO_DENIED",
           "REPO_INVALID",
@@ -24993,7 +25267,8 @@
               "subject",
               "finding",
               "change_state",
-              "workflow_event"
+              "workflow_event",
+              "preservation_event"
             ],
             "required": true,
             "valueType": "enum"
@@ -25033,7 +25308,7 @@
             "name": "change"
           },
           {
-            "help": "Scope --kind change/task/subject by status field; for --kind change_state one of deferred, dropped, reopened (other kinds exit 2)",
+            "help": "Scope --kind change/task/subject by status field; for --kind change_state one of deferred, dropped, reopened, approved (other kinds exit 2)",
             "name": "status"
           },
           {
@@ -25163,6 +25438,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "QUERY_ARGUMENT_INVALID",
           "QUERY_FAILED",
@@ -25212,6 +25489,7 @@
                 "audit",
                 "authority",
                 "body",
+                "brief_digest",
                 "brief_override",
                 "case",
                 "chain_id",
@@ -25233,6 +25511,7 @@
                 "environment",
                 "event",
                 "event_id",
+                "event_type",
                 "evidence",
                 "evidence_note",
                 "evidence_sha",
@@ -25242,16 +25521,23 @@
                 "from",
                 "from_role",
                 "id",
+                "idempotency_key",
                 "injected_guidance",
                 "introduced_by",
                 "introduced_unknown",
                 "kind",
                 "lane",
+                "legacy_line",
+                "legacy_relay_ref",
                 "level",
                 "lifecycle",
                 "lineage",
+                "meaning",
+                "migration_summary",
+                "objects",
                 "on_behalf_of",
                 "openspec_change_slug",
+                "operation_id",
                 "outcome",
                 "overlay",
                 "owner_role",
@@ -25263,6 +25549,7 @@
                 "pointer",
                 "pr",
                 "project_id",
+                "promotion_approval",
                 "proof",
                 "proof_invalid",
                 "provenance_ref",
@@ -25286,6 +25573,7 @@
                 "reviewer_provider",
                 "reward",
                 "role",
+                "rollback",
                 "round",
                 "run_id",
                 "run_seq",
@@ -25308,9 +25596,11 @@
                 "status_reason",
                 "step",
                 "steps",
+                "strategy_id",
                 "subject_id",
                 "subject_ids",
                 "summary",
+                "supersedes",
                 "surface_ref",
                 "tags",
                 "task_id",
@@ -25319,6 +25609,7 @@
                 "validation",
                 "verdict",
                 "verification",
+                "words",
                 "workflow",
                 "workflow_role",
                 "worktree_dirty"
@@ -25475,7 +25766,8 @@
                   "subject",
                   "finding",
                   "change_state",
-                  "workflow_event"
+                  "workflow_event",
+                  "preservation_event"
                 ],
                 "type": "string"
               },
@@ -25500,7 +25792,7 @@
                 "type": "string"
               },
               "status": {
-                "description": "Scope --kind change/task/subject by status field; for --kind change_state one of deferred, dropped, reopened (other kinds exit 2)",
+                "description": "Scope --kind change/task/subject by status field; for --kind change_state one of deferred, dropped, reopened, approved (other kinds exit 2)",
                 "type": "string"
               }
             },
@@ -25554,10 +25846,10 @@
                 "description": "a member of the records of: handoff"
               },
               "activity": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event"
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event"
               },
               "actor": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event"
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event"
               },
               "answers": {
                 "description": "a member of the records of: workflow_event"
@@ -25572,7 +25864,7 @@
                 "description": "a member of the records of: review"
               },
               "at": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event"
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event"
               },
               "attachments": {
                 "description": "a member of the records of: evidence"
@@ -25581,10 +25873,13 @@
                 "description": "a member of the records of: evidence"
               },
               "authority": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event"
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event"
               },
               "body": {
                 "description": "a member of the records of: handoff"
+              },
+              "brief_digest": {
+                "description": "a member of the records of: change_state"
               },
               "brief_override": {
                 "description": "a member of the records of: evidence"
@@ -25611,7 +25906,7 @@
                 "description": "a member of the records of: handoff"
               },
               "code_tree": {
-                "description": "a member of the records of: review, divergence, evidence, finding"
+                "description": "a member of the records of: review, divergence, evidence, finding, change_state"
               },
               "completed_at": {
                 "description": "a member of the records of: handoff"
@@ -25626,10 +25921,10 @@
                 "description": "a member of the records of: scenario"
               },
               "detail": {
-                "description": "a member of the records of: divergence"
+                "description": "a member of the records of: divergence, preservation_event"
               },
               "digest": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event"
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event"
               },
               "disposition": {
                 "description": "a member of the records of: finding"
@@ -25648,6 +25943,9 @@
               },
               "event_id": {
                 "description": "a member of the records of: workflow_event"
+              },
+              "event_type": {
+                "description": "a member of the records of: preservation_event"
               },
               "evidence": {
                 "description": "a member of the records of: workflow_event"
@@ -25676,6 +25974,9 @@
               "id": {
                 "description": "a member of the records of: handoff"
               },
+              "idempotency_key": {
+                "description": "a member of the records of: preservation_event"
+              },
               "injected_guidance": {
                 "description": "a member of the records of: run"
               },
@@ -25686,10 +25987,16 @@
                 "description": "a member of the records of: finding"
               },
               "kind": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event"
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event"
               },
               "lane": {
                 "description": "a member of the records of: scenario"
+              },
+              "legacy_line": {
+                "description": "a member of the records of: change_state"
+              },
+              "legacy_relay_ref": {
+                "description": "a member of the records of: change_state"
               },
               "level": {
                 "description": "a member of the records of: workflow_event"
@@ -25700,14 +26007,26 @@
               "lineage": {
                 "description": "a member of the records of: run"
               },
-              "on_behalf_of": {
+              "meaning": {
                 "description": "a member of the records of: change_state"
+              },
+              "migration_summary": {
+                "description": "a member of the records of: preservation_event"
+              },
+              "objects": {
+                "description": "a member of the records of: preservation_event"
+              },
+              "on_behalf_of": {
+                "description": "a member of the records of: change_state, preservation_event"
               },
               "openspec_change_slug": {
                 "description": "a member of the records of: handoff"
               },
+              "operation_id": {
+                "description": "a member of the records of: change_state, preservation_event"
+              },
               "outcome": {
-                "description": "a member of the records of: review"
+                "description": "a member of the records of: review, preservation_event"
               },
               "overlay": {
                 "description": "with --plugin, the plugin's projected members of the record"
@@ -25739,6 +26058,9 @@
               "project_id": {
                 "description": "a member of the records of: scenario, review, divergence, evidence"
               },
+              "promotion_approval": {
+                "description": "a member of the records of: strategy_item"
+              },
               "proof": {
                 "description": "a member of the records of: scenario, evidence"
               },
@@ -25749,7 +26071,7 @@
                 "description": "a member of the records of: review"
               },
               "quoted_from": {
-                "description": "a member of the records of: change_state"
+                "description": "a member of the records of: change_state, preservation_event"
               },
               "rationale": {
                 "description": "a member of the records of: workflow_event"
@@ -25785,7 +26107,7 @@
                 "description": "a member of the records of: finding"
               },
               "review_id": {
-                "description": "a member of the records of: review, finding"
+                "description": "a member of the records of: review, finding, change_state"
               },
               "reviewed_sha": {
                 "description": "a member of the records of: finding"
@@ -25806,6 +26128,9 @@
                 "description": "a member of the records of: trajectory"
               },
               "role": {
+                "description": "a member of the records of: strategy_item"
+              },
+              "rollback": {
                 "description": "a member of the records of: strategy_item"
               },
               "round": {
@@ -25833,7 +26158,7 @@
                 "description": "a member of the records of: task"
               },
               "schema": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event"
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event"
               },
               "seq": {
                 "description": "a member of the records of: handoff, finding, workflow_event"
@@ -25874,6 +26199,9 @@
               "steps": {
                 "description": "a member of the records of: scenario"
               },
+              "strategy_id": {
+                "description": "a member of the records of: strategy_item"
+              },
               "subject_id": {
                 "description": "a member of the records of: scenario, subject"
               },
@@ -25882,6 +26210,9 @@
               },
               "summary": {
                 "description": "a member of the records of: change, subject, finding"
+              },
+              "supersedes": {
+                "description": "a member of the records of: change_state"
               },
               "surface_ref": {
                 "description": "a member of the records of: evidence"
@@ -25906,6 +26237,9 @@
               },
               "verification": {
                 "description": "a member of the records of: evidence"
+              },
+              "words": {
+                "description": "a member of the records of: change_state"
               },
               "workflow": {
                 "description": "a member of the records of: review, evidence, finding, workflow_event"
@@ -26072,6 +26406,8 @@
         ],
         "effect": "read",
         "errors": [
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -26243,6 +26579,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -26416,6 +26754,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -26571,6 +26911,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "REMOTE_COPY_STALE",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -26792,6 +27134,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -27030,6 +27374,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_REQUIRED",
           "REMOTE_FORGE_UNSUPPORTED",
@@ -27175,6 +27521,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "REPO_DENIED",
           "REPO_INVALID",
           "REPO_UNAVAILABLE",
@@ -27371,6 +27719,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -27542,6 +27892,8 @@
         ],
         "effect": "write",
         "errors": [
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "ROLE_INVALID",
           "WRITE_DENIED"
         ],
@@ -27668,6 +28020,8 @@
         ],
         "effect": "write",
         "errors": [
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "ROLE_INVALID",
           "WRITE_DENIED"
         ],
@@ -27783,7 +28137,11 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_INVALID",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "PLAN_STALE",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -27937,6 +28295,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -28103,6 +28463,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "REPORT_FAILED",
           "REPO_DENIED",
           "REPO_INVALID",
@@ -28310,6 +28672,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -28430,6 +28794,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "REPORT_FAILED",
           "REPO_DENIED",
           "REPO_INVALID",
@@ -28740,6 +29106,8 @@
         ],
         "effect": "read",
         "errors": [
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -29010,6 +29378,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "RELAY_DIGEST_STALE",
           "REMOTE_BRANCH_DENIED",
@@ -29588,6 +29958,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "RELAY_DIGEST_STALE",
           "REMOTE_BRANCH_DENIED",
@@ -30101,6 +30473,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "RELAY_DIGEST_STALE",
           "REMOTE_BRANCH_DENIED",
@@ -30639,6 +31013,8 @@
           "DISPATCH_RUN_NOT_FOUND",
           "DISPATCH_RUN_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "PLAN_CORPUS_DENIED",
           "PLAN_CORPUS_INVALID",
           "PLAN_CORPUS_UNAVAILABLE",
@@ -31143,6 +31519,8 @@
         "effect": "read",
         "errors": [
           "CONFIG_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -31348,6 +31726,8 @@
           "DISPATCH_RUN_NOT_FOUND",
           "DISPATCH_RUN_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "PLAN_CORPUS_DENIED",
           "PLAN_CORPUS_INVALID",
           "PLAN_CORPUS_UNAVAILABLE",
@@ -31761,6 +32141,8 @@
           "CONFIG_UNAVAILABLE",
           "FEATURE_PATH_INVALID",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -32304,6 +32686,7 @@
               "finding",
               "change_state",
               "workflow_event",
+              "preservation_event",
               "brief"
             ],
             "repeatable": true,
@@ -32344,6 +32727,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -32472,6 +32857,7 @@
                     "finding",
                     "change_state",
                     "workflow_event",
+                    "preservation_event",
                     "brief"
                   ],
                   "type": "string"
@@ -32907,6 +33293,8 @@
         "effect": "read",
         "errors": [
           "CONFIG_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -33209,6 +33597,8 @@
         "effect": "read",
         "errors": [
           "CONFIG_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -33377,6 +33767,8 @@
         "effect": "write",
         "errors": [
           "CONFIG_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "REPO_LOCK_UNAVAILABLE",
           "ROLE_INVALID",
           "SKILLS_ARGUMENT_INVALID",
@@ -33965,6 +34357,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -35387,10 +35781,25 @@
             "cli": {
               "valueName": "FILE"
             },
-            "help": "The paired evaluation bundle the approval is for",
+            "help": "The paired evaluation bundle the promotion approval is for (required unless --rollback)",
             "name": "evaluation",
             "required": true,
             "valueType": "path"
+          },
+          {
+            "help": "Print the strategy rollback DSSE payload instead of the promotion payload (requires --reason)",
+            "name": "rollback",
+            "valueType": "boolean"
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Rollback reason text whose sha256 digest is signed into the rollback statement (with --rollback)",
+            "name": "reason"
           },
           {
             "cli": {
@@ -35399,7 +35808,7 @@
             "domain": {
               "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
             },
-            "help": "Who approves (the human whose detached signature the payload is for)",
+            "help": "Who approves (the human whose Ed25519 signature the payload is for)",
             "name": "approver",
             "required": true
           },
@@ -35410,9 +35819,21 @@
             "domain": {
               "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2})$"
             },
-            "help": "The approval time that is signed into the payload: an RFC 3339 date-time (`2030-01-01T10:00:00Z`; a date alone is refused). Fix it once and give the same value to the signature and to `strategies rollback`",
+            "help": "The approval time that is signed into the payload: an RFC 3339 date-time (`2030-01-01T10:00:00Z`; a date alone is refused). Fix it once and give the same value to the signature and to `strategies promote`/`strategies rollback`",
             "name": "approvalAt",
             "required": true
+          },
+          {
+            "default": "approval",
+            "help": "Signing meaning recorded in the DSSE statement (default: `approval`)",
+            "name": "meaning"
+          },
+          {
+            "cli": {
+              "valueName": "SHA256"
+            },
+            "help": "Ed25519 SPKI DER key fingerprint (`sha256:<hex>`); inferred from `approval.allowed_signers` when omitted",
+            "name": "fingerprint"
           },
           "repo",
           "as"
@@ -35422,6 +35843,8 @@
           "CONFIG_DENIED",
           "CONFIG_INVALID",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -35438,6 +35861,7 @@
           "REPO_INVALID",
           "REPO_UNAVAILABLE",
           "ROLE_INVALID",
+          "SERIALIZE_FAILED",
           "STORAGE_FILE_CONFLICT",
           "STORAGE_MIGRATION_REQUIRED",
           "STRATEGY_ARGUMENT_INVALID",
@@ -35445,6 +35869,7 @@
           "STRATEGY_EVALUATION_INVALID",
           "STRATEGY_FILE_INVALID",
           "STRATEGY_NOT_FOUND",
+          "STRATEGY_PROMOTION_INVALID",
           "STRATEGY_SIGNATURE_INVALID",
           "STRATEGY_SIGNATURE_REQUIRED",
           "STRATEGY_SIGNER_DENIED",
@@ -35512,12 +35937,12 @@
             "additionalProperties": false,
             "properties": {
               "approvalAt": {
-                "description": "The approval time that is signed into the payload: an RFC 3339 date-time (`2030-01-01T10:00:00Z`; a date alone is refused). Fix it once and give the same value to the signature and to `strategies rollback`",
+                "description": "The approval time that is signed into the payload: an RFC 3339 date-time (`2030-01-01T10:00:00Z`; a date alone is refused). Fix it once and give the same value to the signature and to `strategies promote`/`strategies rollback`",
                 "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2})$",
                 "type": "string"
               },
               "approver": {
-                "description": "Who approves (the human whose detached signature the payload is for)",
+                "description": "Who approves (the human whose Ed25519 signature the payload is for)",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
@@ -35532,7 +35957,11 @@
                 "type": "string"
               },
               "evaluation": {
-                "description": "The paired evaluation bundle the approval is for",
+                "description": "The paired evaluation bundle the promotion approval is for (required unless --rollback)",
+                "type": "string"
+              },
+              "fingerprint": {
+                "description": "Ed25519 SPKI DER key fingerprint (`sha256:<hex>`); inferred from `approval.allowed_signers` when omitted",
                 "type": "string"
               },
               "id": {
@@ -35540,9 +35969,23 @@
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
+              "meaning": {
+                "default": "approval",
+                "description": "Signing meaning recorded in the DSSE statement (default: `approval`)",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Rollback reason text whose sha256 digest is signed into the rollback statement (with --rollback)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
+              },
+              "rollback": {
+                "description": "Print the strategy rollback DSSE payload instead of the promotion payload (requires --reason)",
+                "type": "boolean"
               }
             },
             "required": [
@@ -35554,7 +35997,7 @@
             "type": "object"
           },
           "StrategyApprovalPayloadReport": {
-            "description": "`canon strategies approval-payload --json`: the payload an external signer signs.",
+            "description": "`canon strategies approval-payload --json`: the DSSE 1.0.2 statement and PAE bytes an external signer signs.",
             "properties": {
               "approvalAt": {
                 "description": "The approval time signed into the payload (RFC3339, UTC).",
@@ -35566,17 +36009,31 @@
               "instructions": {
                 "type": "string"
               },
-              "payloadHex": {
-                "description": "The exact bytes to sign, hex-encoded.",
+              "paeBase64": {
                 "type": "string"
               },
+              "payloadHex": {
+                "description": "The exact DSSE PAE bytes to sign, hex-encoded.",
+                "type": "string"
+              },
+              "payloadType": {
+                "type": "string"
+              },
+              "signingCommand": {
+                "type": "string"
+              },
+              "statement": true,
               "subject": {
                 "description": "The signed subject, `strategy:<id>`.",
                 "type": "string"
               }
             },
             "required": [
+              "payloadType",
+              "statement",
+              "paeBase64",
               "payloadHex",
+              "signingCommand",
               "approver",
               "approvalAt",
               "subject",
@@ -35618,7 +36075,7 @@
             "cli": {
               "valueName": "FILE"
             },
-            "help": "Approval JSON containing the detached SSH signature",
+            "help": "Approval JSON containing the Ed25519 detached signature",
             "name": "approval",
             "valueType": "path"
           },
@@ -35626,9 +36083,19 @@
             "cli": {
               "valueName": "FILE"
             },
-            "help": "Detached signature file to attach to the approval JSON",
+            "help": "Detached Ed25519 signature file to attach to the approval JSON (64 raw bytes or standard base64)",
             "name": "signatureFile",
             "valueType": "path"
+          },
+          {
+            "cli": {
+              "valueName": "KEY"
+            },
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "Optional idempotency key for the `digital signature validation` preservation event",
+            "name": "idempotencyKey"
           },
           {
             "help": "Validate fully and report what would be written, without writing anything",
@@ -35673,7 +36140,10 @@
           "CONFIG_INVALID",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "PLAN_STALE",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -35838,7 +36308,7 @@
             "additionalProperties": false,
             "properties": {
               "approval": {
-                "description": "Approval JSON containing the detached SSH signature",
+                "description": "Approval JSON containing the Ed25519 detached signature",
                 "type": "string"
               },
               "as": {
@@ -35864,12 +36334,17 @@
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
+              "idempotencyKey": {
+                "description": "Optional idempotency key for the `digital signature validation` preservation event",
+                "pattern": "^[!-~]{1,255}$",
+                "type": "string"
+              },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
               },
               "signatureFile": {
-                "description": "Detached signature file to attach to the approval JSON",
+                "description": "Detached Ed25519 signature file to attach to the approval JSON (64 raw bytes or standard base64)",
                 "type": "string"
               }
             },
@@ -35996,7 +36471,7 @@
             "cli": {
               "valueName": "FILE"
             },
-            "help": "Detached signature file over the rollback payload",
+            "help": "Detached Ed25519 signature file over the rollback DSSE PAE bytes (64 raw bytes or standard base64)",
             "name": "signatureFile",
             "required": true,
             "valueType": "path"
@@ -36011,6 +36486,28 @@
             "help": "When the approver signed: an RFC 3339 date-time (`2030-01-01T10:00:00Z`; a date alone is refused), the value the signature was made over",
             "name": "approvalAt",
             "required": true
+          },
+          {
+            "default": "approval",
+            "help": "Signing meaning verified inside the DSSE statement (default: `approval`)",
+            "name": "meaning"
+          },
+          {
+            "cli": {
+              "valueName": "SHA256"
+            },
+            "help": "Optional Ed25519 SPKI DER key fingerprint (`sha256:<hex>`); inferred from `approval.allowed_signers` when omitted",
+            "name": "fingerprint"
+          },
+          {
+            "cli": {
+              "valueName": "KEY"
+            },
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "Optional idempotency key for the `digital signature validation` preservation event",
+            "name": "idempotencyKey"
           },
           {
             "cli": {
@@ -36029,7 +36526,10 @@
           "CONFIG_INVALID",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "PLAN_STALE",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -36055,6 +36555,7 @@
           "STRATEGY_ARGUMENT_INVALID",
           "STRATEGY_DEMOTION_FAILED",
           "STRATEGY_NOT_FOUND",
+          "STRATEGY_PROMOTION_INVALID",
           "STRATEGY_ROLLBACK_FAILED",
           "STRATEGY_SIGNATURE_DENIED",
           "STRATEGY_SIGNATURE_INVALID",
@@ -36263,9 +36764,23 @@
                 "description": "A trajectory that contradicts the strategy (must exist in the trajectory store)",
                 "type": "string"
               },
+              "fingerprint": {
+                "description": "Optional Ed25519 SPKI DER key fingerprint (`sha256:<hex>`); inferred from `approval.allowed_signers` when omitted",
+                "type": "string"
+              },
               "id": {
                 "description": "The StrategyId (ULID) to roll back",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "description": "Optional idempotency key for the `digital signature validation` preservation event",
+                "pattern": "^[!-~]{1,255}$",
+                "type": "string"
+              },
+              "meaning": {
+                "default": "approval",
+                "description": "Signing meaning verified inside the DSSE statement (default: `approval`)",
                 "type": "string"
               },
               "reason": {
@@ -36278,7 +36793,7 @@
                 "type": "string"
               },
               "signatureFile": {
-                "description": "Detached signature file over the rollback payload",
+                "description": "Detached Ed25519 signature file over the rollback DSSE PAE bytes (64 raw bytes or standard base64)",
                 "type": "string"
               }
             },
@@ -36431,6 +36946,8 @@
           "CHANGE_NOT_FOUND",
           "CONFIG_REQUIRED",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -36673,7 +37190,8 @@
               "finding-closed",
               "deferral",
               "drop",
-              "reopening"
+              "reopening",
+              "approval"
             ],
             "type": "string"
           },
@@ -36693,7 +37211,8 @@
               "subject",
               "finding",
               "change_state",
-              "workflow_event"
+              "workflow_event",
+              "preservation_event"
             ],
             "type": "string"
           },
@@ -37289,6 +37808,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -37556,7 +38077,8 @@
               "finding-closed",
               "deferral",
               "drop",
-              "reopening"
+              "reopening",
+              "approval"
             ],
             "type": "string"
           },
@@ -37576,7 +38098,8 @@
               "subject",
               "finding",
               "change_state",
-              "workflow_event"
+              "workflow_event",
+              "preservation_event"
             ],
             "type": "string"
           },
@@ -38113,6 +38636,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -38253,7 +38778,8 @@
               "finding-closed",
               "deferral",
               "drop",
-              "reopening"
+              "reopening",
+              "approval"
             ],
             "type": "string"
           },
@@ -38273,7 +38799,8 @@
               "subject",
               "finding",
               "change_state",
-              "workflow_event"
+              "workflow_event",
+              "preservation_event"
             ],
             "type": "string"
           },
@@ -38735,6 +39262,8 @@
           "CONFIG_UNAVAILABLE",
           "EVIDENCE_STALE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "POLICY_APPROVAL_CORRUPT",
           "POLICY_APPROVAL_DENIED",
@@ -39153,7 +39682,8 @@
               "finding-closed",
               "deferral",
               "drop",
-              "reopening"
+              "reopening",
+              "approval"
             ],
             "type": "string"
           },
@@ -39173,7 +39703,8 @@
               "subject",
               "finding",
               "change_state",
-              "workflow_event"
+              "workflow_event",
+              "preservation_event"
             ],
             "type": "string"
           },
@@ -39483,6 +40014,8 @@
           "CHANGE_NOT_FOUND",
           "CONFIG_REQUIRED",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -39726,7 +40259,8 @@
               "finding-closed",
               "deferral",
               "drop",
-              "reopening"
+              "reopening",
+              "approval"
             ],
             "type": "string"
           },
@@ -39746,7 +40280,8 @@
               "subject",
               "finding",
               "change_state",
-              "workflow_event"
+              "workflow_event",
+              "preservation_event"
             ],
             "type": "string"
           },
@@ -40291,6 +40826,8 @@
           "CONFIG_DENIED",
           "CONFIG_INVALID",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PLAN_CORPUS_DENIED",
           "PLAN_CORPUS_INVALID",
@@ -40602,6 +41139,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -40883,6 +41422,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -41161,6 +41702,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -41444,7 +41987,8 @@
               "finding-closed",
               "deferral",
               "drop",
-              "reopening"
+              "reopening",
+              "approval"
             ],
             "type": "string"
           },
@@ -41464,7 +42008,8 @@
               "subject",
               "finding",
               "change_state",
-              "workflow_event"
+              "workflow_event",
+              "preservation_event"
             ],
             "type": "string"
           },
@@ -41844,6 +42389,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -42122,7 +42669,8 @@
               "finding-closed",
               "deferral",
               "drop",
-              "reopening"
+              "reopening",
+              "approval"
             ],
             "type": "string"
           },
@@ -42142,7 +42690,8 @@
               "subject",
               "finding",
               "change_state",
-              "workflow_event"
+              "workflow_event",
+              "preservation_event"
             ],
             "type": "string"
           },
@@ -42465,6 +43014,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "REPO_DENIED",
           "REPO_INVALID",
           "REPO_LOCK_UNAVAILABLE",
@@ -42769,6 +43320,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -43354,6 +43907,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -43631,7 +44186,8 @@
               "finding-closed",
               "deferral",
               "drop",
-              "reopening"
+              "reopening",
+              "approval"
             ],
             "type": "string"
           },
@@ -43651,7 +44207,8 @@
               "subject",
               "finding",
               "change_state",
-              "workflow_event"
+              "workflow_event",
+              "preservation_event"
             ],
             "type": "string"
           },
@@ -43985,6 +44542,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -44176,7 +44735,8 @@
               "finding-closed",
               "deferral",
               "drop",
-              "reopening"
+              "reopening",
+              "approval"
             ],
             "type": "string"
           },
@@ -44196,7 +44756,8 @@
               "subject",
               "finding",
               "change_state",
-              "workflow_event"
+              "workflow_event",
+              "preservation_event"
             ],
             "type": "string"
           },
@@ -44623,6 +45184,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
@@ -44910,7 +45473,8 @@
               "finding-closed",
               "deferral",
               "drop",
-              "reopening"
+              "reopening",
+              "approval"
             ],
             "type": "string"
           },
@@ -44930,7 +45494,8 @@
               "subject",
               "finding",
               "change_state",
-              "workflow_event"
+              "workflow_event",
+              "preservation_event"
             ],
             "type": "string"
           },
@@ -45429,7 +45994,7 @@
             "effect": "read",
             "on": "collection",
             "operation": "evidence.approval-payload",
-            "summary": "Emit exact bytes for external `ssh-keygen -Y sign -n canon-approval-v1`"
+            "summary": "Emit DSSE 1.0.2 JCS statement and PAE bytes for external Ed25519 signing"
           },
           {
             "effect": "write",
@@ -46812,9 +47377,39 @@
                 "reason": "MALFORMED"
               },
               {
-                "fix": "Sign the exact bytes `canon evidence approval-payload` prints with a key the policy's `allowed_signers` lists, and pass that signature file.",
-                "meaning": "the signature cannot stand for the approval: the file is missing or unreadable, is not armored SSH signature text, no policy-pinned `allowed_signers` verifier is configured, or the signature does not verify over the payload with a listed key",
+                "fix": "Sign a statement whose `meaning` is `approval`, then record the approval again.",
+                "meaning": "the signed approval statement carries a `meaning` other than `approval`, which does not authorize the action",
+                "reason": "MEANING_NOT_AUTHORIZING"
+              },
+              {
+                "fix": "Pass 64 raw Ed25519 signature bytes or standard base64 encoding of 64 bytes produced over the DSSE PAE bytes.",
+                "meaning": "the signature input is neither 64 raw Ed25519 bytes nor standard base64 decoding to 64 bytes",
+                "reason": "SIGNATURE_MALFORMED"
+              },
+              {
+                "fix": "Sign the exact DSSE PAE bytes `canon evidence approval-payload` prints with a key the policy's `allowed_signers` lists, and pass that signature file.",
+                "meaning": "the Ed25519 signature does not verify over the DSSE PAE bytes for the authorized signer key",
                 "reason": "SIGNATURE_MISMATCH"
+              },
+              {
+                "fix": "Sign the DSSE PAE bytes and pass the non-empty signature file.",
+                "meaning": "the signature input file is empty",
+                "reason": "SIGNATURE_REQUIRED"
+              },
+              {
+                "fix": "Use a signer principal and Ed25519 key listed in `.canon/policy.yaml`'s `approval.allowed_signers` JSON file.",
+                "meaning": "the signer principal or SPKI DER key fingerprint is not listed in `approval.allowed_signers`",
+                "reason": "SIGNER_DENIED"
+              },
+              {
+                "fix": "Sign the DSSE PAE bytes from `canon evidence approval-payload` with an Ed25519 key (for example `openssl pkeyutl -sign -rawin`).",
+                "meaning": "an armored SSH signature (`BEGIN SSH SIGNATURE`) was supplied; SSHSIG signatures are retired in canon 0.58b",
+                "reason": "SSH_SIGNATURE_RETIRED"
+              },
+              {
+                "fix": "Set `approval: { allowed_signers: <path> }` in `.canon/policy.yaml` pointing to a JSON signer list (`allowed-signers.schema.json`) and approve the policy.",
+                "meaning": "no policy-pinned `approval.allowed_signers` file is configured in `.canon/policy.yaml`",
+                "reason": "VERIFIER_REQUIRED"
               }
             ],
             "refused": true,
@@ -47377,8 +47972,45 @@
           },
           {
             "code": "MIGRATION_CONFLICT",
-            "fix": "Commit or stash the uncommitted changes under the paths migrate moves, then run `canon migrate` again.",
-            "meaning": "`migrate` refused because paths it moves have uncommitted changes",
+            "fix": "Commit or stash uncommitted changes, drain staged records with `canon gate promote`, or resume/abort the in-progress migration journal.",
+            "meaning": "`migrate` refused because paths it moves have uncommitted changes, staged records, unpublished remote drafts, or an unfinished migration journal",
+            "reasons": [
+              {
+                "fix": "Nothing to restore: `.canon/migrate/progress.db.before` was never created or was already pruned.",
+                "meaning": "no pre-migration progress backup exists at `.canon/migrate/progress.db.before` (or its manifest is missing)",
+                "reason": "BACKUP_MISSING"
+              },
+              {
+                "fix": "Resume with `canon migrate --commit --plan-digest <digest>`, publish with `canon remote publish`, or roll back with `canon migrate --abort`.",
+                "meaning": "an unfinished migration journal exists at `.canon/migrate/journal.json` (or an unpublished remote migration commit is pending)",
+                "reason": "MIGRATION_IN_PROGRESS"
+              },
+              {
+                "fix": "Nothing to abort: no migration is currently in progress.",
+                "meaning": "no active migration journal exists at `.canon/migrate/journal.json` to abort",
+                "reason": "NO_ACTIVE_MIGRATION"
+              },
+              {
+                "fix": "Finish local acknowledgement with `canon remote publish`, then revert the commit in git and run `canon migrate --restore-progress`.",
+                "meaning": "the pinned migration commit has already landed on the remote records branch, so `--abort` cannot roll it back",
+                "reason": "REMOTE_ALREADY_PUBLISHED"
+              },
+              {
+                "fix": "Inspect the remote records branch before retrying or aborting the migration.",
+                "meaning": "the remote records branch moved away from the journal's pinned `remote_base_sha`",
+                "reason": "REMOTE_DIVERGED"
+              },
+              {
+                "fix": "Publish or discard local remote drafts before running `canon migrate --commit`.",
+                "meaning": "unpublished remote drafts exist in `.canon/`",
+                "reason": "REMOTE_DRAFTS"
+              },
+              {
+                "fix": "Run `canon gate promote` to drain staged records before running `canon migrate --commit`.",
+                "meaning": "records remain in `.canon/ledger/_staging/`",
+                "reason": "STAGED_RECORDS"
+              }
+            ],
             "refused": true,
             "retryable": false
           },
@@ -47415,8 +48047,42 @@
           },
           {
             "code": "MIGRATION_INVALID",
-            "fix": "Fix the layout problem the error names, then run `canon migrate` again.",
-            "meaning": "`migrate` cannot move the repository: its layout, a change directory or a record is not one it can move safely; nothing was written",
+            "fix": "Fix the problem the error names, then run `canon migrate` again.",
+            "meaning": "`migrate` cannot move the repository: its layout, fixity check, approval fold, or reference map failed; nothing was written or changes were rolled back",
+            "reasons": [
+              {
+                "fix": "Inspect the differing change state reported in the message before retrying.",
+                "meaning": "post-migration approval, review, or acceptance state diverged from the pre-migration baseline; migration rolled back",
+                "reason": "APPROVAL_STATE_CHANGED"
+              },
+              {
+                "fix": "Restore the corrupted file(s) named in the error before running `canon migrate`.",
+                "meaning": "one or more pre-migration files failed digest verification; nothing was written",
+                "reason": "FIXITY_FAILED"
+              },
+              {
+                "fix": "Restore the matching `approval-relay.json` entry before running `canon migrate`.",
+                "meaning": "a 0.58a relayed `Approved:` line has no matching well-formed format-2 entry in `approval-relay.json`; nothing was written",
+                "reason": "QUOTE_MISSING"
+              },
+              {
+                "fix": "Repair the malformed file named in the error before running `canon migrate`.",
+                "meaning": "an input record or `approval-relay.json` file breaks its schema; nothing was written",
+                "reason": "RECORD_MALFORMED"
+              },
+              {
+                "fix": "Inspect the unresolved reference named in the error before retrying.",
+                "meaning": "a translated reference target could not be resolved, was ambiguous, or formed a cycle; migration rolled back",
+                "reason": "REFERENCE_UNRESOLVED"
+              }
+            ],
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "MIGRATION_REQUIRED",
+            "fix": "Preview with `canon migrate --json` and commit with `canon migrate --commit --plan-digest <digest>`.",
+            "meaning": "this repository holds unmigrated pre-0.58b records, legacy `Approved:` lines, `approval-relay.json`, or retired SSH approvals; ordinary commands are refused until migration completes",
             "refused": true,
             "retryable": false
           },
@@ -47498,7 +48164,14 @@
           {
             "code": "PLAN_STALE",
             "fix": "Run the command again without --commit to preview the new plan, then act with `--commit --plan-digest <PLAN_DIGEST>`.",
-            "meaning": "the plan recomputed under `--commit` no longer has the `--plan-digest` the preview printed; nothing was written",
+            "meaning": "the plan recomputed under `--commit` no longer has the `--plan-digest` the preview printed, or a journal's disk/SQLite state no longer matches before/after fingerprints; nothing was written",
+            "reasons": [
+              {
+                "fix": "Inspect the unexpected modification under `.canon/` named in the error before resuming or aborting.",
+                "meaning": "an unfinished migration or operation journal found bytes or SQLite rows matching neither its recorded before-state nor its recorded after-state (or a modified non-owned tracked file under `.canon/`); nothing was written",
+                "reason": "JOURNAL_MISMATCH"
+              }
+            ],
             "refused": true,
             "retryable": false
           },
@@ -48254,8 +48927,45 @@
           },
           {
             "code": "STRATEGY_PROMOTION_INVALID",
-            "fix": "Resolve what the promotion gate reports for this strategy, then run `canon strategies promote` again.",
-            "meaning": "the promotion gate blocks this strategy; nothing was written",
+            "fix": "Resolve what the promotion gate or DSSE signature check reports for this strategy, then run `canon strategies promote` again.",
+            "meaning": "the promotion gate or DSSE approval check blocks this strategy; nothing was written",
+            "reasons": [
+              {
+                "fix": "Sign a promotion statement with `meaning: approval`.",
+                "meaning": "the promotion approval carries a `meaning` other than `approval`",
+                "reason": "MEANING_NOT_AUTHORIZING"
+              },
+              {
+                "fix": "Sign the DSSE PAE bytes from `canon strategies approval-payload` with an authorized Ed25519 key.",
+                "meaning": "the Ed25519 signature over the strategy promotion DSSE PAE bytes failed verification",
+                "reason": "SIGNATURE_INVALID"
+              },
+              {
+                "fix": "Supply 64 raw Ed25519 bytes or standard base64 encoding of 64 bytes.",
+                "meaning": "the signature input is neither 64 raw Ed25519 bytes nor standard base64 decoding to 64 bytes",
+                "reason": "SIGNATURE_MALFORMED"
+              },
+              {
+                "fix": "Sign the DSSE PAE bytes from `canon strategies approval-payload` and supply the signature.",
+                "meaning": "the promotion approval carries no signature bytes",
+                "reason": "SIGNATURE_REQUIRED"
+              },
+              {
+                "fix": "Sign with an Ed25519 key listed in `.canon/policy.yaml`'s `approval.allowed_signers` JSON file.",
+                "meaning": "the approver principal or SPKI DER key fingerprint is not listed in `approval.allowed_signers`",
+                "reason": "SIGNER_DENIED"
+              },
+              {
+                "fix": "Sign the DSSE PAE bytes from `canon strategies approval-payload` with an Ed25519 key.",
+                "meaning": "an armored SSH signature was supplied; SSHSIG signatures are retired in canon 0.58b",
+                "reason": "SSH_SIGNATURE_RETIRED"
+              },
+              {
+                "fix": "Set `approval: { allowed_signers: <path> }` in `.canon/policy.yaml` and approve the policy.",
+                "meaning": "no policy-pinned `approval.allowed_signers` verifier is configured in `.canon/policy.yaml`",
+                "reason": "VERIFIER_REQUIRED"
+              }
+            ],
             "refused": true,
             "retryable": false
           },
@@ -48275,8 +48985,25 @@
           },
           {
             "code": "STRATEGY_SIGNATURE_INVALID",
-            "fix": "Sign the rollback again with a key the policy lists, then run `canon strategies rollback` again.",
-            "meaning": "the detached signature of a strategy rollback is there but does not verify against the actor's key; nothing was recorded",
+            "fix": "Sign the DSSE PAE bytes from `canon strategies approval-payload --rollback` with an authorized Ed25519 key, then run `canon strategies rollback` again.",
+            "meaning": "the Ed25519 DSSE signature of a strategy rollback is malformed, retired SSH, non-authorizing, or fails verification; nothing was recorded",
+            "reasons": [
+              {
+                "fix": "Sign a rollback statement with `meaning: approval`.",
+                "meaning": "the rollback approval carries a `meaning` other than `approval`",
+                "reason": "MEANING_NOT_AUTHORIZING"
+              },
+              {
+                "fix": "Supply 64 raw Ed25519 bytes or standard base64 encoding of 64 bytes.",
+                "meaning": "the rollback signature input is neither 64 raw Ed25519 bytes nor standard base64 decoding to 64 bytes",
+                "reason": "SIGNATURE_MALFORMED"
+              },
+              {
+                "fix": "Sign the DSSE PAE bytes from `canon strategies approval-payload --rollback` with an Ed25519 key.",
+                "meaning": "an armored SSH signature was supplied; SSHSIG signatures are retired in canon 0.58b",
+                "reason": "SSH_SIGNATURE_RETIRED"
+              }
+            ],
             "refused": true,
             "retryable": false
           },
@@ -48289,7 +49016,7 @@
           },
           {
             "code": "STRATEGY_SIGNATURE_REQUIRED",
-            "fix": "Sign the rollback's payload with the actor's key and pass the armored signature, then run `canon strategies rollback` again.",
+            "fix": "Sign the rollback's DSSE PAE bytes with the actor's Ed25519 key and pass the signature file, then run `canon strategies rollback` again.",
             "meaning": "the --signature-file of a `strategies rollback` is empty, so there is no signature to check; nothing was recorded",
             "refused": true,
             "retryable": false
@@ -48679,11 +49406,6 @@
       "data": {
         "kind": "warnings",
         "warnings": [
-          {
-            "code": "APPROVAL_RELAY_UNREADABLE",
-            "fix": "Restore the file from git, or repair it to valid `approval-relay.schema.json` entries.",
-            "meaning": "a change's `approval-relay.json` is present but unreadable (not JSON, or it breaks `approval-relay.schema.json`), so `status` shows no reference for the approval it describes; `briefs approve` refuses the file with `RECORD_CORRUPT`"
-          },
           {
             "code": "BRIEF_ADOPTION_UNAPPROVED",
             "fix": "Have the human approve the brief with `canon briefs approve`, or take the adoption back with `canon subjects unadopt`.",
@@ -49103,13 +49825,13 @@
         "kind": "strategy_item",
         "partition": "kind=strategy_item/{regime_key}_{digest8}.json",
         "schema": "crates/canon-model/schemas/strategy_item.schema.json",
-        "schemaVersion": 2
+        "schemaVersion": 3
       },
       {
         "kind": "evidence",
         "partition": "kind=evidence/{project_id|-}_(task_{task_id}|scenario_{scenario_id}|run_{run_id})_{digest8}.json",
         "schema": "crates/canon-model/schemas/evidence.schema.json",
-        "schemaVersion": 2
+        "schemaVersion": 3
       },
       {
         "kind": "subject",
@@ -49127,13 +49849,19 @@
         "kind": "change_state",
         "partition": "kind=change_state/{change_id}_{digest8}.json",
         "schema": "crates/canon-model/schemas/change_state.schema.json",
-        "schemaVersion": 2
+        "schemaVersion": 3
       },
       {
         "kind": "workflow_event",
         "partition": "kind=workflow_event/{change_id}_{seq}_{digest8}.json",
         "schema": "crates/canon-model/schemas/workflow_event.schema.json",
         "schemaVersion": 2
+      },
+      {
+        "kind": "preservation_event",
+        "partition": "kind=preservation_event/{operation_id}_{digest8}.json",
+        "schema": "crates/canon-model/schemas/preservation_event.schema.json",
+        "schemaVersion": 1
       }
     ]
   },
