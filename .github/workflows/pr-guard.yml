@@ -36,11 +36,12 @@ jobs:
       - name: Check release workflow safety
         run: python3 scripts/check-release-workflow-safety.py
 
-      - name: Run CI scope and gate script tests
+      - name: Run CI scope, gate, and trace-check script tests
         run: |
           python3 scripts/test-ci-scope.py
           python3 scripts/test-check-atip-l2-gate.py
           python3 scripts/test-pr-aggregate.py
+          python3 -m unittest evals/dogfood/test_trace_check.py
 
   man-check:
     name: Man-page generator builds (cargo check)
