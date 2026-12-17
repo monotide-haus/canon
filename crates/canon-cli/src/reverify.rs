@@ -260,13 +260,12 @@ fn chore_approvals(repo: &Path, ctx: &GateContext, subject: &Subject) -> Vec<Cho
             {
                 return None;
             }
-            let line = canon_ingest::markdown::field(&text, "Approved:")?;
-            let at = crate::brief::approved_at(line)?;
+            let head = crate::change_state::approved_head(repo, &change)?;
             Some(ChoreApproval {
                 change,
-                at,
+                at: head.envelope.at,
                 digest: crate::brief::brief_spec_digest(&text),
-                tree: crate::brief::approval_tree(line).map(str::to_string),
+                tree: head.code_tree,
             })
         })
         .collect()
@@ -395,9 +394,10 @@ pub fn tree_unchanged(repo: &Path, code_tree: &CodeTreeMemo, change: &ChangeId) 
     {
         return false;
     }
-    let Some(recorded) =
-        canon_ingest::markdown::field(&text, "Approved:").and_then(crate::brief::approval_tree)
-    else {
+    let Some(head) = crate::change_state::approved_head(repo, change) else {
+        return false;
+    };
+    let Some(recorded) = head.code_tree.as_deref() else {
         return false;
     };
     code_tree.get(repo) == Some(recorded)

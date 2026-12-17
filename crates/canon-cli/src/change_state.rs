@@ -177,13 +177,40 @@ pub(crate) fn local_states(repo: &Path) -> Vec<ChangeState> {
         .collect()
 }
 
-/// The current state of `change` in the local ledger: its latest `change_state` record.
+/// The current state of `change` in the local ledger: the unique head of its `supersedes` chain (0.58b F4).
 pub(crate) fn current_state(repo: &Path, change: &ChangeId) -> Option<ChangeState> {
     let states = local_states(repo);
-    latest_states(&states)
-        .into_iter()
-        .find(|state| &state.change_id == change)
+    let group: Vec<&ChangeState> = states
+        .iter()
+        .filter(|s| &s.change_id == change)
+        .collect();
+    canon_gate::set_aside::resolve_chain_head(change, &group)
+        .ok()
+        .flatten()
         .cloned()
+}
+
+/// The JCS digest of the current head `change_state` record for `change`, used to populate `supersedes` (0.58b F4).
+pub(crate) fn current_head_digest(repo: &Path, change: &ChangeId) -> Option<String> {
+    let head = current_state(repo, change)?;
+    head.envelope.digest.clone().or_else(|| {
+        serde_json::to_value(&head)
+            .ok()
+            .and_then(|v| canon_model::record_jcs_digest(&v).ok())
+    })
+}
+
+/// The unique head of `change`'s `supersedes` chain when that head is `approved` (0.58b F4).
+pub(crate) fn approved_head(repo: &Path, change: &ChangeId) -> Option<ChangeState> {
+    let head = current_state(repo, change)?;
+    (head.state == ChangeDecision::Approved).then_some(head)
+}
+
+/// Whether `change` has ever carried an `approved` `change_state` record in the ledger (0.58b F4).
+pub(crate) fn has_any_approved(repo: &Path, change: &ChangeId) -> bool {
+    local_states(repo)
+        .iter()
+        .any(|s| &s.change_id == change && s.state == ChangeDecision::Approved)
 }
 
 /// When `change` was reopened, when its current state is `reopened`.
@@ -799,6 +826,13 @@ fn execute(
             call.refs.to_vec(),
             call.approver,
         );
+        stored.supersedes = current.as_ref().and_then(|c| {
+            c.envelope.digest.clone().or_else(|| {
+                serde_json::to_value(c)
+                    .ok()
+                    .and_then(|v| canon_model::record_jcs_digest(&v).ok())
+            })
+        });
         if relay.is_some() {
             stored.on_behalf_of = Some(call.approver.trim().to_string());
             stored.quoted_from = crate::relay::quoted_from_of(&crate::relay::Call {

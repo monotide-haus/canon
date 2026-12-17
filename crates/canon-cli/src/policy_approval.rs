@@ -26,12 +26,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use canon_model::files::approval::PolicyApproval;
-use canon_model::{paths, ApprovalRelay};
+use canon_model::{
+    paths, Actor, ApprovalRelay, Envelope, PreservationEvent, PreservationEventType,
+    PreservationObject, PreservationOutcome, RecordKind, RoleId,
+};
 use chrono::{SecondsFormat, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-
 use crate::cli_error::CliErrorExt as _;
 use crate::context::resolve_repo_root;
 use crate::file_schema::{self, File};
@@ -433,14 +435,23 @@ pub fn record_at(
     record_at_with_quote(repo, by, note, approved_at, relay, None)
 }
 
-pub fn record_at_with_quote(
+/// Build the `PolicyApproval` record, durable `OpTarget::File`, and `policy assignment`
+/// `PreservationEvent` without writing anything yet (shared by `policy approve` and
+/// `briefs approve` co-approval on the unified `op_journal`, 0.58b F4/F6).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "shares all approval provenance and op_journal metadata between policy approve and briefs approve"
+)]
+pub fn plan_policy_approval_target(
     repo: &Path,
     by: &str,
     note: Option<&str>,
     approved_at: &str,
     relay: Option<&ApprovalRelay>,
     quoted_from: Option<&canon_model::QuotedFrom>,
-) -> Result<PolicyApproval, PolicyApprovalError> {
+    operation_id: &str,
+    idempotency_key: Option<&str>,
+) -> Result<(PolicyApproval, crate::op_journal::OpTarget, PreservationEvent), PolicyApprovalError> {
     if by.trim().is_empty() {
         return Err(PolicyApprovalError::BlankApprover);
     }
@@ -457,6 +468,78 @@ pub fn record_at_with_quote(
             })
         }
     };
+    let digest = policy_digest(&policy);
+    let on_behalf_of = relay.map(|_| by.to_string());
+    let approval = PolicyApproval {
+        format: Some(2),
+        policy_digest: digest.clone(),
+        approved_by: by.to_string(),
+        approved_at: approved_at.to_string(),
+        meaning: Some(canon_model::ApprovalMeaning::Approval),
+        note: note.map(str::to_string),
+        relay: relay.cloned(),
+        on_behalf_of: on_behalf_of.clone(),
+        quoted_from: quoted_from.cloned(),
+    };
+    let mut body =
+        serde_json::to_string_pretty(&approval).expect("a PolicyApproval always serializes");
+    body.push('\n');
+    let target = crate::op_journal::OpTarget::file(repo, paths::POLICY_APPROVAL_FILE, body.as_bytes())
+        .map_err(|source| PolicyApprovalError::WriteApproval {
+            path: repo.join(paths::POLICY_APPROVAL_FILE),
+            source,
+        })?;
+    let actor = match relay {
+        Some(r) => RoleId::parse(r.role.clone()).map_or_else(
+            |_| Actor::new_unattributed(&r.actor),
+            |role| Actor::new(&r.actor, role),
+        ),
+        None => Actor::new(by, RoleId::parse("human").expect("human role")),
+    };
+    let relay_source = quoted_from.map(|q| q.source.as_str());
+    let authority = crate::authority::for_decision(relay_source);
+    let at_dt = chrono::DateTime::parse_from_rfc3339(approved_at)
+        .map(|dt| dt.with_timezone(&Utc))
+        .unwrap_or_else(|_| Utc::now());
+    let mut ev_env = Envelope::current(RecordKind::PreservationEvent, at_dt, actor);
+    ev_env.authority = Some(authority);
+    let mut event = PreservationEvent::new(
+        ev_env,
+        PreservationEventType::PolicyAssignment,
+        PreservationOutcome::Success,
+        format!("approved policy `{}` ({digest}) by `{by}`", paths::POLICY_FILE),
+        vec![PreservationObject {
+            r#ref: paths::POLICY_FILE.to_string(),
+            digest,
+        }],
+        operation_id.to_string(),
+    );
+    event.idempotency_key = idempotency_key.map(str::to_string);
+    event.on_behalf_of = on_behalf_of;
+    event.quoted_from = quoted_from.cloned();
+    Ok((approval, target, event))
+}
+
+pub fn record_at_with_quote(
+    repo: &Path,
+    by: &str,
+    note: Option<&str>,
+    approved_at: &str,
+    relay: Option<&ApprovalRelay>,
+    quoted_from: Option<&canon_model::QuotedFrom>,
+) -> Result<PolicyApproval, PolicyApprovalError> {
+    record_at_with_options(repo, by, note, approved_at, relay, quoted_from, None)
+}
+
+pub fn record_at_with_options(
+    repo: &Path,
+    by: &str,
+    note: Option<&str>,
+    approved_at: &str,
+    relay: Option<&ApprovalRelay>,
+    quoted_from: Option<&canon_model::QuotedFrom>,
+    idempotency_key: Option<&str>,
+) -> Result<PolicyApproval, PolicyApprovalError> {
     let on_behalf_of = relay.map(|_| by.to_string());
     // Approving what is approved already, by the same approver in the same words and provenance, writes nothing.
     if let ApprovalState::Approved(existing) = approval_state(repo) {
@@ -469,24 +552,33 @@ pub fn record_at_with_quote(
             return Ok(existing);
         }
     }
-    let approval = PolicyApproval {
-        format: Some(2),
-        policy_digest: policy_digest(&policy),
-        approved_by: by.to_string(),
-        approved_at: approved_at.to_string(),
-        meaning: Some(canon_model::ApprovalMeaning::Approval),
-        note: note.map(str::to_string),
-        relay: relay.cloned(),
-        on_behalf_of,
-        quoted_from: quoted_from.cloned(),
-    };
-    let approval_path = repo.join(paths::POLICY_APPROVAL_FILE);
-    let mut body =
-        serde_json::to_string_pretty(&approval).expect("a PolicyApproval always serializes");
-    body.push('\n');
-    fs::write(&approval_path, body).map_err(|source| PolicyApprovalError::WriteApproval {
-        path: approval_path,
-        source,
+    let op_id = crate::op_journal::new_operation_id();
+    let (approval, target, event) = plan_policy_approval_target(
+        repo,
+        by,
+        note,
+        approved_at,
+        relay,
+        quoted_from,
+        &op_id,
+        idempotency_key,
+    )?;
+    let journal = crate::op_journal::OpJournal::new(
+        op_id,
+        "policy approve",
+        idempotency_key.map(str::to_string),
+        vec![target],
+        Some(&event),
+    )
+    .map_err(|err| PolicyApprovalError::WriteApproval {
+        path: repo.join(paths::POLICY_APPROVAL_FILE),
+        source: std::io::Error::other(err.to_string()),
+    })?;
+    crate::op_journal::execute_op(repo, &journal).map_err(|err| {
+        PolicyApprovalError::WriteApproval {
+            path: repo.join(paths::POLICY_APPROVAL_FILE),
+            source: std::io::Error::other(err.to_string()),
+        }
     })?;
     Ok(approval)
 }
@@ -501,7 +593,7 @@ pub fn run_approve(
     relay: Option<&ApprovalRelay>,
     json: bool,
 ) -> u8 {
-    run_approve_with_quote(repo, by, note, relay, None, json)
+    run_approve_with_options(repo, by, note, relay, None, None, json)
 }
 
 pub fn run_approve_with_quote(
@@ -512,7 +604,47 @@ pub fn run_approve_with_quote(
     quoted_from: Option<&canon_model::QuotedFrom>,
     json: bool,
 ) -> u8 {
+    run_approve_with_options(repo, by, note, relay, quoted_from, None, json)
+}
+
+pub fn run_approve_with_options(
+    repo: &Path,
+    by: &str,
+    note: Option<&str>,
+    relay: Option<&ApprovalRelay>,
+    quoted_from: Option<&canon_model::QuotedFrom>,
+    idempotency_key: Option<&str>,
+    json: bool,
+) -> u8 {
     let repo = resolve_repo_root(repo);
+    if let Err(err) = crate::op_journal::reconcile_ops(&repo) {
+        return err.into_cli_error().emit("canon policy approve", json);
+    }
+    if let Some(key) = idempotency_key {
+        if crate::op_journal::find_by_idempotency_key(&repo, key).is_some() {
+            if let ApprovalState::Approved(approval) = approval_state(&repo) {
+                crate::json_out::mark_unchanged();
+                crate::say!(json, "canon policy approve: {} ({}) already recorded under idempotency key `{key}` — unchanged; nothing written", paths::POLICY_FILE, approval.policy_digest);
+                let data = PolicyApproveReport {
+                    policy: paths::POLICY_FILE,
+                    policy_digest: &approval.policy_digest,
+                    approved_by: &approval.approved_by,
+                    approved_at: &approval.approved_at,
+                    approval: paths::POLICY_APPROVAL_FILE,
+                    relay: approval.relay.as_ref(),
+                };
+                crate::next::finish(
+                    &repo,
+                    "policy approve",
+                    &crate::next::Scope::Repo,
+                    false,
+                    json,
+                    &data,
+                );
+                return 0;
+            }
+        }
+    }
     let existing = matching_approval_with_quote(&repo, by, note, relay, quoted_from);
     let unchanged = existing.is_some();
     if !unchanged && !by.trim().is_empty() && repo.join(paths::POLICY_FILE).is_file() {
@@ -528,7 +660,17 @@ pub fn run_approve_with_quote(
         }
     }
     match existing.map_or_else(
-        || record_with_quote(&repo, by, note, relay, quoted_from),
+        || {
+            record_at_with_options(
+                &repo,
+                by,
+                note,
+                &Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
+                relay,
+                quoted_from,
+                idempotency_key,
+            )
+        },
         Ok,
     ) {
         Ok(approval) => {
@@ -565,7 +707,6 @@ pub fn run_approve_with_quote(
             0
         }
         Err(e) => {
-            // A missing or unreadable policy and a blank approver are refused before anything is written; a failed write of the approval is a failure during the work.
             let code = match &e {
                 PolicyApprovalError::WriteApproval { .. } => "POLICY_APPROVAL_FAILED",
                 PolicyApprovalError::NoPolicy { .. } => "POLICY_REQUIRED",
@@ -584,7 +725,6 @@ pub fn run_approve_with_quote(
         }
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

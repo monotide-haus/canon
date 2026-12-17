@@ -2892,7 +2892,7 @@ pub fn status_report(
     let path = crate::brief::canon_brief(repo, change)?;
     let text = std::fs::read_to_string(&path).ok()?;
     let language = crate::language::for_brief(repo, &text).ok()?;
-    let flows = if building && field(&text, "Approved:").is_some() {
+    let flows = if building && crate::brief::approval_in(repo, change, &text).approved() {
         flow_scenarios(repo, change).ok()
     } else {
         None

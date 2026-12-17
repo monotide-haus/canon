@@ -834,8 +834,7 @@ fn unadopt_change(
     }
     let resolved = resolve_repo_root(repo);
     if let Some(brief) = crate::brief::canon_brief(&resolved, change_id) {
-        let approved = std::fs::read_to_string(&brief)
-            .is_ok_and(|text| canon_ingest::markdown::field(&text, "Approved:").is_some());
+        let approved = crate::change_state::has_any_approved(&resolved, change_id);
         if approved {
             return Ok(UnadoptOutcome::Refused(
                 "APPROVED_BRIEF",

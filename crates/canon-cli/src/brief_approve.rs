@@ -236,14 +236,14 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Opts<'a> {
     pub relay: Option<&'a ApprovalRelay>,
-    /// `--relay-ref` (0.50): where the human answered; written to `approval-relay.json`, never to the line. With no ref, the entry of the digest is deleted.
     pub relay_ref: Option<&'a str>,
     /// `change id -> shown digest`; required for every id of a relayed call.
     pub shown: Option<&'a BTreeMap<String, String>>,
     /// A call under the policy's delegation (`--delegated`): the name, the words and the marker are canon's, per id.
     pub delegated: Option<&'a DelegatedCall>,
+    /// Optional idempotency key for the co-approved `policy assignment` preservation event (0.58b F6).
+    pub idempotency_key: Option<&'a str>,
 }
-
 /// What `canon briefs approve --delegated` is called as: the declared role, the actor and its session, with the policy and the ledger the conditions
 /// ([`crate::delegation::check`]) are read from, loaded once for every id of the call.
 #[derive(Debug)]
@@ -301,10 +301,6 @@ struct Checked {
     quoted_from: Option<canon_model::QuotedFrom>,
     /// Unpaired format-2 entry's `approved_at` reused during entry-first crash recovery (0.58a F2).
     reuse_approved_at: Option<String>,
-    /// Whether a new format-2 entry must be written to `approval-relay.json` before `brief.md`.
-    write_relay_entry: bool,
-    /// The entries `approval-relay.json` holds now, read once by the check (0.57/0.58a).
-    relay_entries: Vec<canon_model::files::approval::ApprovalRelayEntry>,
     /// The `Approved:` line (and the policy approval with it) is written.
     write_line: bool,
 }
@@ -388,7 +384,6 @@ fn check_one(
         None => (by, note),
     };
     let delegation = granted.as_ref().map(|granted| &granted.delegation);
-    // 0.58a F2: read and validate `approval-relay.json` before any decision; a broken sidecar refuses with `RECORD_CORRUPT`.
     let digest = approval_digest(&text);
     let want_ref = opts.relay_ref.map(|r| r.trim().to_string());
     let want_quote = opts.relay.and_then(|r| {
@@ -400,27 +395,46 @@ fn check_one(
             suffix: None,
         })
     });
-    let relay_entries = crate::approval_relay::read(&path).map_err(|e| {
-        refuse("RECORD_CORRUPT", &e.to_string()).hint(atip::Hint::text(format!(
-            "restore `{}` from git, or repair it to valid `approval-relay.schema.json` entries, then run the command again",
-            e.path.display()
-        )))
-    })?;
 
-    let existing_line = field(&text, "Approved:");
-    let reopened = crate::change_state::reopened_at(repo, &checked.change);
-    let predates_reopening = existing_line.is_some_and(|line| {
-        crate::change_state::reopened_since(repo, &checked.change, line).is_some()
+    // 0.58b F4: authority for brief approval is the unique head `change_state` record (never `Approved:` line alone).
+    let head_approved = crate::change_state::approved_head(repo, &checked.change);
+    let head_matches_brief = head_approved
+        .as_ref()
+        .is_some_and(|head| head.brief_digest.as_deref() == Some(digest.as_str()));
+    let head_same = head_approved.as_ref().is_some_and(|head| {
+        head_matches_brief
+            && head.approver == by
+            && head.words.as_deref().unwrap_or(&head.reason) == note
+            && head.code_tree.as_deref() == tree
+            && head.relay.as_ref() == opts.relay
+            && head.review_id.as_ref().map(ToString::to_string).as_deref()
+                == delegation.map(|d| d.review_id.as_str())
     });
-    let has_current_valid_line = existing_line.is_some_and(|_| {
-        !predates_reopening
-            && matches!(
-                crate::brief::approval_of(&text),
-                crate::brief::Approval::Bound { .. } | crate::brief::Approval::Unbound { .. }
-            )
-    });
-    let line_same = has_current_valid_line
-        && already_approved_so(&text, by, note, opts.relay, delegation, tree);
+    if head_same {
+        if let (Some(head), Some(q)) = (head_approved.as_ref(), want_quote.as_ref()) {
+            if let Some(existing_q) = head.quoted_from.as_ref() {
+                let same_provenance = head.on_behalf_of.as_deref() == Some(by)
+                    && existing_q.source == q.source
+                    && existing_q.via == q.via
+                    && existing_q.exact == q.exact;
+                if !same_provenance {
+                    return Err(crate::cli_error::refused(
+                        "INPUT_INVALID",
+                        format!(
+                            "{} already carries a relayed approval whose provenance (`{}`) differs from the supplied `--relay-ref` (`{}`)",
+                            checked.brief, existing_q.source, q.source
+                        ),
+                    )
+                    .reason("APPROVAL_PROVENANCE_CONFLICT")
+                    .field("/relayRef")
+                    .hint(atip::Hint::text(
+                        "do not overwrite existing approval provenance; reopen or edit the brief before recording a new human decision",
+                    )));
+                }
+            }
+        }
+    }
+    let line_same = head_same && already_approved_so(&text, by, note, opts.relay, delegation, tree);
     let policy_current = !policy_approved
         || crate::policy_approval::matching_approval_with_quote(
             repo,
@@ -431,98 +445,8 @@ fn check_one(
         )
         .is_some();
 
-    let mut reuse_approved_at: Option<String> = None;
-    let mut write_relay_entry = false;
-    let mut unchanged = line_same && policy_current;
-    let mut write_line = !unchanged;
-
-    if let Some(existing) = existing_line.filter(|_| has_current_valid_line) {
-        let is_058a_relayed = crate::brief::has_approval_meaning(existing)
-            && crate::relay::parse_marker(existing).is_some();
-        if is_058a_relayed {
-            let existing_at = crate::brief::approved_at_token(existing);
-            let matched_v2 = existing_at
-                .and_then(|at| crate::approval_relay::find_v2(&relay_entries, &digest, at));
-            let Some(v2) = matched_v2 else {
-                return Err(crate::cli_error::refused(
-                    "RECORD_CORRUPT",
-                    format!(
-                        "{} carries a 0.58a relayed Approved line with no matching format-2 entry in `approval-relay.json`",
-                        checked.brief
-                    ),
-                )
-                .reason("QUOTE_MISSING")
-                .hint(atip::Hint::text(
-                    "restore the matching `approval-relay.json` entry before re-running `canon briefs approve`",
-                )));
-            };
-            if line_same {
-                if let Some(q) = &want_quote {
-                    let same_provenance = v2.on_behalf_of == by
-                        && v2.quoted_from.source == q.source
-                        && v2.quoted_from.via == q.via
-                        && v2.quoted_from.exact == q.exact;
-                    if !same_provenance {
-                        return Err(crate::cli_error::refused(
-                            "INPUT_INVALID",
-                            format!(
-                                "{} already carries a relayed approval whose provenance (`{}`) differs from the supplied `--relay-ref` (`{}`)",
-                                checked.brief, v2.quoted_from.source, q.source
-                            ),
-                        )
-                        .reason("APPROVAL_PROVENANCE_CONFLICT")
-                        .field("/relayRef")
-                        .hint(atip::Hint::text(
-                            "do not overwrite existing approval provenance; reopen or edit the brief before recording a new human decision",
-                        )));
-                    }
-                }
-            } else if want_quote.is_some() {
-                write_relay_entry = true;
-            }
-        } else if opts.relay.is_some() {
-            // Current line is pre-0.58a (or direct) and caller is recording a 0.58a relayed approval.
-            unchanged = false;
-            write_line = true;
-            write_relay_entry = true;
-        }
-    } else if let Some(q) = &want_quote {
-        // No current valid `Approved:` line (absent, stale, or predating reopening):
-        // check for an unpaired format-2 entry strictly newer than reopening and any existing `Approved:` line.
-        let existing_line_at = existing_line.and_then(crate::brief::approved_at);
-        let unpaired = relay_entries.iter().rev().find_map(|e| {
-            let v2 = match e {
-                canon_model::files::approval::ApprovalRelayEntry::V2(v2) => v2,
-                canon_model::files::approval::ApprovalRelayEntry::V1(_) => return None,
-            };
-            if v2.digest != digest
-                || v2.on_behalf_of != by
-                || v2.quoted_from.source != q.source
-                || v2.quoted_from.via != q.via
-                || v2.quoted_from.exact != q.exact
-            {
-                return None;
-            }
-            let entry_at = chrono::DateTime::parse_from_rfc3339(&v2.approved_at)
-                .ok()
-                .map(|dt| dt.with_timezone(&Utc))?;
-            if reopened.is_some_and(|r| entry_at.timestamp() <= r.timestamp()) {
-                return None;
-            }
-            if existing_line_at.is_some_and(|old| entry_at.timestamp() <= old.timestamp()) {
-                return None;
-            }
-            Some(v2.approved_at.clone())
-        });
-        if let Some(at) = unpaired {
-            reuse_approved_at = Some(at);
-            write_relay_entry = false;
-        } else {
-            write_relay_entry = true;
-        }
-        unchanged = false;
-        write_line = true;
-    }
+    let unchanged = head_same && line_same && policy_current;
+    let write_line = !unchanged;
 
     if write_line {
         approved_text(
@@ -538,12 +462,7 @@ fn check_one(
             refuse("BRIEF_INVALID", &format!("{}: {e}", checked.brief)).reason("UNAPPROVABLE")
         })?;
     }
-    // What the approval will write is checked here, with the rest, so an unwritable brief, approval or relay file refuses before any id is written.
     let approval_file = repo.join(canon_model::paths::POLICY_APPROVAL_FILE);
-    let (relay_file, relay_temp) = (
-        crate::approval_relay::path(&path),
-        crate::approval_relay::temp_path(&path),
-    );
     let mut targets: Vec<&Path> = Vec::new();
     if write_line {
         if policy_approved {
@@ -556,9 +475,6 @@ fn check_one(
             targets.push(approval_file.as_path());
         }
         targets.push(path.as_path());
-    }
-    if write_relay_entry {
-        targets.extend([relay_file.as_path(), relay_temp.as_path()]);
     }
     for target in targets {
         crate::write_mode::check_writable(target)
@@ -578,9 +494,7 @@ fn check_one(
         digest,
         want_ref,
         quoted_from: want_quote,
-        reuse_approved_at,
-        write_relay_entry,
-        relay_entries,
+        reuse_approved_at: None,
         write_line,
     })
 }
@@ -659,6 +573,7 @@ fn write_one(
     when: &str,
     policy_approved: bool,
     relay: Option<&ApprovalRelay>,
+    idempotency_key: Option<&str>,
 ) -> Result<Approved, CliError> {
     let effective_when = checked.reuse_approved_at.as_deref().unwrap_or(when);
     let answer = relay.map(|relay| RelayAnswer::new(relay, checked.want_ref.as_deref()));
@@ -678,63 +593,125 @@ fn write_one(
     } else {
         None
     };
-    // Policy first: a failed policy write leaves the brief untouched, and a
-    // failed brief write leaves a policy approval that is true on its own.
-    if checked.write_line && policy_approved {
-        crate::policy_approval::record_at_with_quote(
+    let op_id = crate::op_journal::new_operation_id();
+    let at_dt = chrono::DateTime::parse_from_rfc3339(effective_when)
+        .map(|dt| dt.with_timezone(&Utc))
+        .unwrap_or_else(|_| Utc::now());
+    let actor = match (&checked.delegation, relay) {
+        (Some(del), _) => canon_model::RoleId::parse(del.role.clone()).map_or_else(
+            |_| canon_model::Actor::new_unattributed(&del.actor),
+            |role| canon_model::Actor::new(&del.actor, role),
+        ),
+        (None, Some(r)) => canon_model::RoleId::parse(r.role.clone()).map_or_else(
+            |_| canon_model::Actor::new_unattributed(&r.actor),
+            |role| canon_model::Actor::new(&r.actor, role),
+        ),
+        (None, None) => canon_model::Actor::new(
+            &checked.by,
+            canon_model::RoleId::parse("human").expect("human role"),
+        ),
+    };
+    let authority = match (&checked.delegation, checked.quoted_from.as_ref()) {
+        (Some(del), _) => crate::authority::for_delegation(&del.policy_digest, &del.role),
+        (None, Some(q)) => crate::authority::for_decision(Some(q.source.as_str())),
+        (None, None) => crate::authority::for_decision(None),
+    };
+    let mut cs = canon_model::ChangeState::new(
+        canon_model::Envelope::current(canon_model::RecordKind::ChangeState, at_dt, actor)
+            .with_authority(authority),
+        checked.change.clone(),
+        canon_model::ChangeDecision::Approved,
+        &checked.note,
+        Vec::new(),
+        &checked.by,
+    );
+    cs.supersedes = crate::change_state::current_head_digest(repo, &checked.change);
+    cs.brief_digest = Some(checked.digest.clone());
+    cs.words = Some(checked.note.clone());
+    cs.meaning = Some(canon_model::ApprovalMeaning::Approval);
+    cs.envelope.activity = Some(canon_model::RecordActivity::Approval);
+    cs.code_tree = checked.tree.clone();
+    cs.review_id = checked
+        .delegation
+        .as_ref()
+        .and_then(|d| canon_model::ReviewId::parse(&d.review_id).ok());
+    cs.relay = relay.cloned();
+    if relay.is_some() {
+        cs.on_behalf_of = Some(checked.by.clone());
+        cs.quoted_from = checked.quoted_from.clone();
+    }
+    let co_approve_policy = checked.write_line && policy_approved && checked.delegation.is_none();
+    if co_approve_policy {
+        cs.operation_id = Some(op_id.clone());
+    }
+    let mut cs_body = serde_json::to_value(&cs).expect("ChangeState always serializes");
+    canon_store::seal_record(canon_model::RecordKind::ChangeState, &mut cs_body)
+        .map_err(|e| refuse("BRIEF_WRITE_FAILED", &e.to_string()))?;
+    let cs_name = canon_store::partition::resolve_name(canon_model::RecordKind::ChangeState, &cs_body)
+        .map_err(|e| refuse("BRIEF_WRITE_FAILED", &e.to_string()))?;
+    let cs_rel = format!(
+        "{}/kind={}/{}_{}.json",
+        canon_store::storage::LEDGER_ROOT,
+        canon_model::RecordKind::ChangeState.as_str(),
+        cs_name.key,
+        cs_name.digest
+    );
+    let mut cs_bytes = serde_json::to_vec_pretty(&cs_body).expect("ChangeState body serializes");
+    cs_bytes.push(b'\n');
+
+    // F4 crash-safe write order: (1) change_state approved record, (2) conditional policy.approval.json,
+    // (3) Approved: display line in brief.md, (4) promote staged policy assignment event + remove op-journal.
+    let mut targets = Vec::new();
+    targets.push(
+        crate::op_journal::OpTarget::file(repo, cs_rel, &cs_bytes)
+            .map_err(|e| refuse("BRIEF_WRITE_FAILED", &e.to_string()))?,
+    );
+    let mut pres_event: Option<canon_model::PreservationEvent> = None;
+    if co_approve_policy {
+        let (_pol, pol_target, event) = crate::policy_approval::plan_policy_approval_target(
             repo,
             &checked.by,
             Some(&checked.note),
             effective_when,
             relay,
             checked.quoted_from.as_ref(),
+            &op_id,
+            idempotency_key,
         )
         .map_err(|e| refuse("POLICY_APPROVAL_FAILED", &e.to_string()))?;
-    }
-    // 0.58a F2 entry-first ordering: write `approval-relay.json` atomically FIRST, then write `brief.md` atomically SECOND.
-    if checked.write_relay_entry {
-        if let Some(quoted) = checked.quoted_from.clone() {
-            let (temp, target) = (
-                crate::approval_relay::temp_path(&checked.path),
-                crate::approval_relay::path(&checked.path),
-            );
-            let entries = crate::approval_relay::appended_v2(
-                checked.relay_entries.clone(),
-                &checked.digest,
-                effective_when,
-                &checked.by,
-                quoted,
-            );
-            std::fs::write(&temp, crate::approval_relay::render(&entries)).map_err(|e| {
-                refuse(
-                    "BRIEF_WRITE_FAILED",
-                    &format!("cannot write `{}`: {e}", temp.display()),
-                )
-            })?;
-            if let Err(e) = std::fs::rename(&temp, &target) {
-                let _ = std::fs::remove_file(&temp);
-                return Err(refuse(
-                    "BRIEF_WRITE_FAILED",
-                    &format!("cannot write `{}`: {e}", target.display()),
-                ));
-            }
-        }
+        targets.push(pol_target);
+        pres_event = Some(event);
     }
     if let Some(approved) = &line {
-        canon_store::write_atomic(&checked.path, approved.as_bytes()).map_err(|e| {
-            refuse(
-                "BRIEF_WRITE_FAILED",
-                &format!("cannot write `{}`: {e}", checked.brief),
-            )
-        })?;
+        let brief_rel = checked
+            .path
+            .strip_prefix(repo)
+            .unwrap_or(&checked.path)
+            .to_string_lossy()
+            .replace('\\', "/");
+        targets.push(
+            crate::op_journal::OpTarget::file(repo, brief_rel, approved.as_bytes()).map_err(
+                |e| refuse("BRIEF_WRITE_FAILED", &format!("cannot prepare `{}`: {e}", checked.brief)),
+            )?,
+        );
     }
+    let journal = crate::op_journal::OpJournal::new(
+        op_id,
+        "briefs approve",
+        idempotency_key.map(str::to_string),
+        targets,
+        pres_event.as_ref(),
+    )
+    .map_err(|e| e.into_cli_error())?;
+    crate::op_journal::execute_op(repo, &journal).map_err(|e| e.into_cli_error())?;
+
     let digest = brief_digest(line.as_deref().unwrap_or(&checked.text));
     Ok(Approved {
         change: checked.change.as_str().to_string(),
         brief: checked.brief,
         digest,
         approved_by: checked.by,
-        policy_approved,
+        policy_approved: co_approve_policy,
         policy_held: None,
         relay: answer,
         delegation: checked.delegation,
@@ -780,9 +757,9 @@ fn approve_checked(
     note: &str,
     expected_sha256: Option<&str>,
 ) -> Result<(Approved, bool), CliError> {
+    crate::op_journal::reconcile_ops(repo).map_err(|e| e.into_cli_error())?;
     let (by, note) = answer(by, note)?;
     let (policy_approved, held) = policy_plan(repo);
-    // The code tree of the work tree now (0.37), `None` without a git commit: the approval records the code it saw.
     let tree = crate::git_rev::code_tree_if_committed(repo)?;
     let checked = check_one(
         repo,
@@ -807,7 +784,7 @@ fn approve_checked(
     }
     let when = crate::change_state::approval_time(repo, &checked.change, Utc::now())
         .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-    write_one(repo, checked, &when, policy_approved, None).map(|approved| {
+    write_one(repo, checked, &when, policy_approved, None, None).map(|approved| {
         (
             Approved {
                 policy_held: held,
@@ -871,6 +848,7 @@ pub fn approve_all_with(
     note: &str,
     opts: Opts<'_>,
 ) -> Result<Many, CliError> {
+    crate::op_journal::reconcile_ops(repo).map_err(|e| e.into_cli_error())?;
     // A delegated call has no answer of a human's: the name and the words are the policy's and canon's, read per id.
     let (by, note) = if opts.delegated.is_some() {
         (String::new(), String::new())
@@ -965,7 +943,7 @@ pub fn approve_all_with(
             continue;
         }
         let brief = one.brief.clone();
-        match write_one(repo, one, &when, policy_approved, opts.relay) {
+        match write_one(repo, one, &when, policy_approved, opts.relay, opts.idempotency_key) {
             Ok(done) => {
                 let done = Approved {
                     policy_held: held.clone(),

@@ -47,6 +47,7 @@ pub fn run(cmd: BriefCommand) -> ExitCode {
             digests,
             delegated,
             session_id,
+            idempotency_key,
             change_ids,
             repo,
             json,
@@ -74,6 +75,7 @@ pub fn run(cmd: BriefCommand) -> ExitCode {
                 let opts = crate::brief_approve::Opts {
                     delegated: Some(&call),
                     shown: (!read.is_empty()).then_some(&read),
+                    idempotency_key: idempotency_key.as_deref(),
                     ..Default::default()
                 };
                 return ExitCode::from(crate::brief_approve::run_approve(
@@ -128,6 +130,7 @@ pub fn run(cmd: BriefCommand) -> ExitCode {
                 relay_ref: relay_ref.as_deref(),
                 shown: relay.as_ref().map(|_| &shown_digests),
                 delegated: None,
+                idempotency_key: idempotency_key.as_deref(),
             };
             crate::brief_approve::run_approve(&repo, &change_ids, &approver, &note, opts, json)
         }
