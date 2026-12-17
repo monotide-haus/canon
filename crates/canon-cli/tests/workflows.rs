@@ -2803,6 +2803,8 @@ fn workflow_gate_03_gate_check_catches_tampered_unapproved_skip_and_self_verify_
     body["step"] = Value::String("build".into());
     body["event"] = Value::String("skip".into());
     body["rationale"] = Value::String("forged skip".into());
+    canon_store::seal_record(canon_model::RecordKind::WorkflowEvent, &mut body)
+        .expect("seal forged workflow_event");
     let name = canon_store::partition::resolve_name(canon_model::RecordKind::WorkflowEvent, &body)
         .expect("canonical name");
     let forged_path = r
