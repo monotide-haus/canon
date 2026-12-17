@@ -113,7 +113,9 @@ mod tests {
             checks.iter().any(|c| c.name() == "audit"),
             "registered always; silent when no audit is refuted"
         );
-        assert_eq!(checks.len(), 10);
+        assert!(checks.iter().any(|c| c.name() == "change-state-chain"));
+        assert!(checks.iter().any(|c| c.name() == "dsse-approval-envelopes"));
+        assert_eq!(checks.len(), 12);
     }
 
     #[test]
@@ -124,7 +126,7 @@ mod tests {
             "a release profile must never drop the always-on trust-ladder check"
         );
         assert!(checks.iter().any(|c| c.name() == "release-trust-required"));
-        assert_eq!(checks.len(), 11);
+        assert_eq!(checks.len(), 13);
     }
 
     #[test]

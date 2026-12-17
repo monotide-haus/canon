@@ -66,7 +66,7 @@ const LEDGER_DIR_NAME: &str = "ledger";
 /// kinds (`task`, `handoff`, `session`, `run`, `event`, `trajectory`)
 /// live in the progress store and are not archived;
 /// `strategy_item` has no folding reader.
-pub const ARCHIVED_KINDS: [RecordKind; 8] = [
+pub const ARCHIVED_KINDS: [RecordKind; 7] = [
     RecordKind::Change,
     RecordKind::Subject,
     RecordKind::Scenario,
@@ -74,7 +74,6 @@ pub const ARCHIVED_KINDS: [RecordKind; 8] = [
     RecordKind::Evidence,
     RecordKind::Review,
     RecordKind::Divergence,
-    RecordKind::ChangeState,
 ];
 
 /// Whether versions of `kind` move to the archive.

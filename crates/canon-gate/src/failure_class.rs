@@ -302,7 +302,7 @@ mod tests {
     }
 
     #[test]
-    fn all_has_exactly_thirteen_classes_no_duplicates() {
+    fn all_has_exactly_sixteen_classes_no_duplicates() {
         let mut seen = std::collections::HashSet::new();
         for class in FailureClass::ALL {
             assert!(
@@ -311,6 +311,6 @@ mod tests {
                 class.as_str()
             );
         }
-        assert_eq!(seen.len(), 13);
+        assert_eq!(seen.len(), 16);
     }
 }

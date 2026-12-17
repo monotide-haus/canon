@@ -51,8 +51,9 @@ pub struct Promotion {
     pub path: PathBuf,
     pub warnings: Vec<String>,
     pub rendered: String,
+    /// Durable verified Ed25519 DSSE envelope produced by [`promote_strategy_approved`].
+    pub envelope: Option<canon_model::approval::DsseEnvelope>,
 }
-
 /// Advisory-only lint (S6 task 4.2): a content-length ceiling
 /// ([`CONTENT_ADVISORY_CEILING`]), a literal machine-specific
 /// absolute-path check (a strategy that hard-codes `/Users/…` or
@@ -153,6 +154,7 @@ pub fn plan_promotion(
         path,
         warnings: lint_strategy(&item),
         rendered,
+        envelope: None,
     })
 }
 
@@ -205,7 +207,7 @@ pub fn promote_strategy_approved(
     let allowed_signers = canon_gate::policy::allowed_signers_path(repo_root)
         .map_err(PromotionEvidenceError::AllowedSigners)?
         .ok_or(PromotionEvidenceError::NoVerifierConfigured)?;
-    approval.verify_signature(&item, &allowed_signers)?;
+    let envelope = approval.verify_signature(&item, &allowed_signers)?;
     approval.validate_for(&item, evaluation)?;
     let path = git_tier_path(git_tier_root, item.role.as_str(), item.id);
     if path.exists() {
@@ -227,6 +229,7 @@ pub fn promote_strategy_approved(
         path,
         warnings: lint_strategy(&item),
         rendered,
+        envelope: Some(envelope),
     })
 }
 

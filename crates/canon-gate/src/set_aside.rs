@@ -298,32 +298,51 @@ mod tests {
     use super::*;
     use canon_model::{Actor, Envelope, RecordKind, RoleId};
 
-    fn state(change: &str, state: ChangeDecision, offset: i64) -> ChangeState {
+    fn state(
+        change: &str,
+        state: ChangeDecision,
+        offset: i64,
+        supersedes: Option<&str>,
+    ) -> ChangeState {
         let at = DateTime::UNIX_EPOCH + chrono::Duration::seconds(1_800_000_000 + offset);
-        let envelope = Envelope::current(
+        let mut envelope = Envelope::current(
             RecordKind::ChangeState,
             at,
             Actor::new("someone", RoleId::parse("planner").unwrap()),
         );
-        ChangeState::new(
-            envelope,
+        let mut rec = ChangeState::new(
+            envelope.clone(),
             ChangeId::parse(change).unwrap(),
             state,
             "why",
             vec!["ref".to_string()],
             "journey",
-        )
+        );
+        rec.supersedes = supersedes.map(str::to_string);
+        let value = serde_json::to_value(&rec).unwrap();
+        envelope.digest = Some(canon_model::record_jcs_digest(&value).unwrap());
+        rec.envelope = envelope;
+        rec
     }
 
     #[test]
     fn the_latest_record_of_a_change_decides_whether_it_is_closed() {
-        let states = vec![
-            state("a", ChangeDecision::Deferred, 0),
-            state("a", ChangeDecision::Reopened, 10),
-            state("b", ChangeDecision::Deferred, 0),
-            state("b", ChangeDecision::Dropped, 10),
-            state("c", ChangeDecision::Reopened, 0),
-        ];
+        let a0 = state("a", ChangeDecision::Deferred, 0, None);
+        let a1 = state(
+            "a",
+            ChangeDecision::Reopened,
+            10,
+            a0.envelope.digest.as_deref(),
+        );
+        let b0 = state("b", ChangeDecision::Deferred, 0, None);
+        let b1 = state(
+            "b",
+            ChangeDecision::Dropped,
+            10,
+            b0.envelope.digest.as_deref(),
+        );
+        let c0 = state("c", ChangeDecision::Reopened, 0, None);
+        let states = vec![a0, a1, b0, b1, c0];
         let set = SetAside::from_states(&states);
         assert!(
             !set.is_closed(&ChangeId::parse("a").unwrap()),
@@ -338,11 +357,31 @@ mod tests {
         assert!(!set.is_closed(&ChangeId::parse("c").unwrap()));
         assert!(!set.is_closed(&ChangeId::parse("never-decided").unwrap()));
         assert_eq!(set.closed.len(), 1);
+        assert!(validate_change_state_chains(&states).is_empty());
+    }
+
+    #[test]
+    fn forked_or_missing_supersedes_chain_reports_change_state_fork() {
+        let f0 = state("forked", ChangeDecision::Deferred, 0, None);
+        let f1 = state("forked", ChangeDecision::Reopened, 10, None);
+        let violations = validate_change_state_chains(&[f0, f1]);
+        assert_eq!(violations.len(), 1);
+        assert_eq!(violations[0].class, FailureClass::ChangeStateFork);
+
+        let missing = state(
+            "missing-parent",
+            ChangeDecision::Approved,
+            0,
+            Some("sha256:0000000000000000000000000000000000000000000000000000000000000000"),
+        );
+        let violations = validate_change_state_chains(&[missing]);
+        assert_eq!(violations.len(), 1);
+        assert_eq!(violations[0].class, FailureClass::ChangeStateFork);
     }
 
     #[test]
     fn nothing_is_set_aside_until_a_scenario_is_listed() {
-        let set = SetAside::from_states(&[state("a", ChangeDecision::Deferred, 0)]);
+        let set = SetAside::from_states(&[state("a", ChangeDecision::Deferred, 0, None)]);
         let (project, scenario) = (
             ProjectId::parse("root").unwrap(),
             ScenarioId::parse("x.y.01").unwrap(),

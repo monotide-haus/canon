@@ -64,10 +64,17 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine as _;
+use canon_model::approval::{
+    ed25519_spki_der, ed25519_spki_fingerprint, ApprovalKey, DsseEnvelope, DsseSignature,
+    RiskApprovalStatement, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE,
+};
 use canon_model::{
-    Actor, AuditResult, ChangeId, Envelope, EvidenceAudit, EvidenceRecord, EvidenceVerdict,
-    Finding, FindingSeverity, FlaggedOverlay, ProjectId, ProvenanceRef, RecordKind, Review, RoleId,
-    ScenarioId, Sha, Subject, SubjectId, SubjectStatus, TaskId, TrustLifecycle,
+    Actor, AuditResult, ChangeDecision, ChangeId, ChangeState, Envelope, EvidenceApproval,
+    EvidenceAudit, EvidenceRecord, EvidenceVerdict, Finding, FindingSeverity, FlaggedOverlay,
+    ProjectId, ProvenanceRef, RecordKind, Review, RoleId, ScenarioId, Sha, Subject, SubjectId,
+    SubjectStatus, TaskId, TrustLifecycle,
 };
 use canon_policy::SchemaRegistry;
 use canon_store::git::GitCall;
@@ -461,6 +468,163 @@ fn build_record_malformed(dir: &Path) {
     .expect("write malformed fixture");
 }
 
+/// Two gen-3 `change_state` records for the same change with no `supersedes` link (0.58b F4).
+fn build_change_state_fork(dir: &Path) {
+    let change_id = ChangeId::parse("selftest-fork").expect("valid ChangeId");
+    let t0 = DateTime::UNIX_EPOCH + chrono::Duration::seconds(1_800_000_000);
+    let t1 = DateTime::UNIX_EPOCH + chrono::Duration::seconds(1_800_000_060);
+    let actor = Actor::new("selftest-agent", RoleId::parse("planner").expect("role"));
+    let first = ChangeState::new(
+        Envelope::current(RecordKind::ChangeState, t0, actor.clone()),
+        change_id.clone(),
+        ChangeDecision::Deferred,
+        "first branch",
+        vec!["ref-1".to_string()],
+        "selftest-human",
+    );
+    let second = ChangeState::new(
+        Envelope::current(RecordKind::ChangeState, t1, actor),
+        change_id,
+        ChangeDecision::Reopened,
+        "second unchained branch",
+        vec!["ref-2".to_string()],
+        "selftest-human",
+    );
+    let tier = GitTier::new(ledger_root(dir));
+    tier.write(&first).expect("write first change_state");
+    tier.write(&second).expect("write second change_state");
+}
+
+fn write_selftest_allowed_signers(dir: &Path) -> String {
+    let der = ed25519_spki_der(&[7u8; 32]);
+    let fp = ed25519_spki_fingerprint(&der).expect("valid SPKI fingerprint");
+    let signers_json = serde_json::json!([{
+        "principal": "selftest@example.com",
+        "algorithm": ED25519_ALGORITHM,
+        "public_key": BASE64_STANDARD.encode(der),
+    }]);
+    let canon_dir = dir.join(".canon");
+    std::fs::create_dir_all(&canon_dir).expect("create .canon dir");
+    std::fs::write(
+        canon_dir.join("allowed-signers.json"),
+        serde_json::to_vec_pretty(&signers_json).expect("serialize allowed-signers"),
+    )
+    .expect("write allowed-signers.json");
+    write_policy_yaml(
+        dir,
+        "approval:\n  allowed_signers: .canon/allowed-signers.json\n",
+    );
+    fp
+}
+
+/// A committed evidence record carrying a corrupt DSSE envelope (`payloadType` mismatch, 0.58b F5).
+fn build_approval_envelope_malformed(dir: &Path) {
+    let fp = write_selftest_allowed_signers(dir);
+    let at = DateTime::UNIX_EPOCH + chrono::Duration::seconds(1_800_000_000);
+    let scenario_id =
+        ScenarioId::parse("selftest.approval-malformed.01").expect("valid ScenarioId");
+    let mut record = EvidenceRecord::new(
+        Envelope::current(
+            RecordKind::Evidence,
+            at,
+            Actor::new("selftest-agent", RoleId::parse("implementer").expect("role")),
+        ),
+        None,
+        Some(scenario_id.clone()),
+        None,
+        EvidenceVerdict::Faithful,
+    );
+    record.approval = Some(EvidenceApproval {
+        approver: "selftest@example.com".to_string(),
+        role: RoleId::parse("human").expect("human role"),
+        at,
+        verified: true,
+        signature: None,
+        envelope: Some(DsseEnvelope {
+            payload_type: "application/json".to_string(),
+            payload: BASE64_STANDARD.encode(b"{}"),
+            signatures: vec![DsseSignature {
+                keyid: fp,
+                sig: BASE64_STANDARD.encode([0u8; 64]),
+            }],
+        }),
+        retired: None,
+        operation_id: None,
+        subject: Some(scenario_id.as_str().to_string()),
+        project_id: None,
+        artifact_sha: Some(Sha::parse(&"a".repeat(40)).expect("valid sha")),
+        run_id: None,
+        surface: Vec::new(),
+        effects: Vec::new(),
+    });
+    GitTier::new(ledger_root(dir))
+        .write(&record)
+        .expect("write malformed dsse evidence");
+}
+
+/// A committed evidence record carrying a well-formed DSSE envelope with an invalid Ed25519 signature (0.58b F5).
+fn build_approval_signature_invalid(dir: &Path) {
+    let fp = write_selftest_allowed_signers(dir);
+    let at = DateTime::UNIX_EPOCH + chrono::Duration::seconds(1_800_000_000);
+    let scenario_id =
+        ScenarioId::parse("selftest.approval-invalid.01").expect("valid ScenarioId");
+    let sha_str = "b".repeat(40);
+    let stmt = RiskApprovalStatement {
+        signer: "selftest@example.com".to_string(),
+        signed_at: at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        meaning: "approval".to_string(),
+        key: ApprovalKey {
+            algorithm: ED25519_ALGORITHM.to_string(),
+            fingerprint: fp.clone(),
+        },
+        subject: scenario_id.as_str().to_string(),
+        project: None,
+        artifact_sha: sha_str.clone(),
+        run: None,
+        surface: Vec::new(),
+        effects: Vec::new(),
+        role: "human".to_string(),
+    };
+    let payload = stmt.jcs_bytes().expect("jcs bytes");
+    let mut record = EvidenceRecord::new(
+        Envelope::current(
+            RecordKind::Evidence,
+            at,
+            Actor::new("selftest-agent", RoleId::parse("implementer").expect("role")),
+        ),
+        None,
+        Some(scenario_id.clone()),
+        None,
+        EvidenceVerdict::Faithful,
+    );
+    record.approval = Some(EvidenceApproval {
+        approver: "selftest@example.com".to_string(),
+        role: RoleId::parse("human").expect("human role"),
+        at,
+        verified: true,
+        signature: None,
+        envelope: Some(DsseEnvelope {
+            payload_type: RISK_APPROVAL_PAYLOAD_TYPE.to_string(),
+            payload: BASE64_STANDARD.encode(&payload),
+            signatures: vec![DsseSignature {
+                keyid: fp,
+                sig: BASE64_STANDARD.encode([0u8; 64]),
+            }],
+        }),
+        retired: None,
+        operation_id: None,
+        subject: Some(scenario_id.as_str().to_string()),
+        project_id: None,
+        artifact_sha: Some(Sha::parse(&sha_str).expect("valid sha")),
+        run_id: None,
+        surface: Vec::new(),
+        effects: Vec::new(),
+    });
+    GitTier::new(ledger_root(dir))
+        .write(&record)
+        .expect("write invalid dsse signature evidence");
+}
+
 // ── runners: reduce one fixture's build to its actual `(class, subject)` set ──
 
 fn run_check_fixture(build: fn(&Path), now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
@@ -547,6 +711,15 @@ fn run_record_digest_mismatch(now: DateTime<Utc>) -> BTreeSet<(FailureClass, Str
 fn run_record_malformed(now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
     run_check_fixture(build_record_malformed, now)
 }
+fn run_change_state_fork(now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
+    run_check_fixture(build_change_state_fork, now)
+}
+fn run_approval_envelope_malformed(now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
+    run_check_fixture(build_approval_envelope_malformed, now)
+}
+fn run_approval_signature_invalid(now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
+    run_check_fixture(build_approval_signature_invalid, now)
+}
 
 fn fixtures() -> Vec<Fixture> {
     vec![
@@ -614,6 +787,21 @@ fn fixtures() -> Vec<Fixture> {
             class: FailureClass::RecordMalformed,
             run: run_record_malformed,
             expected: include_str!("../fixtures/record-malformed/expected_failures.txt"),
+        },
+        Fixture {
+            class: FailureClass::ChangeStateFork,
+            run: run_change_state_fork,
+            expected: include_str!("../fixtures/change-state-fork/expected_failures.txt"),
+        },
+        Fixture {
+            class: FailureClass::ApprovalEnvelopeMalformed,
+            run: run_approval_envelope_malformed,
+            expected: include_str!("../fixtures/approval-envelope-malformed/expected_failures.txt"),
+        },
+        Fixture {
+            class: FailureClass::ApprovalSignatureInvalid,
+            run: run_approval_signature_invalid,
+            expected: include_str!("../fixtures/approval-signature-invalid/expected_failures.txt"),
         },
     ]
 }

@@ -1,0 +1,3 @@
+# canon gate selftest fixture — change-state-fork (0.58b F4).
+# Two gen-3 change_state records for one change with no supersedes chain.
+change-state-fork selftest-fork
