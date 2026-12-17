@@ -174,12 +174,12 @@ pub(crate) static TABLES: Tables = Tables {
         )
         .inside(&["ask", "AskUserQuestion", " chat "])
         .outside(TEXT_OUTSIDE),
-        // 0.50 (#167): where a relayed approval says the human answered, one word like the tool (`guillotine#169`); the white space around it is the parser's to trim.
+        // 0.50 (#167): where a relayed approval says the human answered, one word like the tool (`ticket#169`); the white space around it is the parser's to trim.
         DomainRow::new(
             Scope::Arguments(&["briefs approve"], "relay-ref"),
             Domain::matching("^\\p{White_Space}*[^\\p{White_Space}()\"']+\\p{White_Space}*$"),
         )
-        .inside(&["guillotine#169", "ask-1", " ref "])
+        .inside(&["ticket#169", "ask-1", " ref "])
         .outside(&["", " ", "a b", "a(b)", "a)b", "a\"b", "a'b", "a\tb"]),
         // ------------------------------------------------------------------------------------------ a sentence: --reason
         sentence(

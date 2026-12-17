@@ -31,13 +31,13 @@ never by an agent, and stands only while the policy is the one a human approved:
 
 ```yaml
 delegation:
-  - approver: Journey Hwang     # who delegates: the <who> of the delegated Approved: line
+  - approver: Alex Rivera       # who delegates: the <who> of the delegated Approved: line
     to: orchestrator            # one canon role (planner, implementer, reviewer, orchestrator)
     acts: [brief-approve]       # the one act of this release
     requires: clean-plan-review # the one condition of this release; the key is required
     untouched: [deletion, contact, hands, money]  # optional (0.53): the brief's `touches` holds none of these
     kinds: [feature, chore]     # optional (0.53): the brief's kind
-    when: {cel: '"pelago" in record.subject_ids'}  # optional (0.53): over the brief's `Change` record
+    when: {cel: '"payments" in record.subject_ids'}  # optional (0.53): over the brief's `Change` record
 ```
 
 The four keys `approver`, `to`, `acts` and `requires` are required; `kinds`, `untouched` and `when` (0.53) are optional; any other

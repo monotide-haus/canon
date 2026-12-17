@@ -6,7 +6,7 @@
 //! `operations` holds, per operation id, the requests the checks send (`ok`, `paged`, `preview`, `missingValue`, `fields`, `domainRejects`, `allowedEffects`, `batchFailsAt`).
 //! The fixture is written by hand; this test holds it to the catalog it is a fixture for.
 //!
-//! The checker is not canon's: it lives in the atip repository (https://github.com/journeyWorker/atip) and canon runs it once, in the
+//! The checker is not canon's: it lives in the atip repository (https://github.com/monotide-haus/atip) and canon runs it once, in the
 //! CI job `atip` and in `just atip-deep`, on the canon binary and this fixture (`just atip` runs it without `--deep`); the version it runs is pinned in `tools/atip-check/`. No test of canon runs the checker.
 
 mod harness;

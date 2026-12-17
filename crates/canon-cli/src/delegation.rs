@@ -10,7 +10,7 @@
 //!     requires: clean-plan-review  # the one condition of this release
 //!     untouched: [deletion, contact, hands, money]  # optional (0.53): the brief's `touches` holds none of these
 //!     kinds: [feature, chore]      # optional (0.53): the brief's kind
-//!     when: {cel: '"pelago" in record.subject_ids'}  # optional (0.53): over the brief's `Change` record
+//!     when: {cel: '"payments" in record.subject_ids'}  # optional (0.53): over the brief's `Change` record
 //! ```
 //!
 //! An entry has authority only while the policy is approved ([`crate::policy_approval`]): a policy edited after its approval, or
