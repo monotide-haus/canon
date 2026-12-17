@@ -30,10 +30,10 @@ When a planner edits a brief after creating the change and omits author attribut
 
 ==**An unattributed brief is blocked by `canon briefs check` under a delegated policy and refused by `canon reviews brief` before any plan review is recorded.**==
 
-- Under a non-empty `delegation:` policy, `canon briefs check` emits non-waivable blocker `brief.unattributed` on an unapproved brief when `authors.jsonl` is corrupt or misses the current digest.
+- Under a non-empty `delegation:` policy, `briefs check` emits non-waivable blocker `brief.unattributed` on an unapproved brief when `authors.jsonl` is unreadable, corrupt, or misses the current digest.
 - Frontmatter `waive` entries targeting `brief.unattributed` fail with `brief.waiver-invalid`.
-- Non-delegated repos, approved briefs, and human `briefs approve --approver` stay unaffected; `approval_blockers` excludes `brief.unattributed`, preserving `DELEGATION_REQUIRED` reason `UNATTRIBUTED` on `--delegated`.
-- `canon reviews brief` exits 2 with `BRIEF_INVALID` reason `UNATTRIBUTED` and writes nothing when `authors.jsonl` is corrupt or misses the digest. `UNATTRIBUTED` is registered in `BRIEF_INVALID_REASONS` and `canon.cli.json`.
+- Non-delegated repos, approved briefs, and human `briefs approve --approver` stay unaffected; `approval_blockers` excludes `brief.unattributed`, preserving `DELEGATION_REQUIRED` reason `UNATTRIBUTED`.
+- `reviews brief` exits 2 with `BRIEF_INVALID` reason `UNATTRIBUTED` and writes nothing on unreadable, corrupt, or missing attribution. `UNATTRIBUTED` is registered in `BRIEF_INVALID_REASONS`, `tests/atip_reasons.rs`, and `canon.cli.json`.
 
 ## User flow
 
@@ -46,19 +46,19 @@ When a planner edits a brief after creating the change and omits author attribut
 
 ==**`brief_check::check_text` emits blocker `brief.unattributed` at line 1 when an unapproved, non-legacy brief in a delegated repo lacks a valid author record.**==
 
-Read `authors::read(repo, &change)` and compute `brief_approve::approval_digest(text)`. When `bad_line` is `Some(line)`, name the line with `authors::repair_hint(&change, line)`. Otherwise when `!authors::carries(&records.list, &digest)`, name the digest and hint `canon briefs attribute <change> --actor <planner id> --session <its session>`. Reject `brief.unattributed` in `apply_waivers` with `brief.waiver-invalid`, and exclude it in `brief_approve::approval_blockers` alongside `COVERAGE_RULES`.
+Update `authors::read` to treat only `NotFound` as absent and surface other read errors (including invalid UTF-8) via `read_error`. On `read_error` or `bad_line`, `brief_check::check_text` and `delegation::check` emit a file-repair hint, never `briefs attribute`. Otherwise when `!authors::carries(&records.list, &digest)`, `brief_check::check_text` names the digest and hints `canon briefs attribute <change> --actor <planner id> --session <its session>`. Reject `brief.unattributed` in `apply_waivers` with `brief.waiver-invalid`, and exclude it in `brief_approve::approval_blockers` alongside `COVERAGE_RULES`.
 
 ### F2 Refusal in reviews brief
 
-In `review::run_brief`, verify `--digest` matches `approval_digest(&text)` (`RELAY_DIGEST_STALE`) first, then read `authors::read(&repo, &checked.change)`. On `bad_line`, emit `BRIEF_INVALID` reason `UNATTRIBUTED` naming the line and `authors::repair_hint(&checked.change, line)` and exit 2. When `!authors::carries(&records.list, &digest)`, emit `BRIEF_INVALID` reason `UNATTRIBUTED` naming the digest and `canon briefs attribute` hint and exit 2. Register `UNATTRIBUTED` in `BRIEF_INVALID_REASONS` (`cli_error.rs`) and regenerate `docs/cli/canon.cli.json`.
+In `review::run_brief`, verify `--digest` matches `approval_digest(&text)` (`RELAY_DIGEST_STALE`) first, then read `authors::read(&repo, &checked.change)`. On `read_error` or `bad_line`, emit `BRIEF_INVALID` reason `UNATTRIBUTED` naming the file/line and repair hint and exit 2. When `!authors::carries(&records.list, &digest)`, emit `BRIEF_INVALID` reason `UNATTRIBUTED` naming the digest and `canon briefs attribute` hint and exit 2. Register `UNATTRIBUTED` in `BRIEF_INVALID_REASONS` (`cli_error.rs`), add its audit row in `tests/atip_reasons.rs`, and regenerate `docs/cli/canon.cli.json`.
 
 ## Acceptance
 
 - F1 Scenario: in a delegated repo, editing `brief.md` makes `briefs check` exit 1 with `brief.unattributed` and a `canon briefs attribute` hint; attributing clears it to 0 blockers.
-- F1 Failure path: a corrupt line in `authors.jsonl` yields `brief.unattributed` with the line and repair hint; waiving `brief.unattributed` yields `brief.waiver-invalid`.
+- F1 Failure path: invalid UTF-8 or a corrupt line in `authors.jsonl` yields `brief.unattributed` with a repair hint (not `briefs attribute`); waiving `brief.unattributed` yields `brief.waiver-invalid`.
 - F1 Scenario: repos without `delegation:` and approved briefs emit no `brief.unattributed`; human `briefs approve --approver` succeeds without `authors.jsonl`, and `--delegated` still returns `DELEGATION_REQUIRED` reason `UNATTRIBUTED`.
 - F2 Scenario: `canon reviews brief` on an unattributed brief exits 2 with `BRIEF_INVALID` reason `UNATTRIBUTED` and writes nothing; after `canon briefs attribute`, `reviews brief` records the review.
-- F2 Failure path: a corrupt line in `authors.jsonl` refuses `reviews brief` with `BRIEF_INVALID` reason `UNATTRIBUTED` naming the line; a stale `--digest` still refuses with `RELAY_DIGEST_STALE` first.
+- F2 Failure path: invalid UTF-8 or a corrupt line refuses `reviews brief` with `BRIEF_INVALID` reason `UNATTRIBUTED` and a repair hint; stale `--digest` still refuses `RELAY_DIGEST_STALE` first, and `atip_reasons` passes.
 
 ## Questions and assumptions
 
