@@ -124,7 +124,7 @@ fn atip_release050_04_every_place_that_names_the_checker_or_the_crate_names_the_
     );
     let manifest: Value =
         serde_json::from_str(&repo_file("tools/atip-check/package.json")).unwrap();
-    let checker = manifest["dependencies"]["@journeykit/atip-check"]
+    let checker = manifest["dependencies"]["@monotide/atip-check"]
         .as_str()
         .expect("the checker is pinned in package.json")
         .to_string();
@@ -134,16 +134,16 @@ fn atip_release050_04_every_place_that_names_the_checker_or_the_crate_names_the_
     );
     let lock = repo_file("tools/atip-check/bun.lock");
     assert!(
-        lock.contains(&format!("\"@journeykit/atip-check\": \"{checker}\"")),
+        lock.contains(&format!("\"@monotide/atip-check\": \"{checker}\"")),
         "bun.lock pins another checker than package.json"
     );
     assert!(
-        lock.contains(&format!("@journeykit/atip-check@{checker}\"")),
+        lock.contains(&format!("@monotide/atip-check@{checker}\"")),
         "bun.lock resolves another checker than package.json"
     );
     assert!(
         repo_file(".github/workflows/test.yml")
-            .contains(&format!("@journeykit/atip-check {checker}")),
+            .contains(&format!("@monotide/atip-check {checker}")),
         "test.yml names another checker"
     );
 }

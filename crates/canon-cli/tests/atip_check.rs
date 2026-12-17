@@ -1,6 +1,6 @@
 //! The fixture `atip check` reads for canon (0.34, `canon-0-34-atip-check-1-1` F6; 0.33 `canon-0-33-atip-check`; 0.36 `canon-0-36-atip-dep`; 0.49 `canon-0-49-atip-2`).
 //!
-//! `tests/atip/canon.fixture.json` is the fixture the checker (`@journeykit/atip-check` 0.9.0) reads for canon: `prepare` makes a git repository with one commit and the
+//! `tests/atip/canon.fixture.json` is the fixture the checker (`@monotide/atip-check` 0.10.1) reads for canon: `prepare` makes a git repository with one commit and the
 //! files the dashboard and the artifact store need; `env` selects the canon server of the `remote-fake` build (`CANON_REMOTE=fake`), which the previews and commits of the remote moves reach; `setup` is `init`, two subjects (so a listing has a second page) and what the findings, scenarios and divergences of the
 //! entries need, each a request `{operation, arguments}`; `probe` is `status`; `registry` is `"from-schema"` (the checker reads canon's own registry, so no copy of it can drift);
 //! `operations` holds, per operation id, the requests the checks send (`ok`, `paged`, `preview`, `missingValue`, `fields`, `domainRejects`, `allowedEffects`, `batchFailsAt`).

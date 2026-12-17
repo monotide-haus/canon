@@ -1771,7 +1771,7 @@ def test_split_errors(text: str, workflow: str) -> list[str]:
     """test.yml splits fast PR checks from the full main/manual verification suite:
     - `rust`, `offline`, `witness`, `bench-shape`, and `atip` (`--deep L2`) skip on `pull_request` and run on `push` (`main`) and `workflow_dispatch`.
     - `scope` and the PR fast jobs (`rust-fmt-deny`, `rust-pr-crates`, `rust-pr-cli`, `atip-pr`) run only on `pull_request`.
-    - `atip-pr` runs ATIP L1 with `--fixture` (never `--deep`), while `atip` runs `--deep` L2 and uploads `atip-l2-pass-<tree>`.
+    - `atip-pr` runs ATIP L2 `--static` with `--spec docs/cli/canon.cli.json` and `--fixture` (never `--deep`), while `atip` runs `--deep` L2 and uploads `atip-l2-pass-<tree>`.
     - `atip-l2-issue` runs on `main` push when `atip` fails, with `issues: write` restricted to that job alone.
     """
     errors: list[str] = []
@@ -1818,9 +1818,11 @@ def test_split_errors(text: str, workflow: str) -> list[str]:
                 errors.append(f"{workflow}: PR job `{name}` must {'run' if want else 'be skipped'} on `{event}`")
     atip_pr = _job_block(text, "atip-pr")
     if atip_pr:
-        if "--level L1" not in atip_pr or "--fixture crates/canon-cli/tests/atip/canon.fixture.json" not in atip_pr:
-            errors.append(f"{workflow}: `atip-pr` must run ATIP L1 with `--fixture crates/canon-cli/tests/atip/canon.fixture.json`")
-        if "--deep" in atip_pr:
+        run_lines = [line.strip() for line in atip_pr.splitlines() if line.strip().startswith("run:") and "atip check" in line]
+        atip_cmd = run_lines[0] if run_lines else ""
+        if "--level L2" not in atip_cmd or "--static" not in atip_cmd or "--spec docs/cli/canon.cli.json" not in atip_cmd or "--fixture crates/canon-cli/tests/atip/canon.fixture.json" not in atip_cmd:
+            errors.append(f"{workflow}: `atip-pr` must run ATIP L2 `--static` with `--spec docs/cli/canon.cli.json` and `--fixture crates/canon-cli/tests/atip/canon.fixture.json`")
+        if "--deep" in atip_cmd:
             errors.append(f"{workflow}: `atip-pr` must not pass `--deep` (reserved for main/release)")
     atip_main = _job_block(text, "atip")
     if atip_main:
