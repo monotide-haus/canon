@@ -92,7 +92,7 @@ are code contracts, not merely labels:
   `canon-*` crate; `canon-cli` keeps its code table, the envelope `Meta`,
   and the rendering that needs them. The checker (`atip check`) is the atip
   repository's too: the CI job `atip` and `just atip-install` install its
-  pre-built npm package `@journeykit/atip-check` from the lockfile in
+  pre-built npm package `@monotide/atip-check` from the lockfile in
   `tools/atip-check/`.
 - [`canon-cli`](crates/canon-cli/src/main.rs) is composition and user-facing
   command wiring. Provider-specific skill materialization lives in

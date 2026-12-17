@@ -5,17 +5,17 @@
     "": {
       "name": "canon-atip-check",
       "dependencies": {
-        "@journeykit/atip-check": "0.9.0",
+        "@monotide/atip-check": "0.10.1",
       },
     },
   },
   "packages": {
-    "@journeykit/atip-check": ["@journeykit/atip-check@0.9.0", "", { "optionalDependencies": { "@journeykit/atip-check-darwin-arm64": "0.9.0", "@journeykit/atip-check-linux-arm64": "0.9.0", "@journeykit/atip-check-linux-x64": "0.9.0" }, "os": [ "linux", "darwin", ], "bin": { "atip": "bin.js" } }, "sha512-tsktKsG0+AZONw5s1b+9Hdx2CxYor9OtHFcj4P9tgRY7BQL5gsggEsppCVQAw4hdEhAcBS9Tvv/rrvB334dMWg=="],
+    "@monotide/atip-check": ["@monotide/atip-check@0.10.1", "", { "optionalDependencies": { "@monotide/atip-check-darwin-arm64": "0.10.1", "@monotide/atip-check-linux-arm64": "0.10.1", "@monotide/atip-check-linux-x64": "0.10.1" }, "os": [ "linux", "darwin", ], "bin": { "atip": "bin.js" } }, "sha512-0mVOgh6pbuodyiNz44qKxbwMm+nkgQ5PXXohr9byx8Ne7Qi/+INYyykEjnElu0ZEevFVN5Vg4PfbjjzHjdtzYg=="],
 
-    "@journeykit/atip-check-darwin-arm64": ["@journeykit/atip-check-darwin-arm64@0.9.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-DRmvIwOwRyv9cSqCXn2PpByFKrtESJ18NWTyfnMgJvlQ6ZcM36jc3xELwegGUc9UIZ3CsNwwWvzNbwuqyijC4Q=="],
+    "@monotide/atip-check-darwin-arm64": ["@monotide/atip-check-darwin-arm64@0.10.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-937eVoAGHNLkA7IchVGYE/BeELORTd+KQVH4mYJdZE2kA73KDOvSXGT7wnzoWDzL1P1xeT79GLfJllm/hcDowA=="],
 
-    "@journeykit/atip-check-linux-arm64": ["@journeykit/atip-check-linux-arm64@0.9.0", "", { "os": "linux", "cpu": "arm64" }, "sha512-Q1vNrtQ4/3NltRjhZscXXjzJLDZWpEjllIKu4svXzCyXmBUZubJFb1MZkjb+nEveUhxYctSIQFR4bFOJIOA/TA=="],
+    "@monotide/atip-check-linux-arm64": ["@monotide/atip-check-linux-arm64@0.10.1", "", { "os": "linux", "cpu": "arm64" }, "sha512-b9PRJGGFH9kwo2d4zBvvQhzozPJuydmOWFEynl6OD7YTUXrT5VLp0s2plvjHBoYpJhdStWFAC4nrPtCsU0OIXw=="],
 
-    "@journeykit/atip-check-linux-x64": ["@journeykit/atip-check-linux-x64@0.9.0", "", { "os": "linux", "cpu": "x64" }, "sha512-YEOtL0oXxs7ysMdXYTV5Gx85ja4pplZ+4rNRdkSjsNAWIICsy05eztfAymo7XoYV2/rNPYm9PKo1kn2jwKt9hA=="],
+    "@monotide/atip-check-linux-x64": ["@monotide/atip-check-linux-x64@0.10.1", "", { "os": "linux", "cpu": "x64" }, "sha512-mM0KQYeT9WxL1WreXzhd6Du/kcn9AutjXD5alDmKGsL3srydIJ7WMICTVCGsiX4SD0kAI/ZtmjIUxr4xEIoI1w=="],
   }
 }

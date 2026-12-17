@@ -118,9 +118,9 @@ class ScopeSelectionTests(unittest.TestCase):
         self.assertTrue(got["rust_changed"])
         self.assertEqual(got["affected_crates"], ALL_CRATES)
         self.assertEqual(got["pkg_filter"], "")
+        self.assertTrue(got["atip_changed"])
         self.assertIn("--test cli_spec", str(got["changed_tests"]))
         self.assertIn("--test atip_refusal_no_echo", str(got["changed_tests"]))
-
     def test_canon_skills_fail_closed_and_run_docs_and_guide_tests(self) -> None:
         got = self.decide(["canon/skills/reference/role-planner.md"])
         self.assertTrue(got["rust_changed"])

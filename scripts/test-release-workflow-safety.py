@@ -1532,9 +1532,11 @@ class TestSplitTests(unittest.TestCase):
         for job in ("scope", "atip-pr", "rust-pr-unit", "rust-pr-tests"):
             self.assertTrue(self.check(with_job_field(workflow(self.NAME), job, "if", "true")), job)
 
-    def test_rejects_atip_pr_with_deep_or_without_fixture(self) -> None:
-        self.assertTrue(self.check(mutate(workflow(self.NAME), "--level L1 --jobs 4 --fixture", "--level L1 --jobs 4 --deep --fixture")))
-        self.assertTrue(self.check(mutate(workflow(self.NAME), "--level L1 --jobs 4 --fixture crates/canon-cli/tests/atip/canon.fixture.json", "--level L1 --jobs 4")))
+    def test_rejects_atip_pr_with_deep_or_without_static_spec_or_fixture(self) -> None:
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "--level L2 --static --spec", "--level L2 --static --deep --spec")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "--level L2 --static --spec docs/cli/canon.cli.json --fixture crates/canon-cli/tests/atip/canon.fixture.json", "--level L2 --static --spec docs/cli/canon.cli.json")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "--level L2 --static --spec docs/cli/canon.cli.json", "--level L2 --spec docs/cli/canon.cli.json")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "--level L2 --static --spec docs/cli/canon.cli.json", "--level L2 --static")))
 
     def test_rejects_missing_atip_l2_pass_upload_or_issue_job(self) -> None:
         self.assertTrue(self.check(mutate(workflow(self.NAME), "atip-l2-pass-", "other-marker-")))

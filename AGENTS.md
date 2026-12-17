@@ -28,7 +28,7 @@ Run `just` to list all contributor recipes (defined in `justfile`):
 - `just test`: workspace tests (`cargo test --workspace --locked`).
 - `just gate`: build `canon-cli`, run `canon inventory sync`, and run `canon gate check`.
 - `just release-check`: run `scripts/check-release-workflow-safety.py` and the release script test suite.
-- `just atip` / `just atip-deep`: run `@journeykit/atip-check` (`tools/atip-check/`) against the built binary.
+- `just atip-static` / `just atip` / `just atip-deep`: run `@monotide/atip-check` (`tools/atip-check/`) against `docs/cli/canon.cli.json` (static) or the built binary.
 - `python3 scripts/check-knowledge.py --as-of 2026-10-01`: validate `canon/knowledge-index.json` paths, primary links, and review metadata.
 
 <!-- canon:begin -->

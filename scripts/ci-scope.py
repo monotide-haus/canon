@@ -67,6 +67,7 @@ NON_RUST_ONLY_PATHS = (
 ATIP_EXTRA_PATHS = (
     "tools/atip-check/",
     "crates/canon-cli/tests/atip/",
+    "docs/cli/canon.cli.json",
     ".github/workflows/test.yml",
     "scripts/ci-scope.py",
 )
