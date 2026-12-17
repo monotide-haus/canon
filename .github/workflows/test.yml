@@ -920,9 +920,18 @@ jobs:
           bun run lint
           bun run fmt:check
 
+      - name: Install the pinned DuckDB CLI (when dashboard changed)
+        if: github.event_name != 'pull_request' || needs.scope.outputs.dashboard_changed == 'true'
+        uses: ./.github/actions/setup-duckdb
+
       - name: Build dashboard app (when dashboard changed)
         if: github.event_name != 'pull_request' || needs.scope.outputs.dashboard_changed == 'true'
         run: bun run --cwd packages/dashboard build
+
+      - name: bun test (dashboard)
+        if: github.event_name != 'pull_request' || needs.scope.outputs.dashboard_changed == 'true'
+        working-directory: packages/dashboard
+        run: bun test
 
   platformer:
     name: examples/platformer (bun test, one test per scenario)
