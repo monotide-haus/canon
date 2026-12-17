@@ -2,9 +2,9 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## Unreleased
+## 0.58.0 (2026-12-18)
 
-Record envelope digests and authority, decision provenance quotes, verification vs. validation evidence split, kind registry and stability checks, and JSON Pointer locations (`canon-0-58-format`, #262). Release 0.58b (`canon-0-58b-migrate-dsse`) follows with record-format migration for older generations, `preservation_event` records, approval records replacing `Approved:` lines, and Ed25519 DSSE signatures.
+Record envelope digests and authority, decision provenance quotes, verification vs. validation evidence split, kind registry and stability checks, JSON Pointer locations, and workflow completion/ledger-integrity enforcement (`canon-0-58-format`, #262, #296, #298, #299). Follow-up 0.59 (`canon-0-58b-migrate-dsse`) adds record-format migration for older generations, `preservation_event` records, approval records replacing `Approved:` lines, and Ed25519 DSSE signatures.
 
 ### Breaking
 
@@ -21,6 +21,11 @@ Record envelope digests and authority, decision provenance quotes, verification 
 - Separate `verification` and `validation` judgments on evidence and divergence acceptances, plus ALCOA+ `Original`, `Complete`, and `Consistent` (`evidence-inconsistent` advisory) summaries in `canon gate check`.
 - W3C Web Annotation `TextQuoteSelector` (`file_quote`) on ranged `--file-ref` citations and RFC 6901 `--pointer` references on findings resolved by target `digest` across ledger and archive.
 - Generated kind registry `crates/canon-model/schemas/kinds.json` with bidirectional structural stability checks against release tags.
+
+### Fixed
+
+- `canon gate check` now always validates workflow definitions and `.canon/workflows.lock` whenever `workflows.root` is configured (even with zero workflow records), verifies `workflow_event` ledger integrity (rejecting duplicate sequence numbers, unapproved skips of non-skippable steps, self-verifications, and missing required evidence), and fails when any active change of a `shipped` subject following a workflow has an incomplete (`pending`, `awaiting verification`, or `reopened`) step or missing scale judgement (#299).
+- `canon subjects move --to shipped` (and `canon status`'s shipped-subject gap check) now unconditionally enforce workflow definition/lock integrity, scale judgement (`WORKFLOW_SCALE_REQUIRED`), required workflow progress (`WORKFLOW_REQUIRED`), and full step settlement on `verifying → shipped` as unwaivable blocking violations (`--override-reason` cannot waive them) (#299).
 
 ## 0.57.0 (2026-12-17)
 
