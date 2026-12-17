@@ -249,7 +249,10 @@ pub fn run_check(
             .chain(unrefreshable)
             .chain(reverify)
             .chain(crate::policy_approval::violation(&repo))
-            .chain(crate::workflow::commands::gate_violations(&repo))
+            .chain(crate::workflow::commands::gate_violations(
+                &repo,
+                &gate_context,
+            ))
             .collect(),
     );
     let mut advisories: Vec<GateAdvisory> = Vec::new();

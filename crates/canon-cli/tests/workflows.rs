@@ -2455,3 +2455,594 @@ fn workflow_handoff_05_bad_or_cyclic_hands_to_fail_the_check() {
         "{problems:?}"
     );
 }
+
+/// Helper: prepare a repo with a subject `s` in `verifying`, approved brief on change `a`, happy+failure scenarios
+/// with passing evidence and distinct-actor reviews so the ONLY thing left to test on `subjects move s --to shipped`
+/// is the workflow completion guard.
+fn ready_to_ship_repo(extra_config: &str, files: &[(&str, &str)], brief_fm: &str) -> TempDir {
+    let dir = bare();
+    let r = dir.path();
+    append_config(r, &format!("workflows:\n  root: workflows\n{extra_config}"));
+    write(r, "workflows/delivery/1.0.0.yaml", DELIVERY);
+    for (rel, body) in files {
+        write(r, rel, body);
+    }
+    ok(r, &["workflows", "lock"]);
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "a",
+            "--subject",
+            "s",
+            "--title",
+            "A",
+        ],
+    );
+    write(r, ".canon/changes/a/brief.md", &brief(brief_fm));
+    if !brief_fm.is_empty() {
+        // Brief carries workflow/step frontmatter; settle prerequisite if needed when required mode checks it.
+    }
+    ok(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "cart.add.01",
+            "--title",
+            "Valid sign-in opens catalog",
+            "--subject",
+            "s",
+            "--flow",
+            "F1",
+            "--case",
+            "happy",
+        ],
+    );
+    ok(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "cart.add.02",
+            "--title",
+            "Invalid sign-in refused",
+            "--subject",
+            "s",
+            "--flow",
+            "F1",
+            "--case",
+            "failure",
+        ],
+    );
+    ok(r, &["inventory", "sync"]);
+    write(
+        r,
+        "reports/junit.xml",
+        r#"<testsuite>
+  <testcase classname="cart" name="cart.add.01 valid sign in"/>
+  <testcase classname="cart" name="cart.add.02 invalid sign in"/>
+</testsuite>"#,
+    );
+    commit(r);
+    // Approve brief directly (as human approver)
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--approver",
+            "Owner",
+            "--note",
+            "approved",
+        ],
+    );
+    // Move subject proposed -> specced -> building (verifying comes after evidence+reviews)
+    for st in ["specced", "building"] {
+        ok(r, &["subjects", "move", "s", "--to", st]);
+    }
+    commit(r);
+    dir
+}
+
+#[test]
+fn workflow_gate_01_gate_check_fails_on_unlocked_or_broken_definition_even_with_zero_records() {
+    let dir = repo();
+    let r = dir.path();
+    // Zero workflow events exist yet; add a new unlocked workflow file and verify gate check fails closed.
+    write(
+        r,
+        "workflows/delivery/1.1.0.yaml",
+        &DELIVERY.replace("version: 1.0.0", "version: 1.1.0"),
+    );
+    let out = run(r, &["gate", "check"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(
+        text(&out).contains("WORKFLOW_UNLOCKED") && text(&out).contains("delivery@1.1.0"),
+        "{}",
+        text(&out)
+    );
+
+    // Locking removes the workflow violation (only fixture's uncovered cart.add.01 remains).
+    ok(r, &["workflows", "lock"]);
+    let clean = run(r, &["gate", "check"]);
+    assert!(
+        !text(&clean).contains("WORKFLOW_UNLOCKED") && !text(&clean).contains("delivery@1.1.0"),
+        "{}",
+        text(&clean)
+    );
+}
+
+#[test]
+fn workflow_gate_02_subjects_move_to_shipped_refuses_incomplete_unverified_reopened_steps_unwaivably(
+) {
+    const VERIFY_WF: &str = "schema: workflow/1
+id: gated
+version: 1.0.0
+title: Gated Delivery
+steps:
+  - id: plan
+    title: Plan
+    evidence: {required: false, kind: path}
+    next: [writing]
+  - id: writing
+    title: UX Writing
+    evidence: {required: true, kind: command}
+    role: [writer]
+    verify: {role: reviewer, independent: true}
+    next: [ship]
+  - id: ship
+    title: Ship
+    evidence: {required: false, kind: path}
+    next: []
+";
+    let dir = ready_to_ship_repo(
+        "  required: true\n",
+        &[("workflows/gated/1.0.0.yaml", VERIFY_WF)],
+        "---\nworkflow: gated@1.0.0\nstep: plan\n---\n",
+    );
+    let r = dir.path();
+    // Add evidence & reviews tagged at plan (requires: []) so evidence/review guards are satisfied.
+    for sid in ["cart.add.01", "cart.add.02"] {
+        ok(
+            r,
+            &[
+                "evidence",
+                "add",
+                "--scenario",
+                sid,
+                "--role",
+                "implementer",
+                "--report",
+                "junit:reports/junit.xml",
+                "--workflow",
+                "gated@1.0.0",
+                "--step",
+                "plan",
+            ],
+        );
+        ok(r, &["gate", "promote"]);
+        let rev = run_as(
+            r,
+            "rev-1",
+            "s-rev",
+            &[
+                "reviews",
+                "scenario",
+                sid,
+                "--actor",
+                "rev-1",
+                "--role",
+                "reviewer",
+                "--original-spec-ref",
+                ".canon/changes/a/brief.md",
+                "--workflow",
+                "gated@1.0.0",
+                "--step",
+                "plan",
+            ],
+        );
+        assert!(rev.status.success(), "{}", text(&rev));
+    }
+    ok(r, &["gate", "promote"]);
+    ok(r, &["subjects", "move", "s", "--to", "verifying"]);
+
+    // 1. Only plan done — writing & ship pending -> subjects move --to shipped MUST refuse, even with --override-reason!
+    assert_ok(&run_as(
+        r,
+        "impl-1",
+        "s-impl",
+        &[
+            "workflows",
+            "done",
+            "a",
+            "--workflow",
+            "gated@1.0.0",
+            "--step",
+            "plan",
+        ],
+    ));
+    ok(r, &["gate", "promote"]);
+    let refused = run(
+        r,
+        &[
+            "subjects",
+            "move",
+            "s",
+            "--to",
+            "shipped",
+            "--override-reason",
+            "trying to waive workflow",
+        ],
+    );
+    assert_eq!(refused.status.code(), Some(2), "{}", text(&refused));
+    assert!(
+        text(&refused).contains("writing") && text(&refused).contains("ship"),
+        "{}",
+        text(&refused)
+    );
+
+    // 2. writing done but NOT verified (awaiting verification) -> still refused!
+    assert_ok(&run_as(
+        r,
+        "impl-1",
+        "s-impl",
+        &[
+            "workflows",
+            "done",
+            "a",
+            "--workflow",
+            "gated@1.0.0",
+            "--step",
+            "writing",
+            "--evidence",
+            "echo copy-ok",
+            "--workflow-role",
+            "writer",
+        ],
+    ));
+    ok(r, &["gate", "promote"]);
+    let unverified = run(r, &["subjects", "move", "s", "--to", "shipped"]);
+    assert_eq!(unverified.status.code(), Some(2), "{}", text(&unverified));
+    assert!(
+        text(&unverified).contains("awaiting verification"),
+        "{}",
+        text(&unverified)
+    );
+
+    // 3. Independent verify pass + ship done -> subjects move --to shipped SUCCEEDS and gate check is clean!
+    assert_ok(&run_as(
+        r,
+        "rev-1",
+        "s-rev",
+        &[
+            "workflows",
+            "verify",
+            "a",
+            "--workflow",
+            "gated@1.0.0",
+            "--step",
+            "writing",
+            "--result",
+            "pass",
+            "--workflow-role",
+            "reviewer",
+        ],
+    ));
+    assert_ok(&run_as(
+        r,
+        "impl-1",
+        "s-impl",
+        &[
+            "workflows",
+            "done",
+            "a",
+            "--workflow",
+            "gated@1.0.0",
+            "--step",
+            "ship",
+        ],
+    ));
+    ok(r, &["gate", "promote"]);
+    let shipped = run(r, &["subjects", "move", "s", "--to", "shipped"]);
+    assert!(shipped.status.success(), "{}", text(&shipped));
+    let clean = run(r, &["gate", "check"]);
+    assert_eq!(clean.status.code(), Some(0), "{}", text(&clean));
+
+    // 4. Failing verify after shipping reopens writing -> canon gate check MUST fail on the shipped subject!
+    assert_ok(&run_as(
+        r,
+        "rev-1",
+        "s-rev",
+        &[
+            "workflows",
+            "verify",
+            "a",
+            "--workflow",
+            "gated@1.0.0",
+            "--step",
+            "writing",
+            "--result",
+            "fail",
+            "--workflow-role",
+            "reviewer",
+        ],
+    ));
+    ok(r, &["gate", "promote"]);
+    let regressed = run(r, &["gate", "check"]);
+    assert_eq!(regressed.status.code(), Some(1), "{}", text(&regressed));
+    assert!(
+        text(&regressed).contains("reopened") && text(&regressed).contains("writing"),
+        "{}",
+        text(&regressed)
+    );
+}
+
+#[test]
+fn workflow_gate_03_gate_check_catches_tampered_unapproved_skip_and_self_verify_in_ledger() {
+    let dir = repo();
+    let r = dir.path();
+    assert_ok(&done(r, "plan", &[]));
+    ok(r, &["gate", "promote"]);
+    // Forge a workflow_event directly in the ledger skipping non-skippable `build`!
+    let wf_dir = r.join(".canon/ledger/kind=workflow_event");
+    let existing: Vec<PathBuf> = std::fs::read_dir(&wf_dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    assert_eq!(existing.len(), 1);
+    let mut body: Value = serde_json::from_slice(&std::fs::read(&existing[0]).unwrap()).unwrap();
+    body["event_id"] = Value::String("01MA2FYRCGRZ6CCZC833SK8JZZ".into());
+    body["seq"] = Value::from(2);
+    body["step"] = Value::String("build".into());
+    body["event"] = Value::String("skip".into());
+    body["rationale"] = Value::String("forged skip".into());
+    canon_store::seal_record(canon_model::RecordKind::WorkflowEvent, &mut body)
+        .expect("seal forged workflow_event");
+    let name = canon_store::partition::resolve_name(canon_model::RecordKind::WorkflowEvent, &body)
+        .expect("canonical name");
+    let forged_path = r
+        .join(".canon/ledger")
+        .join(name.relative_path("workflow_event", "json"));
+    std::fs::write(&forged_path, serde_json::to_vec_pretty(&body).unwrap()).unwrap();
+    let out = run(r, &["gate", "check"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(
+        text(&out).contains("WORKFLOW_STEP_NOT_SKIPPABLE"),
+        "{}",
+        text(&out)
+    );
+}
+
+#[test]
+fn workflow_gate_04_subjects_move_requires_scale_judgement_and_legacy_shipped_stays_clean() {
+    const SCALE: &str = "schema: scale/1
+version: 1.0.0
+levels:
+  - id: full
+    title: Full
+    criteria:
+      - id: ui
+        text: Touches UI?
+        yes: true
+    always: [delivery@1.0.0]
+    steps: all
+";
+    // First ship a legacy subject BEFORE workflows are enabled.
+    let dir = bare();
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "legacy",
+            "--subject",
+            "s",
+            "--title",
+            "Legacy",
+        ],
+    );
+    write(r, ".canon/changes/legacy/brief.md", &brief(""));
+    ok(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "cart.add.01",
+            "--title",
+            "Valid sign-in",
+            "--subject",
+            "s",
+            "--flow",
+            "F1",
+            "--case",
+            "happy",
+        ],
+    );
+    ok(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "cart.add.02",
+            "--title",
+            "Invalid sign-in",
+            "--subject",
+            "s",
+            "--flow",
+            "F1",
+            "--case",
+            "failure",
+        ],
+    );
+    ok(r, &["inventory", "sync"]);
+    write(
+        r,
+        "reports/junit.xml",
+        r#"<testsuite>
+  <testcase classname="cart" name="cart.add.01 valid"/>
+  <testcase classname="cart" name="cart.add.02 invalid"/>
+</testsuite>"#,
+    );
+    commit(r);
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "legacy",
+            "--approver",
+            "Owner",
+            "--note",
+            "ok",
+        ],
+    );
+    for sid in ["cart.add.01", "cart.add.02"] {
+        ok(
+            r,
+            &[
+                "evidence",
+                "add",
+                "--scenario",
+                sid,
+                "--role",
+                "implementer",
+                "--report",
+                "junit:reports/junit.xml",
+            ],
+        );
+        ok(r, &["gate", "promote"]);
+        let rev = run_as(
+            r,
+            "rev-1",
+            "s-rev",
+            &[
+                "reviews",
+                "scenario",
+                sid,
+                "--actor",
+                "rev-1",
+                "--role",
+                "reviewer",
+                "--original-spec-ref",
+                ".canon/changes/legacy/brief.md",
+            ],
+        );
+        assert!(rev.status.success(), "{}", text(&rev));
+    }
+    ok(r, &["gate", "promote"]);
+    for st in ["specced", "building", "verifying", "shipped"] {
+        ok(r, &["subjects", "move", "s", "--to", st]);
+    }
+
+    // Now turn on workflows.required: true + scale — historical shipped subject `s` stays clean in `gate check`!
+    append_config(
+        r,
+        "workflows:\n  root: workflows\n  scale: scale.yaml\n  required: true\n",
+    );
+    write(r, "workflows/delivery/1.0.0.yaml", DELIVERY);
+    write(r, "scale.yaml", SCALE);
+    ok(r, &["workflows", "lock"]);
+    let clean = run(r, &["gate", "check"]);
+    assert_eq!(clean.status.code(), Some(0), "{}", text(&clean));
+
+    // A NEW subject `s2` with no scale judgement MUST be refused on `subjects move s2 --to shipped`!
+    ok(
+        r,
+        &[
+            "subjects", "create", "--id", "s2", "--domain", "dev", "--title", "S2",
+        ],
+    );
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "new-chg",
+            "--subject",
+            "s2",
+            "--title",
+            "New",
+        ],
+    );
+    write(r, ".canon/changes/new-chg/brief.md", &brief(""));
+    ok(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "cart.new.01",
+            "--title",
+            "New happy",
+            "--subject",
+            "s2",
+            "--flow",
+            "F1",
+            "--case",
+            "happy",
+        ],
+    );
+    ok(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "cart.new.02",
+            "--title",
+            "New fail",
+            "--subject",
+            "s2",
+            "--flow",
+            "F1",
+            "--case",
+            "failure",
+        ],
+    );
+    ok(r, &["inventory", "sync"]);
+    write(
+        r,
+        "reports/junit2.xml",
+        r#"<testsuite>
+  <testcase classname="cart" name="cart.new.01 happy"/>
+  <testcase classname="cart" name="cart.new.02 fail"/>
+</testsuite>"#,
+    );
+    commit(r);
+    // Approve brief directly (temporarily turning off required to test unconditional ship guard even with 0 workflow records)
+    // Actually brief approval checks workflow tag under required:true, so judge + done plan to prove missing remaining steps, OR test zero workflow records when scale is absent.
+    // Here we test missing scale judgement directly on `subjects move s2 --to shipped` after moving through verifying:
+    ok(r, &["subjects", "move", "s2", "--to", "specced"]);
+    ok(r, &["subjects", "move", "s2", "--to", "building"]);
+    ok(
+        r,
+        &[
+            "subjects",
+            "move",
+            "s2",
+            "--to",
+            "verifying",
+            "--override-reason",
+            "pre-ship review waiver",
+        ],
+    );
+    let refused = run(r, &["subjects", "move", "s2", "--to", "shipped"]);
+    assert_eq!(refused.status.code(), Some(2), "{}", text(&refused));
+    assert!(
+        text(&refused).contains("WORKFLOW_SCALE_REQUIRED"),
+        "{}",
+        text(&refused)
+    );
+}
