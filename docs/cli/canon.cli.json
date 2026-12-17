@@ -45141,6 +45141,11 @@
                 "reason": "UNAPPROVABLE"
               },
               {
+                "fix": "The planner who wrote the brief runs `canon briefs attribute <change> --actor <planner id> --session <its session>`, or repairs the unreadable or corrupt `authors.jsonl`, before a plan review is recorded.",
+                "meaning": "no author record of the change carries the brief's current digest (it was edited without `canon briefs attribute`), or `authors.jsonl` is unreadable or has a line that does not parse",
+                "reason": "UNATTRIBUTED"
+              },
+              {
                 "fix": "Put the change's brief.md, a UTF-8 text file, where the message says, then run the command again.",
                 "meaning": "brief.md cannot be read as the brief: a directory stands where the file belongs, or the file is not UTF-8 text",
                 "reason": "UNREADABLE"

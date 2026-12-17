@@ -482,6 +482,7 @@ const BRIEF_CHECK_FAILED_REASONS: &[ReasonInfo] = &[ReasonInfo {
 const BRIEF_INVALID_REASONS: &[ReasonInfo] = &[
     ReasonInfo { reason: "BLOCKERS", meaning: "the brief has blocker findings, so the human cannot approve it yet", fix: "Resolve every blocker finding (`canon briefs check` lists them), then ask the human to approve again." },
     ReasonInfo { reason: "UNAPPROVABLE", meaning: "the brief's text cannot take an `Approved:` line (for example an open code fence)", fix: "Close the open code fence or other construct in the brief text so an `Approved:` line can be added, then approve again." },
+    ReasonInfo { reason: "UNATTRIBUTED", meaning: "no author record of the change carries the brief's current digest (it was edited without `canon briefs attribute`), or `authors.jsonl` is unreadable or has a line that does not parse", fix: "The planner who wrote the brief runs `canon briefs attribute <change> --actor <planner id> --session <its session>`, or repairs the unreadable or corrupt `authors.jsonl`, before a plan review is recorded." },
     ReasonInfo { reason: "UNREADABLE", meaning: "brief.md cannot be read as the brief: a directory stands where the file belongs, or the file is not UTF-8 text", fix: "Put the change's brief.md, a UTF-8 text file, where the message says, then run the command again." },
 ];
 

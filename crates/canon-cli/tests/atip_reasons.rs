@@ -160,6 +160,7 @@ const AUDIT: &[Row] = &[
     ("BRIEF_APPROVAL_INCOMPLETE", "POLICY_APPROVAL_FAILED", "fix the policy write failure before retrying approval"),
     ("BRIEF_INVALID", "BLOCKERS", "resolve every blocker finding, then ask the human again"),
     ("BRIEF_INVALID", "UNAPPROVABLE", "close the construct that cannot take an Approved: line"),
+    ("BRIEF_INVALID", "UNATTRIBUTED", "attribute the brief or repair authors.jsonl before plan review"),
     ("BRIEF_INVALID", "UNREADABLE", "put the brief.md, a UTF-8 file, where the message says"),
     ("CHANGE_ADOPTION_INCOMPLETE", "WRITE_FAILED", "finish the write the message names, then adopt again"),
     ("CONFIG_INVALID", "ARTIFACTS", "remove the removed key from the artifacts: section"),

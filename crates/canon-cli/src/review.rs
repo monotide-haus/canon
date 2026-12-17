@@ -788,6 +788,12 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     }
     // What is stored, reported and compared later is the digest as the brief hashes now, never the caller's spelling of it.
     let digest = now;
+    if let Some(issue) = crate::authors::check_attribution(&repo, &checked.change, &digest) {
+        return crate::cli_error::refused("BRIEF_INVALID", issue.message(&checked.change, &digest))
+            .reason("UNATTRIBUTED")
+            .hint(atip::Hint::text(issue.hint(&checked.change)))
+            .emit(COMMAND, args.json);
+    }
     let gate_ctx = GateCtx::from_repo(&repo);
     let project_id = match crate::inventory::resolve_project_id(
         &repo,

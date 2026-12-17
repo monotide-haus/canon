@@ -531,8 +531,17 @@ pub struct Unmet {
     pub review_id: Option<String>,
     /// For `OPEN_BLOCKER`: each open finding as `(<change>_<round>_<seq>, summary)`.
     pub findings: Vec<(String, String)>,
-    /// For `UNATTRIBUTED`: the 1-based line of `authors.jsonl` that does not parse, which `canon briefs attribute` cannot repair.
-    pub bad_line: Option<usize>,
+    /// For `UNATTRIBUTED`: `authors.jsonl` is unreadable or has a corrupt line, which `canon briefs attribute` cannot repair.
+    pub corrupt_authors: Option<CorruptAuthors>,
+}
+
+/// Why `authors.jsonl` cannot be repaired by `canon briefs attribute`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CorruptAuthors {
+    /// The 1-based line number that failed to parse.
+    BadLine(usize),
+    /// Non-NotFound read error (e.g. invalid UTF-8 or directory).
+    Unreadable,
 }
 
 impl Unmet {
@@ -543,7 +552,7 @@ impl Unmet {
             message: message.into(),
             review_id: None,
             findings: Vec::new(),
-            bad_line: None,
+            corrupt_authors: None,
         }
     }
 
@@ -570,9 +579,11 @@ impl Unmet {
             "SELF_REVIEW" => format!("an independent reviewer, whose actor and session wrote no version of the brief, reads `canon briefs get {id} --body` and records a new plan review: `canon reviews brief {id} --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise --digest {id}=<the digest shown>`; a reviewer started as a child process of the author's harness inherits the author's session variables, so its spawner clears them (`env -u {} -u {}`) and the reviewer passes its own --session", crate::authors::HARNESS_SESSION_ENV.join(" -u "), crate::authors::SESSION_ENV),
             _ => format!("fix the brief for each open blocker finding (`canon findings list {id}`) and close it (`canon findings close {id}_<n>_<k> --disposition fixed`, or rejected with a reason), then run the call again; with the brief changed, an independent reviewer records a new plan review first"),
         };
-        let hint = self
-            .bad_line
-            .map_or(hint, |line| crate::authors::repair_hint(change, line));
+        let hint = match self.corrupt_authors {
+            Some(CorruptAuthors::Unreadable) => crate::authors::file_repair_hint(change),
+            Some(CorruptAuthors::BadLine(line)) => crate::authors::repair_hint(change, line),
+            None => hint,
+        };
         let error =
             crate::cli_error::refused("DELEGATION_REQUIRED", format!("`{id}`: {}", self.message))
                 .reason(self.reason)
@@ -796,15 +807,33 @@ pub fn check(
     }
     let digest = brief.digest.as_str();
     let authors = crate::authors::read(&ctx.ctx.repo, change);
+    if let Some(err) = authors.read_error {
+        return Err(Unmet {
+            corrupt_authors: Some(CorruptAuthors::Unreadable),
+            ..Unmet::new(
+                "UNATTRIBUTED",
+                None,
+                crate::authors::AttributionIssue::ReadError(err).message(change, digest),
+            )
+        });
+    }
     if let Some(line) = authors.bad_line {
         return Err(Unmet {
-            bad_line: Some(line),
-            ..Unmet::new("UNATTRIBUTED", None, format!("line {line} of `{}` does not parse as an author record, so an author may be lost with it", crate::authors::relative(change)))
+            corrupt_authors: Some(CorruptAuthors::BadLine(line)),
+            ..Unmet::new(
+                "UNATTRIBUTED",
+                None,
+                crate::authors::AttributionIssue::BadLine(line).message(change, digest),
+            )
         });
     }
     let authors = authors.list;
     if !crate::authors::carries(&authors, digest) {
-        return Err(Unmet::new("UNATTRIBUTED", None, format!("no author record of the change carries the brief as it is now ({digest}): it was edited without `{}`, or the change has none yet", crate::authors::COMMAND)));
+        return Err(Unmet::new(
+            "UNATTRIBUTED",
+            None,
+            crate::authors::AttributionIssue::Missing.message(change, digest),
+        ));
     }
     if let Some((who, record)) = who.and_then(|who| {
         crate::authors::matching(&authors, &[who.actor], &[who.session]).map(|record| (who, record))
@@ -1058,14 +1087,14 @@ pub fn steps(
             role: Some(Role::Reviewer),
         }];
     }
-    if let (true, Some(line)) = (unmet.reason == "UNATTRIBUTED", unmet.bad_line) {
+    if let (true, Some(corrupt)) = (unmet.reason == "UNATTRIBUTED", unmet.corrupt_authors) {
+        let repair = match corrupt {
+            CorruptAuthors::Unreadable => crate::authors::file_repair_hint(change),
+            CorruptAuthors::BadLine(line) => crate::authors::repair_hint(change, line),
+        };
         return vec![NextStep {
             command: format!("canon briefs get {id}"),
-            why: format!(
-                "`{id}`: {}; {}",
-                unmet.message,
-                crate::authors::repair_hint(change, line)
-            ),
+            why: format!("`{id}`: {}; {repair}", unmet.message),
             actor: StepActor::Agent,
             role: Some(Role::Planner),
         }];

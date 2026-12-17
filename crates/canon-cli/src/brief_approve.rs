@@ -938,7 +938,8 @@ fn held_note(keys: &[String]) -> String {
     format!("; the policy approval was NOT recorded: the policy's `code_scopes` or `delegation` differs from the last approved policy ({named}), so the policy stays unapproved and the gate fails closed until a human reads it and runs `canon policy approve --approver <human> --note \"<words>\"`")
 }
 
-/// The findings that stop an approval: blockers, coverage rules excluded.
+/// The findings that stop an approval: blockers, coverage rules and `brief.unattributed` excluded
+/// (human approval requires no author record, and `--delegated` checks attribution in `delegation::evaluate`).
 pub fn approval_blockers(
     findings: &[crate::brief_check::Finding],
 ) -> Vec<&crate::brief_check::Finding> {
@@ -947,6 +948,7 @@ pub fn approval_blockers(
         .filter(|f| {
             f.severity == Severity::Blocker
                 && !crate::brief_check::COVERAGE_RULES.contains(&f.rule.as_ref())
+                && f.rule != crate::brief_check::UNATTRIBUTED_RULE
         })
         .collect()
 }
