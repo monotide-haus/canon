@@ -2,18 +2,35 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## Unreleased (0.58)
+## 0.57.0 (2026-12-17)
 
-Workflows: a canon-owned definition format, and workflow and step on every record (`canon-0-58-workflow-step`).
+Workflows, committed JSON Schemas for the files you write, delegated approvals bound to a digest, and the npm packages under the `@monotide` scope (`canon-0-58-workflow-step`, `canon-0-57-artifact-schemas`, `canon-0-57-fixes`, `canon-monotide-scope`, `canon-ci-pr-under-2min`, `canon-toolchain-unify`, #275, #259, #261, #260, #265, #271).
+
+### Breaking
+
+- The npm packages moved from the `@journeykit` scope to `@monotide`: `@monotide/canon` and `@monotide/canon-core-darwin-arm64`, `-linux-arm64`, `-linux-x64` and `-win32-x64`. Install `@monotide/canon` and drop `@journeykit/canon`; 0.57.0 is not published under the old name (#260).
+- `canon.yaml` is checked against its schema at the entry of every command: a key or value that breaks it is `CONFIG_INVALID` with the section's reason and the location. A `policy.yaml` that breaks its schema is `POLICY_INVALID` for `canon policy approve` and `canon briefs approve`. An `approval-relay.json` that is not JSON or breaks its schema is `APPROVAL_RELAY_CORRUPT` for `canon briefs approve` (#259).
+- `canon briefs approve --delegated --digest <change>=sha256:<digest>` refuses a digest that is not the brief's now with `RELAY_DIGEST_STALE` and writes nothing; a digest for a change the call does not approve, or a missing one for an approved change, is `INPUT_INVALID` (#261).
 
 ### Added
 
+- Committed JSON Schemas for the brief frontmatter, `canon.yaml`, `policy.yaml`, `policy.approval.json` and `approval-relay.json` (`crates/canon-model/schemas/{brief,canon-yaml,policy-yaml,policy-approval,approval-relay}.schema.json`), generated from the types in `canon-model::files` and checked for drift. `canon init-check` has a `schema` section, `canon status` warns `APPROVAL_RELAY_UNREADABLE` for an unreadable relay file, and a `policy.approval.json` that breaks its schema reads as unreadable (#259).
 - `workflow/1` and `scale/1`: the formats of a repository's workflow definitions (`<workflows.root>/<id>/<version>.yaml`) and scale levels, published as `crates/canon-model/schemas/workflow.schema.json` and `scale.schema.json`, by `canon schema workflow --json` and `canon schema scale --json`, and in the `canon-workflows` skills page.
 - `canon.yaml` `workflows:` (`root`, `required`, `patterns`, `scale`), validated by the canon.yaml schema.
 - `canon workflows check` (a verdict: `WORKFLOW_CHECK_FAILED`, exit 1, one problem per line with its file and JSON Pointer), `canon workflows lock` (appends to `.canon/workflows.lock`; a version with no line is `WORKFLOW_LOCK_REQUIRED`, an edited one `WORKFLOW_LOCK_CONFLICT`), `canon workflows show [--effective]` and `canon workflows status <change>`.
 - The record kind `workflow_event`, written by `canon workflows done|skip|judge|verify`: order (`WORKFLOW_STEP_CONFLICT`), revise loops that reopen later steps, skips with a rationale, evidence checked by kind or by a `workflows.patterns` regular expression, scale judgements, workflow roles with independent verification, and handoffs between workflows (`--from <event-id>`).
 - `--workflow <id>@<version>` and `--step <id>` on `canon evidence add` (and its batch and `add-all`), `canon reviews brief|scenario|change` and `canon findings create|close`, and `workflow:`/`step:` in a brief's frontmatter. With `workflows.required: true` a record without them is refused with `WORKFLOW_REQUIRED`.
 - `canon gate check` fails when a record names a workflow version missing from the lock or from the tree, and when two events of one change share a sequence number. `canon status` and `canon subjects get` print where each change stands in its workflows.
+
+### Fixed
+
+- `canon reviews brief` records the reviewer's session, resolved from `--session`, `CANON_SESSION` or the harness variable, and a plan review from the author's session is `SELF_REVIEW` (#261).
+- Two findings under one `<change>_<round>_<seq>` stay two findings. `canon findings create` refuses a taken change, round and seq with `FINDING_EXISTS` naming the next free seq, and `canon findings close` refuses an id that names two findings (`FINDING_CONFLICT`, reason `AMBIGUOUS`) or a still-staged one (`STAGED`). The gate's finding fold, `canon findings list`, the archive's supersession and the delegated approval's open-blocker check all key by the finding's identity (#261).
+
+### Changed
+
+- Pull request CI finishes under two minutes: it selects the affected crates and the scoped JS and ATIP jobs, shards the offline tests with nextest, and skips native release builds except on `release/*` branches. The full suite and the ATIP `--deep` L2 check still run on `main`, and `publish.yml` waits for that L2 pass (#265, #274).
+- Bun 1.4.5 and TypeScript 7.1.1-rc across the workspace; the platformer example runs on `bun test` (#271). Dependencies are pinned (#253, #254, #256).
 
 ## 0.56.0 (2026-12-16)
 
