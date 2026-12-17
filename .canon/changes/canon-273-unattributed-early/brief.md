@@ -74,3 +74,5 @@ In `review::run_brief`, verify `--digest` matches `approval_digest(&text)` (`REL
 ## Materials
 
 - Read: `.canon/changes/canon-0-56-self-approval/brief.md`, `crates/canon-cli/src/authors.rs`, `crates/canon-cli/src/brief_check.rs`, `crates/canon-cli/src/brief_approve.rs`, `crates/canon-cli/src/review.rs`, `crates/canon-cli/src/delegation.rs`, `crates/canon-cli/src/cli_error.rs`, `crates/canon-cli/tests/self_approval.rs`.
+
+Approved: journey 2026-12-17T02:02:06Z — "clean plan review: round 2 approve, no open blocker (review 01MA0VK0RBXPS46HA76DF1K89H)" (delegated to orchestrator secretariat-SEN under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MA0VK0RBXPS46HA76DF1K89H) (code tree ad75ceedecfbb04984e79fa3b8922637d825f68b) (brief sha256:731261238f096764f12ffa68caba48b4b7c097bc3fb8d9494277ef80a8c0be89)
