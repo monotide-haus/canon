@@ -268,7 +268,11 @@ fn format_envelope_01_digest_authority_activity_and_tamper_failure() {
     let files = ledger_files(r, "evidence");
     assert_eq!(files.len(), 1);
     let rec = read_json(&files[0]);
-    assert_eq!(rec["schema"], 2, "newest evidence generation: {rec}");
+    assert_eq!(
+        rec["schema"],
+        RecordKind::Evidence.schema_version(),
+        "newest evidence generation: {rec}"
+    );
     assert_eq!(rec["activity"], "verification", "{rec}");
     assert_eq!(rec["authority"], format!("policy:{policy_sha}"), "{rec}");
     assert_eq!(rec["verification"], "faithful", "{rec}");
@@ -706,14 +710,18 @@ fn format_provenance_01_relayed_brief_format2_crash_recovery_and_failures() {
     );
     let brief_text = std::fs::read_to_string(r.join(".canon/changes/add-mfa/brief.md")).unwrap();
     assert!(brief_text.contains("(approval)"), "{brief_text}");
-    let relay_path = r.join(".canon/changes/add-mfa/approval-relay.json");
-    let entries = read_json(&relay_path);
-    assert_eq!(entries.as_array().unwrap().len(), 1);
-    assert_eq!(entries[0]["format"], 2);
-    assert_eq!(entries[0]["on_behalf_of"], "Ana");
-    assert_eq!(entries[0]["quoted_from"]["source"], "session:sess-human#4");
-    assert_eq!(entries[0]["quoted_from"]["via"], "ask");
-    assert_eq!(entries[0]["quoted_from"]["exact"], "Ship MFA.");
+    // 0.58b F4: relayed provenance lives directly on the `change_state` `approved` record, not `approval-relay.json`.
+    assert!(!r.join(".canon/changes/add-mfa/approval-relay.json").exists());
+    let cs_records: Vec<Value> = ledger_files(r, "change_state")
+        .iter()
+        .map(|p| read_json(p))
+        .filter(|v| v["change_id"] == "add-mfa" && v["state"] == "approved")
+        .collect();
+    assert_eq!(cs_records.len(), 1, "{cs_records:?}");
+    assert_eq!(cs_records[0]["on_behalf_of"], "Ana");
+    assert_eq!(cs_records[0]["quoted_from"]["source"], "session:sess-human#4");
+    assert_eq!(cs_records[0]["quoted_from"]["via"], "ask");
+    assert_eq!(cs_records[0]["quoted_from"]["exact"], "Ship MFA.");
 
     // Digest is identical with or without `(approval)`.
     let without_approval_mark = brief_text.replace(" (approval)", "");
@@ -722,8 +730,8 @@ fn format_provenance_01_relayed_brief_format2_crash_recovery_and_failures() {
         canon_cli::brief::brief_digest(&without_approval_mark)
     );
 
-    // Crash recovery: simulate crash after format-2 entry was written and before Approved: line landed.
-    let saved_at = entries[0]["approved_at"].as_str().unwrap().to_string();
+    // Display-line repair: removing `Approved:` from brief.md leaves the `change_state` approved record intact,
+    // and rerunning `briefs approve` repairs the display line without duplicating `change_state`.
     write_file(r, ".canon/changes/add-mfa/brief.md", complete_brief());
     let recover = canon_as(
         r,
@@ -752,47 +760,12 @@ fn format_provenance_01_relayed_brief_format2_crash_recovery_and_failures() {
         "{}",
         String::from_utf8_lossy(&recover.stdout)
     );
-    let entries_after = read_json(&relay_path);
-    assert_eq!(
-        entries_after.as_array().unwrap().len(),
-        1,
-        "recovery must not duplicate entry: {entries_after}"
-    );
     let recovered_brief =
         std::fs::read_to_string(r.join(".canon/changes/add-mfa/brief.md")).unwrap();
     assert!(
-        recovered_brief.contains(&saved_at),
-        "recovery reuses unpaired entry's approved_at: {recovered_brief}"
+        recovered_brief.contains("(approval)"),
+        "recovery repairs display line: {recovered_brief}"
     );
-
-    // Failure path: 0.58a relayed Approved: line missing its sidecar -> RECORD_CORRUPT (QUOTE_MISSING).
-    std::fs::remove_file(&relay_path).unwrap();
-    let missing_sidecar = canon_as(
-        r,
-        "planner",
-        &[
-            "briefs",
-            "approve",
-            "add-mfa",
-            "--approver",
-            "Ana",
-            "--note",
-            "Ship MFA.",
-            "--relayed-via",
-            "ask",
-            "--relay-ref",
-            "session:sess-human#4",
-            "--actor",
-            "plan-1",
-            "--digest",
-            &digest_arg,
-            "--json",
-        ],
-    );
-    assert_eq!(missing_sidecar.status.code(), Some(2));
-    let body = json_of(&missing_sidecar);
-    assert_eq!(body["error"]["code"], "RECORD_CORRUPT", "{body}");
-    assert_eq!(body["error"]["reason"], "QUOTE_MISSING", "{body}");
 }
 
 #[test]
@@ -855,8 +828,12 @@ fn format_provenance_02_relayed_change_state_and_policy_provenance_failures() {
         String::from_utf8_lossy(&deferred.stdout)
     );
     let cs_files = ledger_files(r, "change_state");
-    assert_eq!(cs_files.len(), 1);
-    let cs = read_json(&cs_files[0]);
+    assert_eq!(cs_files.len(), 2, "approved + deferred change_state records");
+    let cs = cs_files
+        .iter()
+        .map(|p| read_json(p))
+        .find(|v| v["state"] == "deferred")
+        .expect("deferred change_state record");
     assert_eq!(cs["on_behalf_of"], "Ana");
     assert_eq!(cs["authority"], "decision:issue:9");
     assert_eq!(cs["activity"], "deferral");
@@ -1422,7 +1399,11 @@ fn format_registry_01_kinds_registry_lists_stable_and_withdrawn_kinds() {
         let bytes = std::fs::read(root.join(schema_path)).unwrap();
         let actual = format!("sha256:{:x}", Sha256::digest(&bytes));
         assert_eq!(entry["schema_digest"].as_str(), Some(actual.as_str()));
-        assert_eq!(entry["decision"].as_str(), Some("pr:262"));
+        let expected_decision = match entry["id"].as_str() {
+            Some("evidence" | "strategy_item" | "change_state") => "pr:295",
+            _ => "pr:262",
+        };
+        assert_eq!(entry["decision"].as_str(), Some(expected_decision));
     }
     assert!(kinds.get("dublin_core").is_some());
 }

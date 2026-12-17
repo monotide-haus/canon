@@ -12,14 +12,21 @@ mod hermetic;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine as _;
+use canon_model::approval::{
+    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, ApprovalKey, DsseEnvelope,
+    DsseSignature, RiskApprovalStatement, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE,
+};
 use canon_model::{
-    approval_payload_bytes, Actor, ApprovalPayload, Envelope, EvidenceApproval, EvidenceRecord,
-    EvidenceVerdict, ProjectId, RawRecord, RecordKind, RoleId, RunId, Sha, TaskId,
-    APPROVAL_NAMESPACE,
+    Actor, Envelope, EvidenceApproval, EvidenceRecord, EvidenceVerdict, ProjectId, RawRecord,
+    RecordKind, RoleId, RunId, Sha, TaskId,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::tier::{RawWrite, Tier};
 use chrono::{Duration, Utc};
+use ring::rand::SystemRandom;
+use ring::signature::{Ed25519KeyPair, KeyPair as _};
 
 fn run_canon(args: &[&str], cwd: &Path) -> Output {
     hermetic::canon()
@@ -38,8 +45,7 @@ fn stderr(output: &Output) -> String {
 }
 
 fn write_evidence(ledger_root: &Path, task_id: &str, role: &str, verdict: EvidenceVerdict) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Evidence,
         Utc::now(),
         Actor::new("it-agent", RoleId::parse(role).unwrap()),
@@ -85,6 +91,8 @@ fn write_canon_yaml(dir: &Path) {
         "storage:\n  mode: local\n  attachments: git\n",
     )
     .unwrap();
+    let _ = std::fs::create_dir_all(dir.join(".canon"));
+    let _ = std::fs::write(dir.join(".canon/format"), "0.58\n");
 }
 
 // ── canon gate check ──
@@ -381,11 +389,32 @@ struct Stamp<'a> {
     at: chrono::DateTime<Utc>,
 }
 
+struct TestSignerKey {
+    keypair: Ed25519KeyPair,
+    spki_b64: String,
+    fingerprint: String,
+}
+
+impl TestSignerKey {
+    fn generate() -> Self {
+        let rng = SystemRandom::new();
+        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng).expect("Ed25519 keygen");
+        let keypair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).expect("Ed25519 decode");
+        let raw: [u8; 32] = keypair.public_key().as_ref().try_into().unwrap();
+        let spki_der = ed25519_spki_der(&raw);
+        let fingerprint = ed25519_spki_fingerprint(&spki_der).expect("fingerprint");
+        Self {
+            keypair,
+            spki_b64: BASE64_STANDARD.encode(spki_der),
+            fingerprint,
+        }
+    }
+}
+
 struct RiskRepo {
     root: tempfile::TempDir,
-    _key_dir: tempfile::TempDir,
-    alice: PathBuf,
-    bob: PathBuf,
+    alice: TestSignerKey,
+    bob: TestSignerKey,
     initial_sha: String,
     auth_sha: String,
     docs_sha: String,
@@ -394,22 +423,8 @@ struct RiskRepo {
 impl RiskRepo {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        let key_dir = tempfile::tempdir().unwrap();
-        let alice = key_dir.path().join("alice");
-        let bob = key_dir.path().join("bob");
-        for key in [&alice, &bob] {
-            let output = Command::new("ssh-keygen")
-                .args(["-q", "-t", "ed25519", "-N", ""])
-                .arg("-f")
-                .arg(key)
-                .output()
-                .expect("spawn ssh-keygen");
-            assert!(
-                output.status.success(),
-                "ssh-keygen failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            );
-        }
+        let alice = TestSignerKey::generate();
+        let bob = TestSignerKey::generate();
 
         git(root.path(), &["init", "-q"]);
         git(
@@ -420,28 +435,31 @@ impl RiskRepo {
 
         write_canon_yaml(root.path());
         std::fs::create_dir_all(root.path().join(".canon")).unwrap();
+        std::fs::write(root.path().join(".canon/format"), "0.58\n").unwrap();
         std::fs::create_dir_all(root.path().join("src/auth")).unwrap();
         std::fs::create_dir_all(root.path().join("docs")).unwrap();
         std::fs::write(
             root.path().join(".canon/policy.yaml"),
-            "risk_tiers:\n  high:\n    rank: 1\n    paths:\n      - src/auth/**\n    effects: []\n    min_human_approvals: 2\napproval:\n  allowed_signers: .canon/allowed_signers\n",
+            "risk_tiers:\n  high:\n    rank: 1\n    paths:\n      - src/auth/**\n    effects: []\n    min_human_approvals: 2\napproval:\n  allowed_signers: .canon/allowed-signers.json\n",
         )
         .unwrap();
-        let alice_public = public_key(&alice);
-        let bob_public = public_key(&bob);
+        let signers_json = serde_json::json!([
+            { "principal": "alice", "algorithm": ED25519_ALGORITHM, "public_key": &alice.spki_b64 },
+            { "principal": "bob", "algorithm": ED25519_ALGORITHM, "public_key": &bob.spki_b64 },
+        ]);
         std::fs::write(
-            root.path().join(".canon/allowed_signers"),
-            format!("alice {alice_public}\nbob {bob_public}\n"),
+            root.path().join(".canon/allowed-signers.json"),
+            serde_json::to_vec_pretty(&signers_json).unwrap(),
         )
         .unwrap();
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(
-            root.path().join(".canon/allowed_signers"),
+            root.path().join(".canon/allowed-signers.json"),
             std::fs::Permissions::from_mode(0o600),
         )
         .unwrap();
         assert_eq!(
-            std::fs::metadata(root.path().join(".canon/allowed_signers"))
+            std::fs::metadata(root.path().join(".canon/allowed-signers.json"))
                 .unwrap()
                 .permissions()
                 .mode()
@@ -489,7 +507,6 @@ impl RiskRepo {
 
         Self {
             root,
-            _key_dir: key_dir,
             alice,
             bob,
             initial_sha,
@@ -530,8 +547,7 @@ impl RiskRepo {
         };
         for approval in approvals {
             let mut record = EvidenceRecord::new(
-                Envelope::new(
-                    1,
+                Envelope::current(
                     RecordKind::Evidence,
                     at,
                     Actor::new("risk-test", RoleId::parse("implementer").unwrap()),
@@ -556,7 +572,7 @@ impl RiskRepo {
     fn approval(
         &self,
         signer: &str,
-        key: &Path,
+        key: &TestSignerKey,
         stamp: Stamp<'_>,
         surface: &[String],
     ) -> EvidenceApproval {
@@ -568,39 +584,42 @@ impl RiskRepo {
         } = stamp;
         let project = "risk-project";
         let effects: Vec<String> = Vec::new();
-        let payload = approval_payload_bytes(&ApprovalPayload {
-            namespace: APPROVAL_NAMESPACE,
-            subject,
-            project: Some(project),
-            artifact_sha: artifact,
-            run_id: Some(&run_id.to_string()),
-            surface,
-            effects: &effects,
-            actor: signer,
-            timestamp: &at,
-        });
-        let payload_file = tempfile::NamedTempFile::new_in(self.root.path()).unwrap();
-        std::fs::write(payload_file.path(), payload).unwrap();
-        let output = Command::new("ssh-keygen")
-            .args(["-Y", "sign", "-f"])
-            .arg(key)
-            .args(["-n", APPROVAL_NAMESPACE])
-            .arg(payload_file.path())
-            .output()
-            .expect("spawn ssh-keygen signing");
-        assert!(
-            output.status.success(),
-            "ssh-keygen signing failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        let signature =
-            std::fs::read_to_string(format!("{}.sig", payload_file.path().display())).unwrap();
+        let stmt = RiskApprovalStatement {
+            signer: signer.to_string(),
+            signed_at: at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
+            meaning: "approval".to_string(),
+            key: ApprovalKey {
+                algorithm: ED25519_ALGORITHM.to_string(),
+                fingerprint: key.fingerprint.clone(),
+            },
+            subject: subject.to_string(),
+            project: Some(project.to_string()),
+            artifact_sha: artifact.to_string(),
+            run: Some(run_id.to_string()),
+            surface: surface.to_vec(),
+            effects: effects.clone(),
+            role: "human".to_string(),
+        };
+        let payload_bytes = stmt.jcs_bytes().expect("statement JCS");
+        let pae = dsse_pae(RISK_APPROVAL_PAYLOAD_TYPE, &payload_bytes);
+        let sig = key.keypair.sign(&pae);
+        let envelope = DsseEnvelope {
+            payload_type: RISK_APPROVAL_PAYLOAD_TYPE.to_string(),
+            payload: BASE64_STANDARD.encode(&payload_bytes),
+            signatures: vec![DsseSignature {
+                keyid: key.fingerprint.clone(),
+                sig: BASE64_STANDARD.encode(sig.as_ref()),
+            }],
+        };
         EvidenceApproval {
             approver: signer.to_string(),
             role: RoleId::parse("human").unwrap(),
             at,
             verified: false,
-            signature: Some(signature),
+            signature: None,
+            envelope: Some(envelope),
+            retired: None,
+            operation_id: None,
             subject: Some(subject.to_string()),
             project_id: Some(ProjectId::parse(project).unwrap()),
             artifact_sha: Some(Sha::parse(artifact).unwrap()),
@@ -640,12 +659,6 @@ fn git_text(repo: &Path, args: &[&str]) -> String {
         String::from_utf8_lossy(&output.stderr)
     );
     String::from_utf8(output.stdout).unwrap().trim().to_string()
-}
-
-fn public_key(private_key: &Path) -> String {
-    let line = std::fs::read_to_string(format!("{}.pub", private_key.display())).unwrap();
-    let mut fields = line.split_whitespace();
-    format!("{} {}", fields.next().unwrap(), fields.next().unwrap())
 }
 
 fn changed_paths(repo: &Path, sha: &str) -> Vec<String> {
@@ -908,14 +921,9 @@ fn risk_gate_rejects_tampered_signature_old_artifact_and_divergent_generation() 
         },
         &signed_paths,
     );
-    let signature = alice.signature.as_mut().unwrap();
-    let body_start = signature.find('\n').unwrap() + 1;
-    let replacement = if signature.as_bytes()[body_start] == b'A' {
-        "B"
-    } else {
-        "A"
-    };
-    signature.replace_range(body_start..=body_start, replacement);
+    let sig = &mut alice.envelope.as_mut().unwrap().signatures[0].sig;
+    let replacement = if sig.as_bytes()[0] == b'A' { "B" } else { "A" };
+    sig.replace_range(0..=0, replacement);
     let bob = repo.approval(
         "bob",
         &repo.bob,
@@ -1444,8 +1452,7 @@ fn write_typed_evidence(
     kind: &str,
     evidence_ref: &str,
 ) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Evidence,
         Utc::now(),
         Actor::new("it-agent", RoleId::parse(role).unwrap()),
@@ -1462,6 +1469,7 @@ fn write_typed_evidence(
         "evidence".to_string(),
         serde_json::json!({"kind": kind, "ref": evidence_ref}),
     );
+    canon_store::seal_record(RecordKind::Evidence, &mut body).unwrap();
     GitTier::new(ledger_root)
         .write(&RawWrite(RawRecord(body)))
         .unwrap();
@@ -1480,8 +1488,7 @@ fn write_typed_evidence_with_note(
     evidence_ref: &str,
     note_summary: &str,
 ) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Evidence,
         Utc::now(),
         Actor::new("it-agent", RoleId::parse(role).unwrap()),
@@ -1503,6 +1510,7 @@ fn write_typed_evidence_with_note(
         "evidence_note".to_string(),
         serde_json::json!({"summary": note_summary}),
     );
+    canon_store::seal_record(RecordKind::Evidence, &mut body).unwrap();
     GitTier::new(ledger_root)
         .write(&RawWrite(RawRecord(body)))
         .unwrap();

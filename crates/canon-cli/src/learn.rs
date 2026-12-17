@@ -700,7 +700,7 @@ pub fn run_approval_payload_with_options(req: &StrategyApprovalPayloadRequest<'_
     );
     let signed_at = req
         .approval_at
-        .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        .to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true);
     let (payload_type, statement_val, jcs_bytes, next_cmd) = if req.rollback {
         let Some(reason) = req.reason.filter(|r| !r.trim().is_empty()) else {
             return ExitCode::from(

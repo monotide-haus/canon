@@ -267,7 +267,18 @@ fn format_record_display_line(head: &canon_model::ChangeState) -> String {
         .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     let words = head.words.as_deref().unwrap_or(&head.reason);
     let digest = head.brief_digest.as_deref().unwrap_or("");
-    format!("{} {when} (approval) — \"{words}\" (brief {digest})", head.approver)
+    let mut line = format!("{} {when} (approval) — \"{words}\"", head.approver);
+    if let Some(relay) = head.relay.as_ref() {
+        line.push_str(&format!(
+            " (relayed by {} {} via {})",
+            relay.role, relay.actor, relay.tool
+        ));
+    }
+    if let Some(tree) = head.code_tree.as_deref() {
+        line.push_str(&format!(" (code tree {tree})"));
+    }
+    line.push_str(&format!(" (brief {digest})"));
+    line
 }
 /// When the human approved: the `<when>` of an `Approved:` line,
 /// `<who> <when> [(<meaning>)] — "<words>" (brief sha256:<digest>)`.

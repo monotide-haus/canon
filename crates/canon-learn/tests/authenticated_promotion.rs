@@ -156,7 +156,7 @@ fn approved_bundle(
     );
     let stmt = StrategyPromotionStatement {
         signer: signing.principal.to_string(),
-        signed_at: approved_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        signed_at: approved_at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
         meaning: "approval".to_string(),
         key: ApprovalKey {
             algorithm: ED25519_ALGORITHM.to_string(),
@@ -182,7 +182,7 @@ fn rollback_signature(
 ) -> TestResult<String> {
     let stmt = StrategyRollbackStatement {
         signer: signing.principal.to_string(),
-        signed_at: at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        signed_at: at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
         meaning: "approval".to_string(),
         key: ApprovalKey {
             algorithm: ED25519_ALGORITHM.to_string(),

@@ -40,6 +40,9 @@ pub struct PolicyApproval {
     /// Source and verbatim quote for a relayed approval (0.58a F2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quoted_from: Option<QuotedFrom>,
+    /// Unified operation journal ULID linking this approval to its `policy assignment` `preservation_event` (0.58b F6).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation_id: Option<String>,
 }
 
 /// Legacy 0.57 entry of `approval-relay.json`: `{digest, ref}` with no `format` field.

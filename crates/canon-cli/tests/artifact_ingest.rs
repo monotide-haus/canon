@@ -114,8 +114,7 @@ fn plant_ledger_code_review_finding(ledger_scan_root: &Path) {
 /// proving the records-source READ itself actually ran.
 fn plant_handoff(repo: &Path) -> HandoffId {
     let id = HandoffId::parse("20260701-0910-s14-fixture-a1b2").unwrap();
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Handoff,
         "2026-07-01T09:00:00Z".parse().unwrap(),
         Actor::new("s14-fixture", RoleId::parse("implementer").unwrap()),
@@ -164,12 +163,12 @@ fn plant_handoff(repo: &Path) -> HandoffId {
 /// of canon-learn's `BUILTIN_ROLES`, so it registers without a
 /// `learn.roles` extension).
 fn plant_review_in_git(git_root: &Path) {
-    let envelope = Envelope::new(
-        1,
+    let mut envelope = Envelope::current(
         RecordKind::Review,
         "2026-07-01T09:30:00Z".parse().unwrap(),
         Actor::new("s15-fixture", RoleId::parse("content").unwrap()),
     );
+    envelope.activity = Some(canon_model::RecordActivity::ScenarioReview);
     let review = Review::new(
         envelope,
         ProjectId::parse("acme-repo").unwrap(),
@@ -191,8 +190,7 @@ fn plant_review_in_git(git_root: &Path) {
 /// actor, never `derive_verdict`'s `RemediationResolved` row's
 /// hard-coded `dev` constant.
 fn plant_divergence_resolved_in_git(git_root: &Path) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Divergence,
         "2026-07-01T09:40:00Z".parse().unwrap(),
         Actor::new("s15-fixture", RoleId::parse("test").unwrap()),
@@ -226,6 +224,8 @@ fn build_native_flywheel_repo(tmp: &Path) -> PathBuf {
         "storage:\n  mode: local\n  attachments: git\nartifacts:\n  native_records: true\n",
     )
     .unwrap();
+    std::fs::create_dir_all(repo.join(".canon")).unwrap();
+    std::fs::write(repo.join(".canon/format"), "0.58\n").unwrap();
 
     plant_review_in_git(&repo.join(".canon/ledger"));
     plant_divergence_resolved_in_git(&repo.join(".canon/ledger"));
@@ -247,6 +247,8 @@ fn build_fixture_repo(tmp: &Path) -> PathBuf {
         "storage:\n  mode: local\n  attachments: git\nartifacts:\n  ledger_root: fixtures/ledger\n",
     )
     .unwrap();
+    std::fs::create_dir_all(repo.join(".canon")).unwrap();
+    std::fs::write(repo.join(".canon/format"), "0.58\n").unwrap();
 
     plant_ledger_code_review_finding(&repo.join("fixtures/ledger"));
     plant_handoff(&repo);

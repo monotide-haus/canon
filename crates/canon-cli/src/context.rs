@@ -123,6 +123,9 @@ pub struct KindSurface {
     pub partition: PartitionLayout,
     /// The kind's JSON Schema, relative to the repository root of canon itself.
     pub schema: String,
+    /// PREMIS 3.0 event-type vocabulary mapping for `preservation_event` (0.58b F6).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub premis: Option<canon_model::kind_registry::PremisEventMapping>,
 }
 
 /// One artifact family (the files under `spec/`: ledger, divergences,
@@ -871,6 +874,8 @@ fn collect_kinds(registry: &SchemaRegistry) -> BTreeMap<String, KindSurface> {
             template: kind.partition_template(),
         };
         let schema = format!("{SCHEMA_DIR}/{}.schema.json", kind.as_str());
+        let premis = (kind == canon_model::RecordKind::PreservationEvent)
+            .then(|| canon_model::kind_registry::build_registry().premis);
         kinds.insert(
             kind.as_str().to_string(),
             KindSurface {
@@ -878,6 +883,7 @@ fn collect_kinds(registry: &SchemaRegistry) -> BTreeMap<String, KindSurface> {
                 envelope_fields,
                 partition,
                 schema,
+                premis,
             },
         );
     }

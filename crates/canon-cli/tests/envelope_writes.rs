@@ -9,18 +9,26 @@ mod hermetic;
 mod step;
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::path::Path;
+use std::process::Output;
 
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine as _;
 use canon_ingest::verdict::{Becomes, Polarity, VerdictRow};
 use canon_learn::{
     promote_strategy_approved, rebuild_namespace, ParquetStrategyStore, ParquetTrajectoryStore,
     PromotionApproval, PromotionEvaluation, PromotionEvaluationFields, StrategyItem, Trajectory,
     TrajectoryId, TrajectoryStore,
 };
-use canon_model::approval::{approval_payload_bytes, ApprovalPayload};
+use canon_model::approval::{
+    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest, ApprovalKey,
+    StrategyPromotionStatement, StrategyRollbackStatement, ED25519_ALGORITHM,
+    STRATEGY_PROMOTION_PAYLOAD_TYPE, STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+};
 use canon_model::ids::{regime_key, RegimeKey, RoleId};
 use chrono::{DateTime, SecondsFormat, Utc};
+use ring::rand::SystemRandom;
+use ring::signature::{Ed25519KeyPair, KeyPair as _};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -126,7 +134,8 @@ fn export_json_is_the_manifest_as_data_with_its_page_in_meta_and_a_next_step() {
 
 struct Signing {
     repo: tempfile::TempDir,
-    private_key: PathBuf,
+    keypair: Ed25519KeyPair,
+    fingerprint: String,
 }
 
 impl Signing {
@@ -134,57 +143,38 @@ impl Signing {
         let repo = tempfile::tempdir().unwrap();
         let canon_dir = repo.path().join(".canon");
         fs::create_dir_all(&canon_dir).unwrap();
-        let private_key = repo.path().join("approval_ed25519");
-        let generated = Command::new("ssh-keygen")
-            .args([
-                "-q",
-                "-t",
-                "ed25519",
-                "-N",
-                "",
-                "-C",
-                "canon-learning-test",
-                "-f",
-            ])
-            .arg(&private_key)
-            .output()
-            .expect("ssh-keygen");
-        assert!(
-            generated.status.success(),
-            "{}",
-            String::from_utf8_lossy(&generated.stderr)
-        );
-        let public_key = fs::read_to_string(private_key.with_extension("pub")).unwrap();
+        let rng = SystemRandom::new();
+        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng).expect("Ed25519 keygen");
+        let keypair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).expect("Ed25519 decode");
+        let raw: [u8; 32] = keypair.public_key().as_ref().try_into().unwrap();
+        let spki_der = ed25519_spki_der(&raw);
+        let fingerprint = ed25519_spki_fingerprint(&spki_der).expect("fingerprint");
+        let signers_json = serde_json::json!([{
+            "principal": "alice",
+            "algorithm": ED25519_ALGORITHM,
+            "public_key": BASE64_STANDARD.encode(spki_der),
+        }]);
         fs::write(
-            canon_dir.join("allowed_signers"),
-            format!("alice {public_key}"),
+            canon_dir.join("allowed-signers.json"),
+            serde_json::to_vec_pretty(&signers_json).unwrap(),
         )
         .unwrap();
         fs::write(
             canon_dir.join("policy.yaml"),
-            "approval:\n  allowed_signers: .canon/allowed_signers\n",
+            "approval:\n  allowed_signers: .canon/allowed-signers.json\n",
         )
         .unwrap();
-        Self { repo, private_key }
+        Self {
+            repo,
+            keypair,
+            fingerprint,
+        }
     }
 
-    fn sign(&self, payload: &[u8]) -> String {
-        let payload_file = tempfile::NamedTempFile::new().unwrap();
-        fs::write(payload_file.path(), payload).unwrap();
-        let output = Command::new("ssh-keygen")
-            .args(["-Y", "sign", "-f"])
-            .arg(&self.private_key)
-            .args(["-n", "canon-learning-approval-v1"])
-            .arg(payload_file.path())
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(fs::read(format!("{}.sig", payload_file.path().display())).unwrap())
-            .unwrap()
+    fn sign_dsse(&self, payload_type: &str, payload: &[u8]) -> String {
+        let pae = dsse_pae(payload_type, payload);
+        let sig = self.keypair.sign(&pae);
+        BASE64_STANDARD.encode(sig.as_ref())
     }
 }
 
@@ -352,19 +342,22 @@ fn strategy_rollback_json_is_the_record_as_data_with_a_next_step() {
         true,
         approved_at,
     );
-    let payload = approval_payload_bytes(&ApprovalPayload {
-        namespace: "canon-learning-approval-v1",
-        subject: &format!("strategy:{}", candidate.id),
-        project: None,
-        artifact_sha: &evaluation.digest(),
-        run_id: None,
-        surface: &[],
-        effects: &[],
-        actor: "alice",
-        timestamp: &approved_at,
-    });
-    approval.signature = Some(signing.sign(&payload));
+    let promo_stmt = StrategyPromotionStatement {
+        signer: "alice".to_string(),
+        signed_at: approved_at.to_rfc3339_opts(SecondsFormat::AutoSi, true),
+        meaning: "approval".to_string(),
+        key: ApprovalKey {
+            algorithm: ED25519_ALGORITHM.to_string(),
+            fingerprint: signing.fingerprint.clone(),
+        },
+        strategy: candidate.id.to_string(),
+        evaluation_digest: evaluation.digest(),
+        approver_role: "human".to_string(),
+    };
+    let promo_payload = promo_stmt.jcs_bytes().unwrap();
+    approval.signature = Some(signing.sign_dsse(STRATEGY_PROMOTION_PAYLOAD_TYPE, &promo_payload));
     approval.signer_key = Some("alice".to_string());
+    approval.key_fingerprint = Some(signing.fingerprint.clone());
     approval.integrity_digest = approval.recomputed_integrity_digest();
     promote_strategy_approved(
         &strategies,
@@ -377,19 +370,23 @@ fn strategy_rollback_json_is_the_record_as_data_with_a_next_step() {
 
     let reason = "paired fixture contradiction";
     let at: DateTime<Utc> = Utc::now();
-    let reason_digest = format!("{:x}", Sha256::digest(reason.as_bytes()));
-    let rollback_payload = approval_payload_bytes(&ApprovalPayload {
-        namespace: "canon-learning-approval-v1",
-        subject: &format!("strategy:{}:rollback:{reason_digest}", candidate.id),
-        project: None,
-        artifact_sha: &reason_digest,
-        run_id: None,
-        surface: &[],
-        effects: &[],
-        actor: "alice",
-        timestamp: &at,
-    });
-    fs::write(repo.join("rollback.sig"), signing.sign(&rollback_payload)).unwrap();
+    let rollback_stmt = StrategyRollbackStatement {
+        signer: "alice".to_string(),
+        signed_at: at.to_rfc3339_opts(SecondsFormat::AutoSi, true),
+        meaning: "approval".to_string(),
+        key: ApprovalKey {
+            algorithm: ED25519_ALGORITHM.to_string(),
+            fingerprint: signing.fingerprint.clone(),
+        },
+        strategy: candidate.id.to_string(),
+        reason_digest: sha256_digest(reason.as_bytes()),
+    };
+    let rollback_payload = rollback_stmt.jcs_bytes().unwrap();
+    fs::write(
+        repo.join("rollback.sig"),
+        signing.sign_dsse(STRATEGY_ROLLBACK_PAYLOAD_TYPE, &rollback_payload),
+    )
+    .unwrap();
 
     let out = canon(
         repo,

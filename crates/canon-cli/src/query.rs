@@ -173,9 +173,9 @@ const SUBJECT_STATUSES: [&str; 6] = [
     "retired",
 ];
 
-/// 0.42 `change-drop`: the closed [`canon_model::ChangeDecision`] vocabulary, `--status`'s domain for `--kind change_state`
+/// 0.42 `change-drop` + 0.58b F4: the closed [`canon_model::ChangeDecision`] vocabulary, `--status`'s domain for `--kind change_state`
 /// (the record's `state` member).
-const CHANGE_STATE_STATUSES: [&str; 3] = ["deferred", "dropped", "reopened"];
+const CHANGE_STATE_STATUSES: [&str; 4] = ["deferred", "dropped", "reopened", "approved"];
 
 fn status_domain(kind: RecordKind) -> &'static [&'static str] {
     match kind {

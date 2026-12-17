@@ -923,7 +923,7 @@ fn approval_binding(
     });
     let statement = RiskApprovalStatement {
         signer: args.approval_by.clone(),
-        signed_at: at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        signed_at: at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
         meaning: args.meaning.clone(),
         key: ApprovalKey {
             algorithm: ED25519_ALGORITHM.to_string(),
@@ -3634,6 +3634,7 @@ mod tests {
                 worktree_dirty: false,
             },
             artifacts: Vec::new(),
+            reports: Vec::new(),
             report_cases: Vec::new(),
             proof: None,
             environment: None,

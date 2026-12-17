@@ -480,6 +480,7 @@ pub fn plan_policy_approval_target(
         relay: relay.cloned(),
         on_behalf_of: on_behalf_of.clone(),
         quoted_from: quoted_from.cloned(),
+        operation_id: Some(operation_id.to_string()),
     };
     let mut body =
         serde_json::to_string_pretty(&approval).expect("a PolicyApproval always serializes");

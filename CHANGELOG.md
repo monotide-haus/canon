@@ -2,6 +2,22 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## Unreleased
+
+Record-format cutover and crash-safe migration (`0.58b`), authoritative `change_state` brief approvals, Ed25519 DSSE approval envelopes, and PREMIS `preservation_event` audit trails (`canon-0-58b-migrate-dsse`).
+
+### Breaking
+
+- **Format marker and admission gate:** New repositories initialized with `canon init` write `.canon/format` (`0.58`). Repositories with pre-0.58b records, legacy `approval-relay.json` files, or legacy `Approved:` lines without matching `change_state` records must run `canon migrate --commit` before other commands proceed (refused with `MIGRATION_REQUIRED`, exit 2); repositories with an incomplete migration journal refuse with `MIGRATION_CONFLICT` until `--resume` or `--abort` completes.
+- **Brief approvals moved to `change_state`:** `canon briefs approve` now writes an authoritative `change_state` (`state: "approved"`) record (schema 3) and updates the `Approved:` line in `brief.md` strictly as a display projection. `approval-relay.json` is retired; hand-editing an `Approved:` line without a backing `change_state` record no longer counts as approved.
+- **Ed25519 DSSE replaces SSH signatures:** Risk approvals (`canon evidence approval-payload` / `canon evidence add`) and strategy promotion/rollback approvals (`canon strategies approval-payload` / `promote` / `rollback`) now emit and verify DSSEv1 PAE Ed25519 signatures in-process against `.canon/allowed-signers.json` (format 1) instead of shelling out to `ssh-keygen`. Retired `-----BEGIN SSH SIGNATURE-----` signatures fail closed with `SIGNATURE_FORMAT_RETIRED`.
+- **Legacy migration command surface:** `canon migrate` upgrades pre-0.58b ledger/archive records, rewrites transitive `pointer` / `evidence_digest` / `superseded_by` references, folds legacy `Approved:` lines and `approval-relay.json` into `change_state` records, retires SSH signatures into `preservation_event` metadata, and supports crash-safe `--resume`, `--abort`, `--prune-backup`, and `--restore-progress`.
+
+### Added
+
+- `preservation_event` candidate record kind (`kind=preservation_event`, PREMIS 3.0 event types: `migration`, `format_upgrade`, `signature_verification`, `signature_retirement`, `archive`, `deletion`) written during migration, policy approval, signed evidence approval, and strategy promotion/rollback, and published in `crates/canon-model/schemas/kinds.json` and `canon context`.
+- Journal-backed crash-safe multi-step writes (`op_journal`) for `canon briefs approve`, `canon policy approve`, and `canon migrate`, plus CAS publish coordination on remote ledgers.
+
 ## 0.58.0 (2026-12-18)
 
 Record envelope digests and authority, decision provenance quotes, verification vs. validation evidence split, kind registry and stability checks, JSON Pointer locations, and workflow completion/ledger-integrity enforcement (`canon-0-58-format`, #262, #296, #298, #299). Follow-up 0.59 (`canon-0-58b-migrate-dsse`) adds record-format migration for older generations, `preservation_event` records, approval records replacing `Approved:` lines, and Ed25519 DSSE signatures.

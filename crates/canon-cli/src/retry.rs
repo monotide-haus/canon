@@ -28,12 +28,19 @@ use serde::Serialize;
 use serde_json::Value;
 
 /// Keys a write or a promotion stamps; they never make two records differ.
-const STAMPED: [&str; 4] = ["at", "digest", "run_seq", "staging_id"];
+const STAMPED: [&str; 5] = ["at", "digest", "run_seq", "staging_id", "operation_id"];
 
 /// A review is stamped with the ULID of the run that wrote it (0.30), as it is
 /// with the time: the same review run again is a repeat, whatever id the new
 /// run made. A finding's `review_id` is an argument, so it is never stamped.
-const REVIEW_STAMPED: [&str; 5] = ["at", "digest", "run_seq", "staging_id", "review_id"];
+const REVIEW_STAMPED: [&str; 6] = [
+    "at",
+    "digest",
+    "run_seq",
+    "staging_id",
+    "operation_id",
+    "review_id",
+];
 fn stamped_keys(kind: &str) -> &'static [&'static str] {
     if kind == RecordKind::Review.as_str() {
         &REVIEW_STAMPED
@@ -84,6 +91,12 @@ fn comparable(body: &Value, stamped: &[&str]) -> Value {
     if let Some(object) = body.as_object_mut() {
         for key in stamped {
             object.remove(*key);
+        }
+        // `evidence.approval.operation_id` is minted per write to correlate the
+        // companion PREMIS preservation event; a retry mints a new id over the
+        // same approval payload and must still match the latest record.
+        if let Some(approval) = object.get_mut("approval").and_then(Value::as_object_mut) {
+            approval.remove("operation_id");
         }
     }
     body

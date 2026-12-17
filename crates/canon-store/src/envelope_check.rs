@@ -407,6 +407,20 @@ fn validate_newest_generation(
         }
         RecordKind::PreservationEvent => {
             validate_on_behalf_of_quote(obj)?;
+            let et = obj.get("event_type").and_then(Value::as_str);
+            if !et.is_some_and(|s| {
+                canon_model::PreservationEventType::ALL
+                    .iter()
+                    .any(|t| t.as_str() == s)
+            }) {
+                return Err(record_malformed(
+                    "event_type",
+                    format!(
+                        "invalid `event_type` `{}`; expected one of: policy assignment, digital signature validation, migration, fixity check",
+                        et.unwrap_or("<missing>")
+                    ),
+                ));
+            }
         }
         _ => {}
     }

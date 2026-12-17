@@ -269,7 +269,7 @@ fn evidence_add_105_an_approval_payload_is_not_issued_for_an_unknown_project_id(
     let out = payload("root");
     refusal(&out);
     assert!(
-        !stdout(&out).contains("canon-approval-v1"),
+        !stdout(&out).contains("application/vnd.canon.risk-approval+json"),
         "no payload bytes: {}",
         stdout(&out)
     );
@@ -277,7 +277,7 @@ fn evidence_add_105_an_approval_payload_is_not_issued_for_an_unknown_project_id(
     let out = payload("game");
     assert!(out.status.success(), "{}{}", stdout(&out), stderr(&out));
     assert!(
-        stdout(&out).contains("canon-approval-v1"),
+        stdout(&out).contains("application/vnd.canon.risk-approval+json"),
         "{}",
         stdout(&out)
     );

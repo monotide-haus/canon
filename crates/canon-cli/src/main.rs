@@ -197,6 +197,9 @@ fn run() -> ExitCode {
         return code;
     }
     let code = canon_cli::remote::write::end_for_call(canon_cli::run::run(cli));
+    if code == ExitCode::SUCCESS && write_lock.is_some() {
+        canon_cli::migrate_058b::ensure_format_marker_if_clean_for_call(&parsed);
+    }
     // The tests' way to keep the lock held past the last effect, to see another writer wait for it and a killed holder release it.
     #[cfg(debug_assertions)]
     if let Some(millis) = std::env::var("CANON_TEST_HOLD_AFTER_RUN_MS")

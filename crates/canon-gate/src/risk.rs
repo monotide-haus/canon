@@ -277,7 +277,7 @@ fn approval_is_authenticated(
     let artifact_sha = current_sha.to_string();
     let project = current.project_id.as_ref().map(ToString::to_string);
     let run_id = current.run_id.as_ref().map(ToString::to_string);
-    let signed_at = approval.at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let signed_at = approval.at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true);
     let binding = RiskApprovalBinding {
         approver: &approval.approver,
         signed_at_rfc3339: &signed_at,
@@ -369,7 +369,7 @@ impl GateCheck for DsseEnvelopeCheck {
                     .as_ref()
                     .or(record.run_id.as_ref())
                     .map(ToString::to_string);
-                let signed_at = approval.at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+                let signed_at = approval.at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true);
                 let binding = RiskApprovalBinding {
                     approver: &approval.approver,
                     signed_at_rfc3339: &signed_at,
@@ -546,6 +546,67 @@ pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
                     subject: cs.change_id.as_str().to_string(),
                     detail: format!("change_state operation `{op_id}` has no promoted preservation_event"),
                 });
+            }
+        }
+    }
+    // F4: report advisory `approval-line-missing` when an approved change_state head has no
+    // matching `Approved:` display line in `.canon/changes/<change_id>/brief.md`.
+    let mut by_change: BTreeMap<&canon_model::ChangeId, Vec<&canon_model::ChangeState>> =
+        BTreeMap::new();
+    for cs in &ctx.change_states {
+        by_change.entry(&cs.change_id).or_default().push(cs);
+    }
+    for (change_id, group) in by_change {
+        if let Ok(Some(head)) = crate::set_aside::resolve_chain_head(change_id, &group) {
+            if head.state == canon_model::ChangeDecision::Approved {
+                let brief_path = ctx
+                    .ctx
+                    .repo
+                    .join(canon_model::paths::CHANGES_DIR)
+                    .join(change_id.as_str())
+                    .join("brief.md");
+                if let Ok(text) = std::fs::read_to_string(&brief_path) {
+                    let has_matching_line = text.lines().any(|line| {
+                        let trimmed = line.trim_start();
+                        let Some(rest) = trimmed.strip_prefix("Approved:") else {
+                            return false;
+                        };
+                        match head.brief_digest.as_deref() {
+                            Some(dig) => rest.contains(dig),
+                            None => !rest.trim().is_empty(),
+                        }
+                    });
+                    if !has_matching_line {
+                        out.push(GateAdvisory {
+                            rule: "approval-line-missing",
+                            subject: change_id.as_str().to_string(),
+                            detail: format!(
+                                "approved change `{}` has no matching `Approved:` display line in `.canon/changes/{}/brief.md`",
+                                change_id.as_str(),
+                                change_id.as_str()
+                            ),
+                        });
+                    }
+                }
+            }
+        }
+    }
+    // F6: check `.canon/policy.approval.json` operation_id against promoted preservation_event records.
+    let policy_approval_path = ctx.ctx.repo.join(canon_model::paths::POLICY_APPROVAL_FILE);
+    if let Ok(bytes) = std::fs::read(&policy_approval_path) {
+        if let Ok(approval) =
+            serde_json::from_slice::<canon_model::files::approval::PolicyApproval>(&bytes)
+        {
+            if let Some(op_id) = approval.operation_id.as_deref() {
+                if !promoted_ops.contains(op_id) {
+                    out.push(GateAdvisory {
+                        rule: "preservation-event-missing",
+                        subject: canon_model::paths::POLICY_FILE.to_string(),
+                        detail: format!(
+                            "policy approval operation `{op_id}` has no promoted preservation_event"
+                        ),
+                    });
+                }
             }
         }
     }

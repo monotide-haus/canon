@@ -95,12 +95,19 @@ const ALWAYS_ALLOWED_COMMANDS: &[&str] = &[
     "init",
     "init-check",
     "demo-init",
+    "context",
+    "selftest",
     "schema",
     "skills",
     "skills list",
     "skills get",
     "completion",
 ];
+
+/// Whether `path` (e.g. `"status"`, `"gate check"`) can be refused by the 0.58b admission gate.
+pub fn refuses_in_unmigrated_repo(path: &str) -> bool {
+    !ALWAYS_ALLOWED_COMMANDS.contains(&path)
+}
 
 // ============================================================================
 // Part A: Format Marker & 3-Surface Admission Gate (F1)
@@ -140,6 +147,27 @@ pub fn ensure_format_marker_if_clean(repo: &Path) {
     if find_unmigrated_item(repo).is_none() {
         let _ = write_format_marker(repo);
     }
+}
+
+/// Self-healing `.canon/format` write for a clean repository on any successful write command (F1).
+pub fn ensure_format_marker_if_clean_for_call(matches: &clap::ArgMatches) {
+    let cmd = command_path_from_matches(matches);
+    if matches!(cmd.as_str(), "migrate" | "migrate-revert" | "init" | "demo-init") {
+        return;
+    }
+    let repo = repo_root_from_matches(matches);
+    ensure_format_marker_if_clean(&repo);
+}
+
+/// Optional deterministic crash-injection hook for F3 migration resume/abort tests.
+fn maybe_fail_migrate_at(point: &str) -> Result<(), CliError> {
+    if std::env::var("CANON_TEST_FAIL_MIGRATE_AT").ok().as_deref() == Some(point) {
+        return Err(refused(
+            "WRITE_FAILED",
+            format!("injected migration crash stop at `{point}`"),
+        ));
+    }
+    Ok(())
 }
 
 /// Extract leaf command path (e.g. `"gate check"`, `"remote publish"`) from clap matches.
@@ -448,14 +476,16 @@ fn has_unretired_ssh_signature(obj: &Map<String, Value>) -> bool {
             return true;
         }
     }
-    if let Some(rollback) = obj.get("rollback_approval").and_then(Value::as_object) {
-        let has_legacy = rollback
-            .get("approval_digest")
-            .and_then(Value::as_str)
-            .is_some_and(|s| !s.is_empty());
-        let has_retired = rollback.get("retired").is_some_and(|v| !v.is_null());
-        if has_legacy && !has_retired {
-            return true;
+    for key in ["rollback", "rollback_approval"] {
+        if let Some(rollback) = obj.get(key).and_then(Value::as_object) {
+            let has_legacy = rollback
+                .get("approval_digest")
+                .and_then(Value::as_str)
+                .is_some_and(|s| !s.is_empty());
+            let has_retired = rollback.get("retired").is_some_and(|v| !v.is_null());
+            if has_legacy && !has_retired {
+                return true;
+            }
         }
     }
     false
@@ -1914,7 +1944,9 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             if touched {
                 let new_dig = seal_value_digest(&mut cloned)?;
                 if new_dig != *cur_dig {
-                    let tier_base = if cur_rel.contains("/archive/") || cur_rel.starts_with(".canon/archive/") {
+                    let tier_base = if *kind != RecordKind::ChangeState
+                        && (cur_rel.contains("/archive/") || cur_rel.starts_with(".canon/archive/"))
+                    {
                         archive.clone().unwrap_or_else(|| ledger.clone())
                     } else {
                         ledger.clone()
@@ -2316,30 +2348,46 @@ fn execute_plan(
                 backup_map,
             };
             write_journal(repo, &j)?;
+            maybe_fail_migrate_at("after_journal_planned")?;
             j
     };
 
     // Phase 1: Write all new/upgraded files (EXCEPT `.canon/format`, which goes LAST!)
-    journal.state = JournalState::Writing;
-    write_journal(repo, &journal)?;
+    if matches!(journal.state, JournalState::Planned | JournalState::Writing) {
+        journal.state = JournalState::Writing;
+        write_journal(repo, &journal)?;
+        maybe_fail_migrate_at("after_journal_writing")?;
 
-    for w in &plan.writes {
-        if w.rel_path == paths::FORMAT_FILE {
-            continue;
-        }
-        let target = repo.join(&w.rel_path);
-        write_atomic(&target, &w.bytes).map_err(|e| {
-            refused("WRITE_FAILED", format!("failed to write `{}`: {e}", w.rel_path))
-        })?;
-        if let Some(intent) = journal.files.iter_mut().find(|f| f.rel_path == w.rel_path) {
-            intent.state = FileIntentState::Applied;
+        for (idx, w) in plan.writes.iter().enumerate() {
+            if w.rel_path == paths::FORMAT_FILE {
+                continue;
+            }
+            let target = repo.join(&w.rel_path);
+            let already = sha256_file(&target)?.as_deref() == Some(sha256_prefixed(&w.bytes).as_str());
+            if !already {
+                write_atomic(&target, &w.bytes).map_err(|e| {
+                    refused("WRITE_FAILED", format!("failed to write `{}`: {e}", w.rel_path))
+                })?;
+            }
+            if let Some(intent) = journal.files.iter_mut().find(|f| f.rel_path == w.rel_path) {
+                intent.state = FileIntentState::Applied;
+            }
+            if idx == 0 {
+                maybe_fail_migrate_at("after_first_write")?;
+            }
         }
     }
 
-    // Phase 2: SQLite backup + single-transaction rekey
-    if !plan.sqlite_rekeys.is_empty() {
+    // Phase 2: SQLite backup + single-transaction rekey (idempotent across resume)
+    if !plan.sqlite_rekeys.is_empty()
+        && !matches!(
+            journal.state,
+            JournalState::SqliteWritten | JournalState::PublishPending | JournalState::Complete
+        )
+    {
         journal.state = JournalState::SqliteMigrating;
         write_journal(repo, &journal)?;
+        maybe_fail_migrate_at("after_sqlite_migrating")?;
 
         let db_path = repo.join(paths::PROGRESS_DB_FILE);
         let backup_path = repo.join(paths::MIGRATE_PROGRESS_BEFORE_FILE);
@@ -2366,12 +2414,20 @@ fn execute_plan(
         let tier = SqliteTier::connect(&db_path).map_err(|e| {
             refused("WRITE_FAILED", format!("cannot open `{}`: {e}", db_path.display()))
         })?;
-        tier.rekey(&plan.sqlite_rekeys).map_err(|e| {
-            refused("WRITE_FAILED", format!("failed to migrate progress.db rows: {e}"))
-        })?;
+        let current_fps = tier
+            .all_rows()
+            .map(|rows| fingerprint_sqlite_rows(&rows))
+            .unwrap_or_default();
+        if current_fps != journal.sqlite_after_rows {
+            tier.rekey(&plan.sqlite_rekeys).map_err(|e| {
+                refused("WRITE_FAILED", format!("failed to migrate progress.db rows: {e}"))
+            })?;
+        }
+        maybe_fail_migrate_at("after_sqlite_rekey")?;
 
         journal.state = JournalState::SqliteWritten;
         write_journal(repo, &journal)?;
+        maybe_fail_migrate_at("after_sqlite_written")?;
     }
 
     // Phase 3: Remove replaced legacy files & approval-relay.json (AFTER new files landed)
@@ -2387,6 +2443,7 @@ fn execute_plan(
             intent.state = FileIntentState::Applied;
         }
     }
+    maybe_fail_migrate_at("after_removals")?;
 
     // Phase 4: Post-write verification (JCS digests + approval state equivalence!)
     if let Err(err) = verify_post_migration(repo, plan) {
@@ -2396,6 +2453,7 @@ fn execute_plan(
     }
 
     // Phase 5: Write `.canon/format` STRICTLY LAST!
+    maybe_fail_migrate_at("before_format_marker")?;
     if let Some(fmt_write) = plan.writes.iter().find(|w| w.rel_path == paths::FORMAT_FILE) {
         write_atomic(&repo.join(paths::FORMAT_FILE), &fmt_write.bytes).map_err(|e| {
             refused("WRITE_FAILED", format!("failed to write `.canon/format`: {e}"))
@@ -2409,8 +2467,59 @@ fn execute_plan(
         }
     }
 
-    journal.state = JournalState::Complete;
-    write_journal(repo, &journal)?;
+    // Phase 6 (remote mode): commit on top of pinned `remote_base_sha`, record `publish_pending`,
+    // and execute a single journal-bound CAS push.
+    if let Some(copy_dir) = remote_copy_root(repo) {
+        if journal.state != JournalState::PublishPending {
+            let base_sha = git_head_sha(&copy_dir).ok_or_else(|| {
+                refused("REMOTE_UNAVAILABLE", "cannot determine remote copy HEAD SHA before migration commit")
+            })?;
+            for w in &plan.writes {
+                let dst = copy_dir.join(&w.rel_path);
+                write_atomic(&dst, &w.bytes).map_err(|e| {
+                    refused("WRITE_FAILED", format!("failed to stage `{}` in remote copy: {e}", w.rel_path))
+                })?;
+            }
+            for r in &plan.removals {
+                let dst = copy_dir.join(r);
+                if dst.exists() {
+                    let _ = fs::remove_file(&dst);
+                }
+            }
+            let _ = GitCall::new(&copy_dir).args(["add", "-A"]).run();
+            let msg = format!("canon migrate: 0.58b ({})", plan.plan_digest);
+            GitCall::new(&copy_dir)
+                .args([
+                    "-c",
+                    "user.name=canon",
+                    "-c",
+                    "user.email=canon@local",
+                    "commit",
+                    "--allow-empty",
+                    "-m",
+                    &msg,
+                ])
+                .run()
+                .map_err(|e| {
+                    refused(
+                        "WRITE_FAILED",
+                        format!("failed to create remote migration commit: {}", e.stderr_text()),
+                    )
+                })?;
+            let mig_sha = git_head_sha(&copy_dir).ok_or_else(|| {
+                refused("WRITE_FAILED", "cannot read remote migration commit SHA")
+            })?;
+            journal.remote_base_sha = Some(base_sha);
+            journal.migration_commit_sha = Some(mig_sha);
+            journal.state = JournalState::PublishPending;
+            write_journal(repo, &journal)?;
+            maybe_fail_migrate_at("after_publish_pending")?;
+        }
+        publish_pending_remote_migration(repo)?;
+    } else {
+        journal.state = JournalState::Complete;
+        write_journal(repo, &journal)?;
+    }
 
     Ok(Migrate058bReport {
         format: Some(paths::FORMAT_VERSION.to_string()),
@@ -2442,7 +2551,7 @@ fn verify_post_migration(repo: &Path, plan: &Plan058b) -> Result<(), CliError> {
             )
             .reason("FIXITY_FAILED")
         })?;
-        if val.get("kind").is_some() {
+        if let Some(kind_str) = val.get("kind").and_then(Value::as_str) {
             verify_jcs_digest(&val).map_err(|e| {
                 refused(
                     "MIGRATION_INVALID",
@@ -2450,6 +2559,19 @@ fn verify_post_migration(repo: &Path, plan: &Plan058b) -> Result<(), CliError> {
                 )
                 .reason("FIXITY_FAILED")
             })?;
+            if let Some(kind) = parse_record_kind(kind_str) {
+                canon_store::envelope_check::validate_record(
+                    kind,
+                    &canon_model::evidence::RawRecord(val),
+                )
+                .map_err(|e| {
+                    refused(
+                        "MIGRATION_INVALID",
+                        format!("post-write validation failed on `{}`: {e}", w.rel_path),
+                    )
+                    .reason("RECORD_MALFORMED")
+                })?;
+            }
         }
     }
 
@@ -2580,14 +2702,29 @@ fn upgrade_record_value(kind: RecordKind, val: &Value) -> Value {
 
 fn default_activity_for_kind(kind: RecordKind, obj: &Map<String, Value>) -> Option<&'static str> {
     match kind {
-        RecordKind::Review => Some("review"),
-        RecordKind::Evidence => Some("attestation"),
-        RecordKind::Finding => Some("finding"),
+        RecordKind::Review => match obj.get("scope").and_then(Value::as_str) {
+            Some("plan") => Some(RecordActivity::PlanReview.as_str()),
+            Some("change") => Some(RecordActivity::ChangeReview.as_str()),
+            _ => Some(RecordActivity::ScenarioReview.as_str()),
+        },
+        RecordKind::Evidence => {
+            if obj.contains_key("audit") {
+                Some(RecordActivity::Audit.as_str())
+            } else if obj.contains_key("validation") {
+                Some(RecordActivity::Validation.as_str())
+            } else {
+                Some(RecordActivity::Verification.as_str())
+            }
+        }
+        RecordKind::Finding => match obj.get("disposition").and_then(Value::as_str) {
+            Some("open") | None => Some(RecordActivity::FindingRaised.as_str()),
+            Some(_) => Some(RecordActivity::FindingClosed.as_str()),
+        },
         RecordKind::ChangeState => match obj.get("state").and_then(Value::as_str) {
-            Some("deferred") => Some("deferral"),
-            Some("dropped") => Some("drop"),
-            Some("reopened") => Some("reopening"),
-            _ => Some("approval"),
+            Some("deferred") => Some(RecordActivity::Deferral.as_str()),
+            Some("dropped") => Some(RecordActivity::Drop.as_str()),
+            Some("reopened") => Some(RecordActivity::Reopening.as_str()),
+            _ => Some(RecordActivity::Approval.as_str()),
         },
         _ => None,
     }
@@ -2710,8 +2847,16 @@ fn retire_record_ssh(
         }
     }
 
-    // Source 3: StrategyItem `rollback_approval.approval_digest` (bytes unavailable)
-    if let Some(rollback) = obj.get_mut("rollback_approval").and_then(Value::as_object_mut) {
+    // Source 3: StrategyItem `rollback.approval_digest` (or legacy `rollback_approval.approval_digest`, bytes unavailable)
+    let rollback_val = if obj.get("rollback").is_some() {
+        obj.get_mut("rollback")
+    } else if let Some(legacy_rb) = obj.remove("rollback_approval") {
+        obj.insert("rollback".to_string(), legacy_rb);
+        obj.get_mut("rollback")
+    } else {
+        None
+    };
+    if let Some(rollback) = rollback_val.and_then(Value::as_object_mut) {
         if let Some(legacy_dig) = rollback
             .get("approval_digest")
             .and_then(Value::as_str)
@@ -2811,20 +2956,36 @@ fn parse_legacy_approved_line(
     let mut on_behalf_of: Option<String> = None;
     let mut quoted_from: Option<QuotedFrom> = None;
     let mut legacy_relay_ref: Option<String> = None;
+    let mut relay_info: Option<canon_model::ApprovalRelay> = None;
     let mut authority = if is_delegated {
-        "delegation:legacy".to_string()
+        UNRECORDED_AUTHORITY.to_string()
     } else {
         "decision:direct".to_string()
     };
     let mut actor_id = approver.clone();
+    let mut actor_role = if is_relayed { "orchestrator" } else { "human" }.to_string();
 
     if is_relayed {
-        // Parse `(relayed by <actor> via <tool>)`
+        // Parse `(relayed by [<role>] <actor> via <tool>)`
         if let Some(after) = line.split_once("(relayed by ").map(|(_, r)| r) {
             if let Some(inner) = after.split_once(')').map(|(i, _)| i) {
-                if let Some((act, via)) = inner.split_once(" via ") {
-                    actor_id = act.trim().to_string();
-                    authority = format!("decision:{}", via.trim());
+                if let Some((who, via)) = inner.split_once(" via ") {
+                    let tokens: Vec<&str> = who.split_whitespace().collect();
+                    let (role_str, act_str) = match tokens.as_slice() {
+                        [role, rest @ ..] if !rest.is_empty() && RoleId::parse(*role).is_ok() => {
+                            ((*role).to_string(), rest.join(" "))
+                        }
+                        _ => ("orchestrator".to_string(), who.trim().to_string()),
+                    };
+                    actor_role = role_str.clone();
+                    actor_id = act_str.clone();
+                    relay_info = Some(canon_model::ApprovalRelay {
+                        role: role_str,
+                        actor: act_str,
+                        tool: via.trim().to_string(),
+                        approver: None,
+                        answer: None,
+                    });
                 }
             }
         }
@@ -2842,6 +3003,7 @@ fn parse_legacy_approved_line(
             match found {
                 Some((idx, v2)) => {
                     matched_relay.insert(idx);
+                    authority = format!("decision:{}", v2.quoted_from.source);
                     on_behalf_of = Some(v2.on_behalf_of.clone());
                     quoted_from = Some(v2.quoted_from.clone());
                 }
@@ -2858,6 +3020,8 @@ fn parse_legacy_approved_line(
             }
         } else if let Some(dig) = brief_digest.as_deref() {
             // Pre-0.58a relayed line: match V1 entry by digest -> `legacy_relay_ref`, NO fabricated quote!
+            // Because no quote was recorded at decision time, authority stays `unrecorded` (F2).
+            authority = UNRECORDED_AUTHORITY.to_string();
             if let Some((idx, entry)) = relay_entries
                 .iter()
                 .enumerate()
@@ -2866,10 +3030,12 @@ fn parse_legacy_approved_line(
                 matched_relay.insert(idx);
                 legacy_relay_ref = Some(entry.reference().to_string());
             }
+        } else {
+            authority = UNRECORDED_AUTHORITY.to_string();
         }
     }
 
-    let actor = match RoleId::parse(if is_relayed { "orchestrator" } else { "human" }) {
+    let actor = match RoleId::parse(&actor_role) {
         Ok(r) => Actor::new(actor_id, r),
         Err(_) => Actor::new_unattributed(actor_id),
     };
@@ -2886,8 +3052,10 @@ fn parse_legacy_approved_line(
         approver,
     );
     cs.words = Some(words);
+    cs.meaning = Some(canon_model::ApprovalMeaning::Approval);
     cs.brief_digest = brief_digest;
     cs.code_tree = code_tree;
+    cs.relay = relay_info;
     cs.on_behalf_of = on_behalf_of;
     cs.quoted_from = quoted_from;
     cs.legacy_line = Some(line.to_string());

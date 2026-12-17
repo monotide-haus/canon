@@ -126,7 +126,7 @@ pub fn rollback_strategy_authenticated(
     let reason_digest = sha256_digest(reason.as_bytes());
     let stmt = StrategyRollbackStatement {
         signer: actor.to_string(),
-        signed_at: approved_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        signed_at: approved_at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
         meaning: meaning.to_string(),
         key: ApprovalKey {
             algorithm: ED25519_ALGORITHM.to_string(),

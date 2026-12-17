@@ -905,12 +905,13 @@ Under `staleness.mode: off` neither is said: the staleness check starts no git p
 would fail on (the first 20 items; the message has the total) while the exit status stays that of green cells.
 
 Approval identity is separate from attestation text. An approval counts
-only when it carries a detached SSH signature (`ssh-keygen -Y sign -n
-canon-approval-v1` over `canon evidence approval-payload`'s bytes) that
-verifies against the signers pinned by policy `approval.allowed_signers`,
-with `--approval-role human`. `CANON_ACTOR`, caller-supplied strings, and
-`agent` roles never satisfy a risk tier, and canon never signs on a
-user's behalf.
+only when it carries an Ed25519 DSSE 1.0.2 signature (over the DSSE PAE bytes
+printed by `canon evidence approval-payload`, signed for example with
+`openssl pkeyutl -sign -rawin -inkey <key> -in <file>`) that verifies in
+process against the JSON signer list pinned by policy `approval.allowed_signers`
+(`allowed-signers.schema.json`), with `--approval-role human`. `CANON_ACTOR`,
+caller-supplied strings, SSH signatures, and `agent` roles never satisfy a risk
+tier, and canon never signs on a user's behalf.
 
 Malformed `risk_tiers` sections produce a stable `uncovered-cell` policy
 violation (`risk_tiers policy-invalid: ...`) instead of degrading to an

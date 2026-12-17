@@ -614,22 +614,12 @@ fn latest_approval(repo: &Path, briefs: &[BriefStatus]) -> Option<SubjectApprova
         })
         .max_by(|a, b| a.2.cmp(&b.2))?;
     let reference = brief.relay.as_ref().and_then(|_| {
-        let digest = brief
-            .approval
-            .as_deref()?
-            .rsplit_once("(brief ")?
-            .1
-            .split(')')
-            .next()?;
-        // A file that cannot be read shows no reference and says so (0.57/0.58a); `status` goes on.
-        crate::approval_relay::entry_of(&repo.join(brief.brief.as_deref()?), digest, Some(&when))
-            .map_or_else(
-                |e| {
-                    crate::json_out::warn("APPROVAL_RELAY_UNREADABLE", format!("{e}; the approval's reference is not shown (restore the file from git, or repair it)"));
-                    None
-                },
-                |opt| opt.map(|entry| entry.reference().to_string()),
-            )
+        // 0.58b F4: read relay provenance directly from the authoritative `change_state` `approved` head record.
+        let change_id = canon_model::ChangeId::parse(brief.change.as_deref()?).ok()?;
+        let head = crate::change_state::approved_head(repo, &change_id)?;
+        head.quoted_from
+            .map(|q| q.source)
+            .or(head.legacy_relay_ref)
     });
     Some(SubjectApproval {
         approved_by: by,

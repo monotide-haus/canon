@@ -415,7 +415,7 @@ impl PromotionApproval {
             signer: self.approver_identity.clone(),
             signed_at: self
                 .approved_at
-                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+                .to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
             meaning: meaning.to_string(),
             key: ApprovalKey {
                 algorithm: ED25519_ALGORITHM.to_string(),
