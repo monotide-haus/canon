@@ -11,7 +11,7 @@
   "file_ref": ".canon/changes/canon-0-58-format/brief.md:229",
   "introduced_unknown": true,
   "kind": "finding",
-  "reason": "moved to canon-0-58b-migrate-dsse by guillotine #936",
+  "reason": "moved to canon-0-58b-migrate-dsse in the 0.58a/0.58b split",
   "review_id": "01M9ZMVW4GFQ6ZACY3Y7NRQV5M",
   "reviewed_sha": "36246d1e56b1069f6d94c891eadc6e5e956e26de",
   "reviewer": "canon-reviewer-058-r2",

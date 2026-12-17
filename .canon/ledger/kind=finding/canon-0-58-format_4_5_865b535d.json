@@ -10,7 +10,7 @@
   "file_ref": ".canon/changes/canon-0-58-format/brief.md:182",
   "introduced_unknown": true,
   "kind": "finding",
-  "reason": "Moved F4 preservation_event to 0.58b per guillotine #946 (move-f4)",
+  "reason": "Moved former F4 preservation_event to 0.58b in the 0.58a/0.58b split",
   "resolution_code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
   "resolution_sha": "b27ab1f36dca9a2cdbd1f4e5010bd98fb0d14374",
   "resolution_worktree_dirty": false,

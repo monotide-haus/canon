@@ -22,6 +22,6 @@
   "schema": 2,
   "seq": 5,
   "severity": "blocker",
-  "summary": "P1: The breaking register identifies lots board and pelago design.json as direct readers, and effectrum STATUS and evidence writers need explicit coverage",
+  "summary": "P1: The breaking register identifies downstream status boards, generators, and evidence writers need explicit coverage",
   "worktree_dirty": false
 }

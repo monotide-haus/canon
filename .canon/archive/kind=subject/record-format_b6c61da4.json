@@ -11,6 +11,6 @@
   "schema": 1,
   "status": "proposed",
   "subject_id": "record-format",
-  "summary": "canon 0.58 format redesign (pelago GOAL 15.2 item 14): the record envelope, evidence verdicts, preservation events, the kind registry and DSSE-signed approvals",
+  "summary": "canon 0.58 format redesign: the record envelope, evidence verdicts, preservation events, the kind registry and DSSE-signed approvals",
   "title": "Record format: envelope, digests, preservation events and signed approvals"
 }

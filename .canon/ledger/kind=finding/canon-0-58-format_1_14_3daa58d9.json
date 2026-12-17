@@ -22,6 +22,6 @@
   "schema": 2,
   "seq": 14,
   "severity": "should_fix",
-  "summary": "P2:  The §5.5 Dublin Core mapping for bibliotheca is absent from both scope exclusions and the implementation detail. The fingerprint convention is disclosed as an assumption but allows the external interface to change before implementation without a defined recorded resolution.",
+  "summary": "P2:  The §5.5 Dublin Core mapping for external archival tools is absent from both scope exclusions and the implementation detail. The fingerprint convention is disclosed as an assumption but allows the external interface to change before implementation without a defined recorded resolution.",
   "worktree_dirty": false
 }
