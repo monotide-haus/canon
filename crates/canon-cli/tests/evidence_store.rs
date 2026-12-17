@@ -507,7 +507,7 @@ fn every_report_case_carrying_the_scenario_id_is_bound_and_any_failure_refuses_f
             "junit:reports/junit.xml",
             "--report-case",
             "hud_survives_restart",
-            "--verdict",
+            "--verification",
             "faithful",
         ],
     );
@@ -533,7 +533,7 @@ fn every_report_case_carrying_the_scenario_id_is_bound_and_any_failure_refuses_f
             "junit:reports/junit.xml",
             "--report-case",
             "hud_survives_restart",
-            "--verdict",
+            "--verification",
             "divergent",
         ],
     );
@@ -541,7 +541,7 @@ fn every_report_case_carrying_the_scenario_id_is_bound_and_any_failure_refuses_f
     let records = committed_records(repo);
     let divergent = records
         .iter()
-        .find(|r| r["verdict"] == "divergent")
+        .find(|r| r["verification"] == "divergent")
         .expect("the divergent record is committed");
     let outcomes: Vec<(&str, &str)> = divergent["attachments"]
         .as_array()
@@ -595,7 +595,7 @@ fn a_case_that_mentions_another_scenario_id_binds_only_to_its_own() {
             "junit:reports/junit.xml",
             "--report-case",
             "game.run.02: restarting resets hp as in game.run.01",
-            "--verdict",
+            "--verification",
             "faithful",
         ],
     );
@@ -638,7 +638,7 @@ fn a_flipped_row_aggregates_every_record_and_the_task_store_agrees() {
                 "npm test",
                 "--role",
                 "implementer",
-                "--verdict",
+                "--verification",
                 verdict,
                 "--summary",
                 summary,

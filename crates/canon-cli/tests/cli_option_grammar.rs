@@ -67,6 +67,7 @@ const PLACEHOLDERS: &[&str] = &[
     "FORMAT:PATH", // used by table rows
     "COLLECTION",
     "TASK", // ATIP's schema command
+    "POINTER",
 ];
 
 /// A leaf that takes an option's value from a subset of the shared set: (option, leaf).

@@ -315,7 +315,7 @@ fn adopt_links_the_change_and_the_subject_on_both_sides() {
     let change_payload = data_of(&cq);
     let changes = change_payload["records"].as_array().unwrap();
     assert!(
-        changes.iter().any(|c| c["subject_ids"] == serde_json::json!(["demo-subject"]) && c["schema"] == 2),
+        changes.iter().any(|c| c["subject_ids"] == serde_json::json!(["demo-subject"]) && c["schema"] == 3),
         "an adopted change must carry subject_ids=[demo-subject], written at the current generation: {changes:?}"
     );
 }
@@ -1138,11 +1138,13 @@ fn pinned(repo: &Path, mut review: Review) -> Review {
 
 fn seed_review(repo: &Path, reviewer: &str, actor: &str) {
     let envelope = Envelope::new(
-        1,
+        RecordKind::Review.schema_version(),
         RecordKind::Review,
         Utc::now(),
         Actor::new(actor, RoleId::parse("reviewer").unwrap()),
-    );
+    )
+    .with_authority("unapproved-policy")
+    .with_activity(canon_model::envelope::RecordActivity::ScenarioReview);
     let review = Review::new(
         envelope,
         ProjectId::parse("demo").unwrap(),
@@ -1201,11 +1203,13 @@ fn seed_reverification(repo: &Path, scenario: &str) {
     .with_project_id(ProjectId::parse("demo").unwrap());
     ledger(repo).write(&evidence).unwrap();
     let envelope = Envelope::new(
-        1,
+        RecordKind::Review.schema_version(),
         RecordKind::Review,
         later(11),
         Actor::new("reviewer-2", RoleId::parse("reviewer").unwrap()),
-    );
+    )
+    .with_authority("unapproved-policy")
+    .with_activity(canon_model::envelope::RecordActivity::ScenarioReview);
     let review = Review::new(
         envelope,
         ProjectId::parse("demo").unwrap(),
@@ -1716,7 +1720,11 @@ fn an_absent_require_review_is_byte_identical() {
         "canon subjects move: demo-subject → verifying — written directly; nothing to promote\n"
     );
     assert_eq!(plain.2, "", "no guard output without the policy");
-    assert_eq!(plain.4, "canon gate check: clean (0 violations)\n");
+    assert!(
+        plain.4.starts_with("canon gate check: clean (0 violations)\n"),
+        "{}",
+        plain.4
+    );
     assert!(!plain.5);
     assert_eq!(
         outputs(true),
@@ -2895,11 +2903,13 @@ fn subject_lifecycle_32_shipping_a_reopened_subject_runs_every_guard_again() {
     .with_project_id(ProjectId::parse("demo").unwrap());
     ledger(dir.path()).write(&evidence).unwrap();
     let envelope = Envelope::new(
-        1,
+        RecordKind::Review.schema_version(),
         RecordKind::Review,
         Utc::now(),
         Actor::new("reviewer-2", RoleId::parse("reviewer").unwrap()),
-    );
+    )
+    .with_authority("unapproved-policy")
+    .with_activity(canon_model::envelope::RecordActivity::ScenarioReview);
     let review = Review::new(
         envelope,
         ProjectId::parse("demo").unwrap(),
@@ -2985,7 +2995,7 @@ fn subject_lifecycle_34_a_pre_0_18_change_reads_as_a_one_element_list_and_a_seco
         "appended, not re-pointed: {change}"
     );
     assert_eq!(
-        change["schema"], 2,
+        change["schema"], 3,
         "written at the current generation: {change}"
     );
     let changes = data_of(&run(dir.path(), &["query", "--kind", "change", "--json"]));

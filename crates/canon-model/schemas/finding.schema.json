@@ -4,12 +4,30 @@
   "description": "One code-review finding (s43, the reviewed 14th kind): the durable\nhome for a single issue one reviewer raised in one review round on\none change. Before this kind existed, canon already CLASSIFIED\nthese during ingest\n(`canon_ingest::artifact_adapter::ArtifactEventKind::CodeReviewFinding`,\na transient normalization enum) and then discarded them for want of\na record kind to write them into — so a release\nnarrative's issue counts could only ever be hand-typed into prose,\nwhich is exactly how v0.4.0's git tag shipped two wrong numbers in\none sentence with nothing in canon able to contradict them.\n\nDeliberately NOT a [`Review`] (a scenario-scoped parity attestation\nwith no finding text, round, disposition, or resolution) and NOT a\n[`Divergence`] (which mandates a `scenario_id`, carries a single\n`sha` with no raised-vs-resolved distinction, and has no rejected\ndisposition). A finding is scoped to the CHANGE under review, never\nto a scenario, so it is a flat, non-area-scoped kind\n([`RecordKind::is_area_scoped`] is false for it) whose natural key\nis the composite `{change_id}__{round:04}__{seq:04}`\n(`canon_store::partition::resolve_partition`). No new join-spine\nnewtype is owed: `change_id` is [`crate::ids::ChangeId`], already\non the spine, so a finding joins finding → change → task through\nkeys that exist — and nothing joins TO a finding by id, since\n[`Finding::introduced_by`] points at a SHA that [`crate::ids::Sha`]\nalready spines. `ChangeId`'s kebab grammar forbids `_`, which keeps\n`__` an unambiguous split point in the composite.\n\n# `reviewed_sha` is OPTIONAL, because most rounds review a worktree\nA review round usually examines UNCOMMITTED work: the reviewer\nreads a working tree, the author fixes what came back, and only the\nresult gets committed. That round has no sha for what it saw.\nRound 8 of this very repo's v0.4.0 campaign was exactly that — ten\nfindings against a tree whose reviewed state was never committed\n(its FIXES landed as `f438c610`, which is a different thing) — so a\nrequired `reviewed_sha` would have silently excluded a third of the\nbackfill this kind exists to produce. `Some` means the reviewed\nstate WAS committed and this names it; `None` means it was a\nworktree. `None` is never backfilled with \"the commit nearest the\nround\", which would fabricate a provenance nobody reviewed.\nOrdering rounds therefore uses `round`, never `reviewed_sha`.\n\n# `resolution_sha` is the commit that CLOSED the finding\nIt is present if and only if `disposition` is\n[`FindingDisposition::Fixed`]. `Fixed` without one, or one set\nwhile `Open`, is incoherent and canon never stores it. The wire\nform keeps `resolution_sha` a FLAT top-level field rather than\nfolding it into a `Fixed { resolution_sha }` struct variant (the\n[`DivergenceStatus::Deferred`] idiom this crate otherwise reaches\nfor) precisely because the fix-of-fix join below reads it as a\ntop-level field, and a nested variant payload would bury the one\nquery this kind exists to serve under\n`$.disposition.fixed.resolution_sha`.\n\nA flat pair cannot make the incoherent state UNREPRESENTABLE, so\nthe type makes it unREACHABLE instead — on EVERY construction path\nthere is, because the claim is a biconditional and one open route\nfalsifies it:\n\n- **Constructors.** [`Finding::fixed_by`] is the only path to\n  `Fixed` and it cannot be called without the closing sha, while\n  [`Finding::rejected`]/[`Finding::deferred`] clear it.\n- **Mutation.** `disposition` and `resolution_sha` are the two\n  PRIVATE fields of an otherwise-`pub` record, read through\n  [`Finding::disposition`]/[`Finding::resolution_sha`]. While they\n  were `pub`, a clone-and-mutate reached either invalid state in\n  one line, so \"the constructors are the only path\" was a\n  convention rather than a guarantee.\n- **Deserialization.** `Finding`'s [`Deserialize`] is hand-written,\n  not derived, and runs [`Finding::check_coherence`] before it\n  yields a value — so `serde_json::from_value` REFUSES an\n  incoherent body instead of materializing one that no constructor\n  could have produced.\n\nThe consequence worth stating plainly, because it is the property\nthe round trip rests on: every `Finding` VALUE that exists is\ncoherent, so a record canon itself wrote is always a record canon\ncan read back. A hand-authored on-disk body is the only remaining\nway to express the incoherent pair, and [`Finding::from_body`] —\nthe read path's own entry point\n(`canon_store::partition::validate_body`'s `Finding` arm) — reports\nit as [`FailureClass::Malformed`] against `resolution_sha` BY NAME\nrather than as an opaque deserialize failure, so it never quietly\ncounts as a fix nobody can point at a commit for.\n\n# `introduced_by` is the commit that INTRODUCED the defect\n`None` means the introducing commit could not be SOURCED — never\n\"there probably isn't one\". It is never inferred from timing,\nadjacency, `git blame` heuristics, or whichever commit happens to\nprecede the review round.\n\nThe consequence is load-bearing, and it is ONE sentence that every\nconsumer repeats verbatim rather than paraphrasing. This doc used\nto assert a one-directional bound instead, which was wrong in the\nover-counting direction and had already been copied into the CLI\nhelp, the mart docs, the report panel, the dashboard and the skill\nbefore anyone checked it against a corpus (s43 round 1 seq 1, and\nround 2 findings 5 and 7 for the four surfaces the first correction\nmissed). The retired word is deliberately not repeated here: a\ndenial makes a reader weigh it against the word, and the word wins\n— `canon_report::render::FIX_OF_FIX_MEANING` is the one place that\nrecords the history, and this is its sentence, character for\ncharacter:\n\n`fix_of_fix` bounds NOTHING — not from below, not from above: it\nUNDER-counts, because an unsourced finding is never counted and a\nfix in one change that breaks something first found while reviewing\na DIFFERENT change is not counted at all; it OVER-counts, because a\n`resolution_sha` commit may carry work BEYOND the fix and every\nfinding recording that commit is counted regardless; and for any\nindividual match the data cannot say whether the fix or the other\nwork in that commit introduced the defect.\n\n# Fix-of-fix is DERIVED, never stored\nA finding is a *fix-of-fix* when its `introduced_by` equals some\nEARLIER finding's `resolution_sha`. **EARLIER means lower\n`(round, seq)` within the same `change_id`** — never \"an earlier\n`reviewed_sha`\", because a round that reviewed a worktree has none,\nand never `Envelope.at`, which is authoring time and can be\nbackfilled out of order. That relationship is computed by joining\nfindings to each other, and it MUST never become a stored boolean,\nan `is_fix_of_fix` field, a severity variant, or a reviewer-set\nlabel. The whole reason this kind exists is that the number stopped\nbeing hand-typed; a stored flag would merely relocate the\nhand-typing from the release notes into the record.",
   "type": "object",
   "properties": {
+    "activity": {
+      "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordActivity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "actor": {
       "$ref": "#/$defs/Actor"
     },
     "at": {
       "type": "string",
       "format": "date-time"
+    },
+    "authority": {
+      "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "change_id": {
       "description": "The change under review — the finding's scope, the first\ncomponent of its natural key, and its join onto the existing\nspine (finding → change → task).",
@@ -22,9 +40,27 @@
         "null"
       ]
     },
+    "digest": {
+      "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "disposition": {
       "description": "PRIVATE, with [`Finding::disposition`] the reader (type doc):\nhalf of the biconditional, and a `pub` half is a one-line route\naround every constructor that upholds it.",
       "$ref": "#/$defs/FindingDisposition"
+    },
+    "file_quote": {
+      "description": "TextQuoteSelector lines extracted from a ranged `--file-ref` at the reviewed revision (0.58a F3).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TextQuote"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "file_ref": {
       "description": "Where in the tree, as `path/to/file.rs:120-134`. A plain string:\na line range is not a canon join key and inventing a newtype for\nit would spine nothing.",
@@ -50,6 +86,17 @@
     },
     "kind": {
       "$ref": "#/$defs/RecordKind"
+    },
+    "pointer": {
+      "description": "RFC 6901 JSON Pointer target inside a committed newest-generation record (0.58a F5).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordPointer"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "reason": {
       "description": "Why the closing version closed it (0.25, #98): the rationale a\n`rejected` or `deferred` finding owes its reader, optional on\n`fixed`. Absent on every record written before 0.25 and on an\n`open` finding, and absent from the wire then, so an old record\nre-serializes byte-identically. Part of the disposition\ntransition, not of the finding's identity\n([`Finding::is_disposition_transition_of`]).",
@@ -116,7 +163,7 @@
       "minimum": 0
     },
     "scenario_ids": {
-      "description": "The scenarios this finding is about (0.24.1, #87), as scenario ids.\nAfter a `fixed` close, fresh evidence for these alone re-verifies\nthe fix; empty (the default, and absent from the wire) means the\nwhole subject, as before 0.24.1. An id names the scenario in every\nspec root that carries it; a close inherits the list.",
+      "description": "After a `fixed` close, fresh evidence for these alone re-verifies\nthe fix; empty (the default, and absent from the wire) means the\nwhole subject, as before 0.24.1. An id names the scenario in every\nspec root that carries it; a close inherits the list.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/ScenarioId"
@@ -238,6 +285,23 @@
         "note"
       ]
     },
+    "RecordActivity": {
+      "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+      "type": "string",
+      "enum": [
+        "plan-review",
+        "change-review",
+        "scenario-review",
+        "verification",
+        "validation",
+        "audit",
+        "finding-raised",
+        "finding-closed",
+        "deferral",
+        "drop",
+        "reopening"
+      ]
+    },
     "RecordKind": {
       "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
       "type": "string",
@@ -256,6 +320,29 @@
         "finding",
         "change_state",
         "workflow_event"
+      ]
+    },
+    "RecordPointer": {
+      "description": "RFC 6901 JSON Pointer target stored on a finding (F5).",
+      "type": "object",
+      "properties": {
+        "digest": {
+          "description": "Target record's JCS `digest` (`sha256:<64-lower-hex>`), used to resolve across ledger and archive.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Record path as written when the finding was created.",
+          "type": "string"
+        },
+        "pointer": {
+          "description": "RFC 6901 JSON Pointer into the target record (e.g. `/verification`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest",
+        "pointer",
+        "path"
       ]
     },
     "ReviewId": {
@@ -278,6 +365,30 @@
     "Sha": {
       "description": "git commit SHA-1: exactly 40 lowercase hex characters — joins: reward signals ↔ trajectory",
       "type": "string"
+    },
+    "TextQuote": {
+      "description": "W3C Web Annotation TextQuoteSelector for a finding's ranged file citation (F3).",
+      "type": "object",
+      "properties": {
+        "exact": {
+          "type": "string"
+        },
+        "prefix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "suffix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "exact"
+      ]
     }
   }
 }

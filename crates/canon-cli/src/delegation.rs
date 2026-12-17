@@ -364,11 +364,11 @@ pub(crate) fn check_arguments(
             return Err(unknown);
         }
         return Err(crate::cli_error::refused("INPUT_INVALID", format!("{FLAG} approves as the role the policy's delegation names, and no role is declared")).reason("VALIDATOR")
-            .field(FLAG).hint(atip::Hint::text("declare the role you act as (`--as <role>` or CANON_ROLE), the `to` of a `delegation:` entry")));
+            .field("/delegated").hint(atip::Hint::text("declare the role you act as (`--as <role>` or CANON_ROLE), the `to` of a `delegation:` entry")));
     }
     let actor = actor.unwrap_or_default().trim();
     if actor.is_empty() {
-        return Err(crate::cli_error::refused("INPUT_INVALID", format!("{FLAG} names the agent that records the approval: pass --actor <your actor id> (or set {})", crate::relay::ACTOR_ENV)).reason("VALIDATOR").field(FLAG).hint(atip::Hint::text("give the actor id of your unit, as on every record you write")));
+        return Err(crate::cli_error::refused("INPUT_INVALID", format!("{FLAG} names the agent that records the approval: pass --actor <your actor id> (or set {})", crate::relay::ACTOR_ENV)).reason("VALIDATOR").field("/delegated").hint(atip::Hint::text("give the actor id of your unit, as on every record you write")));
     }
     if !crate::relay::is_token(actor) {
         return Err(crate::cli_error::refused(
@@ -376,7 +376,7 @@ pub(crate) fn check_arguments(
             format!("--actor must be one word under {FLAG}"),
         )
         .reason("VALIDATOR")
-        .field("--actor")
+        .field("/actor")
         .hint(atip::Hint::text(
             "use your unit's actor id, without spaces, parentheses or quotes",
         )));

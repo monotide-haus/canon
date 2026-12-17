@@ -535,7 +535,7 @@ pub fn require_config(repo: Option<&Path>) -> Result<PathBuf, CliError> {
     // The refusal points at `repo` only when the request gave it; a repository found by the search has no argument to blame.
     let at_repo = |refusal: CliError| {
         if crate::call::gave("repo") {
-            refusal.field("--repo")
+            refusal.field("/repo")
         } else {
             refusal
         }

@@ -12,8 +12,8 @@ fn every_declared_report_has_a_report_schema_row_and_every_row_a_spec_schema() {
     let mut problems = Vec::new();
     for row in &rows {
         // A report no command prints (`DashboardStatusReport` is served over HTTP) is in no document.
-        let printed = spec()["schemas"][canon_cli::spec::op_id(row.command)]["schemas"]
-            .get(&row.name)
+        let printed = canon_cli::spec::operation_schemas(spec(), &canon_cli::spec::op_id(row.command))
+            .and_then(|group| group["schemas"].get(&row.name))
             .is_some();
         let served =
             ["DashboardStatusReport", "DashboardBriefsReport"].contains(&row.name.as_str());

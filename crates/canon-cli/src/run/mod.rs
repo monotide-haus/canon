@@ -165,6 +165,7 @@ pub fn run(cli: Cli) -> ExitCode {
             safety,
             json,
             relayed_via,
+            relay_ref,
             actor,
             approver,
             note,
@@ -174,6 +175,7 @@ pub fn run(cli: Cli) -> ExitCode {
             &safety.mode(),
             crate::migrate::RelayArgs {
                 via: relayed_via,
+                relay_ref,
                 actor,
                 approver,
                 note,
@@ -240,7 +242,7 @@ fn record_role(
         None => Err(ExitCode::from(
             crate::cli_error::refused("INPUT_INVALID", "the following required argument was not provided: --role <ROLE>").reason("MISSING_ARGUMENT")
                 .expected(crate::spec::argument_names(&crate::spec::op_id(command.trim_start_matches("canon "))))
-                .field("--role").hint(atip::Hint::text("pass --role <planner|implementer|reviewer|orchestrator>, or declare the role you act as with --as <role> (or CANON_ROLE)"))
+                .field("/role").hint(atip::Hint::text("pass --role <planner|implementer|reviewer|orchestrator>, or declare the role you act as with --as <role> (or CANON_ROLE)"))
                 .emit(command, json),
         )),
     }

@@ -128,7 +128,10 @@ pub fn run(cmd: DivergenceCliCommand) -> ExitCode {
             actor_id,
             role,
             session_id,
+            judgment,
+            evidence_role,
             relayed_via,
+            relay_ref,
             approver,
             note,
             repo,
@@ -137,19 +140,21 @@ pub fn run(cmd: DivergenceCliCommand) -> ExitCode {
         }) => {
             let ids: Vec<String> = scenario_ids.iter().map(ToString::to_string).collect();
             let call = format!("canon divergences accept {} --actor <their name> --session <their session> --reason \"<why>\" --tracking <ISSUE_URL>", ids.join(" "));
-            let relay_call = format!("canon divergences accept {} --actor <your actor id> --session <your session> --reason \"<why>\" --tracking <ISSUE_URL> --approver <their name> --note \"<their own words>\" --relayed-via <the question tool>", ids.join(" "));
+            let relay_call = format!("canon divergences accept {} --actor <your actor id> --session <your session> --reason \"<why>\" --tracking <ISSUE_URL> --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source>", ids.join(" "));
             let root = crate::context::resolve_repo_root(&repo);
+            let relay_call_args = crate::relay::Call {
+                via: relayed_via.as_deref(),
+                actor: Some(&actor_id),
+                approver: approver.as_deref(),
+                note: note.as_deref(),
+                relay_ref: relay_ref.as_deref(),
+            };
             let relay = match crate::relay::authorize(
                 "canon divergences accept",
                 &call,
                 &relay_call,
                 &root,
-                crate::relay::Call {
-                    via: relayed_via.as_deref(),
-                    actor: Some(&actor_id),
-                    approver: approver.as_deref(),
-                    note: note.as_deref(),
-                },
+                relay_call_args,
             ) {
                 Ok(relay) => relay.map(|relay| canon_model::ApprovalRelay {
                     approver: approver.as_ref().map(|a| a.trim().to_string()),
@@ -158,6 +163,12 @@ pub fn run(cmd: DivergenceCliCommand) -> ExitCode {
                 }),
                 Err(e) => return ExitCode::from(e.emit("canon divergences accept", json)),
             };
+            let on_behalf_of = relay
+                .as_ref()
+                .and_then(|_| approver.as_ref().map(|a| a.trim().to_string()));
+            let quoted_from = relay
+                .as_ref()
+                .and_then(|_| crate::relay::quoted_from_of(&relay_call_args));
             let project_id = match project_for(&repo, project_id, "canon divergences accept", json)
             {
                 Ok(id) => id,
@@ -179,7 +190,11 @@ pub fn run(cmd: DivergenceCliCommand) -> ExitCode {
                     actor_id,
                     role,
                     session_id,
+                    judgment,
+                    evidence_role,
                     relay,
+                    on_behalf_of,
+                    quoted_from,
                     json,
                 },
             ))

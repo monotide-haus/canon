@@ -4,6 +4,17 @@
   "description": "A subject (join-spine `subject_id` row: subject ↔ change ↔ scenario)\n— the durable product/management unit a team plans, designs, builds,\nand measures across many changes (s36, the reviewed 13th kind). A\nby-id kind like [`Change`]: flat Hive partition, no mandatory\n`scenario_id`. `domain` is a validated-shape-only kebab slug (see\n[`deserialize_domain_slug`] — the closed vocabulary lives in\n`canon/vocab`, not here); `owner_role` names the accountable role;\n`change_ids` accumulates as plan changes are adopted\n(additive-empty by default, so a freshly-authored subject with no\nlinks yet is still a valid, minimal record). One change may be listed\nby several subjects (0.18 D4); the change's own\n[`Change::subject_ids`] lists each of them, and readers join a\nsubject to its changes from both sides.\n\nThe scenario side of the join lives on [`Scenario::subject_id`], set\nby `canon inventory sync` from each scenario's `@subject:<id>` tag —\nthe spec corpus is the one place that link is authored. A subject\ncarries no copy of it: a second, separately-written list is exactly\nwhat drifted (never populated, so every reader saw zero scenarios and\nthe ship gate passed on an empty set). Records written before that\nlist was removed still deserialize; the stale key is ignored.",
   "type": "object",
   "properties": {
+    "activity": {
+      "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordActivity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "actor": {
       "$ref": "#/$defs/Actor"
     },
@@ -11,11 +22,25 @@
       "type": "string",
       "format": "date-time"
     },
+    "authority": {
+      "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "change_ids": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/ChangeId"
       }
+    },
+    "digest": {
+      "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "domain": {
       "type": "string"
@@ -132,6 +157,23 @@
     "ChangeId": {
       "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
       "type": "string"
+    },
+    "RecordActivity": {
+      "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+      "type": "string",
+      "enum": [
+        "plan-review",
+        "change-review",
+        "scenario-review",
+        "verification",
+        "validation",
+        "audit",
+        "finding-raised",
+        "finding-closed",
+        "deferral",
+        "drop",
+        "reopening"
+      ]
     },
     "RecordKind": {
       "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",

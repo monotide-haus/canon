@@ -83,7 +83,7 @@ const PREVIEW_LINES: usize = 50;
 
 /// The arguments of `migrate` that record who relays the human's answer to a plan that re-binds `Approved:` lines: they act on
 /// a commit and are not part of the plan, so a preview without them and a commit with them are one plan.
-const RELAY_ARGUMENTS: [&str; 4] = ["relayedVia", "actor", "approver", "note"];
+const RELAY_ARGUMENTS: [&str; 5] = ["relayedVia", "relayRef", "actor", "approver", "note"];
 
 impl SafetyArgs {
     /// The mode the flags select (`atip::input::read` refused one of the two without the other).

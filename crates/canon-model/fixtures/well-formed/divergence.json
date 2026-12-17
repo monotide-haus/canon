@@ -4,14 +4,16 @@
     "role": "implementer"
   },
   "at": "2026-07-10T12:00:00Z",
+  "authority": "unapproved-policy",
   "detail": "port_ref mismatch",
+  "digest": "sha256:19655b623c545d0dd135966d119117dba0f0bd679afe89cb3d21f9ac37c99391",
   "kind": "divergence",
-  "reviewer": "reviewer",
   "project_id": "root",
+  "reviewer": "reviewer",
   "round": 8,
   "run_seq": 3,
   "scenario_id": "world.place-lock.01",
-  "schema": 1,
+  "schema": 2,
   "sha": "8c81f9e13e9bda0a6a5ee29ba1b6b5137e7bf552",
   "status": "open"
 }

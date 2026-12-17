@@ -160,28 +160,29 @@ fn atip_release050_11_a_relayed_approval_carries_its_ref_in_the_answer_and_in_st
 ) {
     let dir = repo();
     let repo = dir.path();
-    let out = relayed(repo, &["--relay-ref", "ticket#169"]);
+    let out = relayed(repo, &["--relay-ref", "ticket:169"]);
     assert!(
         out.status.success(),
         "{}",
         String::from_utf8_lossy(&out.stdout)
     );
-    assert_eq!(json(&out)["data"]["relay"]["ref"], "ticket#169");
+    assert_eq!(json(&out)["data"]["relay"]["ref"], "ticket:169");
     assert!(
         !std::fs::read_to_string(brief_path(repo))
             .unwrap()
-            .contains("ticket#169"),
+            .contains("ticket:169"),
         "the Approved: line has no ref"
     );
     let entries: Value = serde_json::from_slice(&std::fs::read(relay_path(repo)).unwrap()).unwrap();
     assert_eq!(entries.as_array().unwrap().len(), 1);
-    assert_eq!(entries[0]["ref"], "ticket#169");
+    assert_eq!(entries[0]["format"], 2);
+    assert_eq!(entries[0]["quoted_from"]["source"], "ticket:169");
     let report = status(repo);
     let approval = &subject_of(&report)["approval"];
     assert_eq!(approval["approvedBy"], "Ana");
     assert_eq!(
         approval["relay"],
-        serde_json::json!({ "tool": "ask", "ref": "ticket#169" })
+        serde_json::json!({ "tool": "ask", "ref": "ticket:169" })
     );
 }
 
@@ -190,68 +191,53 @@ fn atip_release050_11_the_same_approval_again_writes_nothing_and_another_ref_rep
 {
     let dir = repo();
     let repo = dir.path();
-    assert!(relayed(repo, &["--relay-ref", "one#1"]).status.success());
+    assert!(relayed(repo, &["--relay-ref", "issue:1"]).status.success());
     let (brief, relay) = (
         std::fs::read(brief_path(repo)).unwrap(),
         std::fs::read(relay_path(repo)).unwrap(),
     );
-    let again = relayed(repo, &["--relay-ref", "one#1"]);
+    let again = relayed(repo, &["--relay-ref", "issue:1"]);
     assert!(again.status.success());
     assert_eq!(
         (
             std::fs::read(brief_path(repo)).unwrap(),
             std::fs::read(relay_path(repo)).unwrap()
         ),
-        (brief.clone(), relay),
+        (brief.clone(), relay.clone()),
         "nothing was written"
     );
-    let other = relayed(repo, &["--relay-ref", "two#2"]);
-    assert_eq!(json(&other)["data"]["relay"]["ref"], "two#2");
+    // 0.58a F2: rerunning a paired relayed approval with a different `--relay-ref` refuses with `APPROVAL_PROVENANCE_CONFLICT` and writes nothing.
+    let other = relayed(repo, &["--relay-ref", "issue:2"]);
+    assert_eq!(other.status.code(), Some(2), "{}", String::from_utf8_lossy(&other.stdout));
+    assert_eq!(json(&other)["error"]["code"], "INPUT_INVALID");
+    assert_eq!(json(&other)["error"]["reason"], "APPROVAL_PROVENANCE_CONFLICT");
     assert_eq!(
-        std::fs::read(brief_path(repo)).unwrap(),
-        brief,
-        "a new ref leaves the Approved: line as it was"
+        (
+            std::fs::read(brief_path(repo)).unwrap(),
+            std::fs::read(relay_path(repo)).unwrap()
+        ),
+        (brief, relay),
+        "a conflicting rerun leaves brief and relay sidecar untouched"
     );
     assert_eq!(
         subject_of(&status(repo))["approval"]["relay"]["ref"],
-        "two#2"
+        "issue:1"
     );
 }
 
 #[test]
-fn atip_release050_12_an_approval_without_a_ref_drops_the_earlier_ref() {
+fn atip_release050_12_a_relayed_approval_without_a_ref_is_refused() {
     let dir = repo();
     let repo = dir.path();
-    assert!(relayed(repo, &["--relay-ref", "one#1"]).status.success());
-    assert!(relayed(repo, &[]).status.success());
-    let report = status(repo);
-    let approval = &subject_of(&report)["approval"];
-    assert_eq!(approval["relay"]["tool"], "ask");
-    assert!(approval["relay"].get("ref").is_none(), "{approval}");
-    // The same digest approved by someone else with no ref has none either.
-    assert!(relayed(repo, &["--relay-ref", "three#3"]).status.success());
-    let digest = format!("add-login={}", shown_digest(repo));
-    let args = [
-        "briefs",
-        "approve",
-        "add-login",
-        "--approver",
-        "Bo",
-        "--note",
-        "fine",
-        "--relayed-via",
-        "ask",
-        "--as",
-        "planner",
-        "--actor",
-        "plan-1",
-        "--digest",
-        digest.as_str(),
-    ];
-    assert!(run(repo, &args).status.success());
-    assert!(subject_of(&status(repo))["approval"]["relay"]
-        .get("ref")
-        .is_none());
+    assert!(relayed(repo, &["--relay-ref", "issue:1"]).status.success());
+    let missing = relayed(repo, &[]);
+    assert_eq!(missing.status.code(), Some(2), "{}", String::from_utf8_lossy(&missing.stdout));
+    assert_eq!(json(&missing)["error"]["code"], "INPUT_INVALID");
+    assert_eq!(json(&missing)["error"]["reason"], "QUOTE_REQUIRED");
+    assert_eq!(
+        subject_of(&status(repo))["approval"]["relay"]["ref"],
+        "issue:1"
+    );
 }
 
 #[test]
@@ -294,7 +280,7 @@ fn atip_release050_12_a_ref_without_relayed_via_and_a_ref_with_a_space_are_refus
             "--note",
             "yes",
             "--relay-ref",
-            "x#1",
+            "issue:1",
         ],
     );
     let body = json(&alone);
@@ -337,7 +323,7 @@ fn atip_release050_12_a_relay_file_that_cannot_be_written_refuses_before_the_lin
     permissions.set_readonly(true);
     std::fs::set_permissions(relay_path(repo), permissions).unwrap();
     let before = std::fs::read(brief_path(repo)).unwrap();
-    let out = relayed(repo, &["--relay-ref", "x#1"]);
+    let out = relayed(repo, &["--relay-ref", "issue:1"]);
     let body = json(&out);
     assert_eq!(
         (out.status.code(), body["error"]["code"].as_str()),
@@ -379,14 +365,14 @@ fn format_files_04_a_broken_relay_file_refuses_briefs_approve_and_is_left_as_it_
     };
     let other = format!("sha256:{}", "c".repeat(64));
     std::fs::write(relay_path(repo), entry(&other, "older#1")).unwrap();
-    assert!(relayed(repo, &["--relay-ref", "x#1"]).status.success());
+    assert!(relayed(repo, &["--relay-ref", "issue:1"]).status.success());
     let kept: Value = serde_json::from_slice(&std::fs::read(relay_path(repo)).unwrap()).unwrap();
     assert_eq!(
         kept.as_array().unwrap().len(),
         2,
         "the other entry is kept: {kept}"
     );
-    assert_eq!(subject_of(&status(repo))["approval"]["relay"]["ref"], "x#1");
+    assert_eq!(subject_of(&status(repo))["approval"]["relay"]["ref"], "issue:1");
 
     let short = entry("sha256:00", "x#1");
     let empty_ref = entry(&other, "");
@@ -399,10 +385,10 @@ fn format_files_04_a_broken_relay_file_refuses_briefs_approve_and_is_left_as_it_
     ] {
         std::fs::write(relay_path(repo), broken).unwrap();
         let brief = std::fs::read(brief_path(repo)).unwrap();
-        let out = relayed(repo, &["--relay-ref", "y#2"]);
+        let out = relayed(repo, &["--relay-ref", "issue:2"]);
         assert_eq!(
             refusal(&out),
-            (Some(2), "APPROVAL_RELAY_CORRUPT".to_string()),
+            (Some(2), "RECORD_CORRUPT".to_string()),
             "{broken}"
         );
         assert_eq!(std::fs::read(relay_path(repo)).unwrap(), broken.as_bytes());
@@ -411,10 +397,10 @@ fn format_files_04_a_broken_relay_file_refuses_briefs_approve_and_is_left_as_it_
 
     std::fs::remove_file(relay_path(repo)).unwrap();
     std::fs::create_dir(relay_path(repo)).unwrap();
-    let out = relayed(repo, &["--relay-ref", "y#2"]);
+    let out = relayed(repo, &["--relay-ref", "issue:2"]);
     assert_eq!(
         refusal(&out),
-        (Some(2), "APPROVAL_RELAY_CORRUPT".to_string())
+        (Some(2), "RECORD_CORRUPT".to_string())
     );
     assert!(relay_path(repo).is_dir());
 }
@@ -426,7 +412,7 @@ fn format_files_04_a_broken_relay_file_refuses_briefs_approve_and_is_left_as_it_
 fn format_files_05_status_warns_on_a_broken_relay_file_and_approve_without_a_ref_refuses() {
     let dir = repo();
     let repo = dir.path();
-    assert!(relayed(repo, &["--relay-ref", "x#1"]).status.success());
+    assert!(relayed(repo, &["--relay-ref", "issue:1"]).status.success());
     let broken = b"[{\"digest\": \"sha256:00\", \"ref\": \"x#1\"}]";
     std::fs::write(relay_path(repo), broken).unwrap();
 
@@ -448,10 +434,10 @@ fn format_files_05_status_warns_on_a_broken_relay_file_and_approve_without_a_ref
     assert_eq!(approval["approvedBy"], "Ana");
     assert!(approval["relay"].get("ref").is_none(), "{approval}");
 
-    let out = relayed(repo, &[]);
+    let out = relayed(repo, &["--relay-ref", "issue:2"]);
     assert_eq!(
         refusal(&out),
-        (Some(2), "APPROVAL_RELAY_CORRUPT".to_string())
+        (Some(2), "RECORD_CORRUPT".to_string())
     );
     assert_eq!(std::fs::read(relay_path(repo)).unwrap(), broken);
 }
@@ -481,7 +467,7 @@ fn format_files_11_briefs_approve_refuses_an_unapproved_policy_that_breaks_its_s
         (Some(2), "POLICY_INVALID".to_string())
     );
     assert_eq!(
-        refusal(&relayed(repo, &["--relay-ref", "x#1"])),
+        refusal(&relayed(repo, &["--relay-ref", "issue:1"])),
         (Some(2), "POLICY_INVALID".to_string())
     );
     assert_eq!(std::fs::read(brief_path(repo)).unwrap(), brief);
@@ -711,7 +697,7 @@ fn atip_release050_18_a_file_nothing_read_leaves_the_digest_and_an_unreadable_fi
 fn atip_release050_17_a_new_ref_alone_changes_the_digest_because_approval_relay_json_is_read() {
     let dir = repo();
     let repo = dir.path();
-    assert!(relayed(repo, &["--relay-ref", "one#1"]).status.success());
+    assert!(relayed(repo, &["--relay-ref", "issue:1"]).status.success());
     let first = status(repo)["data"]["inputs"].clone();
     assert!(
         first["files"]
@@ -722,7 +708,13 @@ fn atip_release050_17_a_new_ref_alone_changes_the_digest_because_approval_relay_
         "{first}"
     );
     let brief = std::fs::read(brief_path(repo)).unwrap();
-    assert!(relayed(repo, &["--relay-ref", "two#2"]).status.success());
+    let mut entries: Value =
+        serde_json::from_slice(&std::fs::read(relay_path(repo)).unwrap()).unwrap();
+    entries.as_array_mut().unwrap().push(serde_json::json!({
+        "digest": format!("sha256:{}", "d".repeat(64)),
+        "ref": "issue:2"
+    }));
+    std::fs::write(relay_path(repo), serde_json::to_vec_pretty(&entries).unwrap()).unwrap();
     assert_eq!(
         std::fs::read(brief_path(repo)).unwrap(),
         brief,

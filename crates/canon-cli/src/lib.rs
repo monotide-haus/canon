@@ -8,6 +8,7 @@ pub mod arg_rules;
 pub mod artifact_ingest;
 pub mod artifacts;
 pub mod artifacts_prune;
+pub mod authority;
 pub mod authors;
 pub mod brief;
 pub mod brief_approve;

@@ -347,7 +347,7 @@ canon evidence audit cart.add.01 --project root \
 - `evidence audit` requires the scenario operand, `--ref`, `--evaluator`,
   `--evaluator-version`, `--evaluator-digest` (sha256, 64 lowercase hex)
   and `--audit-result confirmed|refuted|indeterminate`, with `--project`
-  where several spec roots exist. It takes no `--task`, `--verdict`,
+  where several spec roots exist. It takes no `--task`, `--verification`, `--validation`,
   `--surface-ref` or `--approval-*`; the evaluator flags exist on no other
   command. All refusals exit `2`.
 - The record carries `audit: {evaluator_id, evaluator_version,
@@ -428,7 +428,7 @@ check `canon status` and the ship guard use; see
 
 ```stderr
 stderr: canon evidence add: unreviewed-promotion demo-subject — evidence for world.demo.01: brief not approved — .canon/changes/c-demo/brief.md has no `Approved:` line, so the human has not answered it; once they do, record their words with `canon briefs approve c-demo --approver <the human> --note "<their words>"`
-stderr: canon evidence add: refused — stop and get the human's answer to the brief: nothing is built or attested for a subject before its brief is approved. Show it (`canon briefs get <change> --body`), ask with the harness question tool, and on their explicit approval record it with `canon briefs approve --approver <their name> --note "<their words>" --relayed-via <the question tool> --actor <your actor id> --digest <change>=<the digest shown>` (or they approve on `canon dashboard`); never unset your role to run it; to attest anyway, pass --override-reason <text>, which is recorded on the evidence record
+stderr: canon evidence add: refused — stop and get the human's answer to the brief: nothing is built or attested for a subject before its brief is approved. Show it (`canon briefs get <change> --body`), ask with the harness question tool, and on their explicit approval record it with `canon briefs approve --approver <their name> --note "<their words>" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id> --digest <change>=<the digest shown>` (or they approve on `canon dashboard`); never unset your role to run it; to attest anyway, pass --override-reason <text>, which is recorded on the evidence record
 ```
 
 For a change from an external plan, the canon brief holds a `Source:
@@ -613,7 +613,7 @@ canon evidence add-all --project root \
 Each indexed scenario of `--project` that owns a case (the rule above)
 gets its own record, with only its own cases. Its verdict comes from
 them: `faithful` when every case passed, `divergent` when one failed,
-`not-applicable` when one was skipped and none failed. `--verdict <v>`
+`not-applicable` when one was skipped and none failed. `--verification <v>`
 claims the same verdict for every record instead. A case whose id is not
 indexed is named and skipped (`skipped <id> — not an indexed scenario`);
 a report no indexed scenario owns is refused (exit 2). The records share
@@ -693,7 +693,7 @@ with its digest and counts, a report that matched no scenario included. It is
 never implied: without `--from-ci` a record names no run, in CI or not. It
 needs `canon evidence add-all` and an explicit `--ref` (the command line that ran the
 suite: the default, the report path, names no suite) and refuses `--rev` and
-`--verdict` (`EVIDENCE_ARGUMENT_CONFLICT`). Outside GitHub Actions it is
+`--verification` (`EVIDENCE_ARGUMENT_CONFLICT`). Outside GitHub Actions it is
 `CI_ENV_REQUIRED`, naming the variable (exit 2). On a work tree whose code
 differs from `HEAD`'s it is `CI_WORKTREE_CONFLICT` (exit 2): an untracked report
 changes the code tree, so write the report to a gitignored directory or under

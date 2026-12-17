@@ -1,0 +1,4 @@
+# canon gate selftest fixture — record-digest-mismatch (0.58a F1).
+# A committed newest-generation evidence record whose body was edited
+# without updating its JCS `digest`.
+record-digest-mismatch kind=evidence/tampered.json

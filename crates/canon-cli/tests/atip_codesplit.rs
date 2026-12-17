@@ -202,7 +202,7 @@ fn atip_codesplit_01_a_missing_subject_a_contradiction_and_an_empty_value_answer
             "--role",
             "implementer",
             "--from-ci",
-            "--verdict",
+            "--verification",
             "faithful",
         ],
         "EVIDENCE_ARGUMENT_CONFLICT",

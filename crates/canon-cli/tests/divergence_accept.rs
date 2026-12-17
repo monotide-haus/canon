@@ -458,6 +458,7 @@ fn divergence_lifecycle_14_a_relayed_acceptance_records_the_relay_the_approver_a
         "planner",
         &[
             ("--relayed-via", "AskUserQuestion"),
+            ("--relay-ref", "issue:1"),
             ("--approver", "Ana"),
             ("--note", "Yes, accept the gap."),
         ],
@@ -580,6 +581,7 @@ fn divergence_lifecycle_15_a_relayed_acceptance_without_name_or_answer_or_with_r
             "planner",
             &[
                 ("--relayed-via", "ask"),
+                ("--relay-ref", "issue:1"),
                 ("--approver", "Ana"),
                 ("--note", "ok"),
             ],

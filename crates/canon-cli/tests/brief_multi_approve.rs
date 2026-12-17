@@ -487,8 +487,12 @@ fn skills_install_72_a_write_failure_keeps_earlier_ids_and_skips_the_rest() {
         );
     }
 
-    // A group-writable bit passes that check; the owner still cannot write.
-    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o464)).unwrap();
+    // A writable brief inside a group-writable/owner-read-only directory passes
+    // preflight `check_writable`, then fails mid-batch when atomic write creates
+    // its temp file in the directory.
+    let locked_dir = locked.parent().unwrap();
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o644)).unwrap();
+    std::fs::set_permissions(locked_dir, std::fs::Permissions::from_mode(0o575)).unwrap();
     let out = run(
         repo,
         &[&["briefs", "approve", "a", "b", "c", "--json"][..], &ANSWER].concat(),
@@ -513,7 +517,7 @@ fn skills_install_72_a_write_failure_keeps_earlier_ids_and_skips_the_rest() {
     assert!(!std::fs::read_to_string(brief_path(repo, "c"))
         .unwrap()
         .contains("Approved:"));
-    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o644)).unwrap();
+    std::fs::set_permissions(locked_dir, std::fs::Permissions::from_mode(0o755)).unwrap();
     let again = ok(
         repo,
         &[&["briefs", "approve", "a", "b", "c", "--json"][..], &ANSWER].concat(),

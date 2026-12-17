@@ -771,7 +771,7 @@ pub(crate) fn check_window(args: &crate::cli::top::ExportArgs) -> Result<(), Cli
     if let (Some(after), Some(before)) = (args.after, args.before) {
         if after > before {
             return Err(crate::cli_error::refused("INPUT_INVALID", "`--after` is later than `--before`; the window would be empty").reason("VALIDATOR")
-                .field("--after").hint(atip::Hint::text("give `--after` an earlier time than `--before` (`--after` is inclusive, `--before` exclusive)")));
+                .field("/after").hint(atip::Hint::text("give `--after` an earlier time than `--before` (`--after` is inclusive, `--before` exclusive)")));
         }
     }
     Ok(())

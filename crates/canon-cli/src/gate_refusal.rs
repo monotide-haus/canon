@@ -28,6 +28,8 @@ pub fn subject_code(class: FailureClass) -> &'static str {
         FailureClass::OldLayout => "LAYOUT_MIGRATION_REQUIRED",
         FailureClass::TrustBelowRequired
         | FailureClass::MalformedEvidence
+        | FailureClass::RecordDigestMismatch
+        | FailureClass::RecordMalformed
         | FailureClass::Flagged
         | FailureClass::FabricatedEvidence
         | FailureClass::OpenBlocker
@@ -40,7 +42,9 @@ pub fn subject_code(class: FailureClass) -> &'static str {
 pub fn subject_reason(class: FailureClass) -> Option<&'static str> {
     match class {
         FailureClass::FalseSuccess => Some("FALSE_SUCCESS"),
-        FailureClass::MalformedEvidence => Some("MALFORMED_EVIDENCE"),
+        FailureClass::MalformedEvidence
+        | FailureClass::RecordDigestMismatch
+        | FailureClass::RecordMalformed => Some("MALFORMED_EVIDENCE"),
         FailureClass::OpenBlocker => Some("OPEN_BLOCKER"),
         FailureClass::TrustBelowRequired
         | FailureClass::Flagged

@@ -163,6 +163,7 @@ fn base_env(home: &Path) -> BTreeMap<String, String> {
 //    (`kind=<kind>/<components>_<8 hex>.json`) ->
 //    `_<digest8>.json`.
 // 6. The digest of `canon status`'s `data.inputs` -> `<inputs>` (it covers record bytes that carry their write time).
+// 7. JCS record `"digest":"sha256:<64 hex>"` -> `"digest":"sha256:<record>"` (it covers the live wall-clock `"at"` timestamp).
 
 fn normalize(text: &str, repo_paths: &[String]) -> String {
     let mut out = text.to_string();
@@ -171,9 +172,8 @@ fn normalize(text: &str, repo_paths: &[String]) -> String {
     }
     let out = replace_rfc3339(&out);
     let out = replace_ulids(&out);
-    replace_inputs_digest(&replace_ledger_digests(&out))
+    replace_record_digests(&replace_inputs_digest(&replace_ledger_digests(&out)))
 }
-
 /// `"inputs":{"digest":"sha256:<64 hex>` -> `"inputs":{"digest":"sha256:<inputs>`.
 fn replace_inputs_digest(text: &str) -> String {
     const OPEN: &str = "\"inputs\":{\"digest\":\"sha256:";
@@ -188,6 +188,29 @@ fn replace_inputs_digest(text: &str) -> String {
             .count();
         if hex == 64 {
             out.push_str("<inputs>");
+            rest = &tail[hex..];
+        } else {
+            rest = tail;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// `"digest":"sha256:<64 hex>"` -> `"digest":"sha256:<record>"` (after `replace_inputs_digest`).
+fn replace_record_digests(text: &str) -> String {
+    const OPEN: &str = "\"digest\":\"sha256:";
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(OPEN) {
+        let (head, tail) = rest.split_at(at + OPEN.len());
+        out.push_str(head);
+        let hex = tail
+            .bytes()
+            .take_while(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+            .count();
+        if hex == 64 && tail.as_bytes().get(hex) == Some(&b'"') {
+            out.push_str("<record>");
             rest = &tail[hex..];
         } else {
             rest = tail;

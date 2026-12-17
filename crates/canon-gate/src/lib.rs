@@ -44,6 +44,7 @@
 //! (`trust`'s own module doc).
 
 pub mod acceptance;
+pub mod alcoa;
 pub mod approval;
 pub mod artifact_store;
 pub mod audit;

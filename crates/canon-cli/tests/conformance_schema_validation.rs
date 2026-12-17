@@ -77,7 +77,7 @@ fn every_json_expectation_of_the_corpus_validates_against_its_leafs_schema() {
                 let id = document["meta"]["operation"]
                     .as_str()
                     .expect("a report names an operation");
-                let node = &spec()["operations"][id];
+                let node = canon_cli::spec::operation(spec(), id).expect("operation");
                 let declared = node["outputs"]
                     .as_array()
                     .expect("catalog output declarations");

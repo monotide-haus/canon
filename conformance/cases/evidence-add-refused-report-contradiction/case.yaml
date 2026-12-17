@@ -1,6 +1,6 @@
 description: "`canon evidence add --report` exits 2 when the report records the matched case as failed but the verdict is faithful, and stages nothing"
 steps:
-  - args: [evidence, add, --scenario, cart.add.01, --project, root, --class, test-run, --ref, cargo test, --role, implementer, --report, "junit:reports/junit.xml", --verdict, faithful]
+  - args: [evidence, add, --scenario, cart.add.01, --project, root, --class, test-run, --ref, cargo test, --role, implementer, --report, "junit:reports/junit.xml", --verification, faithful]
     exit: 2
   - args: [gate, promote]
     exit: 0

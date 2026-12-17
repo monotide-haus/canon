@@ -224,12 +224,17 @@ fn classify_divergence(raw: &RawRecord) -> Judged {
     // `canon_gate::acceptance::held` reads the latest ACCEPTED divergence
     // by `(at, run_seq, round)`, which a later non-accepted one does not
     // replace.
-    if json
-        .get("status")
-        .is_some_and(|status| status.get("accepted").is_some())
-    {
+    if let Some(accepted) = json.get("status").and_then(|status| status.get("accepted")) {
+        let role = accepted
+            .get("role")
+            .and_then(Value::as_str)
+            .unwrap_or("*");
+        let judgment_kind = accepted
+            .get("judgment_kind")
+            .and_then(Value::as_str)
+            .unwrap_or("verification");
         groups.push((
-            format!("div-accepted|{project}|{scenario}"),
+            format!("div-accepted|{project}|{scenario}|{role}|{judgment_kind}"),
             (nanos(raw), run_seq, round, String::new()),
         ));
     }
@@ -273,6 +278,8 @@ fn classify_evidence(raw: &RawRecord) -> Judged {
         .map_or("-".to_string(), ToString::to_string);
     let audit = if record.is_audit() {
         "audit"
+    } else if record.validation.is_some() {
+        "validation"
     } else {
         "declared"
     };
@@ -1072,9 +1079,13 @@ mod tests {
             reason: "known".into(),
             tracking: "ISSUE-1".into(),
             expiry: None,
+            role: None,
+            judgment_kind: None,
             evidence: Vec::new(),
             checks: None,
             relay: None,
+            on_behalf_of: None,
+            quoted_from: None,
         };
         tier.write(&divergence(1, DivergenceStatus::Open, 0))
             .unwrap();

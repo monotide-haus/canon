@@ -174,13 +174,24 @@ pub(crate) static TABLES: Tables = Tables {
         )
         .inside(&["ask", "AskUserQuestion", " chat "])
         .outside(TEXT_OUTSIDE),
-        // 0.50 (#167): where a relayed approval says the human answered, one word like the tool (`ticket#169`); the white space around it is the parser's to trim.
+        // 0.58a (F2): where a relayed decision says the human answered (`session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`), no whitespace inside.
         DomainRow::new(
-            Scope::Arguments(&["briefs approve"], "relay-ref"),
-            Domain::matching("^\\p{White_Space}*[^\\p{White_Space}()\"']+\\p{White_Space}*$"),
+            Scope::Arguments(
+                &[
+                    "briefs approve",
+                    "policy approve",
+                    "divergences accept",
+                    "migrate",
+                    "changes defer",
+                    "changes drop",
+                    "changes reopen",
+                ],
+                "relay-ref",
+            ),
+            Domain::matching("^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$"),
         )
-        .inside(&["ticket#169", "ask-1", " ref "])
-        .outside(&["", " ", "a b", "a(b)", "a)b", "a\"b", "a'b", "a\tb"]),
+        .inside(&["issue:123", "https://example.com/1", " session:abc#1 "])
+        .outside(&["", " ", "a b", "a\tb"]),
         // ------------------------------------------------------------------------------------------ a sentence: --reason
         sentence(
             &["divergences add", "divergences defer", "divergences accept"],

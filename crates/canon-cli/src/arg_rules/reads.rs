@@ -102,7 +102,7 @@ const NOT_DOMAIN_KINDS: &[&str] = &[
 pub(crate) static TABLES: Tables = Tables {
     rules: &[
         ("ingest-plans", &[Rule::requires("dialect", &["plan-source"]), Rule::requires("plan-source", &["dialect"])]),
-        ("migrate", &[Rule::requires("relayed-via", &["commit"]), Rule::requires("actor", &["relayed-via"]), Rule::requires("approver", &["relayed-via"]), Rule::requires("note", &["relayed-via"])]),
+        ("migrate", &[Rule::requires("relayed-via", &["commit"]), Rule::requires("actor", &["relayed-via"]), Rule::requires("approver", &["relayed-via"]), Rule::requires("note", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
         (
             "query",
             &[

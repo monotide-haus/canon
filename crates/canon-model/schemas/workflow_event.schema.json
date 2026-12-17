@@ -4,6 +4,17 @@
   "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. The envelope's actor carries the actor and the session\nthat wrote the event; `at` is when.",
   "type": "object",
   "properties": {
+    "activity": {
+      "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordActivity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "actor": {
       "$ref": "#/$defs/Actor"
     },
@@ -18,8 +29,22 @@
       "type": "string",
       "format": "date-time"
     },
+    "authority": {
+      "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "change_id": {
       "$ref": "#/$defs/ChangeId"
+    },
+    "digest": {
+      "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "event": {
       "$ref": "#/$defs/WorkflowEventKind"
@@ -166,6 +191,23 @@
     "ChangeId": {
       "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
       "type": "string"
+    },
+    "RecordActivity": {
+      "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+      "type": "string",
+      "enum": [
+        "plan-review",
+        "change-review",
+        "scenario-review",
+        "verification",
+        "validation",
+        "audit",
+        "finding-raised",
+        "finding-closed",
+        "deferral",
+        "drop",
+        "reopening"
+      ]
     },
     "RecordKind": {
       "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",

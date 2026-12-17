@@ -4,10 +4,12 @@
     "role": "implementer"
   },
   "at": "2026-07-10T12:00:00Z",
+  "authority": "unapproved-policy",
   "content": "prefer typed newtypes over bare strings for join keys",
+  "digest": "sha256:c4363713595278b75abb4e2c96c5a2af476653bc53fd6448e6354dc2acb2faf3",
   "kind": "strategy_item",
   "regime_key": "implementer/canon/join-spine/9c93d024b1a2",
   "role": "implementer",
-  "schema": 1,
+  "schema": 2,
   "source_task_id": "s1-state-model-join-spine#2.1"
 }

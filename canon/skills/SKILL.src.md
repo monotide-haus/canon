@@ -52,7 +52,7 @@ a feature, a one-line request included. A human is needed once per scope:
      approval: record only the approver's own answer to that request, or
      `--delegated` under a `delegation:` entry of the approved policy.
   4. **Record it** with the relay option:
-     `canon briefs approve <slug> <slug> --approver <their name> --note "<their words>" --relayed-via <ask|AskUserQuestion|chat> --actor <your actor id> --digest <slug>=<digest shown>`
+     `canon briefs approve <slug> <slug> --approver <their name> --note "<their words>" --relayed-via <ask|AskUserQuestion|chat> --relay-ref <source> --actor <your actor id> --digest <slug>=<digest shown>`
      (one or more slugs, each with its own `--digest`, one answer for all, nothing written if any is refused).
      The `Approved:` line then carries `(relayed by <role> <actor> via <tool>)`.
      A digest that no longer matches the brief is `RELAY_DIGEST_STALE`: show
@@ -322,9 +322,9 @@ A role is guidance, not enforcement: `--role` on `evidence add` and
   leaves) and the `migrate --commit` that re-binds `Approved:`
   lines record a human's decision and refuse every agent role (`ACTOR_DENIED`)
   unless they record the explicit answer the human gave you, with
-  `--relayed-via <tool>` (show, ask, record, as for the brief; `canon skills get role-planner`); never unset your role to run one.
+  `--relayed-via <tool> --relay-ref <source>` (show, ask, record, as for the brief; `canon skills get role-planner`); never unset your role to run one.
   To close a change the human no longer wants, ask with the question tool, then
-  record their answer with `canon changes defer <slug> --reason "<their words>" --ref <link or date> --approver <their name> --relayed-via <the question tool> --actor <your actor id>`
+  record their answer with `canon changes defer <slug> --reason "<their words>" --ref <link or date> --approver <their name> --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>`
   (defer is "not this release", `canon changes drop` is the end and takes the
   same options, a deferred change comes back with `canon changes reopen` and a
   new `briefs approve`; a shipped change cannot be closed; evidence, reviews and

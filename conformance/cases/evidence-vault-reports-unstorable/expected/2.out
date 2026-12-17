@@ -4,3 +4,5 @@ stale-evidence (1):
   stale-evidence cart.add.01 — bound file `reports/junit.xml` recorded sha256 b7cbf09d38648bf6cab5ccf5a647f737a3b49fda43b5679209f84ded60ed1e9f; stored blob .canon/artifacts/sha256/b7cbf09d38648bf6cab5ccf5a647f737a3b49fda43b5679209f84ded60ed1e9f: missing; working tree: 71590e25ca17956090d15f7de2d91cc634b4d4cc266893a6b8add80005fb4928 — the bound bytes are gone, re-run and re-attest with `canon evidence add`
 
 advisory: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
+
+alcoa+: original(report-bound=1, artifact-only=0, no-bound-source=0, no-digest=1) complete(verified=2/2, unverified=0)

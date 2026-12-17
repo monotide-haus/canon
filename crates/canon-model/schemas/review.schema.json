@@ -4,6 +4,17 @@
   "description": "A review attestation (join-spine `scenario_id` row: spec ↔ test ↔\nledger ↔ divergence). Mirrors the donor parity harness's required\nreview fields (`scenario_id`, `reviewer`, `pin`) plus its\nprovenance-ref requirement.\n\n0.15 adds what the review saw and how the reviewer's run ended, all\noptional and absent when unset, so a review written before 0.15\nreserializes byte-identically:\n- `pins` (D1): the scenario's source digest and its latest evidence\n  records at review time. `canon reviews scenario` computes them; a pinned\n  review only counts while both still match the corpus.\n- `outcome` (D4): `signed` (the default, and what every pre-0.15\n  review is), `indeterminate` or `unavailable`. Only `signed` is an\n  approval; the other two are recorded gaps.\n- `reviewer_provider`/`reviewer_model`/`reviewer_harness` (D4): the\n  runtime that produced the review, as the caller reports it.\n\n0.16 D5 adds `artifacts`: the files the reviewer looked at\n(screenshots, recordings), stored like evidence attachments and\nre-hashed by the gate. Absent when empty.",
   "type": "object",
   "properties": {
+    "activity": {
+      "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordActivity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "actor": {
       "$ref": "#/$defs/Actor"
     },
@@ -18,6 +29,13 @@
       "type": "string",
       "format": "date-time"
     },
+    "authority": {
+      "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "change_id": {
       "description": "The change reviewed, on a change-level review (0.23): a chore's\nsign-off, recorded by `canon reviews change`. Absent on a\nscenario review.",
       "anyOf": [
@@ -31,6 +49,13 @@
     },
     "code_tree": {
       "description": "The git tree id of the code the writing command saw (0.28 D7b):\nthe working tree for the default `HEAD`, the commit's own code for\nan explicit rev; `.canon/`, spec roots and `code.exclude` are not\npart of it. Absent on a record written before 0.28.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "digest": {
+      "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
       "type": [
         "string",
         "null"
@@ -218,12 +243,41 @@
             "null"
           ]
         },
+        "validation": {
+          "description": "0.58a validation verdict (F3).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceVerdict"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "verdict": {
-          "$ref": "#/$defs/EvidenceVerdict"
+          "description": "Legacy pre-0.58a verdict (reads as `verification`). Absent on 0.58a+ records.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceVerdict"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verification": {
+          "description": "0.58a verification verdict (F3).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceVerdict"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
-        "verdict",
         "checks"
       ]
     },
@@ -342,6 +396,23 @@
             "original_spec_ref"
           ]
         }
+      ]
+    },
+    "RecordActivity": {
+      "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+      "type": "string",
+      "enum": [
+        "plan-review",
+        "change-review",
+        "scenario-review",
+        "verification",
+        "validation",
+        "audit",
+        "finding-raised",
+        "finding-closed",
+        "deferral",
+        "drop",
+        "reopening"
       ]
     },
     "RecordKind": {

@@ -103,12 +103,20 @@ impl LedgerEntry {
 /// borrows the same map. Per-subject questions go through [`verdicts_of`],
 /// never a scan of the map.
 pub fn latest_verdicts(ctx: &GateContext) -> &BTreeMap<CellKey, LedgerEntry> {
-    ctx.derived.verdicts.get_or_init(|| fold_verdicts(ctx))
+    ctx.derived
+        .verdicts
+        .get_or_init(|| fold_judgments(ctx, canon_model::EvidenceJudgmentKind::Verification))
 }
 
-/// The cells of one `subject` in `verdicts`, in role order (`None` first): a
-/// key-range lookup, never a scan of the whole ledger. `verdicts` is
-/// [`latest_verdicts`]'s map.
+/// Fold `ctx.evidence` to the latest VALIDATION record per `(subject, role)` cell (0.58a F3).
+pub fn latest_validations(ctx: &GateContext) -> &BTreeMap<CellKey, LedgerEntry> {
+    ctx.derived
+        .validations
+        .get_or_init(|| fold_judgments(ctx, canon_model::EvidenceJudgmentKind::Validation))
+}
+
+/// The cells of one `subject` in `verdicts` (or `validations`), in role order (`None` first):
+/// a key-range lookup, never a scan of the whole ledger.
 pub fn verdicts_of<'a>(
     verdicts: &'a BTreeMap<CellKey, LedgerEntry>,
     subject: &'a str,
@@ -120,45 +128,60 @@ pub fn verdicts_of<'a>(
         .take_while(move |((cell_subject, _), _)| cell_subject == subject)
 }
 
-fn fold_verdicts(ctx: &GateContext) -> BTreeMap<CellKey, LedgerEntry> {
+/// Alias of [`verdicts_of`] for clarity when reading [`latest_validations`].
+pub fn validations_of<'a>(
+    validations: &'a BTreeMap<CellKey, LedgerEntry>,
+    subject: &'a str,
+) -> impl Iterator<Item = (&'a CellKey, &'a LedgerEntry)> + 'a {
+    verdicts_of(validations, subject)
+}
+
+fn fold_judgments(
+    ctx: &GateContext,
+    want_kind: canon_model::EvidenceJudgmentKind,
+) -> BTreeMap<CellKey, LedgerEntry> {
     struct Candidate {
         entry: LedgerEntry,
-        /// The record's own `envelope.schema` — the fold's equal-`at`
-        /// generation discriminator, carried alongside `entry` because
-        /// [`LedgerEntry`] is a caller-facing cell projection and has no
-        /// business growing a storage-format field.
         schema: u32,
         digest: String,
     }
     let stamps = &ctx.evidence_index().stamps;
     let candidates = ctx.evidence.iter().enumerate().flat_map(|(i, record)| {
+        let verdict = match want_kind {
+            canon_model::EvidenceJudgmentKind::Verification => record.verification_verdict(),
+            canon_model::EvidenceJudgmentKind::Validation => record.validation_verdict(),
+        };
+        let Some(verdict) = verdict else {
+            return Vec::new();
+        };
         let role = record
             .envelope
             .actor
             .role
             .as_ref()
             .map(|r| r.as_str().to_string());
-        // The record's digest is the one the shared stamp already holds.
         let digest = match &stamps[i] {
             Some(stamp) => stamp.digest.clone(),
             None => canon_store::partition::content_digest(
                 &serde_json::to_value(record).unwrap_or_default(),
             ),
         };
-        CellSubject::all_of(record).map(move |subject| {
-            let entry = LedgerEntry {
-                subject: subject.as_str().to_string(),
-                role: role.clone(),
-                verdict: record.verdict,
-                agent_id: record.envelope.actor.agent_id.clone(),
-                at: record.envelope.at,
-            };
-            Candidate {
-                entry,
-                schema: record.envelope.schema,
-                digest: digest.clone(),
-            }
-        })
+        CellSubject::all_of(record)
+            .map(move |subject| {
+                let entry = LedgerEntry {
+                    subject: subject.as_str().to_string(),
+                    role: role.clone(),
+                    verdict,
+                    agent_id: record.envelope.actor.agent_id.clone(),
+                    at: record.envelope.at,
+                };
+                Candidate {
+                    entry,
+                    schema: record.envelope.schema,
+                    digest: digest.clone(),
+                }
+            })
+            .collect::<Vec<_>>()
     });
     fold_latest_by_key(
         candidates,
@@ -192,6 +215,16 @@ impl GateCheck for LedgerCheck {
                 // A file named by the 0.29 rule: its own code, its detail already carries the `canon migrate` hint.
                 canon_model::FailureClass::OldLayout => Violation::new(
                     FailureClass::OldLayout,
+                    violation.subject.clone(),
+                    violation.detail.clone(),
+                ),
+                canon_model::FailureClass::RecordDigestMismatch => Violation::new(
+                    FailureClass::RecordDigestMismatch,
+                    violation.subject.clone(),
+                    violation.detail.clone(),
+                ),
+                canon_model::FailureClass::RecordMalformed => Violation::new(
+                    FailureClass::RecordMalformed,
                     violation.subject.clone(),
                     violation.detail.clone(),
                 ),

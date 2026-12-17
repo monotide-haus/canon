@@ -395,14 +395,14 @@ impl DispatchError {
             crate::cli_error::failed(code, self.to_string()).hint(atip::Hint::text(hint))
         };
         if let Self::RoleRegimeMismatch { regime_role, .. } = self {
-            error = error.field("--role").expected([regime_role.clone()]);
+            error = error.field("/role").expected([regime_role.clone()]);
         }
         // The refusal of the plan sources the command read keeps what it expected (the plan dialects that remain).
         if let Self::PlanConfig { error: inner, .. } = self {
             error = error.expected(inner.expected_values().iter().cloned());
         }
         if matches!(self, Self::SkillDigestWithoutId) {
-            error = error.field("--skill");
+            error = error.field("/skill");
         }
         match self {
             Self::AlreadyEnded { .. } => error = error.reason("ALREADY_ENDED"),
@@ -800,7 +800,8 @@ pub fn begin(
         actor = actor.with_session(session.clone());
     }
     let run = Run::new(
-        Envelope::current(RecordKind::Run, now, actor),
+        Envelope::current(RecordKind::Run, now, actor)
+            .with_authority(crate::authority::for_policy(&repo)),
         run_id,
         None,
         binding.task_id.clone(),
@@ -818,7 +819,17 @@ pub fn begin(
         Some(parent) => run.with_parent_run_id(parent),
         None => run,
     };
-
+    let mut run = run;
+    if run.envelope.schema == RecordKind::Run.schema_version() {
+        let mut val =
+            serde_json::to_value(&run).map_err(|e| DispatchError::Serialize(e.to_string()))?;
+        canon_store::seal_record(RecordKind::Run, &mut val)
+            .map_err(|e| DispatchError::Serialize(e.detail))?;
+        run.envelope.digest = val
+            .get("digest")
+            .and_then(|v| v.as_str())
+            .map(ToString::to_string);
+    }
     let manifest_path = repo.join(DISPATCH_DIR).join(format!("{run_id}.json"));
     let json =
         serde_json::to_string_pretty(&run).map_err(|e| DispatchError::Serialize(e.to_string()))?;
@@ -826,7 +837,6 @@ pub fn begin(
     // replay depends on this manifest being complete, so a mid-write
     // kill must never leave a torn `.canon/dispatch/<run_id>.json`.
     write_atomic(&manifest_path, json.as_bytes())?;
-
     persist_run(&run_store, &run)?;
     Ok(Begun {
         run_id,
@@ -1408,13 +1418,23 @@ pub fn end(repo: &Path, run_id: RunId, status: RunStatus) -> Result<Ended, Dispa
     run.status = status;
     run.ended_at = Some(observed);
     run.envelope.at = version_at;
+    if run.envelope.schema == RecordKind::Run.schema_version() {
+        run.envelope.digest = None;
+        let mut val =
+            serde_json::to_value(&run).map_err(|e| DispatchError::Serialize(e.to_string()))?;
+        canon_store::seal_record(RecordKind::Run, &mut val)
+            .map_err(|e| DispatchError::Serialize(e.detail))?;
+        run.envelope.digest = val
+            .get("digest")
+            .and_then(|v| v.as_str())
+            .map(ToString::to_string);
+    }
     let json =
         serde_json::to_string_pretty(&run).map_err(|e| DispatchError::Serialize(e.to_string()))?;
     // Same atomicity argument `begin` makes: a mid-write kill must
     // never leave a torn manifest, and here it would additionally
     // destroy the only record of a run that DID happen.
     write_atomic(&manifest_path, json.as_bytes())?;
-
     persist_run(&store, &run)?;
     Ok(Ended {
         run_id,

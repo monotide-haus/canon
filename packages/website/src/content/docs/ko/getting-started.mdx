@@ -109,8 +109,8 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
      `# canon policy level: <level>`이 수준을 밝히고 `canon status`가
      보여 줍니다. gate가 이 정책으로 작업을 채점하므로 사람이 승인합니다.
      서브젝트의 brief를 승인하는 같은 답변으로 함께 승인하며, 에이전트가
-     그 답변을 `canon briefs approve --approver <human> --note "<their words>"
-     --relayed-via <질문 도구>` 한 번으로 기록합니다(둘 다 기록되고, 에이전트가
+    그 답변을 `canon briefs approve --approver <human> --note "<their words>"
+    --relayed-via <질문 도구> --relay-ref <출처>` 한 번으로 기록합니다(둘 다 기록되고, 에이전트가
      대리 기록했다는 표시가 남습니다). `briefs approve`와 `policy approve`는
      사람의 결정이라 에이전트 역할은 `--relayed-via` 없이는 거부됩니다. 그 전까지
      `canon gate check`와 `canon status`가 advisory를 출력합니다.
@@ -162,7 +162,7 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
    Claude Code는 `AskUserQuestion`, 없으면 대화)로 그 언어로 묻습니다. 명시적인 승인만
    승인으로 세고, 질문이나 조건이 붙은 답은 수정 요청입니다. 사람이 승인하면 에이전트가
    `canon briefs approve add-login --approver <human> --note "<their words>" --relayed-via <질문 도구>
-   --digest add-login=<보여 준 다이제스트>`로 답을 기록하며, 이 명령이 brief 본문에 묶이고
+   --relay-ref <출처> --digest add-login=<보여 준 다이제스트>`로 답을 기록하며, 이 명령이 brief 본문에 묶이고
    대리 표시가 붙은 `Approved:` 줄과 정책 승인을 함께 씁니다. `canon.yaml`의
    `approval: { relay: deny }`는 이를 거부하고, 사람이 명령을 직접 칩니다. 이후 brief를 고치면 사람이 다시 답하기 전까지 승인되지 않은 것으로
    읽힙니다. 각 시나리오는 자신이 증명하는 단계를 가리키고

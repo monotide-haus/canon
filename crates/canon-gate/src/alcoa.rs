@@ -1,0 +1,203 @@
+//! ALCOA+ evidence summary (`Original`, `Complete`, `Consistent`) for `canon gate check` (0.58a F3).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use canon_model::{EvidenceJudgmentKind, EvidenceRecord, EvidenceVerdict};
+use serde::Serialize;
+
+use crate::context::GateContext;
+use crate::coverage::CellSubject;
+use crate::spec_coverage::latest_scenarios;
+
+/// Counts of committed evidence records by provenance binding group (ALCOA+ Original).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OriginalSummary {
+    /// Bound to at least one test report attachment.
+    pub report_bound: usize,
+    /// Bound to artifact attachment(s) only (no report).
+    pub artifact_only: usize,
+    /// Unbound newest-generation record (verified by JCS `digest`).
+    pub no_bound_source: usize,
+    /// Unbound older-generation record (no JCS `digest`; verified by filename digest).
+    pub no_digest: usize,
+}
+
+/// Informational scenario verification completeness summary (ALCOA+ Complete).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompleteSummary {
+    pub total_scenarios: usize,
+    pub unverified_scenarios: usize,
+    pub spec_coverage_configured: bool,
+}
+
+/// A latest judgment that disagrees with the immediately superseded judgment for the
+/// same `(subject, role, judgment_kind, code_tree)` (ALCOA+ Consistent advisory `evidence-inconsistent`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InconsistentEvidence {
+    pub subject: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    pub judgment_kind: EvidenceJudgmentKind,
+    pub code_tree: String,
+    pub previous: EvidenceVerdict,
+    pub latest: EvidenceVerdict,
+}
+
+/// Complete ALCOA+ summary reported by `canon gate check`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AlcoaSummary {
+    pub original: OriginalSummary,
+    pub complete: CompleteSummary,
+    pub inconsistent: Vec<InconsistentEvidence>,
+}
+
+/// Compute ALCOA+ `Original`, `Complete`, and `Consistent` summaries over `ctx`.
+pub fn summarize(ctx: &GateContext) -> AlcoaSummary {
+    let original = summarize_original(ctx);
+    let complete = summarize_complete(ctx);
+    let inconsistent = find_inconsistent(ctx);
+    AlcoaSummary {
+        original,
+        complete,
+        inconsistent,
+    }
+}
+
+fn summarize_original(ctx: &GateContext) -> OriginalSummary {
+    let mut out = OriginalSummary::default();
+    for record in crate::history::evidence_history(ctx)
+        .iter()
+        .chain(ctx.audits.iter())
+    {
+        if record.attachments.iter().any(|a| a.format.is_some()) {
+            out.report_bound += 1;
+        } else if !record.attachments.is_empty() {
+            out.artifact_only += 1;
+        } else if record.envelope.digest.is_some() {
+            out.no_bound_source += 1;
+        } else {
+            out.no_digest += 1;
+        }
+    }
+    out
+}
+
+fn summarize_complete(ctx: &GateContext) -> CompleteSummary {
+    let verified: BTreeSet<(Option<String>, String)> = ctx
+        .evidence
+        .iter()
+        .filter(|r| r.verification_verdict().is_some())
+        .filter_map(|r| {
+            r.scenario_id.as_ref().map(|sid| {
+                (
+                    r.project_id.as_ref().map(|p| p.as_str().to_string()),
+                    sid.as_str().to_string(),
+                )
+            })
+        })
+        .collect();
+    let verified_any_project: BTreeSet<String> = verified.iter().map(|(_, s)| s.clone()).collect();
+
+    let scenarios = latest_scenarios(ctx);
+    let exclude_lanes: BTreeSet<&str> = match ctx.policy.spec_coverage.as_ref() {
+        Some(crate::policy::SpecCoverage::Active { exclude_lanes, .. }) => {
+            exclude_lanes.iter().map(String::as_str).collect()
+        }
+        _ => BTreeSet::new(),
+    };
+
+    let mut total = 0;
+    let mut unverified = 0;
+    for scenario in scenarios {
+        if scenario
+            .lane
+            .as_ref()
+            .is_some_and(|l| exclude_lanes.contains(l.as_str()))
+        {
+            continue;
+        }
+        total += 1;
+        let has_ver = verified.contains(&(
+            Some(scenario.project_id.as_str().to_string()),
+            scenario.scenario_id.as_str().to_string(),
+        )) || verified_any_project.contains(scenario.scenario_id.as_str());
+        if !has_ver {
+            unverified += 1;
+        }
+    }
+    CompleteSummary {
+        total_scenarios: total,
+        unverified_scenarios: unverified,
+        spec_coverage_configured: ctx.policy.spec_coverage.is_some(),
+    }
+}
+
+fn find_inconsistent(ctx: &GateContext) -> Vec<InconsistentEvidence> {
+    // Combine live declared evidence and archived evidence so we see the immediately
+    // superseded judgment per (subject, role, judgment_kind).
+    type GroupKey = (String, Option<String>, EvidenceJudgmentKind);
+    let mut groups: BTreeMap<GroupKey, Vec<&EvidenceRecord>> = BTreeMap::new();
+
+    for record in ctx.evidence.iter().chain(ctx.archive().records.iter()) {
+        if record.is_audit() {
+            continue;
+        }
+        let Some((kind, _)) = record.judgment() else {
+            continue;
+        };
+        let role = record
+            .envelope
+            .actor
+            .role
+            .as_ref()
+            .map(|r| r.as_str().to_string());
+        for subject in CellSubject::all_of(record) {
+            groups
+                .entry((subject.as_str().to_string(), role.clone(), kind))
+                .or_default()
+                .push(record);
+        }
+    }
+
+    let mut inconsistent = Vec::new();
+    for ((subject, role, judgment_kind), mut recs) in groups {
+        if recs.len() < 2 {
+            continue;
+        }
+        recs.sort_by(|a, b| {
+            let da = canon_store::partition::content_digest(
+                &serde_json::to_value(a).unwrap_or_default(),
+            );
+            let db = canon_store::partition::content_digest(
+                &serde_json::to_value(b).unwrap_or_default(),
+            );
+            (a.envelope.at, a.envelope.schema, da).cmp(&(b.envelope.at, b.envelope.schema, db))
+        });
+        let latest = recs[recs.len() - 1];
+        let prev = recs[recs.len() - 2];
+        let (Some(tree_latest), Some(tree_prev)) = (&latest.code_tree, &prev.code_tree) else {
+            continue;
+        };
+        if tree_latest != tree_prev {
+            continue;
+        }
+        let (Some((_, v_latest)), Some((_, v_prev))) = (latest.judgment(), prev.judgment()) else {
+            continue;
+        };
+        if v_latest != v_prev {
+            inconsistent.push(InconsistentEvidence {
+                subject,
+                role,
+                judgment_kind,
+                code_tree: tree_latest.clone(),
+                previous: v_prev,
+                latest: v_latest,
+            });
+        }
+    }
+    inconsistent
+}

@@ -5,6 +5,7 @@
     "role": "implementer"
   },
   "at": "2026-07-10T12:00:00Z",
+  "authority": "unapproved-policy",
   "body": {
     "domain": "기획",
     "fields": {
@@ -21,13 +22,14 @@
   "claimed_at": null,
   "claimed_by": null,
   "completed_at": null,
+  "digest": "sha256:5148bf6ddad26771cb8ddeb59e6b5f67bf76fee3a30c6a4764200059980e4693",
   "from_role": "implementer",
   "id": "20260710-1432-ship-s1-a1b2",
   "kind": "handoff",
   "openspec_change_slug": "s1-state-model-join-spine",
   "parent_handoff_id": null,
   "research_vendor_slug": null,
-  "schema": 1,
+  "schema": 2,
   "seq": 1,
   "state": "pending",
   "tags": [],

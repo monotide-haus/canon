@@ -4,9 +4,11 @@
     "role": "implementer"
   },
   "at": "2026-07-10T12:00:00Z",
+  "authority": "unapproved-policy",
   "change_id": "s1-state-model-join-spine",
+  "digest": "sha256:645c93394b178d5dca2d4582eefc6bd2f5760b7e5bdd6bf332c87ff31551cae0",
   "kind": "change",
-  "schema": 2,
+  "schema": 3,
   "status": "in_progress",
   "subject_ids": [
     "perception",

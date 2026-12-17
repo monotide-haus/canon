@@ -2,7 +2,7 @@
   "$id": "https://github.com/monotide-haus/canon/crates/canon-model/schemas/policy-approval.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "canon policy approval (.canon/policy.approval.json)",
-  "description": "`.canon/policy.approval.json`: who approved the policy, and which bytes they approved. Unknown keys are refused on\nread, like every other authored canon file, so a hand edit that adds a key reads as unreadable rather than as\nsilently approved.",
+  "description": "`.canon/policy.approval.json`: who approved the policy, and which bytes they approved.\nFormat 2 (0.58a F2) carries `format: 2`, `meaning: approval`, and when relayed\n`on_behalf_of` and `quoted_from`. Files without `format` read as 0.57 wrote them.",
   "type": "object",
   "properties": {
     "approved_at": {
@@ -15,8 +15,35 @@
       "type": "string",
       "minLength": 1
     },
+    "format": {
+      "description": "File format version (`2` for 0.58a writes; absent on pre-0.58a files).",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint32",
+      "minimum": 0
+    },
+    "meaning": {
+      "description": "What the approver meant by recording this approval (0.58a F2).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ApprovalMeaning"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "note": {
       "description": "The approver's words, `null` when none.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "on_behalf_of": {
+      "description": "Human principal on whose behalf an agent relayed this approval (0.58a F2).",
       "type": [
         "string",
         "null"
@@ -26,6 +53,17 @@
       "description": "`sha256:<hex>` over the policy file's exact bytes.",
       "type": "string",
       "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "quoted_from": {
+      "description": "Source and verbatim quote for a relayed approval (0.58a F2).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/QuotedFrom"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "relay": {
       "description": "Set when an agent recorded the approval for the human (0.32): its role, actor and the tool the human was asked\nwith. Absent for the human's own.",
@@ -46,6 +84,16 @@
     "approved_at"
   ],
   "$defs": {
+    "ApprovalMeaning": {
+      "description": "What an approver meant by signing or recording an approval (21 CFR 11.50(b), F2).",
+      "type": "string",
+      "enum": [
+        "approval",
+        "review",
+        "authorship",
+        "responsibility"
+      ]
+    },
     "ApprovalRelay": {
       "description": "How an approval reached canon when an agent recorded it for a human\n(0.32): the agent's declared role and actor, the tool the human was asked\nwith, and, where the record has no field of its own for them, the human's\nname and answer. Written only for a relayed approval; a record without it\nis the human's own.",
       "type": "object",
@@ -81,6 +129,41 @@
         "role",
         "actor",
         "tool"
+      ]
+    },
+    "QuotedFrom": {
+      "description": "W3C Web Annotation TextQuoteSelector for a relayed human decision (F2).",
+      "type": "object",
+      "properties": {
+        "exact": {
+          "description": "Verbatim words as given by the human; never blank.",
+          "type": "string"
+        },
+        "prefix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Where the human said the words (`session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`).",
+          "type": "string"
+        },
+        "suffix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "via": {
+          "description": "The question tool used to ask the human (`ask`, `AskUserQuestion`, `chat`, ...).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "via",
+        "exact"
       ]
     }
   }

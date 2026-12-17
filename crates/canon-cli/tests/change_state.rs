@@ -264,6 +264,8 @@ fn plant_subject(repo: &Path, id: &str, status: &str, at: DateTime<Utc>, changes
     version["status"] = json!(status);
     version["at"] = json!(at.to_rfc3339_opts(SecondsFormat::Micros, true));
     version["change_ids"] = json!(changes);
+    canon_store::envelope_check::seal_record(canon_model::RecordKind::Subject, &mut version)
+        .unwrap();
     let digest: String = Sha256::digest(serde_json::to_vec(&version).unwrap())
         .iter()
         .take(4)
@@ -358,7 +360,7 @@ fn change_drop_02_a_relayed_defer_records_the_relay_and_a_repeat_is_unchanged() 
     let repo = dir.path();
     let relayed = with(
         closing("defer", CHANGE, REASON),
-        &["--relayed-via", "ask", "--actor", "impl-1"],
+        &["--relayed-via", "ask", "--relay-ref", "issue:1", "--actor", "impl-1"],
     );
     let (exit, first) = call(repo, Some("implementer"), &relayed);
     assert_eq!(exit, 0, "{first}");
@@ -605,7 +607,7 @@ fn change_drop_04_an_agent_without_the_humans_answer_and_bad_relays_and_argument
     let (exit, body) = call(
         repo,
         Some("implementer"),
-        &with(plain, &["--relayed-via", "ask", "--actor", "impl-1"]),
+        &with(plain, &["--relayed-via", "ask", "--relay-ref", "issue:1", "--actor", "impl-1"]),
     );
     assert_eq!((exit, code(&body).0), (2, "ACTOR_DENIED"), "{body}");
     assert!(states(repo).is_empty());
@@ -991,7 +993,7 @@ fn change_drop_19_only_a_deferred_change_reopens_and_only_with_the_humans_answer
         Some("implementer"),
         &with(
             reopening(CHANGE),
-            &["--relayed-via", "ask", "--actor", "impl-1"],
+            &["--relayed-via", "ask", "--relay-ref", "issue:1", "--actor", "impl-1"],
         ),
     );
     assert_eq!(exit, 0, "{body}");
@@ -1012,7 +1014,7 @@ fn change_drop_19_only_a_deferred_change_reopens_and_only_with_the_humans_answer
         Some("implementer"),
         &with(
             reopening(CHANGE),
-            &["--relayed-via", "ask", "--actor", "impl-1"],
+            &["--relayed-via", "ask", "--relay-ref", "issue:1", "--actor", "impl-1"],
         ),
     );
     assert_eq!((exit, code(&body).0), (2, "ACTOR_DENIED"), "{body}");

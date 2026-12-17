@@ -1,2 +1,2 @@
-canon: EVIDENCE_REPORT_CONFLICT: cart.add.02: reports/junit.xml records case `cart.add.02 refuses` as failed; a faithful verdict needs every bound case to pass (attest the verdict the report shows, or fix the test), so no record of the batch is written (drop --verdict to record each scenario's own verdict)
+canon: EVIDENCE_REPORT_CONFLICT: cart.add.02: reports/junit.xml records case `cart.add.02 refuses` as failed; a faithful verdict needs every bound case to pass (attest the verdict the report shows, or fix the test), so no record of the batch is written (drop --verification to record each scenario's own verification)
   hint: make the claim match the report: re-run the suite, or correct the outcome you declared (`canon schema evidence.add` lists the flags)

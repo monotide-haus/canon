@@ -234,9 +234,10 @@ fn untyped(schema: &Value, at: &str, def: Option<&str>, destructive: bool, out: 
 #[test]
 fn no_report_schema_holds_an_untyped_value() {
     let mut problems = Vec::new();
-    let groups = spec()["schemas"].as_object().expect("operation schemas");
-    for (operation, group) in groups {
-        let destructive = spec()["operations"][operation]["effect"] == "destructive";
+    let groups = canon_cli::spec::schemas(spec());
+    for (operation, group) in &groups {
+        let destructive = canon_cli::spec::operation(spec(), operation)
+            .is_some_and(|op| op["effect"] == "destructive");
         for (name, schema) in group["schemas"].as_object().expect("schemas") {
             if name != "Input" {
                 untyped(

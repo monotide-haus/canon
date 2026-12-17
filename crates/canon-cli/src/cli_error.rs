@@ -308,19 +308,32 @@ const APPROVAL_INVALID_REASONS: &[ReasonInfo] = &[
 ];
 
 const INPUT_INVALID_REASONS: &[ReasonInfo] = &[
+    ReasonInfo { reason: "APPROVAL_PROVENANCE_CONFLICT", meaning: "the brief already carries a matching relayed approval whose `approval-relay.json` provenance differs from the new `--relay-ref` or quote", fix: "Keep the existing approval provenance, or reopen/edit the brief before recording a new human approval." },
     ReasonInfo { reason: "BATCH_UNSUPPORTED", meaning: "the document is an array or NDJSON and the command takes one object", fix: "Pass one JSON object and run the command once per item." },
     ReasonInfo { reason: "CONSTRAINT", meaning: "the arguments break a rule between arguments the command declares (one of a set required, two that exclude each other, one that needs another) and the rule names no code of its own", fix: "Give the arguments the rule asks for; `canon schema <command> --json` lists the command's constraints." },
     ReasonInfo { reason: "CONTROL_IN_DOCUMENT", meaning: "a document key names an argument that only the command line can set", fix: "Drop the key and pass the flag on the command line." },
     ReasonInfo { reason: "EMPTY", meaning: "the `--input` value or its source holds no JSON", fix: "Pass inline JSON, a file path, or `-` with a document on stdin." },
+    ReasonInfo { reason: "FILE_REF_UNREADABLE", meaning: "a ranged `--file-ref` (`path:L` or `path:start-end`) names a file missing at the reviewed revision or a line range out of bounds", fix: "Pass a valid line range at `--rev` (or cite the plain path without line numbers for a missing or deleted file)." },
     ReasonInfo { reason: "INVALID_VALUE", meaning: "a value has the wrong type, is outside its closed set or its domain, or is null", fix: "Give the argument a value of the type and domain `canon schema <command> --json` lists, or omit it." },
     ReasonInfo { reason: "MISSING_ARGUMENT", meaning: "a required argument is absent", fix: "Give the argument `field` names." },
     ReasonInfo { reason: "NOT_JSON", meaning: "the source is not JSON, nor NDJSON where a file or stdin allows it", fix: "Fix the JSON, or put one object per line in a file and pass its path." },
     ReasonInfo { reason: "NOT_OBJECT", meaning: "the document, or an item of a batch, is JSON but not an object", fix: "Pass an object, or an array of objects." },
+    ReasonInfo { reason: "POINTER_TARGET_LEGACY", meaning: "`--pointer` names an older-generation record that carries no JCS `digest`", fix: "Point `--pointer` at a newest-generation committed record that carries a `digest`." },
+    ReasonInfo { reason: "POINTER_UNRESOLVED", meaning: "`--pointer` names a record path or RFC 6901 JSON Pointer that does not resolve to a committed record member", fix: "Pass `<committed-record-path>#<json-pointer>` pointing at an existing member of a committed record." },
+    ReasonInfo { reason: "QUOTE_INVALID", meaning: "`--relay-ref` does not match the decision source grammar (`session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL)", fix: "Pass a valid `--relay-ref` source (`session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`)." },
+    ReasonInfo { reason: "QUOTE_REQUIRED", meaning: "a relayed decision (`--relayed-via`) is missing `--relay-ref` or has blank quoted words (`--note` / `--reason`)", fix: "Pass `--relay-ref <source>` and the human's verbatim non-blank words." },
     ReasonInfo { reason: "STDIN_TTY", meaning: "`--input -` reads stdin and stdin is a terminal", fix: "Pipe the document in, or pass it inline or as a file." },
     ReasonInfo { reason: "SYNTAX", meaning: "the command line does not parse: an unexpected operand, a flag given twice or without its value, `--input` given twice or without a value, or `--input -` beside another option that reads stdin", fix: "Correct the command line; `canon schema <command> --json` lists the command's arguments." },
     ReasonInfo { reason: "UNKNOWN_ARGUMENT", meaning: "an option on the command line or a key of the document is not an argument of the command", fix: "Use only the arguments `canon schema <command> --json` lists." },
     ReasonInfo { reason: "UNREADABLE", meaning: "the file named by `--input` cannot be read, or is not UTF-8 text", fix: "Give a readable UTF-8 file, or pass the document inline." },
     ReasonInfo { reason: "VALIDATOR", meaning: "the arguments break a check of the command that reads several arguments together (a validator), and the check names no code of its own", fix: "Correct the arguments `field` and the message name; `canon schema <command> --json` lists the command's validators." },
+];
+
+const RECORD_CORRUPT_REASONS: &[ReasonInfo] = &[
+    ReasonInfo { reason: "DIGEST_MISSING", meaning: "a newest-generation closed-kind record is missing its required JCS `digest` field", fix: "Restore or rewrite the record through canon so its `digest` is sealed." },
+    ReasonInfo { reason: "HYBRID_FIELDS", meaning: "an older-generation record carries a field introduced by a newer format generation", fix: "Remove the newer-generation field or rewrite the record at the current generation." },
+    ReasonInfo { reason: "QUOTE_MISSING", meaning: "a format-2 relayed approval or newest-generation relayed decision has `on_behalf_of` (or a 0.58a relayed `Approved:` line) without a matching well-formed `quoted_from` entry", fix: "Restore the matching `approval-relay.json` entry or record the decision with a valid `quoted_from`." },
+    ReasonInfo { reason: "UNKNOWN_GENERATION", meaning: "a record declares a schema generation that canon never defined for its kind", fix: "Restore a valid record generation or upgrade to a canon release that defines it." },
 ];
 
 const INPUT_TOO_LARGE_REASONS: &[ReasonInfo] = &[
@@ -594,7 +607,6 @@ const CODES: &[CodeInfo] = &[
     CodeInfo::of("ADAPTER_FILE_UNAVAILABLE", Condition::Unavailable, "the adapter response file exists but the system failed the read in a way a repeat can pass (an I/O error, an interrupted or timed-out call)", "Wait a moment, then run the command again.", &[]),
     CodeInfo::of("ADAPTER_VALIDATION_FAILED", Condition::Failed, "`adapter-validate` read the response and it breaks a rule of the envelope: the check's negative answer", "Fix the response envelope the message names, then run `canon adapter-validate` again.", &[]).verdict(),
     CodeInfo::of("APPROVAL_INVALID", Condition::Invalid, "the human's answer an approval records is blank or not one line: `briefs approve` got an empty or multi-line --approver or --note, `policy approve` got a blank --approver, or `changes defer`, `changes drop` or `changes reopen` got a blank or multi-line --approver", "Pass the human's own answer, each one non-empty line: --approver and --note to `canon briefs approve`, --approver to `canon policy approve`, --approver and --reason to `canon changes defer|drop|reopen`.", &[]),
-    CodeInfo::of("APPROVAL_RELAY_CORRUPT", Condition::Corrupt, "`briefs approve` found the change's `approval-relay.json` present but unreadable: not JSON, or a document that breaks `approval-relay.schema.json` (a digest that is not `sha256:` and 64 hex digits, an empty `ref`, a key the file does not have). Rewriting it would lose the references it holds, so nothing was written", "Restore the file from git, or repair it to a list of `{\"digest\": \"sha256:<hex>\", \"ref\": \"<reference>\"}` entries, then run the command again.", &[]),
     CodeInfo::of("ARTIFACTS_DIGEST_INVALID", Condition::Invalid, "a digest an artifact record carries is not 64 lowercase hex characters, so no path was built and nothing was stored", "A recorded digest must be 64 lowercase hex characters; fix or re-create the record, then run the command again.", &[]),
     CodeInfo::of("ARTIFACTS_PRUNE_INCOMPLETE", Condition::Incomplete, "`artifacts prune --commit` deleted some blobs and then stopped, because a later local blob could not be removed; what it deleted stays deleted and no blob a record binds was touched (`data` says what was deleted, the reason says what stopped it)", "Read what was done first (the first `meta.next` step), deal with what the reason names, then preview and commit a new plan; the same `--commit --plan-digest` is refused as `PLAN_STALE`.", ARTIFACTS_PRUNE_INCOMPLETE_REASONS),
     CodeInfo::of("ARTIFACTS_STORE_DENIED", Condition::Denied, "the local artifact store directory (`.canon/artifacts` or `.canon/artifacts/sha256`) exists but this user may not read or enter it; nothing was written or moved", "Make `.canon/artifacts/sha256` and the directory above it readable and writable by this user, then run the command again.", &[]),
@@ -743,6 +755,7 @@ const CODES: &[CodeInfo] = &[
     CodeInfo::of("PROMPT_BUNDLE_INVALID", Condition::Invalid, "a prompt bundle is invalid", "Fix the prompt bundle so it parses and matches its schema.", &[]),
     CodeInfo::of("QUERY_ARGUMENT_INVALID", Condition::Invalid, "a query flag is invalid for this kind", "Remove the flag that does not apply to this kind; see `canon schema` for its options.", &[]),
     CodeInfo::of("QUERY_FAILED", Condition::Failed, "the query could not read the ledger", "Check that the ledger is readable, then run the query again.", &[]),
+    CodeInfo::of("RECORD_CORRUPT", Condition::Corrupt, "a stored record or approval sidecar violates its format generation rules (unknown generation, hybrid fields, missing digest, missing quote, or schema violation); nothing was written", "Inspect the file named in the error and restore a well-formed record or sidecar.", RECORD_CORRUPT_REASONS),
     CodeInfo::of("RELAY_DIGEST_STALE", Condition::Stale, "a brief approval or plan review names a digest that is not the brief's digest now, so the human (relayed approval) or the approver or reviewer (delegated approval, plan review) read a different brief than the one on disk; nothing was recorded", "Run `canon briefs get <change> --body` again and read the brief as it is; a relayed approval puts the brief and its digest in front of the human, asks again and relays the digest of what they saw; a delegated approval or a plan review passes the digest it printed.", &[]),
     CodeInfo::of("REMOTE_BRANCH_DENIED", Condition::Denied, "remote mode does not write records from this product branch (the reason says why); nothing was sent to the server", "Follow the reason's fix.", REMOTE_BRANCH_DENIED_REASONS),
     CodeInfo::of("REMOTE_BRANCH_REQUIRED", Condition::Required, "remote mode writes records to the records branch of the product branch, and HEAD is detached: no branch name, and no `--from-ci` (or its GitHub Actions variables are empty)", "Check out a branch, or in CI pass `--from-ci` so canon reads the branch from `GITHUB_HEAD_REF` or `GITHUB_REF_NAME`.", &[]),
@@ -865,7 +878,7 @@ const CODES: &[CodeInfo] = &[
 /// Every code canon says as a warning (`meta.warnings`), sorted by code (spec 7.5.2). A code that is also an error
 /// ([`all_codes`]) is in both, with the same meaning (7.5.3).
 const WARNINGS: &[WarningInfo] = &[
-    WarningInfo { code: "APPROVAL_RELAY_UNREADABLE", meaning: "a change's `approval-relay.json` is present but unreadable (not JSON, or it breaks `approval-relay.schema.json`), so `status` shows no reference for the approval it describes; `briefs approve` refuses the file with `APPROVAL_RELAY_CORRUPT`", fix: "Restore the file from git, or repair it to a list of `{\"digest\": \"sha256:<hex>\", \"ref\": \"<reference>\"}` entries." },
+    WarningInfo { code: "APPROVAL_RELAY_UNREADABLE", meaning: "a change's `approval-relay.json` is present but unreadable (not JSON, or it breaks `approval-relay.schema.json`), so `status` shows no reference for the approval it describes; `briefs approve` refuses the file with `RECORD_CORRUPT`", fix: "Restore the file from git, or repair it to valid `approval-relay.schema.json` entries." },
     WarningInfo { code: "BRIEF_ADOPTION_UNAPPROVED", meaning: "a change was adopted into a building, verifying or shipped subject while its brief is not approved; the subject's existing scenarios keep accepting evidence, but scenarios tagged for the change wait for the approval", fix: "Have the human approve the brief with `canon briefs approve`, or take the adoption back with `canon subjects unadopt`." },
     WarningInfo { code: "BRIEF_DRAFT_PENDING", meaning: "a subject transition ran while a change of the subject is a pending draft (never approved, not a chore, no scenario tagged for it), so the transition does not judge that change", fix: "Tag a scenario for the draft change or have the human approve its brief if it belongs to this transition; otherwise ignore the note." },
     WarningInfo { code: "BRIEF_OVERRIDE_ON_RECORD", meaning: "an evidence record was attested while its brief was not approved, under `--override-reason`; the waiver stays on the record", fix: "Have the human approve the brief with `canon briefs approve`, then attest the evidence again." },
@@ -925,6 +938,31 @@ const WARNINGS: &[WarningInfo] = &[
     WarningInfo { code: "TASK_STATUS_NOT_REFRESHED", meaning: "a task was flipped but its status record was not refreshed, so `canon query --kind task` may not match the plan", fix: "Run `canon ingest-plans` so the task records match the plan." },
     WarningInfo { code: "UNKNOWN_ROLE_IGNORED", meaning: "`CANON_ROLE` holds a value that is not a role and was ignored, because the command (`schema`, `context`, `skills get`) does not depend on the role", fix: "Set CANON_ROLE to planner, implementer, reviewer or orchestrator, or unset it." },
 ];
+
+/// Extract the 0.58a `RECORD_CORRUPT` reason token from a `RecordMalformed` violation detail.
+pub(crate) fn record_corrupt_reason(detail: &str) -> Option<&'static str> {
+    [
+        "UNKNOWN_GENERATION",
+        "HYBRID_FIELDS",
+        "DIGEST_MISSING",
+        "QUOTE_MISSING",
+    ]
+    .into_iter()
+    .find(|reason| detail.contains(reason))
+}
+
+/// Build a `RECORD_CORRUPT` refusal naming the file from a `RecordMalformed` violation (0.58a F1/F2).
+pub(crate) fn record_corrupt_from_violation(v: &canon_model::EvidenceViolation) -> CliError {
+    let err = refused("RECORD_CORRUPT", format!("{}: {}", v.subject, v.detail)).hint(
+        atip::Hint::text(
+            "inspect the file named in the error and restore a well-formed record",
+        ),
+    );
+    match record_corrupt_reason(&v.detail) {
+        Some(reason) => err.reason(reason),
+        None => err,
+    }
+}
 #[cfg(test)]
 mod fix_tests {
     use super::all_codes;

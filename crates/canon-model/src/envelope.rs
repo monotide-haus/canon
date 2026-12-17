@@ -9,6 +9,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::ids::{RoleId, SessionId};
+use crate::provenance::UNAPPROVED_POLICY_AUTHORITY;
 
 /// The twelve closed record kinds `canon-model` recognizes (design D1;
 /// `Subject` is the reviewed 13th kind, added by s36, and `Finding` the
@@ -153,7 +154,7 @@ impl RecordKind {
     /// generation MARKER for the fold, not a migration trigger.
     pub const fn schema_version(self) -> u32 {
         match self {
-            RecordKind::Task | RecordKind::Change | RecordKind::Review | RecordKind::Finding => 2,
+            RecordKind::Task | RecordKind::Change | RecordKind::Review | RecordKind::Finding => 3,
             RecordKind::Scenario
             | RecordKind::Run
             | RecordKind::Handoff
@@ -163,8 +164,39 @@ impl RecordKind {
             | RecordKind::Evidence
             | RecordKind::Subject
             | RecordKind::ChangeState
-            | RecordKind::WorkflowEvent => 1,
+            | RecordKind::WorkflowEvent => 2,
         }
+    }
+
+    /// Every format generation canon has ever written for this kind (0.58a F1).
+    /// Any generation outside this slice is `UNKNOWN_GENERATION`.
+    pub const fn valid_generations(self) -> &'static [u32] {
+        match self {
+            RecordKind::Task | RecordKind::Change | RecordKind::Review | RecordKind::Finding => {
+                &[1, 2, 3]
+            }
+            RecordKind::Scenario
+            | RecordKind::Run
+            | RecordKind::Handoff
+            | RecordKind::Divergence
+            | RecordKind::Trajectory
+            | RecordKind::StrategyItem
+            | RecordKind::Evidence
+            | RecordKind::Subject
+            | RecordKind::ChangeState
+            | RecordKind::WorkflowEvent => &[1, 2],
+        }
+    }
+
+    /// Whether records of this kind carry an `activity` on the newest generation (0.58a F1).
+    pub const fn is_work_record(self) -> bool {
+        matches!(
+            self,
+            RecordKind::Review
+                | RecordKind::Evidence
+                | RecordKind::Finding
+                | RecordKind::ChangeState
+        )
     }
 
     /// The name template this kind's files follow in every store (0.30,
@@ -173,6 +205,81 @@ impl RecordKind {
     /// [`crate::layout::components`].
     pub fn partition_template(self) -> String {
         crate::layout::template(self)
+    }
+}
+
+/// PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum RecordActivity {
+    PlanReview,
+    ChangeReview,
+    ScenarioReview,
+    Verification,
+    Validation,
+    Audit,
+    FindingRaised,
+    FindingClosed,
+    Deferral,
+    Drop,
+    Reopening,
+}
+
+impl RecordActivity {
+    pub const ALL: [RecordActivity; 11] = [
+        RecordActivity::PlanReview,
+        RecordActivity::ChangeReview,
+        RecordActivity::ScenarioReview,
+        RecordActivity::Verification,
+        RecordActivity::Validation,
+        RecordActivity::Audit,
+        RecordActivity::FindingRaised,
+        RecordActivity::FindingClosed,
+        RecordActivity::Deferral,
+        RecordActivity::Drop,
+        RecordActivity::Reopening,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            RecordActivity::PlanReview => "plan-review",
+            RecordActivity::ChangeReview => "change-review",
+            RecordActivity::ScenarioReview => "scenario-review",
+            RecordActivity::Verification => "verification",
+            RecordActivity::Validation => "validation",
+            RecordActivity::Audit => "audit",
+            RecordActivity::FindingRaised => "finding-raised",
+            RecordActivity::FindingClosed => "finding-closed",
+            RecordActivity::Deferral => "deferral",
+            RecordActivity::Drop => "drop",
+            RecordActivity::Reopening => "reopening",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|a| a.as_str() == s)
+    }
+
+    /// Whether `self` is permitted on `kind` per the 0.58a F1 activity table.
+    pub const fn valid_for(self, kind: RecordKind) -> bool {
+        matches!(
+            (kind, self),
+            (
+                RecordKind::Review,
+                RecordActivity::PlanReview
+                    | RecordActivity::ChangeReview
+                    | RecordActivity::ScenarioReview,
+            ) | (
+                RecordKind::Evidence,
+                RecordActivity::Verification | RecordActivity::Validation | RecordActivity::Audit,
+            ) | (
+                RecordKind::Finding,
+                RecordActivity::FindingRaised | RecordActivity::FindingClosed,
+            ) | (
+                RecordKind::ChangeState,
+                RecordActivity::Deferral | RecordActivity::Drop | RecordActivity::Reopening,
+            )
+        )
     }
 }
 
@@ -251,6 +358,20 @@ pub struct Envelope {
     pub kind: RecordKind,
     pub at: DateTime<Utc>,
     pub actor: Actor,
+    /// Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),
+    /// computed over the record without this field (0.58a F1). Required on the newest
+    /// generation; absent on older generations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub digest: Option<String>,
+    /// Authority under which the record was written (0.58a F1): `decision:<source>`,
+    /// `delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.
+    /// Required on the newest generation; absent on older generations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authority: Option<String>,
+    /// PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)
+    /// at the newest generation (0.58a F1). Absent on non-work kinds and older generations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity: Option<RecordActivity>,
 }
 
 impl Envelope {
@@ -265,22 +386,42 @@ impl Envelope {
             kind,
             at,
             actor,
+            digest: None,
+            authority: None,
+            activity: None,
         }
     }
 
     /// Construct an envelope at `kind`'s CURRENT generation
     /// ([`RecordKind::schema_version`]) — the one constructor every
-    /// production writer uses (`s38-evidence-bearing-memory`). It
-    /// replaces the per-writer `SCHEMA_VERSION` consts that previously
-    /// each hand-maintained their own copy of this integer, which could
-    /// not express a per-kind bump and had to agree by convention.
+    /// production writer uses. Defaults `authority` to `unapproved-policy`
+    /// until the caller attaches a resolved policy/delegation/decision
+    /// authority; `digest` is stamped at store write time by `seal_record`.
     pub fn current(kind: RecordKind, at: DateTime<Utc>, actor: Actor) -> Self {
         Self {
             schema: kind.schema_version(),
             kind,
             at,
             actor,
+            digest: None,
+            authority: Some(UNAPPROVED_POLICY_AUTHORITY.to_string()),
+            activity: None,
         }
+    }
+
+    pub fn with_digest(mut self, digest: impl Into<String>) -> Self {
+        self.digest = Some(digest.into());
+        self
+    }
+
+    pub fn with_authority(mut self, authority: impl Into<String>) -> Self {
+        self.authority = Some(authority.into());
+        self
+    }
+
+    pub fn with_activity(mut self, activity: RecordActivity) -> Self {
+        self.activity = Some(activity);
+        self
     }
 }
 
@@ -322,33 +463,33 @@ mod tests {
     fn only_the_bumped_kinds_carry_a_bumped_schema_generation() {
         assert_eq!(
             RecordKind::Task.schema_version(),
-            2,
-            "Task gained `depends_on` and its byte-stable `at` can tie"
+            3,
+            "Task gained `depends_on` (gen 2) and 0.58a envelope fields (gen 3)"
         );
         assert_eq!(
             RecordKind::Change.schema_version(),
-            2,
-            "Change's `subject_id` became `subject_ids` and its plan-import `at` can tie"
+            3,
+            "Change's `subject_id` became `subject_ids` (gen 2) and 0.58a envelope fields (gen 3)"
         );
         assert_eq!(
             RecordKind::Review.schema_version(),
-            2,
-            "Review gained `review_id` in 0.30"
+            3,
+            "Review gained `review_id` (gen 2) and 0.58a envelope fields (gen 3)"
         );
         assert_eq!(
             RecordKind::Finding.schema_version(),
-            2,
-            "Finding gained `review_id` and `introduced_unknown` in 0.30"
+            3,
+            "Finding gained `review_id` and `introduced_unknown` (gen 2) and 0.58a envelope fields (gen 3)"
         );
         assert_eq!(
             RecordKind::Run.schema_version(),
-            1,
-            "Run's `at` is derivation-time, so its generations can never tie on `at`"
+            2,
+            "Run gained 0.58a envelope fields (gen 2)"
         );
         assert_eq!(
             RecordKind::Handoff.schema_version(),
-            1,
-            "Handoff's `at` is derivation-time, so its generations can never tie on `at`"
+            2,
+            "Handoff gained 0.58a envelope fields (gen 2)"
         );
         for kind in RecordKind::ALL {
             if matches!(
@@ -359,8 +500,8 @@ mod tests {
             }
             assert_eq!(
                 kind.schema_version(),
-                1,
-                "{kind:?} must stay at generation 1 until its records can tie on `at`"
+                2,
+                "{kind:?} is at generation 2 in 0.58a"
             );
         }
     }

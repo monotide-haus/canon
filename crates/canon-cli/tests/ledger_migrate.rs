@@ -437,7 +437,7 @@ const EVIDENCE_ADD: [&str; 16] = [
     "test-run",
     "--ref",
     "r",
-    "--verdict",
+    "--verification",
     "faithful",
 ];
 

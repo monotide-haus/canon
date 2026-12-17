@@ -2,6 +2,26 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## Unreleased
+
+Record envelope digests and authority, decision provenance quotes, verification vs. validation evidence split, kind registry and stability checks, and JSON Pointer locations (`canon-0-58-format`, #262). Release 0.58b (`canon-0-58b-migrate-dsse`) follows with record-format migration for older generations, `preservation_event` records, approval records replacing `Approved:` lines, and Ed25519 DSSE signatures.
+
+### Breaking
+
+- CLI flags: `--verdict` on `canon evidence add` and `canon evidence add-all` is replaced by `--verification` and `--validation` (`--verdict` is refused as `INPUT_INVALID`); `--relay-ref` (`session:<id>#<turn>`, `<scheme>:<id>`, or `https://` URL) and non-blank quoted words are required with `--relayed-via` on all seven relayed commands (`briefs approve`, `policy approve`, `changes defer`, `changes drop`, `changes reopen`, `divergences accept`, `migrate --commit`); `canon findings create` adds `--pointer <record path>#<json pointer>` and resolves ranged `--file-ref path:L` / `path:start-end` against the bound reviewed revision, refusing missing files or out-of-bounds ranges with `INPUT_INVALID` reason `FILE_REF_UNREADABLE` (plain paths without line numbers are unchanged).
+- `--input` JSON keys: `verdict` is replaced by `verification` and `validation` on evidence inputs; `pointer` is added on finding inputs; `relayRef` is required on relayed decision inputs.
+- Records: closed-kind records written by 0.58a bump their schema generation and require `digest` (`sha256:` over RFC 8785 JCS without `digest`), `authority`, and `activity` (on work-record kinds); evidence records carry `verification` or `validation` instead of `verdict`; review and acceptance `checks` pins carry `verification` or `validation`; findings carry optional `file_quote` and `pointer`; older-generation records remain readable as written without rewriting, while unknown generations, hybrid fields, missing digests, or missing quotes fail closed as `RECORD_CORRUPT` (`UNKNOWN_GENERATION`, `HYBRID_FIELDS`, `DIGEST_MISSING`, `QUOTE_MISSING`) and `canon gate check` reports `record-malformed` / `record-digest-mismatch`.
+- Files: `approval-relay.json` and `.canon/policy.approval.json` move to format 2 (`on_behalf_of`, `quoted_from`, `meaning`, `authority`); new `Approved:` lines in `brief.md` carry `(approval)` after the timestamp (outside the approval digest); `crates/canon-model/schemas/kinds.json` publishes the kind registry with lifecycle states, schema digests, and decision references. Broken `approval-relay.json` files refuse `canon briefs approve` with `RECORD_CORRUPT` (replacing `APPROVAL_RELAY_CORRUPT`).
+- Output: `canon status` bumps `statusVersion` from `4` to `5` and adds per-subject `validated` counts; `error.field` on refusals and `meta.warnings` uses RFC 6901 JSON Pointers (`/camelCase`, `/2/session`, `~0`/`~1` escaped) instead of flag spellings.
+
+### Added
+
+- RFC 8785 (JCS) self-describing `digest` sealed via `seal_record` on every closed-kind write across ledger, archive, `_staging`, and git-tier unarchived routes, plus optional JCS `digest` verification on namespaced overlay records.
+- Format-2 relayed decision provenance (`on_behalf_of`, `quoted_from`) with entry-first atomic crash recovery for `approval-relay.json` and `brief.md`, conflict detection (`APPROVAL_PROVENANCE_CONFLICT`), and `(approval)` display markers.
+- Separate `verification` and `validation` judgments on evidence and divergence acceptances, plus ALCOA+ `Original`, `Complete`, and `Consistent` (`evidence-inconsistent` advisory) summaries in `canon gate check`.
+- W3C Web Annotation `TextQuoteSelector` (`file_quote`) on ranged `--file-ref` citations and RFC 6901 `--pointer` references on findings resolved by target `digest` across ledger and archive.
+- Generated kind registry `crates/canon-model/schemas/kinds.json` with bidirectional structural stability checks against release tags.
+
 ## 0.57.0 (2026-12-17)
 
 Workflows, committed JSON Schemas for the files you write, delegated approvals bound to a digest, and the npm packages under the `@monotide` scope (`canon-0-58-workflow-step`, `canon-0-57-artifact-schemas`, `canon-0-57-fixes`, `canon-monotide-scope`, `canon-ci-pr-under-2min`, `canon-toolchain-unify`, #275, #259, #261, #260, #265, #271).

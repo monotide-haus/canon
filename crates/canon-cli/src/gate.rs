@@ -127,6 +127,34 @@ pub struct GateAdvisory {
     pub items: Vec<String>,
 }
 
+/// ALCOA+ `Original` evidence provenance grouping (0.58a F3).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateAlcoaOriginal {
+    pub report_bound: usize,
+    pub artifact_only: usize,
+    pub no_bound_source: usize,
+    pub no_digest: usize,
+}
+
+/// ALCOA+ `Complete` scenario verification completeness summary (0.58a F3).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateAlcoaComplete {
+    pub total_scenarios: usize,
+    pub unverified_scenarios: usize,
+    pub spec_coverage_configured: bool,
+}
+
+/// ALCOA+ summary reported by `canon gate check` (0.58a F3).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateAlcoaSummary {
+    pub original: GateAlcoaOriginal,
+    pub complete: GateAlcoaComplete,
+    pub inconsistent: usize,
+}
+
 /// `canon gate check`: violations and advisories. On exit 1 the report stays in `data`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -137,6 +165,8 @@ pub struct GateCheckReport<'a> {
     pub unverifiable: Option<bool>,
     pub violations: Vec<GateViolation<'a>>,
     pub advisories: Vec<GateAdvisory>,
+    /// ALCOA+ evidence provenance, completeness, and consistency summary (0.58a F3).
+    pub alcoa: GateAlcoaSummary,
 }
 
 impl crate::reports::Report for GateCheckReport<'_> {}
@@ -432,6 +462,67 @@ pub fn run_check(
             unstored.iter().map(canon_gate::UnstoredAttachment::line).collect(),
         ));
     }
+    // 0.58a F3: ALCOA+ Original, Complete, and Consistent summary.
+    let alcoa_raw = canon_gate::alcoa::summarize(&gate_context);
+    crate::say_raw!(
+        json,
+        "\nalcoa+: original(report-bound={}, artifact-only={}, no-bound-source={}, no-digest={}) complete(verified={}/{}, unverified={})\n",
+        alcoa_raw.original.report_bound,
+        alcoa_raw.original.artifact_only,
+        alcoa_raw.original.no_bound_source,
+        alcoa_raw.original.no_digest,
+        alcoa_raw
+            .complete
+            .total_scenarios
+            .saturating_sub(alcoa_raw.complete.unverified_scenarios),
+        alcoa_raw.complete.total_scenarios,
+        alcoa_raw.complete.unverified_scenarios,
+    );
+    if !alcoa_raw.inconsistent.is_empty() {
+        let items: Vec<String> = alcoa_raw
+            .inconsistent
+            .iter()
+            .map(|item| {
+                format!(
+                    "evidence-inconsistent {} ({}, role={}) on code tree {}: {:?} -> {:?}",
+                    item.subject,
+                    item.judgment_kind.as_str(),
+                    item.role.as_deref().unwrap_or("any"),
+                    item.code_tree,
+                    item.previous,
+                    item.latest
+                )
+            })
+            .collect();
+        let message = format!(
+            "{} evidence-inconsistent judgment flip(s) on the same code tree — not failing the gate",
+            items.len()
+        );
+        crate::say_raw!(
+            json,
+            "\nadvisory: {message}:\n{}\n",
+            items
+                .iter()
+                .map(|l| format!("  {l}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        advisories.push(advisory("evidence-inconsistent", message, items));
+    }
+    let alcoa = GateAlcoaSummary {
+        original: GateAlcoaOriginal {
+            report_bound: alcoa_raw.original.report_bound,
+            artifact_only: alcoa_raw.original.artifact_only,
+            no_bound_source: alcoa_raw.original.no_bound_source,
+            no_digest: alcoa_raw.original.no_digest,
+        },
+        complete: GateAlcoaComplete {
+            total_scenarios: alcoa_raw.complete.total_scenarios,
+            unverified_scenarios: alcoa_raw.complete.unverified_scenarios,
+            spec_coverage_configured: alcoa_raw.complete.spec_coverage_configured,
+        },
+        inconsistent: alcoa_raw.inconsistent.len(),
+    };
     // remote mode's three checks (0.51), fixed in the gate: the copy is fetched already (`remote::write::begin_for_call`)
     let remote = remote_failures(&repo, from_ci, branch);
     for failure in &remote {
@@ -466,6 +557,7 @@ pub fn run_check(
         unverifiable: None,
         violations,
         advisories,
+        alcoa,
     };
     if unverifiable {
         // Nothing was examined: a vacuous pass must not read as clean (D3).
@@ -1452,10 +1544,19 @@ pub(crate) fn refused_promotion(refused: &[canon_gate::promote::Refused]) -> Cli
     let mut causes: Vec<crate::gate_refusal::Cause> = refused
         .iter()
         .map(|r| {
-            crate::gate_refusal::Cause::new(
-                crate::gate_refusal::PROMOTION_CODE,
-                format!("{}: {}", r.violation.subject, r.violation.detail),
-            )
+            let msg = format!("{}: {}", r.violation.subject, r.violation.detail);
+            let corrupt_reason = crate::cli_error::record_corrupt_reason(&r.violation.detail);
+            if r.violation.class == canon_gate::FailureClass::RecordMalformed
+                || corrupt_reason.is_some()
+            {
+                crate::gate_refusal::Cause {
+                    code: "RECORD_CORRUPT",
+                    reason: corrupt_reason,
+                    message: msg,
+                }
+            } else {
+                crate::gate_refusal::Cause::new(crate::gate_refusal::PROMOTION_CODE, msg)
+            }
         })
         .collect();
     if causes.is_empty() {

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="13" skipped="0" failures="0" errors="0" uuid="e0621170-2f66-478a-bba5-a442d9fa66be" timestamp="2026-12-17T10:16:08.492+00:00" time="5.083">
+    <testsuite name="canon-cli::record_format_058a" tests="13" skipped="0" errors="0" failures="0">
+        <testcase name="format_registry_01_kinds_registry_lists_stable_and_withdrawn_kinds" classname="canon-cli::record_format_058a" timestamp="2026-12-17T10:16:08.493+00:00" time="0.028"/>
+        <testcase name="format_registry_02_incompatible_schema_changes_fail_stability_check" classname="canon-cli::record_format_058a" timestamp="2026-12-17T10:16:08.523+00:00" time="0.033"/>
+        <testcase name="format_pointer_01_json_pointer_fields_and_schema_walk" classname="canon-cli::record_format_058a" timestamp="2026-12-17T10:16:08.493+00:00" time="2.625"/>
+        <testcase name="format_consumer_02_mixed_generation_corrupt_record_fails_gate_and_query" classname="canon-cli::record_format_058a" timestamp="2026-12-17T10:16:08.493+00:00" time="2.683"/>
+        <testcase name="format_envelope_02_overlay_optional_digest_and_tamper_failure" classname="canon-cli::record_format_058a" timestamp="2026-12-17T10:16:08.493+00:00" time="2.828"/>
+        <testcase name="format_provenance_02_relayed_change_state_and_policy_provenance_failures" classname="canon-cli::record_format_058a" timestamp="2026-12-17T10:16:08.493+00:00" time="2.874"/>
+        <testcase name="format_envelope_01_digest_authority_activity_and_tamper_failure" classname="canon-cli::record_format_058a" timestamp="2026-12-17T10:16:08.493+00:00" time="3.797"/>
+        <testcase name="format_envelope_02_legacy_generations_pass_and_malformed_fail_closed" classname="canon-cli::record_format_058a" timestamp="2026-12-17T10:16:08.493+00:00" time="4.177"/>
+        <testcase name="format_consumer_01_mixed_057_058a_fixture_and_caller_audit" classname="canon-cli::record_format_058a" timestamp="2026-12-17T10:16:08.493+00:00" time="4.255"/>
+        <testcase name="format_provenance_01_relayed_brief_format2_crash_recovery_and_failures" classname="canon-cli::record_format_058a" timestamp="2026-12-17T10:16:08.493+00:00" time="4.264"/>
+        <testcase name="format_pointer_02_finding_pointer_resolves_across_archive_and_refuses_bad_targets" classname="canon-cli::record_format_058a" timestamp="2026-12-17T10:16:08.493+00:00" time="4.569"/>
+        <testcase name="format_evidence_02_alcoa_summary_and_ranged_file_ref_failures" classname="canon-cli::record_format_058a" timestamp="2026-12-17T10:16:08.493+00:00" time="4.658"/>
+        <testcase name="format_evidence_01_verification_validation_decision_table_and_refusals" classname="canon-cli::record_format_058a" timestamp="2026-12-17T10:16:08.493+00:00" time="5.081"/>
+    </testsuite>
+</testsuites>

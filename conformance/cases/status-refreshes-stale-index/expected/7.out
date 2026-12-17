@@ -1,3 +1,5 @@
 canon gate check: clean (0 violations)
 
 advisory: spec_coverage is off — 1 scenario(s) are not checked for evidence; see .canon/policy.yaml
+
+alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=1, no-digest=0) complete(verified=1/1, unverified=0)

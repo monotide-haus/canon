@@ -4,13 +4,15 @@
     "role": "implementer"
   },
   "at": "2026-07-20T12:00:00Z",
+  "authority": "unapproved-policy",
   "change_ids": [
     "s36-subject-domain-loop"
   ],
+  "digest": "sha256:4fe661dad80b325f2e10909cfb76f7028d5c5d4392582d64231ce83bc935afc6",
   "domain": "dev",
   "kind": "subject",
   "owner_role": "implementer",
-  "schema": 1,
+  "schema": 2,
   "status": "building",
   "subject_id": "subject-domain-loop",
   "summary": "the durable product unit teams plan, design, build, and measure",

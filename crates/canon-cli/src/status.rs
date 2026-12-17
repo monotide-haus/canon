@@ -140,8 +140,10 @@ use crate::role::Role;
 /// a subject's `brief` is replaced by `briefs`, one entry per change the
 /// subject answers for (tagged, approved or chore), each with its `status`
 /// and `reason`; `pendingDrafts` holds only drafts, and `flow` the steps of
-/// every tagged change.
-const STATUS_VERSION: u32 = 4;
+/// every tagged change. `5` (0.58a): subjects gain `validated` (verification +
+/// faithful validation with no divergent validation), and `divergent`/`accepted`
+/// follow the 0.58a F3 verification+validation decision table.
+const STATUS_VERSION: u32 = 5;
 
 /// The most `next:` entries status prints.
 pub const NEXT_LIMIT: usize = 5;
@@ -317,9 +319,11 @@ pub struct SubjectSummary {
     pub scenarios: usize,
     /// Owned scenarios `exclude_lanes` removes from every count.
     pub excluded: usize,
-    /// Counted scenarios with a ledger verdict.
+    /// Counted scenarios with a verification judgment.
     pub evidenced: usize,
-    /// Counted scenarios whose latest verdict (for some role) is divergent.
+    /// Counted scenarios that have a verification, at least one faithful validation, and no divergent validation (0.58a F3).
+    pub validated: usize,
+    /// Counted scenarios whose latest verification or validation is divergent and uncovered (0.58a F3).
     pub divergent: usize,
     /// Counted divergent scenarios a reviewer accepted as known gaps
     /// (`canon divergences accept`) whose acceptance still holds, each as
@@ -584,10 +588,21 @@ fn evidence_totals(
 /// [`SubjectSummary::approval`]: the newest `Approved:` line among the subject's approved briefs. The line reads
 /// `<by> <when> — "<note>" … (brief sha256:<digest>)`; the `ref` is the entry of that digest in the change's `approval-relay.json`.
 fn latest_approval(repo: &Path, briefs: &[BriefStatus]) -> Option<SubjectApproval> {
-    // `<by> <when>` is what precedes ` — "`; the name may hold spaces, the time never does.
+    // `<by> <when> [(<meaning>)]` precedes ` — "`; strip optional trailing `(<meaning>)` (0.58a F2).
     let who_when = |line: &str| {
-        line.split_once(" — \"")
-            .and_then(|(head, _)| head.rsplit_once(' '))
+        let (head, _) = line.split_once(" — \"")?;
+        let head = head.trim_end();
+        let head_no_meaning = head
+            .rsplit_once(' ')
+            .and_then(|(rest, last)| {
+                last.strip_prefix('(')
+                    .and_then(|s| s.strip_suffix(')'))
+                    .filter(|m| canon_model::ApprovalMeaning::parse(m).is_some())
+                    .map(|_| rest.trim_end())
+            })
+            .unwrap_or(head);
+        head_no_meaning
+            .rsplit_once(' ')
             .map(|(by, when)| (by.to_string(), when.to_string()))
     };
     let (brief, by, when) = briefs
@@ -606,12 +621,15 @@ fn latest_approval(repo: &Path, briefs: &[BriefStatus]) -> Option<SubjectApprova
             .1
             .split(')')
             .next()?;
-        // A file that cannot be read shows no reference and says so (0.57); `status` goes on.
-        crate::approval_relay::reference_of(&repo.join(brief.brief.as_deref()?), digest)
-            .unwrap_or_else(|e| {
-                crate::json_out::warn("APPROVAL_RELAY_UNREADABLE", format!("{e}; the approval's reference is not shown (restore the file from git, or repair it)"));
-                None
-            })
+        // A file that cannot be read shows no reference and says so (0.57/0.58a); `status` goes on.
+        crate::approval_relay::entry_of(&repo.join(brief.brief.as_deref()?), digest, Some(&when))
+            .map_or_else(
+                |e| {
+                    crate::json_out::warn("APPROVAL_RELAY_UNREADABLE", format!("{e}; the approval's reference is not shown (restore the file from git, or repair it)"));
+                    None
+                },
+                |opt| opt.map(|entry| entry.reference().to_string()),
+            )
     });
     Some(SubjectApproval {
         approved_by: by,
@@ -1545,16 +1563,21 @@ fn summarize(
     let distinct_actor = rr.is_some_and(|rr| rr.distinct_actor);
 
     let mut evidenced = 0;
+    let mut validated = 0;
     let mut divergent = 0;
     let mut accepted_divergences = Vec::new();
     for scenario in &counted {
-        let (has, diverged) = joins.verdict_state(scenario);
+        let (has, _) = joins.verdict_state(scenario);
         evidenced += usize::from(has);
-        match canon_gate::acceptance::held(ctx, scenario) {
-            Some(canon_gate::acceptance::Held::Holds(acceptance)) if diverged => {
+        validated += usize::from(canon_gate::acceptance::is_validated(ctx, scenario));
+        if canon_gate::acceptance::uncovered_divergence(ctx, scenario).is_some() {
+            divergent += 1;
+        } else if canon_gate::acceptance::is_accepted(ctx, scenario) {
+            if let Some(canon_gate::acceptance::Held::Holds(acceptance)) =
+                canon_gate::acceptance::held(ctx, scenario)
+            {
                 accepted_divergences.push(acceptance.line());
             }
-            _ => divergent += usize::from(diverged),
         }
     }
     let gaps: Vec<ReviewGapKind> = counted
@@ -1639,6 +1662,7 @@ fn summarize(
         scenarios: counted.len(),
         excluded,
         evidenced,
+        validated,
         divergent,
         accepted_divergences,
         reviewed,
@@ -2227,7 +2251,7 @@ fn subject_steps(
                 actor: StepActor::Agent,
                 role: Some(Role::Implementer),
                 command: format!(
-                    "canon evidence add --scenario {} --project {} --class test-run --role implementer --actor <unit> --session <session> --verdict faithful --ref \"<test command>\"",
+                    "canon evidence add --scenario {} --project {} --class test-run --role implementer --actor <unit> --session <session> --verification faithful --ref \"<test command>\"",
                     first.scenario_id.as_str(),
                     first.project_id.as_str()
                 ),
@@ -2259,7 +2283,7 @@ fn subject_steps(
                 actor: StepActor::Agent,
                 role: Some(Role::Implementer),
                 command: format!(
-                    "canon evidence add --scenario {} --project {} --class test-run --role implementer --actor <unit> --session <session> --verdict faithful --ref \"<test command>\"",
+                    "canon evidence add --scenario {} --project {} --class test-run --role implementer --actor <unit> --session <session> --verification faithful --ref \"<test command>\"",
                     first.scenario_id.as_str(),
                     first.project_id.as_str()
                 ),
@@ -2508,6 +2532,9 @@ pub fn render(report: &StatusReport) -> String {
                 let _ = write!(line, " (+{} excluded by lane)", s.excluded);
             }
             let _ = write!(line, ", {} evidenced", s.evidenced);
+            if s.validated > 0 {
+                let _ = write!(line, ", {} validated", s.validated);
+            }
             if s.divergent > 0 {
                 let _ = write!(line, ", {} divergent", s.divergent);
             }

@@ -2,3 +2,5 @@ canon gate check: 1 violation(s)
 
 uncovered-cell (1):
   uncovered-cell root — spec root `root` (`specs`) is on the pre-0.17 layout (`features/kind=feature/area=cart/add.feature` sits under `features/`); canon reads `kind=feature/area=<area>/<surface>.feature` directly under the root, and `canon migrate` moves `features/kind=feature/` there; until then its scenarios are not graded
+
+alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=0, no-digest=0) complete(verified=0/0, unverified=0)

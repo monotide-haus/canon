@@ -10,6 +10,7 @@ pub const SITES: &[Site] = &[
     site("brief_approve.rs:check_approve:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["digest", "relayed-via", "delegated"] }),
     site("brief_approve.rs:check_approve:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["actor", "relayed-via", "delegated"] }),
     site("brief_approve.rs:check_digests_cover:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["digest", "changes"] }),
+    site("brief_approve.rs:check_one:INPUT_INVALID#1", Kind::Precondition("reads approval-relay.json and brief.md to detect conflicting provenance on an already-paired approval")),
     site("delegation.rs:check_arguments:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["delegated", "as"] }),
     site("delegation.rs:check_arguments:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["delegated", "actor"] }),
     site("delegation.rs:check_arguments:INPUT_INVALID#3", Kind::Validator { command: "briefs approve", arguments: &["delegated", "actor"] }),
@@ -40,13 +41,16 @@ pub const SITES: &[Site] = &[
     site("learn.rs:rollback_refusal:STRATEGY_ARGUMENT_INVALID#1", Kind::Unreachable("the domains of `--reason` and `--actor` refuse a blank one first (the rollback's own check is the library's, for a caller that has no command line)")),
     site("learn.rs:run_rollback:STRATEGY_ARGUMENT_INVALID#2", Kind::Unreachable("--approval-at is normalised to RFC 3339 by clap's value parser before the handler runs; the calendar check is the validator of `strategy rollback`")),
     // policy approve
-    site("policy_approval.rs:run_approve:APPROVAL_INVALID#1", Kind::Precondition("the code of the policy record's own refusals (no policy file, an unreadable one); a blank approver is refused before it, by the domain of `--approver`")),
+    site("policy_approval.rs:run_approve_with_quote:APPROVAL_INVALID#1", Kind::Precondition("the code of the policy record's own refusals (no policy file, an unreadable one); a blank approver is refused before it, by the domain of `--approver`")),
     // relayed approvals
     site("relay.rs:check_role:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["relayed-via", "as"] }),
     site("relay.rs:check_via:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["relayed-via"] }),
     site("relay.rs:check_actor:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["relayed-via", "actor"] }),
     site("relay.rs:check_actor:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["relayed-via", "actor"] }),
     site("relay.rs:check_answer:INPUT_INVALID#1", Kind::Validator { command: "policy approve", arguments: &["relayed-via", "approver", "note"] }),
+    site("relay.rs:check_answer:INPUT_INVALID#2", Kind::Validator { command: "policy approve", arguments: &["relayed-via", "approver", "note"] }),
+    site("relay.rs:check_relay_ref:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["relayed-via", "relay-ref"] }),
+    site("relay.rs:check_relay_ref:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["relayed-via", "relay-ref"] }),
     // brief approve --digest
     site("brief_approve.rs:shown_digests:INPUT_INVALID#1", Kind::Domain { command: "briefs approve", argument: "digest" }),
     site("brief_approve.rs:shown_digests:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["digest"] }),

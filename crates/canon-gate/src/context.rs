@@ -223,14 +223,63 @@ impl GateContext {
             read_corpus_kind(&tier, RecordKind::ChangeState, &mut corpus_violations)?;
         let set_aside = crate::set_aside::SetAside::from_states(&change_states);
 
-        // A file named by the 0.29 rule is reported whatever kind it is (F2): it is never used for a
-        // verdict, so the one gate code `old-layout` says what to do, instead of a silent empty corpus.
+        // A file named by the 0.29 rule or failing 0.58a strict envelope/digest checks is
+        // reported whatever kind it is (F1/F2): never silently skipped.
         violations.extend(tier.legacy_kind_dir_violations()?);
-        let (old_layout, corpus_violations): (Vec<_>, Vec<_>) = corpus_violations
+        let (blocking_corpus, corpus_violations): (Vec<_>, Vec<_>) = corpus_violations
             .into_iter()
-            .partition(|(_, violation)| violation.class == canon_model::FailureClass::OldLayout);
-        violations.extend(old_layout.into_iter().map(|(_, violation)| violation));
+            .partition(|(_, violation)| {
+                matches!(
+                    violation.class,
+                    canon_model::FailureClass::OldLayout
+                        | canon_model::FailureClass::RecordDigestMismatch
+                        | canon_model::FailureClass::RecordMalformed
+                )
+            });
+        violations.extend(blocking_corpus.into_iter().map(|(_, violation)| violation));
 
+        // 0.58a F1: also verify remaining closed-kind dirs in ledger, committed archive records,
+        // and namespaced overlay records carrying a JCS `digest`.
+        for extra_kind in [
+            RecordKind::Task,
+            RecordKind::Run,
+            RecordKind::Handoff,
+            RecordKind::Trajectory,
+            RecordKind::StrategyItem,
+            RecordKind::WorkflowEvent,
+        ] {
+            if let Ok(extra_read) = tier.read(&TierQuery::kind(extra_kind)) {
+                for v in extra_read.violations {
+                    if matches!(
+                        v.class,
+                        canon_model::FailureClass::RecordDigestMismatch
+                            | canon_model::FailureClass::RecordMalformed
+                            | canon_model::FailureClass::OldLayout
+                    ) {
+                        violations.push(v);
+                    }
+                }
+            }
+        }
+        if let Some(archive_root) = canon_store::archive::archive_root_of(&ctx.ledger_root) {
+            if archive_root.is_dir() {
+                let archive_tier = GitTier::new(&archive_root);
+                if let Ok(scan) = archive_tier.scan_corpus() {
+                    for v in scan.violations {
+                        if matches!(
+                            v.class,
+                            canon_model::FailureClass::RecordDigestMismatch
+                                | canon_model::FailureClass::RecordMalformed
+                        ) {
+                            violations.push(v);
+                        }
+                    }
+                }
+            }
+        }
+        if let Ok(overlay_violations) = tier.verify_overlay_digests() {
+            violations.extend(overlay_violations);
+        }
         Ok(Self {
             ctx,
             policy,
@@ -425,7 +474,7 @@ mod tests {
             .expect("load over a fixture with one real record");
         assert_eq!(gate_context.evidence.len(), 1);
         assert!(gate_context.violations.is_empty());
-        assert_eq!(gate_context.evidence[0].verdict, EvidenceVerdict::Faithful);
+        assert_eq!(gate_context.evidence[0].verification_verdict(), Some(EvidenceVerdict::Faithful));
     }
 
     /// Plant `body` at the exact ledger path its own content resolves to,

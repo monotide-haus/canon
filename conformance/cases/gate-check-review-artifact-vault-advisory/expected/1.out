@@ -4,3 +4,5 @@ advisory: spec_coverage is off — 2 scenario(s) are not checked for evidence; s
 
 evidence artifacts: 1 bound file(s) not in the artifact store — not failing the gate; run `canon artifacts store` to store them before the working tree changes:
   unstored cart.add.01 reports/cart-badge.png (sha256 98480205986e97b7aebbc23224203c1dc96c32eeacf9237258980f436c985b79, review by `reviewer-2`) is verified against the working tree only
+
+alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=0, no-digest=0) complete(verified=0/2, unverified=2)

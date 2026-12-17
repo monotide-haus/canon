@@ -125,7 +125,7 @@ fn record_scenario_divergence(repo: &Path, home: &Path) {
             "test-run",
             "--ref",
             "npm test",
-            "--verdict",
+            "--verification",
             "divergent",
             "--summary",
             "1 failed",

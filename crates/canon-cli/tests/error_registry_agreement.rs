@@ -21,14 +21,14 @@ use harness::*;
 
 #[test]
 fn the_specs_error_list_is_the_registry() {
-    let listed = spec()["errors"]["errors"].as_array().expect("errors");
+    let listed = canon_cli::spec::errors(spec()).expect("errors")["errors"].as_array().expect("errors");
     assert_eq!(listed.len(), all_codes().len());
     for (row, info) in listed.iter().zip(all_codes()) {
         assert_eq!(row["code"], info.code);
         assert_eq!(row["refused"], info.refused);
         assert_eq!(row["retryable"], info.retryable);
     }
-    let warnings = spec()["warnings"]["warnings"].as_array().expect("warnings");
+    let warnings = canon_cli::spec::warnings(spec()).expect("warnings")["warnings"].as_array().expect("warnings");
     assert_eq!(warnings.len(), canon_cli::cli_error::all_warnings().len());
     for (row, info) in warnings.iter().zip(canon_cli::cli_error::all_warnings()) {
         assert_eq!(row["code"].as_str(), Some(info.code));

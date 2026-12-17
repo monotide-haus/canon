@@ -1,9 +1,12 @@
 {
+  "activity": "scenario-review",
   "actor": {
     "agent_id": "codex-cli",
     "role": "implementer"
   },
   "at": "2026-07-10T12:00:00Z",
+  "authority": "unapproved-policy",
+  "digest": "sha256:ed36b50c7dcbf8c946d2c91f0fd1ef108ea67ba3cfda7ddb02a2dbe5d3e76477",
   "kind": "review",
   "pin": "9c93d024b1a2",
   "project_id": "root",
@@ -13,5 +16,5 @@
   "review_id": "01J9ZXQ4M2K7V8R3T5W6Y0N1PA",
   "reviewer": "reviewer",
   "scenario_id": "world.place-lock.01",
-  "schema": 2
+  "schema": 3
 }

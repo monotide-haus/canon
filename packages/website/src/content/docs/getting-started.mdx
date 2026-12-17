@@ -89,8 +89,8 @@ is attributed, and is fresh — never on a self-report. See
      names it, and `canon status` shows it. The gate grades the work
      against the policy, so a human approves it, in the same answer that
      approves a subject's brief, and the agent records that answer with one
-     call, `canon briefs approve --approver <the human> --note "<their words>"
-     --relayed-via <the question tool>` (the record says an agent relayed it),
+    call, `canon briefs approve --approver <the human> --note "<their words>"
+    --relayed-via <the question tool> --relay-ref <source>` (the record says an agent relayed it),
      which records both; until then `canon gate check` and `canon status` print an advisory.
    - **A canon block in `AGENTS.md`**, between `<!-- canon:begin -->` and
      `<!-- canon:end -->`. It tells any agent that features are managed
@@ -142,7 +142,7 @@ is attributed, and is fresh — never on a self-report. See
    approval counts; a question or a condition is a revision request. When the
    human approves it, the agent records the answer with `canon briefs approve
    add-login --approver <the human> --note "<their words>" --relayed-via <the
-   question tool> --digest add-login=<the digest shown>`, which writes the
+   question tool> --relay-ref <source> --digest add-login=<the digest shown>`, which writes the
    `Approved:` line, bound to the brief's text and marked as relayed, and the
    policy approval together. `approval: { relay: deny }` in `canon.yaml`
    refuses that, and the human runs the command. A

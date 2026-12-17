@@ -99,39 +99,88 @@ pub fn check_identity(record: &EvidenceRecord) -> Vec<String> {
     }
 }
 
-/// What `scenario`'s evidence says now: per role, the latest record's
-/// verdict and check identity, in `(role, verdict, checks)` order.
+/// What `scenario`'s verification evidence says now: per role, the latest verification record's
+/// verdict and check identity, in normalized pin order.
 pub fn current_checks(ctx: &GateContext, scenario: &Scenario) -> Vec<CheckPin> {
-    let latest = latest_of(
-        &ctx.evidence_index().stamps,
-        scenario_evidence_at(ctx, scenario),
-        |i| {
-            ctx.evidence[i]
+    current_checks_for(ctx, scenario, None, canon_model::EvidenceJudgmentKind::Verification)
+}
+
+/// What `scenario`'s evidence says now for a specific judgment kind (and optional single role):
+/// `verification` or `validation`. When `filter_role` is `Some(r)`, keeps only that role's pin.
+pub fn current_checks_for(
+    ctx: &GateContext,
+    scenario: &Scenario,
+    filter_role: Option<&str>,
+    want_kind: canon_model::EvidenceJudgmentKind,
+) -> Vec<CheckPin> {
+    let matching = scenario_evidence_at(ctx, scenario).into_iter().filter(|&i| {
+        let rec = &ctx.evidence[i];
+        let kind_ok = match want_kind {
+            canon_model::EvidenceJudgmentKind::Verification => rec.verification_verdict().is_some(),
+            canon_model::EvidenceJudgmentKind::Validation => rec.validation_verdict().is_some(),
+        };
+        if !kind_ok {
+            return false;
+        }
+        match filter_role {
+            Some(r) => rec
                 .envelope
                 .actor
                 .role
                 .as_ref()
-                .map(|r| r.as_str().to_string())
-        },
-    );
+                .map(canon_model::RoleId::as_str)
+                == Some(r),
+            None => true,
+        }
+    });
+    let latest = latest_of(&ctx.evidence_index().stamps, matching, |i| {
+        ctx.evidence[i]
+            .envelope
+            .actor
+            .role
+            .as_ref()
+            .map(|r| r.as_str().to_string())
+    });
     let mut pins: Vec<CheckPin> = latest
         .into_iter()
-        .map(|i| {
+        .filter_map(|i| {
             let record = &ctx.evidence[i];
-            CheckPin {
-                role: record
-                    .envelope
-                    .actor
-                    .role
-                    .as_ref()
-                    .map(|r| r.as_str().to_string()),
-                verdict: record.verdict,
-                checks: check_identity(record),
+            let role = record
+                .envelope
+                .actor
+                .role
+                .as_ref()
+                .map(|r| r.as_str().to_string());
+            let checks = check_identity(record);
+            match want_kind {
+                canon_model::EvidenceJudgmentKind::Verification => record
+                    .verification_verdict()
+                    .map(|v| CheckPin::for_verification(role, v, checks)),
+                canon_model::EvidenceJudgmentKind::Validation => record
+                    .validation_verdict()
+                    .map(|v| CheckPin::for_validation(role, v, checks)),
             }
         })
         .collect();
     pins.sort();
     pins
+}
+
+type NormalizedPin = (
+    Option<String>,
+    Option<(canon_model::EvidenceJudgmentKind, canon_model::EvidenceVerdict)>,
+    Vec<String>,
+);
+
+/// Normalized comparison key for [`CheckPin`] so an older-generation pin (`verdict: Some(v)`)
+/// matches a 0.58a pin (`verification: Some(v)`) while never crossing `verification` and `validation`.
+fn normalized_pins(pins: &[CheckPin]) -> Vec<NormalizedPin> {
+    let mut out: Vec<_> = pins
+        .iter()
+        .map(|p| (p.role.clone(), p.judgment(), p.checks.clone()))
+        .collect();
+    out.sort();
+    out
 }
 
 /// The spec pin `scenario` offers now: its `scenario_digest` (scope
@@ -187,10 +236,8 @@ pub fn drift(pins: Option<&ReviewPins>, scenario: &Scenario, now: &[CheckPin]) -
         PinnedSpec::Scenario => scenario.scenario_digest.as_ref() == Some(&pins.scenario_digest),
         PinnedSpec::Brief => false,
     };
-    let mut pinned = pinned_checks.clone();
-    pinned.sort();
     let spec = (!spec_current).then_some(pins.scenario_digest_scope);
-    let evidence = pinned != now;
+    let evidence = normalized_pins(pinned_checks) != normalized_pins(now);
     (spec.is_some() || evidence).then_some(Drift {
         spec,
         evidence,
@@ -203,9 +250,7 @@ pub fn drift(pins: Option<&ReviewPins>, scenario: &Scenario, now: &[CheckPin]) -
 /// before 0.23) is never current.
 pub fn evidence_current(pinned: Option<&[CheckPin]>, now: &[CheckPin]) -> bool {
     let Some(pinned) = pinned else { return false };
-    let mut pinned = pinned.to_vec();
-    pinned.sort();
-    pinned == now
+    normalized_pins(pinned) == normalized_pins(now)
 }
 
 /// Re-verification (0.22 D2): the scenarios `subject` owns that have

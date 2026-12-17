@@ -13,6 +13,7 @@ fn query_error(error: &crate::query::QueryError) -> CliError {
     match error {
         crate::query::QueryError::Open(open) => crate::read_cause::store_cli_error(open),
         crate::query::QueryError::Store(store) => query_failure(&store.to_string()),
+        crate::query::QueryError::Corrupt(v) => crate::cli_error::record_corrupt_from_violation(v),
     }
 }
 
@@ -396,10 +397,10 @@ pub(crate) fn run_retrieve(
             use crate::retrieve::RetrieveCliError as E;
             // How the call scopes the retrieval is its usage; only a regime key that cannot be derived is the retrieval's own failure.
             let error = match &e {
-                E::NoScope => crate::cli_error::refused("INPUT_INVALID", e.to_string()).reason("VALIDATOR").field("--regime").expected(["--regime", "--domain"]).hint(atip::Hint::text("canon retrieve --for-role <ROLE> --domain <DOMAIN>")),
-                E::ScopeConflict => crate::cli_error::refused("INPUT_INVALID", e.to_string()).reason("VALIDATOR").field(if domain.is_none() { "--subject" } else { "--regime" }).expected(["--regime", "--domain"]).hint(atip::Hint::text("pass --regime or --domain, not both")),
-                E::SubjectWithoutDomain => crate::cli_error::refused("INPUT_INVALID", e.to_string()).reason("VALIDATOR").field("--subject").hint(atip::Hint::text("add --domain <DOMAIN>, or drop --subject")),
-                E::RoleRegimeMismatch { .. } => crate::cli_error::refused("INPUT_INVALID", "the role segment of --regime is not the role --for-role names").reason("VALIDATOR").field("--regime").hint(atip::Hint::text("pass the same role to --for-role and --regime (`canon regime-show` prints a valid key)")),
+                E::NoScope => crate::cli_error::refused("INPUT_INVALID", e.to_string()).reason("VALIDATOR").field("/regime").expected(["--regime", "--domain"]).hint(atip::Hint::text("canon retrieve --for-role <ROLE> --domain <DOMAIN>")),
+                E::ScopeConflict => crate::cli_error::refused("INPUT_INVALID", e.to_string()).reason("VALIDATOR").field(if domain.is_none() { "/subject" } else { "/regime" }).expected(["--regime", "--domain"]).hint(atip::Hint::text("pass --regime or --domain, not both")),
+                E::SubjectWithoutDomain => crate::cli_error::refused("INPUT_INVALID", e.to_string()).reason("VALIDATOR").field("/subject").hint(atip::Hint::text("add --domain <DOMAIN>, or drop --subject")),
+                E::RoleRegimeMismatch { .. } => crate::cli_error::refused("INPUT_INVALID", "the role segment of --regime is not the role --for-role names").reason("VALIDATOR").field("/regime").hint(atip::Hint::text("pass the same role to --for-role and --regime (`canon regime-show` prints a valid key)")),
                 E::DerivationFailed { .. } => crate::cli_error::refused("RETRIEVE_INVALID", e.to_string()).hint(atip::Hint::text("check --domain and --subject (`canon regime-show` prints a valid key) and that the repo directory has a usable name")),
             };
             ExitCode::from(error.emit("canon retrieve", json))

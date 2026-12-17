@@ -256,6 +256,9 @@ pub fn validate_body(kind: RecordKind, raw: &RawRecord) -> Result<(), EvidenceVi
                 })
         };
     }
+    // 0.58a F1: strict generation-dispatch envelope, JCS digest, authority, activity and
+    // hybrid-field validation runs uniformly on every closed-kind read route.
+    crate::envelope_check::validate_record(kind, raw)?;
 
     match kind {
         RecordKind::Change => try_deserialize!(Change),

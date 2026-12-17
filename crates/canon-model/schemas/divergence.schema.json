@@ -4,12 +4,30 @@
   "description": "A tracked divergence (join-spine `scenario_id` row). `run_seq`/\n`round` are the fold-ordering fields the design doc's Risk section\ncalls out for `Divergence`/`EvidenceRecord` — mirrors\n`divergence-log.md`'s \"serialized-integrator monotonic `run_seq`\n(primary), `round` (tiebreak-only)\" fold rule; the fold algorithm\nitself lives in [`crate::fold`]. `project_id` is REQUIRED (design\nD6, clean cutover) and, together with `scenario_id`, is the fold's\ngrouping key.",
   "type": "object",
   "properties": {
+    "activity": {
+      "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordActivity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "actor": {
       "$ref": "#/$defs/Actor"
     },
     "at": {
       "type": "string",
       "format": "date-time"
+    },
+    "authority": {
+      "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "code_tree": {
       "description": "The git tree id of the code the writing command saw (0.28 D7b):\nthe working tree for the default `HEAD`, the commit's own code for\nan explicit rev; `.canon/`, spec roots and `code.exclude` are not\npart of it. Absent on a record written before 0.28.",
@@ -20,6 +38,13 @@
     },
     "detail": {
       "type": "string"
+    },
+    "digest": {
+      "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "kind": {
       "$ref": "#/$defs/RecordKind"
@@ -168,12 +193,41 @@
             "null"
           ]
         },
+        "validation": {
+          "description": "0.58a validation verdict (F3).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceVerdict"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "verdict": {
-          "$ref": "#/$defs/EvidenceVerdict"
+          "description": "Legacy pre-0.58a verdict (reads as `verification`). Absent on 0.58a+ records.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceVerdict"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verification": {
+          "description": "0.58a verification verdict (F3).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceVerdict"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
-        "verdict",
         "checks"
       ]
     },
@@ -243,6 +297,35 @@
                   ],
                   "format": "date-time"
                 },
+                "judgment_kind": {
+                  "description": "Which judgment kind this acceptance covers (`verification` or `validation`, 0.58a F3).\nAbsent on pre-0.58a acceptances (which cover `verification`).",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/EvidenceJudgmentKind"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "on_behalf_of": {
+                  "description": "Human principal on whose behalf an agent relayed this acceptance (0.58a F2).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quoted_from": {
+                  "description": "Source and verbatim quote for a relayed acceptance (0.58a F2).",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/QuotedFrom"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "reason": {
                   "type": "string"
                 },
@@ -251,6 +334,17 @@
                   "anyOf": [
                     {
                       "$ref": "#/$defs/ApprovalRelay"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "role": {
+                  "description": "Role whose divergent judgment this acceptance covers (0.58a F3). Absent on pre-0.58a acceptances\n(which cover every role's verification).",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/RoleId"
                     },
                     {
                       "type": "null"
@@ -273,6 +367,14 @@
             "accepted"
           ]
         }
+      ]
+    },
+    "EvidenceJudgmentKind": {
+      "description": "Which half of the verification/validation split an evidence record or\nacceptance pin carries (F3).",
+      "type": "string",
+      "enum": [
+        "verification",
+        "validation"
       ]
     },
     "EvidencePin": {
@@ -303,6 +405,58 @@
     "ProjectId": {
       "description": "`[a-z0-9][a-z0-9-]*` — lowercase alnum + hyphen, first character alphanumeric, no underscore (keeps the `__` natural-key separator unambiguous) — joins: not a join-spine key; composite identity prefix on Scenario/Review/Divergence natural keys (`<project_id>__<scenario_id>…`), optional on EvidenceRecord",
       "type": "string"
+    },
+    "QuotedFrom": {
+      "description": "W3C Web Annotation TextQuoteSelector for a relayed human decision (F2).",
+      "type": "object",
+      "properties": {
+        "exact": {
+          "description": "Verbatim words as given by the human; never blank.",
+          "type": "string"
+        },
+        "prefix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Where the human said the words (`session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`).",
+          "type": "string"
+        },
+        "suffix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "via": {
+          "description": "The question tool used to ask the human (`ask`, `AskUserQuestion`, `chat`, ...).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "via",
+        "exact"
+      ]
+    },
+    "RecordActivity": {
+      "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+      "type": "string",
+      "enum": [
+        "plan-review",
+        "change-review",
+        "scenario-review",
+        "verification",
+        "validation",
+        "audit",
+        "finding-raised",
+        "finding-closed",
+        "deferral",
+        "drop",
+        "reopening"
+      ]
     },
     "RecordKind": {
       "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",

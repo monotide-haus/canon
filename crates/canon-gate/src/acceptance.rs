@@ -23,12 +23,14 @@
 use canon_model::records::{Divergence, DivergenceStatus};
 use std::collections::BTreeSet;
 
-use canon_model::{EvidenceVerdict, ProjectId, Scenario, ScenarioId, SessionId};
+use canon_model::{
+    EvidenceJudgmentKind, EvidenceVerdict, ProjectId, Scenario, ScenarioId, SessionId,
+};
 use chrono::{DateTime, Utc};
 
 use crate::context::GateContext;
-use crate::freshness::{current_checks, evidence_current};
-use crate::ledger::{latest_verdicts, verdicts_of};
+use crate::freshness::{current_checks, current_checks_for, evidence_current};
+use crate::ledger::{latest_validations, latest_verdicts, validations_of, verdicts_of};
 use crate::spec_coverage::latest_scenarios;
 
 /// The text a divergent-verdict violation carries after its class and
@@ -102,18 +104,45 @@ fn acceptance_of(record: &Divergence) -> Option<Acceptance> {
     })
 }
 
-/// The latest acceptance of `scenario` and whether it holds now. `None`
-/// when the scenario was never accepted.
-pub fn held(ctx: &GateContext, scenario: &Scenario) -> Option<Held> {
-    let latest = ctx
-        .acceptance_fold()
-        .get(&(scenario.project_id.clone(), scenario.scenario_id.clone()))
-        .map(|&i| &ctx.divergences[i])?;
+/// The latest acceptance of `scenario` for a specific `(role, judgment_kind)` cell,
+/// falling back to a legacy wildcard acceptance (`role: None`) for `Verification`.
+pub fn held_for(
+    ctx: &GateContext,
+    scenario: &Scenario,
+    role: Option<&str>,
+    judgment_kind: EvidenceJudgmentKind,
+) -> Option<Held> {
+    let fold = ctx.acceptance_fold();
+    let specific = fold.get(&(
+        scenario.project_id.clone(),
+        scenario.scenario_id.clone(),
+        role.map(str::to_string),
+        judgment_kind,
+    ));
+    let (idx, is_wildcard) = match specific {
+        Some(&i) => (i, false),
+        None if judgment_kind == EvidenceJudgmentKind::Verification => {
+            let &i = fold.get(&(
+                scenario.project_id.clone(),
+                scenario.scenario_id.clone(),
+                None,
+                EvidenceJudgmentKind::Verification,
+            ))?;
+            (i, true)
+        }
+        None => return None,
+    };
+    let latest = &ctx.divergences[idx];
     let DivergenceStatus::Accepted { checks, .. } = &latest.status else {
         return None;
     };
     let acceptance = acceptance_of(latest)?;
-    if !evidence_current(checks.as_deref(), &current_checks(ctx, scenario)) {
+    let now_pins = if is_wildcard {
+        current_checks(ctx, scenario)
+    } else {
+        current_checks_for(ctx, scenario, role, judgment_kind)
+    };
+    if !evidence_current(checks.as_deref(), &now_pins) {
         return Some(Held::Stale(acceptance));
     }
     if acceptance.expiry.is_some_and(|expiry| ctx.now >= expiry) {
@@ -122,9 +151,135 @@ pub fn held(ctx: &GateContext, scenario: &Scenario) -> Option<Held> {
     Some(Held::Holds(acceptance))
 }
 
-/// Whether `scenario`'s divergent verdict is covered by a holding acceptance.
+/// Legacy/convenience lookup: the latest verification acceptance of `scenario` (or first holding one).
+pub fn held(ctx: &GateContext, scenario: &Scenario) -> Option<Held> {
+    if let Some(h) = held_for(ctx, scenario, None, EvidenceJudgmentKind::Verification) {
+        return Some(h);
+    }
+    let verdicts = latest_verdicts(ctx);
+    for ((_, role), entry) in verdicts_of(verdicts, scenario.scenario_id.as_str()) {
+        if entry.verdict == EvidenceVerdict::Divergent {
+            if let Some(h) = held_for(
+                ctx,
+                scenario,
+                role.as_deref(),
+                EvidenceJudgmentKind::Verification,
+            ) {
+                return Some(h);
+            }
+        }
+    }
+    let validations = latest_validations(ctx);
+    for ((_, role), entry) in validations_of(validations, scenario.scenario_id.as_str()) {
+        if entry.verdict == EvidenceVerdict::Divergent {
+            if let Some(h) = held_for(
+                ctx,
+                scenario,
+                role.as_deref(),
+                EvidenceJudgmentKind::Validation,
+            ) {
+                return Some(h);
+            }
+        }
+    }
+    None
+}
+
+/// Returns the first uncovered divergent judgment `(judgment_kind, role, agent_id)` of
+/// `scenario` per the 0.58a F3 decision table, or `None` when the scenario has no
+/// verification yet (uncovered, never divergent) or when every divergent verification
+/// and validation is covered by a holding acceptance.
+pub fn uncovered_divergence(
+    ctx: &GateContext,
+    scenario: &Scenario,
+) -> Option<(EvidenceJudgmentKind, Option<String>, String)> {
+    let verdicts = latest_verdicts(ctx);
+    let ver_entries: Vec<_> = verdicts_of(verdicts, scenario.scenario_id.as_str()).collect();
+    if ver_entries.is_empty() {
+        // F3 decision table: without verification, validation alone never makes a scenario divergent.
+        return None;
+    }
+    for ((_, role), entry) in &ver_entries {
+        if entry.verdict == EvidenceVerdict::Divergent
+            && !matches!(
+                held_for(
+                    ctx,
+                    scenario,
+                    role.as_deref(),
+                    EvidenceJudgmentKind::Verification
+                ),
+                Some(Held::Holds(_))
+            )
+        {
+            return Some((
+                EvidenceJudgmentKind::Verification,
+                role.clone(),
+                entry.agent_id.clone(),
+            ));
+        }
+    }
+    let validations = latest_validations(ctx);
+    for ((_, role), entry) in validations_of(validations, scenario.scenario_id.as_str()) {
+        if entry.verdict == EvidenceVerdict::Divergent
+            && !matches!(
+                held_for(
+                    ctx,
+                    scenario,
+                    role.as_deref(),
+                    EvidenceJudgmentKind::Validation
+                ),
+                Some(Held::Holds(_))
+            )
+        {
+            return Some((
+                EvidenceJudgmentKind::Validation,
+                role.clone(),
+                entry.agent_id.clone(),
+            ));
+        }
+    }
+    None
+}
+
+/// Whether `scenario` has a verification, has at least one divergent verification or validation,
+/// and every divergent judgment is covered by a holding acceptance (0.58a F3 decision table).
 pub fn is_accepted(ctx: &GateContext, scenario: &Scenario) -> bool {
-    matches!(held(ctx, scenario), Some(Held::Holds(_)))
+    let verdicts = latest_verdicts(ctx);
+    let ver_entries: Vec<_> = verdicts_of(verdicts, scenario.scenario_id.as_str()).collect();
+    if ver_entries.is_empty() {
+        return false;
+    }
+    let validations = latest_validations(ctx);
+    let has_divergent = ver_entries
+        .iter()
+        .any(|(_, e)| e.verdict == EvidenceVerdict::Divergent)
+        || validations_of(validations, scenario.scenario_id.as_str())
+            .any(|(_, e)| e.verdict == EvidenceVerdict::Divergent);
+    has_divergent && uncovered_divergence(ctx, scenario).is_none()
+}
+
+/// Whether `scenario` counts as `validated` in `canon status` (0.58a F3):
+/// has a verification, has at least one role whose latest validation is `faithful`,
+/// and has no role whose latest validation is `divergent`.
+pub fn is_validated(ctx: &GateContext, scenario: &Scenario) -> bool {
+    let verdicts = latest_verdicts(ctx);
+    if verdicts_of(verdicts, scenario.scenario_id.as_str())
+        .next()
+        .is_none()
+    {
+        return false;
+    }
+    let validations = latest_validations(ctx);
+    let mut has_faithful = false;
+    for (_, entry) in validations_of(validations, scenario.scenario_id.as_str()) {
+        if entry.verdict == EvidenceVerdict::Divergent {
+            return false;
+        }
+        if entry.verdict == EvidenceVerdict::Faithful {
+            has_faithful = true;
+        }
+    }
+    has_faithful
 }
 
 /// The detail of a divergent-verdict violation for `scenario`, whose
@@ -155,21 +310,16 @@ pub fn hint(cells: &[(String, String)]) -> String {
         String::new()
     };
     format!(
-        "fix the behavior and re-attest (`canon evidence add --scenario {scenario} --project {project} … --verdict faithful`), or record a known gap a reviewer accepts: `canon divergences accept {scenario} --project {project} --reason <text> --tracking <issue-url-or-ref> [--expiry YYYY-MM-DD] --actor <id> --role reviewer`{more}; acceptance is a reviewer step from a session other than the evidence's, and a changed verdict or check, or its expiry, ends it"
+        "fix the behavior and re-attest (`canon evidence add --scenario {scenario} --project {project} … --verification faithful`), or record a known gap a reviewer accepts: `canon divergences accept {scenario} --project {project} --reason <text> --tracking <issue-url-or-ref> [--expiry YYYY-MM-DD] --actor <id> --role reviewer`{more}; acceptance is a reviewer step from a session other than the evidence's, and a changed verdict or check, or its expiry, ends it"
     )
 }
 
-/// Every accepted divergence that holds right now: a live scenario whose
-/// latest verdict (for some role) is divergent and whose acceptance holds,
-/// sorted by scenario id. `status` and `gate check` list these.
+/// Every accepted divergence that holds right now: a live scenario with a verification
+/// whose divergent verification or validation is covered by a holding acceptance.
 pub fn accepted_divergences(ctx: &GateContext) -> Vec<Acceptance> {
-    let verdicts = latest_verdicts(ctx);
     let mut out: Vec<Acceptance> = latest_scenarios(ctx)
         .into_iter()
-        .filter(|s| {
-            verdicts_of(verdicts, s.scenario_id.as_str())
-                .any(|(_, entry)| entry.verdict == EvidenceVerdict::Divergent)
-        })
+        .filter(|s| is_accepted(ctx, s))
         .filter_map(|s| match held(ctx, s)? {
             Held::Holds(acceptance) => Some(acceptance),
             Held::Stale(_) | Held::Expired(_) => None,
@@ -228,18 +378,22 @@ pub fn refusal(
 ) -> Option<Refusal> {
     let id = scenario.scenario_id.as_str();
     let verdicts = latest_verdicts(ctx);
-    let latest: Vec<_> = verdicts_of(verdicts, id).map(|(_, entry)| entry).collect();
-    if latest.is_empty() {
+    let validations = latest_validations(ctx);
+    let latest_ver: Vec<_> = verdicts_of(verdicts, id).map(|(_, entry)| entry).collect();
+    let latest_val: Vec<_> = validations_of(validations, id).map(|(_, entry)| entry).collect();
+    if latest_ver.is_empty() && latest_val.is_empty() {
         return Some(Refusal::not_divergent(format!(
             "{id} has no evidence: only a divergent verdict can be accepted as a known gap"
         )));
     }
-    if !latest
+    let any_divergent = latest_ver
         .iter()
-        .any(|e| e.verdict == EvidenceVerdict::Divergent)
-    {
-        let seen = latest
+        .chain(latest_val.iter())
+        .any(|e| e.verdict == EvidenceVerdict::Divergent);
+    if !any_divergent {
+        let seen = latest_ver
             .iter()
+            .chain(latest_val.iter())
             .map(|e| {
                 serde_json::to_value(e.verdict)
                     .ok()
@@ -254,7 +408,6 @@ pub fn refusal(
             "{id}'s latest evidence is not divergent ({seen}): there is no gap to accept"
         )));
     }
-    // Independence holds against EVERY attestation, superseded ones
     // included: the archive is read explicitly (`crate::history`).
     let evidence = crate::history::scenario_history(ctx, scenario);
     let actors: BTreeSet<&str> = evidence

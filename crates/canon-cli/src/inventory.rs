@@ -231,7 +231,7 @@ pub fn check_spec_root(
         "SPEC_ROOT_NOT_FOUND",
         format!("`--project {}` names no spec root configured in canon.yaml (`specs.roots[]`: {}); nothing was written", project_id.as_str(), ids.join(", ")),
     ).hint(atip::Hint::text(hint))
-    .field("--project")
+    .field("/project")
     .expected(ids))
 }
 
@@ -273,7 +273,7 @@ pub fn resolve_project_id(
                 "pass `--project <one of {}>`",
                 ids.join(", ")
             )))
-            .field("--project")
+            .field("/project")
             .expected(ids)
             .emit(command, json))
         }
@@ -1179,8 +1179,10 @@ fn plan_one_root<'f>(
         if unchanged {
             continue;
         }
+        let authority = crate::authority::for_policy(repo);
         let mut record = Scenario::new(
-            Envelope::new(1, RecordKind::Scenario, Utc::now(), actor.clone()),
+            Envelope::current(RecordKind::Scenario, Utc::now(), actor.clone())
+                .with_authority(authority),
             spec_root.id.clone(),
             candidate.scenario_id.clone(),
             candidate.title.clone(),
@@ -1202,7 +1204,8 @@ fn plan_one_root<'f>(
     let mut removed = 0;
     for gone in removed_from_corpus(&folded, &spec_root.id, project_corpus) {
         let mut tombstone = gone.clone();
-        tombstone.envelope = Envelope::new(1, RecordKind::Scenario, Utc::now(), actor.clone());
+        tombstone.envelope = Envelope::current(RecordKind::Scenario, Utc::now(), actor.clone())
+            .with_authority(crate::authority::for_policy(repo));
         tombstone.removed = true;
         records.push(tombstone);
         removed += 1;

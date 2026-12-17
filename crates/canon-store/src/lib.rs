@@ -12,6 +12,7 @@ pub mod archive;
 pub mod atomic;
 pub mod cursor;
 pub mod eio;
+pub mod envelope_check;
 pub mod file_lock;
 pub mod fold;
 pub mod git;
@@ -27,6 +28,7 @@ pub mod tier;
 /// torn file. Re-exported for cross-crate reuse (e.g. `canon-cli`'s dispatch
 /// side-channel write) so canon has ONE atomic-write implementation.
 pub use atomic::write_atomic;
+pub use envelope_check::{seal_record, validate_optional_overlay_digest, validate_record};
 
 /// Per-source ingest watermark cursors (S3 §3, [`cursor::CursorStore`] /
 /// [`cursor::SourceCursor`]) — canon-store owns the cursor type + atomic

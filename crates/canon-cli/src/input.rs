@@ -212,7 +212,24 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
     match atip::input::read(&spec, leaf.command, leaf.matches, &atip::Process) {
         // ATIP-0002 4.3, ATIP-0047 1.2 (단두대 #210): a batch element that is not an object is `NOT_OBJECT` at `/<index>`; a document
         // that is neither an object nor an array keeps `""`. The reader of `--input` names the pointer.
-        Err(error) => fail(error, &label),
+        Err(mut error) => {
+            if matches!(
+                operation.as_str(),
+                "changes.defer" | "changes.drop" | "changes.reopen"
+            ) && error.code() == "INPUT_INVALID"
+                && error.reason_name() == Some("INVALID_VALUE")
+                && error.field_pointer() == Some("/reason")
+                && leaf.matches.contains_id("relayed_via")
+                && leaf.matches.get_one::<String>("relayed_via").is_some()
+                && leaf
+                    .matches
+                    .get_one::<String>("reason")
+                    .is_some_and(|s| s.trim().is_empty())
+            {
+                error = error.reason("QUOTE_REQUIRED");
+            }
+            fail(error, &label)
+        }
         Ok(atip::Received::One(request)) => {
             crate::call::record(&operation, &request);
             Read::One(

@@ -93,14 +93,14 @@ canon divergences resolve auth.login.01 --actor alice --role reviewer --json
 ```
 ```text
 # Record one attributed EvidenceRecord for a task or scenario
-usage: canon evidence add (--class <CLASS> | --report <FORMAT:PATH>) (--ref <TEXT> | --report <FORMAT:PATH>) (--task <TASK_ID> | --scenario <SCENARIO_ID>) [--project <PROJECT_ID>] [--verdict <faithful|not-applicable|divergent>] [--summary <TEXT>] [--command-result <TEXT> (with --summary)] [--run <RUN_ID>] [--surface-ref <PATH_OR_EFFECT>]* [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--approver <NAME> --approval-role <human> --signature-file <FILE> --approval-at <TIMESTAMP>] [--rev <REV>] [--artifact <PATH>]* [--report-case <NAME> (with --report)]* [--proof <package|stack|live> (with --environment)] [--environment <TEXT>] [--max-artifact-mib <N>] [--override-reason <TEXT>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote]
+usage: canon evidence add (--class <CLASS> | --report <FORMAT:PATH>) (--ref <TEXT> | --report <FORMAT:PATH>) (--task <TASK_ID> | --scenario <SCENARIO_ID>) [--project <PROJECT_ID>] [--verification <faithful|not-applicable|divergent> | --validation <faithful|not-applicable|divergent>] [--summary <TEXT>] [--command-result <TEXT> (with --summary)] [--run <RUN_ID>] [--surface-ref <PATH_OR_EFFECT>]* [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--approver <NAME> --approval-role <human> --signature-file <FILE> --approval-at <TIMESTAMP>] [--rev <REV>] [--artifact <PATH>]* [--report-case <NAME> (with --report)]* [--proof <package|stack|live> (with --environment)] [--environment <TEXT>] [--max-artifact-mib <N>] [--override-reason <TEXT>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote]
 ```
 ```bash
 canon evidence add --class test-run --ref "npm test" --scenario auth.login.01 --role implementer --json
 ```
 ```text
 # Record one attributed EvidenceRecord per indexed scenario of --project that owns a case in the --report(s), all or nothing (promoted like `evidence add`)
-usage: canon evidence add-all --report <FORMAT:PATH> [--project <PROJECT_ID>] [--class <CLASS>] [--ref <TEXT>] [--verdict <faithful|not-applicable|divergent> | --from-ci] [--summary <TEXT>] [--command-result <TEXT> (with --summary)] [--run <RUN_ID>] [--surface-ref <PATH_OR_EFFECT>]* [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--rev <REV> | --from-ci] [--artifact <PATH>]* [--proof <package|stack|live> (with --environment)] [--environment <TEXT>] [--max-artifact-mib <N>] [--override-reason <TEXT>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote]
+usage: canon evidence add-all --report <FORMAT:PATH> [--project <PROJECT_ID>] [--class <CLASS>] [--ref <TEXT>] [--verification <faithful|not-applicable|divergent> | --from-ci] [--summary <TEXT>] [--command-result <TEXT> (with --summary)] [--run <RUN_ID>] [--surface-ref <PATH_OR_EFFECT>]* [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--rev <REV> | --from-ci] [--artifact <PATH>]* [--proof <package|stack|live> (with --environment)] [--environment <TEXT>] [--max-artifact-mib <N>] [--override-reason <TEXT>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote]
 ```
 ```bash
 canon evidence add-all --role implementer --report junit:test-results.xml --json
@@ -336,7 +336,7 @@ The forms you reach for most (the story's ids; swap in yours):
 ```bash
 canon evidence add-all --report junit:a.xml --report junit:b.xml --role implementer
 canon evidence add --scenario auth.login.01 --report junit:red.xml
-canon evidence add --scenario auth.login.01 --verdict divergent --class test-run --ref "upstream limit, tracked in issue 118" --artifact limit.log
+canon evidence add --scenario auth.login.01 --verification divergent --class test-run --ref "upstream limit, tracked in issue 118" --artifact limit.log
 canon findings create --change add-login --round 1 --seq 1 --severity should-fix --introduced-unknown --actor unit-1 --summary "Token is logged"
 ```
 
@@ -386,7 +386,7 @@ canon evidence add --input '[{"scenario":"auth.login.01","class":"test-run","ref
    change the code (`evidence add --scenario <id> --report <fmt>:<path>`).
    A bound report decides the verdict: a failed case records `divergent`, a
    skipped case and none failed records `not-applicable`, otherwise
-   `faithful`; an explicit `--verdict faithful` over a failed or skipped case
+   `faithful`; an explicit `--verification faithful` over a failed or skipped case
    is refused. Fix the code, run again and bind the passing run: the green
    record supersedes the red one, and the reviewer reads the red-then-green
    pair in `canon query --kind evidence --history --json`. A red run is never

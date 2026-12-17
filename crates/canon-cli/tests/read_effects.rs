@@ -210,7 +210,7 @@ fn fixture(home: &Path) -> TempDir {
             "test-run",
             "--ref",
             "npm test",
-            "--verdict",
+            "--verification",
             "faithful",
             "--summary",
             "1 passed",

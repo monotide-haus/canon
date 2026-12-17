@@ -215,7 +215,7 @@ canon ledger compact --json
 ```
 ```text
 # Bring a repo from an earlier canon up to date
-usage: canon migrate [--relayed-via <NAME> (with --commit)] [--actor <ACTOR_ID> (with --relayed-via)] [--approver <NAME> (with --relayed-via)] [--note <TEXT> (with --relayed-via)]
+usage: canon migrate [--relayed-via <NAME> (with --commit)] [--relay-ref <REF> (with --relayed-via)] [--actor <ACTOR_ID> (with --relayed-via)] [--approver <NAME> (with --relayed-via)] [--note <TEXT> (with --relayed-via)]
 # a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts
 ```
 ```bash
@@ -657,7 +657,7 @@ condition is a revision request for the planner, and no answer means you wait.
 They may also approve in `canon dashboard` (the briefs page); you never click
 Approve or fill the form. On their approval record it: `canon briefs approve
 <slug> <slug> --approver <their name> --note "<their own words>" --relayed-via
-<ask|AskUserQuestion|chat> --actor <your actor id> --digest <slug>=<the digest
+<ask|AskUserQuestion|chat> --relay-ref <source> --actor <your actor id> --digest <slug>=<the digest
 shown>` (several slugs take one answer, each with its own `--digest`; nothing is written
 if one is refused). The record says you recorded it, with your role, actor and
 tool. `RELAY_DIGEST_STALE` means the brief changed after they saw it: show it
@@ -673,7 +673,7 @@ policy that no longer matches the approval fails closed
 guard and the reopen refuse, and `--override-reason` does not waive it. Run
 `canon policy get`, then show the policy to the human, ask them to re-approve
 and record their explicit answer (`canon policy approve --approver <their name>
---note "<their words>" --relayed-via <tool> --actor <your actor id>`), or restore the
+--note "<their words>" --relayed-via <tool> --relay-ref <source> --actor <your actor id>`), or restore the
 approved policy from git; never edit the policy yourself. Inside an
 approved scope never stop for a human: fixes, follow-ups and re-reviews go
 straight to the implementer and reviewer in the same change. A known gap the
@@ -683,7 +683,7 @@ reviewer reports as tracked outside the change is accepted by the human with
 When the human says a change is not wanted, or not in this release, you are
 the session that asks and records it; closing is theirs, never yours. Ask with
 the harness question tool, count only an explicit answer, then record it:
-`canon changes defer <slug> --reason "<their words>" --ref <link or date> --approver <their name> --relayed-via <the question tool> --actor <your actor id>`.
+`canon changes defer <slug> --reason "<their words>" --ref <link or date> --approver <their name> --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>`.
 `canon changes drop <slug>` takes the same options; defer is for "not this
 release", drop is the end, and `canon changes reopen <slug>` (the human's answer
 again) brings a deferred change back and needs a new `briefs approve`. A shipped

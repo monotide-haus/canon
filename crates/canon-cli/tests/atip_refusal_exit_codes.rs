@@ -494,7 +494,7 @@ fn atip_codeexit_01_the_evidence_add_refusals_are_exit_2_and_write_nothing() {
     let report = args(&[
         "--report",
         "junit:reports/junit.xml",
-        "--verdict",
+        "--verification",
         "faithful",
     ]);
     refused(dir.path(), None, &report, "EVIDENCE_REPORT_CONFLICT");

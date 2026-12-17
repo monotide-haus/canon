@@ -1,0 +1,33 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-058a-impl",
+    "role": "reviewer",
+    "session_id": "ses_dd35f488a0c69213323c0adc"
+  },
+  "at": "2026-12-17T10:35:26.634433831Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-58-format",
+  "code_tree": "5918bc9afe52d9994f2a8b94ef86042f29398a98",
+  "digest": "sha256:8b6cc0ed142f5c0f181aa34f352fb494cbaf0cd9070ce28cd520ea3d6e84711b",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "fn resolve_record_pointer(\n    repo: &Path,\n    ledger_root: &Path,\n    raw: &str,\n) -> Result<canon_model::RecordPointer, CliError> {\n    let unresolved = |detail: String| {\n        crate::cli_error::refused(\"INPUT_INVALID\", detail)\n            .reason(\"POINTER_UNRESOLVED\")\n            .field(\"/pointer\")\n            .hint(atip::Hint::text(\n                \"pass `--pointer <committed-record-path>#<rfc-6901-json-pointer>` targeting an existing member of a newest-generation committed record\",\n            ))\n    };\n    let Some((record_path, json_pointer)) = raw.split_once('#') else {\n        return Err(unresolved(format!(\n            \"--pointer `{raw}` must be `<record-path>#<json-pointer>`\"\n        )));\n    };\n    if record_path.is_empty() || (!json_pointer.is_empty() && !json_pointer.starts_with('/')) {\n        return Err(unresolved(format!(\n            \"--pointer `{raw}` carries an invalid path or RFC 6901 JSON Pointer\"\n        )));\n    }\n    // Locate the committed record file (never `_staging`).\n    let candidate_paths = [\n        repo.join(record_path),\n        ledger_root.join(record_path),\n    ];\n    let resolved_path = candidate_paths\n        .into_iter()\n        .find(|p| p.is_file())\n        .ok_or_else(|| {\n            unresolved(format!(\n                \"--pointer target `{record_path}` does not exist\"\n            ))\n        })?;\n    let staging_dir = evidence_staging_dir(ledger_root);\n    if resolved_path.starts_with(&staging_dir) {\n        return Err(unresolved(format!(\n            \"--pointer target `{record_path}` is staged, not committed\"\n        )));\n    }\n    let bytes = std::fs::read(&resolved_path).map_err(|e| {\n        unresolved(format!(\n            \"--pointer target `{record_path}` cannot be read: {e}\"\n        ))\n    })?;\n    let doc: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| {\n        unresolved(format!(\n            \"--pointer target `{record_path}` is not valid JSON: {e}\"\n        ))\n    })?;\n    let Some(digest) = doc\n        .get(\"digest\")\n        .and_then(serde_json::Value::as_str)\n        .filter(|d| canon_model::jcs::is_valid_jcs_digest(d))\n    else {\n        return Err(crate::cli_error::refused(\n            \"INPUT_INVALID\",\n            format!(\n                \"--pointer target `{record_path}` is an older-generation record with no JCS `digest`\"\n            ),\n        )\n        .reason(\"POINTER_TARGET_LEGACY\")\n        .field(\"/pointer\")\n        .hint(atip::Hint::text(\n            \"point `--pointer` at a newest-generation committed record that carries a `digest`\",\n        )));\n    };\n    if doc.pointer(json_pointer).is_none() {\n        return Err(unresolved(format!(\n            \"--pointer `{json_pointer}` does not resolve in `{record_path}`\"\n        )));\n    }\n    Ok(canon_model::RecordPointer {\n        digest: digest.to_string(),\n        pointer: json_pointer.to_string(),\n        path: record_path.to_string(),\n    })\n}",
+    "prefix": "ger/archive records (0.58a F5).\n",
+    "suffix": "\n\n#[cfg(test)]\nmod tests {\n    u"
+  },
+  "file_ref": "crates/canon-cli/src/finding.rs:1994-2073",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "3007d5791c4cd57401df956ca781d0f398f29803",
+  "reviewer": "canon-reviewer-058a-impl",
+  "round": 10,
+  "scenario_ids": [
+    "format.pointer.01"
+  ],
+  "schema": 3,
+  "seq": 3,
+  "severity": "blocker",
+  "summary": "P1: Finding --pointer has no reader resolving targets by digest across ledger and archive (findings list only echoes stored fields), and .canon/changes/canon-0-58b-migrate-dsse/brief.md does not exist to record finding digest and JSON Pointer remapping before 0.58a ships",
+  "worktree_dirty": true
+}

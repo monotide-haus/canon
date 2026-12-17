@@ -73,7 +73,8 @@ fn valid_task() -> Task {
             RecordKind::Task,
             at(),
             Actor::new("planner", RoleId::parse("dev").unwrap()),
-        ),
+        )
+        .with_authority("unapproved-policy"),
         TaskId::parse(VALID_TASK_ID).unwrap(),
         "a body the rust reader accepts",
         TaskStatus::Done,
@@ -155,7 +156,8 @@ fn write_scenarios(tier: &GitTier) {
                 RecordKind::Scenario,
                 at(),
                 Actor::new("canon", RoleId::parse("dev").unwrap()),
-            ),
+            )
+            .with_authority("unapproved-policy"),
             canon_model::ProjectId::parse("core").unwrap(),
             ScenarioId::parse(id).unwrap(),
             "t",

@@ -578,7 +578,8 @@ fn scope_status_reports_each_projects_own_coverage_for_a_shared_scenario_id() {
                 RecordKind::Task,
                 at(2026, 5, 5, 9),
                 actor("planner"),
-            ),
+            )
+            .with_authority("unapproved-policy"),
             task_id,
             "coverage fan-out task",
             TaskStatus::Done,
@@ -676,36 +677,43 @@ fn trust_matrix_breaks_an_equal_at_task_tie_the_same_way_canon_query_does() {
     let tied_at = at(2026, 5, 6, 9);
 
     // Generation 1: pre-s37, no `depends_on`.
-    tier.write(
-        &Task::new(
-            Envelope::new(1, RecordKind::Task, tied_at, actor("planner")),
-            task_id.clone(),
-            "generation tie task",
-            TaskStatus::Open,
-            None,
-        )
-        .with_scenario_refs(vec![scenario_id.clone()]),
+    let stale_task = Task::new(
+        Envelope::new(1, RecordKind::Task, tied_at, actor("planner")),
+        task_id.clone(),
+        "generation tie task",
+        TaskStatus::Open,
+        None,
     )
-    .unwrap();
-    // Generation 2: the current one, carrying the field the bump exists
-    // for, at the IDENTICAL `at`.
-    tier.write(
-        &Task::new(
-            Envelope::new(
-                RecordKind::Task.schema_version(),
-                RecordKind::Task,
-                tied_at,
-                actor("planner"),
-            ),
-            task_id,
-            "generation tie task",
-            TaskStatus::Done,
-            None,
-        )
-        .with_scenario_refs(vec![scenario_id])
-        .with_depends_on(vec![TaskId::parse("fold-tie#0").unwrap()]),
-    )
-    .unwrap();
+    .with_scenario_refs(vec![scenario_id.clone()]);
+    let stale_digest = tier.write(&stale_task).unwrap().digest;
+    // Generation 3: the current one, carrying the field the bump exists
+    // for, at the IDENTICAL `at`, with a title whose content digest sorts
+    // strictly after `stale_digest` so an `at`-only fold picks the stale row.
+    let fresh_task = (0u32..100)
+        .map(|n| {
+            Task::new(
+                Envelope::new(
+                    RecordKind::Task.schema_version(),
+                    RecordKind::Task,
+                    tied_at,
+                    actor("planner"),
+                )
+                .with_authority("unapproved-policy"),
+                task_id.clone(),
+                format!("generation tie task #{n}"),
+                TaskStatus::Done,
+                None,
+            )
+            .with_scenario_refs(vec![scenario_id.clone()])
+            .with_depends_on(vec![TaskId::parse("fold-tie#0").unwrap()])
+        })
+        .find(|t| {
+            let mut body = serde_json::to_value(t).unwrap();
+            canon_store::envelope_check::seal_record(RecordKind::Task, &mut body).unwrap();
+            content_digest(&body) > stale_digest
+        })
+        .expect("a title whose content digest sorts after stale_digest");
+    tier.write(&fresh_task).unwrap();
 
     // The expectation is COMPUTED by the Rust fold, never hardcoded:
     // this test's whole claim is "the view agrees with
@@ -853,7 +861,8 @@ fn scope_status_picks_the_schema_version_canon_query_picks_when_a_rung_overflows
                 RecordKind::Task,
                 at(2026, 5, 5, 9),
                 actor("planner"),
-            ),
+            )
+            .with_authority("unapproved-policy"),
             TaskId::parse("fold-u32#1").unwrap(),
             "u32 rung task",
             TaskStatus::Done,
@@ -1032,7 +1041,8 @@ impl AtRungCorpus {
                     RecordKind::Task,
                     at(2026, 5, 7, 8),
                     actor("planner"),
-                ),
+                )
+                .with_authority("unapproved-policy"),
                 TaskId::parse(task_id).unwrap(),
                 "at rung task",
                 TaskStatus::Done,
@@ -1327,7 +1337,8 @@ fn digest_residual_task(task_id: &TaskId, at: DateTime<Utc>, status: TaskStatus)
             RecordKind::Task,
             at,
             actor("planner"),
-        ),
+        )
+        .with_authority("unapproved-policy"),
         task_id.clone(),
         "digest residual task",
         status,

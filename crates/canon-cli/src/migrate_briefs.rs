@@ -61,7 +61,7 @@ pub fn human_only(command: &str, human_call: &str) -> Option<crate::cli_error::C
     let role = crate::role::Role::current(None)?;
     Some(
         crate::cli_error::refused("ACTOR_DENIED", format!("`{command}` re-binds an `Approved:` line or a review pin, a human's decision, and is not available to the {role} role"))
-            .field("--as").hint(atip::Hint::text(format!(
+            .field("/as").hint(atip::Hint::text(format!(
             "report this exact call to the human and wait; the human runs it in their own shell: `{human_call}`; never remove your role (`env -u CANON_ROLE`, dropping --as) to run it yourself"
         ))),
     )
@@ -721,7 +721,12 @@ pub fn plan(repo: &Path, ledger_root: &Path, ledger_prefix: &Path) -> Result<Pla
                 if let Some(pins) = new_review.pins.as_mut() {
                     pins.scenario_digest = new_pin.clone();
                 }
-                let body = serde_json::to_value(&new_review).map_err(|e| e.to_string())?;
+                let mut body = serde_json::to_value(&new_review).map_err(|e| e.to_string())?;
+                canon_store::envelope_check::seal_record(RecordKind::Review, &mut body)
+                    .map_err(|e| e.detail)?;
+                if let Some(d) = body.get("digest").and_then(serde_json::Value::as_str) {
+                    new_review.envelope.digest = Some(d.to_string());
+                }
                 let to = rel_slash(
                     &expected_relative_path(RecordKind::Review, &body)
                         .map_err(|e| e.to_string())?,
@@ -857,6 +862,7 @@ pub fn apply(
     plan: &Plan,
     backup: &Path,
     relay: Option<&canon_model::ApprovalRelay>,
+    quoted_from: Option<&canon_model::QuotedFrom>,
 ) -> Result<(), String> {
     if !plan.writes() {
         // Nothing left to write: a stopped run whose work is all done is complete.
@@ -937,7 +943,38 @@ pub fn apply(
         }
     }
     for brief in &plan.briefs {
-        write_file(&repo.join(&brief.path), brief.new_text.as_bytes())?;
+        let brief_path = repo.join(&brief.path);
+        if brief.rebind_approval {
+            if let (Some(relay), Some(quoted)) = (relay, quoted_from) {
+                let on_behalf_of = relay.approver.as_deref().unwrap_or(&relay.actor);
+                let approved_at = canon_ingest::markdown::field(&brief.new_text, "Approved:")
+                    .and_then(crate::brief::approved_at_token)
+                    .map_or_else(
+                        || {
+                            chrono::Utc::now()
+                                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+                        },
+                        str::to_string,
+                    );
+                let entries = crate::approval_relay::read(&brief_path)
+                    .map_err(|e| e.to_string())?;
+                let updated = crate::approval_relay::appended_v2(
+                    entries,
+                    &brief.new_digest,
+                    &approved_at,
+                    on_behalf_of,
+                    quoted.clone(),
+                );
+                let (temp, target) = (
+                    crate::approval_relay::temp_path(&brief_path),
+                    crate::approval_relay::path(&brief_path),
+                );
+                write_file(&temp, crate::approval_relay::render(&updated).as_bytes())?;
+                std::fs::rename(&temp, &target)
+                    .map_err(|e| format!("cannot write `{}`: {e}", target.display()))?;
+            }
+        }
+        write_file(&brief_path, brief.new_text.as_bytes())?;
     }
     journal.complete = true;
     write_file(

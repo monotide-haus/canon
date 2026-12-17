@@ -105,15 +105,31 @@ pub struct Call<'a> {
     pub actor: Option<&'a str>,
     /// The human's name, `--approver`.
     pub approver: Option<&'a str>,
-    /// The human's answer, `--note`.
+    /// The human's answer, `--note` or `--reason`.
     pub note: Option<&'a str>,
+    /// Where the human gave the answer (`--relay-ref`), required for every relayed decision in 0.58a (F2).
+    pub relay_ref: Option<&'a str>,
+}
+
+/// Build a [`canon_model::QuotedFrom`] from a validated relayed [`Call`].
+pub fn quoted_from_of(call: &Call<'_>) -> Option<canon_model::QuotedFrom> {
+    let via = call.via?;
+    let source = call.relay_ref?.trim();
+    let exact = call.note?;
+    Some(canon_model::QuotedFrom {
+        source: source.to_string(),
+        via: via.to_string(),
+        exact: exact.to_string(),
+        prefix: None,
+        suffix: None,
+    })
 }
 
 /// The tool a relayed approval names (`--relayed-via`) is one word.
 fn check_via(tool: &str) -> Result<(), crate::cli_error::CliError> {
     if !is_token(tool) {
         return Err(crate::cli_error::refused("INPUT_INVALID", format!("{FLAG} names the tool the human was asked with as one word")).reason("INVALID_VALUE")
-            .field(FLAG).hint(atip::Hint::text("pass the question tool's name without spaces, parentheses or quotes: `ask` (omp), `AskUserQuestion` (Claude Code) or `chat`")));
+            .field("/relayedVia").hint(atip::Hint::text("pass the question tool's name without spaces, parentheses or quotes: `ask` (omp), `AskUserQuestion` (Claude Code) or `chat`")));
     }
     Ok(())
 }
@@ -122,7 +138,7 @@ fn check_via(tool: &str) -> Result<(), crate::cli_error::CliError> {
 fn check_actor(actor: &str) -> Result<(), crate::cli_error::CliError> {
     if actor.is_empty() {
         return Err(crate::cli_error::refused("INPUT_INVALID", format!("a relayed approval names the agent that recorded it: pass --actor <your actor id> (or set {ACTOR_ENV})")).reason("VALIDATOR")
-            .field("--actor").hint(atip::Hint::text("give the actor id of your unit, as on every record you write")));
+            .field("/actor").hint(atip::Hint::text("give the actor id of your unit, as on every record you write")));
     }
     if !is_token(actor) {
         return Err(crate::cli_error::refused(
@@ -130,7 +146,7 @@ fn check_actor(actor: &str) -> Result<(), crate::cli_error::CliError> {
             "--actor must be one word for a relayed approval",
         )
         .reason("VALIDATOR")
-        .field("--actor")
+        .field("/actor")
         .hint(atip::Hint::text(
             "use your unit's actor id, without spaces, parentheses or quotes",
         )));
@@ -138,11 +154,38 @@ fn check_actor(actor: &str) -> Result<(), crate::cli_error::CliError> {
     Ok(())
 }
 
-/// The arguments of a relayed approval that need no state, in the order [`authorize`] holds them: an agent role is declared
-/// (`--as` or `CANON_ROLE`), the tool is one word, the actor (`--actor`, else `CANON_ACTOR`) is named and one word, and the
-/// human's name and answer are not blank. The environment is a stateless input (spec 11.7), so these are validators:
-/// `canon briefs approve`, `canon policy approve`, `canon divergences accept` and `canon migrate` are refused with them before
-/// any state is read (`validators::check`), and [`authorize`] holds every relayed act to the same checks.
+/// Validate `--relay-ref` for a relayed decision (0.58a F2): required (`QUOTE_REQUIRED`)
+/// and must match the neutral source grammar (`QUOTE_INVALID`).
+pub(crate) fn check_relay_ref(call: &Call<'_>) -> Result<(), crate::cli_error::CliError> {
+    if call.via.is_none() {
+        return Ok(());
+    }
+    let Some(raw) = call.relay_ref.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Err(crate::cli_error::refused(
+            "INPUT_INVALID",
+            "a relayed decision requires --relay-ref <source> naming where the human answered",
+        )
+        .reason("QUOTE_REQUIRED")
+        .field("/relayRef")
+        .hint(atip::Hint::text(
+            "pass --relay-ref as `session:<session-id>#<turn>`, `<scheme>:<id>` (e.g. `issue:123`), or an `https://` URL",
+        )));
+    };
+    if let Err(why) = canon_model::validate_quote_source(raw) {
+        return Err(crate::cli_error::refused(
+            "INPUT_INVALID",
+            format!("--relay-ref `{raw}` is not a valid decision source: {why}"),
+        )
+        .reason("QUOTE_INVALID")
+        .field("/relayRef")
+        .hint(atip::Hint::text(
+            "use `session:<session-id>#<turn>`, `<scheme>:<id>` (lowercase scheme, no whitespace), or an `https://` URL",
+        )));
+    }
+    Ok(())
+}
+
+/// The arguments of a relayed approval that need no state, in the order [`authorize`] holds them.
 pub(crate) fn check_arguments(
     command: &str,
     call: &Call<'_>,
@@ -151,7 +194,8 @@ pub(crate) fn check_arguments(
     check_role(command)?;
     check_via(tool)?;
     check_actor_of(call)?;
-    check_answer(call)
+    check_answer(command, call)?;
+    check_relay_ref(call)
 }
 
 /// A relayed approval is an agent's: a role is declared for it.
@@ -162,7 +206,7 @@ fn check_role(command: &str) -> Result<(), crate::cli_error::CliError> {
             return Err(unknown);
         }
         return Err(crate::cli_error::refused("INPUT_INVALID", format!("{FLAG} records a human's answer on behalf of an agent, and no agent role is declared for `{command}`")).reason("VALIDATOR")
-            .field(FLAG).hint(atip::Hint::text("declare the role you act as (`--as <role>` or CANON_ROLE) to relay a human's answer; in the human's own shell, run the call without the relay option")));
+            .field("/relayedVia").hint(atip::Hint::text("declare the role you act as (`--as <role>` or CANON_ROLE) to relay a human's answer; in the human's own shell, run the call without the relay option")));
     }
     Ok(())
 }
@@ -172,39 +216,45 @@ fn check_actor_of(call: &Call<'_>) -> Result<(), crate::cli_error::CliError> {
     check_actor(call.actor.unwrap_or_default().trim())
 }
 
-/// A relayed approval carries the human's own name and answer: with `--relayed-via`, neither
-/// `--approver` nor `--note` is blank.
-pub(crate) fn check_answer(call: &Call<'_>) -> Result<(), crate::cli_error::CliError> {
+/// A relayed approval carries the human's own name and non-blank words:
+/// blank words refuse with `INPUT_INVALID` reason `QUOTE_REQUIRED` (0.58a F2).
+pub(crate) fn check_answer(command: &str, call: &Call<'_>) -> Result<(), crate::cli_error::CliError> {
     if call.via.is_none() {
         return Ok(());
     }
-    for (flag, value) in [("--approver", call.approver), ("--note", call.note)] {
-        if value.is_none_or(|v| v.trim().is_empty()) {
-            return Err(crate::cli_error::refused(
-                "INPUT_INVALID",
-                format!(
-                    "a relayed approval carries the human's own {}: pass {flag}",
-                    if flag == "--approver" {
-                        "name"
-                    } else {
-                        "answer, word for word"
-                    }
-                ),
-            )
-            .reason("VALIDATOR")
-            .field(flag)
-            .hint(atip::Hint::text(
-                "the name and the answer the human gave in the conversation",
-            )));
-        }
+    if call.approver.is_none_or(|v| v.trim().is_empty()) {
+        return Err(crate::cli_error::refused(
+            "INPUT_INVALID",
+            "a relayed approval carries the human's own name: pass --approver",
+        )
+        .reason("VALIDATOR")
+        .field("/approver")
+        .hint(atip::Hint::text(
+            "the name of the human who gave the answer in the conversation",
+        )));
+    }
+    if call.note.is_none_or(|v| v.trim().is_empty()) {
+        let field = if command.starts_with("canon changes ") {
+            "/reason"
+        } else {
+            "/note"
+        };
+        return Err(crate::cli_error::refused(
+            "INPUT_INVALID",
+            "a relayed decision requires non-blank words from the human: pass --note (or --reason)",
+        )
+        .reason("QUOTE_REQUIRED")
+        .field(field)
+        .hint(atip::Hint::text(
+            "quote the human's decision words verbatim",
+        )));
     }
     Ok(())
 }
 
-/// Decides how a human-only act runs (0.32): `Ok(None)` in the human's own
+/// Decides how a human-only act runs (0.32/0.58a): `Ok(None)` in the human's own
 /// shell (no role declared, no relay option), `Ok(Some(relay))` for an agent
-/// recording the human's answer, `Err` for every refusal. `human_call` is the
-/// call the human runs, `relay_call` the relayed one, both with ids filled in.
+/// recording the human's answer, `Err` for every refusal.
 pub fn authorize(
     command: &str,
     human_call: &str,
@@ -219,7 +269,7 @@ pub fn authorize(
         (None, Some(_)) => return check_role(command).map(|()| None),
         (Some(role), None) => {
             return Err(crate::cli_error::refused("ACTOR_DENIED", format!("`{command}` records a human's decision and is not available to the {role} role without the relay option"))
-                .field("--as").hint(atip::Hint::text(format!(
+                .field("/as").hint(atip::Hint::text(format!(
                 "to record an answer the human gave you in this conversation: show them what they approve (`canon briefs get <change> --body` for a brief), ask with the harness question tool, and only on an explicit approval run `{relay_call}`; otherwise the human runs `{human_call}` in their own shell; never remove your role (`env -u CANON_ROLE`, dropping --as) to run it yourself"
             ))));
         }
@@ -230,14 +280,15 @@ pub fn authorize(
         Ok(true) => {}
         Ok(false) => {
             return Err(crate::cli_error::refused("ACTOR_DENIED", format!("`{command}` was asked to record a relayed approval, and canon.yaml turns relaying off ({CONFIG_KEY}: deny)"))
-                .field(FLAG).hint(atip::Hint::text(format!("the human runs `{human_call}` in their own shell, or sets `{CONFIG_KEY}: allow` in canon.yaml; never remove your role to run it yourself"))));
+                .field("/relayedVia").hint(atip::Hint::text(format!("the human runs `{human_call}` in their own shell, or sets `{CONFIG_KEY}: allow` in canon.yaml; never remove your role to run it yourself"))));
         }
         Err(e) => {
             return Err(crate::read_cause::config_error(e).hint(atip::Hint::text("fix the `approval:` section of canon.yaml (`canon init-check` names the problem), then run the call again")));
         }
     }
     check_actor_of(&call)?;
-    check_answer(&call)?;
+    check_answer(command, &call)?;
+    check_relay_ref(&call)?;
     let actor = call.actor.unwrap_or_default().trim();
     Ok(Some(ApprovalRelay {
         role: role.as_str().to_string(),

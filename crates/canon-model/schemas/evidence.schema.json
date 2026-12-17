@@ -4,6 +4,17 @@
   "description": "The evidence-integrity spec's own record kind: the candidate shape\n[`crate::evidence::validate_evidence`] validates. Carries whichever\njoin keys are relevant to what it attests (join-spine `task_id`\nrow: task ↔ evidence ↔ trajectory). `project_id` is OPTIONAL\n(design D6: real records may exist via `canon gate promote` before\nevery producer is project-aware). The native trust/evidence fields are\nthe home for what were `canon-gate`-owned raw-JSON companions (design\nD9), and `approval` is the explicit accountable attestation for this\nphase. Each companion reads THREE-way: a legitimately ABSENT key\ndeserializes to `None`/empty (the documented safe default —\n`canon-gate` still owns what that default MEANS per field, e.g.\nabsent `lifecycle` = draft), a PRESENT well-formed value deserializes\ntyped, and a PRESENT malformed value fails this whole record's\n`Deserialize` — never silently collapsed to absent.",
   "type": "object",
   "properties": {
+    "activity": {
+      "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordActivity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "actor": {
       "$ref": "#/$defs/Actor"
     },
@@ -39,6 +50,13 @@
         }
       ]
     },
+    "authority": {
+      "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "brief_override": {
       "description": "Present only on a record attested under `--override-reason` while\na subject it attests for had an enforced, unapproved brief (0.16\nM7). Additive.",
       "anyOf": [
@@ -63,6 +81,13 @@
     },
     "code_tree": {
       "description": "The git tree id of the code the writing command saw (0.28 D7b):\nthe working tree for the default `HEAD`, the commit's own code for\nan explicit rev; `.canon/`, spec roots and `code.exclude` are not\npart of it. Absent on a record written before 0.28.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "digest": {
+      "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
       "type": [
         "string",
         "null"
@@ -188,8 +213,38 @@
         }
       ]
     },
+    "validation": {
+      "description": "0.58a validation judgment (gen 2+, mutually exclusive with `verification`).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvidenceVerdict"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "verdict": {
-      "$ref": "#/$defs/EvidenceVerdict"
+      "description": "Legacy pre-0.58a verdict (gen 1 only; reads as `verification`). Absent on gen 2+ records.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvidenceVerdict"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "verification": {
+      "description": "0.58a verification judgment (gen 2+, mutually exclusive with `validation`).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvidenceVerdict"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "workflow": {
       "description": "The workflow version (`<id>@<version>`) the record was made in (0.58, `--workflow`): a tag that names where\nthe record belongs and never settles the step. Absent on a record written without one.",
@@ -210,8 +265,7 @@
     "schema",
     "kind",
     "at",
-    "actor",
-    "verdict"
+    "actor"
   ],
   "$defs": {
     "Actor": {
@@ -600,6 +654,23 @@
         "package",
         "stack",
         "live"
+      ]
+    },
+    "RecordActivity": {
+      "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+      "type": "string",
+      "enum": [
+        "plan-review",
+        "change-review",
+        "scenario-review",
+        "verification",
+        "validation",
+        "audit",
+        "finding-raised",
+        "finding-closed",
+        "deferral",
+        "drop",
+        "reopening"
       ]
     },
     "RecordKind": {

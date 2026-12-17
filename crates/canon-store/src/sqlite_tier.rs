@@ -447,7 +447,8 @@ impl SqliteTier {
         let mut bodies = Vec::with_capacity(records.len());
         for record in records {
             let kind = record.kind();
-            let raw = record.to_raw();
+            let mut raw = record.to_raw();
+            crate::envelope_check::seal_record(kind, &mut raw.0)?;
             let name = resolve_name(kind, &raw.0)?;
             digests.push(name.digest);
             kinds.push(kind);
@@ -757,10 +758,18 @@ impl Tier for SqliteTier {
     /// row for `query.kind` (optionally `since`-filtered), the SAME
     /// raw contract `GitTier`/`PgTier`/`R2Tier::read` honor.
     fn read(&self, query: &TierQuery) -> Result<TierReadResult, StoreError> {
-        let records = self.read_rows(query, None)?;
+        let raw_rows = self.read_rows(query, None)?;
+        let mut records = Vec::with_capacity(raw_rows.len());
+        let mut violations = Vec::new();
+        for raw in raw_rows {
+            match crate::envelope_check::validate_record(query.kind, &raw) {
+                Ok(()) => records.push(raw),
+                Err(v) => violations.push(v),
+            }
+        }
         Ok(TierReadResult {
             records,
-            violations: Vec::new(),
+            violations,
         })
     }
     fn purge_keys(

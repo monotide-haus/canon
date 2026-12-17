@@ -107,6 +107,7 @@ pub struct Call<'a> {
     pub refs: &'a [String],
     pub approver: &'a str,
     pub relayed_via: Option<&'a str>,
+    pub relay_ref: Option<&'a str>,
     pub actor: Option<&'a str>,
     pub dry_run: bool,
     pub json: bool,
@@ -263,9 +264,18 @@ fn same_values(state: &ChangeState, call: &Call<'_>) -> bool {
     fn refs(list: &[String]) -> BTreeSet<&str> {
         list.iter().map(String::as_str).collect()
     }
+    let relay_ref_same = match (call.relayed_via, call.relay_ref.map(str::trim)) {
+        (Some(_), Some(src)) => state
+            .quoted_from
+            .as_ref()
+            .is_some_and(|q| q.source == src),
+        (None, _) => true,
+        _ => false,
+    };
     state.reason == call.reason
         && state.approver == call.approver
         && refs(&state.refs) == refs(call.refs)
+        && relay_ref_same
 }
 
 /// The table of the module doc.
@@ -605,7 +615,7 @@ fn check_call(leaf: Leaf, call: &Call<'_>) -> Result<(), CliError> {
             "APPROVAL_INVALID",
             "--approver must name the human who decided, one non-empty line",
         )
-        .field("--approver")
+        .field("/approver")
         .hint(atip::Hint::text(format!(
             "pass the human's own name and run `{command}` again"
         ))));
@@ -615,16 +625,16 @@ fn check_call(leaf: Leaf, call: &Call<'_>) -> Result<(), CliError> {
             "CHANGE_ARGUMENT_INVALID",
             "--reason must be the human's words, one non-empty line",
         )
-        .field("--reason")
+        .field("/reason")
         .hint(atip::Hint::text(format!(
             "pass the reason the human gave and run `{command}` again"
         ))));
     }
     if leaf != Leaf::Reopen && call.refs.is_empty() {
-        return Err(crate::cli_error::refused("CHANGE_ARGUMENT_INVALID", format!("`{command}` needs at least one --ref: what a reader can open to see why")).field("--ref").hint(atip::Hint::text("give a link, a commit, a file or the date of a conversation with --ref, once per reference")));
+        return Err(crate::cli_error::refused("CHANGE_ARGUMENT_INVALID", format!("`{command}` needs at least one --ref: what a reader can open to see why")).field("/ref").hint(atip::Hint::text("give a link, a commit, a file or the date of a conversation with --ref, once per reference")));
     }
     if call.refs.iter().any(|reference| !one_line(reference)) {
-        return Err(crate::cli_error::refused("CHANGE_ARGUMENT_INVALID", "--ref must be one non-empty line").field("--ref").hint(atip::Hint::text(format!("give a link, a commit, a file or the date of a conversation, and run `{command}` again"))));
+        return Err(crate::cli_error::refused("CHANGE_ARGUMENT_INVALID", "--ref must be one non-empty line").field("/ref").hint(atip::Hint::text(format!("give a link, a commit, a file or the date of a conversation, and run `{command}` again"))));
     }
     Ok(())
 }
@@ -640,13 +650,15 @@ fn authorize(root: &Path, leaf: Leaf, call: &Call<'_>) -> Result<Option<Approval
         "canon changes {} {id} --reason \"<their words>\"{refs} --approver <their name>",
         leaf.word()
     );
-    let relay_call =
-        format!("{human_call} --relayed-via <the question tool> --actor <your actor id>");
+    let relay_call = format!(
+        "{human_call} --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>"
+    );
     let call_args = crate::relay::Call {
         via: call.relayed_via,
         actor: call.actor,
         approver: Some(call.approver),
         note: Some(call.reason),
+        relay_ref: call.relay_ref,
     };
     crate::relay::authorize(leaf.command(), &human_call, &relay_call, root, call_args).map(
         |relay| {
@@ -780,14 +792,28 @@ fn execute(
             ),
             None => Actor::new_unattributed(call.approver),
         };
+        let relay_source = relay
+            .as_ref()
+            .and_then(|_| call.relay_ref.map(str::trim));
+        let authority = crate::authority::for_decision(relay_source);
         let mut stored = ChangeState::new(
-            Envelope::current(RecordKind::ChangeState, now, actor),
+            Envelope::current(RecordKind::ChangeState, now, actor).with_authority(authority),
             change.clone(),
             leaf.decision(),
             call.reason,
             call.refs.to_vec(),
             call.approver,
         );
+        if relay.is_some() {
+            stored.on_behalf_of = Some(call.approver.trim().to_string());
+            stored.quoted_from = crate::relay::quoted_from_of(&crate::relay::Call {
+                via: call.relayed_via,
+                actor: call.actor,
+                approver: Some(call.approver),
+                note: Some(call.reason),
+                relay_ref: call.relay_ref,
+            });
+        }
         stored.relay = relay;
         (stored, now)
     };
@@ -1337,6 +1363,7 @@ mod tests {
             refs,
             approver,
             relayed_via: None,
+            relay_ref: None,
             actor: None,
             dry_run: false,
             json: false,

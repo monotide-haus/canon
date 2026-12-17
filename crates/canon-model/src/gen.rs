@@ -45,6 +45,10 @@ fn all_schemas() -> impl Iterator<Item = (String, String)> {
         .into_iter()
         .chain(crate::schema_export::pretty_family_schemas())
         .chain(crate::schema_export::pretty_file_schemas())
+        .chain(std::iter::once((
+            "kinds.json".to_string(),
+            crate::kind_registry::pretty_registry(),
+        )))
 }
 
 #[derive(Debug, Default)]

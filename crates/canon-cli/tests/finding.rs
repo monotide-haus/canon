@@ -362,7 +362,7 @@ fn a_fixed_and_sourced_finding_round_trips_every_optional_through_promotion() {
             "--rev",
             &reviewed,
             "--file-ref",
-            "crates/canon-cli/src/finding.rs:120-134",
+            "crates/canon-cli/src/finding.rs",
             "--actor",
             "review-voice",
             "--summary",
@@ -391,7 +391,7 @@ fn a_fixed_and_sourced_finding_round_trips_every_optional_through_promotion() {
     assert_eq!(committed["introduced_by"], introduced, "{committed}");
     assert_eq!(committed["reviewed_sha"], reviewed, "{committed}");
     assert_eq!(
-        committed["file_ref"], "crates/canon-cli/src/finding.rs:120-134",
+        committed["file_ref"], "crates/canon-cli/src/finding.rs",
         "{committed}"
     );
 }
@@ -1775,7 +1775,7 @@ fn finding_close_02_a_close_adds_only_the_disposition_resolution_sha_reason_acto
             "--summary",
             "needs a guard",
             "--file-ref",
-            "src/a.rs:1-2",
+            "src/a.rs",
             "--introduced-rev",
             &head,
             "--rev",
@@ -1814,7 +1814,7 @@ fn finding_close_02_a_close_adds_only_the_disposition_resolution_sha_reason_acto
 
     let strip = |mut body: serde_json::Value| {
         let object = body.as_object_mut().unwrap();
-        for key in ["disposition", "resolution_sha", "reason", "actor", "at"] {
+        for key in ["disposition", "resolution_sha", "reason", "actor", "at", "activity", "digest"] {
             object.remove(key);
         }
         body
@@ -1879,6 +1879,8 @@ fn finding_close_86_a_staged_close_with_a_reason_promotes_and_a_bare_reason_chan
     let mut tampered = promoted_close;
     tampered["reason"] = "a different story".into();
     tampered["at"] = "2030-01-01T00:00:00Z".into();
+    canon_store::envelope_check::seal_record(canon_model::RecordKind::Finding, &mut tampered)
+        .unwrap();
     let staging = repo.join(".canon/ledger/_staging/kind=finding");
     std::fs::create_dir_all(&staging).unwrap();
     std::fs::write(

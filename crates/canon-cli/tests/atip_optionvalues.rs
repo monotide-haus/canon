@@ -886,7 +886,7 @@ fn atip_optionvalues_05_the_tool_of_a_relayed_approval_is_one_word_the_same_on_t
         assert_eq!(validator["code"], "INPUT_INVALID", "{command}");
         for tool in ["ask", "AskUserQuestion", "chat"] {
             let mut argv: Vec<&str> = args.to_vec();
-            argv.extend(["--relayed-via", tool, "--as", "implementer"]);
+            argv.extend(["--relayed-via", tool, "--relay-ref", "issue:1", "--as", "implementer"]);
             let got = call(&argv);
             assert_ne!(
                 got.field(),

@@ -351,8 +351,8 @@ impl Definitions {
     fn lock_refusal(&self, key: &str, file: &str, digest: &str) -> Option<CliError> {
         match self.lock_state(key, digest) {
             LockState::Locked => None,
-            LockState::Unlocked => Some(super::define::refusal("WORKFLOW_LOCK_REQUIRED", "WORKFLOW_UNLOCKED", format!("`{key}` ({file}) has no line in {LOCK_FILE}: a version is published by locking it")).field("--workflow").hint(atip::Hint::text("run `canon workflows lock` and commit .canon/workflows.lock with the definition, then run the command again"))),
-            LockState::Changed { locked } => Some(super::define::refusal("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", format!("{file} (`{key}`) has digest {digest}, but {LOCK_FILE} locked it at {locked}: a published version never changes")).field("--workflow").hint(atip::Hint::text(format!("restore {file} (`git checkout -- {file}`) and put the change in a new version file, then run `canon workflows lock`")))),
+            LockState::Unlocked => Some(super::define::refusal("WORKFLOW_LOCK_REQUIRED", "WORKFLOW_UNLOCKED", format!("`{key}` ({file}) has no line in {LOCK_FILE}: a version is published by locking it")).field("/workflow").hint(atip::Hint::text("run `canon workflows lock` and commit .canon/workflows.lock with the definition, then run the command again"))),
+            LockState::Changed { locked } => Some(super::define::refusal("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", format!("{file} (`{key}`) has digest {digest}, but {LOCK_FILE} locked it at {locked}: a published version never changes")).field("/workflow").hint(atip::Hint::text(format!("restore {file} (`git checkout -- {file}`) and put the change in a new version file, then run `canon workflows lock`")))),
         }
     }
 
@@ -361,7 +361,7 @@ impl Definitions {
     /// `WORKFLOW_CHANGED`), or it does not pass `canon workflows check` (`WORKFLOW_UNKNOWN`).
     pub fn resolve(&self, workflow: &str) -> Result<&Effective, CliError> {
         if !self.configured {
-            return Err(super::define::refusal("WORKFLOW_NOT_FOUND", "WORKFLOW_UNKNOWN", format!("workflow `{workflow}` is not defined: canon.yaml names no `workflows.root`")).field("--workflow").hint(atip::Hint::text("add `workflows: { root: <dir> }` to canon.yaml and write the definitions there, or drop --workflow and --step")));
+            return Err(super::define::refusal("WORKFLOW_NOT_FOUND", "WORKFLOW_UNKNOWN", format!("workflow `{workflow}` is not defined: canon.yaml names no `workflows.root`")).field("/workflow").hint(atip::Hint::text("add `workflows: { root: <dir> }` to canon.yaml and write the definitions there, or drop --workflow and --step")));
         }
         let Some(version) = self.versions.get(workflow) else {
             return Err(self.unknown(workflow));
@@ -387,7 +387,7 @@ impl Definitions {
                     .take(3)
                     .map(Problem::line)
                     .collect();
-                Err(super::define::refusal("WORKFLOW_NOT_FOUND", "WORKFLOW_UNKNOWN", format!("workflow `{workflow}` does not pass `canon workflows check`{}", if own.is_empty() { String::new() } else { format!(": {}", own.join("; ")) })).field("--workflow").hint(atip::Hint::text("run `canon workflows check`, fix the definition in a new version file, and lock it")))
+                Err(super::define::refusal("WORKFLOW_NOT_FOUND", "WORKFLOW_UNKNOWN", format!("workflow `{workflow}` does not pass `canon workflows check`{}", if own.is_empty() { String::new() } else { format!(": {}", own.join("; ")) })).field("/workflow").hint(atip::Hint::text("run `canon workflows check`, fix the definition in a new version file, and lock it")))
             }
         }
     }
@@ -407,7 +407,7 @@ impl Definitions {
             "WORKFLOW_UNKNOWN",
             format!("`{workflow}` names no workflow version; {listed}"),
         )
-        .field("--workflow")
+        .field("/workflow")
         .expected(keys.iter().map(|k| (*k).to_string()))
         .hint(atip::Hint::text(format!(
             "pass --workflow <id>@<version>; {listed}"
@@ -427,7 +427,7 @@ impl Definitions {
                     ids.join(", ")
                 ),
             )
-            .field("--step")
+            .field("/step")
             .expected(ids.iter().map(|id| (*id).to_string()))
             .hint(atip::Hint::text(format!(
                 "pass --step with one of: {}",

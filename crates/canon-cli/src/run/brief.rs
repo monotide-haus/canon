@@ -97,12 +97,13 @@ pub fn run(cmd: BriefCommand) -> ExitCode {
                 .iter()
                 .map(|c| format!(" --digest {c}=<its shown digest>"))
                 .collect::<String>();
-            let relay_call = format!("canon briefs approve{ids} --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --actor <your actor id>{shown}");
+            let relay_call = format!("canon briefs approve{ids} --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>{shown}");
             let call_args = crate::relay::Call {
                 via: relayed_via.as_deref(),
                 actor: actor.as_deref(),
                 approver: Some(&approver),
                 note: Some(&note),
+                relay_ref: relay_ref.as_deref(),
             };
             let relay = match crate::relay::authorize(
                 "canon briefs approve",

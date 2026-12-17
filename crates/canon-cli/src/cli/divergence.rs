@@ -150,9 +150,18 @@ pub struct DivergenceAcceptArgs {
     /// The accepting session (recorded as actor.session_id); it must not be one that attested the scenario's evidence
     #[arg(long = "session", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
     pub session_id: Option<canon_model::SessionId>,
+    /// Which divergent judgment kind to accept (`verification` or `validation`); inferred when only one kind is divergent
+    #[arg(long, value_parser = crate::divergence::judgment_parser(), value_name = "KIND")]
+    pub judgment: Option<canon_model::EvidenceJudgmentKind>,
+    /// Which evidence role's divergent judgment to accept; inferred when only one role is divergent
+    #[arg(long = "evidence-role", value_parser = crate::retrieve::parse_role, value_name = "ROLE")]
+    pub evidence_role: Option<RoleId>,
     /// Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may run the call only with it, and then --approver and --note are required
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub relayed_via: Option<String>,
+    /// With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed decisions
+    #[arg(long, value_name = "REF", value_parser = crate::cli::trimmed)]
+    pub relay_ref: Option<String>,
     /// With --relayed-via, who the human is
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub approver: Option<String>,

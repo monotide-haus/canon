@@ -463,7 +463,7 @@ fn evidence_add_128_an_override_skips_nothing_and_whole_batch_refusals_still_hol
     let repo = dir.path();
     all_six(repo);
     write(repo, "reports/junit.xml", "<testsuite><testcase classname=\"cart\" name=\"shop.cart.03 works\"/><testcase classname=\"cart\" name=\"shop.cart.01 fails\"><failure/></testcase></testsuite>");
-    let refused = batch(repo, &["--verdict", "faithful"]);
+    let refused = batch(repo, &["--verification", "faithful"]);
     assert_eq!(
         refused.status.code(),
         Some(2),
@@ -713,7 +713,7 @@ fn context_status_88_status_counts_the_scenarios_a_brief_holds() {
         .is_none());
     assert_eq!(
         json(&ok(repo, &["status", "--json"]))["data"]["statusVersion"],
-        4
+        5
     );
 
     // An approved brief in the 0.30 format holds scenarios too (every scenario answers to an approved change); a plain approved one holds none.
