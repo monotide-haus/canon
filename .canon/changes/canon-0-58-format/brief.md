@@ -333,3 +333,5 @@ Questions:
 
 - Standards read: RFC 8785 (JCS); RFC 6901 (JSON Pointer); W3C Web Annotation TextQuoteSelector; 21 CFR 11.50(b) approval meaning display; PROV-DM activity vocabulary; Dublin Core Metadata Terms; atip 0.8 `error.field`.
 - Repository sources audited: `crates/canon-model/src/envelope.rs`, `records.rs`, `files/approval.rs`, `gen.rs`, `schema_export.rs`; `crates/canon-store/src/partition.rs`, `archive.rs`, `git_tier.rs`; `crates/canon-cli/src/brief.rs`, `brief_approve.rs`, `approval_relay.rs`, `policy_approval.rs`, `relay.rs`, `change_state.rs`, `finding.rs`, `status.rs`, `migrate.rs`.
+
+Approved: journey 2026-12-17T04:07:08Z — "clean plan review: round 10 approve, no open blocker (review 01MA12KJ1RFH9TAKKFZ21JCTVY)" (delegated to orchestrator secretariat-SEN under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MA12KJ1RFH9TAKKFZ21JCTVY) (code tree fb0ad37d940a25fe0bbadc81cb790ab4b540efd4) (brief sha256:8a2bf149f1c7d2638f117ac0ed15a1d13a1fcf6765e485b5295b5e4b05f3ade1)
