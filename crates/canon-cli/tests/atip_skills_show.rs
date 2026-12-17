@@ -261,7 +261,8 @@ fn atip_skillsshow_04_the_old_members_are_gone_and_the_schema_is_held() {
     assert!(!validator.is_valid(&extra), "only `x-` members are open");
     // The operation refers to the schema by the contract's `$id`.
     assert_eq!(
-        harness::spec()["schemas"]["skills.get"]["schemas"]["Guide"]["$ref"],
+        canon_cli::spec::operation_schemas(harness::spec(), "skills.get").unwrap()["schemas"]
+            ["Guide"]["$ref"],
         "https://atip.chorok.dev/2/guide.schema.json"
     );
     assert_eq!(node["outputs"][0]["schemaRef"], "#/schemas/Guide");

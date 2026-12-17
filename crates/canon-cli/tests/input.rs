@@ -313,7 +313,9 @@ fn scratch_copy(base: &Path) -> (TempDir, PathBuf) {
 
 /// The `--schemas` answer of the operation `id` from the in-memory spec: the `schemas` its outputs and `Input` name.
 fn spec_command(id: &str) -> Value {
-    canon_cli::spec::generate()["schemas"][id].clone()
+    canon_cli::spec::operation_schemas(&canon_cli::spec::generate(), id)
+        .unwrap_or_else(|| panic!("no schemas answer for `{id}`"))
+        .clone()
 }
 
 /// The report name an output of an operation document refers to (`#/schemas/FindingCloseReport`).
@@ -370,19 +372,23 @@ static DECLARED: LazyLock<Value> = LazyLock::new(canon_cli::spec::generate);
 
 /// The document of an operation, as `canon schema <id> --json` prints it in `data`.
 fn declared_node(leaf: &str) -> Value {
-    DECLARED["operations"][leaf].clone()
+    canon_cli::spec::operation(&DECLARED, leaf)
+        .unwrap_or_else(|| panic!("no operation `{leaf}`"))
+        .clone()
 }
 
 /// The `--schemas` answer of an operation, as `canon schema <id> --schemas --json` prints it in `data`.
 fn declared_schemas(leaf: &str) -> Value {
-    let answer = DECLARED["schemas"][leaf].clone();
+    let answer = canon_cli::spec::operation_schemas(&DECLARED, leaf)
+        .unwrap_or_else(|| panic!("no schemas answer for `{leaf}`"))
+        .clone();
     assert_eq!(answer["kind"], "schemas", "{leaf}");
     answer
 }
 
 /// The operations that write, from the tree `canon schema --json` prints.
 fn declared_write_leaves() -> Vec<String> {
-    DECLARED["tree"]["operations"]
+    canon_cli::spec::tree(&DECLARED).expect("tree")["operations"]
         .as_array()
         .unwrap()
         .iter()
@@ -396,7 +402,10 @@ fn declared_write_leaves() -> Vec<String> {
 #[test]
 fn every_writing_leaf_takes_input_and_batch_where_a_batch_is_accepted() {
     let mut writers = 0;
-    for command in DECLARED["tree"]["operations"].as_array().unwrap() {
+    for command in canon_cli::spec::tree(&DECLARED).expect("tree")["operations"]
+        .as_array()
+        .unwrap()
+    {
         let leaf = command["operation"].as_str().unwrap();
         let detail = declared_node(leaf);
         let writes = detail["effect"] != "read";

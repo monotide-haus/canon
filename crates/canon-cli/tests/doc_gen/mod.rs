@@ -89,11 +89,7 @@ fn group_of(leaf: &Value) -> String {
 
 /// Every operation, in the order of its command words.
 fn leaves(spec: &Value) -> Vec<&Value> {
-    let mut all: Vec<&Value> = spec["operations"]
-        .as_object()
-        .expect("operations")
-        .values()
-        .collect();
+    let mut all: Vec<&Value> = canon_cli::spec::operations(spec).into_values().collect();
     all.sort_by_key(|leaf| words_of(leaf));
     all
 }
@@ -440,8 +436,9 @@ pub fn cli_table(spec: &Value, group: &str, ko: bool) -> String {
     } else {
         "| Command | Operands | Required options | Effect | Example |"
     };
-    let about = spec["collections"][group]["summary"]
-        .as_str()
+    let about = canon_cli::spec::collections(spec)
+        .get(group)
+        .and_then(|c| c["summary"].as_str())
         .unwrap_or("Commands without a group word");
     let mut out = format!(
         "{}.\n\n{header}\n|---|---|---|---|---|\n",

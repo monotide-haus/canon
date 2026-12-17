@@ -46,11 +46,7 @@ pub fn path_of(node: &Value) -> String {
 
 /// Every operation document of the spec.
 pub fn leaves() -> Vec<&'static Value> {
-    spec()["operations"]
-        .as_object()
-        .expect("operations")
-        .values()
-        .collect()
+    canon_cli::spec::operations(spec()).into_values().collect()
 }
 
 pub fn leaf(path: &str) -> &'static Value {
@@ -70,7 +66,7 @@ pub fn leaves_with_effect(effects: &[&str]) -> Vec<&'static Value> {
 
 /// The arguments of an operation as objects: its own, and the shared ones it names, which the tree defines once, and the reserved ones (ATIP-0019 4.1).
 pub fn arguments(node: &Value) -> Vec<Value> {
-    let shared = spec()["tree"]["arguments"]
+    let shared = canon_cli::spec::tree(spec()).expect("tree")["arguments"]
         .as_array()
         .expect("the tree's shared arguments");
     node["arguments"]
@@ -554,7 +550,8 @@ pub fn report_of(output: &Value) -> String {
 /// `canon schema <operation> --schemas` resolves them, and the contract's own schemas by `$id`.
 pub fn schema_validator(node: &Value, name: &str) -> jsonschema::Validator {
     let id = node["operation"].as_str().expect("an operation id");
-    let schemas = &spec()["schemas"][id]["schemas"];
+    let schemas = &canon_cli::spec::operation_schemas(spec(), id)
+        .unwrap_or_else(|| panic!("`{id}`: no schemas answer"))["schemas"];
     assert!(schemas.get(name).is_some(), "`{id}`: no schema `{name}`");
     atip::schema::compile(
         &serde_json::json!({ "$ref": format!("#/schemas/{name}"), "schemas": schemas }),

@@ -276,9 +276,13 @@ fn first_page(dir: &Path, args: &[&str]) -> (Value, String) {
 fn command_doc(_dir: &Path, command: &str) -> Value {
     static SPEC: std::sync::LazyLock<Value> = std::sync::LazyLock::new(canon_cli::spec::generate);
     let id = command.replace(' ', ".");
-    let mut doc = SPEC["operations"][&id].clone();
+    let mut doc = canon_cli::spec::operation(&SPEC, &id)
+        .unwrap_or_else(|| panic!("`{command}` is an operation of the spec"))
+        .clone();
     assert!(doc.is_object(), "`{command}` is an operation of the spec");
-    doc["schemas"] = SPEC["schemas"][&id]["schemas"].clone();
+    doc["schemas"] = canon_cli::spec::operation_schemas(&SPEC, &id)
+        .unwrap_or_else(|| panic!("`{command}` has a schemas answer"))["schemas"]
+        .clone();
     doc
 }
 

@@ -150,11 +150,9 @@ fn spec_on_disk() -> String {
 
 /// The nodes of the spec as the drift check compares them: operation id → node.
 fn nodes(doc: &Value) -> std::collections::BTreeMap<String, Value> {
-    doc["operations"]
-        .as_object()
-        .expect("operations")
-        .iter()
-        .map(|(id, node)| (id.clone(), node.clone()))
+    canon_cli::spec::operations(doc)
+        .into_iter()
+        .map(|(id, node)| (id.to_string(), node.clone()))
         .collect()
 }
 

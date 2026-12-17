@@ -109,16 +109,15 @@ fn every_node_of_the_clap_tree_is_in_the_spec_and_the_reverse() {
     tree_leaves.sort();
     tree_groups.sort();
     // The tree lists every operation, and `operations` holds one document for each of them: the leaves of the clap tree, by their ids.
-    let mut listed: Vec<String> = doc["tree"]["operations"]
+    let tree = spec::tree(&doc).expect("the spec holds a tree answer");
+    let mut listed: Vec<String> = tree["operations"]
         .as_array()
         .expect("the tree lists operations")
         .iter()
         .map(|n| spec::path_of(n["operation"].as_str().expect("operation")))
         .collect();
     listed.sort();
-    let mut documented: Vec<String> = doc["operations"]
-        .as_object()
-        .expect("operations")
+    let mut documented: Vec<String> = spec::operations(&doc)
         .keys()
         .map(|id| spec::path_of(id))
         .collect();
@@ -126,11 +125,9 @@ fn every_node_of_the_clap_tree_is_in_the_spec_and_the_reverse() {
     assert_eq!(listed, tree_leaves);
     assert_eq!(documented, tree_leaves);
     // A group of the clap tree is a collection of the spec (or a bare word the tables retire).
-    let collections: Vec<String> = doc["collections"]
-        .as_object()
-        .expect("collections")
+    let collections: Vec<String> = spec::collections(&doc)
         .keys()
-        .cloned()
+        .map(|name| (*name).to_string())
         .collect();
     for collection in &collections {
         assert!(
@@ -143,8 +140,8 @@ fn every_node_of_the_clap_tree_is_in_the_spec_and_the_reverse() {
 #[test]
 fn an_operation_document_says_everything_an_agent_needs() {
     let doc = spec::generate();
-    let operations = doc["operations"].as_object().expect("operations");
-    for (id, node) in operations {
+    let operations = spec::operations(&doc);
+    for (id, node) in &operations {
         assert_eq!(node["kind"], "operation", "{id}");
         for key in [
             "summary",
@@ -203,7 +200,7 @@ fn an_operation_document_says_everything_an_agent_needs() {
             );
         }
     }
-    let groups = doc["collections"].as_object().expect("collections").len();
+    let groups = spec::collections(&doc).len();
     assert!(
         !operations.is_empty() && groups > 0,
         "{} operations, {groups} collections",
@@ -222,7 +219,7 @@ fn every_leaf_has_one_facts_row_and_every_row_a_leaf() {
 fn the_relations_the_guides_draw_are_the_constraints_of_the_documents() {
     let doc = spec::generate();
     let constraints = |id: &str| {
-        doc["operations"][id]["constraints"]
+        spec::operation(&doc, id).unwrap_or_else(|| panic!("no operation `{id}`"))["constraints"]
             .as_array()
             .unwrap_or_else(|| panic!("no constraints on `{id}`"))
             .clone()
@@ -262,13 +259,11 @@ fn the_relations_the_guides_draw_are_the_constraints_of_the_documents() {
 fn no_embedded_schema_names_its_own_base_uri() {
     let doc = spec::generate();
     let mut checked = 0;
-    // The schemas live in the file's `schemas` map, one `--schemas` answer per command; a command document holds none.
-    assert!(doc["operations"]
-        .as_object()
-        .expect("operations")
+    // The schemas live in the `schemas` answers (`{"operation": id, "schemas": true}`); an operation document holds none.
+    assert!(spec::operations(&doc)
         .values()
         .all(|operation| operation.get("schemas").is_none()));
-    for (command, answer) in doc["schemas"].as_object().expect("schemas") {
+    for (command, answer) in spec::schemas(&doc) {
         for (name, schema) in answer["schemas"]
             .as_object()
             .expect("the schemas of the answer")
@@ -295,16 +290,36 @@ fn the_spec_carries_what_d2_promises() {
         "envVars",
         "contract",
         "contractVersion",
-        "errors",
-        "warnings",
+        "answers",
         "removed",
+        "records",
+    ] {
+        assert!(doc.get(key).is_some(), "the spec has no `{key}`");
+    }
+    for legacy in [
         "tree",
         "collections",
         "operations",
         "schemas",
-        "records",
+        "errors",
+        "warnings",
     ] {
-        assert!(doc.get(key).is_some(), "the spec has no `{key}`");
+        assert!(
+            doc.get(legacy).is_none(),
+            "the spec uses the ATIP `answers` array, not legacy top-level `{legacy}`"
+        );
+    }
+    let catalog = &spec::projection().catalog;
+    let answers = spec::answers(&doc);
+    assert!(!answers.is_empty(), "the spec carries schema answers");
+    for entry in answers {
+        let args = entry["arguments"]
+            .as_object()
+            .expect("each answer has an arguments object");
+        let answered = catalog
+            .schema_answer(args)
+            .unwrap_or_else(|e| panic!("catalog failed for {args:?}: {e:?}"));
+        assert_eq!(entry["data"], answered, "answer mismatch for {args:?}");
     }
     assert_eq!(doc["cli"]["version"], env!("CARGO_PKG_VERSION"));
     assert_eq!(
@@ -321,8 +336,9 @@ fn the_spec_carries_what_d2_promises() {
     for name in ["CANON_ROLE", "CANON_ACTOR", "CANON_SKILLS_SOURCE"] {
         assert!(env_names.contains(&name), "{name} is not in the spec");
     }
+    let tree = spec::tree(&doc).expect("tree");
     assert!(
-        doc["tree"]["arguments"]
+        tree["arguments"]
             .as_array()
             .expect("the tree's shared arguments")
             .iter()
@@ -330,27 +346,24 @@ fn the_spec_carries_what_d2_promises() {
         "the tree defines the inherited --as"
     );
     assert!(
-        doc["operations"]
-            .as_object()
-            .expect("operations")
-            .values()
-            .all(|c| c["arguments"]
-                .as_array()
-                .is_some_and(|arguments| arguments.iter().any(|a| a == "as" || a["name"] == "as"))),
+        spec::operations(&doc).values().all(|c| c["arguments"]
+            .as_array()
+            .is_some_and(|arguments| arguments.iter().any(|a| a == "as" || a["name"] == "as"))),
         "every operation names the inherited --as"
     );
     let registry: Vec<&str> = canon_cli::cli_error::all_codes()
         .iter()
         .map(|info| info.code)
         .collect();
-    let listed: Vec<&str> = doc["errors"]["errors"]
+    let errors = spec::errors(&doc).expect("errors");
+    let listed: Vec<&str> = errors["errors"]
         .as_array()
         .expect("errors")
         .iter()
         .map(|e| e["code"].as_str().expect("code"))
         .collect();
     assert_eq!(listed, registry);
-    for error in doc["errors"]["errors"].as_array().expect("errors") {
+    for error in errors["errors"].as_array().expect("errors") {
         assert!(
             error["refused"].is_boolean() && error["retryable"].is_boolean(),
             "{error}"
