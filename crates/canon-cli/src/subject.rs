@@ -1450,6 +1450,13 @@ pub fn run_move(
                 "verifying → shipped: ",
             ));
             blocking.extend(proof_violations(ctx, subject_id, "verifying → shipped: "));
+            blocking.extend(crate::workflow::commands::ship_violations(
+                &repo,
+                ctx,
+                &judged,
+                "verifying → shipped: ",
+                true,
+            ));
         }
     }
     if reopens {
@@ -1843,6 +1850,21 @@ pub(crate) fn shipped_gate_gaps(
         "",
     ));
     gaps.extend(proof_violations(ctx, &subject.subject_id, ""));
+    let changes = subject_change_ids(ctx, subject);
+    let governing = crate::brief::governing(
+        repo,
+        ctx,
+        &crate::brief_check::FlowChangesIndex::lazy(),
+        subject,
+        &changes,
+    );
+    gaps.extend(crate::workflow::commands::ship_violations(
+        repo,
+        ctx,
+        &governing.judged(),
+        "",
+        false,
+    ));
     if let Some((rr, exclude_lanes)) =
         active_require_review(ctx).filter(|(rr, _)| rr.covers(SubjectStatus::Shipped))
     {
