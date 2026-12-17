@@ -15,8 +15,8 @@ use crate::family::policy::PolicyFile;
 use crate::family::FamilyKind;
 use crate::handoff::Handoff;
 use crate::records::{
-    Change, ChangeState, Divergence, EvidenceRecord, Finding, Review, Run, Scenario, StrategyItem,
-    Subject, Task, Trajectory, WorkflowEvent,
+    Change, ChangeState, Divergence, EvidenceRecord, Finding, PreservationEvent, Review, Run,
+    Scenario, StrategyItem, Subject, Task, Trajectory, WorkflowEvent,
 };
 
 /// One `(kind, schema)` pair per one of the twelve closed record kinds
@@ -41,6 +41,7 @@ pub fn record_schemas() -> Vec<(RecordKind, schemars::Schema)> {
         (RecordKind::Finding, schema_for!(Finding)),
         (RecordKind::ChangeState, schema_for!(ChangeState)),
         (RecordKind::WorkflowEvent, schema_for!(WorkflowEvent)),
+        (RecordKind::PreservationEvent, schema_for!(PreservationEvent)),
     ]
 }
 
@@ -137,13 +138,14 @@ pub const FILE_SCHEMA_NAMES: &[&str] = &[
     "policy-yaml.schema.json",
     "policy-approval.schema.json",
     "approval-relay.schema.json",
+    "allowed-signers.schema.json",
     "workflow.schema.json",
     "scale.schema.json",
 ];
 
 /// Build one published file schema by filename without generating the other six (startup cost).
 pub fn file_schema(name: &str) -> Option<schemars::Schema> {
-    use crate::files::{approval, brief, canon_yaml, policy_yaml, workflow};
+    use crate::files::{allowed_signers, approval, brief, canon_yaml, policy_yaml, workflow};
     let mut schema = match name {
         "brief.schema.json" => {
             let mut frontmatter = schema_for!(brief::BriefFrontmatter);
@@ -160,6 +162,14 @@ pub fn file_schema(name: &str) -> Option<schemars::Schema> {
                 "canon approval relay (.canon/changes/<slug>/approval-relay.json)".into(),
             );
             relay
+        }
+        "allowed-signers.schema.json" => {
+            let mut signers = schema_for!(Vec<allowed_signers::AllowedSignerEntry>);
+            signers.insert(
+                "title".to_string(),
+                "canon Ed25519 allowed signers (approval.allowed_signers)".into(),
+            );
+            signers
         }
         "workflow.schema.json" => schema_for!(workflow::WorkflowFile),
         "scale.schema.json" => schema_for!(workflow::ScaleFile),
@@ -205,7 +215,7 @@ mod tests {
     #[test]
     fn tier_retired_12_emits_exactly_one_schema_per_record_kind() {
         let schemas = record_schemas();
-        assert_eq!(schemas.len(), 14);
+        assert_eq!(schemas.len(), 15);
         let mut seen = std::collections::HashSet::new();
         for (kind, _) in &schemas {
             assert!(seen.insert(*kind), "{kind:?} emitted twice");
@@ -244,6 +254,7 @@ mod tests {
                 "policy-yaml.schema.json",
                 "policy-approval.schema.json",
                 "approval-relay.schema.json",
+                "allowed-signers.schema.json",
                 "workflow.schema.json",
                 "scale.schema.json"
             ]

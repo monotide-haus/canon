@@ -32,8 +32,22 @@
         "null"
       ]
     },
+    "brief_digest": {
+      "description": "Approved brief digest (`sha256:<64-lower-hex>`) when `state == Approved` (0.58b F4).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "change_id": {
       "$ref": "#/$defs/ChangeId"
+    },
+    "code_tree": {
+      "description": "Repository code-tree SHA recorded when approved (0.58b F4).",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "digest": {
       "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
@@ -45,8 +59,40 @@
     "kind": {
       "$ref": "#/$defs/RecordKind"
     },
+    "legacy_line": {
+      "description": "Verbatim legacy `Approved:` line folded by `canon migrate` (0.58b F2).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "legacy_relay_ref": {
+      "description": "Legacy pre-0.58a format-1 `approval-relay.json` source reference without fabricated quote (0.58b F2).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "meaning": {
+      "description": "Approval meaning (`approval` for brief approvals, 21 CFR 11.50(b), 0.58b F4).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ApprovalMeaning"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "on_behalf_of": {
       "description": "Human principal on whose behalf an agent relayed this decision (0.58a F2).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "operation_id": {
+      "description": "Operation ULID linking a policy-co-approving `briefs approve` to its preservation event (0.58b F6).",
       "type": [
         "string",
         "null"
@@ -82,6 +128,17 @@
         }
       ]
     },
+    "review_id": {
+      "description": "Clean plan review ULID when approved via delegation (0.58b F4).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReviewId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "schema": {
       "description": "Per-kind FORMAT GENERATION — the value\n[`RecordKind::schema_version`] defines and every writer stamps\nvia [`Envelope::current`] (design D2; `canon format`/`canon\nmigrate`, S11, key off it; `canon_store::fold::fold_latest_by_key`\norders an equal-`at` supersession tie by it,\n`s38-evidence-bearing-memory`). See\n[`RecordKind::schema_version`] for the bump rule — it is \"bump\nwhen two generations of one record can tie on `at`\", not \"bump on\nevery field addition\".",
       "type": "integer",
@@ -90,6 +147,20 @@
     },
     "state": {
       "$ref": "#/$defs/ChangeDecision"
+    },
+    "supersedes": {
+      "description": "JCS digest of the immediately preceding `change_state` record for this change (0.58b F4).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "words": {
+      "description": "Approver's verbatim words when `state == Approved` (0.58b F4).",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [
@@ -141,6 +212,16 @@
         "agent_id"
       ]
     },
+    "ApprovalMeaning": {
+      "description": "What an approver meant by signing or recording an approval (21 CFR 11.50(b), F2).",
+      "type": "string",
+      "enum": [
+        "approval",
+        "review",
+        "authorship",
+        "responsibility"
+      ]
+    },
     "ApprovalRelay": {
       "description": "How an approval reached canon when an agent recorded it for a human\n(0.32): the agent's declared role and actor, the tool the human was asked\nwith, and, where the record has no field of its own for them, the human's\nname and answer. Written only for a relayed approval; a record without it\nis the human's own.",
       "type": "object",
@@ -184,7 +265,8 @@
       "enum": [
         "deferred",
         "dropped",
-        "reopened"
+        "reopened",
+        "approved"
       ]
     },
     "ChangeId": {
@@ -240,7 +322,8 @@
         "finding-closed",
         "deferral",
         "drop",
-        "reopening"
+        "reopening",
+        "approval"
       ]
     },
     "RecordKind": {
@@ -260,8 +343,14 @@
         "subject",
         "finding",
         "change_state",
-        "workflow_event"
+        "workflow_event",
+        "preservation_event"
       ]
+    },
+    "ReviewId": {
+      "description": "ULID (Crockford base32, 26 chars) — joins: finding ↔ review",
+      "type": "string",
+      "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$"
     },
     "RoleId": {
       "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",

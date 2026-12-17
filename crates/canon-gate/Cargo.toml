@@ -12,6 +12,8 @@ name = "canon_gate"
 path = "src/lib.rs"
 
 [dependencies]
+base64 = { workspace = true }
+ring = { workspace = true }
 canon-model = { workspace = true }
 canon-store = { workspace = true }
 canon-policy = { workspace = true }

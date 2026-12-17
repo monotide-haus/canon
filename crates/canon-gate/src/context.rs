@@ -141,6 +141,8 @@ pub struct GateContext {
     /// unfolded, with read problems in `corpus_violations`.
     pub reviews: Vec<Review>,
     pub findings: Vec<Finding>,
+    pub strategy_items: Vec<canon_model::StrategyItem>,
+    pub preservation_events: Vec<canon_model::PreservationEvent>,
     pub violations: Vec<EvidenceViolation>,
     /// Read problems from the corpus kinds above, each tagged with the
     /// kind it was read as, kept OUT of `violations` deliberately.
@@ -221,6 +223,10 @@ impl GateContext {
         let findings = read_corpus_kind(&tier, RecordKind::Finding, &mut corpus_violations)?;
         let change_states: Vec<canon_model::ChangeState> =
             read_corpus_kind(&tier, RecordKind::ChangeState, &mut corpus_violations)?;
+        let strategy_items: Vec<canon_model::StrategyItem> =
+            read_corpus_kind(&tier, RecordKind::StrategyItem, &mut corpus_violations)?;
+        let preservation_events: Vec<canon_model::PreservationEvent> =
+            read_corpus_kind(&tier, RecordKind::PreservationEvent, &mut corpus_violations)?;
         let set_aside = crate::set_aside::SetAside::from_states(&change_states);
 
         // A file named by the 0.29 rule or failing 0.58a strict envelope/digest checks is
@@ -244,7 +250,6 @@ impl GateContext {
             RecordKind::Run,
             RecordKind::Handoff,
             RecordKind::Trajectory,
-            RecordKind::StrategyItem,
             RecordKind::WorkflowEvent,
         ] {
             if let Ok(extra_read) = tier.read(&TierQuery::kind(extra_kind)) {
@@ -293,6 +298,8 @@ impl GateContext {
             changes,
             reviews,
             findings,
+            strategy_items,
+            preservation_events,
             violations,
             corpus_violations,
             code_tree: None,

@@ -110,13 +110,22 @@ pub enum FailureClass {
     /// (`UNKNOWN_GENERATION`, `HYBRID_FIELDS`, `DIGEST_MISSING`,
     /// `QUOTE_MISSING`, invalid `authority` or `activity`; 0.58a F1).
     RecordMalformed,
+    /// A change's `change_state` `supersedes` chain has two heads, a missing target,
+    /// or a cycle (0.58b F4, `change-state-fork`).
+    ChangeStateFork,
+    /// A stored DSSE approval envelope is structurally corrupt or carries the wrong
+    /// `payloadType` (0.58b F5, `approval-envelope-malformed`).
+    ApprovalEnvelopeMalformed,
+    /// A stored DSSE approval envelope fails Ed25519 signature, signer, key, meaning,
+    /// or operation-binding verification (0.58b F5, `approval-signature-invalid`).
+    ApprovalSignatureInvalid,
 }
 
 impl FailureClass {
     /// All thirteen classes, in [`FAILURE_CLASSES`]'s own order — the one
     /// iteration point [`FAILURE_CLASSES`] and
     /// [`FailureClass::from_str_exact`] both walk.
-    pub const ALL: [FailureClass; 13] = [
+    pub const ALL: [FailureClass; 16] = [
         FailureClass::UncoveredCell,
         FailureClass::UnreviewedPromotion,
         FailureClass::TrustBelowRequired,
@@ -130,6 +139,9 @@ impl FailureClass {
         FailureClass::OldLayout,
         FailureClass::RecordDigestMismatch,
         FailureClass::RecordMalformed,
+        FailureClass::ChangeStateFork,
+        FailureClass::ApprovalEnvelopeMalformed,
+        FailureClass::ApprovalSignatureInvalid,
     ];
 
     /// The stable, grep-able wire string. Matches
@@ -151,6 +163,9 @@ impl FailureClass {
             FailureClass::OldLayout => "old-layout",
             FailureClass::RecordDigestMismatch => "record-digest-mismatch",
             FailureClass::RecordMalformed => "record-malformed",
+            FailureClass::ChangeStateFork => "change-state-fork",
+            FailureClass::ApprovalEnvelopeMalformed => "approval-envelope-malformed",
+            FailureClass::ApprovalSignatureInvalid => "approval-signature-invalid",
         }
     }
 
@@ -168,7 +183,7 @@ impl FailureClass {
 /// enum, is what a shell hook or a fixture's `expected_failures.txt`
 /// greps against (static-gate.md §3.1's rationale for a plain string
 /// list over an `Enum`).
-pub const FAILURE_CLASSES: [&str; 13] = [
+pub const FAILURE_CLASSES: [&str; 16] = [
     "uncovered-cell",
     "unreviewed-promotion",
     "trust-below-required",
@@ -182,6 +197,9 @@ pub const FAILURE_CLASSES: [&str; 13] = [
     "old-layout",
     "record-digest-mismatch",
     "record-malformed",
+    "change-state-fork",
+    "approval-envelope-malformed",
+    "approval-signature-invalid",
 ];
 /// subject, detail)` + its `.line()` wire-format renderer exactly
 /// (static-gate.md §3.1).

@@ -12,13 +12,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use canon_model::{
-    approval_payload_bytes, ApprovalPayload, EvidenceApproval, EvidenceRecord, EvidenceVerdict,
-};
+use canon_model::{EvidenceApproval, EvidenceRecord, EvidenceVerdict};
 use canon_store::git::{GitCall, GitError};
 use canon_store::partition::content_digest;
 
-use crate::approval::verify_risk_approval;
+use crate::approval::{
+    load_allowed_signers, verify_risk_approval_envelope, verify_strategy_promotion_envelope,
+    verify_strategy_rollback_envelope, AllowedSigner, ApprovalError, RiskApprovalBinding,
+};
 use crate::context::{GateCheck, GateContext};
 use crate::coverage::CellSubject;
 use crate::failure_class::{FailureClass, Violation};
@@ -255,9 +256,12 @@ fn approval_is_authenticated(
     derived_surfaces: &[String],
     allowed_signers: &Path,
 ) -> bool {
-    if approval.role.as_str() != "human"
+    let Some(envelope) = approval.envelope.as_ref() else {
+        return false;
+    };
+    if approval.retired.is_some()
+        || approval.role.as_str() != "human"
         || approval.approver.trim().is_empty()
-        || approval.signature.is_none()
         || approval.subject.as_deref() != Some(subject.as_str())
         || approval.artifact_sha.as_ref() != Some(current_sha)
         || approval.project_id != current.project_id
@@ -267,27 +271,303 @@ fn approval_is_authenticated(
     {
         return false;
     }
+    let Ok(signers) = load_allowed_signers(allowed_signers) else {
+        return false;
+    };
     let artifact_sha = current_sha.to_string();
     let project = current.project_id.as_ref().map(ToString::to_string);
     let run_id = current.run_id.as_ref().map(ToString::to_string);
-    let payload = approval_payload_bytes(&ApprovalPayload {
-        namespace: canon_model::APPROVAL_NAMESPACE,
+    let signed_at = approval.at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let binding = RiskApprovalBinding {
+        approver: &approval.approver,
+        signed_at_rfc3339: &signed_at,
         subject: subject.as_str(),
         project: project.as_deref(),
         artifact_sha: &artifact_sha,
-        run_id: run_id.as_deref(),
+        run: run_id.as_deref(),
         surface: &approval.surface,
         effects: &approval.effects,
-        actor: &approval.approver,
-        timestamp: &approval.at,
-    });
-    verify_risk_approval(
-        &payload,
-        approval.signature.as_deref().unwrap_or_default().as_bytes(),
-        &approval.approver,
-        allowed_signers,
-    )
-    .is_ok()
+    };
+    verify_risk_approval_envelope(envelope, &signers, &binding).is_ok()
+}
+
+/// Unconditional 0.58b F5 DSSE envelope re-verification across all three durable
+/// storage locations (`EvidenceRecord.approval.envelope`,
+/// `StrategyItem.promotion_approval.envelope`, `StrategyItem.rollback.envelope`).
+#[derive(Debug)]
+pub struct DsseEnvelopeCheck;
+
+fn map_dsse_error(subject: &str, err: ApprovalError) -> Violation {
+    match err {
+        ApprovalError::EnvelopeMalformed { detail } => {
+            Violation::new(FailureClass::ApprovalEnvelopeMalformed, subject, detail)
+        }
+        other => Violation::new(
+            FailureClass::ApprovalSignatureInvalid,
+            subject,
+            other.to_string(),
+        ),
+    }
+}
+
+impl GateCheck for DsseEnvelopeCheck {
+    fn name(&self) -> &'static str {
+        "dsse-approval-envelopes"
+    }
+
+    fn run(&self, ctx: &GateContext) -> Vec<Violation> {
+        let mut violations = Vec::new();
+        let loaded_signers: std::cell::OnceCell<Result<Vec<AllowedSigner>, String>> =
+            std::cell::OnceCell::new();
+        let get_signers = || -> Result<&[AllowedSigner], String> {
+            let slot = loaded_signers.get_or_init(|| {
+                let path = allowed_signers_path(&ctx.ctx.repo)
+                    .map_err(|e| format!("approval verifier policy-invalid: {e}"))?
+                    .ok_or_else(|| "no approval.allowed_signers file configured".to_string())?;
+                load_allowed_signers(&path).map_err(|e| e.to_string())
+            });
+            match slot {
+                Ok(v) => Ok(v.as_slice()),
+                Err(e) => Err(e.clone()),
+            }
+        };
+        // 1. EvidenceRecord.approval
+        for record in &ctx.evidence {
+            let Some(approval) = record.approval.as_ref() else {
+                continue;
+            };
+            let subj = approval
+                .subject
+                .as_deref()
+                .or_else(|| record.scenario_id.as_ref().map(|s| s.as_str()))
+                .or_else(|| record.task_id.as_ref().map(|t| t.as_str()))
+                .unwrap_or("evidence");
+            if let Some(envelope) = approval.envelope.as_ref() {
+                let signers = match get_signers() {
+                    Ok(s) => s,
+                    Err(msg) => {
+                        violations.push(Violation::new(
+                            FailureClass::ApprovalSignatureInvalid,
+                            subj,
+                            msg,
+                        ));
+                        continue;
+                    }
+                };
+                let artifact_sha = approval
+                    .artifact_sha
+                    .as_ref()
+                    .or(record.evidence_sha.as_ref())
+                    .map(ToString::to_string)
+                    .unwrap_or_default();
+                let project = approval
+                    .project_id
+                    .as_ref()
+                    .or(record.project_id.as_ref())
+                    .map(ToString::to_string);
+                let run = approval
+                    .run_id
+                    .as_ref()
+                    .or(record.run_id.as_ref())
+                    .map(ToString::to_string);
+                let signed_at = approval.at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+                let binding = RiskApprovalBinding {
+                    approver: &approval.approver,
+                    signed_at_rfc3339: &signed_at,
+                    subject: subj,
+                    project: project.as_deref(),
+                    artifact_sha: &artifact_sha,
+                    run: run.as_deref(),
+                    surface: &approval.surface,
+                    effects: &approval.effects,
+                };
+                if let Err(err) = verify_risk_approval_envelope(envelope, signers, &binding) {
+                    violations.push(map_dsse_error(subj, err));
+                }
+            } else if approval.signature.is_some() && approval.retired.is_none() {
+                violations.push(Violation::new(
+                    FailureClass::ApprovalSignatureInvalid,
+                    subj,
+                    "retired SSH approval signature is not accepted in 0.58b",
+                ));
+            }
+        }
+
+        // 2 & 3. StrategyItem.promotion_approval and StrategyItem.rollback
+        for item in &ctx.strategy_items {
+            let sid = item
+                .strategy_id
+                .as_deref()
+                .unwrap_or_else(|| item.regime_key.as_str());
+            if let Some(promo) = item.promotion_approval.as_ref() {
+                if let Some(envelope) = promo.envelope.as_ref() {
+                    let signers = match get_signers() {
+                        Ok(s) => s,
+                        Err(msg) => {
+                            violations.push(Violation::new(
+                                FailureClass::ApprovalSignatureInvalid,
+                                sid,
+                                msg,
+                            ));
+                            continue;
+                        }
+                    };
+                    let eval_digest = promo.evaluation_digest.as_deref().unwrap_or_default();
+                    if let Err(err) = verify_strategy_promotion_envelope(
+                        envelope,
+                        signers,
+                        sid,
+                        eval_digest,
+                        &promo.approver,
+                    ) {
+                        violations.push(map_dsse_error(sid, err));
+                    }
+                }
+            }
+            if let Some(rb) = item.rollback.as_ref() {
+                if let Some(envelope) = rb.envelope.as_ref() {
+                    let signers = match get_signers() {
+                        Ok(s) => s,
+                        Err(msg) => {
+                            violations.push(Violation::new(
+                                FailureClass::ApprovalSignatureInvalid,
+                                sid,
+                                msg,
+                            ));
+                            continue;
+                        }
+                    };
+                    if let Err(err) = verify_strategy_rollback_envelope(
+                        envelope,
+                        signers,
+                        sid,
+                        &rb.reason,
+                        &rb.actor,
+                    ) {
+                        violations.push(map_dsse_error(sid, err));
+                    }
+                }
+            }
+        }
+        violations
+    }
+}
+
+/// Non-blocking 0.58b gate advisory (`approval-signature-retired`, `approval-line-missing`, `preservation-event-missing`).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GateAdvisory {
+    pub rule: &'static str,
+    pub subject: String,
+    pub detail: String,
+}
+
+/// Collect non-blocking 0.58b advisories (`approval-signature-retired`, `preservation-event-missing`).
+pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
+    let mut out = Vec::new();
+    let promoted_ops: BTreeSet<&str> = ctx
+        .preservation_events
+        .iter()
+        .map(|ev| ev.operation_id.as_str())
+        .collect();
+
+    for record in &ctx.evidence {
+        let Some(approval) = record.approval.as_ref() else {
+            continue;
+        };
+        let subj = approval
+            .subject
+            .as_deref()
+            .or_else(|| record.scenario_id.as_ref().map(|s| s.as_str()))
+            .unwrap_or("evidence");
+        if approval.retired.is_some() {
+            out.push(GateAdvisory {
+                rule: "approval-signature-retired",
+                subject: subj.to_string(),
+                detail: "retired pre-0.58b SSH risk approval counts zero credit; re-sign with Ed25519 DSSE".to_string(),
+            });
+        }
+        if let Some(op_id) = approval.operation_id.as_deref() {
+            if !promoted_ops.contains(op_id) {
+                out.push(GateAdvisory {
+                    rule: "preservation-event-missing",
+                    subject: subj.to_string(),
+                    detail: format!("risk approval operation `{op_id}` has no promoted preservation_event"),
+                });
+            }
+        }
+    }
+    for item in &ctx.strategy_items {
+        let sid = item
+            .strategy_id
+            .as_deref()
+            .unwrap_or_else(|| item.regime_key.as_str());
+        if let Some(promo) = item.promotion_approval.as_ref() {
+            if promo.retired.is_some() {
+                out.push(GateAdvisory {
+                    rule: "approval-signature-retired",
+                    subject: sid.to_string(),
+                    detail: "retired pre-0.58b SSH strategy promotion approval counts zero credit".to_string(),
+                });
+            }
+            if let Some(op_id) = promo.operation_id.as_deref() {
+                if !promoted_ops.contains(op_id) {
+                    out.push(GateAdvisory {
+                        rule: "preservation-event-missing",
+                        subject: sid.to_string(),
+                        detail: format!("strategy promotion operation `{op_id}` has no promoted preservation_event"),
+                    });
+                }
+            }
+        }
+        if let Some(rb) = item.rollback.as_ref() {
+            if rb.retired.is_some() {
+                out.push(GateAdvisory {
+                    rule: "approval-signature-retired",
+                    subject: sid.to_string(),
+                    detail: "retired pre-0.58b SSH strategy rollback approval counts zero credit".to_string(),
+                });
+            }
+            if let Some(op_id) = rb.operation_id.as_deref() {
+                if !promoted_ops.contains(op_id) {
+                    out.push(GateAdvisory {
+                        rule: "preservation-event-missing",
+                        subject: sid.to_string(),
+                        detail: format!("strategy rollback operation `{op_id}` has no promoted preservation_event"),
+                    });
+                }
+            }
+        }
+    }
+    for cs in &ctx.change_states {
+        if let Some(op_id) = cs.operation_id.as_deref() {
+            if !promoted_ops.contains(op_id) {
+                out.push(GateAdvisory {
+                    rule: "preservation-event-missing",
+                    subject: cs.change_id.as_str().to_string(),
+                    detail: format!("change_state operation `{op_id}` has no promoted preservation_event"),
+                });
+            }
+        }
+    }
+    let ops_dir = ctx.ctx.repo.join(".canon/migrate/ops");
+    if let Ok(entries) = std::fs::read_dir(&ops_dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) == Some("json") {
+                if let Some(op_id) = path.file_stem().and_then(|s| s.to_str()) {
+                    if !promoted_ops.contains(op_id) {
+                        out.push(GateAdvisory {
+                            rule: "preservation-event-missing",
+                            subject: op_id.to_string(),
+                            detail: format!("unfinished op-journal witness `.canon/migrate/ops/{op_id}.json` has no promoted preservation_event"),
+                        });
+                    }
+                }
+            }
+        }
+    }
+    out
 }
 
 fn normalized(values: &[String]) -> Vec<&str> {
@@ -507,6 +787,9 @@ mod tests {
                 at: now(),
                 verified: role == "human",
                 signature: None,
+                envelope: None,
+                retired: None,
+                operation_id: None,
                 subject: None,
                 project_id: None,
                 artifact_sha: None,
@@ -573,6 +856,8 @@ mod tests {
             tombstoned_scenarios: BTreeSet::default(),
             change_states: Vec::new(),
             set_aside: crate::set_aside::SetAside::default(),
+            strategy_items: Vec::new(),
+            preservation_events: Vec::new(),
             code_tree: None,
             derived: crate::derived::Derived::default(),
             now: now(),

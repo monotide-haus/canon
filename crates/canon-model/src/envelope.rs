@@ -55,6 +55,9 @@ pub enum RecordKind {
     // judged or verified. The reviewed 16th kind. Plain line comment, NOT a doc
     // comment — see the `Subject` note above.
     WorkflowEvent,
+    // One PREMIS 3.0 preservation event (0.58b F6): policy assignment, digital signature
+    // validation, migration, or fixity check. Plain line comment, NOT a doc comment — see `Subject`.
+    PreservationEvent,
 }
 
 impl RecordKind {
@@ -63,7 +66,7 @@ impl RecordKind {
     /// the fixture round-trip test (task 6.2) both walk, so "twelve
     /// kinds" is asserted structurally (`RecordKind::ALL.len() == 12`)
     /// rather than by a comment that can drift from the enum.
-    pub const ALL: [RecordKind; 14] = [
+    pub const ALL: [RecordKind; 15] = [
         RecordKind::Change,
         RecordKind::Task,
         RecordKind::Scenario,
@@ -78,6 +81,7 @@ impl RecordKind {
         RecordKind::Finding,
         RecordKind::ChangeState,
         RecordKind::WorkflowEvent,
+        RecordKind::PreservationEvent,
     ];
 
     /// The wire string this kind serializes to (the `kind` field's
@@ -100,6 +104,7 @@ impl RecordKind {
             RecordKind::Finding => "finding",
             RecordKind::ChangeState => "change_state",
             RecordKind::WorkflowEvent => "workflow_event",
+            RecordKind::PreservationEvent => "preservation_event",
         }
     }
 
@@ -154,37 +159,43 @@ impl RecordKind {
     /// generation MARKER for the fold, not a migration trigger.
     pub const fn schema_version(self) -> u32 {
         match self {
-            RecordKind::Task | RecordKind::Change | RecordKind::Review | RecordKind::Finding => 3,
+            RecordKind::Task
+            | RecordKind::Change
+            | RecordKind::Review
+            | RecordKind::Finding
+            | RecordKind::ChangeState
+            | RecordKind::Evidence
+            | RecordKind::StrategyItem => 3,
             RecordKind::Scenario
             | RecordKind::Run
             | RecordKind::Handoff
             | RecordKind::Divergence
             | RecordKind::Trajectory
-            | RecordKind::StrategyItem
-            | RecordKind::Evidence
             | RecordKind::Subject
-            | RecordKind::ChangeState
             | RecordKind::WorkflowEvent => 2,
+            RecordKind::PreservationEvent => 1,
         }
     }
 
-    /// Every format generation canon has ever written for this kind (0.58a F1).
+    /// Every format generation canon has ever written for this kind (0.58a F1 / 0.58b F2).
     /// Any generation outside this slice is `UNKNOWN_GENERATION`.
     pub const fn valid_generations(self) -> &'static [u32] {
         match self {
-            RecordKind::Task | RecordKind::Change | RecordKind::Review | RecordKind::Finding => {
-                &[1, 2, 3]
-            }
+            RecordKind::Task
+            | RecordKind::Change
+            | RecordKind::Review
+            | RecordKind::Finding
+            | RecordKind::ChangeState
+            | RecordKind::Evidence
+            | RecordKind::StrategyItem => &[1, 2, 3],
             RecordKind::Scenario
             | RecordKind::Run
             | RecordKind::Handoff
             | RecordKind::Divergence
             | RecordKind::Trajectory
-            | RecordKind::StrategyItem
-            | RecordKind::Evidence
             | RecordKind::Subject
-            | RecordKind::ChangeState
             | RecordKind::WorkflowEvent => &[1, 2],
+            RecordKind::PreservationEvent => &[1],
         }
     }
 
@@ -223,10 +234,11 @@ pub enum RecordActivity {
     Deferral,
     Drop,
     Reopening,
+    Approval,
 }
 
 impl RecordActivity {
-    pub const ALL: [RecordActivity; 11] = [
+    pub const ALL: [RecordActivity; 12] = [
         RecordActivity::PlanReview,
         RecordActivity::ChangeReview,
         RecordActivity::ScenarioReview,
@@ -238,6 +250,7 @@ impl RecordActivity {
         RecordActivity::Deferral,
         RecordActivity::Drop,
         RecordActivity::Reopening,
+        RecordActivity::Approval,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -253,6 +266,7 @@ impl RecordActivity {
             RecordActivity::Deferral => "deferral",
             RecordActivity::Drop => "drop",
             RecordActivity::Reopening => "reopening",
+            RecordActivity::Approval => "approval",
         }
     }
 
@@ -277,7 +291,10 @@ impl RecordActivity {
                 RecordActivity::FindingRaised | RecordActivity::FindingClosed,
             ) | (
                 RecordKind::ChangeState,
-                RecordActivity::Deferral | RecordActivity::Drop | RecordActivity::Reopening,
+                RecordActivity::Deferral
+                    | RecordActivity::Drop
+                    | RecordActivity::Reopening
+                    | RecordActivity::Approval,
             )
         )
     }
@@ -442,8 +459,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_fourteen_kinds_present_exactly_once() {
-        assert_eq!(RecordKind::ALL.len(), 14);
+    fn all_fifteen_kinds_present_exactly_once() {
+        assert_eq!(RecordKind::ALL.len(), 15);
         let mut seen = std::collections::HashSet::new();
         for kind in RecordKind::ALL {
             assert!(
@@ -494,14 +511,25 @@ mod tests {
         for kind in RecordKind::ALL {
             if matches!(
                 kind,
-                RecordKind::Task | RecordKind::Change | RecordKind::Review | RecordKind::Finding
+                RecordKind::Task
+                    | RecordKind::Change
+                    | RecordKind::Review
+                    | RecordKind::Finding
+                    | RecordKind::ChangeState
+                    | RecordKind::Evidence
+                    | RecordKind::StrategyItem
             ) {
+                assert_eq!(kind.schema_version(), 3, "{kind:?} is at generation 3 in 0.58b");
+                continue;
+            }
+            if kind == RecordKind::PreservationEvent {
+                assert_eq!(kind.schema_version(), 1, "PreservationEvent enters at generation 1 in 0.58b");
                 continue;
             }
             assert_eq!(
                 kind.schema_version(),
                 2,
-                "{kind:?} is at generation 2 in 0.58a"
+                "{kind:?} is at generation 2 in 0.58b"
             );
         }
     }

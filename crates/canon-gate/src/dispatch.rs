@@ -39,7 +39,8 @@
 use crate::context::GateCheck;
 use crate::coverage::CoverageCheck;
 use crate::ledger::LedgerCheck;
-use crate::risk::RiskApprovalCheck;
+use crate::risk::{DsseEnvelopeCheck, RiskApprovalCheck};
+use crate::set_aside::ChangeStateChainCheck;
 use crate::staleness::StalenessCheck;
 use crate::trust::{ReleaseTrustCheck, TrustLadderCheck};
 
@@ -52,6 +53,8 @@ pub fn check_set(release: bool) -> Vec<Box<dyn GateCheck>> {
         Box::new(CoverageCheck),
         Box::new(LedgerCheck),
         Box::new(RiskApprovalCheck),
+        Box::new(DsseEnvelopeCheck),
+        Box::new(ChangeStateChainCheck),
         Box::new(StalenessCheck),
         Box::new(TrustLadderCheck),
         // Silent unless `policy.yaml` declares `spec_coverage:` — see

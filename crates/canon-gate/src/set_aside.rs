@@ -25,11 +25,13 @@
 //! The set is computed on every read and stored nowhere, so reopening a change
 //! has nothing to delete.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use canon_model::{ApprovalRelay, ChangeDecision, ChangeId, ChangeState, ProjectId, ScenarioId};
 use chrono::{DateTime, Utc};
 
+use crate::context::{GateCheck, GateContext};
+use crate::failure_class::{FailureClass, Violation};
 /// A change whose latest decision closes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClosedChange {
@@ -87,33 +89,40 @@ pub struct SetAside {
 }
 
 impl SetAside {
-    /// The closed changes of `states`: the latest record of each change, when it is `deferred` or `dropped`.
+    /// The closed changes of `states`: the head of each change's `supersedes` chain (or latest record for legacy chains), when it is `deferred` or `dropped`.
     pub fn from_states(states: &[ChangeState]) -> Self {
-        let closed = crate::spec_coverage::latest_by_key(states, |state| state.change_id.clone())
-            .into_iter()
-            .filter(|state| state.state.is_closed())
-            .map(|state| {
-                (
-                    state.change_id.clone(),
-                    ClosedChange {
-                        change_id: state.change_id.clone(),
-                        state: state.state,
-                        reason: state.reason.clone(),
-                        refs: state.refs.clone(),
-                        approver: state.approver.clone(),
-                        at: state.envelope.at,
-                        relay: state.relay.clone(),
-                    },
-                )
-            })
-            .collect();
+        let mut by_change: BTreeMap<ChangeId, Vec<&ChangeState>> = BTreeMap::new();
+        for state in states {
+            by_change
+                .entry(state.change_id.clone())
+                .or_default()
+                .push(state);
+        }
+        let mut closed = BTreeMap::new();
+        for (change_id, group) in by_change {
+            if let Ok(Some(head)) = resolve_chain_head(&change_id, &group) {
+                if head.state.is_closed() {
+                    closed.insert(
+                        change_id.clone(),
+                        ClosedChange {
+                            change_id,
+                            state: head.state,
+                            reason: head.reason.clone(),
+                            refs: head.refs.clone(),
+                            approver: head.approver.clone(),
+                            at: head.envelope.at,
+                            relay: head.relay.clone(),
+                        },
+                    );
+                }
+            }
+        }
         Self {
             closed,
             scenarios: BTreeMap::new(),
             ignored: Vec::new(),
         }
     }
-
     /// Whether `change` is deferred or dropped now.
     pub fn is_closed(&self, change: &ChangeId) -> bool {
         self.closed.contains_key(change)
@@ -140,11 +149,150 @@ impl SetAside {
     }
 }
 
+/// Resolve the unique head of one change's `change_state` chain (0.58b F4).
+///
+/// When any record for `change_id` is 0.58b (`schema >= 3`) or carries `supersedes`,
+/// the records must form a single linear chain via `supersedes` (one unique head,
+/// every `supersedes` target present, zero cycles), else returns a blocking
+/// [`FailureClass::ChangeStateFork`] violation. Pure pre-0.58b legacy chains fall back
+/// to `(at, schema, digest)` ordering.
+pub fn resolve_chain_head<'a>(
+    change_id: &ChangeId,
+    group: &[&'a ChangeState],
+) -> Result<Option<&'a ChangeState>, Violation> {
+    if group.is_empty() {
+        return Ok(None);
+    }
+    let uses_chain = group
+        .iter()
+        .any(|s| s.envelope.schema >= 3 || s.supersedes.is_some());
+    if !uses_chain {
+        let owned: Vec<ChangeState> = group.iter().copied().cloned().collect();
+        let latest = crate::spec_coverage::latest_by_key(&owned, |s| s.change_id.clone());
+        let winner = latest.first();
+        return Ok(winner.and_then(|w| group.iter().copied().find(|g| *g == *w)));
+    }
+    let mut by_digest: BTreeMap<String, &'a ChangeState> = BTreeMap::new();
+    for &state in group {
+        let digest = state
+            .envelope
+            .digest
+            .clone()
+            .or_else(|| {
+                serde_json::to_value(state)
+                    .ok()
+                    .and_then(|v| canon_model::record_jcs_digest(&v).ok())
+            })
+            .unwrap_or_default();
+        by_digest.insert(digest, state);
+    }
+    let mut superseded: BTreeSet<String> = BTreeSet::new();
+    for &state in group {
+        if let Some(parent) = state.supersedes.as_deref() {
+            if !by_digest.contains_key(parent) {
+                return Err(Violation::new(
+                    FailureClass::ChangeStateFork,
+                    change_id.as_str(),
+                    format!("change_state supersedes target `{parent}` is missing"),
+                ));
+            }
+            if !superseded.insert(parent.to_string()) {
+                return Err(Violation::new(
+                    FailureClass::ChangeStateFork,
+                    change_id.as_str(),
+                    format!("two change_state records supersede `{parent}` (fork)"),
+                ));
+            }
+        }
+    }
+    let heads: Vec<(&String, &&'a ChangeState)> = by_digest
+        .iter()
+        .filter(|(d, _)| !superseded.contains(d.as_str()))
+        .collect();
+    if heads.len() != 1 {
+        return Err(Violation::new(
+            FailureClass::ChangeStateFork,
+            change_id.as_str(),
+            format!(
+                "expected exactly 1 head in change_state supersedes chain, found {}",
+                heads.len()
+            ),
+        ));
+    }
+    let (head_digest, &head) = heads[0];
+    // Walk from the unique head back through `supersedes` to verify zero cycles and full connectivity.
+    let mut visited: BTreeSet<&str> = BTreeSet::new();
+    let mut cursor = Some(head_digest.as_str());
+    while let Some(d) = cursor {
+        if !visited.insert(d) {
+            return Err(Violation::new(
+                FailureClass::ChangeStateFork,
+                change_id.as_str(),
+                format!("cycle detected in change_state supersedes chain at `{d}`"),
+            ));
+        }
+        cursor = by_digest
+            .get(d)
+            .and_then(|s| s.supersedes.as_deref());
+    }
+    if visited.len() != by_digest.len() {
+        return Err(Violation::new(
+            FailureClass::ChangeStateFork,
+            change_id.as_str(),
+            "disconnected cycle detected in change_state supersedes chain",
+        ));
+    }
+    Ok(Some(head))
+}
+
+/// Validate every change's `change_state` `supersedes` chain (0.58b F4).
+pub fn validate_change_state_chains(states: &[ChangeState]) -> Vec<Violation> {
+    let mut by_change: BTreeMap<ChangeId, Vec<&ChangeState>> = BTreeMap::new();
+    for state in states {
+        by_change
+            .entry(state.change_id.clone())
+            .or_default()
+            .push(state);
+    }
+    let mut violations = Vec::new();
+    for (change_id, group) in by_change {
+        if let Err(violation) = resolve_chain_head(&change_id, &group) {
+            violations.push(violation);
+        }
+    }
+    violations
+}
+
+/// Return the unique approved head of `change_id`'s `supersedes` chain (0.58b F4).
+pub fn approved_head<'a>(states: &'a [ChangeState], change_id: &ChangeId) -> Option<&'a ChangeState> {
+    let group: Vec<&ChangeState> = states
+        .iter()
+        .filter(|s| &s.change_id == change_id)
+        .collect();
+    match resolve_chain_head(change_id, &group) {
+        Ok(Some(head)) if head.state == ChangeDecision::Approved => Some(head),
+        _ => None,
+    }
+}
+
+/// Blocking gate check enforcing linear `change_state` `supersedes` chains (0.58b F4).
+#[derive(Debug)]
+pub struct ChangeStateChainCheck;
+
+impl GateCheck for ChangeStateChainCheck {
+    fn name(&self) -> &'static str {
+        "change-state-chain"
+    }
+
+    fn run(&self, ctx: &GateContext) -> Vec<Violation> {
+        validate_change_state_chains(&ctx.change_states)
+    }
+}
+
 /// The latest [`ChangeState`] of each change, in change order: the current state of every change that was ever decided.
 pub fn latest_states(states: &[ChangeState]) -> Vec<&ChangeState> {
     crate::spec_coverage::latest_by_key(states, |state| state.change_id.clone())
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

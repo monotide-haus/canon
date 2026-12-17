@@ -1,0 +1,21 @@
+{
+  "actor": {
+    "agent_id": "codex-cli",
+    "role": "planner"
+  },
+  "at": "2026-12-17T12:00:00Z",
+  "authority": "decision:direct",
+  "detail": "approved .canon/policy.yaml",
+  "digest": "sha256:c68a96903a67297aa442b132ab410f8df0dae366d0f183cca5c2b2441fb9901d",
+  "event_type": "policy assignment",
+  "kind": "preservation_event",
+  "objects": [
+    {
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "ref": ".canon/policy.yaml"
+    }
+  ],
+  "operation_id": "01J0Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9",
+  "outcome": "success",
+  "schema": 1
+}

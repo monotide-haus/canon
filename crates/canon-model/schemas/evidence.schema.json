@@ -455,6 +455,48 @@
         "reports"
       ]
     },
+    "DsseEnvelope": {
+      "description": "DSSE 1.0.2 envelope stored durably on signed approval records (F5).",
+      "type": "object",
+      "properties": {
+        "payload": {
+          "description": "Standard base64-encoded RFC 8785 (JCS) statement bytes.",
+          "type": "string"
+        },
+        "payloadType": {
+          "type": "string"
+        },
+        "signatures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DsseSignature"
+          }
+        }
+      },
+      "required": [
+        "payloadType",
+        "payload",
+        "signatures"
+      ]
+    },
+    "DsseSignature": {
+      "description": "One signature entry inside a [`DsseEnvelope`] (DSSE 1.0.2).",
+      "type": "object",
+      "properties": {
+        "keyid": {
+          "description": "SPKI DER fingerprint (`sha256:<64-lower-hex>`), matching `statement.key.fingerprint`.",
+          "type": "string"
+        },
+        "sig": {
+          "description": "Standard base64-encoded 64-byte Ed25519 signature over the DSSE PAE bytes.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "keyid",
+        "sig"
+      ]
+    },
     "EvidenceApproval": {
       "description": "An approval attestation attached to an [`EvidenceRecord`].\n\n`verified` is retained only as a non-authoritative display field for wire\ncompatibility. Gate decisions MUST reverify `signature` over the canonical\nartifact-bound payload and MUST ignore this bit and process environment.",
       "type": "object",
@@ -482,10 +524,39 @@
             "type": "string"
           }
         },
+        "envelope": {
+          "description": "Durable Ed25519 DSSE 1.0.2 envelope verified offline by `canon gate check` (0.58b F5).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DsseEnvelope"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operation_id": {
+          "description": "Operation ULID linking this signed approval to its `digital signature validation` preservation event (0.58b F6).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "project_id": {
           "anyOf": [
             {
               "$ref": "#/$defs/ProjectId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retired": {
+          "description": "Retired pre-0.58b SSH signature metadata written by `canon migrate` (zero credit, 0.58b F2/F5).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RetiredApproval"
             },
             {
               "type": "null"
@@ -506,7 +577,7 @@
           ]
         },
         "signature": {
-          "description": "Detached SSH signature in armored form. Missing signatures never count.",
+          "description": "Legacy armored SSH signature (retired in 0.58b; deserialized only for migration and refused by gate).",
           "type": [
             "string",
             "null"
@@ -670,7 +741,8 @@
         "finding-closed",
         "deferral",
         "drop",
-        "reopening"
+        "reopening",
+        "approval"
       ]
     },
     "RecordKind": {
@@ -690,7 +762,8 @@
         "subject",
         "finding",
         "change_state",
-        "workflow_event"
+        "workflow_event",
+        "preservation_event"
       ]
     },
     "ReportFormat": {
@@ -721,6 +794,47 @@
         "failed",
         "skipped"
       ]
+    },
+    "RetiredApproval": {
+      "description": "Metadata recorded when `canon migrate` retires a pre-0.58b SSH signature or\nlegacy `approval_digest` (F2/F5). Retired approvals count zero approval credit.",
+      "type": "object",
+      "properties": {
+        "bytes_unavailable": {
+          "description": "`true` when legacy rollback/frontmatter carried only a digest with no detached signature bytes.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "history_path": {
+          "description": "Tracked archive path under `.canon/history/0.57/<rel-path>` for git-tracked sources.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "legacy_approval_digest": {
+          "description": "Legacy `approval_digest` when original detached signature bytes were not present in the repository.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "local_only": {
+          "description": "`true` when the original SSH file was gitignored/local-only (private path & hash omitted from tracked records).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "raw_sha256": {
+          "description": "`sha256:<64-lower-hex>` of the archived original tracked bytes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
     },
     "RoleId": {
       "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",

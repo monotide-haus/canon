@@ -6,10 +6,10 @@
   "at": "2026-07-10T12:00:00Z",
   "authority": "unapproved-policy",
   "content": "prefer typed newtypes over bare strings for join keys",
-  "digest": "sha256:c4363713595278b75abb4e2c96c5a2af476653bc53fd6448e6354dc2acb2faf3",
+  "digest": "sha256:79e4ed9143f95c1eddbf0c4a97194bf904107016010cf7f8dd2df6646ea909bf",
   "kind": "strategy_item",
   "regime_key": "implementer/canon/join-spine/9c93d024b1a2",
   "role": "implementer",
-  "schema": 2,
+  "schema": 3,
   "source_task_id": "s1-state-model-join-spine#2.1"
 }

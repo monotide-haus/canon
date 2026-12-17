@@ -54,6 +54,23 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     } else {
         dir
     };
+
+    // 0.58b F3: record every directory we are about to create up to and including
+    // the deepest pre-existing ancestor so every newly created directory entry is synced.
+    let mut dirs_to_sync: Vec<std::path::PathBuf> = Vec::new();
+    {
+        let mut cursor = dir;
+        loop {
+            dirs_to_sync.push(cursor.to_path_buf());
+            if cursor.exists() {
+                break;
+            }
+            match cursor.parent() {
+                Some(parent) if !parent.as_os_str().is_empty() => cursor = parent,
+                _ => break,
+            }
+        }
+    }
     std::fs::create_dir_all(dir)?;
 
     let nanos = std::time::SystemTime::now()
@@ -88,8 +105,26 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
         let _ = std::fs::remove_file(&tmp_path);
         return result;
     }
-    // After the rename the temp name is gone, so there is nothing to clean up if this fails.
-    sync_dir(dir)
+    // After the rename, sync the leaf directory and every newly created ancestor
+    // up to and including the deepest pre-existing ancestor (0.58b F3).
+    for sync_target in &dirs_to_sync {
+        sync_dir(sync_target)?;
+    }
+    Ok(())
+}
+
+/// Unlink `path` and sync its parent directory so the removal is durable (0.58b F3).
+pub fn remove_file_durable(path: &Path) -> io::Result<()> {
+    std::fs::remove_file(path)?;
+    if let Some(parent) = path.parent() {
+        let parent = if parent.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            parent
+        };
+        sync_dir(parent)?;
+    }
+    Ok(())
 }
 
 /// Flush `dir`'s entries (a `rename` or create made inside it) to disk.

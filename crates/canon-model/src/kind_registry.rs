@@ -55,15 +55,28 @@ pub struct DublinCoreMapping {
     pub quoted_from: String,
 }
 
+/// PREMIS 3.0 event-type vocabulary mapping for `preservation_event` (0.58b F6/F7).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PremisEventMapping {
+    pub vocabulary: String,
+    pub policy_assignment: String,
+    pub digital_signature_validation: String,
+    pub migration: String,
+    pub fixity_check: String,
+}
+
 /// Root document written to `crates/canon-model/schemas/kinds.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct KindRegistry {
     pub dublin_core: DublinCoreMapping,
+    pub premis: PremisEventMapping,
     pub kinds: Vec<KindRegistryEntry>,
 }
 
 /// Recorded decision reference for every incompatible 0.58a schema change (F4).
 pub const DECISION_058A: &str = "pr:262";
+/// Recorded decision reference for every incompatible 0.58b schema change (0.58b F7).
+pub const DECISION_058B: &str = "pr:295";
 
 const REPO_NAME: &str = "monotide-haus/canon";
 
@@ -83,14 +96,28 @@ fn display_name(kind: RecordKind) -> &'static str {
         RecordKind::Finding => "Finding",
         RecordKind::ChangeState => "ChangeState",
         RecordKind::WorkflowEvent => "WorkflowEvent",
+        RecordKind::PreservationEvent => "PreservationEvent",
+    }
+}
+
+/// Lifecycle stability state for each closed kind (0.58b F6/F7: `preservation_event` enters as `candidate`).
+pub const fn kind_state(kind: RecordKind) -> KindStabilityState {
+    match kind {
+        RecordKind::PreservationEvent => KindStabilityState::Candidate,
+        _ => KindStabilityState::Stable,
     }
 }
 
 /// Decision reference behind each closed kind's last incompatible change.
-pub const fn kind_decision(_kind: RecordKind) -> &'static str {
-    DECISION_058A
+pub const fn kind_decision(kind: RecordKind) -> &'static str {
+    match kind {
+        RecordKind::ChangeState
+        | RecordKind::Evidence
+        | RecordKind::StrategyItem
+        | RecordKind::PreservationEvent => DECISION_058B,
+        _ => DECISION_058A,
+    }
 }
-
 /// Build the current [`KindRegistry`] directly from [`RecordKind::ALL`] and
 /// the generated pretty-printed schemas.
 pub fn build_registry() -> KindRegistry {
@@ -107,7 +134,7 @@ pub fn build_registry() -> KindRegistry {
             KindRegistryEntry {
                 id,
                 name: display_name(kind).to_string(),
-                state: KindStabilityState::Stable,
+                state: kind_state(kind),
                 tier: "canonical".to_string(),
                 owner: "canon".to_string(),
                 schema: Some(KindSchemaRef {
@@ -141,6 +168,13 @@ pub fn build_registry() -> KindRegistry {
             actor: "creator".to_string(),
             at: "created".to_string(),
             quoted_from: "source".to_string(),
+        },
+        premis: PremisEventMapping {
+            vocabulary: "http://id.loc.gov/vocabulary/preservation/eventType".to_string(),
+            policy_assignment: "poa".to_string(),
+            digital_signature_validation: "dig".to_string(),
+            migration: "mig".to_string(),
+            fixity_check: "fix".to_string(),
         },
         kinds,
     }

@@ -75,7 +75,12 @@ pub mod staleness;
 pub mod trust;
 pub mod trust_ladder;
 
-pub use approval::{verify_risk_approval, verify_ssh_signature, ApprovalError};
+pub use approval::{
+    find_authorized_signer, find_signer_by_principal, load_allowed_signers,
+    verify_and_wrap_signature, verify_ed25519_pae, verify_risk_approval_envelope,
+    verify_strategy_promotion_envelope, verify_strategy_rollback_envelope, AllowedSigner,
+    ApprovalError, RiskApprovalBinding,
+};
 pub use artifact_store::{
     unstored_attachments, ArtifactStoreCheck, UnstoredAttachment, DEFAULT_MAX_ARTIFACT_MIB,
     MAX_ARTIFACT_FLAG,
@@ -109,7 +114,10 @@ pub use promote::{
 };
 pub use report::{GateFailureClass, GateReport, GateViolation};
 pub use review_gate::{review_advisories, ReviewAdvisory};
-pub use risk::{artifact_changed_paths, ArtifactPathsError, RiskApprovalCheck};
+pub use risk::{
+    artifact_changed_paths, collect_advisories, ArtifactPathsError, DsseEnvelopeCheck,
+    GateAdvisory, RiskApprovalCheck,
+};
 pub use selftest::{FixtureOutcome, SelftestReport};
 pub use staleness::StalenessCheck;
 pub use trust::{

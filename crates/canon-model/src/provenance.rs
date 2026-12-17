@@ -10,6 +10,8 @@ use crate::jcs::is_valid_jcs_digest;
 /// Authority value written when no approved `.canon/policy.approval.json`
 /// matches the policy file in force (F1).
 pub const UNAPPROVED_POLICY_AUTHORITY: &str = "unapproved-policy";
+/// Authority value written exclusively by `canon migrate` for migrated pre-0.58a records (0.58b F2).
+pub const UNRECORDED_AUTHORITY: &str = "unrecorded";
 
 /// What an approver meant by signing or recording an approval (21 CFR 11.50(b), F2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -174,7 +176,7 @@ pub fn validate_quote_source(s: &str) -> Result<(), &'static str> {
 /// 3. `policy:sha256:<64-lower-hex>`
 /// 4. `unapproved-policy`
 pub fn is_valid_authority(s: &str) -> bool {
-    if s == UNAPPROVED_POLICY_AUTHORITY {
+    if s == UNAPPROVED_POLICY_AUTHORITY || s == UNRECORDED_AUTHORITY {
         return true;
     }
     if let Some(rest) = s.strip_prefix("decision:") {

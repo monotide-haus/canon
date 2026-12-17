@@ -1,0 +1,38 @@
+{
+  "$id": "https://github.com/monotide-haus/canon/crates/canon-model/schemas/allowed-signers.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "canon Ed25519 allowed signers (approval.allowed_signers)",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/AllowedSignerEntry"
+  },
+  "$defs": {
+    "AllowedSignerEntry": {
+      "description": "One authorized Ed25519 signer entry in the file named by `approval.allowed_signers`.",
+      "type": "object",
+      "properties": {
+        "algorithm": {
+          "description": "Signing algorithm; only `\"ed25519\"` is accepted.",
+          "type": "string",
+          "pattern": "^ed25519$"
+        },
+        "principal": {
+          "description": "Human signer principal matching `--actor`/`--approver` and the DSSE statement `signer`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "public_key": {
+          "description": "Standard base64-encoded SubjectPublicKeyInfo (SPKI) DER for an Ed25519 public key (44 bytes).",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "principal",
+        "algorithm",
+        "public_key"
+      ]
+    }
+  }
+}

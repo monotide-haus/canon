@@ -45,7 +45,7 @@ pub fn seal_record(kind: RecordKind, json: &mut Value) -> Result<(), EvidenceVio
             ),
         ));
     }
-    if schema == kind.schema_version() {
+    if !is_pre_058a_generation(kind, schema) {
         let digest = record_jcs_digest(json).map_err(|e| {
             record_malformed("digest", format!("failed to canonicalize record: {e}"))
         })?;
@@ -58,6 +58,26 @@ pub fn seal_record(kind: RecordKind, json: &mut Value) -> Result<(), EvidenceVio
         obj.insert("digest".to_string(), Value::String(digest));
     }
     validate_record(kind, &RawRecord(json.clone()))
+}
+
+/// Whether `(kind, schema)` is a pre-0.58a generation (no JCS `digest`/`authority`).
+pub const fn is_pre_058a_generation(kind: RecordKind, schema: u32) -> bool {
+    match kind {
+        RecordKind::Task | RecordKind::Change | RecordKind::Review | RecordKind::Finding => {
+            schema <= 2
+        }
+        RecordKind::Scenario
+        | RecordKind::Run
+        | RecordKind::Handoff
+        | RecordKind::Divergence
+        | RecordKind::Trajectory
+        | RecordKind::StrategyItem
+        | RecordKind::Evidence
+        | RecordKind::Subject
+        | RecordKind::ChangeState
+        | RecordKind::WorkflowEvent => schema <= 1,
+        RecordKind::PreservationEvent => false,
+    }
 }
 
 /// Strict generation-dispatch validation shared by every closed-kind read and
@@ -80,8 +100,7 @@ pub fn validate_record(kind: RecordKind, raw: &RawRecord) -> Result<(), Evidence
         ));
     }
 
-    let is_newest = schema == kind.schema_version();
-    if !is_newest {
+    if is_pre_058a_generation(kind, schema) {
         return validate_legacy_generation(kind, schema, obj);
     }
     validate_newest_generation(kind, &raw.0, obj)
@@ -357,6 +376,7 @@ fn validate_newest_generation(
                     "deferred" => Some(RecordActivity::Deferral),
                     "dropped" => Some(RecordActivity::Drop),
                     "reopened" => Some(RecordActivity::Reopening),
+                    "approved" => Some(RecordActivity::Approval),
                     _ => None,
                 };
                 if let Some(exp) = expected {
@@ -384,6 +404,9 @@ fn validate_newest_generation(
         }
         RecordKind::Review => {
             check_newest_pins(obj.get("pins").and_then(|p| p.get("checks")), kind)?;
+        }
+        RecordKind::PreservationEvent => {
+            validate_on_behalf_of_quote(obj)?;
         }
         _ => {}
     }

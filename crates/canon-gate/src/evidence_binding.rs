@@ -333,6 +333,8 @@ mod tests {
             tombstoned_scenarios: BTreeSet::default(),
             change_states: Vec::new(),
             set_aside: SetAside::default(),
+            strategy_items: Vec::new(),
+            preservation_events: Vec::new(),
             code_tree: None,
             derived: Derived::default(),
             now: Utc::now(),
