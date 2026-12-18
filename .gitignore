@@ -118,3 +118,5 @@ examples/platformer/reports/
 .canon/migrate-backup/
 # the index `canon search` and `canon trace` build from the records -- derived, rebuilt when stale, never committed.
 .canon/index/
+# canon's crash-safe migration journal and pre-migration backups -- local, never committed.
+.canon/migrate/
