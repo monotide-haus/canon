@@ -94,3 +94,5 @@ Add `FailureClass::FindingIdConflict` (`"finding-id-conflict"`, non-waivable) in
 ## Materials
 
 - Read: `crates/canon-cli/src/evidence_attach.rs`, `crates/canon-cli/src/finding.rs`, `crates/canon-model/src/records.rs`, `crates/canon-cli/src/review.rs`, `crates/canon-cli/src/authors.rs`, `crates/canon-cli/src/cli/evidence.rs`, `crates/canon-cli/src/cli/review.rs`, `crates/canon-cli/src/cli_error.rs`, `crates/canon-gate/src/review_gate.rs`, `crates/canon-gate/src/failure_class.rs`, `.canon/changes/canon-0-57-fixes/brief.md`, `crates/canon-cli/tests/finding_identity.rs`, `crates/canon-cli/tests/subject.rs`, `crates/canon-cli/tests/evidence_batch.rs`.
+
+Approved: journey 2026-12-18T18:51:04Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MA57CC8HREX9HP6M4ZDB2AC2)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MA57CC8HREX9HP6M4ZDB2AC2) (code tree 0561331e3ac6bbac7d3bdbef2bc32b8ff517a57d) (brief sha256:2f9517ca354634e14774bfb9f85381c628fad895e526753dc2ffc781fc9d3e59)
