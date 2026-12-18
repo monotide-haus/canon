@@ -1954,6 +1954,9 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     for round in 0..max_rounds {
         let mut changed_this_round: Vec<(String, String, RecordKind, Value, String)> = Vec::new();
         for (cur_rel, (kind, val, cur_dig)) in &planned_records {
+            if val.get("pointer").is_none() && val.get("checks").is_none() {
+                continue;
+            }
             let mut cloned = val.clone();
             let touched = rewrite_references_in_value(&mut cloned, &path_map, &digest_map);
             if touched {
@@ -2367,6 +2370,13 @@ fn execute_plan(
             j
     };
 
+    let intent_idx: BTreeMap<String, usize> = journal
+        .files
+        .iter()
+        .enumerate()
+        .map(|(i, f)| (f.rel_path.clone(), i))
+        .collect();
+
     // Phase 1: Write all new/upgraded files (EXCEPT `.canon/format`, which goes LAST!)
     if matches!(journal.state, JournalState::Planned | JournalState::Writing) {
         journal.state = JournalState::Writing;
@@ -2384,8 +2394,8 @@ fn execute_plan(
                     refused("WRITE_FAILED", format!("failed to write `{}`: {e}", w.rel_path))
                 })?;
             }
-            if let Some(intent) = journal.files.iter_mut().find(|f| f.rel_path == w.rel_path) {
-                intent.state = FileIntentState::Applied;
+            if let Some(&i) = intent_idx.get(&w.rel_path) {
+                journal.files[i].state = FileIntentState::Applied;
             }
             if idx == 0 {
                 maybe_fail_migrate_at("after_first_write")?;
@@ -2453,8 +2463,8 @@ fn execute_plan(
             })?;
             sync_parent_dir(&target);
         }
-        if let Some(intent) = journal.files.iter_mut().find(|f| f.rel_path == *r) {
-            intent.state = FileIntentState::Applied;
+        if let Some(&i) = intent_idx.get(r) {
+            journal.files[i].state = FileIntentState::Applied;
         }
     }
     maybe_fail_migrate_at("after_removals")?;
@@ -2809,9 +2819,6 @@ fn retire_record_ssh(
     val: &mut Value,
 ) -> Option<SshRetireAction> {
     let obj = val.as_object_mut()?;
-    let raw_sha = sha256_prefixed(raw_bytes);
-    let full = repo.join(rel_path);
-    let tracked = is_git_tracked(repo, &full) && !is_git_ignored(repo, &full);
 
     // Source 1: EvidenceRecord `approval.signature`
     if let Some(approval) = obj.get_mut("approval").and_then(Value::as_object_mut) {
@@ -2820,6 +2827,9 @@ fn retire_record_ssh(
             .and_then(Value::as_str)
             .is_some_and(|s| !s.is_empty());
         if has_sig && approval.get("retired").is_none() {
+            let raw_sha = sha256_prefixed(raw_bytes);
+            let full = repo.join(rel_path);
+            let tracked = is_git_tracked(repo, &full) && !is_git_ignored(repo, &full);
             approval.remove("signature");
             if tracked {
                 let history_rel = format!("{}/{rel_path}", paths::HISTORY_057_DIR);
@@ -2865,6 +2875,9 @@ fn retire_record_ssh(
             .and_then(Value::as_str)
             .is_some_and(|s| !s.is_empty());
         if has_sig && promo.get("retired").is_none() {
+            let raw_sha = sha256_prefixed(raw_bytes);
+            let full = repo.join(rel_path);
+            let tracked = is_git_tracked(repo, &full) && !is_git_ignored(repo, &full);
             promo.remove("signature");
             if tracked {
                 let history_rel = format!("{}/{rel_path}", paths::HISTORY_057_DIR);
