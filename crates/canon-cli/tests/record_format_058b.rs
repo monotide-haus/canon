@@ -2802,3 +2802,188 @@ fn format_journal_regression_set2b_deleted_progress_db_fails_closed() {
     assert_eq!(rj["error"]["code"], "PLAN_STALE", "{rj}");
     assert_eq!(rj["error"]["reason"], "JOURNAL_MISMATCH", "{rj}");
 }
+
+#[test]
+fn format_premis_regression_atip_idempotency_key_replay_conflict_and_concurrent() {
+    let dir = init_clean_repo();
+    let r = dir.path();
+
+    // Seed a scenario for `evidence add`
+    ok(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "idem.probe.01",
+            "--title",
+            "Idempotency probe",
+            "--json",
+        ],
+    );
+
+    // 1. Exact replay on `evidence add` (same data, zero new records)
+    let first = json_of(&ok(
+        r,
+        &[
+            "evidence",
+            "add",
+            "--scenario",
+            "idem.probe.01",
+            "--class",
+            "test-run",
+            "--ref",
+            "first run",
+            "--role",
+            "implementer",
+            "--idempotency-key",
+            "idem-key-1",
+            "--json",
+        ],
+    ));
+    let repeat = json_of(&ok(
+        r,
+        &[
+            "evidence",
+            "add",
+            "--scenario",
+            "idem.probe.01",
+            "--class",
+            "test-run",
+            "--ref",
+            "first run",
+            "--role",
+            "implementer",
+            "--idempotency-key",
+            "idem-key-1",
+            "--json",
+        ],
+    ));
+    assert_eq!(
+        repeat["data"], first["data"],
+        "repeated idempotency key must replay the exact first data"
+    );
+
+    // 2. Different payload with same key refuses with IDEMPOTENCY_KEY_CONFLICT at /idempotencyKey (exit 2)
+    let conflict = canon(
+        r,
+        &[
+            "evidence",
+            "add",
+            "--scenario",
+            "idem.probe.01",
+            "--class",
+            "test-runz",
+            "--ref",
+            "first run",
+            "--role",
+            "implementer",
+            "--idempotency-key",
+            "idem-key-1",
+            "--json",
+        ],
+    );
+    assert_eq!(conflict.status.code(), Some(2));
+    let cj = json_of(&conflict);
+    assert_eq!(cj["error"]["code"], "IDEMPOTENCY_KEY_CONFLICT", "{cj}");
+    assert_eq!(cj["error"]["field"], "/idempotencyKey", "{cj}");
+
+    // 3. Two concurrent requests with one fresh key serialize and return identical data
+    let r1 = r.to_path_buf();
+    let r2 = r.to_path_buf();
+    let t1 = std::thread::spawn(move || {
+        ok(
+            &r1,
+            &[
+                "evidence",
+                "add",
+                "--scenario",
+                "idem.probe.01",
+                "--class",
+                "test-run",
+                "--ref",
+                "concurrent run",
+                "--role",
+                "implementer",
+                "--idempotency-key",
+                "idem-key-concurrent",
+                "--json",
+            ],
+        )
+    });
+    let t2 = std::thread::spawn(move || {
+        ok(
+            &r2,
+            &[
+                "evidence",
+                "add",
+                "--scenario",
+                "idem.probe.01",
+                "--class",
+                "test-run",
+                "--ref",
+                "concurrent run",
+                "--role",
+                "implementer",
+                "--idempotency-key",
+                "idem-key-concurrent",
+                "--json",
+            ],
+        )
+    });
+    let a = json_of(&t1.join().unwrap());
+    let b = json_of(&t2.join().unwrap());
+    assert_eq!(
+        a["data"], b["data"],
+        "concurrent requests with one fresh idempotency key must answer one identical result"
+    );
+
+    // 4. Exact replay + conflict on `policy approve`
+    let p_first = json_of(&ok(
+        r,
+        &[
+            "policy",
+            "approve",
+            "--approver",
+            "alice",
+            "--note",
+            "approved",
+            "--idempotency-key",
+            "pol-idem-1",
+            "--json",
+        ],
+    ));
+    let p_repeat = json_of(&ok(
+        r,
+        &[
+            "policy",
+            "approve",
+            "--approver",
+            "alice",
+            "--note",
+            "approved",
+            "--idempotency-key",
+            "pol-idem-1",
+            "--json",
+        ],
+    ));
+    assert_eq!(p_repeat["data"], p_first["data"]);
+    let p_conflict = canon(
+        r,
+        &[
+            "policy",
+            "approve",
+            "--approver",
+            "alicez",
+            "--note",
+            "approved",
+            "--idempotency-key",
+            "pol-idem-1",
+            "--json",
+        ],
+    );
+    assert_eq!(p_conflict.status.code(), Some(2));
+    let pcj = json_of(&p_conflict);
+    assert_eq!(pcj["error"]["code"], "IDEMPOTENCY_KEY_CONFLICT", "{pcj}");
+    assert_eq!(pcj["error"]["field"], "/idempotencyKey", "{pcj}");
+}

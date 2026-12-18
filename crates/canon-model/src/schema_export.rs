@@ -19,33 +19,38 @@ use crate::records::{
     Scenario, StrategyItem, Subject, Task, Trajectory, WorkflowEvent,
 };
 
-/// One `(kind, schema)` pair per one of the twelve closed record kinds
+/// Build one record kind's JSON Schema without generating the other fourteen (startup cost).
+pub fn record_schema(kind: RecordKind) -> schemars::Schema {
+    match kind {
+        RecordKind::Change => schema_for!(Change),
+        RecordKind::Task => schema_for!(Task),
+        RecordKind::Scenario => schema_for!(Scenario),
+        RecordKind::Run => schema_for!(Run),
+        RecordKind::Handoff => schema_for!(Handoff),
+        RecordKind::Review => schema_for!(Review),
+        RecordKind::Divergence => schema_for!(Divergence),
+        RecordKind::Trajectory => schema_for!(Trajectory),
+        RecordKind::StrategyItem => schema_for!(StrategyItem),
+        RecordKind::Evidence => schema_for!(EvidenceRecord),
+        RecordKind::Subject => schema_for!(Subject),
+        RecordKind::Finding => schema_for!(Finding),
+        RecordKind::ChangeState => schema_for!(ChangeState),
+        RecordKind::WorkflowEvent => schema_for!(WorkflowEvent),
+        RecordKind::PreservationEvent => schema_for!(PreservationEvent),
+    }
+}
+
+/// One `(kind, schema)` pair per one of the closed record kinds
 /// (`RecordKind::ALL`'s own order). Every schema is produced by
 /// `schemars::schema_for!` directly against that kind's Rust type — a
 /// field added to the type changes only that kind's output (spec
 /// scenario "A field addition is reflected without a second
 /// registration site").
 pub fn record_schemas() -> Vec<(RecordKind, schemars::Schema)> {
-    vec![
-        (RecordKind::Change, schema_for!(Change)),
-        (RecordKind::Task, schema_for!(Task)),
-        (RecordKind::Scenario, schema_for!(Scenario)),
-        (RecordKind::Run, schema_for!(Run)),
-        (RecordKind::Handoff, schema_for!(Handoff)),
-        (RecordKind::Review, schema_for!(Review)),
-        (RecordKind::Divergence, schema_for!(Divergence)),
-        (RecordKind::Trajectory, schema_for!(Trajectory)),
-        (RecordKind::StrategyItem, schema_for!(StrategyItem)),
-        (RecordKind::Evidence, schema_for!(EvidenceRecord)),
-        (RecordKind::Subject, schema_for!(Subject)),
-        (RecordKind::Finding, schema_for!(Finding)),
-        (RecordKind::ChangeState, schema_for!(ChangeState)),
-        (RecordKind::WorkflowEvent, schema_for!(WorkflowEvent)),
-        (
-            RecordKind::PreservationEvent,
-            schema_for!(PreservationEvent),
-        ),
-    ]
+    RecordKind::ALL
+        .into_iter()
+        .map(|kind| (kind, record_schema(kind)))
+        .collect()
 }
 
 /// One `(kind, schema)` pair per one of the eleven [`FamilyKind`]

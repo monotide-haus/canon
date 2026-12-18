@@ -42,6 +42,7 @@ pub mod gate;
 pub mod gate_refusal;
 pub mod git_rev;
 pub mod guide;
+pub mod idempotency;
 pub(crate) mod incomplete;
 pub mod init;
 pub mod input;
