@@ -308,6 +308,16 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("ledger.rs", &["ledger compact"]),
     ("migrate_058b.rs", &["migrate"]),
     (
+        "idempotency.rs",
+        &[
+            "policy approve",
+            "briefs approve",
+            "evidence add",
+            "strategies promote",
+            "strategies rollback",
+        ],
+    ),
+    (
         "op_journal.rs",
         &[
             "policy approve",
