@@ -595,6 +595,7 @@ dependencies = [
  "thiserror",
  "tikv-jemallocator",
  "tiny_http",
+ "ulid",
  "ureq",
  "uuid",
  "zstd",
@@ -620,10 +621,12 @@ dependencies = [
 name = "canon-gate"
 version = "0.58.0"
 dependencies = [
+ "base64 0.22.1",
  "canon-model",
  "canon-policy",
  "canon-store",
  "chrono",
+ "ring",
  "schemars",
  "serde",
  "serde_json",
@@ -656,12 +659,14 @@ name = "canon-learn"
 version = "0.58.0"
 dependencies = [
  "arrow",
+ "base64 0.22.1",
  "canon-gate",
  "canon-ingest",
  "canon-model",
  "canon-store",
  "chrono",
  "parquet",
+ "ring",
  "serde",
  "serde_json",
  "serde_yaml",
