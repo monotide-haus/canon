@@ -173,6 +173,16 @@ static REPO: OnceLock<Option<Option<PathBuf>>> = OnceLock::new();
 static WARNINGS: std::sync::Mutex<Vec<Warning>> = std::sync::Mutex::new(Vec::new());
 static FIRST_NEXT: std::sync::Mutex<Vec<crate::status::NextStep>> =
     std::sync::Mutex::new(Vec::new());
+static LAST_SUCCESS_ENVELOPE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Returns and clears the most recent JSON success envelope printed to stdout during this process
+/// run, for ATIP-0043 1 idempotency-key receipt persistence.
+pub fn take_last_success_envelope() -> Option<String> {
+    LAST_SUCCESS_ENVELOPE
+        .lock()
+        .expect("the last-success-envelope slot is not poisoned")
+        .take()
+}
 
 /// `command` (`canon findings list`, `findings list`) as its operation id (`findings.list`), or a collection's name
 /// (`briefs`); none when no word resolved.
@@ -543,12 +553,22 @@ fn with_x_canon(extra: Value, name: &str, value: Value) -> Value {
     Value::Object(extra)
 }
 
-fn success_text<R: Report>(command: &str, data: &R, after: Option<&After>, extra: Value) -> String {
+fn success_text<R: Report>(
+    command: &str,
+    data: &R,
+    after: Option<&After>,
+    extra: Value,
+) -> (String, bool) {
     // a remote-mode write is pushed before it answers: its commit joins `meta.x-canon.remote`, or its failure is the answer
     let extra = match crate::remote::write::seal() {
         None => extra,
         Some(Ok(remote)) => with_x_canon(extra, "remote", remote),
-        Some(Err(error)) => return failure_text::<NoData>(command, &error, None, Value::Null),
+        Some(Err(error)) => {
+            return (
+                failure_text::<NoData>(command, &error, None, Value::Null),
+                false,
+            );
+        }
     };
     let id = command_id(command);
     let mut state = State::of(after);
@@ -607,7 +627,17 @@ fn success_text<R: Report>(command: &str, data: &R, after: Option<&After>, extra
     };
     #[cfg(debug_assertions)]
     validate::<R>(&id, &text);
-    text
+    (text, true)
+}
+
+fn print_success<R: Report>(command: &str, data: &R, after: Option<&After>, extra: Value) {
+    let (text, ok) = success_text(command, data, after, extra);
+    if ok {
+        *LAST_SUCCESS_ENVELOPE
+            .lock()
+            .expect("the last-success-envelope slot is not poisoned") = Some(text.clone());
+    }
+    atip::print_line(&text);
 }
 
 /// The name of the output `data` follows: the batch output for a batch `--input` (whose elements the
@@ -622,7 +652,7 @@ fn output_of<R: Report>(command: &str) -> Option<String> {
 
 /// Prints the success envelope for `command` on stdout.
 pub fn data<R: Report>(command: &str, data: &R) {
-    atip::print_line(&success_text(command, data, None, Value::Null));
+    print_success(command, data, None, Value::Null);
 }
 
 /// Prints a write's success envelope with the steps that follow it ([`crate::next`]).
@@ -637,18 +667,18 @@ pub fn data_with_next_and_meta<R: Report>(
     after: &After,
     extra_meta: Value,
 ) {
-    atip::print_line(&success_text(command, data, Some(after), extra_meta));
+    print_success(command, data, Some(after), extra_meta);
 }
 
 /// [`data`] with extra `meta` members beside `command` (`page`, `coverage`, `warnings`).
 pub fn data_with_meta<R: Report>(command: &str, data: &R, extra_meta: Value) {
-    atip::print_line(&success_text(command, data, None, extra_meta));
+    print_success(command, data, None, extra_meta);
 }
 
 /// The success envelope [`data`] prints, as a value: for a caller that answers
 /// over a socket instead of stdout.
 pub fn envelope<R: Report>(command: &str, data: &R) -> Value {
-    serde_json::from_str(&success_text(command, data, None, Value::Null))
+    serde_json::from_str(&success_text(command, data, None, Value::Null).0)
         .expect("the envelope is JSON")
 }
 
@@ -659,7 +689,7 @@ pub fn envelope_with_next<R: Report>(
     after: &After,
     extra_meta: Value,
 ) -> Value {
-    serde_json::from_str(&success_text(command, data, Some(after), extra_meta))
+    serde_json::from_str(&success_text(command, data, Some(after), extra_meta).0)
         .expect("the envelope is JSON")
 }
 

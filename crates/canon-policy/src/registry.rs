@@ -24,6 +24,7 @@
 //! caller has to change).
 
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 use canon_model::RecordKind;
 use serde_json::{Map, Value as Json};
@@ -214,22 +215,56 @@ pub(crate) fn record_fields(schema: &schemars::Schema) -> BTreeMap<String, CelTy
         .collect()
 }
 
+const fn kind_index(kind: RecordKind) -> usize {
+    match kind {
+        RecordKind::Change => 0,
+        RecordKind::Task => 1,
+        RecordKind::Scenario => 2,
+        RecordKind::Run => 3,
+        RecordKind::Handoff => 4,
+        RecordKind::Review => 5,
+        RecordKind::Divergence => 6,
+        RecordKind::Trajectory => 7,
+        RecordKind::StrategyItem => 8,
+        RecordKind::Evidence => 9,
+        RecordKind::Subject => 10,
+        RecordKind::Finding => 11,
+        RecordKind::ChangeState => 12,
+        RecordKind::WorkflowEvent => 13,
+        RecordKind::PreservationEvent => 14,
+    }
+}
+
+static RECORD_SCHEMA_CACHE: [OnceLock<schemars::Schema>; RecordKind::ALL.len()] =
+    [const { OnceLock::new() }; RecordKind::ALL.len()];
+
+fn cached_record_schema(kind: RecordKind) -> &'static schemars::Schema {
+    RECORD_SCHEMA_CACHE[kind_index(kind)]
+        .get_or_init(|| canon_model::schema_export::record_schema(kind))
+}
+
+#[derive(Debug)]
+enum Storage {
+    /// Lazily resolves every closed [`RecordKind`] through `canon_model::schema_export::record_schema`,
+    /// building and caching each kind's JSON Schema only when first requested (startup cost).
+    All,
+    Single(RecordKind, Box<schemars::Schema>),
+}
+
 /// Wraps canon-model's schema export (see module doc for why this type
 /// lives here rather than in `canon-model` itself, pending S12).
 #[derive(Debug)]
 pub struct SchemaRegistry {
-    schemas: std::collections::HashMap<RecordKind, schemars::Schema>,
+    storage: Storage,
 }
 
 impl SchemaRegistry {
-    /// Loads every one of the twelve closed [`RecordKind`]s' schemas from
-    /// `canon_model::schema_export::record_schemas()` — canon-model's own
-    /// single export function, never a second copy.
+    /// Returns a registry covering every closed [`RecordKind`] via
+    /// `canon_model::schema_export::record_schema()` — canon-model's own
+    /// single export function, materialized lazily per kind on first lookup.
     pub fn load() -> Self {
         Self {
-            schemas: canon_model::schema_export::record_schemas()
-                .into_iter()
-                .collect(),
+            storage: Storage::All,
         }
     }
 
@@ -240,16 +275,23 @@ impl SchemaRegistry {
     /// mutating canon-model's committed schemas.
     pub fn single(kind: RecordKind, schema: schemars::Schema) -> Self {
         Self {
-            schemas: std::collections::HashMap::from([(kind, schema)]),
+            storage: Storage::Single(kind, Box::new(schema)),
         }
     }
 
     pub fn get(&self, kind: RecordKind) -> Option<&schemars::Schema> {
-        self.schemas.get(&kind)
+        match &self.storage {
+            Storage::All => Some(cached_record_schema(kind)),
+            Storage::Single(only, schema) => (*only == kind).then_some(schema.as_ref()),
+        }
     }
 
     pub fn kinds(&self) -> impl Iterator<Item = RecordKind> + '_ {
-        self.schemas.keys().copied()
+        let slice: &[RecordKind] = match &self.storage {
+            Storage::All => &RecordKind::ALL,
+            Storage::Single(only, _) => std::slice::from_ref(only),
+        };
+        slice.iter().copied()
     }
 
     /// The closed enum member list for `(kind, field)` (S12 task 6.1) —
