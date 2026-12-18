@@ -1,0 +1,27 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-0-39-ingest",
+    "role": "reviewer",
+    "session_id": "s-0-39-ingest-rev"
+  },
+  "at": "2026-11-08T07:41:12.714717Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-39-session-kinds-removal",
+  "code_tree": "084fb79d31fa4eb89922ff92cd18931af69634b0",
+  "digest": "sha256:a032c55e18360260ca79a1857fcec8652936d132a8f94c858d0738a3c0a70178",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "d682e18ddf5cbdce5eba95735b10def5e5ae2e4f",
+  "reviewer": "rev-0-39-ingest",
+  "round": 1,
+  "scenario_ids": [
+    "tier.retired.08"
+  ],
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "summary": "[spec fidelity] The bound checks of tier.retired.08 (purge of another kind refused, other kinds closed, symlink refused) do not include the stale-digest step of its second Then ('PLAN_STALE and nothing is deleted'); it is proved inside purge_session_flow, which is bound to tier.retired.07, and by tier.storage.17. Passes; bind the purge flow to .08 too.",
+  "worktree_dirty": false
+}

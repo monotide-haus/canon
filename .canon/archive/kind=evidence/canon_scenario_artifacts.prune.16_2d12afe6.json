@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-designrefs",
+    "role": "implementer",
+    "session_id": "01a278c1-8c2e-753a-8698-992e4ef240d0"
+  },
+  "at": "2026-12-15T09:17:51.111569Z",
+  "attachments": [
+    {
+      "case": "artifacts_prune_16_the_preview_lists_a_stale_temp_file_and_leaves_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "85eae2be5b6f1f5eb3c6188c920a106e4356d670",
+  "digest": "sha256:c62c5df36dabe27d139e11a95d8a7e1f2945d599d0f5c443e5d2ad9d287a1f9d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "66e427a5fdfa524d7bccde49e7e2a6d9c7b2b3d6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 731,
+  "scenario_id": "artifacts.prune.16",
+  "schema": 3,
+  "staging_id": "4b0dab82",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

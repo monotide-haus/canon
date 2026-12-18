@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-09-16T11:06:43.851639Z",
+  "authority": "unrecorded",
+  "digest": "sha256:d444a71a56dc32a51992273f1787312bd543cdd38790a6f98ef3c82621734fc2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib -- a_lane_tag_round_trips_the_lane_join two_lane_tags_first_wins_with_a_counted_diagnostic malformed_lane_is_dropped_with_a_counted_diagnostic"
+  },
+  "evidence_note": {
+    "summary": "lane on record; first wins; malformed dropped with diagnostic; smoke: bogus lane refused against canon.core enum"
+  },
+  "kind": "evidence",
+  "run_seq": 8,
+  "schema": 3,
+  "staging_id": "74d94cc20740",
+  "task_id": "s49-authoring-the-corpus-agents-write#3.3",
+  "verification": "faithful"
+}

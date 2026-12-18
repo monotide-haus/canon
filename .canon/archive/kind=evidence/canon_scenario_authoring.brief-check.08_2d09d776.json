@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-refusals-fix",
+    "role": "implementer",
+    "session_id": "s-0-36-refusals-fix"
+  },
+  "at": "2026-11-04T09:02:21.075724Z",
+  "attachments": [
+    {
+      "case": "authoring_brief_check_08_corpus",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "b44b2ddee3a618e932817939ef666ee1ed483fc89a8ae3c8ec174a68a20cae09"
+    },
+    {
+      "case": "authoring_brief_check_08_dates_and_decision_notes_are_history_not_behavior",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "b44b2ddee3a618e932817939ef666ee1ed483fc89a8ae3c8ec174a68a20cae09"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "20a9e09475e7c649b925e8e0b8b236256495f384",
+  "digest": "sha256:c76f7d91b7174ef489f8a176ff8dca10479d7157d2c3aea5da6e63d790ef40e1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "481ea88dee39886ba8142a97598a0074b5cdc9d5",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 464,
+  "scenario_id": "authoring.brief-check.08",
+  "schema": 3,
+  "staging_id": "cde5befd",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

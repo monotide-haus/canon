@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l2b",
+    "role": "implementer",
+    "session_id": "s-0-35-check-l2b"
+  },
+  "at": "2026-11-03T00:27:13.951240Z",
+  "attachments": [
+    {
+      "case": "atip_check_71_l0_hint_form_fails_when_a_hint_that_starts_with_the_tool_name_is_not_one_command_line",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit-0-35-check-l2d.xml",
+      "sha256": "e35c314ae418414bb4cf4db908204d9b8acba00e444b873d490f5f08995634d6"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "09cd2b60211f3f5f90144f8da7575ba6ae52f1a0",
+  "digest": "sha256:0e7402aeef38398cc340b712e56a8ffc6198a531e1e96b65c3a6ab9943c3ee18",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit-0-35-check-l2d.xml"
+  },
+  "evidence_sha": "7508143a2ff26f33539c6da3c94fd1a9f683c0e9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 766,
+  "scenario_id": "atip.check.71",
+  "schema": 3,
+  "staging_id": "3a95024a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

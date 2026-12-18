@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Rel0521",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T03:44:38.427912100Z",
+  "attachments": [
+    {
+      "case": "tier_storage_13_ledger_compact_refuses_a_plan_that_changed_a_commit_without_a_digest_and_a_ledger_with_no_archive",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "5c9fbadedbe43fa2e0173ef132038fc164525f754a0942f66bf3f2f94f216baf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "815a02c44e0c32d04325c2ce0eb816c606180e20",
+  "digest": "sha256:61e72bcbcbf79184316297a7ad2c3509441846bbc81dc9b96fd9b2b5ac152a8a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "8218b426e30348e07da623a6b3a943d813e2639a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 465,
+  "scenario_id": "tier.storage.13",
+  "schema": 3,
+  "staging_id": "ddc69bf7",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

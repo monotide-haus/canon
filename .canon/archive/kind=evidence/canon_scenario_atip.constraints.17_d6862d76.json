@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix0522",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T20:09:07.813322334Z",
+  "attachments": [
+    {
+      "case": "atip_constraints_17_one_approval_code_has_a_reason_for_the_arguments_and_one_for_the_signature",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full-minus4.xml",
+      "sha256": "cf35b1fb90f27e7034cf33ef9e77b352b19c021af485a5cd1558cbaada1ecd5e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "23f240fc95bf972b0bd2ac4ce1bf0f3e4f71a6d8",
+  "digest": "sha256:049bef1a0e434743e2842dacd07be7a8c43e97eaae8d757427e3453b47ab5388",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace (sandbox, tree 1bda95961; four tests re-run alone)"
+  },
+  "evidence_sha": "f5bd04441ea46eb0f27bf62590b957484564a6bf",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1408,
+  "scenario_id": "atip.constraints.17",
+  "schema": 3,
+  "staging_id": "0964779d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

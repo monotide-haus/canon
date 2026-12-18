@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l2b",
+    "role": "implementer",
+    "session_id": "s-0-35-check-l2b"
+  },
+  "at": "2026-11-02T20:59:02.269671Z",
+  "attachments": [
+    {
+      "case": "atip_checkl2guides_11_the_question_of_the_fixture_finds_the_expected_command_in_the_first_five_and_the_sixth_is_an_advisory",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit-0-35-check-l2b.xml",
+      "sha256": "0474b61edd76c1a02fe258e23714470da9fa4aff0e4cf4633e6002e9dfc175bf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "20fe1f32037994a8b834db07968a075fb306f935",
+  "digest": "sha256:83e93041849bae90e7ac61e32424f1631c677ad5cdfb0a5fb53fa4aa704f4ae4",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit-0-35-check-l2b.xml"
+  },
+  "evidence_sha": "aa6ca67b67d6b4d1795fb533fc25d1c7993a3ba7",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 39,
+  "scenario_id": "atip.checkl2guides.11",
+  "schema": 3,
+  "staging_id": "958bf6fc",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

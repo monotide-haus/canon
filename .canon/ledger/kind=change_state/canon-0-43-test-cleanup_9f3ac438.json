@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "planner-oco",
+    "role": "planner"
+  },
+  "approver": "journey",
+  "at": "2026-11-17T10:20:20Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:97ee1757947560ebdeaa3c25951bc712aa4fdf0e499dc6e7476d6998facde741",
+  "change_id": "canon-0-43-test-cleanup",
+  "code_tree": "0c6fb013d928439f3157a3b1ad6c0ef35fe8d5eb",
+  "digest": "sha256:b11a715c50c0822c2c8c68977203ac7fe7d72218c3554bb604791506e19338ad",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-11-17T10:20:20Z — \"오너가 채팅에서 오케스트레이터에게 0.43 승인을 위임함 (2026-11-17 ask: '응'). 독립 계획 리뷰 3라운드 끝에 남은 P1 3_1(바뀐 시나리오의 리뷰가 낡음)은 리뷰 규칙대로 main(오케스트레이터)이 넘겨받아 수정(I16: 바뀐 시나리오 목록, 증거 뒤 새 시나리오 리뷰, gate 0 확인)을 직접 읽고 확인함. 오너는 브리프 본문을 읽지 않음.\" (relayed by planner planner-oco via chat) (code tree 0c6fb013d928439f3157a3b1ad6c0ef35fe8d5eb) (brief sha256:97ee1757947560ebdeaa3c25951bc712aa4fdf0e499dc6e7476d6998facde741)",
+  "meaning": "approval",
+  "reason": "오너가 채팅에서 오케스트레이터에게 0.43 승인을 위임함 (2026-11-17 ask: '응'). 독립 계획 리뷰 3라운드 끝에 남은 P1 3_1(바뀐 시나리오의 리뷰가 낡음)은 리뷰 규칙대로 main(오케스트레이터)이 넘겨받아 수정(I16: 바뀐 시나리오 목록, 증거 뒤 새 시나리오 리뷰, gate 0 확인)을 직접 읽고 확인함. 오너는 브리프 본문을 읽지 않음.",
+  "relay": {
+    "actor": "planner-oco",
+    "role": "planner",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "오너가 채팅에서 오케스트레이터에게 0.43 승인을 위임함 (2026-11-17 ask: '응'). 독립 계획 리뷰 3라운드 끝에 남은 P1 3_1(바뀐 시나리오의 리뷰가 낡음)은 리뷰 규칙대로 main(오케스트레이터)이 넘겨받아 수정(I16: 바뀐 시나리오 목록, 증거 뒤 새 시나리오 리뷰, gate 0 확인)을 직접 읽고 확인함. 오너는 브리프 본문을 읽지 않음."
+}

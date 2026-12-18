@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "atip_schemadoc_10_an_unparsable_example_a_placeholder_and_a_bad_fragment_are_found",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:035dfc991cb4a9bbeb2060dfb524e173d357e98b6d97d9e33ca98191d1f105dc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 379,
+  "scenario_id": "atip.schemadoc.10",
+  "schema": 3,
+  "staging_id": "d0d14a02",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

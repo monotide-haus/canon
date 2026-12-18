@@ -390,9 +390,10 @@ const ALLOWED_DIRS: &[&str] = &[
     "conformance/cases/atip-1-1-schema-documents/expected/",
 ];
 
-/// The pinned ledger records inside the conformance cases (`canon-plan-import-openspec` actor, content-addressed file names): a case
-/// keeps the ledger a 0.52 canon wrote, so its records are history too, and editing one in place would break its name.
+/// The pinned ledger/archive records inside the conformance cases (`canon-plan-import-openspec` actor, content-addressed file names):
+/// a case keeps the records an earlier canon wrote, so they are history too, and editing one in place would break its name.
 const CASE_LEDGER: &str = "/repo/.canon/ledger/";
+const CASE_ARCHIVE: &str = "/repo/.canon/archive/";
 
 /// The live files that keep the word, each for one reason. A path here that no longer holds the word fails the test, so the list
 /// cannot outlive its reasons.
@@ -556,11 +557,12 @@ const ALLOWLIST: &[(&str, &str)] = &[
     ),
 ];
 
-/// A path under one of the history directories, an allowed directory, or a pinned ledger record of a conformance case.
+/// A path under one of the history directories, an allowed directory, or a pinned ledger/archive record of a conformance case.
 fn is_history(path: &str) -> bool {
     HISTORY_DIRS.iter().any(|dir| path.starts_with(dir))
         || ALLOWED_DIRS.iter().any(|dir| path.starts_with(dir))
-        || (path.starts_with("conformance/cases/") && path.contains(CASE_LEDGER))
+        || (path.starts_with("conformance/cases/")
+            && (path.contains(CASE_LEDGER) || path.contains(CASE_ARCHIVE)))
 }
 
 fn repo_root() -> PathBuf {

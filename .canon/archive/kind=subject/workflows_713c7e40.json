@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-16T17:02:00.432488Z",
+  "authority": "unrecorded",
+  "digest": "sha256:32aa22f5d9941a15e83261db20a9811b819629361505e2bbb7eda753b6d36acd",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "workflows",
+  "summary": "",
+  "title": "Workflows"
+}

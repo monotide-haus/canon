@@ -1,0 +1,33 @@
+{
+  "actor": {
+    "agent_id": "canon-migrate",
+    "role": "operator"
+  },
+  "at": "2026-01-01T04:46:28Z",
+  "authority": "decision:direct",
+  "detail": "migrated repository to format 0.58: 5 record(s), 0 brief approval(s), 0 SSH retirement(s), 0 SQLite row(s)",
+  "digest": "sha256:9e34873f0d45b28310e4dcca0f206753dd1a7531e4d82577ddc31ad074d3e1c8",
+  "event_type": "migration",
+  "idempotency_key": "migration:sha256:8800d0a47bceddb8aa7a6e5a24c3f637580d4d7706851b62731f35877547eff3",
+  "kind": "preservation_event",
+  "migration_summary": {
+    "input_sha256s": [
+      ".canon/ledger/kind=evidence/root_scenario_cart.add.01_97c8de26.json=sha256:9c4478cb8d81d2124a3a854c9833eba4ff1632506e42d7dca3776b978c6e0c10",
+      ".canon/ledger/kind=review/root_scenario_cart.add.01_6e14321f.json=sha256:d999d33a91c932bfe864d3760546746e25b38b06d70ea9acb17ec92a2828196c",
+      ".canon/ledger/kind=review/root_scenario_cart.add.01_c0f3eceb.json=sha256:728bd8c91fbe4e10a14c5a1e0d851d03ca7fbe6b02f57dd1ce40376dc99ad11d",
+      ".canon/ledger/kind=scenario/root_cart.add.01_fced9ec3.json=sha256:fec099622502dde6445374b57879954e8e2151dec0fcbd57008c04b120ebb959",
+      ".canon/ledger/kind=scenario/root_cart.add.02_5871ca1d.json=sha256:d68fac37ff27873fe911176c0b8fa906e3ef58ceca129c00a077da31f561900d"
+    ],
+    "output_digests": [
+      ".canon/ledger/kind=evidence/root_scenario_cart.add.01_e6aaff6a.json=sha256:5de02aae8c936d63959c3fd5222e88d2fffabf8abd892de7b3eab540711df321",
+      ".canon/ledger/kind=review/root_scenario_cart.add.01_8cc85ee8.json=sha256:d070725399b83f6575a8c2cb4f3201140703ecd5eb0c26465f5bf1cfd336ec73",
+      ".canon/ledger/kind=review/root_scenario_cart.add.01_901a6b79.json=sha256:b8b1ef071618177b8a5dd4fceb77cd2c0015d7c1497b3e058ea878a78c73ba7e",
+      ".canon/ledger/kind=scenario/root_cart.add.01_ad0fe97f.json=sha256:5f6598d87b33f5f514e7e603ed8fb637935f835e79585293b84957eac8957ef9",
+      ".canon/ledger/kind=scenario/root_cart.add.02_a805c80a.json=sha256:7f3b6de057907972c00922cc9a8231fd498bc176c304a4394aa96fdd8cd3babe"
+    ]
+  },
+  "objects": [],
+  "operation_id": "GMJX130BYG2HD59EAREHMY1FN9",
+  "outcome": "success",
+  "schema": 1
+}

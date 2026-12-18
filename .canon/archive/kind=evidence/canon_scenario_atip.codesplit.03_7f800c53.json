@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl053",
+    "role": "implementer",
+    "session_id": "s-0-53-impl"
+  },
+  "at": "2026-12-09T04:03:30.034736105Z",
+  "attachments": [
+    {
+      "case": "atip_codesplit_03_ending_a_run_twice_is_a_conflict_with_the_reason_already_ended",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "607a3b316308119c92e767de652fbbabbe6333a4a643aa8704802fa600d9a40c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "e3b0990897cdeeebbad3b4d1c2e0918afbc1f180",
+  "digest": "sha256:9e0e6b8076e53856d9f9b807633acf7f5b7a5cd07ab1b1e76e0e7cf075f997e4",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "219fd736086c379899a3b00880cb6a84487b0bd9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 384,
+  "scenario_id": "atip.codesplit.03",
+  "schema": 3,
+  "staging_id": "3c972cb2",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

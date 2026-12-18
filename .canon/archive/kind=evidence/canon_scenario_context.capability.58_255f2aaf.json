@@ -1,0 +1,40 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T08:28:21.711493810Z",
+  "attachments": [
+    {
+      "case": "context_capability_58_a_skill_command_that_keeps_an_old_id_spelling_fails_the_parse_check",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "2a1dc57d71b9f63c4268e93c31080f51545e62072a904a545336a38b7b0b6a02"
+    },
+    {
+      "case": "context_capability_58_the_checker_reports_an_id_option_and_a_concept_spelled_two_ways",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "2a1dc57d71b9f63c4268e93c31080f51545e62072a904a545336a38b7b0b6a02"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "042201c268e14b2ec26f176de804fd913a53e9b4",
+  "digest": "sha256:74765711121ab8d4a48090fba3480e595c87378f97f4d5b5c5cbc0b0dc81bfab",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "7caf6fa5865128763250ebb3f26031517066de94",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2174,
+  "scenario_id": "context.capability.58",
+  "schema": 3,
+  "staging_id": "708c8be9",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

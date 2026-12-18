@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl052",
+    "role": "implementer",
+    "session_id": "s-0-52-impl"
+  },
+  "at": "2026-12-07T12:59:43.787983641Z",
+  "attachments": [
+    {
+      "case": "dispatch_manifest_31_adapter_authorize_on_a_response_whose_envelope_breaks_a_rule_is_refused_as_a_fixable_invocation",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "e8b7c06f99efc6337eba76e5b7e35892cdd73717e734f8c71ada418f1c9aae90"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b6f859a4032ba0c1cdce6f1fd1eee8261b04f7d5",
+  "digest": "sha256:1d9e27cde03a856b66f60a1c88e742b9dc808c477cfb01d420961cc6fb06d796",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at d6022a186e34c66b018ab5727443c86dd63e7f11 on forca-canon-e77bf8d8 (full052.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "d6022a186e34c66b018ab5727443c86dd63e7f11",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1488,
+  "scenario_id": "dispatch.manifest.31",
+  "schema": 3,
+  "staging_id": "2698451b",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

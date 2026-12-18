@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.175689Z",
+  "authority": "unrecorded",
+  "digest": "sha256:d7ad3e6bdcf5323251ec8b232440ab593dd9c06cf8459ad82d6487224f57743b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test gate gate_check_exits_clean_on_an_empty_repo"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1,
+  "scenario_id": "gate.check.01",
+  "schema": 3,
+  "staging_id": "72558bbcf8eb",
+  "verification": "faithful"
+}

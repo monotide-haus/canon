@@ -1,0 +1,21 @@
+{
+  "actor": {
+    "agent_id": "planner-031",
+    "role": "planner",
+    "session_id": "plan-031-2026-10-27"
+  },
+  "at": "2026-10-27T08:33:53.508478088Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-31-search"
+  ],
+  "digest": "sha256:b14c74f6a8eb497f5bb384aeffd650a8a43b22d75950e29d9434879f42c938b5",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "search-index",
+  "summary": "",
+  "title": "Search: text search and record graph over canon's records"
+}

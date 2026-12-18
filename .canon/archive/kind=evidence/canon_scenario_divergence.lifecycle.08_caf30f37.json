@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:00.827633Z",
+  "authority": "unrecorded",
+  "digest": "sha256:28d599604100d5a51e2cdc060314da0eaae0af9da473b6c7da2ba160b3a5196e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-model --lib a_resolved_winner_whose_live_app_sha_moved_folds_to_resolved_invalid"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 8,
+  "scenario_id": "divergence.lifecycle.08",
+  "schema": 3,
+  "staging_id": "a41c6eea083a",
+  "verification": "faithful"
+}

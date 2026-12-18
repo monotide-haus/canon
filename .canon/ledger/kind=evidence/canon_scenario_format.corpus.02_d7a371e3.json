@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-237",
+    "role": "implementer",
+    "session_id": "01a27de3-8ba7-7057-a994-efb512b4fe3d"
+  },
+  "at": "2026-12-16T11:02:49.216364Z",
+  "attachments": [
+    {
+      "case": "format_with_repo_flag_resolves_identically_to_the_absolute_form",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-corpus.xml",
+      "sha256": "d3c5f07f074f7e7f605b8587cc6e28eb12b3ae2757833abe0b7c60d81e1fd334"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "aa9961b54c115cc86918420bae66141b3cc8eb59",
+  "digest": "sha256:37f10b0f13bcfef34e98f1509e72e9c21ea9ad73a0e9e0cdf370f48b4b760e69",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/junit-corpus.xml"
+  },
+  "evidence_sha": "85aea95b650d58bf34736317614ea539870198ca",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 186,
+  "scenario_id": "format.corpus.02",
+  "schema": 3,
+  "staging_id": "9b4e3d8f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

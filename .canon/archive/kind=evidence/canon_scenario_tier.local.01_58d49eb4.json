@@ -1,0 +1,40 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Rel0521",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T03:44:38.427912100Z",
+  "attachments": [
+    {
+      "case": "tier_local_01_the_storage_block_takes_the_place_of_tiers",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "5c9fbadedbe43fa2e0173ef132038fc164525f754a0942f66bf3f2f94f216baf"
+    },
+    {
+      "case": "tier_local_01_a_removed_key_is_refused_and_canon_migrate_rewrites_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "5c9fbadedbe43fa2e0173ef132038fc164525f754a0942f66bf3f2f94f216baf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "815a02c44e0c32d04325c2ce0eb816c606180e20",
+  "digest": "sha256:9af79b0a7d2db5d58f908ec90f1d178d07ddfe81abd3f85ee2c58d8b8938840e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "8218b426e30348e07da623a6b3a943d813e2639a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 138,
+  "scenario_id": "tier.local.01",
+  "schema": 3,
+  "staging_id": "749c2df0",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

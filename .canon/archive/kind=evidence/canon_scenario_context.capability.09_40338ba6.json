@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:15:56.389797390Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:7f5a0293701745c1e8baf88b74564b78ba3efdb93837ad4dd55c4cdecb5f0c05",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib resolve_surface_never_fails_with_no_vocab_directory_at_all"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 205,
+  "scenario_id": "context.capability.09",
+  "schema": 3,
+  "staging_id": "3ad195bd",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

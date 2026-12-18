@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T09:46:55.714124Z",
+  "authority": "unrecorded",
+  "digest": "sha256:53b769d27540ada60f30c71511e8dc2e7f26e712203230ab7a5236face0c5105",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "context-capability",
+  "summary": "",
+  "title": "Context: the authoring-surface capability query"
+}

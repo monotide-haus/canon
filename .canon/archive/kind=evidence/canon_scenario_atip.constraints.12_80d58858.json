@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-rename",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-rename"
+  },
+  "at": "2026-11-04T03:57:06.964114Z",
+  "attachments": [
+    {
+      "case": "atip_constraints_12_every_example_meets_the_declared_constraints_and_domains",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "a395256258a1000fea97b1de753d3aa6d9fed04c7f0170ef3f7c1ec4ec74c343"
+    },
+    {
+      "case": "atip_constraints_12_the_guides_and_the_spec_read_the_constraints_of_the_documents",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "a395256258a1000fea97b1de753d3aa6d9fed04c7f0170ef3f7c1ec4ec74c343"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "e906ba7be5735b0a6898cedc4fcd13d5f52a4224",
+  "digest": "sha256:526532dac71b266b8c95be1aee5fbd8f6dc7f2db38db1ad04b6ab26874887769",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "bbd7fc47efc579444d6419e9e367031031297a05",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 284,
+  "scenario_id": "atip.constraints.12",
+  "schema": 3,
+  "staging_id": "cf2365c6",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

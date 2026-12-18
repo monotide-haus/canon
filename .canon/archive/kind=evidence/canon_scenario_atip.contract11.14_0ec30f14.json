@@ -1,0 +1,55 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Plan050",
+    "role": "implementer",
+    "session_id": "s-0-50-impl"
+  },
+  "at": "2026-12-05T09:07:20.469055Z",
+  "attachments": [
+    {
+      "case": "atip_contract11_14_a_search_of_an_empty_text_is_refused_and_writes_no_index",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "46f37e7911ee6e0a42c29cb43ba76bc53bdf0a02e67e9bf118eb7848897da810"
+    },
+    {
+      "case": "atip_contract11_14_a_trace_of_an_operand_with_no_shape_is_refused_and_writes_no_index",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "46f37e7911ee6e0a42c29cb43ba76bc53bdf0a02e67e9bf118eb7848897da810"
+    },
+    {
+      "case": "atip_contract11_14_a_trace_of_an_id_no_record_says_is_refused_and_writes_no_index",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "46f37e7911ee6e0a42c29cb43ba76bc53bdf0a02e67e9bf118eb7848897da810"
+    },
+    {
+      "case": "atip_contract11_14_a_refused_trace_leaves_a_fresh_index_as_it_was_and_a_trace_that_answers_still_writes_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "46f37e7911ee6e0a42c29cb43ba76bc53bdf0a02e67e9bf118eb7848897da810"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "0f1ef0e869b00f7ad78d92dccebe524e468d3e53",
+  "digest": "sha256:773a7a4389563f4aa0f2aec276b673747f3edb809b144ce794ac3de24725e524",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "eceb7a8011cb2d05c08f0b02a3c97046fdb329d0",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 691,
+  "scenario_id": "atip.contract11.14",
+  "schema": 3,
+  "staging_id": "1520a420",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

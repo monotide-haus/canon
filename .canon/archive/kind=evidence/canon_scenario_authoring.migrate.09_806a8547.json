@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "authoring_migrate_09_a_run_stopped_before_its_canon_yaml_write_is_finished_by_the_next",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:22ef9e5fb8e35471cf884c97f78554057965f26054b8499a042fd9075f0ccd47",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 738,
+  "scenario_id": "authoring.migrate.09",
+  "schema": 3,
+  "staging_id": "de3ee495",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

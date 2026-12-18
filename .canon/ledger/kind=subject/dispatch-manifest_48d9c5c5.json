@@ -1,0 +1,45 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T14:24:26.503147Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-spec-backfill",
+    "canon-0-31-fixes",
+    "canon-0-33-atip-l0",
+    "canon-0-34-atip-1-1",
+    "canon-0-39-secret-scan",
+    "canon-0-43-test-cleanup",
+    "canon-0-45-test-cleanup-2",
+    "canon-0-47-storage-local-mode"
+  ],
+  "digest": "sha256:96296a480280b2b6c915763626fce53acd584c024b5e1044b35f9018e537def8",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "reopen": {
+    "actor": {
+      "agent_id": "impl-0-49",
+      "role": "implementer",
+      "session_id": "s-0-49-impl"
+    },
+    "change": "canon-0-47-storage-local-mode",
+    "reason": "canon-0-49-atip-2: its scenarios move to the 0.49 operations (brief approved via 단두대 #135)"
+  },
+  "schema": 2,
+  "status": "verifying",
+  "status_reason": {
+    "actor": {
+      "agent_id": "impl-0-49",
+      "role": "implementer",
+      "session_id": "s-0-49-impl"
+    },
+    "reason": "canon-0-49-atip-2: its scenarios move to the 0.49 operations (brief approved via 단두대 #135)"
+  },
+  "subject_id": "dispatch-manifest",
+  "summary": "",
+  "title": "Dispatch: run manifests and injected guidance"
+}

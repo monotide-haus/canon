@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-constraints",
+    "role": "reviewer",
+    "session_id": "s-0-34-constraints-rev"
+  },
+  "at": "2026-11-01T19:27:34.103996Z",
+  "authority": "unrecorded",
+  "code_tree": "37c6159ab44015669dc5eb99b20fc56310bc0a0d",
+  "digest": "sha256:c87d2a61949fb98aad4b188337567b57b7229b2169b441a5e4e2a6089db6564e",
+  "kind": "review",
+  "pin": "a349f58a876cb2ce11db69f6c7f7ec13e06afc15",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_constraints_25_an_integer_refusal_names_the_declared_bound"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "4231ca71d8bc07485945b075a47ee590c8b8aaeadc0d49626d3b94baf0500386",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-34-atip-constraints/brief.md"
+  },
+  "review_id": "01M6C99P6QQ93QZCXMT3MZHRDE",
+  "reviewer": "rev-constraints",
+  "scenario_id": "atip.constraints.25",
+  "schema": 3,
+  "worktree_dirty": false
+}

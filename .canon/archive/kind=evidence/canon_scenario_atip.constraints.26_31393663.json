@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T08:28:21.711493810Z",
+  "attachments": [
+    {
+      "case": "atip_constraints_26_a_stateless_fault_in_a_later_element_beats_the_first_elements_missing_repository",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "2a1dc57d71b9f63c4268e93c31080f51545e62072a904a545336a38b7b0b6a02"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "042201c268e14b2ec26f176de804fd913a53e9b4",
+  "digest": "sha256:f6a245a717189a67fba88c29dfa1cc3c0e80f34c7ab939fd7534c867fddd0a9f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "7caf6fa5865128763250ebb3f26031517066de94",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1183,
+  "scenario_id": "atip.constraints.26",
+  "schema": 3,
+  "staging_id": "25086f66",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

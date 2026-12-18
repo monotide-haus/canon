@@ -52,14 +52,27 @@
 use std::path::Path;
 use std::process::ExitCode;
 
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine as _;
+use canon_gate::{find_signer_by_principal, load_allowed_signers, ApprovalError};
 use canon_learn::{
-    demote_strategy, evaluate_now, plan_promotion, promote_strategy, promote_strategy_approved,
-    rollback_strategy_authenticated, AuthenticatedRollback, CrnPromotionGate, DemotionPolicy,
-    LearnConfig, LearnError, OccurrencePromotionGate, ParquetStrategyStore, ParquetTrajectoryStore,
-    Promotion, PromotionApproval, PromotionDecision, PromotionEvaluation, StrategyId,
-    StrategyLifecycle, StrategyStore, TrajectoryStore,
+    demote_strategy, evaluate_now, plan_promotion, plan_promotion_approved,
+    plan_rollback_authenticated, promote_strategy, AuthenticatedRollback, CrnPromotionGate,
+    DemotionPolicy, LearnConfig, LearnError, OccurrencePromotionGate, ParquetStrategyStore,
+    ParquetTrajectoryStore, PlannedRollback, Promotion, PromotionApproval, PromotionDecision,
+    PromotionEvaluation, StrategyId, StrategyLifecycle, StrategyStore, TrajectoryStore,
+};
+use canon_model::approval::{
+    dsse_pae, sha256_digest, ApprovalKey, StrategyPromotionStatement, StrategyRollbackStatement,
+    ED25519_ALGORITHM, STRATEGY_PROMOTION_PAYLOAD_TYPE, STRATEGY_ROLLBACK_PAYLOAD_TYPE,
 };
 use canon_model::files::canon_yaml::PromotionMode;
+use canon_model::{
+    Actor, Envelope, PreservationEvent, PreservationEventType, PreservationObject,
+    PreservationOutcome, RecordKind, RoleId, StrategyItem as LedgerStrategyItem,
+    StrategyPromotionApproval, StrategyRollbackApproval,
+};
+use canon_store::storage::LEDGER_ROOT;
 use chrono::Utc;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -76,7 +89,7 @@ pub fn parse_strategy_id(s: &str) -> Result<StrategyId, LearnError> {
 
 /// `canon strategies promote <strategy_id> [--repo <dir>] [--dry-run]`.
 pub fn run_promote(repo: &Path, strategy_id: &StrategyId, dry_run: bool, json: bool) -> ExitCode {
-    run_promote_with_evidence(repo, strategy_id, dry_run, None, None, None, json)
+    run_promote_with_options(repo, strategy_id, dry_run, None, None, None, None, json)
 }
 
 pub fn run_promote_with_evidence(
@@ -88,12 +101,60 @@ pub fn run_promote_with_evidence(
     signature_path: Option<&Path>,
     json: bool,
 ) -> ExitCode {
+    run_promote_with_options(
+        repo,
+        strategy_id,
+        dry_run,
+        evaluation_path,
+        approval_path,
+        signature_path,
+        None,
+        json,
+    )
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "CLI strategy promotion entry carries evaluation, approval, signature, and idempotency options"
+)]
+pub fn run_promote_with_options(
+    repo: &Path,
+    strategy_id: &StrategyId,
+    dry_run: bool,
+    evaluation_path: Option<&Path>,
+    approval_path: Option<&Path>,
+    signature_path: Option<&Path>,
+    idempotency_key: Option<&str>,
+    json: bool,
+) -> ExitCode {
     let repo = resolve_repo_root(repo);
+    if !dry_run {
+        if let Err(err) = crate::op_journal::reconcile_ops(&repo) {
+            return ExitCode::from(err.into_cli_error().emit("canon strategies promote", json));
+        }
+        if let Some(key) = idempotency_key {
+            if crate::op_journal::find_by_idempotency_key(&repo, key).is_some() {
+                crate::json_out::mark_unchanged();
+                crate::say!(
+                    json,
+                    "unchanged: idempotency key `{key}` already recorded; nothing written"
+                );
+                if json {
+                    crate::json_out::data(
+                        "strategies promote",
+                        &StrategyPromoteReport {
+                            strategy_id: strategy_id.to_string(),
+                            path: String::new(),
+                            dry_run: false,
+                            advisories: Vec::new(),
+                        },
+                    );
+                }
+                return ExitCode::SUCCESS;
+            }
+        }
+    }
     let canon_yaml_text = std::fs::read_to_string(repo.join("canon.yaml")).unwrap_or_default();
-    // A genuinely absent `learn:` section resolves to `LearnConfig::default()`
-    // inside `from_manifest`; only a MALFORMED section reaches `Err`, and that
-    // fails loud rather than silently promoting into the wrong store root
-    // (same discipline `canon ingest-records` holds).
     let learn_config = match LearnConfig::from_manifest(&canon_yaml_text) {
         Ok(config) => config,
         Err(err) => {
@@ -123,16 +184,20 @@ pub fn run_promote_with_evidence(
                 }
             };
             if let Some(signature) = signature_path {
-                match canon_store::eio::read_to_string(signature) {
-                    Ok(value) => {
-                        approval.signature = Some(value);
+                match canon_store::eio::read(signature) {
+                    Ok(bytes) => {
+                        let sig_str = match String::from_utf8(bytes.clone()) {
+                            Ok(s) => s,
+                            Err(_) => BASE64_STANDARD.encode(&bytes),
+                        };
+                        approval.signature = Some(sig_str);
                         approval
                             .signer_key
                             .get_or_insert_with(|| approval.approver_identity.clone());
                         approval.integrity_digest = approval.recomputed_integrity_digest();
                     }
                     Err(error) => {
-                        return ExitCode::from(crate::cli_error::refused(crate::read_cause::signature_code(&error), format!("cannot read detached signature: {error}")).hint(atip::Hint::text("pass --signature <file> pointing at a readable detached SSH signature")).emit("canon strategies promote", json));
+                        return ExitCode::from(crate::cli_error::refused(crate::read_cause::signature_code(&error), format!("cannot read detached signature: {error}")).hint(atip::Hint::text("pass --signature-file <file> pointing at a readable 64-byte raw or base64 Ed25519 signature")).emit("canon strategies promote", json));
                     }
                 }
             }
@@ -237,22 +302,217 @@ pub fn run_promote_with_evidence(
             &git_tier_root,
             evidence.as_ref(),
         );
+    let mut planned_before_lifecycle: Option<StrategyLifecycle> = None;
     let outcome = if dry_run || already {
         plan_promotion(&strategy_store, strategy_id, &git_tier_root)
     } else if let Some((evaluation, approval)) = evidence.as_ref() {
-        promote_strategy_approved(
+        // F6 Steps 0–3: verify DSSE signature & plan markdown WITHOUT writing disk or parquet yet!
+        plan_promotion_approved(
+            &repo,
             &strategy_store,
             strategy_id,
             &git_tier_root,
             evaluation,
             approval,
         )
+        .map(|(promo, before_lc)| {
+            planned_before_lifecycle = Some(before_lc);
+            promo
+        })
     } else {
         promote_strategy(&strategy_store, strategy_id, &git_tier_root)
     };
 
     match outcome {
-        Ok(Promotion { path, warnings, .. }) => {
+        Ok(Promotion {
+            path,
+            warnings,
+            rendered,
+            envelope,
+        }) => {
+            if !dry_run && !already {
+                if let (Some((evaluation, approval)), Some(dsse_env)) =
+                    (evidence.as_ref(), envelope.as_ref())
+                {
+                    let before_lc =
+                        planned_before_lifecycle.unwrap_or(StrategyLifecycle::Quarantined);
+                    let item = match strategy_store.find_by_id(strategy_id) {
+                        Ok(Some(item)) => item,
+                        Ok(None) => {
+                            return ExitCode::from(
+                                crate::cli_error::failed(
+                                    "WRITE_FAILED",
+                                    format!("strategy `{strategy_id}` disappeared before journal staging"),
+                                )
+                                .emit("canon strategies promote", json),
+                            );
+                        }
+                        Err(err) => {
+                            return ExitCode::from(
+                                crate::read_cause::repo_error(err.to_string())
+                                    .emit("canon strategies promote", json),
+                            );
+                        }
+                    };
+                    let op_id = crate::op_journal::new_operation_id();
+                    let mut ledger_item = LedgerStrategyItem::new(
+                        Envelope::current(
+                            RecordKind::StrategyItem,
+                            Utc::now(),
+                            Actor::new(
+                                &approval.approver_identity,
+                                RoleId::parse("human").expect("human role"),
+                            ),
+                        ),
+                        item.regime_key.clone(),
+                        item.role.clone(),
+                        item.content,
+                        None,
+                    );
+                    ledger_item.envelope.authority = Some(crate::authority::for_decision(None));
+                    ledger_item.strategy_id = Some(strategy_id.to_string());
+                    ledger_item.promotion_approval = Some(StrategyPromotionApproval {
+                        approver: approval.approver_identity.clone(),
+                        at: approval.approved_at,
+                        evaluation_digest: Some(evaluation.digest()),
+                        envelope: Some(dsse_env.clone()),
+                        retired: None,
+                        operation_id: Some(op_id.clone()),
+                    });
+                    let mut item_body = match serde_json::to_value(&ledger_item) {
+                        Ok(v) => v,
+                        Err(err) => {
+                            return ExitCode::from(
+                                crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                    .emit("canon strategies promote", json),
+                            );
+                        }
+                    };
+                    if let Err(err) =
+                        canon_store::seal_record(RecordKind::StrategyItem, &mut item_body)
+                    {
+                        return ExitCode::from(
+                            crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                .emit("canon strategies promote", json),
+                        );
+                    }
+                    let item_digest = item_body["digest"].as_str().unwrap_or_default().to_string();
+                    let name = match canon_store::partition::resolve_name(
+                        RecordKind::StrategyItem,
+                        &item_body,
+                    ) {
+                        Ok(n) => n,
+                        Err(err) => {
+                            return ExitCode::from(
+                                crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                    .emit("canon strategies promote", json),
+                            );
+                        }
+                    };
+                    let ledger_rel = format!(
+                        "{LEDGER_ROOT}/kind={}/{}_{}.json",
+                        RecordKind::StrategyItem.as_str(),
+                        name.key,
+                        name.digest
+                    );
+                    let mut item_bytes = match serde_json::to_vec_pretty(&item_body) {
+                        Ok(b) => b,
+                        Err(err) => {
+                            return ExitCode::from(
+                                crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                    .emit("canon strategies promote", json),
+                            );
+                        }
+                    };
+                    item_bytes.push(b'\n');
+                    let md_rel = path
+                        .strip_prefix(&repo)
+                        .unwrap_or(&path)
+                        .to_string_lossy()
+                        .replace('\\', "/");
+                    let strategies_root_rel = repo
+                        .join(&learn_config.root)
+                        .join("strategies")
+                        .strip_prefix(&repo)
+                        .unwrap_or(Path::new(".canon/learn/strategies"))
+                        .to_string_lossy()
+                        .replace('\\', "/");
+                    let mut ev_env = Envelope::current(
+                        RecordKind::PreservationEvent,
+                        Utc::now(),
+                        Actor::new(
+                            &approval.approver_identity,
+                            RoleId::parse("human").expect("human role"),
+                        ),
+                    );
+                    ev_env.authority = Some(crate::authority::for_decision(None));
+                    let mut pres = PreservationEvent::new(
+                        ev_env,
+                        PreservationEventType::DigitalSignatureValidation,
+                        PreservationOutcome::Success,
+                        format!(
+                            "validated Ed25519 DSSE strategy promotion by `{}` for `{strategy_id}`",
+                            approval.approver_identity
+                        ),
+                        vec![PreservationObject {
+                            r#ref: ledger_rel.clone(),
+                            digest: item_digest,
+                        }],
+                        op_id.clone(),
+                    );
+                    pres.idempotency_key = idempotency_key.map(str::to_string);
+                    let ledger_target =
+                        match crate::op_journal::OpTarget::file(&repo, ledger_rel, &item_bytes) {
+                            Ok(t) => t,
+                            Err(err) => {
+                                return ExitCode::from(
+                                    crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                        .emit("canon strategies promote", json),
+                                );
+                            }
+                        };
+                    let md_target =
+                        match crate::op_journal::OpTarget::file(&repo, md_rel, rendered.as_bytes())
+                        {
+                            Ok(t) => t,
+                            Err(err) => {
+                                return ExitCode::from(
+                                    crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                        .emit("canon strategies promote", json),
+                                );
+                            }
+                        };
+                    let targets = vec![
+                        ledger_target,
+                        md_target,
+                        crate::op_journal::OpTarget::strategy_lifecycle(
+                            strategies_root_rel,
+                            strategy_id,
+                            before_lc,
+                            StrategyLifecycle::Active,
+                        ),
+                    ];
+                    let journal = match crate::op_journal::OpJournal::new(
+                        op_id,
+                        "strategies promote",
+                        idempotency_key.map(str::to_string),
+                        targets,
+                        Some(&pres),
+                    ) {
+                        Ok(j) => j,
+                        Err(err) => {
+                            return ExitCode::from(
+                                err.into_cli_error().emit("canon strategies promote", json),
+                            );
+                        }
+                    };
+                    if let Err(err) = crate::op_journal::execute_op(&repo, &journal) {
+                        return ExitCode::from(
+                            err.into_cli_error().emit("canon strategies promote", json),
+                        );
+                    }
+                }
+            }
             for warning in &warnings {
                 crate::human_err!("canon strategies promote: advisory: {warning}");
             }
@@ -292,6 +552,9 @@ pub fn run_promote_with_evidence(
                 );
             }
             ExitCode::SUCCESS
+        }
+        Err(canon_learn::LearnError::InvalidPromotionEvidence(evidence)) => {
+            ExitCode::from(promotion_refusal(&evidence).emit("canon strategies promote", json))
         }
         Err(err) => {
             crate::cli_error::failed("STRATEGY_PROMOTION_FAILED", err.to_string()).hint(atip::Hint::text("the message names the cause; fix it and run `canon strategies promote` again (`--dry-run` previews)")).emit("canon strategies promote", json);
@@ -387,12 +650,24 @@ impl From<&canon_learn::RollbackRecord> for StrategyRollbackReport {
     }
 }
 
-/// `canon strategies approval-payload --json`: the payload an external signer signs.
+/// Typed DSSE statement embedded in `canon strategies approval-payload --json`.
+#[derive(Debug, serde::Serialize, schemars::JsonSchema)]
+#[serde(untagged)]
+pub enum StrategyApprovalStatement {
+    Promotion(StrategyPromotionStatement),
+    Rollback(StrategyRollbackStatement),
+}
+
+/// `canon strategies approval-payload --json`: the DSSE 1.0.2 statement and PAE bytes an external signer signs.
 #[derive(Debug, serde::Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StrategyApprovalPayloadReport {
-    /// The exact bytes to sign, hex-encoded.
+    pub payload_type: String,
+    pub statement: StrategyApprovalStatement,
+    pub pae_base64: String,
+    /// The exact DSSE PAE bytes to sign, hex-encoded.
     pub payload_hex: String,
+    pub signing_command: String,
     pub approver: String,
     /// The approval time signed into the payload (RFC3339, UTC).
     pub approval_at: String,
@@ -403,12 +678,21 @@ pub struct StrategyApprovalPayloadReport {
 
 impl crate::json_out::Report for StrategyApprovalPayloadReport {}
 
-/// Emit the exact domain-separated bytes an external SSH signer must sign:
-/// raw bytes on stdout (no trailing newline), or the enveloped
-/// [`StrategyApprovalPayloadReport`] with `--json`. A read: `approval_at` is
-/// signed into the bytes, so identical arguments give identical bytes and no
-/// clock is consulted. This command never reads a private key and never sets
-/// `verified`.
+/// Arguments for `canon strategies approval-payload` (promotion or `--rollback --reason`).
+#[derive(Debug)]
+pub struct StrategyApprovalPayloadRequest<'a> {
+    pub repo: &'a Path,
+    pub strategy_id: &'a StrategyId,
+    pub evaluation_path: Option<&'a Path>,
+    pub rollback: bool,
+    pub reason: Option<&'a str>,
+    pub approver: &'a str,
+    pub approval_at: chrono::DateTime<Utc>,
+    pub meaning: &'a str,
+    pub fingerprint: Option<&'a str>,
+    pub json: bool,
+}
+
 pub fn run_approval_payload(
     repo: &Path,
     strategy_id: &StrategyId,
@@ -417,7 +701,23 @@ pub fn run_approval_payload(
     approval_at: chrono::DateTime<Utc>,
     json: bool,
 ) -> ExitCode {
-    let repo = resolve_repo_root(repo);
+    run_approval_payload_with_options(&StrategyApprovalPayloadRequest {
+        repo,
+        strategy_id,
+        evaluation_path: Some(evaluation_path),
+        rollback: false,
+        reason: None,
+        approver,
+        approval_at,
+        meaning: "approval",
+        fingerprint: None,
+        json,
+    })
+}
+
+/// Emit the exact DSSE 1.0.2 PAE bytes an external Ed25519 signer must sign.
+pub fn run_approval_payload_with_options(req: &StrategyApprovalPayloadRequest<'_>) -> ExitCode {
+    let repo = resolve_repo_root(req.repo);
     let config = match LearnConfig::from_manifest(
         &std::fs::read_to_string(repo.join("canon.yaml")).unwrap_or_default(),
     ) {
@@ -425,63 +725,159 @@ pub fn run_approval_payload(
         Err(error) => {
             return ExitCode::from(
                 crate::read_cause::config_error(error.to_string())
-                    .emit("canon strategies approval-payload", json),
+                    .emit("canon strategies approval-payload", req.json),
             );
         }
     };
     let store = ParquetStrategyStore::open(repo.join(&config.root).join("strategies"));
-    let Some(candidate) = (match store.find_by_id(strategy_id) {
+    let Some(candidate) = (match store.find_by_id(req.strategy_id) {
         Ok(value) => value,
         Err(error) => {
             return ExitCode::from(
                 crate::read_cause::repo_error(error.to_string())
-                    .emit("canon strategies approval-payload", json),
+                    .emit("canon strategies approval-payload", req.json),
             );
         }
     }) else {
         return ExitCode::from(
             crate::cli_error::refused(
                 "STRATEGY_NOT_FOUND",
-                format!("unknown strategy {strategy_id}"),
+                format!("unknown strategy {}", req.strategy_id),
             )
             .hint(atip::Hint::text(
                 "check the StrategyId (a ULID) against the strategies this repository holds",
             ))
-            .emit("canon strategies approval-payload", json),
+            .emit("canon strategies approval-payload", req.json),
         );
     };
-    let evaluation: PromotionEvaluation = match read_json(evaluation_path) {
-        Ok(value) => value,
-        Err(error) => {
-            return ExitCode::from(crate::cli_error::failed("STRATEGY_FILE_INVALID", format!("invalid evaluation: {error}")).hint(atip::Hint::text("fix the JSON file the message names (`canon schema strategies.promote` documents the inputs), then run the command again")).emit("canon strategies approval-payload", json));
+    let resolved_fp = req.fingerprint.map_or_else(
+        || {
+            canon_gate::policy::allowed_signers_path(&repo)
+                .ok()
+                .flatten()
+                .and_then(|path| load_allowed_signers(&path).ok())
+                .and_then(|signers| {
+                    find_signer_by_principal(&signers, req.approver)
+                        .map(|entry| entry.fingerprint.clone())
+                })
+                .unwrap_or_else(|| "sha256:<signer-spki-der-sha256>".to_string())
+        },
+        str::to_string,
+    );
+    let signed_at = req
+        .approval_at
+        .to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true);
+    let (payload_type, statement_val, jcs_bytes, next_cmd) = if req.rollback {
+        let Some(reason) = req.reason.filter(|r| !r.trim().is_empty()) else {
+            return ExitCode::from(
+                crate::cli_error::refused(
+                    "STRATEGY_ARGUMENT_INVALID",
+                    "--rollback requires non-blank --reason <text>",
+                )
+                .field("--reason")
+                .emit("canon strategies approval-payload", req.json),
+            );
+        };
+        let stmt = StrategyRollbackStatement {
+            signer: req.approver.to_string(),
+            signed_at: signed_at.clone(),
+            meaning: req.meaning.to_string(),
+            key: ApprovalKey {
+                algorithm: ED25519_ALGORITHM.to_string(),
+                fingerprint: resolved_fp,
+            },
+            strategy: req.strategy_id.to_string(),
+            reason_digest: sha256_digest(reason.as_bytes()),
+        };
+        let jcs = match stmt.jcs_bytes() {
+            Ok(bytes) => bytes,
+            Err(err) => {
+                return ExitCode::from(
+                    crate::cli_error::failed("SERIALIZE_FAILED", err.to_string())
+                        .emit("canon strategies approval-payload", req.json),
+                );
+            }
+        };
+        let next = format!(
+            "canon strategies rollback {} --reason \"{reason}\" --actor {} --approval-at {signed_at} --signature-file sig.bin",
+            req.strategy_id, req.approver
+        );
+        (
+            STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+            StrategyApprovalStatement::Rollback(stmt),
+            jcs,
+            next,
+        )
+    } else {
+        let Some(evaluation_path) = req.evaluation_path else {
+            return ExitCode::from(
+                crate::cli_error::refused(
+                    "STRATEGY_ARGUMENT_INVALID",
+                    "--evaluation <file> is required unless --rollback is passed",
+                )
+                .field("--evaluation")
+                .emit("canon strategies approval-payload", req.json),
+            );
+        };
+        let evaluation: PromotionEvaluation = match read_json(evaluation_path) {
+            Ok(value) => value,
+            Err(error) => {
+                return ExitCode::from(crate::cli_error::failed("STRATEGY_FILE_INVALID", format!("invalid evaluation: {error}")).hint(atip::Hint::text("fix the JSON file the message names (`canon schema strategies.promote` documents the inputs), then run the command again")).emit("canon strategies approval-payload", req.json));
+            }
+        };
+        if let Err(error) = evaluation.validate_for(&candidate) {
+            return ExitCode::from(crate::cli_error::failed("STRATEGY_EVALUATION_INVALID", format!("evaluation rejected: {error}")).hint(atip::Hint::text("re-run the paired evaluation so it meets the promotion bar, then run `canon strategies approval-payload` again")).emit("canon strategies approval-payload", req.json));
         }
+        let stmt = StrategyPromotionStatement {
+            signer: req.approver.to_string(),
+            signed_at: signed_at.clone(),
+            meaning: req.meaning.to_string(),
+            key: ApprovalKey {
+                algorithm: ED25519_ALGORITHM.to_string(),
+                fingerprint: resolved_fp,
+            },
+            strategy: req.strategy_id.to_string(),
+            evaluation_digest: evaluation.digest(),
+            approver_role: "human".to_string(),
+        };
+        let jcs = match stmt.jcs_bytes() {
+            Ok(bytes) => bytes,
+            Err(err) => {
+                return ExitCode::from(
+                    crate::cli_error::failed("SERIALIZE_FAILED", err.to_string())
+                        .emit("canon strategies approval-payload", req.json),
+                );
+            }
+        };
+        let next = format!(
+            "canon strategies promote {} --evaluation {} --approval approval.json",
+            req.strategy_id,
+            evaluation_path.display()
+        );
+        (
+            STRATEGY_PROMOTION_PAYLOAD_TYPE,
+            StrategyApprovalStatement::Promotion(stmt),
+            jcs,
+            next,
+        )
     };
-    if let Err(error) = evaluation.validate_for(&candidate) {
-        return ExitCode::from(crate::cli_error::failed("STRATEGY_EVALUATION_INVALID", format!("evaluation rejected: {error}")).hint(atip::Hint::text("re-run the paired evaluation so it meets the promotion bar, then run `canon strategies approval-payload` again")).emit("canon strategies approval-payload", json));
-    }
-    let subject = format!("strategy:{strategy_id}");
-    let payload = canon_model::approval_payload_bytes(&canon_model::ApprovalPayload {
-        namespace: "canon-learning-approval-v1",
-        subject: &subject,
-        project: None,
-        artifact_sha: &evaluation.digest(),
-        run_id: None,
-        surface: &[],
-        effects: &[],
-        actor: approver,
-        timestamp: &approval_at,
-    });
-    if json {
+    let pae = dsse_pae(payload_type, &jcs_bytes);
+    let subject = format!("strategy:{}", req.strategy_id);
+    if req.json {
         let report = StrategyApprovalPayloadReport {
-            payload_hex: payload.iter().map(|byte| format!("{byte:02x}")).collect(),
-            approver: approver.to_string(),
-            approval_at: approval_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            payload_type: payload_type.to_string(),
+            statement: statement_val,
+            pae_base64: BASE64_STANDARD.encode(&pae),
+            payload_hex: pae.iter().map(|byte| format!("{byte:02x}")).collect(),
+            signing_command: "openssl pkeyutl -sign -rawin -inkey <key> -in <file>".to_string(),
+            approver: req.approver.to_string(),
+            approval_at: signed_at,
             subject,
-            instructions: "Sign payloadHex externally (`ssh-keygen -Y sign -n canon-learning-approval-v1`); put the armored detached signature in approval.signature, set signer_key to the approver, and run canon strategies promote with --evaluation and --approval.".to_string(),
+            instructions: "Sign the DSSE PAE bytes externally (`openssl pkeyutl -sign -rawin -inkey <key> -in <file>`) with an Ed25519 key listed in `approval.allowed_signers`.".to_string(),
         };
         let step = crate::status::NextStep {
-            command: format!("canon strategies promote {strategy_id} --evaluation {} --approval approval.json", evaluation_path.display()),
-            why: "approval-payload only prints the bytes to sign; it never reads a private key, so the approval needs a human signature, saved as approval.json".into(),
+            command: next_cmd,
+            why: "approval-payload only prints the DSSE PAE bytes to sign; Canon never reads private keys".into(),
             actor: crate::status::StepActor::Human,
             role: None,
         };
@@ -493,7 +889,7 @@ pub fn run_approval_payload(
     } else {
         use std::io::Write;
         let mut out = std::io::stdout().lock();
-        if out.write_all(&payload).and_then(|()| out.flush()).is_err() {
+        if out.write_all(&pae).and_then(|()| out.flush()).is_err() {
             return ExitCode::FAILURE;
         }
     }
@@ -510,6 +906,9 @@ pub struct RollbackRequest<'a> {
     pub contradicting: Option<&'a str>,
     pub signature_path: &'a Path,
     pub approved_at: &'a str,
+    pub meaning: &'a str,
+    pub fingerprint: Option<&'a str>,
+    pub idempotency_key: Option<&'a str>,
     pub json: bool,
 }
 
@@ -522,9 +921,45 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
         contradicting,
         signature_path,
         approved_at,
+        meaning,
+        fingerprint,
+        idempotency_key,
         json,
     } = *request;
     let repo = resolve_repo_root(repo);
+    if let Err(err) = crate::op_journal::reconcile_ops(&repo) {
+        return ExitCode::from(err.into_cli_error().emit("canon strategies rollback", json));
+    }
+    if let Some(key) = idempotency_key {
+        if let Some(existing) = crate::op_journal::find_by_idempotency_key(&repo, key) {
+            crate::json_out::mark_unchanged();
+            crate::say!(
+                json,
+                "unchanged: idempotency key `{key}` already recorded; nothing written"
+            );
+            if json {
+                let data = StrategyRollbackReport {
+                    strategy_id: strategy_id.to_string(),
+                    actor: actor.to_string(),
+                    reason: reason.to_string(),
+                    rolled_back_at: existing.envelope.at,
+                    evaluation_digest: None,
+                    approval_digest: None,
+                    contradicting_trajectory_id: contradicting.map(str::to_string),
+                    outcome_provenance: "idempotent".to_string(),
+                };
+                crate::next::finish(
+                    &repo,
+                    "strategies rollback",
+                    &crate::next::Scope::Repo,
+                    false,
+                    true,
+                    &data,
+                );
+            }
+            return ExitCode::SUCCESS;
+        }
+    }
     let config = match LearnConfig::from_manifest(
         &std::fs::read_to_string(repo.join("canon.yaml")).unwrap_or_default(),
     ) {
@@ -586,7 +1021,7 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
             }
         }
     }
-    let signature = match canon_store::eio::read_to_string(signature_path) {
+    let signature = match canon_store::eio::read(signature_path) {
         Ok(value) => value,
         Err(error) => {
             return ExitCode::from(
@@ -595,7 +1030,7 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
                     format!("cannot read detached signature: {error}"),
                 )
                 .hint(atip::Hint::text(
-                    "pass --signature <file> pointing at a readable detached SSH signature",
+                    "pass --signature-file <file> pointing at a readable 64-byte raw or base64 Ed25519 signature",
                 ))
                 .emit("canon strategies rollback", json),
             );
@@ -622,17 +1057,206 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
             return ExitCode::from(code);
         }
     }
-    match rollback_strategy_authenticated(AuthenticatedRollback {
+    // F6 Steps 0–3: verify DSSE signature & plan markdown/lifecycle WITHOUT mutating disk first!
+    match plan_rollback_authenticated(AuthenticatedRollback {
         strategy_store: &store,
         strategy_id: *strategy_id,
         reason,
         actor,
         contradicting_trajectory_id: contradicting,
         git_tier_root: &repo.join(&config.strategies_root),
+        repo_root: Some(&repo),
         signature: &signature,
+        meaning,
+        key_fingerprint: fingerprint,
         approved_at,
     }) {
-        Ok(record) => {
+        Ok(PlannedRollback {
+            record,
+            already_rolled_back,
+            before_lifecycle,
+            demotion_evidence,
+            markdown_update,
+        }) => {
+            if !was_rolled_back && !already_rolled_back {
+                let Some(dsse_env) = record.envelope.as_ref() else {
+                    return ExitCode::from(
+                        crate::cli_error::failed(
+                            "WRITE_FAILED",
+                            "rollback succeeded without producing a durable DSSE envelope",
+                        )
+                        .emit("canon strategies rollback", json),
+                    );
+                };
+                let item = match store.find_by_id(strategy_id) {
+                    Ok(Some(item)) => item,
+                    Ok(None) => {
+                        return ExitCode::from(
+                            crate::cli_error::failed(
+                                "WRITE_FAILED",
+                                format!(
+                                    "strategy `{strategy_id}` disappeared before journal staging"
+                                ),
+                            )
+                            .emit("canon strategies rollback", json),
+                        );
+                    }
+                    Err(err) => {
+                        return ExitCode::from(
+                            crate::read_cause::repo_error(err.to_string())
+                                .emit("canon strategies rollback", json),
+                        );
+                    }
+                };
+                let op_id = crate::op_journal::new_operation_id();
+                let mut ledger_item = LedgerStrategyItem::new(
+                    Envelope::current(
+                        RecordKind::StrategyItem,
+                        Utc::now(),
+                        Actor::new(actor, RoleId::parse("human").expect("human role")),
+                    ),
+                    item.regime_key.clone(),
+                    item.role.clone(),
+                    item.content,
+                    None,
+                );
+                ledger_item.envelope.authority = Some(crate::authority::for_decision(None));
+                ledger_item.strategy_id = Some(strategy_id.to_string());
+                ledger_item.rollback = Some(StrategyRollbackApproval {
+                    actor: actor.to_string(),
+                    at: approved_at,
+                    reason: reason.to_string(),
+                    envelope: Some(dsse_env.clone()),
+                    retired: None,
+                    operation_id: Some(op_id.clone()),
+                });
+                let mut item_body = match serde_json::to_value(&ledger_item) {
+                    Ok(v) => v,
+                    Err(err) => {
+                        return ExitCode::from(
+                            crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                .emit("canon strategies rollback", json),
+                        );
+                    }
+                };
+                if let Err(err) = canon_store::seal_record(RecordKind::StrategyItem, &mut item_body)
+                {
+                    return ExitCode::from(
+                        crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                            .emit("canon strategies rollback", json),
+                    );
+                }
+                let item_digest = item_body["digest"].as_str().unwrap_or_default().to_string();
+                let name = match canon_store::partition::resolve_name(
+                    RecordKind::StrategyItem,
+                    &item_body,
+                ) {
+                    Ok(n) => n,
+                    Err(err) => {
+                        return ExitCode::from(
+                            crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                .emit("canon strategies rollback", json),
+                        );
+                    }
+                };
+                let ledger_rel = format!(
+                    "{LEDGER_ROOT}/kind={}/{}_{}.json",
+                    RecordKind::StrategyItem.as_str(),
+                    name.key,
+                    name.digest
+                );
+                let mut item_bytes = match serde_json::to_vec_pretty(&item_body) {
+                    Ok(b) => b,
+                    Err(err) => {
+                        return ExitCode::from(
+                            crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                .emit("canon strategies rollback", json),
+                        );
+                    }
+                };
+                item_bytes.push(b'\n');
+                let strategies_root_rel = repo
+                    .join(&config.root)
+                    .join("strategies")
+                    .strip_prefix(&repo)
+                    .unwrap_or(Path::new(".canon/learn/strategies"))
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let mut ev_env = Envelope::current(
+                    RecordKind::PreservationEvent,
+                    Utc::now(),
+                    Actor::new(actor, RoleId::parse("human").expect("human role")),
+                );
+                ev_env.authority = Some(crate::authority::for_decision(None));
+                let mut pres = PreservationEvent::new(
+                    ev_env,
+                    PreservationEventType::DigitalSignatureValidation,
+                    PreservationOutcome::Success,
+                    format!(
+                        "validated Ed25519 DSSE strategy rollback by `{actor}` for `{strategy_id}`"
+                    ),
+                    vec![PreservationObject {
+                        r#ref: ledger_rel.clone(),
+                        digest: item_digest,
+                    }],
+                    op_id.clone(),
+                );
+                pres.idempotency_key = idempotency_key.map(str::to_string);
+                let mut targets = Vec::new();
+                match crate::op_journal::OpTarget::file(&repo, ledger_rel, &item_bytes) {
+                    Ok(t) => targets.push(t),
+                    Err(err) => {
+                        return ExitCode::from(
+                            crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                .emit("canon strategies rollback", json),
+                        );
+                    }
+                }
+                if let Some((md_path, md_bytes)) = markdown_update {
+                    let md_rel = md_path
+                        .strip_prefix(&repo)
+                        .unwrap_or(&md_path)
+                        .to_string_lossy()
+                        .replace('\\', "/");
+                    match crate::op_journal::OpTarget::file(&repo, md_rel, &md_bytes) {
+                        Ok(t) => targets.push(t),
+                        Err(err) => {
+                            return ExitCode::from(
+                                crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                    .emit("canon strategies rollback", json),
+                            );
+                        }
+                    }
+                }
+                targets.push(
+                    crate::op_journal::OpTarget::strategy_lifecycle_with_demotion(
+                        strategies_root_rel,
+                        strategy_id,
+                        before_lifecycle,
+                        StrategyLifecycle::RolledBack,
+                        demotion_evidence,
+                    ),
+                );
+                let journal = match crate::op_journal::OpJournal::new(
+                    op_id,
+                    "strategies rollback",
+                    idempotency_key.map(str::to_string),
+                    targets,
+                    Some(&pres),
+                ) {
+                    Ok(j) => j,
+                    Err(err) => {
+                        return ExitCode::from(
+                            err.into_cli_error().emit("canon strategies rollback", json),
+                        );
+                    }
+                };
+                if let Err(err) = crate::op_journal::execute_op(&repo, &journal) {
+                    return ExitCode::from(
+                        err.into_cli_error().emit("canon strategies rollback", json),
+                    );
+                }
+            }
             if was_rolled_back {
                 crate::json_out::mark_unchanged();
             }
@@ -654,8 +1278,6 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
             }
             ExitCode::SUCCESS
         }
-        // The signature, the signer and the verifier are judged before anything is recorded (exit 2), each by its own condition; a failure of the
-        // record is a failure of the work (exit 1).
         Err(canon_learn::LearnError::InvalidPromotionEvidence(evidence)) => ExitCode::from(
             rollback_refusal(&evidence, reason, actor).emit("canon strategies rollback", json),
         ),
@@ -669,18 +1291,72 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
     }
 }
 
-/// The next step when the policy or the allowed-signers file it names is wrong, and when the system will not read it.
-const POLICY_FIX: &str = "fix `.canon/policy.yaml` and the allowed-signers file it names, then run `canon strategies rollback` again; nothing was recorded";
-const POLICY_UNREADABLE: &str = "make `.canon/policy.yaml` and the allowed-signers file it names readable (wait a moment if the system failed the read), then run `canon strategies rollback` again; nothing was recorded";
+const POLICY_FIX: &str = "fix `.canon/policy.yaml` and the allowed-signers file it names, then run the command again; nothing was recorded";
+const POLICY_UNREADABLE: &str = "make `.canon/policy.yaml` and the allowed-signers file it names readable (wait a moment if the system failed the read), then run the command again; nothing was recorded";
 
-/// The refusal of a rollback the signature check turned away, by the condition that failed (nothing was recorded in any of them):
-/// - a blank `--reason` or `--actor` is `STRATEGY_ARGUMENT_INVALID`, naming the argument;
-/// - a policy that names no `approval.allowed_signers` verifier is `STRATEGY_VERIFIER_REQUIRED`;
-/// - a policy that cannot be used, or an allowed-signers file that cannot be read, is the config's: `CONFIG_DENIED` when the system refuses
-///   the read, `CONFIG_UNAVAILABLE` when a repeat can pass, `CONFIG_INVALID` (reason `POLICY`) otherwise;
-/// - an actor the allowed-signers file does not list is `STRATEGY_SIGNER_DENIED`;
-/// - an empty signature file is `STRATEGY_SIGNATURE_REQUIRED`;
-/// - only a signature that does not verify is `STRATEGY_SIGNATURE_INVALID`.
+/// Map `PromotionEvidenceError` from `promote_strategy_approved` onto exact F5 refusal codes/reasons.
+fn promotion_refusal(evidence: &canon_learn::PromotionEvidenceError) -> CliError {
+    use canon_learn::PromotionEvidenceError as Evidence;
+    let message = evidence.to_string();
+    match evidence {
+        Evidence::NoVerifierConfigured => crate::cli_error::refused(
+            "STRATEGY_PROMOTION_INVALID",
+            message,
+        )
+        .reason("VERIFIER_REQUIRED")
+        .hint(atip::Hint::text(
+            "set `approval: { allowed_signers: <path> }` in .canon/policy.yaml and approve the policy",
+        )),
+        Evidence::AllowedSigners(canon_gate::AllowedSignersError::Read { .. })
+        | Evidence::AllowedSignersUnreadable(_)
+        | Evidence::Signature(ApprovalError::AllowedSignersUnreadable(_)) => {
+            let error = crate::read_cause::config_error(message);
+            let hint = if error.code() == "CONFIG_INVALID" {
+                POLICY_FIX
+            } else {
+                POLICY_UNREADABLE
+            };
+            let error = if error.code() == "CONFIG_INVALID" {
+                error.reason("POLICY")
+            } else {
+                error
+            };
+            error.hint(atip::Hint::text(hint))
+        }
+        Evidence::AllowedSigners(_)
+        | Evidence::Signature(ApprovalError::AllowedSignersInvalid(_)) => {
+            crate::cli_error::refused("CONFIG_INVALID", message)
+                .reason("POLICY")
+                .hint(atip::Hint::text(POLICY_FIX))
+        }
+        Evidence::ApprovalSignatureRequired
+        | Evidence::ApprovalSignatureMissing
+        | Evidence::Signature(ApprovalError::SignatureRequired) => {
+            crate::cli_error::refused("STRATEGY_PROMOTION_INVALID", message)
+                .reason("SIGNATURE_REQUIRED")
+        }
+        Evidence::Signature(ApprovalError::SshSignatureRetired) => {
+            crate::cli_error::refused("STRATEGY_PROMOTION_INVALID", message)
+                .reason("SSH_SIGNATURE_RETIRED")
+        }
+        Evidence::Signature(ApprovalError::SignatureMalformed) => {
+            crate::cli_error::refused("STRATEGY_PROMOTION_INVALID", message)
+                .reason("SIGNATURE_MALFORMED")
+        }
+        Evidence::Signature(ApprovalError::SignerDenied { .. }) => {
+            crate::cli_error::refused("STRATEGY_PROMOTION_INVALID", message)
+                .reason("SIGNER_DENIED")
+        }
+        Evidence::Signature(ApprovalError::MeaningNotAuthorizing { .. }) => {
+            crate::cli_error::refused("STRATEGY_PROMOTION_INVALID", message)
+                .reason("MEANING_NOT_AUTHORIZING")
+        }
+        Evidence::Signature(_) => crate::cli_error::refused("STRATEGY_PROMOTION_INVALID", message)
+            .reason("SIGNATURE_INVALID"),
+        _ => crate::cli_error::refused("STRATEGY_PROMOTION_INVALID", message),
+    }
+}
+
 fn rollback_refusal(
     evidence: &canon_learn::PromotionEvidenceError,
     reason: &str,
@@ -690,23 +1366,73 @@ fn rollback_refusal(
     let message = evidence.to_string();
     match evidence {
         Evidence::RollbackReasonAndActor => {
-            let field = if reason.trim().is_empty() { "--reason" } else if actor.trim().is_empty() { "--actor" } else { "--reason" };
-            crate::cli_error::refused("STRATEGY_ARGUMENT_INVALID", message).field(field).hint(atip::Hint::text("pass a non-blank --reason and --actor, then run `canon strategies rollback` again; nothing was recorded"))
+            let field = if reason.trim().is_empty() {
+                "--reason"
+            } else if actor.trim().is_empty() {
+                "--actor"
+            } else {
+                "--reason"
+            };
+            crate::cli_error::refused("STRATEGY_ARGUMENT_INVALID", message)
+                .field(field)
+                .hint(atip::Hint::text("pass a non-blank --reason and --actor, then run `canon strategies rollback` again; nothing was recorded"))
         }
-        Evidence::NoVerifierConfigured | Evidence::RollbackUnauthenticated => crate::cli_error::refused("STRATEGY_VERIFIER_REQUIRED", message).hint(atip::Hint::text("set `approval: { allowed_signers: <path> }` in .canon/policy.yaml and have the human approve it with `canon policy approve`, then run `canon strategies rollback` again; nothing was recorded")),
-        Evidence::AllowedSigners(canon_gate::AllowedSignersError::Read { .. }) | Evidence::AllowedSignersUnreadable(_) => {
+        Evidence::NoVerifierConfigured | Evidence::RollbackUnauthenticated => {
+            crate::cli_error::refused("STRATEGY_VERIFIER_REQUIRED", message).hint(atip::Hint::text(
+                "set `approval: { allowed_signers: <path> }` in .canon/policy.yaml and have the human approve it with `canon policy approve`, then run `canon strategies rollback` again; nothing was recorded",
+            ))
+        }
+        Evidence::AllowedSigners(canon_gate::AllowedSignersError::Read { .. })
+        | Evidence::AllowedSignersUnreadable(_)
+        | Evidence::Signature(ApprovalError::AllowedSignersUnreadable(_)) => {
             let error = crate::read_cause::config_error(message);
-            let hint = if error.code() == "CONFIG_INVALID" { POLICY_FIX } else { POLICY_UNREADABLE };
-            let error = if error.code() == "CONFIG_INVALID" { error.reason("POLICY") } else { error };
+            let hint = if error.code() == "CONFIG_INVALID" {
+                POLICY_FIX
+            } else {
+                POLICY_UNREADABLE
+            };
+            let error = if error.code() == "CONFIG_INVALID" {
+                error.reason("POLICY")
+            } else {
+                error
+            };
             error.hint(atip::Hint::text(hint))
         }
-        Evidence::AllowedSigners(_) => crate::cli_error::refused("CONFIG_INVALID", message).reason("POLICY").hint(atip::Hint::text(POLICY_FIX)),
-        Evidence::RollbackActorNotListed => crate::cli_error::refused("STRATEGY_SIGNER_DENIED", message).hint(atip::Hint::text("pass an --actor the policy's allowed_signers file lists, or have the human add the actor's key to it and approve the policy, then run `canon strategies rollback` again; nothing was recorded")),
-        Evidence::RollbackSignatureRequired => crate::cli_error::refused("STRATEGY_SIGNATURE_REQUIRED", message).hint(atip::Hint::text("the --signature-file is empty: sign the rollback's payload with the actor's key and pass the armored signature, then run `canon strategies rollback` again; nothing was recorded")),
-        _ => crate::cli_error::refused("STRATEGY_SIGNATURE_INVALID", message).hint(atip::Hint::text("sign the rollback again with a key the policy's allowed_signers lists for the actor, then run `canon strategies rollback` again; nothing was recorded")),
+        Evidence::AllowedSigners(_)
+        | Evidence::Signature(ApprovalError::AllowedSignersInvalid(_)) => {
+            crate::cli_error::refused("CONFIG_INVALID", message)
+                .reason("POLICY")
+                .hint(atip::Hint::text(POLICY_FIX))
+        }
+        Evidence::RollbackActorNotListed
+        | Evidence::Signature(ApprovalError::SignerDenied { .. }) => {
+            crate::cli_error::refused("STRATEGY_SIGNER_DENIED", message).hint(atip::Hint::text(
+                "pass an --actor the policy's allowed_signers JSON file lists, or have the human add the actor's Ed25519 key to it and approve the policy, then run `canon strategies rollback` again; nothing was recorded",
+            ))
+        }
+        Evidence::RollbackSignatureRequired
+        | Evidence::Signature(ApprovalError::SignatureRequired) => {
+            crate::cli_error::refused("STRATEGY_SIGNATURE_REQUIRED", message).hint(atip::Hint::text(
+                "the --signature-file is empty: sign the rollback DSSE PAE bytes with the actor's Ed25519 key and pass the signature, then run `canon strategies rollback` again; nothing was recorded",
+            ))
+        }
+        Evidence::Signature(ApprovalError::SshSignatureRetired) => {
+            crate::cli_error::refused("STRATEGY_SIGNATURE_INVALID", message)
+                .reason("SSH_SIGNATURE_RETIRED")
+        }
+        Evidence::Signature(ApprovalError::SignatureMalformed) => {
+            crate::cli_error::refused("STRATEGY_SIGNATURE_INVALID", message)
+                .reason("SIGNATURE_MALFORMED")
+        }
+        Evidence::Signature(ApprovalError::MeaningNotAuthorizing { .. }) => {
+            crate::cli_error::refused("STRATEGY_SIGNATURE_INVALID", message)
+                .reason("MEANING_NOT_AUTHORIZING")
+        }
+        _ => crate::cli_error::refused("STRATEGY_SIGNATURE_INVALID", message).hint(atip::Hint::text(
+            "sign the rollback DSSE PAE bytes with an Ed25519 key the policy's allowed_signers lists for the actor, then run `canon strategies rollback` again; nothing was recorded",
+        )),
     }
 }
-
 /// The one place a refusal is reported, so the real and dry-run paths
 /// can never drift in wording.
 ///

@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-07T22:24:51Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:f3506a8ad1d0c856dbe470bc8c6a10161d2896fdfbf7566e481347de3bd073a4",
+  "change_id": "canon-0-52-1-security",
+  "code_tree": "4cfd8246634622c092244759ac67ace8849e6f36",
+  "digest": "sha256:2d62daf9c0f4722f065983b4b044fdf14031a1ecdc44f98749943f8592e9ce2d",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-07T22:24:51Z — \"Delegated approval by canon owner under journey's standing order (autonomous during sleep; security dependency bump, no contract change). journey has not read this brief.\" (relayed by orchestrator canon-PER via chat) (code tree 4cfd8246634622c092244759ac67ace8849e6f36) (brief sha256:f3506a8ad1d0c856dbe470bc8c6a10161d2896fdfbf7566e481347de3bd073a4)",
+  "meaning": "approval",
+  "reason": "Delegated approval by canon owner under journey's standing order (autonomous during sleep; security dependency bump, no contract change). journey has not read this brief.",
+  "relay": {
+    "actor": "canon-PER",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "Delegated approval by canon owner under journey's standing order (autonomous during sleep; security dependency bump, no contract change). journey has not read this brief."
+}

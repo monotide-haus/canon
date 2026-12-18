@@ -386,6 +386,45 @@ pub fn judge_evidence_body(body: &serde_json::Value) -> Result<(), Refused> {
     }
 }
 
+/// Computes the exact committed relative path and sealed body for an evidence record WITHOUT
+/// writing anything to `_staging/` or the committed ledger, so 0.58b `op_journal` callers can
+/// stage the full target payload before mutating disk.
+pub fn plan_promoted_evidence(
+    committed: &GitTier,
+    body: &serde_json::Value,
+) -> Result<(PathBuf, serde_json::Value), StoreError> {
+    let mut staged = body.clone();
+    canon_store::seal_record(RecordKind::Evidence, &mut staged).map_err(StoreError::Layout)?;
+    let record: EvidenceRecord = serde_json::from_value(staged.clone()).map_err(|e| {
+        StoreError::Io(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("evidence record failed validation before promotion planning: {e}"),
+        ))
+    })?;
+    let Some(key) = partition_key(&record) else {
+        return Err(StoreError::Io(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!(
+                "{}: no derivable (role, surface) run_seq partition key",
+                subject_of(&record)
+            ),
+        )));
+    };
+    let mut highest_seq: u64 = 0;
+    for raw in committed.read_history(RecordKind::Evidence)?.records {
+        if let Ok(existing) = serde_json::from_value::<EvidenceRecord>(raw.0) {
+            if partition_key(&existing).as_ref() == Some(&key) {
+                highest_seq = highest_seq.max(existing.run_seq.map_or(0, u64::from));
+            }
+        }
+    }
+    let staging_id = staging_candidate_id(&staged);
+    let final_body = committed_body(RecordKind::Evidence, &staged, highest_seq + 1, &staging_id)?;
+    let target =
+        expected_relative_path(RecordKind::Evidence, &final_body).map_err(StoreError::Layout)?;
+    Ok((target, final_body))
+}
+
 fn partition_key(record: &EvidenceRecord) -> Option<(RoleId, String)> {
     let role = record.envelope.actor.role.clone()?;
     let surface = record

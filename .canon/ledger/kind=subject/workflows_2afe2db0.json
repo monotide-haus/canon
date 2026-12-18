@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-16T17:02:27.040916Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-58-workflow-step"
+  ],
+  "digest": "sha256:1a07bd0402c12d051a495e1738f1a6f13ceb5e2e803e63885f4c600cf8930c2d",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "workflows",
+  "summary": "",
+  "title": "Workflows"
+}

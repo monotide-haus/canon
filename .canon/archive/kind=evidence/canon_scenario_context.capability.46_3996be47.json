@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-l0",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-l0"
+  },
+  "at": "2026-10-31T16:05:27.028206Z",
+  "attachments": [
+    {
+      "case": "context_capability_46_schema_of_an_unknown_command_or_a_leaf_with_a_sub_path_is_refused_with_unknown_command_and_exit_2",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-l0-r1-junit.xml",
+      "sha256": "d66bd66d924b834fca528bafc10412959803df45e02be9cfe6beddc467502f6c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "cf1be55f5f03a322cda3aa717af16242a9e3fc95",
+  "digest": "sha256:0cddadf2f56081d2754984b7428d182ed3bd33b2dd5831e1f020580d746085bf",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-33-atip-l0-r1-junit.xml"
+  },
+  "evidence_sha": "9342db524690e0b9002844541b8bb69b528373e5",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 446,
+  "scenario_id": "context.capability.46",
+  "schema": 3,
+  "staging_id": "a2860e42",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

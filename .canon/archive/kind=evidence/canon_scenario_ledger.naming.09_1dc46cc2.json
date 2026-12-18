@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Rel0521",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T03:44:38.427912100Z",
+  "attachments": [
+    {
+      "case": "ledger_naming_09_an_archive_with_other_bytes_refuses_the_ledger_write",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "5c9fbadedbe43fa2e0173ef132038fc164525f754a0942f66bf3f2f94f216baf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "815a02c44e0c32d04325c2ce0eb816c606180e20",
+  "digest": "sha256:0737b0d0eee6c523d34c7e1ed0e7ae59d0669137070cebc0e738ab38a6976067",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "8218b426e30348e07da623a6b3a943d813e2639a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1278,
+  "scenario_id": "ledger.naming.09",
+  "schema": 3,
+  "staging_id": "24ccb53a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Rel0521",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T03:44:38.427912100Z",
+  "attachments": [
+    {
+      "case": "authoring_demo_03_demo_review_records_the_reviewer_review_and_the_gate_turns_green",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "5c9fbadedbe43fa2e0173ef132038fc164525f754a0942f66bf3f2f94f216baf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "815a02c44e0c32d04325c2ce0eb816c606180e20",
+  "digest": "sha256:3f3a3880b290674769807d226a6b5259d9cec6b5a17b2e78b92263a45abaac3d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "8218b426e30348e07da623a6b3a943d813e2639a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 232,
+  "scenario_id": "authoring.demo.03",
+  "schema": 3,
+  "staging_id": "a5786f8a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

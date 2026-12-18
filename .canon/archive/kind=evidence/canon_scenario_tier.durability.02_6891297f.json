@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-49",
+    "role": "implementer",
+    "session_id": "s-0-49-impl"
+  },
+  "at": "2026-12-04T12:25:49.861168Z",
+  "attachments": [
+    {
+      "case": "atomic::tests::tier_durability_02_a_path_with_no_parent_is_invalid_input",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon/artifacts/sha256/caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e",
+      "sha256": "caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e"
+    },
+    {
+      "case": "atomic::tests::tier_durability_02_a_refused_path_records_no_sync",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon/artifacts/sha256/caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e",
+      "sha256": "caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b193fe8aaf578f8e3f5e30057ef3faad7e3a0e0a",
+  "digest": "sha256:d856a0b5269d9655adb67c6e6bfd4bf957f0559689e3c2a5870e5d8fd811b54b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": ".canon/artifacts/sha256/caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e"
+  },
+  "evidence_sha": "9a625d6765965257c5f96a0b055fb2d7f8ec076a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 254,
+  "scenario_id": "tier.durability.02",
+  "schema": 3,
+  "staging_id": "e38ee2d9",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

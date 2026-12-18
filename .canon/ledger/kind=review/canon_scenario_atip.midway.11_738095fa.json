@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-canon-0-35",
+    "role": "reviewer",
+    "session_id": "s-0-35-canon-rev"
+  },
+  "at": "2026-11-02T16:00:01.363421Z",
+  "authority": "unrecorded",
+  "code_tree": "98df3ad748c58d9d22ec1a24455ce4b899422fe6",
+  "digest": "sha256:b345a77129e07a255e6fc7eb812ea6986d670e9eb798a5285b0b9b210ae22c2c",
+  "kind": "review",
+  "pin": "d7ba1b76f682837ca5310d437d746f8d2b4c2ffa",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_midway_11_no_consumer_spells_a_code_that_moved_to_stopped_midway",
+          "junit:atip_midway_11_the_check_catches_a_moved_code_that_comes_back"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "444682fc13abc9d387d09bcec612556b3f65a1a793e0103cfeebf617d941fd9f",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-35-canon-stopped-midway/brief.md"
+  },
+  "review_id": "01M6EFTCAK68SY6TPADN37JSAP",
+  "reviewer": "rev-canon-0-35",
+  "scenario_id": "atip.midway.11",
+  "schema": 3,
+  "worktree_dirty": false
+}

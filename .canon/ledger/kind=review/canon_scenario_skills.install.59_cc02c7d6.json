@@ -1,0 +1,31 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-025",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-025-1"
+  },
+  "at": "2026-10-21T12:31:23.525405900Z",
+  "authority": "unrecorded",
+  "digest": "sha256:d27388325f5e211a2b99482a39658851c49477d4d791fa79b9408d509fb91db9",
+  "kind": "review",
+  "pin": "17f7c7c08dd42d3f48130a506f768775d7c2957f",
+  "pins": {
+    "checks": [
+      {
+        "checks": [],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "021f0a33d6918a4ed09329210c69feeef78376dff1a2001ece9edcc6314f9714",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "origin/main...17f7c7c08dd4"
+  },
+  "reviewer": "canon-reviewer-025",
+  "scenario_id": "skills.install.59",
+  "schema": 3
+}

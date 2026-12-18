@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-08T17:15:15.106942Z",
+  "authority": "unrecorded",
+  "digest": "sha256:88407ee783458a8186b40b5a1a1197a08a7c3458ff78265431ef4bfac68ba753",
+  "domain": "commerce",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "checkout",
+  "summary": "",
+  "title": "Checkout"
+}

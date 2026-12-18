@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-14T13:53:49.878267Z",
+  "attachments": [
+    {
+      "case": "gate_staleness_off_06_an_approval_older_than_a_commit_that_changed_its_paths_does_not_count_under_warn",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "7f93893c84a9aaf839f12fc42d0505a0b9bbf5a5230b7cbc0818be96c55a866c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ae02fd7e272e031924f8c32ab379b0f6d79cbff6",
+  "digest": "sha256:b1c79dde9049cd4c5804a95f9530af89f83ec441715ceb093293efa0180909c5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli -E 'test(gate_staleness_off)' (10 tests, 0 failed)"
+  },
+  "evidence_sha": "19418d5992319e363564a3b6f6e213b9b2a75240",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 6,
+  "scenario_id": "gate.staleness-off.06",
+  "schema": 3,
+  "staging_id": "21184e9c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

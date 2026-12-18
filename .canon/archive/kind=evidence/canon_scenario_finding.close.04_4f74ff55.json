@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T17:09:35.241037550Z",
+  "attachments": [
+    {
+      "case": "closing_a_finding_to_its_current_disposition_is_unchanged",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "a141b97b4b09a2e0485ac522b16917ac3b08ece491c84ebbed9c958eb6954daf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ad066d7d085083f115628358ef1dea11c03ee9d5",
+  "digest": "sha256:97d3fc562e1dd2e2ee36c62fb157148aff521af966f85760f48b53ba0d1b0614",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "bound to the cases of its previous record in the workspace nextest run at b5a805bd4 on Rust 1.100.0 (workspace nextest 3980 passed, 1 skipped)"
+  },
+  "evidence_sha": "b5a805bd41234740f676c6706fcbed82255524cb",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 556,
+  "scenario_id": "finding.close.04",
+  "schema": 3,
+  "staging_id": "ebd1bd53",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

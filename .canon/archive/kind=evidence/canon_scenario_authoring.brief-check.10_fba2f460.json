@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-option-values",
+    "role": "implementer",
+    "session_id": "s-0-37-option-values"
+  },
+  "at": "2026-11-05T17:20:17.088904Z",
+  "attachments": [
+    {
+      "case": "authoring_brief_check_10_corpus",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "1ca8df582c2331466b37964ced5bca1d8b05d574cda564843af25702d6adcff3"
+    },
+    {
+      "case": "authoring_brief_check_10_a_korean_sentence_not_ending_in_da_is_flagged",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "1ca8df582c2331466b37964ced5bca1d8b05d574cda564843af25702d6adcff3"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6c821ebc0206bfdb9c42effe7b848374defa9e37",
+  "digest": "sha256:d45780309c64459a2d51b57235cbc40b4025621601201806d9a1243acbbf9e0a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "95c690e4732859ae66b4158c00ca0c0c53ed6c19",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 802,
+  "scenario_id": "authoring.brief-check.10",
+  "schema": 3,
+  "staging_id": "90a4c27f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

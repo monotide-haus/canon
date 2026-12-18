@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:03.095661Z",
+  "authority": "unrecorded",
+  "digest": "sha256:5ab0b34ad7b2e1942f97adc2696cbc88c952ae1f2c18e5904f9b72bd49e3f529",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-vocab --lib unknown_directive_is_reported"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 4,
+  "scenario_id": "vocab.typed.04",
+  "schema": 3,
+  "staging_id": "790c1751f5d5",
+  "verification": "faithful"
+}

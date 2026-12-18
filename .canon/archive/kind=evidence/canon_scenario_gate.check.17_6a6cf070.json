@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-44",
+    "role": "implementer",
+    "session_id": "s-0-44-impl"
+  },
+  "at": "2026-11-18T16:45:32.289250078Z",
+  "attachments": [
+    {
+      "case": "gate_check_reports_unreviewed_and_open_blocker_for_an_in_scope_subject",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "a059525b85992a6d09dd04d5c12164e313b5fa16fe1d780a34efe23ea590f1cd"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6bf35c37d653755b05ba9bf271ec9d13ff6bf414",
+  "digest": "sha256:8fb5b5a052257d4e398a6e33c2ef4c9f400080fa0f0669e1b81eb7b851c799a0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "bound to the cases of its previous record in the workspace nextest run at 21c235635 on Rust 1.100.0 (workspace nextest)"
+  },
+  "evidence_sha": "21c2356352085c53c5e70cf6766b214460713bfa",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 954,
+  "scenario_id": "gate.check.17",
+  "schema": 3,
+  "staging_id": "301283d7",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

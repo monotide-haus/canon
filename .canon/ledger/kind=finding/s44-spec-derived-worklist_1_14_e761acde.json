@@ -1,0 +1,21 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-05T14:17:12.644434Z",
+  "authority": "unrecorded",
+  "change_id": "s44-spec-derived-worklist",
+  "digest": "sha256:61988f24460b42c883130955118fea6c7eefaf033e64250501c90795bd7f6d30",
+  "disposition": "fixed",
+  "file_ref": "openspec/changes/s44-spec-derived-worklist/tasks.md:118-120",
+  "kind": "finding",
+  "resolution_sha": "3ffc59b81051fe242fed9819af613e742eae3690",
+  "reviewer": "SpecCritic",
+  "round": 1,
+  "schema": 3,
+  "seq": 14,
+  "severity": "note",
+  "summary": "Ten of 26 tasks are unfalsifiable and task 6.3 is already satisfied by existing assertions"
+}

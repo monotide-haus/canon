@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-artifacts-prune",
+    "role": "implementer",
+    "session_id": "s-0-38-artifacts-prune"
+  },
+  "at": "2026-11-06T07:53:25.414023Z",
+  "attachments": [
+    {
+      "case": "artifacts_prune_03_the_list_is_cut_at_the_limit_and_continues_by_cursor",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "0721107e5053fc9cf36f36e47bccb000ddc405f3c810dcccc7f0adabd83b6556"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a58a3c2b88cf1b42d407a8368a012ce999ec7491",
+  "digest": "sha256:12ee2087c0cc3c20c5a0b016b429dec95a88613cc96bd66ffbe2a03a4d10aad3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "62bfc312ee2f6f34d843e4f17bd8345231247f2f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "artifacts.prune.03",
+  "schema": 3,
+  "staging_id": "ae0db3ec",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

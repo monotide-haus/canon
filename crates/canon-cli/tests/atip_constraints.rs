@@ -1210,7 +1210,16 @@ fn atip_constraints_17_one_approval_code_has_a_reason_for_the_arguments_and_one_
         .collect();
     assert_eq!(
         reasons,
-        ["MALFORMED", "SIGNATURE_MISMATCH"],
+        [
+            "MALFORMED",
+            "MEANING_NOT_AUTHORIZING",
+            "SIGNATURE_MALFORMED",
+            "SIGNATURE_MISMATCH",
+            "SIGNATURE_REQUIRED",
+            "SIGNER_DENIED",
+            "SSH_SIGNATURE_RETIRED",
+            "VERIFIER_REQUIRED",
+        ],
         "{}",
         registry.body
     );

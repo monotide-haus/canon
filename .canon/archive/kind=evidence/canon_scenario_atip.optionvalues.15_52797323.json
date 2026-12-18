@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-40",
+    "role": "implementer",
+    "session_id": "s-0-40-impl"
+  },
+  "at": "2026-11-09T12:10:53.440569Z",
+  "attachments": [
+    {
+      "case": "atip_optionvalues_15_the_check_of_the_changelog_fails_for_a_missing_row_a_missing_answer_and_a_missing_entry",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "0ffa51f8158cf2feedb33fcf6c195750e398adbaa27a0696964cd35a593930fa"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "e617e7a4cc544dc36881af95127c3ae6ef13906a",
+  "digest": "sha256:4827293903f6f89946a9ab0ea504dae2d313d272607121817e32771d23cd10d8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "/Volumes/External/wt/canon/next-0.40/target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "d4f00082ac81fd9277817e48078fba478f03d5d3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 113,
+  "scenario_id": "atip.optionvalues.15",
+  "schema": 3,
+  "staging_id": "ba30db71",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

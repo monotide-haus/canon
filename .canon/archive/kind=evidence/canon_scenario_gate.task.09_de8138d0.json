@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-evidence-audit",
+    "role": "implementer",
+    "session_id": "s-0-36-evidence-audit"
+  },
+  "at": "2026-11-04T18:14:51.286778Z",
+  "attachments": [
+    {
+      "case": "a_flipped_row_aggregates_every_record_and_the_task_store_agrees",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "c19b32afea5f4f6cd96e135cb2964ef7723c98a8a98002bbad823766f15e0638"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6351a9f6f2b8bafcf85cd509563cd7109f30e7af",
+  "digest": "sha256:a38e68c8737dbf23b7e5fb562b0fdc68382ce6d9f1fd1b87693ac33d2b86a864",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "canon-0-36 evidence audit: the scenario's cases re-bound to the workspace nextest run (3793 passed) from a clean worktree at 1419794e5"
+  },
+  "evidence_sha": "1419794e5b88c9fb9b35ad22588e1da48e3cb240",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 89,
+  "scenario_id": "gate.task.09",
+  "schema": 3,
+  "staging_id": "2a123b5c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

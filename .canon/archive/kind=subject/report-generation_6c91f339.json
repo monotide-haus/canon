@@ -1,0 +1,21 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-26T09:53:00.240576419Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-spec-backfill"
+  ],
+  "digest": "sha256:f13330b80b74e42c25907b1763590f2e9f267b4f7096be28f58cc4670d69f647",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "verifying",
+  "subject_id": "report-generation",
+  "summary": "",
+  "title": "Report: generated-never-edited markdown and its drift gate"
+}

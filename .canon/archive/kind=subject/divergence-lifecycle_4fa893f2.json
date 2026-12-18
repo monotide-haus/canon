@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T09:46:56.118783Z",
+  "authority": "unrecorded",
+  "digest": "sha256:07eccd91864216d08270afede3dbe491c2b0119c8f74be8ce2bd00c53fd7033f",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "specced",
+  "subject_id": "divergence-lifecycle",
+  "summary": "",
+  "title": "Divergence: stage, promote, resolve, expire"
+}

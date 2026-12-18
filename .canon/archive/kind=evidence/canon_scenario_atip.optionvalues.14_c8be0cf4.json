@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "atip_optionvalues_14_the_changelog_has_a_row_for_every_value_0_36_took_and_this_build_refuses_and_an_entry_for_the_trimmed_ones",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:23a034a3e8358ef9636417a40faa85e7a7a101ff9208b1b857b8ec39878cb89d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 63,
+  "scenario_id": "atip.optionvalues.14",
+  "schema": 3,
+  "staging_id": "a71894c3",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

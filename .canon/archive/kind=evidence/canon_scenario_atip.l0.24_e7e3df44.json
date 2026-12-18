@@ -1,0 +1,215 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix0522",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T21:36:27.814679833Z",
+  "attachments": [
+    {
+      "case": "atip_l0_24_a_directory_that_cannot_be_written_refuses_with_exit_2_and_changes_nothing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_a_write_that_fails_after_the_first_record_is_exit_1_write_failed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_change_defer_and_drop_into_a_read_only_ledger_are_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_change_new_refuses_a_read_only_change_store_before_creating_the_change",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_artifacts_store_into_a_read_only_blob_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_change_reopen_into_a_read_only_ledger_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_dispatch_begin_into_a_read_only_canon_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_context_pack_add_into_a_read_only_canon_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_dispatch_end_into_a_read_only_manifest_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_ingest_records_into_a_read_only_trajectory_store_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_export_into_a_read_only_canon_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_plugin_sync_into_a_read_only_ledger_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_ingest_plans_into_a_read_only_change_store_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_purge_refuses_a_read_only_store_before_removing_a_record",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_divergence_resolve_and_defer_into_a_read_only_ledger_are_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_inventory_sync_into_a_read_only_ledger_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_gate_promote_into_a_read_only_ledger_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_ledger_compact_refuses_a_read_only_ledger_before_moving_a_version",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_prompt_add_into_a_read_only_canon_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_report_snapshot_into_a_read_only_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_skills_install_into_a_read_only_repo_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_subject_move_into_a_read_only_ledger_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_subject_adopt_and_unadopt_into_a_read_only_ledger_are_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_report_build_into_a_read_only_canon_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "atip_l0_24_subject_new_into_a_read_only_ledger_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "strategy::atip_l0_24_strategy_rollback_into_a_read_only_strategy_store_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "strategy::atip_l0_24_strategy_promote_into_a_read_only_strategy_store_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a1ad7fa948d4b839239795ea424b44f501cea3b0",
+  "digest": "sha256:1945ce3cfc49b8646561fa6b43e66d0bc85d0491e95b81569d775e4b280d8ef8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --no-fail-fast (sandbox, tree b2dc906c3)"
+  },
+  "evidence_sha": "b2dc906c3edbefbfff5da8f59ac883807586c183",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1723,
+  "scenario_id": "atip.l0.24",
+  "schema": 3,
+  "staging_id": "70066127",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

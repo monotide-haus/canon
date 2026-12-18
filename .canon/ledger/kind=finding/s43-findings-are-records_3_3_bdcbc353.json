@@ -1,0 +1,23 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-01T18:07:15.558342Z",
+  "authority": "unrecorded",
+  "change_id": "s43-findings-are-records",
+  "digest": "sha256:701bf7ef9b5199038d8b44749d06a3db09965f15ddd1beb663791a3e563cd675",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/finding.rs:440-452",
+  "introduced_by": "fea1bc8b3c0066e804398adf772842be1d82a733",
+  "kind": "finding",
+  "resolution_sha": "e3c0860172352d284bb28bc6220edf8e7bad71e5",
+  "reviewed_sha": "c8c67469f7cb2ffd5eaed16a4499f28feaaee286",
+  "reviewer": "R3Honest",
+  "round": 3,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "The hand-typed-count guard is a nine-item substring blacklist that misses `there are 3 findings`, spelled numbers, and `count is N` for N!=2, while its comment claims it catches new numbers"
+}

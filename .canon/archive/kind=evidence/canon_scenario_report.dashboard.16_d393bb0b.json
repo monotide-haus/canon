@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-option-values",
+    "role": "implementer",
+    "session_id": "s-0-37-option-values"
+  },
+  "at": "2026-11-05T15:25:08.405528Z",
+  "attachments": [
+    {
+      "case": "report_dashboard_16_the_shared_reader_gives_each_section_its_key_and_role_and_flags_the_old_format",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "3c07b00179b92c311b2d141e0b1c9db321cf3887dcc37a73b70b6a40542398a8"
+    },
+    {
+      "case": "report_dashboard_16_reads_sections_by_their_english_headings",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "3c07b00179b92c311b2d141e0b1c9db321cf3887dcc37a73b70b6a40542398a8"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "965fd3dccd1265f6e584194abb2cb5cd4fbece70",
+  "digest": "sha256:21ce70f201f222b90f09cd2daf1439cff706eb681638e6c1c8f608e490d65335",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "524c1688bb7fadaf4b5ae38ec529d433d40ffa3c",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 463,
+  "scenario_id": "report.dashboard.16",
+  "schema": 3,
+  "staging_id": "42e21894",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

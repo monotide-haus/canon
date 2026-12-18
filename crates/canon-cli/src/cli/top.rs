@@ -65,6 +65,15 @@ pub struct MigrateArgs {
     /// With --relayed-via, the human's answer as they gave it
     #[arg(long, value_name = "TEXT")]
     pub note: Option<String>,
+    /// Roll back an unfinished (or uncommitted) 0.58b migration using `.canon/migrate/journal.json`
+    #[arg(long)]
+    pub abort: bool,
+    /// Remove the retained pre-migration `.canon/migrate/progress.db.before` backup after verifying the cutover
+    #[arg(long)]
+    pub prune_backup: bool,
+    /// After `git revert <migration commit>`, restore owned pre-migration rows in `.canon/progress.db` from `.canon/migrate/progress.db.before`
+    #[arg(long)]
+    pub restore_progress: bool,
     #[arg(from_global)]
     pub json: bool,
 }
@@ -159,7 +168,7 @@ pub struct QueryArgs {
     /// Scope --kind change/task/change_state/review to one ChangeId (other kinds exit 2)
     #[arg(long = "change", value_parser = crate::query::parse_change_id, value_name = "CHANGE_ID")]
     pub change_id: Option<ChangeId>,
-    /// Scope --kind change/task/subject by status field; for --kind change_state one of deferred, dropped, reopened (other kinds exit 2)
+    /// Scope --kind change/task/subject by status field; for --kind change_state one of deferred, dropped, reopened, approved (other kinds exit 2)
     #[arg(long, value_name = "STATUS")]
     pub status: Option<String>,
     /// Scope --kind subject by domain (other kinds exit 2)

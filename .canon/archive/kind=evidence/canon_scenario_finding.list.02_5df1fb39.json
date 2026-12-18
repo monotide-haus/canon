@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:29:20.699056656Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:67e56fc8d7adeb53d1ef9c4bcf5f6e8a4b9ab02eae009b5d33ebf91b577cc527",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test finding finding_list_open && cargo test -p canon-cli --test conformance (finding-list-open-json)"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 11,
+  "scenario_id": "finding.list.02",
+  "schema": 3,
+  "staging_id": "1f09d28d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

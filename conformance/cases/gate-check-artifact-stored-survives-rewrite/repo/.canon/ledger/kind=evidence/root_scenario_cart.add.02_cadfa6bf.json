@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-08T17:16:47.354520Z",
+  "authority": "unrecorded",
+  "digest": "sha256:e400ddaae4382899e7e5c33b0e7a946807e023cdd4bb198f1099176b08862bb7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test"
+  },
+  "kind": "evidence",
+  "project_id": "root",
+  "run_seq": 2,
+  "scenario_id": "cart.add.02",
+  "schema": 3,
+  "staging_id": "098e5507a299",
+  "verification": "faithful"
+}

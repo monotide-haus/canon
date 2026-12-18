@@ -1,0 +1,34 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-01T19:29:15.996736Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-spec-backfill",
+    "canon-0-30-ledger-naming",
+    "canon-0-31-cli-ids",
+    "canon-0-32-relay-approval",
+    "canon-0-33-atip-l0",
+    "canon-0-34-atip-paging-fields"
+  ],
+  "digest": "sha256:0913f6bfccceff435228e9a79e264ad0a8f33438936321ca55eb70e0e639f220",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "status_reason": {
+    "actor": {
+      "agent_id": "orchestrator-main",
+      "role": "orchestrator",
+      "session_id": "s-0-34-orch"
+    },
+    "reason": "0.34 ATIP 1.1.2 + L1: all changes reviewed, gate clean"
+  },
+  "subject_id": "divergence-lifecycle",
+  "summary": "",
+  "title": "Divergence: stage, promote, resolve, expire"
+}

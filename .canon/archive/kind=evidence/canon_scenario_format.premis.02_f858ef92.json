@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-058b",
+    "role": "implementer",
+    "session_id": "ses_6ebda7a83f05b3f7aad0f115"
+  },
+  "at": "2026-12-18T03:53:24.648633139Z",
+  "attachments": [
+    {
+      "case": "format_premis_02_refused_run_lock_contention_corrupt_partial_invalid_type_and_missing_event",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "ce14da5fa4f815e8d384ba1bd02f42de7093011109a259dfeb6893bde0f67a66"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "e7ff86ae6097025ba67ce579bf456124e4eaaeb3",
+  "digest": "sha256:53eafc28315f84277c205f78bc565ea64b56f3d6957571230cf1ea31b9bbc9db",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "./target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "b8e3f279eea732b05826a55cbc54cd65baae51f9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 2,
+  "scenario_id": "format.premis.02",
+  "schema": 3,
+  "staging_id": "8a867c6d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

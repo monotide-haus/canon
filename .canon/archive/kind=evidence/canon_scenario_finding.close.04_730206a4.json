@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T06:14:14.827954Z",
+  "authority": "unrecorded",
+  "digest": "sha256:dd40d42f5d712929ea9ccf56458c1d3b84fb7a8ac9aa4c0f18d2c15d2f3d2b64",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib closing_to_the_current_disposition_is_a_no_op_that_stages_nothing"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 4,
+  "scenario_id": "finding.close.04",
+  "schema": 3,
+  "staging_id": "e90cf982e097",
+  "verification": "faithful"
+}

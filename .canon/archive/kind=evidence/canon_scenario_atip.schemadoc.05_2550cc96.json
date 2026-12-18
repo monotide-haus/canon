@@ -1,0 +1,51 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-47",
+    "role": "implementer",
+    "session_id": "s-0-47-impl"
+  },
+  "at": "2026-12-01T15:50:28.309332388Z",
+  "attachments": [
+    {
+      "case": "atip_schemadoc_05_an_option_that_an_environment_variable_fills_declares_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "6d17319b57113af54d5377265858884fb83af8586ec318baecf4ed1216ed493f"
+    },
+    {
+      "case": "atip_schemadoc_05_every_option_has_a_value_type_a_typed_default_and_no_id_suffix",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "6d17319b57113af54d5377265858884fb83af8586ec318baecf4ed1216ed493f"
+    },
+    {
+      "case": "atip_schemadoc_05_help_defaults_equal_the_documented_defaults_and_a_name_means_one_thing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "6d17319b57113af54d5377265858884fb83af8586ec318baecf4ed1216ed493f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "081eaade04ffab3125ebee617d3d9518e1b7d584",
+  "digest": "sha256:67f791b75322054abf63e00b7e8394e90d440addc4d5ada0a92aff7138aaa68f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3789 passed, 1 skipped) from the clean tree at ca866d961, --rev ca866d961, Rust 1.100.0"
+  },
+  "evidence_sha": "ca866d96193287f37d401e05162711a32b224558",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 565,
+  "scenario_id": "atip.schemadoc.05",
+  "schema": 3,
+  "staging_id": "3b495ea2",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

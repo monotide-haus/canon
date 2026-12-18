@@ -1,0 +1,62 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl051",
+    "role": "implementer",
+    "session_id": "s-0-51-impl"
+  },
+  "at": "2026-12-06T12:54:17.074161620Z",
+  "attachments": [
+    {
+      "case": "adapter::tests::atip_codestored_11_a_response_file_the_system_fails_to_read_is_unavailable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "17c1541472cbf93711478c4f7cfaf6412012de91b9e630dedbe4eef4124b51e8"
+    },
+    {
+      "case": "dispatch::tests::atip_codestored_11_a_manifest_or_plan_document_the_system_fails_to_read_is_unavailable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "17c1541472cbf93711478c4f7cfaf6412012de91b9e630dedbe4eef4124b51e8"
+    },
+    {
+      "case": "evidence_attach::tests::atip_codestored_11_a_binding_the_system_fails_to_read_is_unavailable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "17c1541472cbf93711478c4f7cfaf6412012de91b9e630dedbe4eef4124b51e8"
+    },
+    {
+      "case": "read_cause::tests::atip_codestored_11_a_read_the_system_fails_for_a_repeat_to_pass_is_unavailable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "17c1541472cbf93711478c4f7cfaf6412012de91b9e630dedbe4eef4124b51e8"
+    },
+    {
+      "case": "review::tests::atip_codestored_11_a_review_artifact_the_system_fails_to_read_is_unavailable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "17c1541472cbf93711478c4f7cfaf6412012de91b9e630dedbe4eef4124b51e8"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "adc3a604041ced13eae296f9f1bf9318b24a883b",
+  "digest": "sha256:47a642922e24e789f491ee44b9855fdbb5a32a41c8a8f0753748271e366bb5be",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 7cb3742375bca250876f07633ec91ee2fc78d2d1 on forca-canon-e77bf8d8 (full.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "7cb3742375bca250876f07633ec91ee2fc78d2d1",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 459,
+  "scenario_id": "atip.codestored.11",
+  "schema": 3,
+  "staging_id": "3d618398",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

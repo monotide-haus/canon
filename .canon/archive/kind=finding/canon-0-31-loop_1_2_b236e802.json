@@ -1,0 +1,29 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-031-a",
+    "role": "reviewer",
+    "session_id": "rev-031-w1-2026-10-27"
+  },
+  "at": "2026-10-27T11:40:55.442924211Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-31-loop",
+  "code_tree": "33cb4e61f63ce191f9fc1c6897efb48c058cecdb",
+  "digest": "sha256:01bd5c93d1a9914786c2adf1f909dd07cc86ced846f17573163b7b6041c0fbe4",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/src/brief.rs:577-585; crates/canon-cli/src/status.rs:1611",
+  "introduced_by": "344527efa7742754ac8632a769858ad05704a391",
+  "kind": "finding",
+  "reviewed_sha": "344527efa7742754ac8632a769858ad05704a391",
+  "reviewer": "rev-031-a",
+  "round": 1,
+  "scenario_ids": [
+    "evidence.add.125",
+    "context.status.86"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "[standards] Status and the evidence guard disagree about a pending draft. A building subject adopts tg (tagged by scenario X, unapproved) and then d (never approved, untagged): `evidence add` for an untagged, never-evidenced scenario Y is refused with BRIEF_UNAPPROVED naming d's brief, because the fallback takes the newest adopted change. Status meanwhile lists d in pendingDrafts with `reopen, evidence and ship do not read it` and `t is not blocked meanwhile` (reproduced). This breaks the F3 acceptance that a never-approved untagged feature brief does not block evidence recording. Fix: take the fallback from the governing set (the newest non-chore governing change; with no governing change, the newest adopted feature change), never from the drafts, or make status say the draft gates untagged evidence.",
+  "worktree_dirty": false
+}

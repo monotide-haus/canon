@@ -218,8 +218,7 @@ fn fresh_snapshot_matches_the_committed_dashboard_fixture_contract() {
 }
 
 fn write_evidence(ledger_root: &Path, task_id: &str) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Evidence,
         Utc::now(),
         Actor::new("selftest-agent", RoleId::parse("implementer").unwrap()),
@@ -261,6 +260,7 @@ fn report_and_snapshot_share_a_stable_digest_across_independent_runs() {
     )
     .unwrap(); // `canon report` refuses a directory canon was never set up in
     std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
+    std::fs::write(dir.path().join(".canon/format"), "0.58\n").unwrap();
     std::fs::write(
         dir.path().join(".canon/policy.yaml"),
         "risk_routing:\n  reviewer: true\n",

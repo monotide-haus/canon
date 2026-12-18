@@ -445,7 +445,11 @@ pub fn holds(command: &str, has: impl Fn(&str) -> bool) -> Option<bool> {
     let writes_nothing = has("dry_run") || (command == "init" && has("check"));
     Some(match policy {
         Holds::Always => !writes_nothing,
-        Holds::OnCommit => has("commit"),
+        Holds::OnCommit => {
+            has("commit")
+                || (command == "migrate"
+                    && (has("abort") || has("prune_backup") || has("restore_progress")))
+        }
         Holds::With(option) => !writes_nothing && has(option),
         Holds::Unless(option) => !writes_nothing && !has(option),
         Holds::Never => false,

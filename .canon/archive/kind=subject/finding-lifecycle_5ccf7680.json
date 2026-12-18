@@ -1,0 +1,24 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-31T17:29:40.581585Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-record-links",
+    "canon-0-30-ledger-naming",
+    "canon-0-31-cli-ids",
+    "canon-0-34-atip-paging-fields"
+  ],
+  "digest": "sha256:7fd5875f73b484c38f22724f482f5b87da05ecaac9da2632250bfe10bf668940",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "subject_id": "finding-lifecycle",
+  "summary": "canon finding add/close and the promote-time transition exemption",
+  "title": "Finding lifecycle: a finding is raised open and closed later"
+}

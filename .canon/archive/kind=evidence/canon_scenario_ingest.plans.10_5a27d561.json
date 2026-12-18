@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-028",
+    "role": "implementer",
+    "session_id": "canon-impl-028-1"
+  },
+  "at": "2026-10-23T12:31:12.116919217Z",
+  "authority": "unrecorded",
+  "code_tree": "d4c959e50ef49b38b33e9d5cbdb51c73edc4d663",
+  "digest": "sha256:33aa605dff7707f7c9e04f452e59af193c7fda45d36754287f7aa23a12ecbe85",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test plans_ingest a_repository_root_source_ignores_trees_outside_openspec_changes"
+  },
+  "evidence_note": {
+    "summary": "plans_ingest a_repository_root_source_ignores_trees_outside_openspec_changes: 1 passed, 0 failed, 27 filtered out @ 2c0fb497"
+  },
+  "evidence_sha": "2c0fb4972782486f9ee8a638db56be81405f3bda",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 14,
+  "scenario_id": "ingest.plans.10",
+  "schema": 3,
+  "staging_id": "09018da12611",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

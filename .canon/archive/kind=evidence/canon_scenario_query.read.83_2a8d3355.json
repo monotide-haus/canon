@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T11:07:33.636048Z",
+  "attachments": [
+    {
+      "case": "query_read_83_a_query_marks_a_reference_to_a_source_that_is_not_committed_and_counts_them",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ce1d8778d373cf12df9fdb72e1bde31cfb07c67a",
+  "digest": "sha256:c08ec27f3b58fc3fbe6d5d49b9e3130c544f6fc9905eb9f2da1506c8e762940b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-model -p canon-store -p canon-gate -p canon-cli"
+  },
+  "evidence_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 264,
+  "scenario_id": "query.read.83",
+  "schema": 3,
+  "staging_id": "1920986b",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

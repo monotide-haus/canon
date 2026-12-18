@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T11:07:33.636048Z",
+  "attachments": [
+    {
+      "case": "gate_staleness_off_02_the_same_repository_with_mode_absent_or_require_reports_stale_evidence",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ce1d8778d373cf12df9fdb72e1bde31cfb07c67a",
+  "digest": "sha256:92c66b8f7f200ecbc7b033265f2a6c8c5896c49e354d2dfd753d54b37f168ee3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-model -p canon-store -p canon-gate -p canon-cli"
+  },
+  "evidence_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 33,
+  "scenario_id": "gate.staleness-off.02",
+  "schema": 3,
+  "staging_id": "f07da150",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

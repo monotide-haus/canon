@@ -1,0 +1,29 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-loop",
+    "role": "implementer",
+    "session_id": "loop-2026-10-27"
+  },
+  "at": "2026-10-27T11:03:58.278893964Z",
+  "authority": "unrecorded",
+  "code_tree": "3a25cd810e85a89da5925ec37bd9f75fae18210b",
+  "digest": "sha256:e06bd5871e24409cbb00e3a8d6f1c3e02b33e491584aa4884576a0d1e6f7d5a6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test dashboard_briefs report_dashboard_15 && cd packages/dashboard && bun test test/briefs-render.test.ts"
+  },
+  "evidence_note": {
+    "command_result": "ok",
+    "summary": "test run green, branch feat/0.31"
+  },
+  "evidence_sha": "cbfb7db731bebcb11314a9a8cb965036f4b6680b",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 52,
+  "scenario_id": "report.dashboard.15",
+  "schema": 3,
+  "staging_id": "b7db105c",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

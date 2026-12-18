@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-09-16T11:06:44.701938Z",
+  "authority": "unrecorded",
+  "digest": "sha256:68ac1ae7a1b1ab7500621ef26386d33bf219c561eb94ae68aad994492dc35dbc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "canon format specs && canon inventory sync && canon gate check"
+  },
+  "evidence_note": {
+    "summary": "26 files 0 violations; 226 scanned; gate check clean, --release clean, selftest ok"
+  },
+  "kind": "evidence",
+  "run_seq": 18,
+  "schema": 3,
+  "staging_id": "7d0473c82f17",
+  "task_id": "s49-authoring-the-corpus-agents-write#6.2",
+  "verification": "faithful"
+}

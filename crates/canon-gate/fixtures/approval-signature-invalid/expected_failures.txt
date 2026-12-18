@@ -1,0 +1,3 @@
+# canon gate selftest fixture — approval-signature-invalid (0.58b F5).
+# A committed evidence record whose stored Ed25519 DSSE signature fails verification.
+approval-signature-invalid selftest.approval-invalid.01

@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-crate",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-crate"
+  },
+  "at": "2026-10-31T11:29:57.608527Z",
+  "authority": "unrecorded",
+  "code_tree": "2616c5f76f0225e15c6fd4a6e267a4cbab925413",
+  "digest": "sha256:17ce032a297e432d78913e323cfb2f4393e26ecd10aabefa27f8897f2f8d0104",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test schema enum_options_list_their_values_and_defaults"
+  },
+  "evidence_note": {
+    "summary": "schema: 1 passed, 0 failed, 10 filtered out @ 48824ebe"
+  },
+  "evidence_sha": "48824ebef2c708ffedff3e293f91d60cecb522e9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 378,
+  "scenario_id": "context.capability.25",
+  "schema": 3,
+  "staging_id": "816f673c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

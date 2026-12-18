@@ -1,0 +1,33 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-02T06:41:36.236981Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-ledger-naming",
+    "canon-0-30-rust-sweep",
+    "canon-0-30-spec-backfill",
+    "canon-0-30-record-links",
+    "canon-0-33-atip-l0",
+    "canon-0-35-canon-cursor-1-2"
+  ],
+  "digest": "sha256:8afcacf8c504561b8fbbc2676a33433e638cdc5eed5d38ad8af1ba08924bfb41",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "status_reason": {
+    "actor": {
+      "agent_id": "orchestrator-main",
+      "role": "orchestrator",
+      "session_id": "s-0-33-orch"
+    },
+    "reason": "0.33 ATIP L0: changes reviewed, gate clean"
+  },
+  "subject_id": "tier-storage",
+  "summary": "",
+  "title": "Tier: storage rungs, routing, and aging"
+}

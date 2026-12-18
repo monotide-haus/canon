@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T09:00:47.786294966Z",
+  "attachments": [
+    {
+      "case": "atip_optionvalues_10_round_and_limit_start_at_1_and_a_finding_is_closed_by_fixed_rejected_or_deferred",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "9e44719778cd1e292add74766d3eadc447408a5c99f621cde55cfa15290c3b81"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "5bee37c1d83e8fb88625900c9cd3ff7262cf5769",
+  "digest": "sha256:b536f7a246e6cfcb3185a0395b47939f0f362f06a150499e1fbefb32b0ce336b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "6e3370a54b234fe2e115c585abe618204e79f23f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 314,
+  "scenario_id": "atip.optionvalues.10",
+  "schema": 3,
+  "staging_id": "ddeb0a14",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

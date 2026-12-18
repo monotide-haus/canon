@@ -1,0 +1,30 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-17T09:17:35.406983Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-ledger-naming",
+    "canon-0-30-rust-sweep",
+    "canon-0-30-spec-backfill",
+    "canon-0-30-record-links",
+    "canon-0-33-atip-l0",
+    "canon-0-35-canon-cursor-1-2",
+    "canon-0-35-canon-stopped-midway",
+    "canon-0-35-plan-jcs",
+    "canon-0-39-prune-temps",
+    "canon-0-39-write-durability",
+    "canon-0-43-test-cleanup"
+  ],
+  "digest": "sha256:1e8cdd3ed6645fca96087545508fc2b3d35f447c623ea9a3c3f30611e5ed5e83",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "subject_id": "tier-storage",
+  "summary": "",
+  "title": "Tier: storage rungs, routing, and aging"
+}

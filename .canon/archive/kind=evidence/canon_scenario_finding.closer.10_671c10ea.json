@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-39",
+    "role": "implementer",
+    "session_id": "s-0-39-impl"
+  },
+  "at": "2026-11-08T07:09:44.775906Z",
+  "attachments": [
+    {
+      "case": "finding_closer_10_a_finding_closed_by_0_37_lists_without_an_error_as_written",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f6440ad83a34d1507764ae450ef8532b2ee7ba12a724a751d3522c9b42bf7167"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "084fb79d31fa4eb89922ff92cd18931af69634b0",
+  "digest": "sha256:d95fb68db9c6d824293dfe1a5ffbb249abad396174b53f9763a6c91aa760b1e1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "ef2e822a05d4aeb9bb858f714e83f665cc7b84a7",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 34,
+  "scenario_id": "finding.closer.10",
+  "schema": 3,
+  "staging_id": "206b8e50",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

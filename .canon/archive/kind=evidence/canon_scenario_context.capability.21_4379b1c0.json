@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-025",
+    "role": "implementer",
+    "session_id": "canon-impl-025-1"
+  },
+  "at": "2026-10-21T12:18:40.118571424Z",
+  "authority": "unrecorded",
+  "digest": "sha256:89456f49ee8e24ef7bc620a3586dd9ead641c0cbb523f9838ec0eae67cd5f46e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test one_name context_capability_21"
+  },
+  "evidence_note": {
+    "summary": "one_name context_capability_21: 1 passed, 8 filtered out, 0 failed"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 41,
+  "scenario_id": "context.capability.21",
+  "schema": 3,
+  "staging_id": "21a434475b38",
+  "verification": "faithful"
+}

@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T15:23:36.728436259Z",
+  "attachments": [
+    {
+      "case": "finding_close_08_a_fixed_close_records_head_by_default_and_refuses_a_revision_it_cannot_hold",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "8c1e601081554d3e7a14ea27d040658c18ed8f9e",
+  "digest": "sha256:a761982ccb3455bf9bd5fe05c4adf333290fe226369c03bca7b73bf19ad8dd77",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3980 passed, 1 skipped) from the clean tree at 2c5ea809f, --rev 2c5ea809f, Rust 1.100.0"
+  },
+  "evidence_sha": "2c5ea809f9baceebd42d7a33804afcda6379223e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 525,
+  "scenario_id": "finding.close.08",
+  "schema": 3,
+  "staging_id": "9a82afaf",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

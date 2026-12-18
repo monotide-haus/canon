@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:23:02.424234684Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:99b49269edb60fe881014188b0a566652b011bc17c545e38eb0a4fe6722a5f47",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test artifact_ingest native_records_true_with_a_raw_path_fails_the_xor_before_any_read"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 34,
+  "scenario_id": "ingest.artifacts.08",
+  "schema": 3,
+  "staging_id": "cf925c53",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

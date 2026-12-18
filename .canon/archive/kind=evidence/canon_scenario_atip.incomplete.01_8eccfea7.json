@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-46",
+    "role": "implementer",
+    "session_id": "s-0-46-impl"
+  },
+  "at": "2026-11-30T21:27:10.090477543Z",
+  "attachments": [
+    {
+      "case": "atip_incomplete_01_a_record_the_gate_refuses_after_it_was_staged_is_its_subjects_incomplete_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "13805ea78645fce21fb38c5f7d00c6535c9fd6a2",
+  "digest": "sha256:754cee2bbee0a45c0cb81cbb8d850db1ec56ca1e79734a89d2c00ee568ec80e4",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3993 passed, 1 skipped) from the clean tree at 3b0f628a3, --rev 3b0f628a3, Rust 1.100.0"
+  },
+  "evidence_sha": "3b0f628a356f5ed2d0f84ecc1125c74ac3e5a558",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 322,
+  "scenario_id": "atip.incomplete.01",
+  "schema": 3,
+  "staging_id": "ab46b70c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

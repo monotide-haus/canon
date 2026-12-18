@@ -1,0 +1,20 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-04T06:45:29.159841Z",
+  "authority": "unrecorded",
+  "change_id": "s44-spec-derived-worklist",
+  "digest": "sha256:099d5d2f990a00032f980f19d938261e70b36119b6487b1fa0a12b326daa1212",
+  "disposition": "open",
+  "file_ref": "crates/canon-store/sql/views.sql:494-496",
+  "kind": "finding",
+  "reviewer": "SpecCritic",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "blocker",
+  "summary": "Phase 5 diagnosis wrong: _No rows._ is caused by task routing to an unread hot rung, not by plan-dialect ownership"
+}

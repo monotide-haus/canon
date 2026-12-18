@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "review226",
+    "role": "reviewer",
+    "session_id": "review226-s1"
+  },
+  "at": "2026-12-10T03:50:26.477485868Z",
+  "authority": "unrecorded",
+  "code_tree": "157f64cbf1c8ffdc2cf3977ce7f1524121dabab5",
+  "digest": "sha256:2a84ea71568f0bd2a3f627be5cf5feaf3aa2e2ce6b58166f758bb67e2e6eef68",
+  "kind": "review",
+  "pin": "b9e0c4f13849876abab7deca8650822fd3594f23",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:learn_promotion_01_promote_materializes_a_seeded_strategy_as_a_git_tier_file"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "6b175178cb5609004ed746d0e1d6b61cd1c5f88f9d2375072770ebc45557cdd0",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/specs/kind=feature/area=learn/promotion.feature"
+  },
+  "review_id": "01M9F15SDD1VX3WXVNNJJQ927V",
+  "reviewer": "review226",
+  "scenario_id": "learn.promotion.01",
+  "schema": 3,
+  "worktree_dirty": false
+}

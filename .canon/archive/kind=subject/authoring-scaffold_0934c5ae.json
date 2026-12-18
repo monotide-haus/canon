@@ -1,0 +1,35 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T04:37:00.983400Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-ledger-naming",
+    "canon-0-30-spec-backfill",
+    "canon-0-31-fixes",
+    "canon-0-31-brief-format",
+    "canon-0-31-cli-ids",
+    "canon-0-33-atip-l0",
+    "canon-0-38-test-determinism"
+  ],
+  "digest": "sha256:a9290c923e83c59c11600fba2f284874d07742ee864c1de1d83eccf51839f433",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "status_reason": {
+    "actor": {
+      "agent_id": "orchestrator-main",
+      "role": "orchestrator",
+      "session_id": "s-0-33-orch"
+    },
+    "reason": "0.33 ATIP L0: changes reviewed, gate clean"
+  },
+  "subject_id": "authoring-scaffold",
+  "summary": "",
+  "title": "Authoring: feature and scenario scaffolding"
+}

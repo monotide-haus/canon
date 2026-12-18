@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T07:51:57.623642Z",
+  "authority": "unrecorded",
+  "digest": "sha256:038cf8fea59e4798236baed953f562b1540cf71221df5e56e3460f3ca7afc892",
+  "evidence": {
+    "kind": "manual-review",
+    "ref": "crates/canon-gate/src/spec_coverage.rs module doc"
+  },
+  "evidence_note": {
+    "summary": "the three arguments for a separate check are stated: direction, contract, unanswerable requiredness"
+  },
+  "kind": "evidence",
+  "run_seq": 20,
+  "schema": 3,
+  "staging_id": "4feb59a6600a",
+  "task_id": "s44-spec-derived-worklist#3.7",
+  "verification": "faithful"
+}

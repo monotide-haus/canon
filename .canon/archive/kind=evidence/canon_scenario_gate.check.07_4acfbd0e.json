@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:21:31.090943071Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:579564e794be7e4a650a9c8b329ab535ac0853da73ebaee3c7413d6301079780",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib policy::tests::missing_policy_yaml_resolves_to_documented_defaults_with_a_diagnostic"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 171,
+  "scenario_id": "gate.check.07",
+  "schema": 3,
+  "staging_id": "712a0a4d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

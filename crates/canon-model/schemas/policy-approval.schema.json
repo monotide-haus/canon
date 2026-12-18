@@ -49,6 +49,13 @@
         "null"
       ]
     },
+    "operation_id": {
+      "description": "Unified operation journal ULID linking this approval to its `policy assignment` `preservation_event` (0.58b F6).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "policy_digest": {
       "description": "`sha256:<hex>` over the policy file's exact bytes.",
       "type": "string",

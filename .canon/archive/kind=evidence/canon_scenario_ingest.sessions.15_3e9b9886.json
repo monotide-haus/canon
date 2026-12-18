@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-rl",
+    "role": "implementer",
+    "session_id": "rl-fix-2026-10-26"
+  },
+  "at": "2026-10-26T19:12:33.428455957Z",
+  "attachments": [
+    {
+      "case": "ingest_sessions_15_a_command_that_writes_hot_records_prints_the_hot_store_location",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/rl-fix/junit.xml",
+      "sha256": "59cdabdefcac6071955104cd0937c58e03026bdd000ff3fd9b3ab297a4756f4a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "f440894f537b578019348c344ac3bfc62f81b9be",
+  "digest": "sha256:8d64bb7b1fc5dca72a4f786db280a5a590980e85ed192e7b2ba8f03e4a11d798",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/rl-fix/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "record_links tests for ingest.sessions.15 pass"
+  },
+  "evidence_sha": "230eac79859c234ccf89c88aeb786d911ea5cec5",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 20,
+  "scenario_id": "ingest.sessions.15",
+  "schema": 3,
+  "staging_id": "fc512343",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

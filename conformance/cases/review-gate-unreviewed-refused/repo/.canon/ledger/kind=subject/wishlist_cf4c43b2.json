@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-08T17:57:18.437661Z",
+  "authority": "unrecorded",
+  "digest": "sha256:9af99d8def11c822e03d14c825bc18cfa77c7a6a4c594e8138e05ecb42ef1f1c",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "specced",
+  "subject_id": "wishlist",
+  "summary": "",
+  "title": "Wishlist"
+}

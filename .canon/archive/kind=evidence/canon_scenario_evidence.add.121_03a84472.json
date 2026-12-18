@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:19:11.019567646Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:ac1c356ddc7a4bf86bfdd3d2ceaf961788350bfb805aabfc55e8c443e64e0b64",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_storage_gate evidence_add_121_an_approval_payload_prints_the_exact_bytes_to_sign_and_writes_nothing"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 330,
+  "scenario_id": "evidence.add.121",
+  "schema": 3,
+  "staging_id": "98e4c01e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

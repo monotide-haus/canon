@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-stored",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-stored"
+  },
+  "at": "2026-11-04T07:00:38.411025Z",
+  "attachments": [
+    {
+      "case": "inventory_sync_55_an_edited_step_replaces_the_record_and_the_old_record_goes_to_the_archive",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "7cd272aee8f1094478a1812fe4d322ca0be7995b5d9a2c8f7ac605e0d2342548"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c5e3806744e604803aeea8898d8fd1f44abfee76",
+  "digest": "sha256:d77029e053d0697d7aa242e53ad6f468a19a179d56654fdc170fbd93734000c2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "d190c746c425a734d9a14ad505a43eba1bbeb16b",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 240,
+  "scenario_id": "inventory.sync.55",
+  "schema": 3,
+  "staging_id": "40c69bb4",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

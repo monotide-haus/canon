@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-rename",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-rename"
+  },
+  "at": "2026-11-04T03:57:06.964114Z",
+  "attachments": [
+    {
+      "case": "subject_lifecycle_44_an_edited_approved_brief_no_scenario_tags_refuses_ship",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "a395256258a1000fea97b1de753d3aa6d9fed04c7f0170ef3f7c1ec4ec74c343"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "e906ba7be5735b0a6898cedc4fcd13d5f52a4224",
+  "digest": "sha256:11a518f703df2e5930c311f77c043480a70124010b9cf03590b9e1f58c40c0b5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "bbd7fc47efc579444d6419e9e367031031297a05",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 642,
+  "scenario_id": "subject.lifecycle.44",
+  "schema": 3,
+  "staging_id": "586a0489",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

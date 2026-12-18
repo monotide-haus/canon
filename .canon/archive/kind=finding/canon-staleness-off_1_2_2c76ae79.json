@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "review-staleness-off-r1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-14T11:15:02.055120Z",
+  "authority": "unrecorded",
+  "change_id": "canon-staleness-off",
+  "code_tree": "dd05cef356723be69ec08b9c2266eb82d22cc8c5",
+  "digest": "sha256:ec20c99d2266c8a96755d2eb469661a7b24bca9c13b787d2deeadfcd1ad92b12",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/src/gate.rs:195-218",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9T44NB450CZ60K3Y23A5RFE",
+  "reviewed_sha": "7e8d3dcb53ca521a74f2f7b83aaa03b43f8e40c2",
+  "reviewer": "review-staleness-off-r1",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "blocker",
+  "summary": "P1 The brief says canon status and the ship guard report stale-evidence from commits today, and that off and warn change that. Neither does. canon_gate::check_set, which holds StalenessCheck, is run only by canon gate check (gate.rs:195-218). shipped_gate_gaps (subject.rs:1778-1811) and status gate_red (status.rs:1792) run no staleness; status calls only unresolvable_cells (status.rs:1017), which prints STALENESS_UNRESOLVABLE; and atip_refusal_exit_codes.rs:1043-1045 states that no transition guard runs the staleness check. So off has nothing to change in status or the ship guard except the unresolvable warning, and the F1/F2 acceptance of the ship guard cannot fail before the change. warn in status means a new stale-cell listing: a coded warning in cli_error.rs plus extra git queries (changed_files_since and rev-list per base) where status asks git two questions per base commit today (staleness.rs:561-564). Fix: restate the outcome as gate check plus the staleness_unresolvable advisory and STALENESS_UNRESOLVABLE warning; drop the ship guard clause; either specify status listing under warn (code, text, cost, scenario) or leave status out of warn.",
+  "worktree_dirty": false
+}

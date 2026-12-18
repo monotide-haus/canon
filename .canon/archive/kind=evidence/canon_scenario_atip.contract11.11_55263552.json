@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix053",
+    "role": "implementer",
+    "session_id": "Fix053-s1"
+  },
+  "at": "2026-12-10T05:06:12.582467474Z",
+  "attachments": [
+    {
+      "case": "run::entry::tests::atip_contract11_11_tool_wide_options_after_a_group_word_move_to_the_leaf_or_are_dropped",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "31f6726e9df2dce038bbc46e43a84212a5bceaecf33c538e9fef843530ade307"
+    },
+    {
+      "case": "atip_contract11_11_a_tool_wide_option_after_a_group_word_is_command_required_and_an_unknown_one_is_usage",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "31f6726e9df2dce038bbc46e43a84212a5bceaecf33c538e9fef843530ade307"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "3aebea74666a3f0c55e143cd39c5cf1c159be5e5",
+  "digest": "sha256:bb579aead15e6026d139ea97828919d16fc1aa675010b157b815a1eb7094b46f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "da2b3784195069500e9d3b447d7e9f44c29b6f1a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 790,
+  "scenario_id": "atip.contract11.11",
+  "schema": 3,
+  "staging_id": "88d1109a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

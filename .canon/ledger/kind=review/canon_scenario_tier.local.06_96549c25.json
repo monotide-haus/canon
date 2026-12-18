@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "code-reviewer-051",
+    "role": "reviewer",
+    "session_id": "s-0-51-review"
+  },
+  "at": "2026-12-06T15:59:22.002795520Z",
+  "authority": "unrecorded",
+  "code_tree": "223fde13a1e602cd033eb5c165fcde8eb84ee453",
+  "digest": "sha256:2f606f3f5096870ea6ec3a460e5ff09ee677984f1aea0b1cc4f00f4435a46b57",
+  "kind": "review",
+  "pin": "51b5ffb09270b04cb2e6e71ccfddd8910b22943b",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:tier_local_06_an_unusable_storage_setting_or_progress_store_is_refused"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "0b1dba892b4a6a225b723cad1cee90beeb20cd142e34b7d82ef5648be5d626f6",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-51-remote-mode/brief.md"
+  },
+  "review_id": "01M9619KWJ8HF0T8MHEPH4PGCJ",
+  "reviewer": "code-reviewer-051",
+  "scenario_id": "tier.local.06",
+  "schema": 3,
+  "worktree_dirty": false
+}

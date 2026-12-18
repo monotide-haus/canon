@@ -1,0 +1,27 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-constraints",
+    "role": "reviewer",
+    "session_id": "s-0-34-constraints-rev"
+  },
+  "at": "2026-11-01T15:34:56.916433Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-34-atip-constraints",
+  "code_tree": "01aa559313c2a5b88a2a4d834a6417f4969a3b90",
+  "digest": "sha256:d76111c1b914a143965106bc4eb7de5f001dcb84bd2d1ee235047e69b812490f",
+  "disposition": "open",
+  "introduced_by": "87c9ddb1d44a09364b8d4c81851d88eb188097f4",
+  "kind": "finding",
+  "reviewed_sha": "c518cecd523d9dd4e9245880d0f6aa2c27e527e6",
+  "reviewer": "rev-constraints",
+  "round": 1,
+  "scenario_ids": [
+    "atip.constraints.16"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "[spec fidelity] the contract's own scripts/check.ts (tag v1.1.2, run on the 78 documents of `canon schema`) fails 9 documents at c518cecd that passed at 9ef24ff6: `validator rejects example fails before the validator` for the `--input` batch validators of artifacts move, dashboard, ledger compact, migrate, purge, tier age (`--input '[{},{}]'`: a batch on a command that takes none, spec 11.4) and for the stdin-pair validators of evidence add (x2) and evidence audit (`--input -`: an example must not read stdin), so 10.8.3's `rejects` (a complete invocation that parses in the syntax of examples) is not met for them; blast radius: any consumer that validates canon's documents with the contract's checker, and the L1 validator check that runs `rejects`",
+  "worktree_dirty": false
+}

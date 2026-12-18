@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:29:35.235971332Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:9983771d2a60b02e9dd32d49ea29018a1478ff0e5b56a2fd47d50f4aca6c4d74",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test subject an_open_blocker_refuses_and_a_fixed_one_clears"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 143,
+  "scenario_id": "subject.lifecycle.15",
+  "schema": 3,
+  "staging_id": "9991d664",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

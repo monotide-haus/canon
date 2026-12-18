@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "final-fix-016"
+  },
+  "at": "2026-10-11T17:33:14.723710Z",
+  "authority": "unrecorded",
+  "digest": "sha256:3249e5e0d24dcc217a532364797f45757e040da3d829d60f8fc28aaa629d468e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test subject subject_lifecycle_26_an_override_ships_an_unapproved_brief_and_records_the_waiver"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 24,
+  "scenario_id": "subject.lifecycle.26",
+  "schema": 3,
+  "staging_id": "9d35068bee1b",
+  "verification": "faithful"
+}

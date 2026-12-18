@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-45",
+    "role": "implementer",
+    "session_id": "s-0-45-impl"
+  },
+  "at": "2026-11-19T16:05:13.273743004Z",
+  "authority": "unrecorded",
+  "code_tree": "1d7c8052ff22700a37fcc0e7962bf4eac6436406",
+  "digest": "sha256:91063fcb899edb686f0b592443b125811d6b7ca0393e726aa007796232f0b8c2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-store --lib policy::tests::each_class_correct_rung_backend_pairing_parses"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-store --lib policy::tests::each_class_correct_rung_backend_pairing_parses: passes in the workspace nextest run at ed612d724 on Rust 1.100.0 (workspace nextest)"
+  },
+  "evidence_sha": "ed612d72429f87cb869eca74f9b25bea0c45f9dc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 387,
+  "scenario_id": "tier.storage.01",
+  "schema": 3,
+  "staging_id": "a03b03d9",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

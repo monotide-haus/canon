@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-release-rc",
+    "role": "implementer",
+    "session_id": "s-0-35-release-rc"
+  },
+  "at": "2026-11-03T17:26:13.793999Z",
+  "attachments": [
+    {
+      "case": "gate_check_98_a_fixed_blocker_naming_no_scenario_still_asks_every_evidenced_scenario",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f6775a15d0ff4615f437c8641b3263d41d73cf4566c6e10c68d3a8951e515d25"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "072f5143aed20d6fa2cb86dc71161dab2ef64f66",
+  "digest": "sha256:a67d4ba852784801b4918dc5d10d5e5a14086a9131daaae118d52bb54d8b7282",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml,target/nextest/atip/junit.xml"
+  },
+  "evidence_sha": "e99d876f0e0420269ac93b2a1706b0debc5361a6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 397,
+  "scenario_id": "gate.check.98",
+  "schema": 3,
+  "staging_id": "5afb41da",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,28 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-030-chore",
+    "role": "reviewer",
+    "session_id": "rev-030-chore-2026-10-26"
+  },
+  "at": "2026-10-26T21:10:01.586129400Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-30-rust-sweep",
+  "code_tree": "b121948f5c80ce540c71b72d1870da2d387702b1",
+  "digest": "sha256:92e13eed0a42322347dee0afa9e05d8fff21377556af3b2cd1860afa5b5f418d",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/src/dashboard.rs:498",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "2ef08199d2a75e59681658106d5d6e0f2759b463",
+  "resolution_sha": "63e53828b3b7368d61b529c7283e2ee1954e1e32",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "f422bbbcf878916f2a88762880cf6d84bc80e53a",
+  "reviewer": "rev-030-chore",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "Poisoned locks still recover in 3 production sites at f422bbbc (and HEAD): dashboard.rs:498 (the approvals lock) and inventory.rs FEATURE_MEMO (HEAD lines 634, 648) call lock().unwrap_or_else(PoisonError::into_inner). The brief's Invariants say the dashboard approval lock propagates the poisoned state, and rust-coding-rules.md §5 lists these sites among the 7 to convert. Only artifact_store.rs and git_tier.rs were converted to lock().expect(...); step 1's clippy --fix only rewrote the closures into PoisonError::into_inner. Fix: lock().expect(\"<lock> lock poisoned\") at the three sites. Blast radius: output differs only after an earlier panic; no test covers it.",
+  "worktree_dirty": false
+}

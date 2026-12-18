@@ -5,11 +5,12 @@ policy: .canon/policy.yaml
   require_review: <absent>
   level: light — raise it by uncommenting `require_cases: [failure]` (standard) and `require_review: {}` (strict) in .canon/policy.yaml and changing its level line; a human approves the edit with `canon policy approve --approver <who>`
 warning: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
+warning: the ledger holds no scenario records, so every subject reads as owning none
 warning: spec root(s) `root` are on the pre-0.17 layout (`features/kind=feature/`), which canon no longer reads, so `canon gate check` fails and no subject is suggested to move on
 
 subjects (0):
 
-unowned (2, no @subject): cart.add.01, cart.add.02
+unowned: none
 
 next:
   # spec root(s) `root` hold their .feature files under `features/kind=feature/`; `canon migrate` moves them to `kind=feature/` directly under the root

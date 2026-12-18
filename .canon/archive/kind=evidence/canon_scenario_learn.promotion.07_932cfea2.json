@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.065629Z",
+  "authority": "unrecorded",
+  "digest": "sha256:f3e4c969000dddb80427cb13a7444d557e7009aa9fe4be571bd889186cf2d52d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-learn --lib config::tests::a_role_with_no_promotion_entry_gets_the_conservative_occurrence_default"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 7,
+  "scenario_id": "learn.promotion.07",
+  "schema": 3,
+  "staging_id": "ed754c29e9e5",
+  "verification": "faithful"
+}

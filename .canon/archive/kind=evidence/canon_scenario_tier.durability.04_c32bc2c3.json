@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-40",
+    "role": "implementer",
+    "session_id": "s-0-40-impl"
+  },
+  "at": "2026-11-09T15:49:55.039499Z",
+  "attachments": [
+    {
+      "case": "artifact_store::tests::tier_durability_04_a_store_directory_that_cannot_be_synced_removes_the_placed_blobs_and_fails_skipped_as_root",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "b609178efae635dbc57bbb6d57eab8c594c5c4ab8fd6bdcfb7b8f1123eadefb4"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b9fe5e9bd8ef5436b3e8990ed06245172b3a003c",
+  "digest": "sha256:6050832eb690078a29b224b6a5388cd8f43e60be91c553bd34825ea7f245ac8c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "/Volumes/External/wt/canon/next-0.40/target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "d7ce4913f8fd717f549c30fb97c38f90d24d8ac5",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 52,
+  "scenario_id": "tier.durability.04",
+  "schema": 3,
+  "staging_id": "ccbc9ac7",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

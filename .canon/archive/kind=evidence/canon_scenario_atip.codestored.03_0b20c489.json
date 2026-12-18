@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T08:28:21.711493810Z",
+  "attachments": [
+    {
+      "case": "atip_codestored_03_a_broken_dispatch_manifest_is_corrupt_and_mending_it_lets_the_call_through",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "2a1dc57d71b9f63c4268e93c31080f51545e62072a904a545336a38b7b0b6a02"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "042201c268e14b2ec26f176de804fd913a53e9b4",
+  "digest": "sha256:7a8e6319e87e709b55422da931b92f305ff81b929eabb66d485e9b8e382e00df",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "7caf6fa5865128763250ebb3f26031517066de94",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 412,
+  "scenario_id": "atip.codestored.03",
+  "schema": 3,
+  "staging_id": "21100e82",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

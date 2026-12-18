@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-option-values",
+    "role": "implementer",
+    "session_id": "s-0-37-option-values"
+  },
+  "at": "2026-11-05T15:25:08.405528Z",
+  "attachments": [
+    {
+      "case": "atip_checkorder_18_a_constraint_beside_a_validators_fault_answers_and_each_alone_keeps_its_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "3c07b00179b92c311b2d141e0b1c9db321cf3887dcc37a73b70b6a40542398a8"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "965fd3dccd1265f6e584194abb2cb5cd4fbece70",
+  "digest": "sha256:b7e4f17879523032f1b703ec4766ac76a00c77723b45759637632e3ca4bd3dbc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "524c1688bb7fadaf4b5ae38ec529d433d40ffa3c",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 437,
+  "scenario_id": "atip.checkorder.18",
+  "schema": 3,
+  "staging_id": "012af71f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon-ci-speed",
+    "role": "planner"
+  },
+  "at": "2026-12-15T16:05:08.042526Z",
+  "authority": "unrecorded",
+  "digest": "sha256:e77c1203b0393d13d1afb9333c83694a05e286d6c4643924f49e247e7c08c666",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "ci-tooling",
+  "summary": "The GitHub Actions workflows and the scripts that run and check them: what runs, in which job, how long a run takes",
+  "title": "CI: workflows and tooling"
+}

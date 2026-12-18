@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-canon-0-35b",
+    "role": "reviewer",
+    "session_id": "s-0-35-canon-rev-b"
+  },
+  "at": "2026-11-03T00:49:15.767763Z",
+  "authority": "unrecorded",
+  "code_tree": "70506e0a6a410c3ed31a4333b12ff5ed157f6968",
+  "digest": "sha256:046b022f03195735a16ea3cac1f58d5b40dc10cffb9acfa0f8d140f0f51f38d8",
+  "kind": "review",
+  "pin": "38f175397b32087a42bcddf4ab94c9a99a722607",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_planjcs_12_the_changelog_has_the_upgrade_note_and_no_source_makes_the_old_digest"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "6ede0e4f48729f9ff6b0227e73facfee5f548986d737fdbd08c30a5a9947822e",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-35-plan-jcs/brief.md"
+  },
+  "review_id": "01M6FE3EFQDJW8WFJ365P52JD2",
+  "reviewer": "rev-canon-0-35b",
+  "scenario_id": "atip.planjcs.12",
+  "schema": 3,
+  "worktree_dirty": false
+}

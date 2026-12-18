@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:03.083678Z",
+  "authority": "unrecorded",
+  "digest": "sha256:5b41f2a4ee07a08dba4d679653e30ec30d636cd88bf5695f9bbe9cf0161df75b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-vocab --test pilot_consumer_change the_pilot_atoms_declared_evidence_kind_is_in_the_real_policy_derived_domain"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "vocab.typed.03",
+  "schema": 3,
+  "staging_id": "4f58b36ef9e2",
+  "verification": "faithful"
+}

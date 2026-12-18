@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl053",
+    "role": "implementer",
+    "session_id": "s-0-53-impl"
+  },
+  "at": "2026-12-09T04:03:30.034736105Z",
+  "attachments": [
+    {
+      "case": "ingest_plans_14_a_subject_write_goes_to_the_ledger_and_prints_no_progress_store_line",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "607a3b316308119c92e767de652fbbabbe6333a4a643aa8704802fa600d9a40c"
+    },
+    {
+      "case": "ingest_plans_14_the_other_progress_writers_print_the_progress_store_location_too",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "607a3b316308119c92e767de652fbbabbe6333a4a643aa8704802fa600d9a40c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "e3b0990897cdeeebbad3b4d1c2e0918afbc1f180",
+  "digest": "sha256:925d17350c9734e42f2ce28c248fcf036e9650e9fd15d8f27e4302ecce0442d5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "219fd736086c379899a3b00880cb6a84487b0bd9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 313,
+  "scenario_id": "ingest.plans.14",
+  "schema": 3,
+  "staging_id": "796c9cb2",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

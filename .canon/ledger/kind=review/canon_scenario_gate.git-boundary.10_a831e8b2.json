@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-43-tests-r3-evidence_gate",
+    "role": "reviewer",
+    "session_id": "Rev43r3_evgate"
+  },
+  "at": "2026-11-17T17:32:10.658431981Z",
+  "authority": "unrecorded",
+  "code_tree": "ad066d7d085083f115628358ef1dea11c03ee9d5",
+  "digest": "sha256:fccd4f58e72c01ccf24160d15542be77cc22e311efc819ef1e0e8e722a181e03",
+  "kind": "review",
+  "pin": "239d36b1e5c75268859371b70c13720023fc50b4",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_git_boundary_10_evidence_add_is_refused_with_commit_required_when_the_code_tree_cannot_be_made_in_time"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "7003d12d94364b2b32b1ee2a0892c1aad216f5e5f04a7663dd0e893b476d9a40",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-43-test-cleanup/brief.md"
+  },
+  "review_id": "01M7N91X12HZVKDE6GG7NZ6PH2",
+  "reviewer": "rev-0-43-tests-r3-evidence_gate",
+  "scenario_id": "gate.git-boundary.10",
+  "schema": 3,
+  "worktree_dirty": false
+}

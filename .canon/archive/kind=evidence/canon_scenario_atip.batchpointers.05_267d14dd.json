@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-49",
+    "role": "implementer",
+    "session_id": "s-0-49-impl"
+  },
+  "at": "2026-12-04T12:25:49.861168Z",
+  "attachments": [
+    {
+      "case": "atip_batchpointers_05_preflight_does_not_run_the_dry_run_so_a_missing_object_fails_the_item_not_the_batch",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon/artifacts/sha256/caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e",
+      "sha256": "caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b193fe8aaf578f8e3f5e30057ef3faad7e3a0e0a",
+  "digest": "sha256:cdbc0ebfbfd6bdb5de6f3402137581944a067c477e18d1866b4386e53c114c66",
+  "evidence": {
+    "kind": "test-run",
+    "ref": ".canon/artifacts/sha256/caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e"
+  },
+  "evidence_sha": "9a625d6765965257c5f96a0b055fb2d7f8ec076a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 363,
+  "scenario_id": "atip.batchpointers.05",
+  "schema": 3,
+  "staging_id": "2f2a2594",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

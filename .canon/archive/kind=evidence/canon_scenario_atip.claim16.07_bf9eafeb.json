@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T17:00:27.979777177Z",
+  "attachments": [
+    {
+      "case": "atip_claim16_07_the_longest_path_is_two_words_and_the_tree_has_no_path_shape",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "a141b97b4b09a2e0485ac522b16917ac3b08ece491c84ebbed9c958eb6954daf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ad066d7d085083f115628358ef1dea11c03ee9d5",
+  "digest": "sha256:7e1d4adf949153b22f337dd7a8e4fe8764d4c6d04be98adc83991bc9bd744fd1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3980 passed, 1 skipped) from the clean tree at b5a805bd4, --rev b5a805bd4, Rust 1.100.0"
+  },
+  "evidence_sha": "b5a805bd41234740f676c6706fcbed82255524cb",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 76,
+  "scenario_id": "atip.claim16.07",
+  "schema": 3,
+  "staging_id": "ebe7b8ef",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-ci-speed",
+    "role": "implementer"
+  },
+  "at": "2026-12-15T17:54:33.066120Z",
+  "attachments": [
+    {
+      "case": "atip_schemashape_01_the_trace_operand_is_named_for_what_it_takes",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "8d0720e933182bbc4655943c0614f0fcd911c1180d64115f3bad2f0c822df2d5"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "aee18c5907e1c7994d1c19db83120f0fb35090ea",
+  "digest": "sha256:6f7d0cb7c2b5cb1d739732de078970c92ca09af65133584b26c80f263dc8d049",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "nextest --workspace on adb1f4d16: 3947 run, 3947 passed, 26 ignored; CI run 49590504782 green"
+  },
+  "evidence_sha": "adb1f4d164ff643a5e3654d661a34c8877befacc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 285,
+  "scenario_id": "atip.schemashape.01",
+  "schema": 3,
+  "staging_id": "f3715808",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

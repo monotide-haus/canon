@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "m5-impl"
+  },
+  "at": "2026-10-11T16:35:33.436195Z",
+  "authority": "unrecorded",
+  "digest": "sha256:93cafeaf79d30a403916fbb3752c50b569cb09361d29bbc7f5812d5f7bab6843",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test legacy_pins a_legacy_review_of_an_unchanged_scenario; cargo test -p canon-gate a_legacy_review_is_current_stale_or_undecidable"
+  },
+  "evidence_note": {
+    "summary": "unchanged scenario at the pinned commit: legacy review counts, advisory counts it current"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 37,
+  "scenario_id": "gate.check.90",
+  "schema": 3,
+  "staging_id": "7cfef0adb6cf",
+  "verification": "faithful"
+}

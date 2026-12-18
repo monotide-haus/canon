@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l2b",
+    "role": "implementer",
+    "session_id": "s-0-35-check-l2b"
+  },
+  "at": "2026-11-02T22:35:38.764312Z",
+  "attachments": [
+    {
+      "case": "report::tests::atip_check_25_a_level_is_met_unless_a_must_check_fails_or_is_unprovided",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit-0-35-check-l2c.xml",
+      "sha256": "0159331bde324bb6ab2b1f3eb422ec1b0e4b77a675aff032b070bcc422d96405"
+    },
+    {
+      "case": "atip_check_25_a_fixture_without_a_probe_a_registry_or_commands_leaves_the_checks_that_need_them_unprovided_and_fails_the_level",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit-0-35-check-l2c.xml",
+      "sha256": "0159331bde324bb6ab2b1f3eb422ec1b0e4b77a675aff032b070bcc422d96405"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "073129b7cd60e72fb9c39cc469e2621d8c8cc4df",
+  "digest": "sha256:ca19da5f3940f5ee0707557a0a470f9c881d3e5eb41f572258c0e52b30cd2fc8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit-0-35-check-l2c.xml"
+  },
+  "evidence_sha": "44b242705daf17dd8a56656eef0f24b5109f5501",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 611,
+  "scenario_id": "atip.check.25",
+  "schema": 3,
+  "staging_id": "9bd01294",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

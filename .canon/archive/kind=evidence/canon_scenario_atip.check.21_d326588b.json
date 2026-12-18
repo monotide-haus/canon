@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-check-1-1",
+    "role": "implementer",
+    "session_id": "s-0-34-check-1-1"
+  },
+  "at": "2026-11-01T08:22:28.897918Z",
+  "attachments": [
+    {
+      "case": "atip_check_21_l0_no_env_switch_text_fails_when_ci_turns_text_mode_into_json",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-34-check-1-1-r2-junit.xml",
+      "sha256": "d4427505e1182e2529a650c14fe1db13c1ce2986150d1b410d9b20e61a10de8e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "81184a90005a086af4843d254279265b69b69782",
+  "digest": "sha256:793a66a52d691bb63561e01ebb2155b4c56544467c95188a0951db56ded5c9fc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-34-check-1-1-r2-junit.xml"
+  },
+  "evidence_sha": "6c66123948d7420ff149962cc2bd0acd7ba82649",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 294,
+  "scenario_id": "atip.check.21",
+  "schema": 3,
+  "staging_id": "c4acaea3",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

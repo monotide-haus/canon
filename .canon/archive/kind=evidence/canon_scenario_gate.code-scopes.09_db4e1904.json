@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl052",
+    "role": "implementer",
+    "session_id": "s-0-52-impl"
+  },
+  "at": "2026-12-07T12:59:43.787983641Z",
+  "attachments": [
+    {
+      "case": "gate_code_scopes_09_evidence_whose_tree_cannot_be_had_is_asked_for",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "e8b7c06f99efc6337eba76e5b7e35892cdd73717e734f8c71ada418f1c9aae90"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b6f859a4032ba0c1cdce6f1fd1eee8261b04f7d5",
+  "digest": "sha256:1abb8e76e2d21ebe53b1db1056898773a68b719576fd6e824a188917b0e05b31",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at d6022a186e34c66b018ab5727443c86dd63e7f11 on forca-canon-e77bf8d8 (full052.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "d6022a186e34c66b018ab5727443c86dd63e7f11",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 368,
+  "scenario_id": "gate.code-scopes.09",
+  "schema": 3,
+  "staging_id": "d92fed56",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

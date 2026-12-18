@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-40",
+    "role": "implementer",
+    "session_id": "s-0-40-impl"
+  },
+  "at": "2026-11-09T12:10:53.440569Z",
+  "attachments": [
+    {
+      "case": "ingest_plans_14_a_subject_write_routed_to_the_ledger_prints_no_hot_store_line",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "0ffa51f8158cf2feedb33fcf6c195750e398adbaa27a0696964cd35a593930fa"
+    },
+    {
+      "case": "ingest_plans_14_the_other_hot_writers_print_the_hot_store_location_too",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "0ffa51f8158cf2feedb33fcf6c195750e398adbaa27a0696964cd35a593930fa"
+    },
+    {
+      "case": "ingest_plans_14_subject_and_change_writes_to_the_hot_store_print_its_location_too",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "0ffa51f8158cf2feedb33fcf6c195750e398adbaa27a0696964cd35a593930fa"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "e617e7a4cc544dc36881af95127c3ae6ef13906a",
+  "digest": "sha256:3834caf7f750b8d5cc719cc903ca2ce8dac864fcd6a314e38ad844eb113d9d9f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "/Volumes/External/wt/canon/next-0.40/target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "d4f00082ac81fd9277817e48078fba478f03d5d3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 172,
+  "scenario_id": "ingest.plans.14",
+  "schema": 3,
+  "staging_id": "d8621615",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

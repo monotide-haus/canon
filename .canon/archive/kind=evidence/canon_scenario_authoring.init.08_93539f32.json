@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-10T15:37:07.606769Z",
+  "authority": "unrecorded",
+  "digest": "sha256:b0b81aaca258989fadb2e9228dd0b8c7173878879d8678f70f5686acb68682fc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test init init_keeps_an_existing_policy_yaml_byte_identical"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 8,
+  "scenario_id": "authoring.init.08",
+  "schema": 3,
+  "staging_id": "ca7a5ac2ca38",
+  "verification": "faithful"
+}

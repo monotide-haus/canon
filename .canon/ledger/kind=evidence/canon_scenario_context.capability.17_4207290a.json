@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T13:36:44.076604Z",
+  "attachments": [
+    {
+      "case": "context_capability_17_a_removed_kind_value_is_refused_with_the_value_that_replaced_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "bf96022293ba6e87fd98ae6927c18d4426a7c2a7",
+  "digest": "sha256:6dd0300127446dc91e2376ac5a163ddbad360777fc995cffa07f07d9a2d61705",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-model -p canon-store -p canon-gate -p canon-cli"
+  },
+  "evidence_sha": "73583703a780a2009e91757e4e668f074884c035",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 2722,
+  "scenario_id": "context.capability.17",
+  "schema": 3,
+  "staging_id": "50cbf5d6",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

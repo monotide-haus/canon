@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-split",
+    "role": "implementer",
+    "session_id": "s-0-35-split-fix"
+  },
+  "at": "2026-11-03T14:27:04.951678Z",
+  "attachments": [
+    {
+      "case": "schema::tests::atip_l0_06_a_conforming_success_and_failure_pass",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "002dca60d5ccae597493ca5afd865b715a80797cace5e2c7308f87122d380827"
+    },
+    {
+      "case": "atip_l0_06_every_envelope_the_binary_prints_passes_the_contract_schema",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "002dca60d5ccae597493ca5afd865b715a80797cace5e2c7308f87122d380827"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "8fa758de852cbe6f3744b7b1073879eb02b2430a",
+  "digest": "sha256:b0622be499a7e16a9aacd869ec4e9e81cb8c8988ee41e18d34048970dd7042a8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml,target/nextest/atip/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "canon-0-35-split-atip-check after review 1_1-1_5: cargo nextest run --workspace (default profile, 3732 passed) and just test-atip = cargo nextest run -p atip-check --profile atip (369 passed), from the clean worktree at the fix commit, under the load of parallel agents"
+  },
+  "evidence_sha": "70cf7b30fbb3c0367850aefa7bdd051325458a83",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 225,
+  "scenario_id": "atip.l0.06",
+  "schema": 3,
+  "staging_id": "c330dbc4",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

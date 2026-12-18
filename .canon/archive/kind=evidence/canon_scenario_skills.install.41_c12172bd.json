@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-l0",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-l0"
+  },
+  "at": "2026-10-31T16:05:27.028206Z",
+  "attachments": [
+    {
+      "case": "skills_install_41_a_lock_another_canon_wrote_is_reported_with_the_install_fix",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-l0-r1-junit.xml",
+      "sha256": "d66bd66d924b834fca528bafc10412959803df45e02be9cfe6beddc467502f6c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "cf1be55f5f03a322cda3aa717af16242a9e3fc95",
+  "digest": "sha256:ae20915cde8a1ccb5319708557abe2c9cb8e98cc587658715435fb69b1236981",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-33-atip-l0-r1-junit.xml"
+  },
+  "evidence_sha": "9342db524690e0b9002844541b8bb69b528373e5",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 318,
+  "scenario_id": "skills.install.41",
+  "schema": 3,
+  "staging_id": "05856d5f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

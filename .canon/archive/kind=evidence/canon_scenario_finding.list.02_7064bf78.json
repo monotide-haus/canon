@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-gateclean",
+    "role": "implementer",
+    "session_id": "s-0-35-gateclean"
+  },
+  "at": "2026-11-03T13:48:10.017149Z",
+  "authority": "unrecorded",
+  "code_tree": "5fa34d9990fac810dff64b76d91ad772e6cd06b9",
+  "digest": "sha256:4cf0d89b7afa30add5bdd7827c4cbe5432deca3e5847c5395f67d858e933b36d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test finding finding_list_open && cargo test -p canon-cli --test conformance (finding-list-open-json)"
+  },
+  "evidence_note": {
+    "summary": "canon-0-35 gate clean: command re-run on the current tree: cargo nextest run --workspace (default profile, 3732 tests; the test of this record passed), from the clean worktree"
+  },
+  "evidence_sha": "af11ec7eff43d33029b50ee4c5c5d2a23fb31450",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 30,
+  "scenario_id": "finding.list.02",
+  "schema": 3,
+  "staging_id": "34325fac",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

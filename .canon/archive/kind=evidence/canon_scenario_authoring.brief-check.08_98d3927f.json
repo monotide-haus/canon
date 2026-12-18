@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl051",
+    "role": "implementer",
+    "session_id": "s-0-51-impl"
+  },
+  "at": "2026-12-06T15:49:15.779618892Z",
+  "attachments": [
+    {
+      "case": "authoring_brief_check_08_corpus",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "78fe41d7bb362a41b7a14d946433fad60c93c84e6a1fb2cbbe3c58d38451f33f"
+    },
+    {
+      "case": "authoring_brief_check_08_dates_and_decision_notes_are_history_not_behavior",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "78fe41d7bb362a41b7a14d946433fad60c93c84e6a1fb2cbbe3c58d38451f33f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "28cc1540e66486fe9dd838b271765311139cbc75",
+  "digest": "sha256:1abbe16f8e6a37ca87e430657162f6f6229831cabec681799a928570516162cf",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 3a55848f474c89bd1e0b8d3f5f3f2684a166991d on forca-canon-e77bf8d8 (full.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "3a55848f474c89bd1e0b8d3f5f3f2684a166991d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1335,
+  "scenario_id": "authoring.brief-check.08",
+  "schema": 3,
+  "staging_id": "ebde32a5",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

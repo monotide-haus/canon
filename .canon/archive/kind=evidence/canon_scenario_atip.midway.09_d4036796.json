@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-code-reasons",
+    "role": "implementer",
+    "session_id": "s-0-36-code-reasons"
+  },
+  "at": "2026-11-04T15:47:55.469439Z",
+  "attachments": [
+    {
+      "case": "atip_midway_09_the_audit_covers_every_exit_1_code_and_each_code_exists_where_the_table_says",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "bb82c9e1c6b76698626b6bb0df8573b2e4428a591de964e09a7c1f8d1675acd8"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c981f839f20339ac08b606919d608744761426fb",
+  "digest": "sha256:2ec02f3c54a1502847a545dce1204a6c2c6846491f6fcf9d89746e5ae2ecbd84",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "9f601a4ffd4bedd1d3b0587f43a49308b22bc66d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 230,
+  "scenario_id": "atip.midway.09",
+  "schema": 3,
+  "staging_id": "1f318c9e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

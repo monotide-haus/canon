@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "dispatch_manifest_26_dispatch_end_on_an_already_ended_run_is_refused_and_the_manifest_is_unchanged",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:0e50eeaf3b2c2c134ab87a1f470c610fc6710b1ab970f1d81d250f78a771384d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 842,
+  "scenario_id": "dispatch.manifest.26",
+  "schema": 3,
+  "staging_id": "3ce5c788",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-41",
+    "role": "implementer",
+    "session_id": "s-0-41-impl"
+  },
+  "at": "2026-11-13T21:06:05.152606Z",
+  "attachments": [
+    {
+      "case": "atip_schemashape_02_a_trace_operand_that_is_refused_names_trace_id_and_is_refused_as_before",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "b55ed149132d4f5935462066502a713c28792823904c4965b7d0b61d63ed311a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b51d73bd211797e885d14b7ac177f917e41368d4",
+  "digest": "sha256:3b6c1a51b55b7d02a4be1b05d9dfef49b4625f8c1eee91c7e5ef19c5ac52e271",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "/Volumes/External/wt/canon/next-0.41-atip/target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "01ec9a138ca47bd69880b47c5d0f6c9ec2352ad2",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 62,
+  "scenario_id": "atip.schemashape.02",
+  "schema": 3,
+  "staging_id": "7c46b201",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

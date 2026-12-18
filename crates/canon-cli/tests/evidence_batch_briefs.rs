@@ -630,8 +630,21 @@ fn evidence_add_129_the_reason_follows_the_brief_and_a_rerun_after_approval_reco
         only("BRIEF_APPROVAL_REQUIRED", &every)
     );
 
-    // In the 0.30 format and with no approval line, only the tagged scenarios answer to it: an override does not waive it,
-    // and the scenarios that answer to `current` alone are recorded.
+    // In the 0.30 format and never approved, only the tagged scenarios answer to it: an override does not waive it,
+    // and the scenarios that answer to `current` alone are recorded. Clear `old`'s ledger approval history so it
+    // represents a never-approved 0.30 brief under 0.58b ledger-backed change_state approvals.
+    let cs_dir = repo.join(".canon/ledger/kind=change_state");
+    if let Ok(rd) = std::fs::read_dir(&cs_dir) {
+        for entry in rd.flatten() {
+            let p = entry.path();
+            if p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("old_"))
+            {
+                let _ = std::fs::remove_file(p);
+            }
+        }
+    }
     let old_format = brief().replace(
         "## Intent",
         "<!-- canon:section intent role=context -->\n## Intent",

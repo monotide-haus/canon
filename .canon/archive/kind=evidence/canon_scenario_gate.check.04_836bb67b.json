@@ -1,0 +1,59 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-designrefs",
+    "role": "implementer",
+    "session_id": "01a278c1-8c2e-753a-8698-992e4ef240d0"
+  },
+  "at": "2026-12-15T09:34:23.264424Z",
+  "attachments": [
+    {
+      "case": "failure_class::tests::all_has_exactly_eleven_classes_no_duplicates",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    },
+    {
+      "case": "failure_class::tests::failure_classes_const_matches_enum_exactly",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    },
+    {
+      "case": "failure_class::tests::serde_wire_form_matches_as_str",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    },
+    {
+      "case": "failure_class::tests::violation_line_matches_parity_wire_format",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "85eae2be5b6f1f5eb3c6188c920a106e4356d670",
+  "digest": "sha256:074c84dd8b3343f4e08a2bf273341ae3d27444e7c9337404d0d7c0ecdfd69449",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "bound to the cases of its previous record in the workspace nextest run at 66e427a5f (3933 passed, 0 failed)"
+  },
+  "evidence_sha": "66e427a5fdfa524d7bccde49e7e2a6d9c7b2b3d6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1232,
+  "scenario_id": "gate.check.04",
+  "schema": 3,
+  "staging_id": "fb158ed3",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

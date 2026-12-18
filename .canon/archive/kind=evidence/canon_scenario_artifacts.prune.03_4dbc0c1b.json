@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-41",
+    "role": "implementer",
+    "session_id": "s-0-41-impl"
+  },
+  "at": "2026-11-13T21:06:05.152606Z",
+  "attachments": [
+    {
+      "case": "artifacts_prune_03_the_list_is_cut_at_the_limit_and_continues_by_cursor",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "b55ed149132d4f5935462066502a713c28792823904c4965b7d0b61d63ed311a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b51d73bd211797e885d14b7ac177f917e41368d4",
+  "digest": "sha256:e123376b6235d2a3cb8cd90bc2e53f3d158dd80cf47e2f90041ab5edf6f7ba98",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "/Volumes/External/wt/canon/next-0.41-atip/target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "01ec9a138ca47bd69880b47c5d0f6c9ec2352ad2",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 149,
+  "scenario_id": "artifacts.prune.03",
+  "schema": 3,
+  "staging_id": "32452c78",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

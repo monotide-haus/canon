@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-changelog",
+    "role": "implementer",
+    "session_id": "s-0-32-changelog-impl"
+  },
+  "at": "2026-10-30T13:31:28.476248Z",
+  "attachments": [
+    {
+      "case": "gate_check_is_silent_about_coverage_with_the_section_or_without_scenarios",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-32-changelog-junit.xml",
+      "sha256": "fe63c4ba113bb08b4004625a5d55771e2e8df35d56d41e35718430b8edc2c0ca"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "31c05f0a84077d4671b27f24b63e1c6d7b56337a",
+  "digest": "sha256:99354a30616662a3b010d5d8ce7e0f64bf14ca8305aa0c64a9220f1778ee42c1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test gate gate_check_is_silent_about_coverage_with_the_section_or_without_scenarios"
+  },
+  "evidence_sha": "703994368d0b26994d4ad2c9aa9cabd36cad2875",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 250,
+  "scenario_id": "gate.check.21",
+  "schema": 3,
+  "staging_id": "672b03a5",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

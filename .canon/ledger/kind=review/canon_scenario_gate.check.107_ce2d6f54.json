@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-repin",
+    "role": "reviewer",
+    "session_id": "s-0-32-repin"
+  },
+  "at": "2026-10-30T14:35:40.278856Z",
+  "authority": "unrecorded",
+  "code_tree": "dc8a8ee496e0f17aced60b646abf641bbc659a8c",
+  "digest": "sha256:cca0122e210a7f141a5488ab330da2dbf5a0ef22448774e136bae0412eccffa9",
+  "kind": "review",
+  "pin": "d5d25d10fb07c83798ba760daffacf5a8165ba73",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_check_107_gate_install_hooks_refuses_a_repo_that_is_no_directory_and_an_unreadable_timeout_and_writes_nothing"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "2f6b833b04a21c361f89ba3823ad4c821cdb07350e7f041eecfcc7a759e024e5",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-32-changelog-just/brief.md"
+  },
+  "review_id": "01M66KSRVP9ST9GPMRDX5E00GC",
+  "reviewer": "rev-repin",
+  "scenario_id": "gate.check.107",
+  "schema": 3,
+  "worktree_dirty": true
+}

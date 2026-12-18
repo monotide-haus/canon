@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-wf-r1",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-wf-r1-s1"
+  },
+  "at": "2026-12-16T17:47:25.369590Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-workflow-step",
+  "code_tree": "c663750675e202eb59801d0672272107e01fd729",
+  "digest": "sha256:aa7abc1a1b9230eacc2b6617e8e0d036b2a41f5b0a4e7347e10a3c1eaf0493fe",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZX8XEHACBX4TRNT2Z5GJWG",
+  "reviewed_sha": "795c90c4e1a7e761665c0b840db0c80596156a8c",
+  "reviewer": "canon-reviewer-wf-r1",
+  "round": 2,
+  "schema": 3,
+  "seq": 15,
+  "severity": "should_fix",
+  "summary": "F8 (795c90c): step selectors by `labels` and \"workflows that extend it\" are undefined: labels are workflow-level (F7), not step-level, and a level step list applied to an extending child (ids inserted/overridden) has no resolution rule; `always` vs a record's own --workflow choice vs one workflow per record is still unspecified.",
+  "worktree_dirty": false
+}

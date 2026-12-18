@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T13:36:44.076604Z",
+  "attachments": [
+    {
+      "case": "context_status_70_the_red_flag_follows_the_ship_guard_audits_in_blockers_only_when_they_block",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    },
+    {
+      "case": "context_status_70_a_shipped_subject_whose_gate_is_red_is_flagged_and_its_step_is_the_reopen",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "bf96022293ba6e87fd98ae6927c18d4426a7c2a7",
+  "digest": "sha256:86389257ee98be22e39396fbe9b1c3b247b0ae81ae146fdc259e4be14c7b3621",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-model -p canon-store -p canon-gate -p canon-cli"
+  },
+  "evidence_sha": "73583703a780a2009e91757e4e668f074884c035",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1586,
+  "scenario_id": "context.status.70",
+  "schema": 3,
+  "staging_id": "7a70489d",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

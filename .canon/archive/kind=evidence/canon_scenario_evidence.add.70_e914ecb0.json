@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-code-reasons",
+    "role": "implementer",
+    "session_id": "s-0-36-code-reasons"
+  },
+  "at": "2026-11-04T15:01:10.889469Z",
+  "attachments": [
+    {
+      "case": "evidence_add_70_an_override_attests_anyway_and_records_the_waiver",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "84caad86dbf6c51addec0c419e42dd308a1298f315d598ddf92ce4b616eb9d82"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "63d0921888897cc1c79c79ef3df27b5222696534",
+  "digest": "sha256:3aa31825196a9b8520112e52eeb41b1e6e36f0fe0dbe26226b9df2e93e229f75",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "ea5fd38860a0f88b85fdf2974f4918d060c54740",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1298,
+  "scenario_id": "evidence.add.70",
+  "schema": 3,
+  "staging_id": "834c5000",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

@@ -1,0 +1,21 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-26T21:11:22.519503910Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-spec-backfill"
+  ],
+  "digest": "sha256:23edcff756a98c86f1704dee49db733b626a45321814bdf88b43f08d7a0de375",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "subject_id": "policy-expressions",
+  "summary": "",
+  "title": "Policy: CEL expressions bound to a record kind"
+}

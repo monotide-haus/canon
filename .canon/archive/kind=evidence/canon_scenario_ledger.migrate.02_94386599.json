@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-rename",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-rename"
+  },
+  "at": "2026-11-04T01:45:59.386142Z",
+  "attachments": [
+    {
+      "case": "ledger_migrate_02_evidence_add_is_refused_and_writes_nothing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "ba5a010ebe1bc917e181afdc3b128ff59397df4b19bf2fde7787fb1ec4695966"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "fd5ff77d390f83b70a1ae4e08b732597b761c000",
+  "digest": "sha256:573212b0b60e4cea3571dc65f5ea5c0b1191b6657574160ae4c4209e711b2998",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "1c1d3e3d2a416e22a802e077da04c6e8915e6d23",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 202,
+  "scenario_id": "ledger.migrate.02",
+  "schema": 3,
+  "staging_id": "aadbd077",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

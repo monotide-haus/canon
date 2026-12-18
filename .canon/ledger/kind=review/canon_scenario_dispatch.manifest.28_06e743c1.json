@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-repin",
+    "role": "reviewer",
+    "session_id": "s-0-32-repin"
+  },
+  "at": "2026-10-30T14:35:40.278856Z",
+  "authority": "unrecorded",
+  "code_tree": "dc8a8ee496e0f17aced60b646abf641bbc659a8c",
+  "digest": "sha256:638183b1bd818cdc7e799cfa7ee1804aea6f51bb67970c9ecf96730983e28187",
+  "kind": "review",
+  "pin": "d5d25d10fb07c83798ba760daffacf5a8165ba73",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:dispatch_manifest_28_dispatch_diff_outside_a_canon_repository_is_refused_and_writes_nothing"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "039e4c1d1412afe08b06e4018dd06478976a8b635032f158c347ba0b9e69ca00",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-32-changelog-just/brief.md"
+  },
+  "review_id": "01M66KSRVP9ST9GPMRDX5E00GC",
+  "reviewer": "rev-repin",
+  "scenario_id": "dispatch.manifest.28",
+  "schema": 3,
+  "worktree_dirty": true
+}

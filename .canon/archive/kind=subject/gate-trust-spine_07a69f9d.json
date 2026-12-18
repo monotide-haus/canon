@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-26T09:49:52.409996725Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep"
+  ],
+  "digest": "sha256:6bef60a8a7dded6f99e92a29e8e2bd213ed51b16e1992e39bd2e51a621816811",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "verifying",
+  "subject_id": "gate-trust-spine",
+  "summary": "",
+  "title": "Gate: the trust-spine evidence gate and its failure classes"
+}

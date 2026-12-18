@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T15:37:11.711707959Z",
+  "attachments": [
+    {
+      "case": "an_unmigrated_review_does_not_count_and_the_gate_itself_refuses_a_verifying_subject",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "an_unmigrated_review_does_not_count_and_every_surface_names_migrate",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "8c1e601081554d3e7a14ea27d040658c18ed8f9e",
+  "digest": "sha256:c8e5b58f6696bfaf233959b65f5b7f2b121c1f141789b853a3fad2ff1e57d59d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "bound to the cases of its previous record in the workspace nextest run at 2c5ea809f on Rust 1.100.0 (workspace nextest 3980 passed, 1 skipped)"
+  },
+  "evidence_sha": "2c5ea809f9baceebd42d7a33804afcda6379223e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 859,
+  "scenario_id": "gate.check.40",
+  "schema": 3,
+  "staging_id": "93f67a8b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

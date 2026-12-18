@@ -1,0 +1,34 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-09T08:57:16.683762Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-clippy-ci",
+    "canon-0-30-spec-backfill",
+    "canon-0-30-ledger-naming",
+    "canon-0-31-ci",
+    "canon-0-31-fixes",
+    "canon-0-31-cli-ids",
+    "canon-0-32-changelog-just",
+    "canon-0-33-atip-l0",
+    "canon-0-36-evidence-audit",
+    "canon-0-37-approval-evidence",
+    "canon-0-38-code-scopes",
+    "canon-0-39-staleness-scope",
+    "canon-0-39-git-boundary",
+    "canon-0-40-git-env-allowlist"
+  ],
+  "digest": "sha256:a8bf94a9930a8659e5df16272a68ee7b83b92229f1ddb65d52b4e5a3a04a4066",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "subject_id": "gate-trust-spine",
+  "summary": "",
+  "title": "Gate: the trust-spine evidence gate and its failure classes"
+}

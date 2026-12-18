@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-0-35",
+    "role": "implementer",
+    "session_id": "s-0-35-check"
+  },
+  "at": "2026-11-02T11:29:28.427972Z",
+  "attachments": [
+    {
+      "case": "atip_check_109_a_tool_whose_commands_are_not_run_has_check_order_unsupported_and_one_with_no_invocation_to_change_has_it_unprovided_and_fails_the_level",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-check-1-2-junit.xml",
+      "sha256": "1db837335213196e97a6c88fbce73d37ab57600e261394d4c97991b564f84403"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "0107e2fe355820f1bd0b24ed8959ecd0792fc74f",
+  "digest": "sha256:b154a32b61d872415faf6136ff3a842bc092d4693b32129b927c8b9b6eed550f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-check-1-2-junit.xml"
+  },
+  "evidence_sha": "f338a072f3a73ebaa76d86b53d8f3b2fcb36b32e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 531,
+  "scenario_id": "atip.check.109",
+  "schema": 3,
+  "staging_id": "4d9eca94",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

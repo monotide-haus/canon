@@ -1,0 +1,30 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-028",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-028-3"
+  },
+  "at": "2026-10-23T15:53:37.072635422Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-28",
+  "code_tree": "7c7d06847373654dafedac3630eedcda014eea0e",
+  "digest": "sha256:d08c97e0d8b9d74337072c9b2bc528b376af9eefdc30b6c4adfc3c07a3c24e6b",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/subject.rs:1041-1055",
+  "kind": "finding",
+  "resolution_code_tree": "9baa0e0a3d5d2d041b671df81a4940cfa73ac977",
+  "resolution_sha": "1f337046032dceab20b771c0047b05f5041cc8c6",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "7e95cd1df901a7bcf04861ca597da3414ed794ad",
+  "reviewer": "canon-reviewer-028",
+  "round": 2,
+  "scenario_ids": [
+    "gate.check.40"
+  ],
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "Standards pass: gate.check.40 Then 'unreviewed-promotion ... saying the review predates 0.23 pinning and that canon migrate rewrites it' is matched against the whole stdout, which the advisory line already satisfies. Mutation confirmed: review_gate.rs:497 detail replaced by 'is not current' keeps both bound tests green; assert on the violation line itself",
+  "worktree_dirty": false
+}

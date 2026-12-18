@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:17:46.121970848Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:f89aaad23f7fa5c65845f099acedd66419b2d5976cdea03c7ae3131fee73f854",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib dispatch::begin_tests::a_repo_with_no_plan_sources_reports_distinctly_from_an_unknown_task"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 91,
+  "scenario_id": "dispatch.manifest.07",
+  "schema": 3,
+  "staging_id": "1619fd53",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

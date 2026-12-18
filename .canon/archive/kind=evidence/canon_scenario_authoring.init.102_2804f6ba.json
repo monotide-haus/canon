@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-dep",
+    "role": "implementer",
+    "session_id": "s-0-36-atip-dep"
+  },
+  "at": "2026-11-04T00:36:43.716263Z",
+  "attachments": [
+    {
+      "case": "authoring_init_102_init_check_says_so_when_no_hot_store_is_configured_and_names_a_hot_store_it_cannot_open",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "af76b5570c3d26b937698c15089f547a44cdc5e505c284e7b1113913b064c71b"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "96bc5485cc3a5d17b0c978ad311586937c0823c3",
+  "digest": "sha256:7edce91a92405a9f44b3bb47b7dd211dadc53679df9d23d8e7df0d656a4d7908",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked (canon-0-36-atip-dep; the JUnit report of the whole workspace after the move of atip, atip-check and atip-probe to the atip repository)"
+  },
+  "evidence_sha": "deaed16e8a5511dd3e9659999563adadd307d11e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 363,
+  "scenario_id": "authoring.init.102",
+  "schema": 3,
+  "staging_id": "6957b2d1",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

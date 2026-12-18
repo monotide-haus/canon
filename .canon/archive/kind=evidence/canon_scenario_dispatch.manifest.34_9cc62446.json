@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl052",
+    "role": "implementer",
+    "session_id": "s-0-52-impl"
+  },
+  "at": "2026-12-07T16:04:53.825358250Z",
+  "attachments": [
+    {
+      "case": "dispatch_manifest_34_a_held_lock_refuses_the_close_and_two_closes_together_close_once",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "04de3d7a45add3999ed3db5c5864d61b44569fec7df651f439a839425cdecf75"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a521a660fa760ea9bd4dd9109fba066474fa9436",
+  "digest": "sha256:b7ab637e09073bc44e46792801d5437f2d4519048277b1b6da3590c8c7c16aa3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 4d763be4fc188657e4008a33a3428112ee2280a6 on forca-canon-e77bf8d8 (full052.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "4d763be4fc188657e4008a33a3428112ee2280a6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1518,
+  "scenario_id": "dispatch.manifest.34",
+  "schema": 3,
+  "staging_id": "bd3fdc97",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

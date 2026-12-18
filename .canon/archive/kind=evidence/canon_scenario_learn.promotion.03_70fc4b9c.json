@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "re-attest-222b",
+    "role": "implementer",
+    "session_id": "re-attest-222b-s1"
+  },
+  "at": "2026-12-10T01:49:34.512308731Z",
+  "attachments": [
+    {
+      "case": "learn_promotion_03_dry_run_previews_without_writing_the_git_tier_file",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "87c87a5d8a476eb9e853c79b3cf70e176bdbb5b22e249a8b1c4898851d10dd41"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "157f64cbf1c8ffdc2cf3977ce7f1524121dabab5",
+  "digest": "sha256:ed77a932c6d10fb9df62aac57f584e62d807d839744fb5fdb1f4d75fe90abdfe",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace"
+  },
+  "evidence_sha": "03ab734dce05f8a3620a5af3675bff797fc83842",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 413,
+  "scenario_id": "learn.promotion.03",
+  "schema": 3,
+  "staging_id": "ee5a1823",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

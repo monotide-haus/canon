@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-39",
+    "role": "implementer",
+    "session_id": "s-0-39-impl"
+  },
+  "at": "2026-11-08T07:09:44.775906Z",
+  "attachments": [
+    {
+      "case": "finding_add_42_a_new_defect_finding_is_recorded_with_an_introducing_commit_or_the_unknown_mark_and_a_note_needs_neither",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f6440ad83a34d1507764ae450ef8532b2ee7ba12a724a751d3522c9b42bf7167"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "084fb79d31fa4eb89922ff92cd18931af69634b0",
+  "digest": "sha256:1f84d12b613501be6675d401ede6ef4eee3f9efc9e2bb2f284ef9625c0c4e5a5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "ef2e822a05d4aeb9bb858f714e83f665cc7b84a7",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 555,
+  "scenario_id": "finding.add.42",
+  "schema": 3,
+  "staging_id": "f5a2c533",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-option-values",
+    "role": "implementer",
+    "session_id": "s-0-37-option-values"
+  },
+  "at": "2026-11-05T17:20:17.088904Z",
+  "attachments": [
+    {
+      "case": "atip_optionvalues_13_a_command_that_declares_another_domain_for_the_same_name_fails_the_sweep",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "1ca8df582c2331466b37964ced5bca1d8b05d574cda564843af25702d6adcff3"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6c821ebc0206bfdb9c42effe7b848374defa9e37",
+  "digest": "sha256:2d85e26361b396fcef2459efffcf5ba74d3c9124339b18251f8a13c4da18b94b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "95c690e4732859ae66b4158c00ca0c0c53ed6c19",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 46,
+  "scenario_id": "atip.optionvalues.13",
+  "schema": 3,
+  "staging_id": "efebb168",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

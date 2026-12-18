@@ -1,0 +1,33 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-018-n5",
+    "role": "reviewer",
+    "session_id": "review-018-n5"
+  },
+  "at": "2026-10-12T15:22:32.136705Z",
+  "authority": "unrecorded",
+  "digest": "sha256:e9ac166205bcefc5daa7a41c4500607356f2dcd43030d149ccd1df2173ecf6ae",
+  "kind": "review",
+  "pin": "8f682391e68cbefebd6792c92c7386b2baf1b671",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:platformer.session.01: Collecting every acorn shows a full counter"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "2a0286bddf966ba5ffd3547c530afa1ac7727d15cf7a5667db181454264ba756",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "platformer",
+  "provenance_ref": {
+    "upstream_ref": "docs/superpowers/plans/2026-10-12-canon-0.18.0-fewer-calls.md#D7"
+  },
+  "reviewer": "canon-reviewer-018-n5",
+  "scenario_id": "platformer.session.01",
+  "schema": 3
+}

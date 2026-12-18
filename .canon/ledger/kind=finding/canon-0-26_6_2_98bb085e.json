@@ -1,0 +1,27 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-impl-026",
+    "role": "implementer",
+    "session_id": "canon-impl-026-1"
+  },
+  "at": "2026-10-21T19:42:14.434314255Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-26",
+  "digest": "sha256:7003d5f8558c33e9d571954ed425c42b1b00ef28c1cd029b56b2da664acda802",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/src/brief_check.rs",
+  "kind": "finding",
+  "reason": "fixed in the round 6 fixes commit",
+  "resolution_sha": "3bcaef6426df33f8b1a5502ad1a99b2915cb0e50",
+  "reviewed_sha": "8e2e0d677a3bf269d49ebd9065baf24b0737fc40",
+  "reviewer": "canon-reviewer-026",
+  "round": 6,
+  "scenario_ids": [
+    "authoring.brief-check.12"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "[probe] Misspelled match= fails open: `… \"effective date\" match =\"2026-12-01\" -->` and `… \"effective date\" MATCH=\"2026-12-01\" -->` are accepted as section-wide waivers (reason recorded as 'effective date\" match =\"2026-12-01'), clearing the dated decision note beside the effective date. The reason is everything between the first and last quote, so an embedded quote is taken as reason text. The other way round, a reason that merely mentions it (\"see the match= note\") is brief.waiver-invalid. Refuse a quote inside the reason and any case-insensitive `match` token that is not exactly ` match=\"…\"`."
+}

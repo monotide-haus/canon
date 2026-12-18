@@ -1,0 +1,44 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-30T11:43:27.430460Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-clippy-ci",
+    "canon-0-30-spec-backfill",
+    "canon-0-30-ledger-naming",
+    "canon-0-31-ci",
+    "canon-0-31-fixes",
+    "canon-0-31-cli-ids",
+    "canon-0-32-changelog-just"
+  ],
+  "digest": "sha256:9949f237e283c603105cc72222df8fbc83a10b46f12898f0061f51cd4a211030",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "reopen": {
+    "actor": {
+      "agent_id": "orchestrator-main",
+      "role": "orchestrator",
+      "session_id": "s-0-32-orch"
+    },
+    "change": "canon-0-32-changelog-just",
+    "reason": "0.32: canon-0-32-changelog-just / canon-0-32-relay-approval adopted and approved"
+  },
+  "schema": 2,
+  "status": "verifying",
+  "status_reason": {
+    "actor": {
+      "agent_id": "orchestrator-main",
+      "role": "orchestrator",
+      "session_id": "s-0-32-orch"
+    },
+    "reason": "0.32: canon-0-32-changelog-just / canon-0-32-relay-approval adopted and approved"
+  },
+  "subject_id": "gate-trust-spine",
+  "summary": "",
+  "title": "Gate: the trust-spine evidence gate and its failure classes"
+}

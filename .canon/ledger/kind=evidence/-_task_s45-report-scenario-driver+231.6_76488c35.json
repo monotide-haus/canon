@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T08:38:59.335075Z",
+  "authority": "unrecorded",
+  "digest": "sha256:595ce9777c3e9be3f190992217fd5d35d17b674b633a7af272b56d4191f1a524",
+  "evidence": {
+    "kind": "manual-review",
+    "ref": "crates/canon-store/sql/views.sql mart_scope_status GRAIN comment"
+  },
+  "evidence_note": {
+    "summary": "the grain block states one row per authored pair and why no per-project fan-out arises"
+  },
+  "kind": "evidence",
+  "run_seq": 8,
+  "schema": 3,
+  "staging_id": "e21a492297a2",
+  "task_id": "s45-report-scenario-driver#1.6",
+  "verification": "faithful"
+}

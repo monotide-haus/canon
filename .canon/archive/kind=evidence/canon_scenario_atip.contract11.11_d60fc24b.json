@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-1-1",
+    "role": "implementer",
+    "session_id": "s-0-34-atip-1-1"
+  },
+  "at": "2026-11-01T08:23:12.725090Z",
+  "attachments": [
+    {
+      "case": "run::entry::tests::atip_contract11_11_tool_wide_options_after_a_group_word_move_to_the_leaf_or_are_dropped",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-34-atip-1-1-junit.xml",
+      "sha256": "768715de67e5410b7a791b846025fe4b297c6dcb5251590f99436957167cbbab"
+    },
+    {
+      "case": "atip_contract11_11_a_tool_wide_option_after_a_group_word_is_command_required_and_an_unknown_one_is_usage",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-34-atip-1-1-junit.xml",
+      "sha256": "768715de67e5410b7a791b846025fe4b297c6dcb5251590f99436957167cbbab"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b12cb85d9282067369eed6fa51553491cd82a0ee",
+  "digest": "sha256:a916b9e0d4cd7e857fb5080570cb639d3922f3d3dcf2d179e94208a19cf4a59c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-34-atip-1-1-junit.xml"
+  },
+  "evidence_sha": "abd60f05214f66315925ac4a490822bd02a6ebec",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 23,
+  "scenario_id": "atip.contract11.11",
+  "schema": 3,
+  "staging_id": "b1d3831b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

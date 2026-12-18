@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-36-flowfix",
+    "role": "reviewer",
+    "session_id": "s-0-36-flowfix-rev-3"
+  },
+  "at": "2026-11-04T19:55:18.499590Z",
+  "authority": "unrecorded",
+  "code_tree": "c4bdd1b015eb3957e624f586a6b53eb5a6571371",
+  "digest": "sha256:23fc6dcffcfb6dc4033b618b6f098865ab827fb1ff6670bfbf90a3ac4d9b43bf",
+  "kind": "review",
+  "pin": "a021655ea315d001c8bae17fed94592b0f3c6b3d",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_canoncursor_04_all_in_place_of_limit_reads_the_rest_without_refusal"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "40ecf51ac9bf9d688e6cb3774d026548c2eb4b6f32bf84f1b07607422c3ff4ba",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-35-crate-cursor/brief.md"
+  },
+  "review_id": "01M6M22MK320K7260M3PCJ1Y1R",
+  "reviewer": "rev-0-36-flowfix",
+  "scenario_id": "atip.canoncursor.04",
+  "schema": 3,
+  "worktree_dirty": false
+}

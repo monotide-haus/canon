@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-45",
+    "role": "implementer",
+    "session_id": "s-0-45-impl"
+  },
+  "at": "2026-11-19T15:53:52.927396440Z",
+  "authority": "unrecorded",
+  "code_tree": "1d7c8052ff22700a37fcc0e7962bf4eac6436406",
+  "digest": "sha256:8577971484ac5597659f57db24eea81fb5f55fd93812c02393c07f7df59bd5d6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-model --lib a_lower_run_seq_at_a_higher_round_still_folds_before_a_higher_run_seq"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-model --lib a_lower_run_seq_at_a_higher_round_still_folds_before_a_higher_run_seq: passes in the workspace nextest run at ed612d724 on Rust 1.100.0 (workspace nextest)"
+  },
+  "evidence_sha": "ed612d72429f87cb869eca74f9b25bea0c45f9dc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 291,
+  "scenario_id": "divergence.lifecycle.05",
+  "schema": 3,
+  "staging_id": "d67cd616",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

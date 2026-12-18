@@ -1,0 +1,31 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "Fix053",
+    "role": "implementer",
+    "session_id": "Fix053-s1"
+  },
+  "at": "2026-12-10T05:11:07.579817580Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-53",
+  "code_tree": "e3b0990897cdeeebbad3b4d1c2e0918afbc1f180",
+  "digest": "sha256:4adbe27b3b13a4b88d18a2b65249e25891359425aef125a6976304638b6d48fa",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/delegation.rs:755",
+  "kind": "finding",
+  "reason": "fixed in da2b37841 (round-1 fix of 7)",
+  "resolution_code_tree": "3aebea74666a3f0c55e143cd39c5cf1c159be5e5",
+  "resolution_sha": "da2b3784195069500e9d3b447d7e9f44c29b6f1a",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "dcd0fcfa73bde1a2ba5b3dd4dd6f7ff66302d1bc",
+  "reviewer": "review-053a",
+  "round": 1,
+  "scenario_ids": [
+    "authoring.release053.11"
+  ],
+  "schema": 3,
+  "seq": 7,
+  "severity": "note",
+  "summary": "[P3 spec fidelity] authoring.release053.11 asserts only that the planner and reviewer guides contain the word `touches`; the scenario requires the rule (the planner writes it, the reviewer compares it with the brief and raises a blocker). Deleting the reviewer guide sentence that makes a wrong touches a blocker keeps 26/26 green. Blast radius: the guides are the only check of the touches declaration, which canon cannot verify.",
+  "worktree_dirty": false
+}

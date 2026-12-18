@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-026",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-026-1"
+  },
+  "at": "2026-10-21T18:28:53.916727533Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-26",
+  "digest": "sha256:18cd33b15e7d16a99ba3ca5c6583eee614651a5ed1e8e73e7de0a8b92ff94044",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/src/brief_check.rs",
+  "kind": "finding",
+  "reviewed_sha": "e2194c0050ca6e130ec0e407ae3d74a007bf61be",
+  "reviewer": "canon-reviewer-026",
+  "round": 4,
+  "scenario_ids": [
+    "authoring.brief-check.10"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "blocker",
+  "summary": "[probe] Imperatives with an argument are missed in list items when the ending is not in the closed list or the argument is a topic: '- 재고를 확인해라.' (해라, the plain imperative of every 하다 verb), '- 요청은 로그로 남겨라.' (겨라), '- 결과를 화면에 보여 줘라.' (줘라), '- 사용자는 다시 시도하라.' (only a topic 는 before it) draw nothing; the same '재고를 확인해라.' in a paragraph is flagged (…확인해라). Scenario 10 says each imperative sentence that has an argument is a finding."
+}

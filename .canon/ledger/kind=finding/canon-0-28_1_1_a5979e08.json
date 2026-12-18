@@ -1,0 +1,30 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-028",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-028-2"
+  },
+  "at": "2026-10-23T15:06:18.072294353Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-28",
+  "code_tree": "d4c959e50ef49b38b33e9d5cbdb51c73edc4d663",
+  "digest": "sha256:005761b6dc6a991c10e7461cc9c0f90ceb69b5a225957f231cde9566c130947a",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/src/run/skills.rs:38-93",
+  "kind": "finding",
+  "resolution_code_tree": "7c7d06847373654dafedac3630eedcda014eea0e",
+  "resolution_sha": "7e95cd1df901a7bcf04861ca597da3414ed794ad",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "addf4e86537b6482ea8be249c265f2fe2f65f9ae",
+  "reviewer": "canon-reviewer-028",
+  "round": 1,
+  "scenario_ids": [
+    "skills.install.07"
+  ],
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "Standards pass: `canon skills install --providers gemini` (and check/doctor on an unknown provider) exits 1 SKILLS_FAILED, but D4 makes an invalid argument a refusal (exit 2) as `init --providers` already does (INIT_INVALID_ARGUMENT); the hint about a writable target is wrong too, and spec028_b.rs:185 asserts only non-zero so it hides this. Blast radius: skills check/doctor share the same mapping",
+  "worktree_dirty": false
+}

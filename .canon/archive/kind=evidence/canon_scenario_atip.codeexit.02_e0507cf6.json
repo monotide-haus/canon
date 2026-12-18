@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-option-values",
+    "role": "implementer",
+    "session_id": "s-0-37-option-values"
+  },
+  "at": "2026-11-05T15:25:08.405528Z",
+  "attachments": [
+    {
+      "case": "atip_codeexit_02_an_approved_brief_takes_the_call_and_an_edit_after_the_approval_is_stale",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "3c07b00179b92c311b2d141e0b1c9db321cf3887dcc37a73b70b6a40542398a8"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "965fd3dccd1265f6e584194abb2cb5cd4fbece70",
+  "digest": "sha256:9ed0d4231df570190c2589e84f922b91c42fd3f528f01fdc73b602a5061c9d1c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "524c1688bb7fadaf4b5ae38ec529d433d40ffa3c",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 194,
+  "scenario_id": "atip.codeexit.02",
+  "schema": 3,
+  "staging_id": "3b912e8e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

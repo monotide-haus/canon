@@ -1,0 +1,30 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-08T17:16:47.330199Z",
+  "attachments": [
+    {
+      "case": "cart.add.01 adding an item puts it in the cart",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "reports/junit.xml",
+      "sha256": "b7cbf09d38648bf6cab5ccf5a647f737a3b49fda43b5679209f84ded60ed1e9f"
+    }
+  ],
+  "authority": "unrecorded",
+  "digest": "sha256:8e4d6f77c36789e335d4ae3473fb3c4c73062e05cfa7f5cc7d07a129cf466570",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test"
+  },
+  "kind": "evidence",
+  "project_id": "root",
+  "run_seq": 1,
+  "scenario_id": "cart.add.01",
+  "schema": 3,
+  "staging_id": "a1b7245bcd59",
+  "verification": "faithful"
+}

@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-40",
+    "role": "implementer",
+    "session_id": "s-0-40-impl"
+  },
+  "at": "2026-11-09T12:10:53.440569Z",
+  "attachments": [
+    {
+      "case": "authoring_init_32_standard_starter_adds_a_failure_case_and_says_how_to_reach_strict",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "0ffa51f8158cf2feedb33fcf6c195750e398adbaa27a0696964cd35a593930fa"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "e617e7a4cc544dc36881af95127c3ae6ef13906a",
+  "digest": "sha256:55eaabbf677a097e2f157b5d9b0e13d21d7f38c7846d171be4f3fdc4e5e2c8c8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "/Volumes/External/wt/canon/next-0.40/target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "d4f00082ac81fd9277817e48078fba478f03d5d3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 868,
+  "scenario_id": "authoring.init.32",
+  "schema": 3,
+  "staging_id": "12bfb91a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

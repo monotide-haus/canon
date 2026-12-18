@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-l0",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-l0"
+  },
+  "at": "2026-10-31T13:42:45.674210Z",
+  "attachments": [
+    {
+      "case": "snapshot::tests::atip_check_24_a_copy_is_independent_of_its_source",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-l0-junit.xml",
+      "sha256": "16adea9a8e529a1dfb6e9a898f5d5f0a11ef4bc9515c7b3fa5f60db531e88d7a"
+    },
+    {
+      "case": "exec::tests::atip_check_24_every_invocation_runs_in_a_fresh_copy_of_the_setup_state_with_home_inside_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-l0-junit.xml",
+      "sha256": "16adea9a8e529a1dfb6e9a898f5d5f0a11ef4bc9515c7b3fa5f60db531e88d7a"
+    },
+    {
+      "case": "atip_check_24_the_setup_runs_once_and_every_invocation_starts_from_a_fresh_copy_of_its_state",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-l0-junit.xml",
+      "sha256": "16adea9a8e529a1dfb6e9a898f5d5f0a11ef4bc9515c7b3fa5f60db531e88d7a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:b3924db8a25ba6b24b8611b673de4f71b3ceb13e882edd17a999b1d2def177a6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-33-atip-l0-junit.xml"
+  },
+  "evidence_sha": "25d198e7ce6132363a4ce307b7002121e526474e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 24,
+  "scenario_id": "atip.check.24",
+  "schema": 3,
+  "staging_id": "bb00e0e1",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

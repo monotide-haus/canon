@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-49",
+    "role": "reviewer",
+    "session_id": "rev-0-49-r2"
+  },
+  "at": "2026-12-04T13:14:19.380003Z",
+  "authority": "unrecorded",
+  "code_tree": "b193fe8aaf578f8e3f5e30057ef3faad7e3a0e0a",
+  "digest": "sha256:1f8114a9acf5cc35f3a4c73279fea052b018f5e8fc200d8c869aff8e5fb3fe63",
+  "kind": "review",
+  "pin": "0ad90c5ab0feb02429f7bf01b05c93f35e4fe7fe",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:skills_install_62_check_and_doctor_name_each_orphan_with_the_fix",
+          "junit:skills_install_62_check_ignores_unselected_providers_and_files_already_gone"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "2cc111958b362b57f530beca76d1ee95407b69ffc6cff3df7d81803bcaf18e2d",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-49-atip-2/brief.md"
+  },
+  "review_id": "01M90K1ZBMA06SXZ77MRF6TPYM",
+  "reviewer": "rev-0-49",
+  "reviewer_harness": "omp",
+  "scenario_id": "skills.install.62",
+  "schema": 3,
+  "worktree_dirty": false
+}

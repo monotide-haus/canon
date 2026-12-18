@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T11:07:33.636048Z",
+  "attachments": [
+    {
+      "case": "gate_self_approval_05_the_authors_session_is_refused_under_any_actor_and_a_session_is_required",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ce1d8778d373cf12df9fdb72e1bde31cfb07c67a",
+  "digest": "sha256:43a455c36b4001c3573bec90ff9b0e0353513aef3eb20663ce2dff88e89ef813",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-model -p canon-store -p canon-gate -p canon-cli"
+  },
+  "evidence_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 38,
+  "scenario_id": "gate.self-approval.05",
+  "schema": 3,
+  "staging_id": "46c8fb53",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

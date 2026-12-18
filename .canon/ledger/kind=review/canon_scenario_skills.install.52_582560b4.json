@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-38-provider-option",
+    "role": "reviewer",
+    "session_id": "s-0-38-provider-rev"
+  },
+  "at": "2026-11-06T16:01:23.744737Z",
+  "authority": "unrecorded",
+  "code_tree": "8a252e1cbceee75036a06bcb5a4d605274152096",
+  "digest": "sha256:434bf2a92fb6f99e3f53be30af74e076cfe6a9bf4880de834cdf4f0c899beb9f",
+  "kind": "review",
+  "pin": "a82e2ed3bda0f3c460f91cf4dbffb650a1f2ec68",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:skills_install_52_explicit_providers_rewrite_the_config_list_that_later_runs_follow"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "497785106dd61b0f00321191f16afe984806751ec14b4c2488d1825f3389e748",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-38-provider-option/brief.md"
+  },
+  "review_id": "01M6RSFRS0621YREJ75GGAFFE6",
+  "reviewer": "rev-0-38-provider-option",
+  "scenario_id": "skills.install.52",
+  "schema": 3,
+  "worktree_dirty": false
+}

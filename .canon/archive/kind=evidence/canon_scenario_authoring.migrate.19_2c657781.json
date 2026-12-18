@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-gateclean",
+    "role": "implementer",
+    "session_id": "s-0-35-gateclean"
+  },
+  "at": "2026-11-03T13:41:37.855833Z",
+  "authority": "unrecorded",
+  "code_tree": "5fa34d9990fac810dff64b76d91ad772e6cd06b9",
+  "digest": "sha256:ecdd4b06bbe287c8e7d6951afe7b8da257f23cf15c8232e4edb83600b3c2653a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test legacy_migrate migrate_detection"
+  },
+  "evidence_note": {
+    "summary": "canon-0-35 gate clean: command re-run on the current tree: cargo nextest run --workspace (default profile, 3732 tests; the test of this record passed), from the clean worktree"
+  },
+  "evidence_sha": "af11ec7eff43d33029b50ee4c5c5d2a23fb31450",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 274,
+  "scenario_id": "authoring.migrate.19",
+  "schema": 3,
+  "staging_id": "4050409f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

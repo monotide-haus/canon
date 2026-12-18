@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "m3-impl"
+  },
+  "at": "2026-10-11T14:58:47.058564Z",
+  "authority": "unrecorded",
+  "digest": "sha256:a5c3940d919f5a8d63a2cb433a00f4f2be372814b9cf1b2a2d3c30f310ff351b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test skills_install skills_install_41 && cargo test -p canon-cli --test conformance (skills-check-outdated-lock)"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 16,
+  "scenario_id": "skills.install.41",
+  "schema": 3,
+  "staging_id": "42597b5487cd",
+  "verification": "faithful"
+}

@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix0522",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T21:36:27.814679833Z",
+  "attachments": [
+    {
+      "case": "context_status_68_no_step_names_a_sync_while_readers_refresh",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a1ad7fa948d4b839239795ea424b44f501cea3b0",
+  "digest": "sha256:e7f03714d2a21f6c5789bd1b3458fe765c41b3b18748d3001a64a0c8f81b3904",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --no-fail-fast (sandbox, tree b2dc906c3)"
+  },
+  "evidence_sha": "b2dc906c3edbefbfff5da8f59ac883807586c183",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1462,
+  "scenario_id": "context.status.68",
+  "schema": 3,
+  "staging_id": "2b63bc43",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix053",
+    "role": "implementer",
+    "session_id": "Fix053-s1"
+  },
+  "at": "2026-12-10T05:06:12.582467474Z",
+  "attachments": [
+    {
+      "case": "retention::tests::tier_durability_10_the_audit_file_is_created_restrictively",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "31f6726e9df2dce038bbc46e43a84212a5bceaecf33c538e9fef843530ade307"
+    },
+    {
+      "case": "retention::tests::tier_durability_10_an_unopenable_audit_file_is_an_error",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "31f6726e9df2dce038bbc46e43a84212a5bceaecf33c538e9fef843530ade307"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "3aebea74666a3f0c55e143cd39c5cf1c159be5e5",
+  "digest": "sha256:d5a068fe2ddd2d91df72972ffae8b5d64269652e43f0b637ff7498bd61d4da18",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "da2b3784195069500e9d3b447d7e9f44c29b6f1a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 374,
+  "scenario_id": "tier.durability.10",
+  "schema": 3,
+  "staging_id": "75764faa",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

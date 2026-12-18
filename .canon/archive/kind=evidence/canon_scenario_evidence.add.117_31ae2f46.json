@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-sb-f2",
+    "role": "implementer",
+    "session_id": "sb-f2-2026-10-26"
+  },
+  "at": "2026-10-26T13:01:18.171479606Z",
+  "authority": "unrecorded",
+  "code_tree": "f7ba8b5614b4f63b960ebc2269b5c555b5debc6d",
+  "digest": "sha256:1d5206b00d1001c137ecf95e8be1bd4d8f78f4f3c018d4f4f2bd668b630168d3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_storage_gate evidence_add_117_artifacts_verify_names_a_bound_file_the_store_lost_and_exits_1"
+  },
+  "evidence_sha": "b5bb0837c492eabacbbdfeb303af3aa97bbbcc58",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 157,
+  "scenario_id": "evidence.add.117",
+  "schema": 3,
+  "staging_id": "cb957f5adbc3",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

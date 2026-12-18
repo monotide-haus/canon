@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-ln",
+    "role": "implementer",
+    "session_id": "ln-2026-10-26"
+  },
+  "at": "2026-10-26T18:09:32.541179928Z",
+  "authority": "unrecorded",
+  "code_tree": "a63296920ba393b2da8dc7715fead8017ec5435e",
+  "digest": "sha256:5ffe2040bd012f198263cf9f4a2ffe2d3981447d852ab40bcc136efe33d24dab",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test ledger_naming ledger_naming_08_sqlite_key_conflict_rolls_the_batch_back"
+  },
+  "evidence_sha": "b42cf3d7aa61f1636780eb859e9a20a1c6420194",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 8,
+  "scenario_id": "ledger.naming.08",
+  "schema": 3,
+  "staging_id": "4242b159",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

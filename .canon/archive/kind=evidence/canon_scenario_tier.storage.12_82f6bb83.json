@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-sb-f2",
+    "role": "implementer",
+    "session_id": "sb-f2-2026-10-26"
+  },
+  "at": "2026-10-26T13:01:11.381192253Z",
+  "authority": "unrecorded",
+  "code_tree": "f7ba8b5614b4f63b960ebc2269b5c555b5debc6d",
+  "digest": "sha256:86b96330ce9cbd6f8c766dc5f7b92e38e2eb17796c574862f973e6a14da2954d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_storage_gate tier_storage_12_ledger_compact_previews_the_superseded_versions_then_moves_them_on_the_previewed_digest"
+  },
+  "evidence_sha": "b5bb0837c492eabacbbdfeb303af3aa97bbbcc58",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 18,
+  "scenario_id": "tier.storage.12",
+  "schema": 3,
+  "staging_id": "be8549fbe703",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

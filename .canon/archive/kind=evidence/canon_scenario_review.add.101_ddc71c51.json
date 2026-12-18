@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-rl",
+    "role": "implementer",
+    "session_id": "rl-2026-10-26"
+  },
+  "at": "2026-10-26T19:08:09.945704116Z",
+  "authority": "unrecorded",
+  "code_tree": "463d6ce08fdbcd6c85c53060ee7326430658f413",
+  "digest": "sha256:763df760b03e677fcc79fe3c5d1d25f4231563745715d121958d6677415de1c9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test record_links"
+  },
+  "evidence_note": {
+    "summary": "record_links integration test of this scenario passes"
+  },
+  "evidence_sha": "fc849088f19c6c65cd95dddd2eed392b899582b2",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 80,
+  "scenario_id": "review.add.101",
+  "schema": 3,
+  "staging_id": "fa033414",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

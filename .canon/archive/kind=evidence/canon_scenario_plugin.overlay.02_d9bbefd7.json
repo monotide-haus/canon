@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-l0",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-l0"
+  },
+  "at": "2026-10-31T14:15:55.442079Z",
+  "authority": "unrecorded",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:8188d4ca447ef142571d4db6d0ca83c677a79a113001719416f32484bb577729",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-plugin --lib undeclared_field_is_rejected"
+  },
+  "evidence_sha": "25d198e7ce6132363a4ce307b7002121e526474e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 36,
+  "scenario_id": "plugin.overlay.02",
+  "schema": 3,
+  "staging_id": "b4ad4134",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

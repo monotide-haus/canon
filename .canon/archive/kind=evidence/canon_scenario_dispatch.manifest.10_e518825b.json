@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix0522",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T20:09:07.813322334Z",
+  "attachments": [
+    {
+      "case": "dispatch_manifest_10_adapter_authorize_on_a_missing_response_file_is_refused_as_a_fixable_invocation",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full-minus4.xml",
+      "sha256": "cf35b1fb90f27e7034cf33ef9e77b352b19c021af485a5cd1558cbaada1ecd5e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "23f240fc95bf972b0bd2ac4ce1bf0f3e4f71a6d8",
+  "digest": "sha256:bbe84babbf1ca844a90396e6e6d9796516c53aff500e356f428bf0622ff16828",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace (sandbox, tree 1bda95961; four tests re-run alone)"
+  },
+  "evidence_sha": "f5bd04441ea46eb0f27bf62590b957484564a6bf",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1548,
+  "scenario_id": "dispatch.manifest.10",
+  "schema": 3,
+  "staging_id": "d929f3ef",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-057-r3",
+    "role": "reviewer",
+    "session_id": "01a27e15-1ecc-7124-9b50-3ecfd62f8094"
+  },
+  "at": "2026-12-16T09:06:55.948632Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-57-fixes",
+  "code_tree": "5c1c6ce221d2ed59b62cc2e6b6421e7e03ad2f30",
+  "digest": "sha256:4586dd41fcf470ad9c7f0e3f2e06c8eb1f4ea3c10fab0ed85d958a56ddc2bf2d",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9Z1M06BZY2Q0KD3FGY2TPPM",
+  "reviewed_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "reviewer": "canon-reviewer-057-r3",
+  "round": 3,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "P2 F4 cross-review OPEN_BLOCKER reads plan reviews from the ledger only (delegation.rs plan_reviews over ctx.reviews, context.rs read_corpus_kind), but archive.rs classify groups plan reviews per reviewer (review|<project>|change-<c>|plan|<reviewer>), so a reviewer's own later plan review moves its earlier one to the archive. Reviewer A: revise + open blocker, then A: approve on the same digest without closing it -> A's blocker's review is no longer read and --delegated passes. Fix: select the blockers by the review ids of every plan review of the current digest read with history (read_history, as review_exists does), or say this case is by design; add the failure path. Blast radius: briefs get/status/dashboard plan-review state.",
+  "worktree_dirty": false
+}

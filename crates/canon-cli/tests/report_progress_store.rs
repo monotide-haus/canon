@@ -6,6 +6,7 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+mod support;
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -101,7 +102,8 @@ fn fresh_repo_with_tasks() -> tempfile::TempDir {
     let brief = repo.join(".canon/changes/add-login/brief.md");
     let mut text = fs::read_to_string(&brief).unwrap();
     text.push_str("\nApproved: journey 2026-10-12 — \"go\"\n");
-    fs::write(&brief, text).unwrap();
+    fs::write(&brief, &text).unwrap();
+    support::seed_approved_change_state(repo, "add-login", &text);
     ok(run_canon(&["ingest-plans"], repo), "ingest-plans");
     dir
 }
@@ -203,6 +205,8 @@ fn report_generation_11_a_missing_progress_db_is_no_rows_and_an_unreadable_one_f
         "reading never creates the progress db"
     );
 
+    fs::create_dir_all(repo.join(".canon")).unwrap();
+    fs::write(repo.join(".canon/format"), "0.58\n").unwrap();
     fs::write(
         repo.join(".canon/progress.db"),
         "not a sqlite database, just text\n".repeat(64),
@@ -281,7 +285,7 @@ fn report_generation_12_a_record_in_both_tiers_counts_once() {
     );
 }
 
-/// A repo with the default `storage:` block and no `.canon/progress.db` yet.
+/// A repo with the default `storage:` block, the 0.58 format marker, and no `.canon/progress.db` yet.
 fn repo_with_progress_path() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     fs::write(
@@ -289,6 +293,8 @@ fn repo_with_progress_path() -> tempfile::TempDir {
         "storage:\n  mode: local\n  attachments: git\n",
     )
     .unwrap();
+    fs::create_dir_all(dir.path().join(".canon")).unwrap();
+    fs::write(dir.path().join(".canon/format"), "0.58\n").unwrap();
     dir
 }
 

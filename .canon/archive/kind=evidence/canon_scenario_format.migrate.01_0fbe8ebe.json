@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-058b",
+    "role": "implementer",
+    "session_id": "ses_6ebda7a83f05b3f7aad0f115"
+  },
+  "at": "2026-12-18T03:53:24.648633139Z",
+  "attachments": [
+    {
+      "case": "format_migrate_01_preview_and_commit_upgrade_records_refs_approvals_ssh_and_premis",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "ce14da5fa4f815e8d384ba1bd02f42de7093011109a259dfeb6893bde0f67a66"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "e7ff86ae6097025ba67ce579bf456124e4eaaeb3",
+  "digest": "sha256:6d862f7ffe90e9815b903336cc6e301afa1d6fdf8eca483b43b5e8c8023a1d1d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "./target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "b8e3f279eea732b05826a55cbc54cd65baae51f9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1,
+  "scenario_id": "format.migrate.01",
+  "schema": 3,
+  "staging_id": "4e133365",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

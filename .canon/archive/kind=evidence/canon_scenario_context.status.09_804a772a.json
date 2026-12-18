@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "acceptance-rerun-014"
+  },
+  "at": "2026-10-10T18:33:49.431959Z",
+  "authority": "unrecorded",
+  "digest": "sha256:b27a9298709c83bf4871df8f67febb7d932ac36a9d57a01ab708cfafe9f2ea27",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test status status_on_an_unsynced_corpus_points_at_inventory_sync"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 16,
+  "scenario_id": "context.status.09",
+  "schema": 3,
+  "staging_id": "2999c16f8b5a",
+  "verification": "faithful"
+}

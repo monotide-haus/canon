@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-ci-speed",
+    "role": "implementer"
+  },
+  "at": "2026-12-15T17:54:33.066120Z",
+  "attachments": [
+    {
+      "case": "gate_code_scopes_15_an_empty_list_is_malformed_and_declares_no_scope",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "8d0720e933182bbc4655943c0614f0fcd911c1180d64115f3bad2f0c822df2d5"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "aee18c5907e1c7994d1c19db83120f0fb35090ea",
+  "digest": "sha256:cdc3cd39cffa3df5095ab39f2777d09480db607445c32708aa91aefcaef7466b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "nextest --workspace on adb1f4d16: 3947 run, 3947 passed, 26 ignored; CI run 49590504782 green"
+  },
+  "evidence_sha": "adb1f4d164ff643a5e3654d661a34c8877befacc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 477,
+  "scenario_id": "gate.code-scopes.15",
+  "schema": 3,
+  "staging_id": "a6381e3b",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

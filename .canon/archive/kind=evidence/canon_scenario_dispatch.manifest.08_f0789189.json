@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:25:40.424438127Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:8c0587374575ead16c400702ed6bfe6100dba1d63d28a91048f8619741c7bb0b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_dispatch_demo dispatch_manifest_08_adapter_authorize_reports_execution_authorized_when_the_policy_budget_covers_the_declared_capabilities"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 59,
+  "scenario_id": "dispatch.manifest.08",
+  "schema": 3,
+  "staging_id": "d3fbf05a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

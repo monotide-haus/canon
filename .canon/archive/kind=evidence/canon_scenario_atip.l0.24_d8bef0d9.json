@@ -1,0 +1,219 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T15:23:36.728436259Z",
+  "attachments": [
+    {
+      "case": "atip_l0_24_a_directory_that_cannot_be_written_refuses_with_exit_2_and_changes_nothing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_a_write_that_fails_after_the_first_record_is_exit_1_write_failed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_change_new_refuses_a_read_only_change_store_before_creating_the_change",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_change_defer_and_drop_into_a_read_only_ledger_are_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_change_reopen_into_a_read_only_ledger_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_context_pack_add_into_a_read_only_canon_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_artifacts_store_into_a_read_only_blob_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_ingest_records_into_a_read_only_trajectory_store_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_dispatch_begin_into_a_read_only_canon_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_plugin_sync_into_a_read_only_ledger_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_export_into_a_read_only_canon_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_dispatch_end_into_a_read_only_manifest_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_ingest_plans_into_a_read_only_change_store_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_inventory_sync_into_a_read_only_ledger_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_gate_promote_into_a_read_only_ledger_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_prompt_add_into_a_read_only_canon_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_ledger_compact_refuses_a_read_only_ledger_before_moving_a_version",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_divergence_resolve_and_defer_into_a_read_only_ledger_are_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_tier_age_and_purge_refuse_a_read_only_store_before_moving_or_removing_a_record",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_report_snapshot_into_a_read_only_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_skills_install_into_a_read_only_repo_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_subject_adopt_and_unadopt_into_a_read_only_ledger_are_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_subject_move_into_a_read_only_ledger_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_subject_new_into_a_read_only_ledger_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "atip_l0_24_report_build_into_a_read_only_canon_directory_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "strategy::atip_l0_24_strategy_rollback_into_a_read_only_strategy_store_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    },
+    {
+      "case": "strategy::atip_l0_24_strategy_promote_into_a_read_only_strategy_store_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "8c1e601081554d3e7a14ea27d040658c18ed8f9e",
+  "digest": "sha256:fd149eb5fbaca086ee06c88d3601cd327ead38d295257efa9a14f8d5cf5b67b3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3980 passed, 1 skipped) from the clean tree at 2c5ea809f, --rev 2c5ea809f, Rust 1.100.0"
+  },
+  "evidence_sha": "2c5ea809f9baceebd42d7a33804afcda6379223e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1220,
+  "scenario_id": "atip.l0.24",
+  "schema": 3,
+  "staging_id": "57f4c7a8",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

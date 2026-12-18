@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-rename",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-rename"
+  },
+  "at": "2026-11-04T01:45:59.386142Z",
+  "attachments": [
+    {
+      "case": "atip_skillsshow_08_a_wrong_line_in_a_guide_is_found",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "ba5a010ebe1bc917e181afdc3b128ff59397df4b19bf2fde7787fb1ec4695966"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "fd5ff77d390f83b70a1ae4e08b732597b761c000",
+  "digest": "sha256:875ff7f293bc3caa65b0b81ac442725728245a2a10fadcf8d7794b4a5308c4ae",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "1c1d3e3d2a416e22a802e077da04c6e8915e6d23",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 63,
+  "scenario_id": "atip.skillsshow.08",
+  "schema": 3,
+  "staging_id": "21ddd844",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

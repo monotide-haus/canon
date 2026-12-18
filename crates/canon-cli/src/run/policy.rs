@@ -15,6 +15,7 @@ pub fn run(cmd: PolicyCommand) -> ExitCode {
             relayed_via,
             relay_ref,
             actor,
+            idempotency_key,
             repo,
             json,
             ..
@@ -40,12 +41,13 @@ pub fn run(cmd: PolicyCommand) -> ExitCode {
             let quoted_from = relay
                 .as_ref()
                 .and_then(|_| crate::relay::quoted_from_of(&call));
-            ExitCode::from(crate::policy_approval::run_approve_with_quote(
+            ExitCode::from(crate::policy_approval::run_approve_with_options(
                 &repo,
                 &approver,
                 note.as_deref(),
                 relay.as_ref(),
                 quoted_from.as_ref(),
+                idempotency_key.as_deref(),
                 json,
             ))
         }

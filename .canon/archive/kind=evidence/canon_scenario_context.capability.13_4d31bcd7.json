@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-crate",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-crate"
+  },
+  "at": "2026-10-31T11:29:54.553403Z",
+  "authority": "unrecorded",
+  "code_tree": "2616c5f76f0225e15c6fd4a6e267a4cbab925413",
+  "digest": "sha256:9bb638f5c666f670001f8796bb193f3e4021a690088542de1be0e5ad15eee36c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test context context_header_warns_when_no_policy_enforces_coverage"
+  },
+  "evidence_note": {
+    "summary": "context: 1 passed, 0 failed, 4 filtered out @ 48824ebe"
+  },
+  "evidence_sha": "48824ebef2c708ffedff3e293f91d60cecb522e9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 376,
+  "scenario_id": "context.capability.13",
+  "schema": 3,
+  "staging_id": "1c4b55aa",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

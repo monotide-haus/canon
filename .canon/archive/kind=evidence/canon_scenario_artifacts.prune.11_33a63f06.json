@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-artifacts-prune",
+    "role": "implementer",
+    "session_id": "s-0-38-artifacts-prune"
+  },
+  "at": "2026-11-06T10:00:28.061804Z",
+  "attachments": [
+    {
+      "case": "artifacts_prune_11_a_tier_that_refuses_the_delete_or_cannot_be_listed_stops_the_run",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "060b80809b11513726471b839e7ae355d83f3c00c97894f0c42510ed8d9f7d81"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b1b13a6bfb598c90bbfdac7343e28faab213ac6c",
+  "digest": "sha256:06974dca810565f970e0cc8305abfef12cca4b3aff86611ff0213457884623b2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "3328e7aeccdb4880a3f069c6df67b72a86237961",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 25,
+  "scenario_id": "artifacts.prune.11",
+  "schema": 3,
+  "staging_id": "f5507499",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

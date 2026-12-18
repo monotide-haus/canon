@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-36-codes",
+    "role": "reviewer",
+    "session_id": "s-0-36-codes-rev"
+  },
+  "at": "2026-11-04T02:14:33.743738Z",
+  "authority": "unrecorded",
+  "code_tree": "4f723b17ff85c8d50a57882448c2bdb2e375b5de",
+  "digest": "sha256:b81aac30b550f1ff1848e0bc0fdf92897676f3892839e07c50a24fa7b1bbb4ac",
+  "kind": "review",
+  "pin": "e47a669f838ed90d7cc79a72c7b35a10931464d8",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:skills_install_71_several_ids_are_human_only_and_the_hint_names_them_all"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "df03ca4578eb4c371b2ac12906089ca3d3e3ba0caf0826c5314bd196539b7068",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-36-codes-rename/brief.md"
+  },
+  "review_id": "01M6J5CBGF5PFK6CA4QN14NQRP",
+  "reviewer": "rev-0-36-codes",
+  "scenario_id": "skills.install.71",
+  "schema": 3,
+  "worktree_dirty": false
+}

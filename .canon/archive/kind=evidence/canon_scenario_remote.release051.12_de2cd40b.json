@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl051",
+    "role": "implementer",
+    "session_id": "s-0-51-impl"
+  },
+  "at": "2026-12-06T15:49:15.779618892Z",
+  "attachments": [
+    {
+      "case": "remote_release051_12_writes_are_refused_on_the_default_branch_offline_detached_and_without_access",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-remote.xml",
+      "sha256": "338d20fd3601549cb93b50e394240a1b1b601dbddf231513110b343cea5ec9dd"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "28cc1540e66486fe9dd838b271765311139cbc75",
+  "digest": "sha256:770774b8632cfa281767e0fe2d13d49be5152ff0a7f473aaa08ea205a5557e6d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 3a55848f474c89bd1e0b8d3f5f3f2684a166991d on forca-canon-e77bf8d8 (full.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "3a55848f474c89bd1e0b8d3f5f3f2684a166991d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 47,
+  "scenario_id": "remote.release051.12",
+  "schema": 3,
+  "staging_id": "18a66483",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

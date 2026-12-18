@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-changelog",
+    "role": "implementer",
+    "session_id": "s-0-32-changelog-impl"
+  },
+  "at": "2026-10-30T13:31:03.847195Z",
+  "attachments": [
+    {
+      "case": "gate_check_release_flag_engages_release_trust_check_but_ordinary_run_stays_silent_on_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-32-changelog-junit.xml",
+      "sha256": "fe63c4ba113bb08b4004625a5d55771e2e8df35d56d41e35718430b8edc2c0ca"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "31c05f0a84077d4671b27f24b63e1c6d7b56337a",
+  "digest": "sha256:06b1b7cc82ad4e8a5d1e0edd9f27c9964ae5fbab5cfde6b2caa956e40ec2e20a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test gate gate_check_release_flag_engages_release_trust_check_but_ordinary_run_stays_silent_on_it"
+  },
+  "evidence_sha": "703994368d0b26994d4ad2c9aa9cabd36cad2875",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 230,
+  "scenario_id": "gate.check.05",
+  "schema": 3,
+  "staging_id": "5b820baa",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

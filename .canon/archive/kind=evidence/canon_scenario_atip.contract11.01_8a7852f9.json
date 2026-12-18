@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-stored",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-stored"
+  },
+  "at": "2026-11-04T07:00:38.411025Z",
+  "attachments": [
+    {
+      "case": "atip_contract11_01_every_envelope_declares_the_contract_and_its_version_and_a_registry_answer_names_its_kind",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "7cd272aee8f1094478a1812fe4d322ca0be7995b5d9a2c8f7ac605e0d2342548"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c5e3806744e604803aeea8898d8fd1f44abfee76",
+  "digest": "sha256:aec70b0b76fdcdfc4f7fe30900873d13cddfe5dfb91cf4ef6b37e96fadd61e2f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "d190c746c425a734d9a14ad505a43eba1bbeb16b",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 168,
+  "scenario_id": "atip.contract11.01",
+  "schema": 3,
+  "staging_id": "3ffce50f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

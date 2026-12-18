@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-028",
+    "role": "implementer",
+    "session_id": "canon-impl-028-2"
+  },
+  "at": "2026-10-23T14:44:18.648395377Z",
+  "authority": "unrecorded",
+  "code_tree": "7c7d06847373654dafedac3630eedcda014eea0e",
+  "digest": "sha256:0b6b38324ab90d331865106241943ff1990233f87f83c662e66bac00cd179d21",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test migrate_pins migrate_pins_08"
+  },
+  "evidence_note": {
+    "summary": "migrate_pins migrate_pins_08: 1 passed, 0 failed, 7 filtered out @ 335b01af"
+  },
+  "evidence_sha": "335b01afbd64a84dae00ea92d878d2e0ff50de42",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 67,
+  "scenario_id": "authoring.migrate.17",
+  "schema": 3,
+  "staging_id": "082cc13f7617",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

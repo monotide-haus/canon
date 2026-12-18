@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:28:35.634157916Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:923ff47390bf596c3ffc5c44d68758b9b0f90859be89473dc9b35c3e21c016ab",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test skills_install canonical_check_and_doctor_report_legacy_codex_remnant_with_fix"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 175,
+  "scenario_id": "skills.install.10",
+  "schema": 3,
+  "staging_id": "172f7db9",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

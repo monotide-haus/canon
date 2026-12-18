@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-plan-jcs",
+    "role": "implementer",
+    "session_id": "s-0-35-plan-jcs"
+  },
+  "at": "2026-11-02T20:20:41.300220Z",
+  "attachments": [
+    {
+      "case": "atip_planjcs_02_an_unprefixed_digest_and_a_changed_character_are_plan_stale_and_change_nothing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit.xml",
+      "sha256": "b266d396d1708bf91625afe2742659a026260f21bc3f5d593d5b15ac4e7fd3ec"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "8e3278d006c012d2e1f6e196b0a7775609cda73f",
+  "digest": "sha256:792a546355622df2eca1e43ff2d0d590bafe95424fcf9374fbf2e92132156921",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace (4038 passed)"
+  },
+  "evidence_sha": "ea7d15afb1916d3b75e6f3f3195e4aa2baed3c42",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2,
+  "scenario_id": "atip.planjcs.02",
+  "schema": 3,
+  "staging_id": "1a342cc1",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

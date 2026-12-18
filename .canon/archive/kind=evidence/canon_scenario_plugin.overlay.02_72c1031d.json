@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-45",
+    "role": "implementer",
+    "session_id": "s-0-45-impl"
+  },
+  "at": "2026-11-19T16:01:06.556376232Z",
+  "authority": "unrecorded",
+  "code_tree": "1d7c8052ff22700a37fcc0e7962bf4eac6436406",
+  "digest": "sha256:1a1d1f127c5d4798910adc5cfb19698d764aa4300ba5361ec854b6b98a44abbd",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-plugin --lib undeclared_field_is_rejected"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-plugin --lib undeclared_field_is_rejected: passes in the workspace nextest run at ed612d724 on Rust 1.100.0 (workspace nextest)"
+  },
+  "evidence_sha": "ed612d72429f87cb869eca74f9b25bea0c45f9dc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 127,
+  "scenario_id": "plugin.overlay.02",
+  "schema": 3,
+  "staging_id": "2955864a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

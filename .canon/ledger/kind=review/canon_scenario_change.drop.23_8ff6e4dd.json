@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-49",
+    "role": "reviewer",
+    "session_id": "rev-0-49-r2"
+  },
+  "at": "2026-12-04T13:14:19.380003Z",
+  "authority": "unrecorded",
+  "code_tree": "b193fe8aaf578f8e3f5e30057ef3faad7e3a0e0a",
+  "digest": "sha256:3eefbd0b3e82e2bcf5a4ba48abdc978a189eaacbd82b5a92e9adbc4d31f67ac3",
+  "kind": "review",
+  "pin": "0ad90c5ab0feb02429f7bf01b05c93f35e4fe7fe",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:change_drop_23_a_gitignore_without_the_reinclude_ignores_the_records_and_init_made_repos_do_not",
+          "junit:change_drop_23_a_tree_without_the_change_and_an_agent_without_the_humans_answer_are_refused",
+          "junit:change_drop_23_this_repos_gitignore_does_not_ignore_change_state_records"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "ae920402a58644b599e86658ce54a0e2d3b5fd5489a9376bcd66fc5524f4a2f4",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-49-atip-2/brief.md"
+  },
+  "review_id": "01M90K1ZBMA06SXZ77MRF6TPYM",
+  "reviewer": "rev-0-49",
+  "reviewer_harness": "omp",
+  "scenario_id": "change.drop.23",
+  "schema": 3,
+  "worktree_dirty": false
+}

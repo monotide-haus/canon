@@ -1,0 +1,62 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Plan050",
+    "role": "implementer",
+    "session_id": "s-0-50-impl"
+  },
+  "at": "2026-12-05T09:12:08.261194Z",
+  "attachments": [
+    {
+      "case": "atip_release050_12_a_relay_file_that_cannot_be_written_refuses_before_the_line_is_written",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "be3772f57028ffbf29ed9026bf7e527485584d42f52928501ab0f4edb524ce94"
+    },
+    {
+      "case": "atip_release050_12_no_ref_and_no_entry_creates_no_file_and_a_human_approval_has_no_relay",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "be3772f57028ffbf29ed9026bf7e527485584d42f52928501ab0f4edb524ce94"
+    },
+    {
+      "case": "atip_release050_12_a_write_that_fails_after_the_checks_puts_the_line_back",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "be3772f57028ffbf29ed9026bf7e527485584d42f52928501ab0f4edb524ce94"
+    },
+    {
+      "case": "atip_release050_12_a_ref_without_relayed_via_and_a_ref_with_a_space_are_refused_and_nothing_is_written",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "be3772f57028ffbf29ed9026bf7e527485584d42f52928501ab0f4edb524ce94"
+    },
+    {
+      "case": "atip_release050_12_an_approval_without_a_ref_drops_the_earlier_ref",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "be3772f57028ffbf29ed9026bf7e527485584d42f52928501ab0f4edb524ce94"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "78e2c507cc5945ec7593f665d607ab258b3ac380",
+  "digest": "sha256:3dc82998ed86f9b41344123999005bdb2a643fe7a942953a3d3c5422c2e61af3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "4a935089fab42c5f86a6a15cb2da2b7a73d066ea",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 15,
+  "scenario_id": "atip.release050.12",
+  "schema": 3,
+  "staging_id": "1080d4d4",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

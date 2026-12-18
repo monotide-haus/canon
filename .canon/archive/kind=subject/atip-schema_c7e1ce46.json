@@ -1,0 +1,21 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-10-31T17:28:59.565136Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-34-atip-schema-doc",
+    "canon-0-34-atip-constraints"
+  ],
+  "digest": "sha256:02366807243fcd2c6179ea444f730d81ee2a51eed2e146fde94256f7d1db92fe",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "atip-schema",
+  "summary": "schema tree, group and command documents with value types, typed defaults, constraints, domains, validators and output schemas",
+  "title": "ATIP: canon's atip/1 L1 self-description (schema)"
+}

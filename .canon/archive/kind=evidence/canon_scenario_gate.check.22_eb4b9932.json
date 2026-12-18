@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-changelog",
+    "role": "implementer",
+    "session_id": "s-0-32-changelog-impl"
+  },
+  "at": "2026-10-30T13:31:29.694429Z",
+  "attachments": [
+    {
+      "case": "a_stored_blob_keeps_a_rewritten_report_provable_and_a_lost_one_is_stale_evidence",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-32-changelog-junit.xml",
+      "sha256": "fe63c4ba113bb08b4004625a5d55771e2e8df35d56d41e35718430b8edc2c0ca"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "31c05f0a84077d4671b27f24b63e1c6d7b56337a",
+  "digest": "sha256:94cc4bea647286f5a56cf2a56e03041b2c1b8a1201643f74b4c945ff5225e4dc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test evidence_store a_stored_blob_keeps_a_rewritten_report_provable_and_a_lost_one_is_stale_evidence"
+  },
+  "evidence_sha": "703994368d0b26994d4ad2c9aa9cabd36cad2875",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 251,
+  "scenario_id": "gate.check.22",
+  "schema": 3,
+  "staging_id": "e3f65e27",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

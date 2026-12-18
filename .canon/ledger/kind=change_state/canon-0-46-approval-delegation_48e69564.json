@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "canon-BEA",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-11-30T18:12:58Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:8bc9fe4c5e99ce4db560d33fe58cde5cf729311f42e759ee890aaf31ef8d3d9a",
+  "change_id": "canon-0-46-approval-delegation",
+  "code_tree": "015da5e386c11c3c068fee90e2981b6b5dd47729",
+  "digest": "sha256:de9e072a4d594abdac711f82ec11b1c072c8029d721def1dffd000e09495b62a",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-11-30T18:12:58Z — \"Owner delegated plan approval (2026-12-01: 위임 시 P0/P1을 고쳐 없어지면 위임 통과); independent plan review r2 approve with no P0/P1; the owner did not read the brief.\" (relayed by orchestrator canon-BEA via chat) (code tree 015da5e386c11c3c068fee90e2981b6b5dd47729) (brief sha256:8bc9fe4c5e99ce4db560d33fe58cde5cf729311f42e759ee890aaf31ef8d3d9a)",
+  "meaning": "approval",
+  "reason": "Owner delegated plan approval (2026-12-01: 위임 시 P0/P1을 고쳐 없어지면 위임 통과); independent plan review r2 approve with no P0/P1; the owner did not read the brief.",
+  "relay": {
+    "actor": "canon-BEA",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "Owner delegated plan approval (2026-12-01: 위임 시 P0/P1을 고쳐 없어지면 위임 통과); independent plan review r2 approve with no P0/P1; the owner did not read the brief."
+}

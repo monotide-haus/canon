@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T12:02:01.753310Z",
+  "attachments": [
+    {
+      "case": "checkbox::tests::approves_with_clean_faithful_evidence_and_carries_the_note_text",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ce1d8778d373cf12df9fdb72e1bde31cfb07c67a",
+  "digest": "sha256:688cf7251839dbd76dc02d6e48059e2f516b3924501ee0828ebfb339c4ac9dfc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "bound to the cases of its previous record in the workspace nextest run of canon-model, canon-store, canon-gate and canon-cli (3160 passed, 0 failed)"
+  },
+  "evidence_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 195,
+  "scenario_id": "gate.task.07",
+  "schema": 3,
+  "staging_id": "a6097a8a",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

@@ -1,0 +1,31 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "018-n5-impl",
+    "role": "implementer",
+    "session_id": "018-n5-impl"
+  },
+  "at": "2026-10-12T14:58:04.113425Z",
+  "attachments": [
+    {
+      "case": "platformer.hud.01: Pause freezes the simulation and resume continues it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "981cb37d2b968c12d5308bb69acef389f7bfa365740b969ba6075e1de0edef61"
+    }
+  ],
+  "authority": "unrecorded",
+  "digest": "sha256:5450cc01a0033b30ba78f75939769b9511c94650476a0b93fd947636042859f8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cd examples/platformer && bun run test:junit"
+  },
+  "kind": "evidence",
+  "project_id": "platformer",
+  "run_seq": 1,
+  "scenario_id": "platformer.hud.01",
+  "schema": 3,
+  "staging_id": "8437ead58bdb",
+  "verification": "faithful"
+}

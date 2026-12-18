@@ -20,7 +20,7 @@ use crate::hermetic;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
-use canon_model::envelope::{Actor, Envelope, RecordKind};
+use canon_model::envelope::{Actor, Envelope, RecordActivity, RecordKind};
 use canon_model::handoff::{DomainId, Handoff, HandoffBody, HandoffFields};
 use canon_model::ids::{
     ChangeId, HandoffId, ProjectId, RoleId, RunId, ScenarioId, SpecDigest, TaskId,
@@ -56,6 +56,12 @@ impl Fixture {
             "storage:\n  mode: local\n  attachments: git\n",
         )
         .unwrap();
+        std::fs::create_dir_all(root.path().join(".canon")).unwrap();
+        std::fs::write(
+            root.path().join(canon_model::paths::FORMAT_FILE),
+            format!("{}\n", canon_model::paths::FORMAT_VERSION),
+        )
+        .unwrap();
         Self { root }
     }
 
@@ -75,7 +81,7 @@ impl Fixture {
         let git = GitTier::new(self.git_root());
         let run_id = RunId::new();
         let record = Trajectory::new(
-            Envelope::new(1, RecordKind::Trajectory, at, actor()),
+            Envelope::current(RecordKind::Trajectory, at, actor()),
             run_id,
             None,
             None,
@@ -102,7 +108,7 @@ impl Fixture {
     ) -> WriteReceipt {
         let git = GitTier::new(self.git_root());
         let record = Scenario::new(
-            Envelope::new(1, RecordKind::Scenario, at, actor()),
+            Envelope::current(RecordKind::Scenario, at, actor()),
             ProjectId::parse(project_id).unwrap(),
             ScenarioId::parse(scenario_id).unwrap(),
             title,
@@ -123,7 +129,8 @@ impl Fixture {
     ) -> WriteReceipt {
         let git = GitTier::new(self.git_root());
         let record = Review::new(
-            Envelope::new(1, RecordKind::Review, at, actor()),
+            Envelope::current(RecordKind::Review, at, actor())
+                .with_activity(RecordActivity::ScenarioReview),
             ProjectId::parse(project_id).unwrap(),
             ScenarioId::parse(scenario_id).unwrap(),
             "reviewer",
@@ -145,7 +152,7 @@ impl Fixture {
     ) -> WriteReceipt {
         let git = GitTier::new(self.git_root());
         let record = Change::new(
-            Envelope::new(1, RecordKind::Change, at, actor()),
+            Envelope::current(RecordKind::Change, at, actor()),
             ChangeId::parse(change_id).unwrap(),
             title,
             "",
@@ -186,7 +193,7 @@ impl Fixture {
             fields: serde_json::json!({"tag": content_tag}),
         };
         let record = Handoff::new(HandoffFields {
-            envelope: Envelope::new(1, RecordKind::Handoff, at, actor()),
+            envelope: Envelope::current(RecordKind::Handoff, at, actor()),
             id: HandoffId::parse(id).unwrap(),
             chain_id: uuid::Uuid::new_v4(),
             parent_handoff_id: None,
@@ -318,4 +325,60 @@ pub fn declare_scenario_tagged(repo: &Path, project: &str, scenario_id: &str, ta
     let owner: String = tags.iter().map(|t| format!("  {t}\n")).collect();
     text.push_str(&format!("\n  {PROVENANCE}\n{owner}  @{scenario_id}\n  Scenario: {scenario_id} seeded\n    Given a step\n"));
     std::fs::write(file, text).unwrap();
+}
+
+/// Write a gen-3 `change_state` `approved` record matching `brief_text` (0.58b F4)
+/// and ensure `.canon/format` (`0.58`) exists so tests with minimal hand-seeded briefs
+/// read as approved without invoking `briefs check`.
+pub fn seed_approved_change_state(repo: &Path, change: &str, brief_text: &str) {
+    seed_approved_change_state_at(repo, change, brief_text, Utc::now());
+}
+
+/// [`seed_approved_change_state`] with an explicit timestamp `at`.
+pub fn seed_approved_change_state_at(
+    repo: &Path,
+    change: &str,
+    brief_text: &str,
+    at: DateTime<Utc>,
+) {
+    let format_path = repo.join(canon_model::paths::FORMAT_FILE);
+    if !format_path.exists() {
+        if let Some(parent) = format_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::write(
+            &format_path,
+            format!("{}\n", canon_model::paths::FORMAT_VERSION),
+        );
+    }
+    let ledger = GitTier::new(repo.join(".canon/ledger"));
+    let existing = ledger
+        .read(&canon_store::tier::TierQuery::kind(RecordKind::ChangeState))
+        .map_or_default(|r| r.records);
+    let supersedes = existing
+        .iter()
+        .filter_map(|raw| serde_json::from_value::<canon_model::ChangeState>(raw.0.clone()).ok())
+        .filter(|cs| cs.change_id.as_str() == change)
+        .max_by_key(|cs| cs.envelope.at)
+        .and_then(|cs| cs.envelope.digest);
+    let mut env = Envelope::current(
+        RecordKind::ChangeState,
+        at,
+        Actor::new("Journey", RoleId::parse("human").unwrap()),
+    );
+    env.authority = Some("decision:direct".to_string());
+    env.activity = Some(RecordActivity::Approval);
+    let mut cs = canon_model::ChangeState::new(
+        env,
+        ChangeId::parse(change).unwrap(),
+        canon_model::ChangeDecision::Approved,
+        "go",
+        Vec::new(),
+        "Journey",
+    );
+    cs.brief_digest = Some(canon_cli::brief::brief_digest(brief_text));
+    cs.words = Some("go".to_string());
+    cs.meaning = Some(canon_model::ApprovalMeaning::Approval);
+    cs.supersedes = supersedes;
+    ledger.write(&cs).unwrap();
 }

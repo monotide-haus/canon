@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "m2-impl"
+  },
+  "at": "2026-10-11T15:02:30.376561Z",
+  "authority": "unrecorded",
+  "digest": "sha256:8ace786da316853c329a0ee5fe7b96e0704403547c0ac80d13ad7ed794914778",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test write_path a_root_that_cannot_sync_is_named_and_a_dir_without_canon_yaml_is_never_written"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 15,
+  "scenario_id": "inventory.sync.42",
+  "schema": 3,
+  "staging_id": "7918101d31fa",
+  "verification": "faithful"
+}

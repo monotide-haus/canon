@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-39",
+    "role": "implementer",
+    "session_id": "s-0-39-impl"
+  },
+  "at": "2026-11-08T09:04:54.089557Z",
+  "attachments": [
+    {
+      "case": "finding_add_04_refuses_a_resolution_rev_on_every_non_fixed_disposition",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "91bad4a11583f2897b24f5ae7ff687f0431d6e8bc2c137fcc68a9fd8e50aac37"
+    },
+    {
+      "case": "finding_add_04_only_a_fixed_finding_carries_a_resolution_and_a_fixed_one_always_does",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "91bad4a11583f2897b24f5ae7ff687f0431d6e8bc2c137fcc68a9fd8e50aac37"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b9562dad12a2f04f09b8e3fca72e098f3876cef0",
+  "digest": "sha256:7113ab6bbbb79b44fcc2218d05044c3bc0306f1335f968b95cdd0207f2d8c305",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "d440295197b624ae2be1315fdfb170dbb9e61959",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 557,
+  "scenario_id": "finding.add.04",
+  "schema": 3,
+  "staging_id": "6af0143d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

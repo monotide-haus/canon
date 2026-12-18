@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-claim-l2",
+    "role": "implementer",
+    "session_id": "s-0-35-claim-l2"
+  },
+  "at": "2026-11-03T04:10:08.076013Z",
+  "attachments": [
+    {
+      "case": "schema::tests::atip_contract11_03_a_reason_and_a_warning_row_validate",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "1493b1d6c075d470757a84b52e6b9f0645c92e1bb56a282c880ca27e3630681f"
+    },
+    {
+      "case": "atip_contract11_03_a_source_over_the_limits_is_input_too_large_with_its_reason",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "1493b1d6c075d470757a84b52e6b9f0645c92e1bb56a282c880ca27e3630681f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "3c11756326eee1b6c0bed06135b1804a1ceda3ab",
+  "digest": "sha256:59e0ff92d7630c6547e5810666dcecffe05928ee3da629b6fab2161b9edefbed",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "cfec1a052e8f272e2e54793177195b8d5d83d94c",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 50,
+  "scenario_id": "atip.contract11.03",
+  "schema": 3,
+  "staging_id": "d43eef7e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

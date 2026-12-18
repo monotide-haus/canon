@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-027",
+    "role": "implementer",
+    "session_id": "canon-impl-027-1"
+  },
+  "at": "2026-10-22T05:09:58.180143Z",
+  "authority": "unrecorded",
+  "digest": "sha256:c3eecc5f4c8c8598771c815b61805d251109330f5bc85c51582ea2def7497607",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test repo_discovery -- every_command_that_needs_canon_state commands_that_run_without_a_canon_yaml"
+  },
+  "evidence_note": {
+    "summary": "repo_discovery every_command_that_needs_canon_state + commands_that_run_without_a_canon_yaml: 2 passed, 0 failed, 4 filtered out @ a4f9cdc1"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 44,
+  "scenario_id": "context.capability.24",
+  "schema": 3,
+  "staging_id": "a6905e20aaee",
+  "verification": "faithful"
+}

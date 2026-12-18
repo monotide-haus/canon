@@ -1,0 +1,16 @@
+{
+  "actor": {
+    "agent_id": "canon-inventory-sync"
+  },
+  "at": "2026-12-17T22:04:08.389577728Z",
+  "authority": "unapproved-policy",
+  "digest": "sha256:425a013a9698120331d5dfa23b9388aba6c52e6bc77a55c8377ba7f9dd4c5f4c",
+  "kind": "scenario",
+  "project_id": "root",
+  "removed": true,
+  "scenario_id": "cart.add.01",
+  "schema": 2,
+  "source_digest": "b2520759011c45d9f4face51d3af0ce2f0d11ef676d7c822b9d4bfe0e578e4bc",
+  "subject_id": "cart",
+  "title": "Adding an item puts it in the cart"
+}

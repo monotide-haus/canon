@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.208647Z",
+  "authority": "unrecorded",
+  "digest": "sha256:3c024c2c6b0446cbe5258d72b2d41bf74588ef57ba175292797e1e3abe8edcbd",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test plugin_sync a_second_porting_sync_over_an_unchanged_inventory_writes_zero_new_overlay_records"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 9,
+  "scenario_id": "plugin.overlay.09",
+  "schema": 3,
+  "staging_id": "7a3ba5d943a7",
+  "verification": "faithful"
+}

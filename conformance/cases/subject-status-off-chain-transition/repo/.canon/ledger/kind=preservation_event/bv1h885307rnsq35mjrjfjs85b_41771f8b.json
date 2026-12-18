@@ -1,0 +1,22 @@
+{
+  "actor": {
+    "agent_id": "canon-migrate",
+    "role": "system"
+  },
+  "at": "2026-01-01T01:34:18Z",
+  "authority": "decision:direct",
+  "detail": "pre-migration fixity check passed across 1 record file(s)",
+  "digest": "sha256:e5d4c6cb8a505acfa001e7be8d55d9a78a6c38496e70bb0c400e44a748cd1b80",
+  "event_type": "fixity check",
+  "idempotency_key": "fixity:sha256:5927861adc09a1b1d93696a579cca45ad6fcb7841db0747b113972f553c3b7ce",
+  "kind": "preservation_event",
+  "objects": [
+    {
+      "digest": "sha256:7b791442e6e8e99d7418b9d880298d4c6f65e3613c3c98dd2d5566dee3410454",
+      "ref": ".canon/ledger/kind=subject/checkout_98804f82.json"
+    }
+  ],
+  "operation_id": "BV1H885307RNSQ35MJRJFJS85B",
+  "outcome": "success",
+  "schema": 1
+}

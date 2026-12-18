@@ -1,0 +1,28 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "review-053a",
+    "role": "reviewer",
+    "session_id": "ses_36425cd847e7346972974ed8"
+  },
+  "at": "2026-12-09T06:48:08.304603139Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-53",
+  "code_tree": "e3b0990897cdeeebbad3b4d1c2e0918afbc1f180",
+  "digest": "sha256:d52bedb769700d51d22a80a46cfb5a7a106e44509eae3fec27e365a84419018f",
+  "disposition": "open",
+  "file_ref": "canon/skills/reference/canon-policy.md:40",
+  "introduced_by": "29bfbd7db2c31166d836f8c964cca805559a3cc2",
+  "kind": "finding",
+  "reviewed_sha": "dcd0fcfa73bde1a2ba5b3dd4dd6f7ff66302d1bc",
+  "reviewer": "review-053a",
+  "round": 1,
+  "scenario_ids": [
+    "authoring.release053.11"
+  ],
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "[P2 guides] canon-policy.md, the guide `canon skills get canon-policy` serves for the `delegation:` key, still says \"All four keys are required and unknown keys are refused\" and names none of kinds, untouched, when, touches, the AND rule, the `when` limit (record.change_id and record.subject_ids only) or the new `canon policy approve` after a scope edit. The brief file list named canon-gate.md, which has no delegation section. Blast radius: an owner writing the entry from the guide never learns the scope; no test reads this guide.",
+  "worktree_dirty": false
+}

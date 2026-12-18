@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T17:54:28.735173520Z",
+  "attachments": [
+    {
+      "case": "subject_lifecycle_31b_any_transition_accepts_a_reason_and_records_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "c07c0e39a4ed8772d929292b522524b6bf581517e89a4ce56807526e07c24ab0"
+    },
+    {
+      "case": "subject_lifecycle_31_a_reopen_needs_a_reason",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "c07c0e39a4ed8772d929292b522524b6bf581517e89a4ce56807526e07c24ab0"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b3ce6e4fb3da2da7c6c8d4963f72bdec1a06743d",
+  "digest": "sha256:c7964721ff88ac5e708ea1127a9d4c7c1288fc2f99cdc1c418f48e7213bd5777",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "round-3 fix: scenario text and test names follow what the test checks, bound to the nextest run of the touched test binaries at 7068ea73b, Rust 1.100.0"
+  },
+  "evidence_sha": "7068ea73b57c4d6ce5f53cf0a89d2f7aa308b61c",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1787,
+  "scenario_id": "subject.lifecycle.31",
+  "schema": 3,
+  "staging_id": "dd5a2256",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

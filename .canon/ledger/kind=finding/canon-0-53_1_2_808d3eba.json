@@ -1,0 +1,32 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "Fix053",
+    "role": "implementer",
+    "session_id": "Fix053-s1"
+  },
+  "at": "2026-12-10T05:09:53.293242571Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-53",
+  "code_tree": "e3b0990897cdeeebbad3b4d1c2e0918afbc1f180",
+  "digest": "sha256:1e198769f2e3924d6a3218e47e958d4bb262be843d966d235cc800f9a3d74d40",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/src/delegation.rs:589",
+  "introduced_by": "32efea2da7c049422ec9041894fd924f5f180f74",
+  "kind": "finding",
+  "reason": "fixed in e01bc8244 (round-1 fix of 2)",
+  "resolution_code_tree": "064df6225c9ce441da11ab37305ff7beb383945f",
+  "resolution_sha": "e01bc8244e265305615ab1ca229496f43c5edcef",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "dcd0fcfa73bde1a2ba5b3dd4dd6f7ff66302d1bc",
+  "reviewer": "review-053a",
+  "round": 1,
+  "scenario_ids": [
+    "review.release053.05"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "[P2 standards] delegation::steps judging each entry on its own scope is not pinned by review.release053.05: with the suite green (26/26) two mutations survive: (a) drop `.filter(|unmet| !unmet.is_scope())` at delegation.rs:601, so a brief outside every entry gets a planner `briefs check` step; (b) give every entry the first Ok result at :589, so a role outside the scope is told to run `briefs approve --delegated` and meets SCOPE_*. The test matches role and operation only, never the change id. Blast radius: the next steps of `canon status` in every repo with a scoped delegation.",
+  "worktree_dirty": false
+}

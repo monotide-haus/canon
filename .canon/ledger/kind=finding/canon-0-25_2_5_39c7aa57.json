@@ -1,0 +1,25 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-impl-025",
+    "role": "implementer",
+    "session_id": "canon-impl-025-1"
+  },
+  "at": "2026-10-21T13:26:23.020600542Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-25",
+  "digest": "sha256:6c78bea4a503a8b973d98b08977c60e5a3e1fb90054d5c6a632c099cfe782c39",
+  "disposition": "fixed",
+  "kind": "finding",
+  "reason": "fixed by re-attesting report.dashboard.04 naming both the cargo test and the bun unavailable-banner test at 8aac5e0",
+  "resolution_sha": "8aac5e0f477d0ba2fd82cc06ba41cf6a05a51bea",
+  "reviewer": "canon-reviewer-025",
+  "round": 2,
+  "scenario_ids": [
+    "report.dashboard.04"
+  ],
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "summary": "report.dashboard.04's 'the panels page shows that instead of panels' is proven by packages/dashboard/test/unavailable-banner.test.ts (passes: bun test, 1 pass), but the evidence record names only `cargo test -p canon-cli --test dashboard_briefs report_dashboard_04`; the bun test is not part of the attested check. Re-attest with both commands."
+}

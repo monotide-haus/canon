@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-39-gitstale",
+    "role": "reviewer",
+    "session_id": "s-0-39-gitstale-rev"
+  },
+  "at": "2026-11-08T07:41:51.682720Z",
+  "authority": "unrecorded",
+  "code_tree": "084fb79d31fa4eb89922ff92cd18931af69634b0",
+  "digest": "sha256:a60338250e7ed62c8fd3b862dd531fb7bc43fc84a01282a11ac9b74a9df0c3f4",
+  "kind": "review",
+  "pin": "d682e18ddf5cbdce5eba95735b10def5e5ae2e4f",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_staleness_scope_07_a_full_clone_has_every_base_and_says_nothing"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "595595695898b1e4812363a67b9d445e5187ff9b3cb455cac10e765f83c74171",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-39-staleness-scope/brief.md"
+  },
+  "review_id": "01M6X1PH62V4XXAA184ZXD0YVW",
+  "reviewer": "rev-0-39-gitstale",
+  "scenario_id": "gate.staleness-scope.07",
+  "schema": 3,
+  "worktree_dirty": false
+}

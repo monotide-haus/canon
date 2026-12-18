@@ -1,0 +1,36 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-31T16:43:43.313857Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-spec-backfill",
+    "canon-0-30-rust-sweep",
+    "canon-0-30-ledger-naming",
+    "canon-0-30-record-links",
+    "canon-0-31-cli-ids",
+    "canon-0-31-brief-format",
+    "canon-0-31-loop",
+    "canon-0-33-atip-l0",
+    "canon-0-33-atip-crate"
+  ],
+  "digest": "sha256:3f1ff4fb3787a813a3c944696b26251667ef6d568ace07216523c8412b378002",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "status_reason": {
+    "actor": {
+      "agent_id": "orchestrator-main",
+      "role": "orchestrator",
+      "session_id": "s-0-33-orch"
+    },
+    "reason": "0.33 ATIP L0: changes reviewed, gate clean"
+  },
+  "subject_id": "context-capability",
+  "summary": "",
+  "title": "Context: the authoring-surface capability query"
+}

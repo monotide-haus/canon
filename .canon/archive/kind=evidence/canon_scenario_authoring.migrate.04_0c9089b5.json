@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-refusals-fix",
+    "role": "implementer",
+    "session_id": "s-0-36-refusals-fix"
+  },
+  "at": "2026-11-04T10:08:48.851756Z",
+  "attachments": [
+    {
+      "case": "authoring_migrate_04_an_existing_destination_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "e9cb74c023ab9b2ae65cb7f9ea743b4078c5bd03c50a8db9c8ada1e084db1f12"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c9a5819061188acb352b7288b65c62ad458fcd38",
+  "digest": "sha256:617de7ea479dabb36cc1d8e36c73cf2eccd8687e8ef3cdcce6860156b615af97",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "56499ba18041cda113a7cf2dcff93d6b13026848",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 453,
+  "scenario_id": "authoring.migrate.04",
+  "schema": 3,
+  "staging_id": "00f1f264",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

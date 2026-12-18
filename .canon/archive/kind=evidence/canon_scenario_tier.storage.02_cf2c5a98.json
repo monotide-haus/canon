@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:37:49.068170973Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:e68ec5ee500883edb355378d4879471924c273996d99f5ed109697c65d3f259f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-store --lib policy::tests::class_mismatched_backend_fails_loud_with_a_hint"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 31,
+  "scenario_id": "tier.storage.02",
+  "schema": 3,
+  "staging_id": "e4f2a2e6",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-ln",
+    "role": "implementer",
+    "session_id": "ln-2026-10-26"
+  },
+  "at": "2026-10-26T18:10:06.413410076Z",
+  "authority": "unrecorded",
+  "code_tree": "a63296920ba393b2da8dc7715fead8017ec5435e",
+  "digest": "sha256:272923cea089c4bbf40566473b2995782e4d1055c43fe61a9cec552acbb9f5a3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test ledger_migrate ledger_migrate_09_revert_restores_the_tree_the_sqlite_file_and_the_index"
+  },
+  "evidence_sha": "b42cf3d7aa61f1636780eb859e9a20a1c6420194",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 9,
+  "scenario_id": "ledger.migrate.09",
+  "schema": 3,
+  "staging_id": "5031d9cb",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

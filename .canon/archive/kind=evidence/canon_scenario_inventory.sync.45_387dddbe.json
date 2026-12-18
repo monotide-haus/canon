@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "m2-impl"
+  },
+  "at": "2026-10-11T15:45:39.103843Z",
+  "authority": "unrecorded",
+  "digest": "sha256:498f3758806ccd501e24d1a650dc01df9dc23baeba38817ed08915ceb82fd27b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test write_path concurrent_syncs_and_refreshes_write_each_index_record_once"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 18,
+  "scenario_id": "inventory.sync.45",
+  "schema": 3,
+  "staging_id": "75762156debd",
+  "verification": "faithful"
+}

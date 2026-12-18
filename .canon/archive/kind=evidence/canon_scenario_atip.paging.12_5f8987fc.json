@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-paging-fields",
+    "role": "implementer",
+    "session_id": "s-0-34-paging-fields"
+  },
+  "at": "2026-11-01T12:36:36.867189Z",
+  "attachments": [
+    {
+      "case": "atip_paging_12_a_path_the_declaration_does_not_hold_is_usage_with_the_selectable_paths",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-paging-fields.xml",
+      "sha256": "48a43e40bf0e962904f8cd556c68803d8fcb29dfc567429e0f34bd412de6e714"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "85d3f2121351444d5a0ad8272b73f661db6e001d",
+  "digest": "sha256:9e98cd7e5e2a17f59c0880931c1af12a98988e9e63c7b4be3b276309f1ddd570",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/junit-paging-fields.xml"
+  },
+  "evidence_sha": "67ea7ee00f6c6800f4d14a0b3dec9fceefd6fe07",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 12,
+  "scenario_id": "atip.paging.12",
+  "schema": 3,
+  "staging_id": "cceac058",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

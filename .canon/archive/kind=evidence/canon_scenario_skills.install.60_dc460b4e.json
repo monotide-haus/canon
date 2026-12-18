@@ -1,0 +1,40 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix0522",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T21:36:27.814679833Z",
+  "attachments": [
+    {
+      "case": "skills_install_60_a_dropped_file_replaced_by_a_symlink_is_kept_and_never_followed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    },
+    {
+      "case": "skills_install_60_install_keeps_a_dropped_file_whose_bytes_changed_and_reports_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a1ad7fa948d4b839239795ea424b44f501cea3b0",
+  "digest": "sha256:79fa360116aa6e77a0aec5659fb2eadcd60ba942aeb9f930eb672bbcfd32951e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --no-fail-fast (sandbox, tree b2dc906c3)"
+  },
+  "evidence_sha": "b2dc906c3edbefbfff5da8f59ac883807586c183",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1889,
+  "scenario_id": "skills.install.60",
+  "schema": 3,
+  "staging_id": "26bbbf0c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-stored",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-stored"
+  },
+  "at": "2026-11-04T07:00:38.411025Z",
+  "attachments": [
+    {
+      "case": "authoring_brief_check_03_a_section_in_another_script_is_judged_in_its_own_language",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "7cd272aee8f1094478a1812fe4d322ca0be7995b5d9a2c8f7ac605e0d2342548"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c5e3806744e604803aeea8898d8fd1f44abfee76",
+  "digest": "sha256:6e644f2e70d8ae0e1ea8a4ec17397a0ac1a8f2e96b4b35ef02d4bdc7243f0087",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "d190c746c425a734d9a14ad505a43eba1bbeb16b",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 435,
+  "scenario_id": "authoring.brief-check.03",
+  "schema": 3,
+  "staging_id": "720f5418",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

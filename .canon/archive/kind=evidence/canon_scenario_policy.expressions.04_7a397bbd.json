@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-39",
+    "role": "implementer",
+    "session_id": "s-0-39-impl"
+  },
+  "at": "2026-11-08T09:42:51.487362Z",
+  "authority": "unrecorded",
+  "code_tree": "b9562dad12a2f04f09b8e3fca72e098f3876cef0",
+  "digest": "sha256:ff636d1a5cb516b6765ff0e3dffc2bab096a7c77ab65df64b700277ef9ef9884",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-policy --lib select_on_a_dyn_field_stays_runtime_deferred"
+  },
+  "evidence_note": {
+    "summary": "0.39 gate clean: command re-run on the current tree: cargo nextest run --workspace (default profile, 4001 tests; the test of this record passed), from the clean worktree"
+  },
+  "evidence_sha": "d440295197b624ae2be1315fdfb170dbb9e61959",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 146,
+  "scenario_id": "policy.expressions.04",
+  "schema": 3,
+  "staging_id": "245cb468",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

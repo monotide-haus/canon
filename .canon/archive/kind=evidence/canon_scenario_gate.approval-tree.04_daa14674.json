@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-ci-speed",
+    "role": "implementer"
+  },
+  "at": "2026-12-15T17:54:33.066120Z",
+  "attachments": [
+    {
+      "case": "gate_approval_tree_04_a_chore_over_unchanged_code_asks_for_no_evidence_only_its_change_review",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "8d0720e933182bbc4655943c0614f0fcd911c1180d64115f3bad2f0c822df2d5"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "aee18c5907e1c7994d1c19db83120f0fb35090ea",
+  "digest": "sha256:566a0e055bd87ea087a5ad2111d6a19cbfd26f8d09b22cffd5146c39e2ba9561",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "nextest --workspace on adb1f4d16: 3947 run, 3947 passed, 26 ignored; CI run 49590504782 green"
+  },
+  "evidence_sha": "adb1f4d164ff643a5e3654d661a34c8877befacc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 451,
+  "scenario_id": "gate.approval-tree.04",
+  "schema": 3,
+  "staging_id": "2a5beae7",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

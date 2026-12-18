@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-ln-fix",
+    "role": "implementer",
+    "session_id": "ln-fix-2026-10-26d"
+  },
+  "at": "2026-10-26T21:37:04.792267624Z",
+  "authority": "unrecorded",
+  "code_tree": "d32fd4db96dbc643d3ede05947b670234f833a64",
+  "digest": "sha256:adc5524e122f3c4a91ba6fdce11c2363953260d421ef3452286c473ad49c5a0e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test ledger_naming ledger_naming_23"
+  },
+  "evidence_sha": "e1a210be8e9d393b70907233ec2619579b357d3b",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 70,
+  "scenario_id": "ledger.naming.23",
+  "schema": 3,
+  "staging_id": "b4289250",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

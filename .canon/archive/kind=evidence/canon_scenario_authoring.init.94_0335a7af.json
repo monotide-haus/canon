@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-provider-option",
+    "role": "implementer",
+    "session_id": "s-0-38-provider-option"
+  },
+  "at": "2026-11-06T15:46:18.721629Z",
+  "attachments": [
+    {
+      "case": "authoring_init_94_an_unknown_provider_is_refused_and_nothing_is_written",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "ca3fd617961e15ed20451c359c630308e4357f13b8be1685ff33349b195923ac"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "8a252e1cbceee75036a06bcb5a4d605274152096",
+  "digest": "sha256:6d9632f7d878c20ea67555d55ec93e086e872359acbcdc47112d182eb9f61458",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "a82e2ed3bda0f3c460f91cf4dbffb650a1f2ec68",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 820,
+  "scenario_id": "authoring.init.94",
+  "schema": 3,
+  "staging_id": "81ba34f2",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

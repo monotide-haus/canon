@@ -1,0 +1,30 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-0-38-provider-option",
+    "role": "reviewer",
+    "session_id": "s-0-38-provider-rev"
+  },
+  "at": "2026-11-06T16:29:03.711074Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-38-provider-option",
+  "code_tree": "8a252e1cbceee75036a06bcb5a4d605274152096",
+  "digest": "sha256:374af51d02752c656e9b05fc5e32f4ecf0d674a7ff10db1efdc55500b1a6308e",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/src/skills.rs:1852",
+  "kind": "finding",
+  "resolution_code_tree": "875c9f914de1bca7210b612ab7a7e4655f8f7f39",
+  "resolution_sha": "e8c8b9a693c2313b0d89bb3a13c7710d4d220a04",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "a82e2ed3bda0f3c460f91cf4dbffb650a1f2ec68",
+  "reviewer": "rev-0-38-provider-option",
+  "round": 1,
+  "scenario_ids": [
+    "atip.provideroption.11"
+  ],
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "summary": "Vocabulary and names left by the rename, none wrong: the doctor `stray:` line says \"is not a selected provider (from --harness or --no-harness)\" while the help of the same command says harness, SkillsError::InvalidProvider says \"unknown provider\", and three bound tests are spelt atip_provideroption_05/09/10_..._harnesss_... (a doubled s from the bulk rename; they are the case names the evidence binds, so a rename means a re-bind).",
+  "worktree_dirty": false
+}

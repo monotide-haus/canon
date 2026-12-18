@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl052",
+    "role": "implementer",
+    "session_id": "s-0-52-impl"
+  },
+  "at": "2026-12-07T16:04:53.825358250Z",
+  "attachments": [
+    {
+      "case": "ledger_naming_17_a_guide_that_describes_the_029_layout_is_drift",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "04de3d7a45add3999ed3db5c5864d61b44569fec7df651f439a839425cdecf75"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a521a660fa760ea9bd4dd9109fba066474fa9436",
+  "digest": "sha256:859ccf272549a25d1aa88dc28ab6db7a70f1da64b51a8bd6ff514cbb64a2aa88",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 4d763be4fc188657e4008a33a3428112ee2280a6 on forca-canon-e77bf8d8 (full052.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "4d763be4fc188657e4008a33a3428112ee2280a6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1265,
+  "scenario_id": "ledger.naming.17",
+  "schema": 3,
+  "staging_id": "57ce903c",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

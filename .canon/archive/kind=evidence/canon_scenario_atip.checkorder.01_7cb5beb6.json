@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix0522",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T21:36:27.814679833Z",
+  "attachments": [
+    {
+      "case": "atip_checkorder_01_the_earliest_failure_to_parse_answers",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full2.xml",
+      "sha256": "151fe31e8cbc58dc256157d77a633733e0784d4d3d7517f07478557fb3b6d977"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a1ad7fa948d4b839239795ea424b44f501cea3b0",
+  "digest": "sha256:e4ef7e73590d7f50b1a2080b1174741598623bef73823f8a3096625a0b457a2e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --no-fail-fast (sandbox, tree b2dc906c3)"
+  },
+  "evidence_sha": "b2dc906c3edbefbfff5da8f59ac883807586c183",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 963,
+  "scenario_id": "atip.checkorder.01",
+  "schema": 3,
+  "staging_id": "e47bc132",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

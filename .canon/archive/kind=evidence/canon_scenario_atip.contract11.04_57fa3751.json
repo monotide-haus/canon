@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-claim-1-4",
+    "role": "implementer",
+    "session_id": "s-0-36-claim-1-4"
+  },
+  "at": "2026-11-04T16:32:16.161730Z",
+  "attachments": [
+    {
+      "case": "atip_contract11_04_every_input_error_the_corpus_froze_has_a_registered_reason",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "f257ea64d67ac9e696d56031c66e90a6dc065e6b030fa221b23552c59c905ae6"
+    },
+    {
+      "case": "atip_contract11_04_every_reason_canon_emits_is_registered_under_its_code_and_a_missing_one_fails",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "f257ea64d67ac9e696d56031c66e90a6dc065e6b030fa221b23552c59c905ae6"
+    },
+    {
+      "case": "atip_contract11_04_no_source_emits_input_invalid_or_input_too_large_without_a_registered_reason",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "f257ea64d67ac9e696d56031c66e90a6dc065e6b030fa221b23552c59c905ae6"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "1a7e5489a2fa6ba2c22e4911438181e75f895c06",
+  "digest": "sha256:9d09286279d74d1c60d400b9b59835ac15a11c941a9c6867469c19ae720a376d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "examples/platformer/reports/junit.xml"
+  },
+  "evidence_sha": "5d9c3a6a70c16b3251dcddbc196a2de3a0ff0c41",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 282,
+  "scenario_id": "atip.contract11.04",
+  "schema": 3,
+  "staging_id": "baef524d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

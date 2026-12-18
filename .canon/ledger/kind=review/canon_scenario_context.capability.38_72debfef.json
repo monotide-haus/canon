@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-36-audit",
+    "role": "reviewer",
+    "session_id": "s-0-36-audit-rev"
+  },
+  "at": "2026-11-04T18:21:44.460681Z",
+  "authority": "unrecorded",
+  "code_tree": "6351a9f6f2b8bafcf85cd509563cd7109f30e7af",
+  "digest": "sha256:55c34f146ac095d59f8f32319be5d8b230a61443be934c66b42c386a47ffcc76",
+  "kind": "review",
+  "pin": "4b1732a54c54fc3b84f257210a1c362255dd004f",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:commands_are_the_spec_leaves_each_role_uses"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "d345c4344b4277258e379834504c5599029c6a7bb8a0d9481af9c18e506806a6",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-36-evidence-audit/brief.md"
+  },
+  "review_id": "01M6KWQA4CY535HAS4V541J49D",
+  "reviewer": "rev-0-36-audit",
+  "scenario_id": "context.capability.38",
+  "schema": 3,
+  "worktree_dirty": false
+}

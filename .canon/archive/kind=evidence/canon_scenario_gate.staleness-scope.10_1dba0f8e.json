@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-39",
+    "role": "implementer",
+    "session_id": "s-0-39-impl"
+  },
+  "at": "2026-11-08T08:09:31.685425Z",
+  "attachments": [
+    {
+      "case": "gate_staleness_scope_10_no_git_on_the_path_is_counted_as_git_unavailable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".reports/green.xml",
+      "sha256": "49007e45e13be01dd6122b2979a25c3c4f0768994fbc0dc6ff2e2a9e8d9e047c"
+    },
+    {
+      "case": "gate_staleness_scope_10_a_name_that_is_not_utf8_in_the_range_is_counted_as_git_unavailable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".reports/green.xml",
+      "sha256": "49007e45e13be01dd6122b2979a25c3c4f0768994fbc0dc6ff2e2a9e8d9e047c"
+    },
+    {
+      "case": "gate_staleness_scope_10_a_range_diff_that_runs_past_its_deadline_is_counted_as_git_unavailable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".reports/green.xml",
+      "sha256": "49007e45e13be01dd6122b2979a25c3c4f0768994fbc0dc6ff2e2a9e8d9e047c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "997b9b68cc804295ebb670643a5003ed9ec4c027",
+  "digest": "sha256:2420906991b77f94879726b1167a1df351f7ccb38c6558aaa061b91d1c2ec754",
+  "evidence": {
+    "kind": "test-run",
+    "ref": ".reports/green.xml"
+  },
+  "evidence_sha": "b199582ad158ed0d79eeea7e2b6305df337f06e5",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 15,
+  "scenario_id": "gate.staleness-scope.10",
+  "schema": 3,
+  "staging_id": "2b4a39ae",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

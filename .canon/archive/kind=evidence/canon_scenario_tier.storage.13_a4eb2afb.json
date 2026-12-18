@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:38:02.901057290Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:7a159e9f2beb8ec68e5daafec7630ed561405016c4f85a5874db0072ce366d2f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_storage_gate tier_storage_13_ledger_compact_refuses_a_plan_that_changed_a_commit_without_a_digest_and_a_ledger_with_no_archive"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 42,
+  "scenario_id": "tier.storage.13",
+  "schema": 3,
+  "staging_id": "51f25890",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

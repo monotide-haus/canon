@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-gateclean",
+    "role": "implementer",
+    "session_id": "s-0-35-gateclean"
+  },
+  "at": "2026-11-03T14:37:07.986305Z",
+  "attachments": [
+    {
+      "case": "install_materializes_claude_and_codex_and_lock",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "76ee50abdd55b5c003a0ff251ce2cbd353b9df70f13438feb73a58c6ca57f8e1"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "5fa34d9990fac810dff64b76d91ad772e6cd06b9",
+  "digest": "sha256:0e74bdf8289fbaa0c2c1a9425879d9a56e09723f0e7b79975df4892fd79ee250",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "canon-0-35 gate clean: the same cases re-run on the current tree: cargo nextest run --workspace (default profile, 3732 tests)"
+  },
+  "evidence_sha": "af11ec7eff43d33029b50ee4c5c5d2a23fb31450",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 372,
+  "scenario_id": "skills.install.01",
+  "schema": 3,
+  "staging_id": "3770e6dc",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

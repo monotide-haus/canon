@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-l0",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-l0"
+  },
+  "at": "2026-10-31T13:59:09.262212Z",
+  "attachments": [
+    {
+      "case": "canonical_check_and_doctor_report_legacy_codex_remnant_with_fix",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-l0-junit.xml",
+      "sha256": "16adea9a8e529a1dfb6e9a898f5d5f0a11ef4bc9515c7b3fa5f60db531e88d7a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:6a10fdde8a21497e0ec7975b2f505224d282d8162bdb54a396787baebb1cf503",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-33-atip-l0-junit.xml"
+  },
+  "evidence_sha": "25d198e7ce6132363a4ce307b7002121e526474e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 305,
+  "scenario_id": "skills.install.10",
+  "schema": 3,
+  "staging_id": "76322fb0",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

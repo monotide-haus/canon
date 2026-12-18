@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-37-approval-evidence",
+    "role": "reviewer",
+    "session_id": "s-0-37-approval-evidence-rev"
+  },
+  "at": "2026-11-05T12:18:05.619361Z",
+  "authority": "unrecorded",
+  "code_tree": "51492c3cde315611b434fcb960e8b2a61be95724",
+  "digest": "sha256:2ceca7088a16e643e67eecc4eea801ac694b4c8e76f502e382a1b406a31bf869",
+  "kind": "review",
+  "pin": "dd758decc5cf88e1569cd1cd9335fd4307f91b88",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_approval_tree_03_the_page_the_command_and_a_relay_record_the_tree_alike"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "8a3c2ae064129c810332d4ff61b3c75f34efe5c113e24f17ed2d7fd0def0c009",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-37-approval-evidence/brief.md"
+  },
+  "review_id": "01M6NTA5NK704Z21QV48ZAX0ZT",
+  "reviewer": "rev-0-37-approval-evidence",
+  "scenario_id": "gate.approval-tree.03",
+  "schema": 3,
+  "worktree_dirty": false
+}

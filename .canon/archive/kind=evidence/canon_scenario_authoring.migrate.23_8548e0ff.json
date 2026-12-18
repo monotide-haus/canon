@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl051",
+    "role": "implementer",
+    "session_id": "s-0-51-impl"
+  },
+  "at": "2026-12-06T12:54:17.074161620Z",
+  "attachments": [
+    {
+      "case": "authoring_migrate_23_a_changed_plan_is_refused_and_a_brief_edited_after_approval_stays_changed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "17c1541472cbf93711478c4f7cfaf6412012de91b9e630dedbe4eef4124b51e8"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "adc3a604041ced13eae296f9f1bf9318b24a883b",
+  "digest": "sha256:1da5ac3643982c99ac136c89f6a9fb3bfbfa5aa72891b916a6a87fa5c8ea3988",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 7cb3742375bca250876f07633ec91ee2fc78d2d1 on forca-canon-e77bf8d8 (full.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "7cb3742375bca250876f07633ec91ee2fc78d2d1",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1172,
+  "scenario_id": "authoring.migrate.23",
+  "schema": 3,
+  "staging_id": "6c05876a",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-027",
+    "role": "implementer",
+    "session_id": "canon-impl-027-1"
+  },
+  "at": "2026-10-22T05:09:57.548656Z",
+  "authority": "unrecorded",
+  "digest": "sha256:ce1b2fbff4cb1b93b3ea8769c25f521dc708a0a4633fda60706b17a1023394ec",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test repo_discovery a_nested_directory"
+  },
+  "evidence_note": {
+    "summary": "repo_discovery a_nested_directory: 1 passed, 0 failed, 5 filtered out @ a4f9cdc1"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 58,
+  "scenario_id": "gate.check.101",
+  "schema": 3,
+  "staging_id": "3793de0dfd9b",
+  "verification": "faithful"
+}

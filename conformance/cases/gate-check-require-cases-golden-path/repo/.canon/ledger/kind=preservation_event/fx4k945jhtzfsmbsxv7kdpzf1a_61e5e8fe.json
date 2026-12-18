@@ -1,0 +1,34 @@
+{
+  "actor": {
+    "agent_id": "canon-migrate",
+    "role": "system"
+  },
+  "at": "2026-01-01T11:43:51Z",
+  "authority": "decision:direct",
+  "detail": "pre-migration fixity check passed across 4 record file(s)",
+  "digest": "sha256:6289599ad197a98d4be4cf69dadcfb1bd2fda418bf86eb13f57e7892620a331d",
+  "event_type": "fixity check",
+  "idempotency_key": "fixity:sha256:5391a977e40d8612bc539175f0a57d7408a06aae23c226fd3884104550b14498",
+  "kind": "preservation_event",
+  "objects": [
+    {
+      "digest": "sha256:3d6cce4c3602641e07a83eee6e4f5be27f5c2711ec3485c220564b05d010c2fb",
+      "ref": ".canon/ledger/kind=scenario/root_cart.add.01_617ecb61.json"
+    },
+    {
+      "digest": "sha256:d44f5425c6d1443ab2ee369f893720795a39c923a1a840d95056d040f07701c4",
+      "ref": ".canon/ledger/kind=scenario/root_cart.add.02_2e3aced7.json"
+    },
+    {
+      "digest": "sha256:8e2119c97f34037931fac048f29577a7a458816736211c5818ead66e8eed7c90",
+      "ref": ".canon/ledger/kind=scenario/root_cart.remove.01_d285f5b2.json"
+    },
+    {
+      "digest": "sha256:d2798bfe012b5ecb629c342b0738be33f806b40d9869923011c5b6bb6682814a",
+      "ref": ".canon/ledger/kind=scenario/root_cart.remove.02_b7d12cc0.json"
+    }
+  ],
+  "operation_id": "FX4K945JHTZFSMBSXV7KDPZF1A",
+  "outcome": "success",
+  "schema": 1
+}

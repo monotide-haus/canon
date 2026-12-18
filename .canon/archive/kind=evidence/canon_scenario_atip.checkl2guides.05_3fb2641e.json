@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l2b",
+    "role": "implementer",
+    "session_id": "s-0-35-check-l2b"
+  },
+  "at": "2026-11-02T20:59:02.269671Z",
+  "attachments": [
+    {
+      "case": "atip_checkl2guides_05_a_line_with_a_pipe_is_skipped_and_reported_and_a_placeholder_is_replaced_by_a_valid_value",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit-0-35-check-l2b.xml",
+      "sha256": "0474b61edd76c1a02fe258e23714470da9fa4aff0e4cf4633e6002e9dfc175bf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "20fe1f32037994a8b834db07968a075fb306f935",
+  "digest": "sha256:e3da895764d4ee2115a5d8b9b5d75fa354c3c0e67a6b2b2514ea0a9cd0cccdf3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit-0-35-check-l2b.xml"
+  },
+  "evidence_sha": "aa6ca67b67d6b4d1795fb533fc25d1c7993a3ba7",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 33,
+  "scenario_id": "atip.checkl2guides.05",
+  "schema": 3,
+  "staging_id": "b2243fef",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

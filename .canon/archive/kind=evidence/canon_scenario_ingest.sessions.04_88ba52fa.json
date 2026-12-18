@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:23:24.092873785Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:d19128e11b8a3c6930e8b4af81e93ebb85a6aea570f12cea8eff0e14902357c8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-ingest --test claude_ingest_integration a_sidechain_transcript_normalizes_to_a_root_run_plus_one_child_run_per_subagent"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 46,
+  "scenario_id": "ingest.sessions.04",
+  "schema": 3,
+  "staging_id": "2b56689f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

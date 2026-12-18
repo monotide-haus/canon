@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-10T16:00:19.980515Z",
+  "authority": "unrecorded",
+  "digest": "sha256:65f0e32d34da39691d9c44d30e6c459ebe4f97746aa77be3a323a1951597ec76",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test status status_names_the_spec_root_when_several_are_configured"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 12,
+  "scenario_id": "context.status.12",
+  "schema": 3,
+  "staging_id": "db604063c494",
+  "verification": "faithful"
+}

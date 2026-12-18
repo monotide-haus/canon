@@ -1,0 +1,27 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "stale222",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T08:58:25.062243122Z",
+  "authority": "unrecorded",
+  "code_tree": "ed7168b1a9d7c7f68e477899f31d56ca40ac2c7e",
+  "digest": "sha256:9101a460878523d50d69cae10a2958348294dbe0220c53d4b8c16e408b9c963d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib a_broken_spec_coverage_section_does_not_discard_the_rest_of_the_file"
+  },
+  "evidence_note": {
+    "summary": "passes in the workspace nextest run at 044629912 on Rust 1.100.0 (3878 tests, 0 failed)"
+  },
+  "evidence_sha": "0446299120d1303ab0ac369eb698779b9615ad12",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 264,
+  "scenario_id": "policy.expressions.09",
+  "schema": 3,
+  "staging_id": "67b8e637",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

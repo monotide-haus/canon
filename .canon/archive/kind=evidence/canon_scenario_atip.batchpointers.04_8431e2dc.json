@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-rename",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-rename"
+  },
+  "at": "2026-11-04T01:45:59.386142Z",
+  "attachments": [
+    {
+      "case": "atip_batchpointers_04_the_first_item_failing_is_exit_one_at_index_zero_and_the_field_is_only_the_index",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "ba5a010ebe1bc917e181afdc3b128ff59397df4b19bf2fde7787fb1ec4695966"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "fd5ff77d390f83b70a1ae4e08b732597b761c000",
+  "digest": "sha256:b66fc74a9749656e9c40fe03c50caec5771dd9b15acc0cf0ec1abec063a56dd4",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "1c1d3e3d2a416e22a802e077da04c6e8915e6d23",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 50,
+  "scenario_id": "atip.batchpointers.04",
+  "schema": 3,
+  "staging_id": "bd4527e9",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

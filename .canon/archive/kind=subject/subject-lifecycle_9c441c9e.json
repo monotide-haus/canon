@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-26T09:52:57.483347704Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep"
+  ],
+  "digest": "sha256:e4e1c2153da3615eec1782179dcf325e0ff24c814d0fefca6ae79f245a5ae118",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "verifying",
+  "subject_id": "subject-lifecycle",
+  "summary": "",
+  "title": "Subject: the durable product unit and its status ladder"
+}

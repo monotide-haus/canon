@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-49",
+    "role": "implementer",
+    "session_id": "s-0-49-impl"
+  },
+  "at": "2026-12-04T12:25:49.861168Z",
+  "attachments": [
+    {
+      "case": "ingest_removal_16_the_old_evidence_of_a_tombstoned_scenario_is_not_stale_evidence",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon/artifacts/sha256/caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e",
+      "sha256": "caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b193fe8aaf578f8e3f5e30057ef3faad7e3a0e0a",
+  "digest": "sha256:79b9ad785e8d3ab2afe8aa52494f16a6d32a5eff97374f06ab80d70dad67c72f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": ".canon/artifacts/sha256/caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e"
+  },
+  "evidence_sha": "9a625d6765965257c5f96a0b055fb2d7f8ec076a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 268,
+  "scenario_id": "ingest.removal.16",
+  "schema": 3,
+  "staging_id": "a90d21aa",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

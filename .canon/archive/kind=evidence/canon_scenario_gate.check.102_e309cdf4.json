@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:21:38.231692871Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:3a3399028bbd1b159933cce678ef29b26b888f14a6780a790201733acc8d252c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec028_a gate_check_102_nothing_examined_is_unverifiable_until_something_is"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 177,
+  "scenario_id": "gate.check.102",
+  "schema": 3,
+  "staging_id": "3d757dbe",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

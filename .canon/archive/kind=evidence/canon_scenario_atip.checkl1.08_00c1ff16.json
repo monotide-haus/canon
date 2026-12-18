@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l1",
+    "role": "implementer",
+    "session_id": "s-0-34-check-l1"
+  },
+  "at": "2026-11-01T16:29:55.839255Z",
+  "attachments": [
+    {
+      "case": "atip_checkl1_08_a_1_0_claim_has_no_warning_registry_and_no_hint_rule_and_a_warning_registry_that_disagrees_fails",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit.xml",
+      "sha256": "4a9ded99c16eb99ea72b3a31445581f42516df19f68283201eb43d98123fd44e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "7f111ed603c2b3d23938b021e7ca77d54e223bc5",
+  "digest": "sha256:1112d4efa0f7045cea264d4f5c2a7f2a8205e35ed98f46d64532f92371197bfb",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit.xml"
+  },
+  "evidence_sha": "a9d3e93cbd7c5a31a019938e800f4314aca55898",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 41,
+  "scenario_id": "atip.checkl1.08",
+  "schema": 3,
+  "staging_id": "f6070eda",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

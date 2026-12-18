@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-26T21:11:04.885307137Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep"
+  ],
+  "digest": "sha256:0f76f94abf11bd8eb017d6e178b49660dc5299968a321f0e3e75e3c54d72fd0c",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "subject_id": "format-corpus",
+  "summary": "",
+  "title": "Format: corpus validation against canon's format"
+}

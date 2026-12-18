@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-check-1-1",
+    "role": "implementer",
+    "session_id": "s-0-34-check-1-1"
+  },
+  "at": "2026-11-01T09:23:38.505159Z",
+  "attachments": [
+    {
+      "case": "exec::tests::atip_check_26_a_run_over_the_limit_is_killed_with_its_group_and_reported",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-34-check-1-1-r3-junit.xml",
+      "sha256": "9731d7f6c2b378d91a0b08f6e071bf0710510d872e6fd198667d4fd3978f0044"
+    },
+    {
+      "case": "atip_check_26_an_invocation_that_runs_over_the_time_limit_fails_its_check_with_the_reason",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-34-check-1-1-r3-junit.xml",
+      "sha256": "9731d7f6c2b378d91a0b08f6e071bf0710510d872e6fd198667d4fd3978f0044"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "5c007a0040a3a57f298e1c085e574f76b5b01dab",
+  "digest": "sha256:8864f82f050d133375e71cb6e59a0f77b72bba43f75c3a9a54cb9c95250983f3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-34-check-1-1-r3-junit.xml"
+  },
+  "evidence_sha": "10cdac9e3c8006fea7835e3e812562f1370ab9ff",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 374,
+  "scenario_id": "atip.check.26",
+  "schema": 3,
+  "staging_id": "e34a2768",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

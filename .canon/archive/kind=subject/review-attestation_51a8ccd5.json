@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T09:46:56.049929Z",
+  "authority": "unrecorded",
+  "digest": "sha256:f4eadb8dc615d66fd42c4e011747759111556ca19dec3df4b0e7981002483d01",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "review-attestation",
+  "summary": "",
+  "title": "Review: attributed per-scenario review verdict"
+}

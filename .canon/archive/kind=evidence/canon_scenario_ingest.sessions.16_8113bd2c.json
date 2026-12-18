@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-release-rc",
+    "role": "implementer",
+    "session_id": "s-0-35-release-rc"
+  },
+  "at": "2026-11-03T17:31:26.840101Z",
+  "attachments": [
+    {
+      "case": "ingest_sessions_16_the_other_hot_writers_print_the_hot_store_location_too",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f6775a15d0ff4615f437c8641b3263d41d73cf4566c6e10c68d3a8951e515d25"
+    },
+    {
+      "case": "ingest_sessions_16b_subject_and_change_writes_to_the_hot_store_print_its_location_too",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f6775a15d0ff4615f437c8641b3263d41d73cf4566c6e10c68d3a8951e515d25"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "072f5143aed20d6fa2cb86dc71161dab2ef64f66",
+  "digest": "sha256:165703f6a36e47ae683a65f2f5d91f4a061b9368136321cc3c588febd9dc0bc6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "e99d876f0e0420269ac93b2a1706b0debc5361a6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 101,
+  "scenario_id": "ingest.sessions.16",
+  "schema": 3,
+  "staging_id": "88c79ee3",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

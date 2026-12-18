@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-l0",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-l0"
+  },
+  "at": "2026-10-31T13:42:45.674210Z",
+  "attachments": [
+    {
+      "case": "ledger_migrate_10_sqlite_rows_take_their_0_30_keys",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-l0-junit.xml",
+      "sha256": "16adea9a8e529a1dfb6e9a898f5d5f0a11ef4bc9515c7b3fa5f60db531e88d7a"
+    },
+    {
+      "case": "ledger_migrate_10_a_postgres_row_holding_a_planned_key_with_other_json_refuses_the_run",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-l0-junit.xml",
+      "sha256": "16adea9a8e529a1dfb6e9a898f5d5f0a11ef4bc9515c7b3fa5f60db531e88d7a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:4f4484a33e6bc2481ea148bfb76ccf5ddcf93ea1ab0540fee844585fdea53923",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-33-atip-l0-junit.xml"
+  },
+  "evidence_sha": "25d198e7ce6132363a4ce307b7002121e526474e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 114,
+  "scenario_id": "ledger.migrate.10",
+  "schema": 3,
+  "staging_id": "40ff41f8",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

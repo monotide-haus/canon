@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-crate-0-35",
+    "role": "implementer",
+    "session_id": "s-0-35-crate"
+  },
+  "at": "2026-11-02T16:49:10.005534Z",
+  "attachments": [
+    {
+      "case": "plan::tests::atip_crateplan_09_a_digest_another_system_computed_is_compared_as_it_is",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/fix-sub-junit.xml",
+      "sha256": "ca8170bfdbc97153a705d475ace41f420c2c1f417a12fb9436d896fc63a7f3ad"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ca63c482407ec7d931beba874e366be6f5cb0dba",
+  "digest": "sha256:46fdc2dbe62a849a81851543166e830ede86880fd1c97d81010abf166cb82211",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/fix-sub-junit.xml"
+  },
+  "evidence_sha": "27c46c4990384c656563529d61653bf62408c4d3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 20,
+  "scenario_id": "atip.crateplan.09",
+  "schema": 3,
+  "staging_id": "2e7178a4",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

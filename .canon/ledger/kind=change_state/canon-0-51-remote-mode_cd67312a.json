@@ -1,0 +1,27 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "canon-ALB",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-06T04:09:56Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:090fabb7498c19d548830db82a1162ef18a1995c515848ceec56107c69af8ded",
+  "change_id": "canon-0-51-remote-mode",
+  "code_tree": "b1618f87ba3790620b7088ef82e3ae01be6fd615",
+  "digest": "sha256:1923be512109851e329a002ceba998bbf2d42517a3914718a0df47804fe62693",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-06T04:09:56Z — \"journey approved in guillotine #257: option approve, all questions at their defaults\" (relayed by orchestrator canon-ALB via guillotine) (code tree b1618f87ba3790620b7088ef82e3ae01be6fd615) (brief sha256:090fabb7498c19d548830db82a1162ef18a1995c515848ceec56107c69af8ded)",
+  "legacy_relay_ref": "guillotine:257",
+  "meaning": "approval",
+  "reason": "journey approved in guillotine #257: option approve, all questions at their defaults",
+  "relay": {
+    "actor": "canon-ALB",
+    "role": "orchestrator",
+    "tool": "guillotine"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "journey approved in guillotine #257: option approve, all questions at their defaults"
+}

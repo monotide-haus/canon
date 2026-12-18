@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "planner-oco",
+    "role": "planner"
+  },
+  "approver": "journey",
+  "at": "2026-11-16T12:01:26Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:2e7da23123988a24656d359232de53f3b575a6658c10fbb62478b0d13457ff60",
+  "change_id": "canon-0-42-change-drop",
+  "code_tree": "7a8f9d3a4f70c7ad7e85c8a4a675e0bd4275d444",
+  "digest": "sha256:687bc9cbad0cabc8a8baeadca6ed043f565eae4520d246d868a75e9e222e20dd",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-11-16T12:01:26Z — \"오너가 채팅에서 오케스트레이터에게 승인을 위임함 (2026-11-16, '일단 한번에 가자 기본안대로'). 구현 리뷰 1라운드 finding 1_3(0.41로 내리는 안내가 실제로 안 되는 경로를 적음)에 따라 F8 호출자 노트와 가정 한 줄을 실제 동작(줄을 손으로 지움, --revert는 migrate 직후만)으로 고침. 오너는 브리프 본문을 읽지 않음.\" (relayed by planner planner-oco via chat) (code tree 7a8f9d3a4f70c7ad7e85c8a4a675e0bd4275d444) (brief sha256:2e7da23123988a24656d359232de53f3b575a6658c10fbb62478b0d13457ff60)",
+  "meaning": "approval",
+  "reason": "오너가 채팅에서 오케스트레이터에게 승인을 위임함 (2026-11-16, '일단 한번에 가자 기본안대로'). 구현 리뷰 1라운드 finding 1_3(0.41로 내리는 안내가 실제로 안 되는 경로를 적음)에 따라 F8 호출자 노트와 가정 한 줄을 실제 동작(줄을 손으로 지움, --revert는 migrate 직후만)으로 고침. 오너는 브리프 본문을 읽지 않음.",
+  "relay": {
+    "actor": "planner-oco",
+    "role": "planner",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "오너가 채팅에서 오케스트레이터에게 승인을 위임함 (2026-11-16, '일단 한번에 가자 기본안대로'). 구현 리뷰 1라운드 finding 1_3(0.41로 내리는 안내가 실제로 안 되는 경로를 적음)에 따라 F8 호출자 노트와 가정 한 줄을 실제 동작(줄을 손으로 지움, --revert는 migrate 직후만)으로 고침. 오너는 브리프 본문을 읽지 않음."
+}

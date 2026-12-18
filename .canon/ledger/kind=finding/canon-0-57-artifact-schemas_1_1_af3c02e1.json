@@ -1,0 +1,28 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-16T08:32:41.637314Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-57-artifact-schemas",
+  "code_tree": "5c1c6ce221d2ed59b62cc2e6b6421e7e03ad2f30",
+  "digest": "sha256:bceffff700946f75191c99a5bd02e9ff541c6c0b9cbecd15cc7d1397e21a2278",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-57-artifact-schemas/brief.md#F1,F4",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "5c1c6ce221d2ed59b62cc2e6b6421e7e03ad2f30",
+  "resolution_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9YZ5Y0P65ZBRN9VG4T3TBT7",
+  "reviewed_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "reviewer": "canon-brief-reviewer-237",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "[P1] canon.yaml section list omits the optional dashboard: section (context.rs:513, CONFIG_INVALID reason DASHBOARD); F4 refuses unknown top-level keys, so repos with dashboard: would be refused. Enumerate every top-level key canon reads (dashboard, language, briefs, ...) and add a test that the schema's property set equals the keys readers consume, as F1 does for policy.yaml; keep DASHBOARD/POLICY reasons in the F4 reason list.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,20 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-g5",
+    "role": "reviewer"
+  },
+  "at": "2026-10-09T05:55:55.726910Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-13-review",
+  "digest": "sha256:cc6f0452c2cc470314c8710b8f7641dfea7e1599ed96022ccaef6ffb3b4a13b4",
+  "disposition": "open",
+  "kind": "finding",
+  "reviewed_sha": "b556ab7529a332aa0b28d0a0f98bdd62fcbb9a63",
+  "reviewer": "canon-reviewer-g5",
+  "round": 1,
+  "schema": 3,
+  "seq": 13,
+  "severity": "should_fix",
+  "summary": "Since-filter proof does not guard inclusion of a record exactly at the cutoff."
+}

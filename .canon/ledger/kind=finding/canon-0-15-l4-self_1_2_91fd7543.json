@@ -1,0 +1,21 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-l4-impl",
+    "role": "reviewer"
+  },
+  "at": "2026-10-10T20:28:11.958774Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-15-l4-self",
+  "digest": "sha256:79b7044a3b574ec01a5a242d6374429bcf51fd615ce2ab959ec71929ba958f8e",
+  "disposition": "fixed",
+  "kind": "finding",
+  "resolution_sha": "b78dcbf30f56fda6a8bfc1c7ee699ae61f263e40",
+  "reviewed_sha": "e3c8ba0d83ffbd9fa1cdcdb5bed3cb91b3f674de",
+  "reviewer": "canon-l4-impl",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "author-found during the eval-2 recheck: review pins used the whole .feature file digest, so any sibling edit or append staled every pinned review in that file"
+}

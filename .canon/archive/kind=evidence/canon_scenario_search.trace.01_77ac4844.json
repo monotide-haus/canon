@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T09:00:47.786294966Z",
+  "attachments": [
+    {
+      "case": "search_trace_01_tracing_a_finding_lists_the_review_the_finding_its_fix_the_re_review_and_the_evidence_in_time_order_with_the_archived_versions",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "9e44719778cd1e292add74766d3eadc447408a5c99f621cde55cfa15290c3b81"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "5bee37c1d83e8fb88625900c9cd3ff7262cf5769",
+  "digest": "sha256:ae743237e14c79d5458501471cf4413a7822fa0a4e1418fb3f055bd717aaf6ec",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "6e3370a54b234fe2e115c585abe618204e79f23f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 283,
+  "scenario_id": "search.trace.01",
+  "schema": 3,
+  "staging_id": "afbbb439",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

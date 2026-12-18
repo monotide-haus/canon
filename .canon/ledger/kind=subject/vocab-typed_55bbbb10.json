@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-26T21:11:45.442871436Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep"
+  ],
+  "digest": "sha256:f49abdd7f092188c89cb0660fa4b21fd5db08a4ec0bfce537a255443ef1fdaa1",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "subject_id": "vocab-typed",
+  "summary": "",
+  "title": "Vocab: typed directives, enums, and atoms"
+}

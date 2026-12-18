@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.946019Z",
+  "authority": "unrecorded",
+  "digest": "sha256:18508b69e1452c2eb08ed23bced34a2cc634b9ec70b84e01a8521f7f2b0649ba",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib a_tagged_scenario_round_trips_the_subject_join"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 7,
+  "scenario_id": "inventory.sync.07",
+  "schema": 3,
+  "staging_id": "0472638275a5",
+  "verification": "faithful"
+}

@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-42",
+    "role": "implementer",
+    "session_id": "s-0-42-impl"
+  },
+  "at": "2026-11-16T12:48:55.923933641Z",
+  "attachments": [
+    {
+      "case": "atip_optionvalues_07_a_blank_reference_of_a_closing_leaf_is_refused_with_the_commands_own_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e572c2d5778721bb6cf3039dd7160ac9ff2ab96ee2db2da6404feb2820a89614"
+    },
+    {
+      "case": "atip_optionvalues_07_a_blank_sentence_or_one_with_a_control_character_or_a_line_break_inside_is_refused_with_the_commands_own_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e572c2d5778721bb6cf3039dd7160ac9ff2ab96ee2db2da6404feb2820a89614"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "7368ebf477da839ae134cccfc86b83aece897005",
+  "digest": "sha256:1c4345b2dbe82a110986309f2c195ff547043b61d864105a046f769863ff4d62",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (4162 passed, 2 skipped) from the clean tree at dc26292cd, --rev dc26292cd"
+  },
+  "evidence_sha": "dc26292cd2dab9113966d0b992ead0fdd2922484",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 169,
+  "scenario_id": "atip.optionvalues.07",
+  "schema": 3,
+  "staging_id": "5752b540",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

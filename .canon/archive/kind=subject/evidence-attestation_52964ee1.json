@@ -1,0 +1,30 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-09T08:58:17.871115Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-ledger-naming",
+    "canon-0-30-spec-backfill",
+    "canon-0-31-loop",
+    "canon-0-31-fixes",
+    "canon-0-31-cli-ids",
+    "canon-0-33-atip-l0",
+    "canon-0-35-canon-stopped-midway",
+    "canon-0-38-artifacts-prune",
+    "canon-0-40-object-store-zstd",
+    "canon-0-40-ci-evidence"
+  ],
+  "digest": "sha256:3920cc529e1b5852518e31a4daf9558393ce3bc07fd72fb4f54c75aa319b245e",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "subject_id": "evidence-attestation",
+  "summary": "",
+  "title": "Evidence: staged attributed attestation"
+}

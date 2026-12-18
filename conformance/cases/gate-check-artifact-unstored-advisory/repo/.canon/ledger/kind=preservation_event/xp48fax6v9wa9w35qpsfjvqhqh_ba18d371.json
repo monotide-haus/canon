@@ -1,0 +1,31 @@
+{
+  "actor": {
+    "agent_id": "canon-migrate",
+    "role": "operator"
+  },
+  "at": "2026-01-01T21:40:43Z",
+  "authority": "decision:direct",
+  "detail": "migrated repository to format 0.58: 4 record(s), 0 brief approval(s), 0 SSH retirement(s), 0 SQLite row(s)",
+  "digest": "sha256:0ddd6b16a2d92801b487be23663ea2764e96b3e957aa15b474db2011317cf63e",
+  "event_type": "migration",
+  "idempotency_key": "migration:sha256:195784db0285696476ef6f1e325a77de9595aa96656e6ca0f3ed5882b3e93d36",
+  "kind": "preservation_event",
+  "migration_summary": {
+    "input_sha256s": [
+      ".canon/ledger/kind=evidence/root_scenario_cart.add.01_c75f40a9.json=sha256:b00ccdee2325c4b2a476d647ef38fd89981c7282fb53ecad6b07672f0cc381eb",
+      ".canon/ledger/kind=evidence/root_scenario_cart.add.02_99c6d12f.json=sha256:737e4a9e203985df7121bba0cd1c6774c9708775c4081ddc6d4e2fd364d4b2e7",
+      ".canon/ledger/kind=scenario/root_cart.add.01_247c0714.json=sha256:1a59111e2142abd3e15d5e74f23b307d7e51986efa1a2b5837169c4672fd32df",
+      ".canon/ledger/kind=scenario/root_cart.add.02_ae802829.json=sha256:0e31348c4bd6ceea7644ad32288da1935ef4ffa4c36e336e4de64af730082841"
+    ],
+    "output_digests": [
+      ".canon/ledger/kind=evidence/root_scenario_cart.add.01_55a99df6.json=sha256:8e4d6f77c36789e335d4ae3473fb3c4c73062e05cfa7f5cc7d07a129cf466570",
+      ".canon/ledger/kind=evidence/root_scenario_cart.add.02_cadfa6bf.json=sha256:e400ddaae4382899e7e5c33b0e7a946807e023cdd4bb198f1099176b08862bb7",
+      ".canon/ledger/kind=scenario/root_cart.add.01_84dd9f60.json=sha256:4f895a37854885133d1d655bc1bc62050a10744e14a4ebb374c7b95067625dba",
+      ".canon/ledger/kind=scenario/root_cart.add.02_9bfeb340.json=sha256:824891639157545c50483fcec93e4575fc4d479417bbb40876f0a0b02d74bbb7"
+    ]
+  },
+  "objects": [],
+  "operation_id": "XP48FAX6V9WA9W35QPSFJVQHQH",
+  "outcome": "success",
+  "schema": 1
+}

@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-sb-f4",
+    "role": "implementer",
+    "session_id": "sb-f4-2026-10-26"
+  },
+  "at": "2026-10-26T13:01:16.815797077Z",
+  "attachments": [
+    {
+      "case": "platformer.moving.01: A moving platform carries the standing player",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "d42cd6e273148dfb96c2b1417f765a39a12b732f3d0e7067423ed3ed4face5d3"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "f7ba8b5614b4f63b960ebc2269b5c555b5debc6d",
+  "digest": "sha256:cd56e01dcf29b7b839a1b5c4d2e762b86c8a1482daf02120b579ef468d7d2b82",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "examples/platformer/reports/junit.xml"
+  },
+  "evidence_sha": "b5bb0837c492eabacbbdfeb303af3aa97bbbcc58",
+  "kind": "evidence",
+  "project_id": "platformer",
+  "run_seq": 6,
+  "scenario_id": "platformer.moving.01",
+  "schema": 3,
+  "staging_id": "70a4ac8b71db",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

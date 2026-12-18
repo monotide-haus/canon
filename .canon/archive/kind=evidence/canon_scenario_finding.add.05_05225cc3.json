@@ -1,0 +1,51 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T11:20:13.131220Z",
+  "attachments": [
+    {
+      "case": "finding::tests::a_revision_this_repository_holds_is_accepted_and_stored_in_full",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    },
+    {
+      "case": "finding::tests::a_revision_that_names_no_commit_is_refused_on_every_flag",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    },
+    {
+      "case": "finding_close_08_a_fixed_close_records_head_by_default_and_refuses_a_revision_it_cannot_hold",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ce1d8778d373cf12df9fdb72e1bde31cfb07c67a",
+  "digest": "sha256:f4bcb60c74cbdcb678c624c8b62986132bcbed5550a37f2dd2a9d500d114e195",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "bound to the cases of its previous record in the workspace nextest run of canon-model, canon-store, canon-gate and canon-cli (3160 passed, 0 failed)"
+  },
+  "evidence_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1059,
+  "scenario_id": "finding.add.05",
+  "schema": 3,
+  "staging_id": "359da52a",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

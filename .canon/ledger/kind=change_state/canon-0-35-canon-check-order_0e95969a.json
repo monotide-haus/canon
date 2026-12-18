@@ -1,0 +1,25 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "orchestrator-main",
+    "role": "orchestrator"
+  },
+  "approver": "Journey Hwang",
+  "at": "2026-11-02T06:53:19Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:bc34ab27236f8438ab5710b4edebd2a50eb6d2e3278bde0cabea7a9b058b351a",
+  "change_id": "canon-0-35-canon-check-order",
+  "digest": "sha256:c810f9ed0c0242d46082508c06d705b26496f8f64918cfa8336271db7d211375",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-02T06:53:19Z — \"휴가 중 승인 위임(2026-11-01 대화); 0.35 즉시 시작은 사용자 결정(ATIP 세션 경유 2026-11-02)\" (relayed by orchestrator orchestrator-main via chat) (brief sha256:bc34ab27236f8438ab5710b4edebd2a50eb6d2e3278bde0cabea7a9b058b351a)",
+  "meaning": "approval",
+  "reason": "휴가 중 승인 위임(2026-11-01 대화); 0.35 즉시 시작은 사용자 결정(ATIP 세션 경유 2026-11-02)",
+  "relay": {
+    "actor": "orchestrator-main",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "휴가 중 승인 위임(2026-11-01 대화); 0.35 즉시 시작은 사용자 결정(ATIP 세션 경유 2026-11-02)"
+}

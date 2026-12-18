@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48",
+    "role": "implementer",
+    "session_id": "s-0-48-impl"
+  },
+  "at": "2026-12-02T18:33:33.943882423Z",
+  "attachments": [
+    {
+      "case": "gate_check_109_selftest_runs_one_named_suite_clean_and_exits_0",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "74ada8cff39985d27c2fe694ca2d455a9face60cd48d955a8f19a0466bfa9a5d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6f3b83d101b68012f0192401301f112890300f66",
+  "digest": "sha256:62268ad31a6871287b6d443e094b0bb9de67447093878730bb4a70b97f2ac237",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3797 passed, 1 skipped) from the clean tree at b74498ec3, --rev b74498ec3, Rust 1.100.0"
+  },
+  "evidence_sha": "b74498ec372af5347688a9031aaebbd669050111",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1051,
+  "scenario_id": "gate.check.109",
+  "schema": 3,
+  "staging_id": "68f552e4",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

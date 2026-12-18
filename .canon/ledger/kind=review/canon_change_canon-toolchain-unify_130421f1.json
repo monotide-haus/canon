@@ -1,0 +1,27 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-owner-PER",
+    "role": "reviewer"
+  },
+  "at": "2026-12-16T18:21:27.811715Z",
+  "authority": "unrecorded",
+  "change_id": "canon-toolchain-unify",
+  "code_tree": "a1c0dc84b8670601a83368c30fb73d75685d3548",
+  "digest": "sha256:8288cfbc898d499b6bddd6fc3d66f1bf8162c01b3a3b691de9263c634a5f8439",
+  "kind": "review",
+  "pin": "4a27c379302d37f7e8449aff32efdb694f4981d8",
+  "pins": {
+    "checks": [],
+    "scenario_digest": "8bd38b2612dec9576214aca2a9dac0b030b6e1672b93abe9ec70b0c07485dec1",
+    "scenario_digest_scope": "brief"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "origin/main"
+  },
+  "review_id": "01MA01CZW3XE4HJ3ZQAXZNT3AR",
+  "reviewer": "canon-owner-PER",
+  "schema": 3,
+  "worktree_dirty": false
+}

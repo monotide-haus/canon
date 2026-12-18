@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-058-r1",
+    "role": "reviewer",
+    "session_id": "ac9337d2-454c-40ba-b7d0-0733e7279719"
+  },
+  "at": "2026-12-16T14:17:03.459652Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:2fc8552fe9b146deaf95be4ba4939483ccb3d3a133f5a5567284d3598ed52ddb",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:256",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZKA0CSW94G1715P0RBSNQP",
+  "reviewed_sha": "6f9adc894b836ee92ac602aaa1061655ff822ed3",
+  "reviewer": "canon-reviewer-058-r1",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "P1: Design §5.5 and the breaking-change register require a signed approval record as the authoritative decision. The assumption and Out of scope disclose the deviation, but deferring the choice lets a materially different approval policy pass.",
+  "worktree_dirty": false
+}

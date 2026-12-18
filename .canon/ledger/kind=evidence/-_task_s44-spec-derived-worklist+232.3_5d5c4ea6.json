@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T07:51:57.267627Z",
+  "authority": "unrecorded",
+  "digest": "sha256:c7c3b5745ae273c903605a23287f6fc4adf4e03ec499a51002f380c4ad7e181d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate an_unknown_scope_status_poisons_the_section_and_names_the_legal_set"
+  },
+  "evidence_note": {
+    "summary": "an unknown scope status names the offender and the six legal values"
+  },
+  "kind": "evidence",
+  "run_seq": 12,
+  "schema": 3,
+  "staging_id": "d775626eb51a",
+  "task_id": "s44-spec-derived-worklist#2.3",
+  "verification": "faithful"
+}

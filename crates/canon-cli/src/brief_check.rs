@@ -700,9 +700,21 @@ pub fn evaluate(
     flows: Option<&FlowIndex>,
     refs: Option<&Refs>,
 ) -> Evaluation {
+    evaluate_with_approval(text, resolved, flows, refs, None)
+}
+
+/// Like [`evaluate`], using an authoritative `approval_override` (e.g. from `change_state`
+/// `approved` records in 0.58b F4) when supplied instead of reading `Approved:` lines directly.
+pub fn evaluate_with_approval(
+    text: &str,
+    resolved: &Resolved,
+    flows: Option<&FlowIndex>,
+    refs: Option<&Refs>,
+    approval_override: Option<crate::brief::Approval>,
+) -> Evaluation {
     let language = &resolved.language;
     let brief = canon_ingest::brief::parse(text);
-    let approval = crate::brief::approval_of(text);
+    let approval = approval_override.unwrap_or_else(|| crate::brief::approval_of(text));
     let approved = approval.approved();
     if let Some(old) = &brief.old_format {
         let mut out = Out {
@@ -2742,14 +2754,17 @@ pub fn check_text(
         }
         _ => None,
     };
-    // 0.42: an approval written no later than the change's reopening is void (`canon changes reopen`).
+    // 0.58b F4: authoritative approval comes solely from `change_state` `approved` records
+    // (`brief::approval_in`), never from a hand-added `Approved:` display line alone.
     let approval = crate::brief::approval_in(repo, &change, text);
     let refs = Refs::load(repo, path, approval.approved())?;
-    let mut evaluation = evaluate(text, &resolved, flows.as_ref(), refs.as_ref());
-    if matches!(approval, crate::brief::Approval::Reopened { .. }) {
-        evaluation.approved = false;
-        evaluation.approval = approval;
-    }
+    let mut evaluation = evaluate_with_approval(
+        text,
+        &resolved,
+        flows.as_ref(),
+        refs.as_ref(),
+        Some(approval),
+    );
     // 0.58: the brief's `workflow:`/`step:` keys, checked like the tag of any record (F3, F6).
     if !evaluation.legacy && !evaluation.old_format {
         crate::workflow::commands::check_brief_tag(repo, &change, text, evaluation.approved)?;
@@ -2866,9 +2881,17 @@ pub fn guard_blockers(repo: &Path, change: &ChangeId) -> Vec<Finding> {
     };
     let language = crate::language::for_brief(repo, &text)
         .unwrap_or_else(|_| crate::language::resolve(None, &crate::language::Tally::default()));
+    let approval = crate::brief::approval_in(repo, change, &text);
     let flows = flow_scenarios(repo, change).ok();
     let refs = refs_soft(repo, change, &path, &text);
-    let mut findings = evaluate(&text, &language, flows.as_ref(), refs.as_ref()).findings;
+    let mut findings = evaluate_with_approval(
+        &text,
+        &language,
+        flows.as_ref(),
+        refs.as_ref(),
+        Some(approval),
+    )
+    .findings;
     findings.retain(|f| f.severity == Severity::Blocker);
     findings
 }
@@ -2892,13 +2915,20 @@ pub fn status_report(
     let path = crate::brief::canon_brief(repo, change)?;
     let text = std::fs::read_to_string(&path).ok()?;
     let language = crate::language::for_brief(repo, &text).ok()?;
-    let flows = if building && field(&text, "Approved:").is_some() {
+    let approval = crate::brief::approval_in(repo, change, &text);
+    let flows = if building && approval.approved() {
         flow_scenarios(repo, change).ok()
     } else {
         None
     };
     let refs = refs_soft(repo, change, &path, &text);
-    let mut evaluation = evaluate(&text, &language, flows.as_ref(), refs.as_ref());
+    let mut evaluation = evaluate_with_approval(
+        &text,
+        &language,
+        flows.as_ref(),
+        refs.as_ref(),
+        Some(approval),
+    );
     if evaluation.legacy || evaluation.old_format {
         return None;
     }

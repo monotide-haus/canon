@@ -1,0 +1,28 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-atip-1-1",
+    "role": "reviewer",
+    "session_id": "s-0-34-atip-1-1-rev"
+  },
+  "at": "2026-11-01T09:02:37.447503Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-34-atip-1-1",
+  "code_tree": "81184a90005a086af4843d254279265b69b69782",
+  "digest": "sha256:876e0f801f74604497a15d28ee51464e192e04c0517a8b4a410cba61a2b0bb95",
+  "disposition": "fixed",
+  "file_ref": "CHANGELOG.md:51",
+  "introduced_by": "b424782a812aad0b7a06b48ea6d0c4f557e54905",
+  "kind": "finding",
+  "resolution_code_tree": "81184a90005a086af4843d254279265b69b69782",
+  "resolution_sha": "ffd0ce3a64b16a38598e16763f0a1e1116bb5711",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "99e3ea117de8f4e6fdbce0b55c0d74d61ffc2136",
+  "reviewer": "rev-atip-1-1",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "[standards] CHANGELOG.md line 51 is a leftover merge-conflict marker, `||||||| f0bff142`, from the merge b424782a, and the atip-check-1-1 text that follows (`atip check` ... now runs the 28 L0 checks, its table, then `### Added`) sits directly under the atip-1-1 `**Consumers.**` paragraph with no heading of its own, so the release notes of the two changes read as one. Brief F6 requires the CHANGELOG entry of this version to carry the replacement table cleanly; the tables themselves are right (I checked the 45 moved warning codes against `canon schema --errors`/`--warnings` and the 0.33 docs/cli/canon.cli.json: the list is exactly warnings minus errors, every one was an error row in 0.33, UNKNOWN_ERROR_CODE is the only dropped code, and the 7 both-sided codes are named). Proposed fix: delete line 51 and give the atip-check paragraph its own bold lead-in (it shares the file with canon-0-34-atip-check-1-1, so Main should fix it once). Blast radius: release notes only; no test reads the file.",
+  "worktree_dirty": false
+}

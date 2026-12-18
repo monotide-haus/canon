@@ -1,0 +1,24 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-01T16:09:37.080793Z",
+  "authority": "unrecorded",
+  "digest": "sha256:4c5f381f1af0a14f84636735671f7dc0b98b1b6b5984f1c3344d9032c1c37267",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-report --test marts"
+  },
+  "evidence_note": {
+    "command_result": "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.63s",
+    "summary": "fix_of_fix is an EXISTS semi-join of introduced_by against earlier resolution_sha, with no stored boolean in the path"
+  },
+  "kind": "evidence",
+  "run_seq": 9,
+  "schema": 3,
+  "staging_id": "cbaf339738cd",
+  "task_id": "s43-findings-are-records#3.2",
+  "verification": "faithful"
+}

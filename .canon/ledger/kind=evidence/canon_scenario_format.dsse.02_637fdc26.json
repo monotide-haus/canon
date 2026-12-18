@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-058b",
+    "role": "implementer",
+    "session_id": "ses_6ebda7a83f05b3f7aad0f115"
+  },
+  "at": "2026-12-18T06:07:17.857688943Z",
+  "attachments": [
+    {
+      "case": "format_dsse_02_f5_refusal_table_transplanted_and_corrupt_envelopes_fail_closed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "907e6792094f25bb04bde9f9b1a685fe0951a087822a46240fa85b721c8c7e1f"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "0748d55d1629a761dfac5cc17571cba09cdb2841",
+  "digest": "sha256:234c0d25284c6c8347baf92504c85c48a43baf7b02591f6008058edfa499ec45",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "8c379ceafba1fa735883a39ba5a65628ae0f8dcb",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 6,
+  "scenario_id": "format.dsse.02",
+  "schema": 3,
+  "staging_id": "be6bfb61",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

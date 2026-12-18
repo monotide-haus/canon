@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48",
+    "role": "implementer",
+    "session_id": "s-0-48-impl"
+  },
+  "at": "2026-12-02T18:33:33.943882423Z",
+  "attachments": [
+    {
+      "case": "atip_readwrites_01_a_refused_call_leaves_the_repository_home_and_temp_dir_as_they_were_whatever_the_index",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "74ada8cff39985d27c2fe694ca2d455a9face60cd48d955a8f19a0466bfa9a5d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6f3b83d101b68012f0192401301f112890300f66",
+  "digest": "sha256:2a2ee861e7b8401f3ea066a3ad9db175e41c2fd89c433d973af86574e7d75db5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3797 passed, 1 skipped) from the clean tree at b74498ec3, --rev b74498ec3, Rust 1.100.0"
+  },
+  "evidence_sha": "b74498ec372af5347688a9031aaebbd669050111",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 361,
+  "scenario_id": "atip.readwrites.01",
+  "schema": 3,
+  "staging_id": "b7647575",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

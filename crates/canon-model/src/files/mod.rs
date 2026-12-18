@@ -12,6 +12,7 @@
 //! ignored. A reader that is lenient on purpose (the gate diagnoses an unknown policy key itself, the learn readers
 //! skip what they do not read) closes only the schema, with `#[schemars(deny_unknown_fields)]`.
 
+pub mod allowed_signers;
 pub mod approval;
 pub mod brief;
 pub mod canon_yaml;

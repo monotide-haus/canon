@@ -24,13 +24,16 @@ use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::approval::{DsseEnvelope, RetiredApproval};
 use crate::envelope::{Actor, CanonRecord, Envelope, RecordActivity, RecordKind};
 use crate::evidence::{EvidenceViolation, FailureClass};
 use crate::ids::{
     is_kebab_slug, ChangeId, PrNumber, ProjectId, RegimeKey, ReviewId, RoleId, RunId, ScenarioId,
     SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder, WorkflowEventId,
 };
-use crate::provenance::{EvidenceJudgmentKind, QuotedFrom, RecordPointer, TextQuote};
+use crate::provenance::{
+    ApprovalMeaning, EvidenceJudgmentKind, QuotedFrom, RecordPointer, TextQuote,
+};
 use crate::trust::{FlaggedOverlay, TrustLifecycle};
 
 /// A `Change`'s lifecycle state (proposal → tasks → archive).
@@ -1569,6 +1572,35 @@ impl CanonRecord for Trajectory {
     }
 }
 
+/// Durable Ed25519 DSSE promotion approval stored on [`StrategyItem`] (0.58b F5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct StrategyPromotionApproval {
+    pub approver: String,
+    pub at: DateTime<Utc>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evaluation_digest: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub envelope: Option<DsseEnvelope>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retired: Option<RetiredApproval>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation_id: Option<String>,
+}
+
+/// Durable Ed25519 DSSE rollback approval stored on [`StrategyItem`] (0.58b F5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct StrategyRollbackApproval {
+    pub actor: String,
+    pub at: DateTime<Utc>,
+    pub reason: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub envelope: Option<DsseEnvelope>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retired: Option<RetiredApproval>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation_id: Option<String>,
+}
+
 /// A written strategy insight (join-spine `regime_key` row: strategy
 /// write ↔ retrieval, identical at both ends). S6
 /// (`role-strategy-memory`) owns retrieval/promotion policy; this type
@@ -1582,6 +1614,15 @@ pub struct StrategyItem {
     pub content: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_task_id: Option<TaskId>,
+    /// Strategy identifier when this record carries durable promotion or rollback approval (0.58b F5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strategy_id: Option<String>,
+    /// Durable DSSE promotion approval envelope (or retired SSH metadata) (0.58b F5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub promotion_approval: Option<StrategyPromotionApproval>,
+    /// Durable DSSE rollback approval envelope (or retired SSH metadata) (0.58b F5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rollback: Option<StrategyRollbackApproval>,
 }
 
 impl StrategyItem {
@@ -1599,6 +1640,9 @@ impl StrategyItem {
             role,
             content: content.into(),
             source_task_id,
+            strategy_id: None,
+            promotion_approval: None,
+            rollback: None,
         }
     }
 }
@@ -1665,9 +1709,18 @@ pub struct EvidenceApproval {
     pub at: DateTime<Utc>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub verified: bool,
-    /// Detached SSH signature in armored form. Missing signatures never count.
+    /// Legacy armored SSH signature (retired in 0.58b; deserialized only for migration and refused by gate).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,
+    /// Durable Ed25519 DSSE 1.0.2 envelope verified offline by `canon gate check` (0.58b F5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub envelope: Option<DsseEnvelope>,
+    /// Retired pre-0.58b SSH signature metadata written by `canon migrate` (zero credit, 0.58b F2/F5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retired: Option<RetiredApproval>,
+    /// Operation ULID linking this signed approval to its `digital signature validation` preservation event (0.58b F6).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation_id: Option<String>,
     /// Subject and artifact binding covered by the signature.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject: Option<String>,
@@ -3078,22 +3131,25 @@ pub enum ChangeDecision {
     Deferred,
     Dropped,
     Reopened,
+    Approved,
 }
 
 impl ChangeDecision {
     /// Every state, in the order `canon query --status` lists them.
-    pub const ALL: [ChangeDecision; 3] = [
+    pub const ALL: [ChangeDecision; 4] = [
         ChangeDecision::Deferred,
         ChangeDecision::Dropped,
         ChangeDecision::Reopened,
+        ChangeDecision::Approved,
     ];
 
-    /// The wire spelling (`deferred`, `dropped`, `reopened`).
+    /// The wire spelling (`deferred`, `dropped`, `reopened`, `approved`).
     pub fn as_str(self) -> &'static str {
         match self {
             ChangeDecision::Deferred => "deferred",
             ChangeDecision::Dropped => "dropped",
             ChangeDecision::Reopened => "reopened",
+            ChangeDecision::Approved => "approved",
         }
     }
 
@@ -3102,9 +3158,9 @@ impl ChangeDecision {
         Self::ALL.into_iter().find(|state| state.as_str() == s)
     }
 
-    /// Whether the change is closed in this state: deferred and dropped are, reopened is not.
+    /// Whether the change is closed in this state: deferred and dropped are, reopened and approved are not.
     pub fn is_closed(self) -> bool {
-        !matches!(self, ChangeDecision::Reopened)
+        matches!(self, ChangeDecision::Deferred | ChangeDecision::Dropped)
     }
 }
 
@@ -3139,6 +3195,33 @@ pub struct ChangeState {
     /// Source and verbatim quote for a relayed decision (0.58a F2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quoted_from: Option<QuotedFrom>,
+    /// JCS digest of the immediately preceding `change_state` record for this change (0.58b F4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supersedes: Option<String>,
+    /// Approved brief digest (`sha256:<64-lower-hex>`) when `state == Approved` (0.58b F4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief_digest: Option<String>,
+    /// Repository code-tree SHA recorded when approved (0.58b F4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_tree: Option<String>,
+    /// Approver's verbatim words when `state == Approved` (0.58b F4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
+    /// Approval meaning (`approval` for brief approvals, 21 CFR 11.50(b), 0.58b F4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meaning: Option<ApprovalMeaning>,
+    /// Clean plan review ULID when approved via delegation (0.58b F4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review_id: Option<ReviewId>,
+    /// Verbatim legacy `Approved:` line folded by `canon migrate` (0.58b F2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legacy_line: Option<String>,
+    /// Legacy pre-0.58a format-1 `approval-relay.json` source reference without fabricated quote (0.58b F2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legacy_relay_ref: Option<String>,
+    /// Operation ULID linking a policy-co-approving `briefs approve` to its preservation event (0.58b F6).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation_id: Option<String>,
 }
 
 impl ChangeState {
@@ -3158,6 +3241,7 @@ impl ChangeState {
                 ChangeDecision::Deferred => RecordActivity::Deferral,
                 ChangeDecision::Dropped => RecordActivity::Drop,
                 ChangeDecision::Reopened => RecordActivity::Reopening,
+                ChangeDecision::Approved => RecordActivity::Approval,
             });
         }
         Self {
@@ -3170,6 +3254,15 @@ impl ChangeState {
             relay: None,
             on_behalf_of: None,
             quoted_from: None,
+            supersedes: None,
+            brief_digest: None,
+            code_tree: None,
+            words: None,
+            meaning: None,
+            review_id: None,
+            legacy_line: None,
+            legacy_relay_ref: None,
+            operation_id: None,
         }
     }
 }
@@ -3310,6 +3403,142 @@ impl WorkflowEvent {
 
 impl CanonRecord for WorkflowEvent {
     const KIND: RecordKind = RecordKind::WorkflowEvent;
+    fn envelope(&self) -> &Envelope {
+        &self.envelope
+    }
+}
+
+/// Closed set of PREMIS 3.0 event-type labels (`id.loc.gov/vocabulary/preservation/eventType`, 0.58b F6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+pub enum PreservationEventType {
+    #[serde(rename = "policy assignment")]
+    PolicyAssignment,
+    #[serde(rename = "digital signature validation")]
+    DigitalSignatureValidation,
+    #[serde(rename = "migration")]
+    Migration,
+    #[serde(rename = "fixity check")]
+    FixityCheck,
+}
+
+impl PreservationEventType {
+    pub const ALL: [PreservationEventType; 4] = [
+        PreservationEventType::PolicyAssignment,
+        PreservationEventType::DigitalSignatureValidation,
+        PreservationEventType::Migration,
+        PreservationEventType::FixityCheck,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            PreservationEventType::PolicyAssignment => "policy assignment",
+            PreservationEventType::DigitalSignatureValidation => "digital signature validation",
+            PreservationEventType::Migration => "migration",
+            PreservationEventType::FixityCheck => "fixity check",
+        }
+    }
+
+    pub const fn loc_code(self) -> &'static str {
+        match self {
+            PreservationEventType::PolicyAssignment => "poa",
+            PreservationEventType::DigitalSignatureValidation => "dig",
+            PreservationEventType::Migration => "mig",
+            PreservationEventType::FixityCheck => "fix",
+        }
+    }
+}
+
+/// Outcome of a [`PreservationEvent`] (0.58b F6: `success`; `failure` reserved for future writers).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PreservationOutcome {
+    Success,
+    Failure,
+}
+
+/// One object touched or verified by a [`PreservationEvent`] (`{ ref, digest }`, 0.58b F6).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PreservationObject {
+    #[serde(rename = "ref")]
+    pub r#ref: String,
+    pub digest: String,
+}
+
+/// Structured migration provenance attached to a `migration` [`PreservationEvent`] (0.58b F2).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MigrationEventSummary {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub input_sha256s: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub output_digests: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub history_copies: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unavailable_retirement_digests: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unmatched_relay_entries: Vec<String>,
+    /// Count of gitignored/local-only SSH retirements (redacted: private paths & raw hashes never emitted).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub local_only_retired_count: usize,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's `skip_serializing_if` calls the function with a reference"
+)]
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
+/// Fifteenth closed record kind (`preservation_event`, generation 1, 0.58b F6):
+/// records PREMIS 3.0 preservation actions (`policy assignment`,
+/// `digital signature validation`, `migration`, `fixity check`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PreservationEvent {
+    #[serde(flatten)]
+    pub envelope: Envelope,
+    pub event_type: PreservationEventType,
+    pub outcome: PreservationOutcome,
+    pub detail: String,
+    pub objects: Vec<PreservationObject>,
+    pub operation_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idempotency_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_behalf_of: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quoted_from: Option<QuotedFrom>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub migration_summary: Option<MigrationEventSummary>,
+}
+
+impl PreservationEvent {
+    pub fn new(
+        envelope: Envelope,
+        event_type: PreservationEventType,
+        outcome: PreservationOutcome,
+        detail: impl Into<String>,
+        objects: Vec<PreservationObject>,
+        operation_id: impl Into<String>,
+    ) -> Self {
+        debug_assert_eq!(envelope.kind, RecordKind::PreservationEvent);
+        Self {
+            envelope,
+            event_type,
+            outcome,
+            detail: detail.into(),
+            objects,
+            operation_id: operation_id.into(),
+            idempotency_key: None,
+            on_behalf_of: None,
+            quoted_from: None,
+            migration_summary: None,
+        }
+    }
+}
+
+impl CanonRecord for PreservationEvent {
+    const KIND: RecordKind = RecordKind::PreservationEvent;
     fn envelope(&self) -> &Envelope {
         &self.envelope
     }
@@ -4265,6 +4494,9 @@ mod tests {
             at: record.envelope.at,
             verified: false,
             signature: None,
+            envelope: None,
+            retired: None,
+            operation_id: None,
             subject: None,
             project_id: None,
             artifact_sha: None,

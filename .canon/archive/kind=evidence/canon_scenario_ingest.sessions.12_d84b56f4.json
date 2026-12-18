@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:23:33.822191930Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:62174bd2e29d64cfc11e010cb218a14bf4d556805b7e8f226b4494d29b63658a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib degraded_json_is_metadata_only_with_capture_enabled_and_tier_unavailable"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 54,
+  "scenario_id": "ingest.sessions.12",
+  "schema": 3,
+  "staging_id": "18d80c98",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:38:08.638040201Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:e8e708669331a7d1341c5b5df082879f7fb0fa181e35c8216a6312cbe20423d8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_storage_gate tier_storage_17_purge_refuses_a_stale_digest_a_kind_outside_its_four_and_a_missing_cutoff_and_deletes_nothing"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 46,
+  "scenario_id": "tier.storage.17",
+  "schema": 3,
+  "staging_id": "45adf256",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

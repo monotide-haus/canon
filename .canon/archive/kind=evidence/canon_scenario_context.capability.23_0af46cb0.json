@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:16:12.934609823Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:15d0088c4fd1815d3825ec8dce644b492c3b3d8ebc0a73056fdd0de59e071eec",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test finding context_capability_23"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 219,
+  "scenario_id": "context.capability.23",
+  "schema": 3,
+  "staging_id": "b1d29b74",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

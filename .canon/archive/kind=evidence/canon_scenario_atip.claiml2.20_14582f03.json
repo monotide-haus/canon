@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-41",
+    "role": "implementer",
+    "session_id": "s-0-41-impl"
+  },
+  "at": "2026-11-13T21:53:16.758587Z",
+  "attachments": [
+    {
+      "case": "atip_claim14_13_the_declared_minor_the_fixture_the_job_and_the_recipes_agree_on_1_5",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "4c7e17b3daa584a995ebf700f998e6dc65b50cf0b0f8547eb181ab00e703ab01"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b51d73bd211797e885d14b7ac177f917e41368d4",
+  "digest": "sha256:023a1fef0514ec5f19cd7ecb1a54e53802248b82e9defd1465a4b4a482de7427",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "722b9c3f5e7857f8500b5e0f58b30c4048f6bf71",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 461,
+  "scenario_id": "atip.claiml2.20",
+  "schema": 3,
+  "staging_id": "85f0f43c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

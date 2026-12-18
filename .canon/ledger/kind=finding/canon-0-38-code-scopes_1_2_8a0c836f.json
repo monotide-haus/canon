@@ -1,0 +1,28 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-0-38-code-scopes",
+    "role": "reviewer",
+    "session_id": "s-0-38-scopes-rev"
+  },
+  "at": "2026-11-06T10:14:57.288315Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-38-code-scopes",
+  "code_tree": "af18f64671d77216c1a5909f38f49ea887c0f9a8",
+  "digest": "sha256:46d5b6969143d97a42562ac6d5e4b32748e7418ae8ffb6f0910e92e13386e947",
+  "disposition": "fixed",
+  "file_ref": "canon/skills/reference/canon-gate.md:277",
+  "introduced_by": "54482e63c51c10515389f9612703f74582b6c53e",
+  "kind": "finding",
+  "resolution_code_tree": "49feaf5b29688ae566a123f9d8e79515099dc637",
+  "resolution_sha": "ce16ffaaaf2a9338b7610a370cd48b5a59d23836",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "54482e63c51c10515389f9612703f74582b6c53e",
+  "reviewer": "rev-0-38-code-scopes",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "summary": "canon-gate.md and the CHANGELOG say 'an agent cannot widen' the scopes, true only for an edit after the approval (POLICY_APPROVAL_STALE). An agent can narrow code_scopes before the chore is approved and `canon brief approve` records the policy's approval in the same call (verified: 'policy approval recorded too'), so the human's one answer covers scopes they were not shown. Mitigation exists (status chore line and gate advisory chore_code_scopes name the exempted keys); say it in the guide, or show the code_scopes in the approval prompt. Not a defect of the rule. Symlinks are not followed (a symlink app/corelink -> ../core: a core edit exempts app, the link path itself is a change), consistent with the documented 'scope narrower than the real dependencies'.",
+  "worktree_dirty": false
+}

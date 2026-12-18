@@ -1,0 +1,20 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "reviewer-2",
+    "role": "reviewer"
+  },
+  "at": "2026-10-08T17:56:59.244202Z",
+  "authority": "unrecorded",
+  "change_id": "c-cart",
+  "digest": "sha256:e3baa86e3276af7238b64e5e753096eb03567c57e3da96d6624175f888f0c101",
+  "disposition": "fixed",
+  "kind": "finding",
+  "resolution_sha": "f989184aa533c52bf2e632cdb1be1269b28b4fe2",
+  "reviewer": "reviewer-2",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "adding an item twice duplicates the line"
+}

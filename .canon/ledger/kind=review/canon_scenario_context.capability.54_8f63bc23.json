@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-45",
+    "role": "reviewer",
+    "session_id": "ses_3c96eb6cc8b8f0de9bdfff9e"
+  },
+  "at": "2026-11-19T16:31:49.382728587Z",
+  "authority": "unrecorded",
+  "code_tree": "1d7c8052ff22700a37fcc0e7962bf4eac6436406",
+  "digest": "sha256:4df607bdd791df584c0a71e7c776b4e3933ba4ee24e2e6341aae5a45c1b21471",
+  "kind": "review",
+  "pin": "d2ac12f032a50558600309a77e8d1c8674d6ceb1",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:context_capability_54_with_two_spec_roots_a_missing_project_is_refused_in_the_new_spelling"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "7206e0ab66b7ba2f330299585eccae2c8b3a519f3192dd5c79d15c12a19fe52d",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-45-test-cleanup-2/brief.md"
+  },
+  "review_id": "01M7TACTM60N6ZVYX50RQKW9BY",
+  "reviewer": "rev-0-45",
+  "reviewer_harness": "omp",
+  "scenario_id": "context.capability.54",
+  "schema": 3,
+  "worktree_dirty": false
+}

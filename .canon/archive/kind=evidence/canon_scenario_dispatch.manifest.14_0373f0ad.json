@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-sb-f1",
+    "role": "implementer",
+    "session_id": "sb-f1-2026-10-26"
+  },
+  "at": "2026-10-26T13:01:05.751073403Z",
+  "authority": "unrecorded",
+  "code_tree": "f7ba8b5614b4f63b960ebc2269b5c555b5debc6d",
+  "digest": "sha256:28e90b14ffdd365784cf0e6fc6258705dabb69f7de765fd5730f52dc6b1fddc3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_dispatch_demo dispatch_manifest_14_context_pack_add_stores_an_immutable_pack_and_prints_its_id"
+  },
+  "evidence_sha": "b5bb0837c492eabacbbdfeb303af3aa97bbbcc58",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 16,
+  "scenario_id": "dispatch.manifest.14",
+  "schema": 3,
+  "staging_id": "5eabcfed650d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

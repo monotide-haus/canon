@@ -1,0 +1,15 @@
+{
+  "actor": {
+    "agent_id": "canon-inventory-sync"
+  },
+  "at": "2026-10-08T17:57:18.336852Z",
+  "authority": "unrecorded",
+  "digest": "sha256:bacc65d90c8975d70ebac9fa10931036c0ef00e7f53165a5757733e06f545c47",
+  "kind": "scenario",
+  "project_id": "root",
+  "scenario_id": "wishlist.save.01",
+  "schema": 2,
+  "source_digest": "fb4528f4c62faa5d91869c6a2f764017b73717115eeb589fba06491c6da23556",
+  "subject_id": "wishlist",
+  "title": "Saving an item keeps it on the wishlist"
+}

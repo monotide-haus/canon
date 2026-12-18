@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-09-16T11:05:56.798733Z",
+  "authority": "unrecorded",
+  "digest": "sha256:1a5fd3f3ec4d8bbee812b8f24d6cef8fb1e08679d099d0a3e4f429fe32dd27a6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test scaffold scenario_new_uses_canon_actor_environment_when_flag_is_absent"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 10,
+  "scenario_id": "authoring.scaffold.10",
+  "schema": 3,
+  "staging_id": "8b968d3199b2",
+  "verification": "faithful"
+}

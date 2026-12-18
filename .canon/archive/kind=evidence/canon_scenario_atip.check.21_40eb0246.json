@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-check",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-check"
+  },
+  "at": "2026-10-31T16:24:54.163723Z",
+  "attachments": [
+    {
+      "case": "atip_check_21_l0_no_env_switch_text_fails_when_ci_turns_text_mode_into_json",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/atip-check-junit.xml",
+      "sha256": "4ed638aec13991451c543e8d0888bded0f66e0bf8079f21ee79fc7ac70cc8872"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "cf1be55f5f03a322cda3aa717af16242a9e3fc95",
+  "digest": "sha256:bbe6046fdc394294c9f42b8b64e69bde02b138bdf3ab6e710931c0d682d29b09",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p atip-check; cargo nextest run -p canon-cli --test atip_check"
+  },
+  "evidence_sha": "1f88c4c6c5ceef0bdb8fbe080716207345d49373",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 163,
+  "scenario_id": "atip.check.21",
+  "schema": 3,
+  "staging_id": "4ad9f990",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

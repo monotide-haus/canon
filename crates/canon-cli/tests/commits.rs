@@ -5,6 +5,7 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+mod support;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -79,6 +80,7 @@ fn repo() -> TempDir {
     ok(r, &["init", "--repo", ".", "--no-policy"]);
     write(r, FEATURE, &feature());
     write(r, ".canon/changes/bump-client/brief.md", CHORE_BRIEF);
+    support::seed_approved_change_state(r, "bump-client", CHORE_BRIEF);
     write(r, "src/main.rs", "fn main() {}\n");
     ok(r, &["inventory", "sync"]);
     commit_all(r, "one");
@@ -514,6 +516,7 @@ fn outside_git_and_with_no_commit_every_leaf_refuses_no_commit_and_writes_nothin
         ok(r, &["init", "--repo", ".", "--no-policy"]);
         write(r, FEATURE, &feature());
         write(r, ".canon/changes/bump-client/brief.md", CHORE_BRIEF);
+        support::seed_approved_change_state(r, "bump-client", CHORE_BRIEF);
         ok(r, &["inventory", "sync"]);
         let before = files(&r.join(".canon/ledger")).len();
         for (name, argv) in leaves() {

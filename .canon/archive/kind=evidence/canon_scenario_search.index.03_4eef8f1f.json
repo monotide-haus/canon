@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "search_index_03_deleting_the_index_file_and_searching_again_gives_the_same_result_apart_from_the_rebuilt_field",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:5b35251cdaf497d16db9fda03c5a45d8265be7f1a51bbe1f6b7c0cfd5fa32349",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 333,
+  "scenario_id": "search.index.03",
+  "schema": 3,
+  "staging_id": "0fef6abe",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

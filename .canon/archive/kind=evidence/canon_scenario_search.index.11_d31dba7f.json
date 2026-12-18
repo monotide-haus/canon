@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T13:56:48.241738190Z",
+  "attachments": [
+    {
+      "case": "search_index_11_any_change_to_a_record_a_brief_a_feature_file_or_the_hot_store_makes_the_index_stale_and_the_next_run_rebuilds_before_reading",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "8f646babe61b37e60d46916c2c88e85fb68d2980c4b5d3159ee7e1b31a9c73d5"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c3f3f7c271120eb5372352773b42a933a34c569e",
+  "digest": "sha256:d2808ccb5882241823148d0ce5069f5ec6baebc08d9fd2afb6a7ac9d36cc8dc0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3980 passed, 1 skipped) from the clean tree at 11acda0de, --rev 11acda0de, Rust 1.100.0"
+  },
+  "evidence_sha": "11acda0de760a28d1930db96b60826c66cee66a8",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 429,
+  "scenario_id": "search.index.11",
+  "schema": 3,
+  "staging_id": "9c8b397e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

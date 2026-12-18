@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l2b",
+    "role": "implementer",
+    "session_id": "s-0-35-check-l2b"
+  },
+  "at": "2026-11-02T22:35:38.764312Z",
+  "attachments": [
+    {
+      "case": "atip_check_107_stopped_midway_registered_with_exit_1_passes_and_one_that_is_not_registered_passes_and_a_1_1_registry_may_use_the_name_as_its_own",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit-0-35-check-l2c.xml",
+      "sha256": "0159331bde324bb6ab2b1f3eb422ec1b0e4b77a675aff032b070bcc422d96405"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "073129b7cd60e72fb9c39cc469e2621d8c8cc4df",
+  "digest": "sha256:ffc7a00e49063e12513e90ca98150231425c1244de6f00638d37ac1f37e469dc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit-0-35-check-l2c.xml"
+  },
+  "evidence_sha": "44b242705daf17dd8a56656eef0f24b5109f5501",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 582,
+  "scenario_id": "atip.check.107",
+  "schema": 3,
+  "staging_id": "d1e91702",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

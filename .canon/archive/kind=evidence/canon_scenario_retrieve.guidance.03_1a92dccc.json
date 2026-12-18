@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T17:16:02.161675149Z",
+  "authority": "unrecorded",
+  "code_tree": "ad066d7d085083f115628358ef1dea11c03ee9d5",
+  "digest": "sha256:86a2ebb0cc057e7604b6464ceb034520f4cac2fb8ac78893e16bc953aa151592",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-model --lib regime_key_grammar"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-model --lib regime_key_grammar: passes in the workspace nextest run at b5a805bd4 on Rust 1.100.0 (workspace nextest 3980 passed, 1 skipped)"
+  },
+  "evidence_sha": "b5a805bd41234740f676c6706fcbed82255524cb",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 88,
+  "scenario_id": "retrieve.guidance.03",
+  "schema": 3,
+  "staging_id": "c328a95f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

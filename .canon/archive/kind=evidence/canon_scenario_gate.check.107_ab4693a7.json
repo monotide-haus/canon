@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:21:44.132475559Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:54d9e66f79507b72d010f96737c9d74ebd98b41a439166a96dc2f59b7c9fa5b2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_storage_gate gate_check_107"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 182,
+  "scenario_id": "gate.check.107",
+  "schema": 3,
+  "staging_id": "5f529857",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

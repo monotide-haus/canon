@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T06:14:14.815447Z",
+  "authority": "unrecorded",
+  "digest": "sha256:93b830fdefd719c22d6a9d63c93a5a1c923aeee6137605e7def2ae80d6220484",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib a_body_that_moves_more_than_the_disposition_is_still_refused"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "finding.close.03",
+  "schema": 3,
+  "staging_id": "185a4be11591",
+  "verification": "faithful"
+}

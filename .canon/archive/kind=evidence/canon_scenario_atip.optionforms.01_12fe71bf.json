@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl053",
+    "role": "implementer",
+    "session_id": "s-0-53-impl"
+  },
+  "at": "2026-12-09T04:03:30.034736105Z",
+  "attachments": [
+    {
+      "case": "atip_optionforms_01_an_instant_in_any_rfc_3339_spelling_is_one_payload_and_the_payload_reads_no_clock",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "607a3b316308119c92e767de652fbbabbe6333a4a643aa8704802fa600d9a40c"
+    },
+    {
+      "case": "atip_optionforms_01_the_strategy_approval_payload_is_the_same_bytes_for_one_instant_in_any_spelling_and_reads_no_clock",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "607a3b316308119c92e767de652fbbabbe6333a4a643aa8704802fa600d9a40c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "e3b0990897cdeeebbad3b4d1c2e0918afbc1f180",
+  "digest": "sha256:827132071122ab465aaae3fea2da22e6405d6243c857e8a6ebbb3e90d3befb56",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "219fd736086c379899a3b00880cb6a84487b0bd9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 406,
+  "scenario_id": "atip.optionforms.01",
+  "schema": 3,
+  "staging_id": "3e97f806",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

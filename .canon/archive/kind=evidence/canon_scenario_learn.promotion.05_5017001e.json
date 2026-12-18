@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.038950Z",
+  "authority": "unrecorded",
+  "digest": "sha256:62b62ef6d87b2e4a049b3baebfc863b3a291a36323ceaf337843efc983445332",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test learn_promote pending_trajectories_never_corroborate_a_promotion"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "learn.promotion.05",
+  "schema": 3,
+  "staging_id": "7c7824273197",
+  "verification": "faithful"
+}

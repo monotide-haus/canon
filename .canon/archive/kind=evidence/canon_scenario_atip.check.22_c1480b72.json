@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-check",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-check"
+  },
+  "at": "2026-10-31T14:05:56.956058Z",
+  "attachments": [
+    {
+      "case": "atip_check_22_l0_contract_reports_an_advisory_when_meta_contract_is_missing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/atip-check-junit.xml",
+      "sha256": "b7fb7541e09865039bd2e105b80c3a6415895e50c3055e4ebf7a3c74795d2070"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:fc3f94a69d089b0e6f6b28126faf6e3506ae9c6e000ee8e136ac9326b950b1ae",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p atip-check; cargo nextest run -p canon-cli --test atip_check"
+  },
+  "evidence_sha": "25d198e7ce6132363a4ce307b7002121e526474e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 65,
+  "scenario_id": "atip.check.22",
+  "schema": 3,
+  "staging_id": "94bff5ae",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

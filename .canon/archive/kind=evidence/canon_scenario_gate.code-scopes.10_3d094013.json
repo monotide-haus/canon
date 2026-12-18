@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T08:28:21.711493810Z",
+  "attachments": [
+    {
+      "case": "gate_code_scopes_10_a_pattern_that_matches_no_file_and_a_key_that_matches_no_scenario_are_named",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "2a1dc57d71b9f63c4268e93c31080f51545e62072a904a545336a38b7b0b6a02"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "042201c268e14b2ec26f176de804fd913a53e9b4",
+  "digest": "sha256:4be11ef0d696a62c3c878c4413b596c81a2b4e28d394a136c86f9cc3ffd2312b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "7caf6fa5865128763250ebb3f26031517066de94",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 279,
+  "scenario_id": "gate.code-scopes.10",
+  "schema": 3,
+  "staging_id": "d0410128",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

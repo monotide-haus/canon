@@ -1,0 +1,34 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-17T09:19:00.400266Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-ledger-naming",
+    "canon-0-31-loop",
+    "canon-0-33-atip-l0",
+    "canon-0-34-atip-1-1",
+    "canon-0-35-skills-show",
+    "canon-0-43-test-cleanup"
+  ],
+  "digest": "sha256:a7baeb4b9d3655203335002dba1867950c3964cca5791d20e95340df2a1438a4",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "status_reason": {
+    "actor": {
+      "agent_id": "orchestrator-main",
+      "role": "orchestrator",
+      "session_id": "s-0-35-orch"
+    },
+    "reason": "0.35 atip/1 1.2 + L2: every change reviewed, gate clean"
+  },
+  "subject_id": "skills-install",
+  "summary": "",
+  "title": "Skills: materializing canon's agent guides"
+}

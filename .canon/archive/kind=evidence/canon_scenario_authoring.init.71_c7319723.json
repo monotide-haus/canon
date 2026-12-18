@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:22:32.833440863Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:0fd0f4e625dae0d00745446d5467c05d4f6f5fca9d5f85020e26ffe3b2c33ad8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test write_path the_scenario_index_a_writer_rebuilds_stays_out_of_git"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 153,
+  "scenario_id": "authoring.init.71",
+  "schema": 3,
+  "staging_id": "338d97c5",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

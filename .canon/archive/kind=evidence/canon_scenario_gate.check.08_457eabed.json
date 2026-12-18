@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T14:15:48.294266Z",
+  "attachments": [
+    {
+      "case": "coverage::tests::a_policy_diff_alone_tightens_coverage_with_no_artifact_edits",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "bf96022293ba6e87fd98ae6927c18d4426a7c2a7",
+  "digest": "sha256:24cc40d3cd09e45fe6f77c93a33b4586ca37ad6b5cb09fa74e04ba95abd1086b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "bound to the cases of its previous record in the workspace nextest run of canon-model, canon-store, canon-gate and canon-cli (3173 passed, 0 failed)"
+  },
+  "evidence_sha": "73583703a780a2009e91757e4e668f074884c035",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1338,
+  "scenario_id": "gate.check.08",
+  "schema": 3,
+  "staging_id": "2bc4e446",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

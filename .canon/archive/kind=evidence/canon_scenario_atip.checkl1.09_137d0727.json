@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l1",
+    "role": "implementer",
+    "session_id": "s-0-34-check-l1"
+  },
+  "at": "2026-11-01T16:29:58.371192Z",
+  "attachments": [
+    {
+      "case": "atip_checkl1_09_constraints_declared_and_not_enforced_fail_only_l1_constraints_and_an_entailed_rule_passes_naming_what_entails_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit.xml",
+      "sha256": "4a9ded99c16eb99ea72b3a31445581f42516df19f68283201eb43d98123fd44e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "7f111ed603c2b3d23938b021e7ca77d54e223bc5",
+  "digest": "sha256:2e8c40cceb980057f9896d061939ca0f9e1f12706871f1efe7940192a8209d0d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit.xml"
+  },
+  "evidence_sha": "a9d3e93cbd7c5a31a019938e800f4314aca55898",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 42,
+  "scenario_id": "atip.checkl1.09",
+  "schema": 3,
+  "staging_id": "55f9b5f9",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

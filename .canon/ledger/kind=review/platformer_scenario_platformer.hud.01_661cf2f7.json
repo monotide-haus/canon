@@ -1,0 +1,32 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "test-voice",
+    "role": "test"
+  },
+  "at": "2026-07-14T20:56:58.279440Z",
+  "authority": "unrecorded",
+  "digest": "sha256:42e5ff58163b2d81ba20a8becb999e32670427821b182f23d6b9082995c938ea",
+  "kind": "review",
+  "pin": "ea77374f271e927e59bab97374ffdc70eafef7ba",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:platformer.hud.01: Pause freezes the simulation and resume continues it"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "634770653bc89ea8ed60e051dce355443d66b87678db4bfd7e5050c971c0dff2",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "platformer",
+  "provenance_ref": {
+    "original_spec_ref": "examples/platformer/specs/features/kind=feature/area=platformer/hud.feature"
+  },
+  "reviewer": "test-voice",
+  "scenario_id": "platformer.hud.01",
+  "schema": 3
+}

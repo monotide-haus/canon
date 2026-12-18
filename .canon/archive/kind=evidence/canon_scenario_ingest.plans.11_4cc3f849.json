@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "017-p2-impl",
+    "role": "implementer",
+    "session_id": "017-p2-impl"
+  },
+  "at": "2026-10-12T10:41:19.946296Z",
+  "authority": "unrecorded",
+  "digest": "sha256:f7eebc7c5a502f8a415da280fc5c972cda03931a40b4d3c8baafa0a9af11098c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test plans_ingest ingest_plans_11_canon_changes_are_read_first_with_no_plans_entry"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 11,
+  "scenario_id": "ingest.plans.11",
+  "schema": 3,
+  "staging_id": "f6e5980bee15",
+  "verification": "faithful"
+}

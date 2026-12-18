@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:35:31.243538815Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:ee570de05cc7e6bb7613bc726a8928d722c64ab9219946748236ef23f68a6ae0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test subject review_add_refuses_an_unsynced_scenario_and_names_inventory_sync && cargo test -p canon-cli --lib review::tests::refuses_a_scenario_without_a_record_and_writes_nothing"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 101,
+  "scenario_id": "review.add.21",
+  "schema": 3,
+  "staging_id": "9e076da0",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

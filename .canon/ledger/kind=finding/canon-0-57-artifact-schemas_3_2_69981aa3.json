@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-brief-reviewer-237-r3",
+    "role": "reviewer"
+  },
+  "at": "2026-12-16T08:44:01.500099Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-57-artifact-schemas",
+  "code_tree": "5c1c6ce221d2ed59b62cc2e6b6421e7e03ad2f30",
+  "digest": "sha256:3d5b5efde939bef21c5f5e6e696a94db9c4b2a054befa366a7722b6c13ff243c",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/src/context.rs:486",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9Z096AJHHEHDEAXG2439R1G",
+  "reviewed_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "reviewer": "canon-brief-reviewer-237-r3",
+  "round": 3,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "summary": "[P3] Exempt commands that still read canon.yaml sections (gate promote, tasks done, runs create, strategies *, skills-*, dashboard) keep their lenient readers, so the same unknown key refuses canon status but passes canon gate promote. Acceptable, but name this asymmetry in F4 or the Breaking note so users are not surprised.",
+  "worktree_dirty": false
+}

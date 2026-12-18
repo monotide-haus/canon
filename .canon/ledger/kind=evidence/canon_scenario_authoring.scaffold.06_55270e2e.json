@@ -1,0 +1,29 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-designrefs",
+    "role": "implementer",
+    "session_id": "01a278c1-8c2e-753a-8698-992e4ef240d0"
+  },
+  "at": "2026-12-15T09:30:28.342205Z",
+  "authority": "unrecorded",
+  "code_tree": "85eae2be5b6f1f5eb3c6188c920a106e4356d670",
+  "digest": "sha256:a6bd0f3e78c37e6f3b2353c9e44fe76a315464bbf85c4c7c670cc3798f2c5a70",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib feature_new_refuses_an_unknown_project_id_with_zero_bytes_written"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-cli --lib feature_new_refuses_an_unknown_project_id_with_zero_bytes_written: passes in the workspace nextest run at 66e427a5f (3933 passed, 0 failed)"
+  },
+  "evidence_sha": "66e427a5fdfa524d7bccde49e7e2a6d9c7b2b3d6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 308,
+  "scenario_id": "authoring.scaffold.06",
+  "schema": 3,
+  "staging_id": "4e2999c3",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

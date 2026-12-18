@@ -1,0 +1,21 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-05T14:17:12.414723Z",
+  "authority": "unrecorded",
+  "change_id": "s44-spec-derived-worklist",
+  "digest": "sha256:226210deb2c130c7eae2f5b7b3ffa0dc4c19bd16e29c07e1c2d0d7cdbc71cfd0",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-gate/src/selftest.rs:419-435",
+  "kind": "finding",
+  "resolution_sha": "3ffc59b81051fe242fed9819af613e742eae3690",
+  "reviewer": "SpecCritic",
+  "round": 1,
+  "schema": 3,
+  "seq": 8,
+  "severity": "blocker",
+  "summary": "Selftest fixture table is a bijection with FAILURE_CLASSES, so tasks 3.5 and 4.3 make canon gate selftest unpassable"
+}

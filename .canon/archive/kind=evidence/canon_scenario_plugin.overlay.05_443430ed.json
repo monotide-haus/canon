@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:25:31.252291928Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:529900bdc2faa98b5f53e39a3645c073f718cbb05f9387b1bb427239e9d52516",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test query_plugin projection_never_rewrites_the_core_record_on_disk"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 26,
+  "scenario_id": "plugin.overlay.05",
+  "schema": 3,
+  "staging_id": "e2fc34a9",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

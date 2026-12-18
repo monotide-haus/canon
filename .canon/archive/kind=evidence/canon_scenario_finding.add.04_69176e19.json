@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48",
+    "role": "implementer",
+    "session_id": "s-0-48-impl"
+  },
+  "at": "2026-12-02T18:33:33.943882423Z",
+  "attachments": [
+    {
+      "case": "finding_add_04_refuses_a_resolution_rev_on_every_non_fixed_disposition",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "74ada8cff39985d27c2fe694ca2d455a9face60cd48d955a8f19a0466bfa9a5d"
+    },
+    {
+      "case": "finding_add_04_only_a_fixed_finding_carries_a_resolution_and_a_fixed_one_always_does",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "74ada8cff39985d27c2fe694ca2d455a9face60cd48d955a8f19a0466bfa9a5d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6f3b83d101b68012f0192401301f112890300f66",
+  "digest": "sha256:4abe77e0cbdfc99ce12719bb35236de56d8113c118261195c0f9896badf1f074",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3797 passed, 1 skipped) from the clean tree at b74498ec3, --rev b74498ec3, Rust 1.100.0"
+  },
+  "evidence_sha": "b74498ec372af5347688a9031aaebbd669050111",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 818,
+  "scenario_id": "finding.add.04",
+  "schema": 3,
+  "staging_id": "cca37995",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

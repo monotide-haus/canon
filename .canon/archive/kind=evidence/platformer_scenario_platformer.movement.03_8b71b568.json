@@ -1,0 +1,31 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "018-n5-impl",
+    "role": "implementer",
+    "session_id": "018-n5-impl"
+  },
+  "at": "2026-10-12T15:17:01.345708Z",
+  "attachments": [
+    {
+      "case": "platformer.movement.03: No double jump; coyote and buffered jumps fire",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "3f886e89e2a5cb13336e4cd7ed8ed7039525507e232a8768dbd27b4c7d31caea"
+    }
+  ],
+  "authority": "unrecorded",
+  "digest": "sha256:72a271bc00506dd5c7f999a367d22c9c6fbffed9f5f5c5144ef00414a62810fa",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cd examples/platformer && bun run test:junit"
+  },
+  "kind": "evidence",
+  "project_id": "platformer",
+  "run_seq": 9,
+  "scenario_id": "platformer.movement.03",
+  "schema": 3,
+  "staging_id": "3caa7c34dfc8",
+  "verification": "faithful"
+}

@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-check",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-check"
+  },
+  "at": "2026-10-31T14:05:56.956058Z",
+  "attachments": [
+    {
+      "case": "fixture::tests::atip_check_29_the_l0_keys_are_read_and_the_others_are_ignored",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/atip-check-junit.xml",
+      "sha256": "b7fb7541e09865039bd2e105b80c3a6415895e50c3055e4ebf7a3c74795d2070"
+    },
+    {
+      "case": "atip_check_29_the_fixture_keys_commands_search_and_domain_rejects_are_ignored_at_l0",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/atip-check-junit.xml",
+      "sha256": "b7fb7541e09865039bd2e105b80c3a6415895e50c3055e4ebf7a3c74795d2070"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:7d7f131308d47c67fa657c500e55a79ccd09a18a4049cd7b1f6133ce62167ea8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p atip-check; cargo nextest run -p canon-cli --test atip_check"
+  },
+  "evidence_sha": "25d198e7ce6132363a4ce307b7002121e526474e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 72,
+  "scenario_id": "atip.check.29",
+  "schema": 3,
+  "staging_id": "86aa7718",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

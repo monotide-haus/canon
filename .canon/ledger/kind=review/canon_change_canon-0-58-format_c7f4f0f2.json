@@ -1,0 +1,29 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-058a-r11",
+    "role": "reviewer",
+    "session_id": "01a28354-358e-725a-8533-da7f2366e419"
+  },
+  "at": "2026-12-17T09:30:19.924482Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "digest": "sha256:4fff690f830981bde887a5a4b2316e99d4c31d8f45e8d514bfc10049135ac9ff",
+  "kind": "review",
+  "pin": "3007d5791c4cd57401df956ca781d0f398f29803",
+  "plan": {
+    "digest": "sha256:ff83925830c1ce0be4bfec600402c3b52d957deb3af7964d34e8f0f798f73019",
+    "round": 11,
+    "verdict": "approve"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-58-format/brief.md"
+  },
+  "review_id": "01MA1ND5WMGXPSYNVKYC3G2PT4",
+  "reviewer": "canon-reviewer-058a-r11",
+  "reviewer_harness": "omp",
+  "reviewer_model": "gemini-4-neon",
+  "reviewer_provider": "google",
+  "schema": 3
+}

@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-14T10:35:12.058955Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-staleness-off"
+  ],
+  "digest": "sha256:44e09db5b443875d6e94ad471cfb7c6e919733aac5ec71fbcbf71c86826bf608",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "release-staleness-off",
+  "summary": "",
+  "title": "Commit-based staleness can be turned off"
+}

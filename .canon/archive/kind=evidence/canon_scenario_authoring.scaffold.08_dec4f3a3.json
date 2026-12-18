@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-refs"
+  },
+  "at": "2026-10-26T19:45:56.664660191Z",
+  "authority": "unrecorded",
+  "code_tree": "86779563bdaf9bb2a2dfff7f4bc7cd6f8f2b60a7",
+  "digest": "sha256:20d941ebf9f7e07beaceedf84365c056f9a8fd5b36b9f716b16d01ed86909d65",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test scaffold feature_new_prints_a_next_step_hint_and_fmt_check_reports_the_wip_stub_wording"
+  },
+  "evidence_sha": "bdf0ac42680d33c7a44b528115190303445447ab",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 35,
+  "scenario_id": "authoring.scaffold.08",
+  "schema": 3,
+  "staging_id": "feaa6af1",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

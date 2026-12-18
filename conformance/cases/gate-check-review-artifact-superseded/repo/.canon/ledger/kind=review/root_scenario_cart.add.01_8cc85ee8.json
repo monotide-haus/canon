@@ -1,0 +1,30 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "reviewer-2",
+    "role": "reviewer"
+  },
+  "artifacts": [
+    {
+      "path": "reports/cart-badge.png",
+      "sha256": "98480205986e97b7aebbc23224203c1dc96c32eeacf9237258980f436c985b79"
+    }
+  ],
+  "at": "2026-10-12T13:45:10.568797Z",
+  "authority": "unrecorded",
+  "digest": "sha256:d070725399b83f6575a8c2cb4f3201140703ecd5eb0c26465f5bf1cfd336ec73",
+  "kind": "review",
+  "pin": "r1",
+  "pins": {
+    "evidence": [],
+    "scenario_digest": "4f40e229159d1ea9df3bd6331bfd77549bedf54a7a121a89b9017fcfd1957ba8",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "root",
+  "provenance_ref": {
+    "original_spec_ref": "specs/kind=feature/area=cart/add.feature"
+  },
+  "reviewer": "reviewer-2",
+  "scenario_id": "cart.add.01",
+  "schema": 3
+}

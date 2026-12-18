@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:26:53.676452393Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:7c773dd3f5b54d693453dbc1162f68bab282a9a2a81d7db694460254f73871ca",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test retrieve retrieve_respects_a_k_cap_over_the_real_binary"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 17,
+  "scenario_id": "retrieve.guidance.02",
+  "schema": 3,
+  "staging_id": "7622f9c8",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

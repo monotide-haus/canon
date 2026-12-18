@@ -35,7 +35,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use canon_gate::set_aside::latest_states;
+use canon_gate::set_aside::resolve_chain_head;
 use canon_gate::{GateContext, GateCtx};
 use canon_ingest::markdown::field;
 use canon_model::{
@@ -177,13 +177,33 @@ pub(crate) fn local_states(repo: &Path) -> Vec<ChangeState> {
         .collect()
 }
 
-/// The current state of `change` in the local ledger: its latest `change_state` record.
-pub(crate) fn current_state(repo: &Path, change: &ChangeId) -> Option<ChangeState> {
+/// The current state of `change` in the local ledger: the unique head of its `supersedes` chain (0.58b F4).
+/// Fails closed with a `Violation` when the change's `supersedes` chain is forked or broken.
+pub(crate) fn current_state_checked(
+    repo: &Path,
+    change: &ChangeId,
+) -> Result<Option<ChangeState>, canon_gate::Violation> {
     let states = local_states(repo);
-    latest_states(&states)
-        .into_iter()
-        .find(|state| &state.change_id == change)
-        .cloned()
+    let group: Vec<&ChangeState> = states.iter().filter(|s| &s.change_id == change).collect();
+    Ok(resolve_chain_head(change, &group)?.cloned())
+}
+
+/// The current state of `change` in the local ledger: the unique head of its `supersedes` chain (0.58b F4).
+pub(crate) fn current_state(repo: &Path, change: &ChangeId) -> Option<ChangeState> {
+    current_state_checked(repo, change).ok().flatten()
+}
+
+/// The unique head of `change`'s `supersedes` chain when that head is `approved` (0.58b F4).
+pub(crate) fn approved_head(repo: &Path, change: &ChangeId) -> Option<ChangeState> {
+    let head = current_state(repo, change)?;
+    (head.state == ChangeDecision::Approved).then_some(head)
+}
+
+/// Whether `change` has ever carried an `approved` `change_state` record in the ledger (0.58b F4).
+pub(crate) fn has_any_approved(repo: &Path, change: &ChangeId) -> bool {
+    local_states(repo)
+        .iter()
+        .any(|s| &s.change_id == change && s.state == ChangeDecision::Approved)
 }
 
 /// When `change` was reopened, when its current state is `reopened`.
@@ -502,8 +522,8 @@ fn committed_first_approval(repo: &Path, path: &str) -> Result<Option<DateTime<U
         .ok_or_else(|| format!("the commit time of `{sha}` is not a time"))
 }
 
-/// When `change`'s brief was first approved, read from git history first (the current line is replaced by every
-/// re-approval) and, where that history has no `Approved:` line, from the brief now.
+/// When `change`'s brief was first approved, read from the authoritative `change_state` ledger
+/// records and git history of `brief.md`, falling back to the working brief only when neither has one.
 fn first_approval(repo: &Path, change: &ChangeId) -> FirstApproval {
     let slug = change.as_str();
     let live = format!("{}/{slug}/brief.md", canon_model::paths::CHANGES_DIR);
@@ -511,7 +531,11 @@ fn first_approval(repo: &Path, change: &ChangeId) -> FirstApproval {
         "{}/archive/{slug}/brief.md",
         canon_model::paths::CHANGES_DIR
     );
-    let mut committed: Option<DateTime<Utc>> = None;
+    let mut committed: Option<DateTime<Utc>> = local_states(repo)
+        .into_iter()
+        .filter(|s| &s.change_id == change && s.state == ChangeDecision::Approved)
+        .map(|s| s.envelope.at)
+        .min();
     for path in [live.as_str(), archived.as_str()] {
         match committed_first_approval(repo, path) {
             Ok(Some(at)) => committed = Some(committed.map_or(at, |old| old.min(at))),
@@ -669,9 +693,11 @@ fn authorize(root: &Path, leaf: Leaf, call: &Call<'_>) -> Result<Option<Approval
 }
 
 fn read_states(registry: &Store) -> Result<Vec<ChangeState>, CliError> {
-    let raws = crate::subject::latest_records(registry, RecordKind::ChangeState)
+    let read = registry
+        .query(&TierQuery::kind(RecordKind::ChangeState))
         .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
-    raws.into_iter()
+    read.records
+        .into_iter()
         .map(|raw| {
             serde_json::from_value::<ChangeState>(raw.0).map_err(|e| {
                 crate::read_cause::repo_error(format!(
@@ -748,9 +774,16 @@ fn execute(
     let Some(record) = read_change(&registry, change)? else {
         return Err(crate::cli_error::refused("CHANGE_NOT_FOUND", format!("change `{id}` does not exist (it has no change record, so there is nothing to {})", leaf.word())).hint(atip::Hint::text(format!("import the change first: `canon ingest-plans` reads `.canon/changes/{id}/brief.md` into a change record and `canon subjects adopt <subject> --change {id}` links it to its subject; check the id against the changes `canon status` lists"))));
     };
-    let current = latest_states(&states)
-        .into_iter()
-        .find(|state| &state.change_id == change);
+    let group: Vec<&ChangeState> = states.iter().filter(|s| &s.change_id == change).collect();
+    let current = resolve_chain_head(change, &group).map_err(|violation| {
+        crate::read_cause::repo_error(format!(
+            "change `{id}` has a forked change_state chain: {}",
+            violation.detail
+        ))
+        .hint(atip::Hint::text(
+            "inspect `.canon/ledger/kind=change_state/` and resolve the fork before recording another decision",
+        ))
+    })?;
     let verdict = judge(leaf, current, call);
     let unchanged = verdict == Verdict::Unchanged;
     match verdict {
@@ -781,7 +814,14 @@ fn execute(
     let (stored, at) = if let (true, Some(current)) = (unchanged, current) {
         (current.clone(), current.envelope.at)
     } else {
-        let now = Utc::now();
+        let raw_now = Utc::now();
+        let now = current.map_or(raw_now, |c| {
+            if raw_now <= c.envelope.at {
+                c.envelope.at + chrono::Duration::milliseconds(1)
+            } else {
+                raw_now
+            }
+        });
         let actor = match &relay {
             Some(relay) => RoleId::parse(relay.role.clone()).map_or_else(
                 |_| Actor::new_unattributed(&relay.actor),
@@ -799,6 +839,13 @@ fn execute(
             call.refs.to_vec(),
             call.approver,
         );
+        stored.supersedes = current.as_ref().and_then(|c| {
+            c.envelope.digest.clone().or_else(|| {
+                serde_json::to_value(c)
+                    .ok()
+                    .and_then(|v| canon_model::record_jcs_digest(&v).ok())
+            })
+        });
         if relay.is_some() {
             stored.on_behalf_of = Some(call.approver.trim().to_string());
             stored.quoted_from = crate::relay::quoted_from_of(&crate::relay::Call {

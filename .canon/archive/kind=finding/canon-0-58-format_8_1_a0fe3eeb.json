@@ -1,0 +1,23 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-058a-s5",
+    "role": "reviewer"
+  },
+  "at": "2026-12-17T03:09:02.407274Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:5bcbb88d8136a2f482e723f26f518c407855f7584852221090992290e75b9d93",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "4200f9bcfcfa573a8f9b1bf425f7cc0679c7aa95",
+  "reviewer": "canon-reviewer-058a-s5",
+  "round": 8,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "P1: F2 requires format-2 sidecars for relayed migrate --commit rebinds in 0.58a, while Desired outcome assigns canon migrate to 0.58b. Distinguish the existing legacy rebind command from 0.58b record migration and state which provenance contract applies to each.",
+  "worktree_dirty": false
+}

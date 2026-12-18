@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-26T09:49:52.825973231Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-plans-cutover"
+  ],
+  "digest": "sha256:21aa8809efa46638c359db706e6414049b7d37bcfd2006d5e73af4fdc89bc675",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "verifying",
+  "subject_id": "ingest-pipelines",
+  "summary": "",
+  "title": "Ingest: sessions, artifacts, and foreign plan dialects"
+}

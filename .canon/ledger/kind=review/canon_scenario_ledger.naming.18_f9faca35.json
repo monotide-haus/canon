@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-47",
+    "role": "reviewer",
+    "session_id": "s-0-47-rev"
+  },
+  "at": "2026-12-01T15:57:58.760037243Z",
+  "authority": "unrecorded",
+  "code_tree": "081eaade04ffab3125ebee617d3d9518e1b7d584",
+  "digest": "sha256:6ce1ee66d641320dccfb10597b897cbe73911f8c0f89ebdf3458f0abcabf5740",
+  "kind": "review",
+  "pin": "aac742f18d94326b45e77d57d584cd0727c62e25",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:ledger_naming_18_keyless_evidence_is_refused_by_the_model_for_every_writer"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "dab087c30367cdfb06de97476e2031d695bc3f1ebebee0a97d3a1054d3b50d67",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-47-storage-local-mode/brief.md"
+  },
+  "review_id": "01M8S57FK8VTKNEH6VD1CDF3PF",
+  "reviewer": "rev-0-47",
+  "reviewer_harness": "omp",
+  "scenario_id": "ledger.naming.18",
+  "schema": 3,
+  "worktree_dirty": false
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:21:26.357521355Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:54aa831353a4a9e9a040aa4c203953273f76b738aa7b5d761b0b766e6b564cf1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate selftest::tests::every_failure_class_fires_exactly_on_its_own_fixture"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 167,
+  "scenario_id": "gate.check.03",
+  "schema": 3,
+  "staging_id": "1bbb7fee",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

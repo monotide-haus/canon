@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-check-1-1",
+    "role": "implementer",
+    "session_id": "s-0-34-check-1-1"
+  },
+  "at": "2026-11-01T09:23:38.505159Z",
+  "attachments": [
+    {
+      "case": "atip_check_71_l0_hint_form_fails_when_a_hint_that_starts_with_the_tool_name_is_not_one_command_line",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-34-check-1-1-r3-junit.xml",
+      "sha256": "9731d7f6c2b378d91a0b08f6e071bf0710510d872e6fd198667d4fd3978f0044"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "5c007a0040a3a57f298e1c085e574f76b5b01dab",
+  "digest": "sha256:41666728335188bfd3c5a7ff19519c9e13f5a62941dda08aeaf257974725186d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-34-check-1-1-r3-junit.xml"
+  },
+  "evidence_sha": "10cdac9e3c8006fea7835e3e812562f1370ab9ff",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 419,
+  "scenario_id": "atip.check.71",
+  "schema": 3,
+  "staging_id": "c38c880e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-45",
+    "role": "implementer",
+    "session_id": "s-0-45-impl"
+  },
+  "at": "2026-11-19T16:01:08.581776275Z",
+  "authority": "unrecorded",
+  "code_tree": "1d7c8052ff22700a37fcc0e7962bf4eac6436406",
+  "digest": "sha256:d7cad3195520ee47f44cddaf1602a04373ed168881958831c7a6e7a10030a437",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-plugin --lib write_overlay_never_calls_write_namespaced_when_validation_fails"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-plugin --lib write_overlay_never_calls_write_namespaced_when_validation_fails: passes in the workspace nextest run at ed612d724 on Rust 1.100.0 (workspace nextest)"
+  },
+  "evidence_sha": "ed612d72429f87cb869eca74f9b25bea0c45f9dc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 128,
+  "scenario_id": "plugin.overlay.03",
+  "schema": 3,
+  "staging_id": "ab4bac3d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

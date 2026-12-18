@@ -306,6 +306,18 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     ("learn.rs", &["strategies"]),
     ("ledger.rs", &["ledger compact"]),
+    ("migrate_058b.rs", &["migrate"]),
+    (
+        "op_journal.rs",
+        &[
+            "policy approve",
+            "briefs approve",
+            "evidence add",
+            "strategies promote",
+            "strategies rollback",
+            "gate promote",
+        ],
+    ),
     // `relay::authorize`: the refusals of a relayed approval, made for the human-only leaf that calls it.
     (
         "relay.rs",
@@ -1205,6 +1217,15 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
             .get_mut(leaf.path)
             .expect("leaf has a row")
             .insert("LAYOUT_MIGRATION_REQUIRED");
+    }
+    // `MIGRATION_REQUIRED` / `MIGRATION_CONFLICT` (`migrate_058b::refuse_if_unmigrated`, run by `main` before gated commands).
+    for leaf in META
+        .iter()
+        .filter(|m| canon_cli::migrate_058b::refuses_in_unmigrated_repo(m.path))
+    {
+        let row = table.get_mut(leaf.path).expect("leaf has a row");
+        row.insert("MIGRATION_REQUIRED");
+        row.insert("MIGRATION_CONFLICT");
     }
     // The human-only refusal (`run::human_only`) is emitted for its caller's leaf.
     for leaf in HUMAN_ONLY_LEAVES {

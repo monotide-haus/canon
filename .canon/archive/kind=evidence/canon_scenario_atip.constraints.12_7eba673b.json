@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-constraints",
+    "role": "implementer",
+    "session_id": "s-0-34-constraints-r5"
+  },
+  "at": "2026-11-01T19:17:05.044574Z",
+  "attachments": [
+    {
+      "case": "atip_constraints_12_every_example_meets_the_declared_constraints_and_domains",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "ef03a66f5db4011d3bfa1b08aa7d836b8329c3c49ae164e51dd8c093ac974b1d"
+    },
+    {
+      "case": "atip_constraints_12_the_guides_and_the_spec_read_the_constraints_of_the_documents",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "ef03a66f5db4011d3bfa1b08aa7d836b8329c3c49ae164e51dd8c093ac974b1d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "37c6159ab44015669dc5eb99b20fc56310bc0a0d",
+  "digest": "sha256:f97f8b11078b4f5c986a7b221d099b80f04a4a1ba775715e5565fbeffd748b6b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/junit-constraints.xml"
+  },
+  "evidence_sha": "6f099676791d547cdb959baf7d1d5891518bd144",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 102,
+  "scenario_id": "atip.constraints.12",
+  "schema": 3,
+  "staging_id": "32308615",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

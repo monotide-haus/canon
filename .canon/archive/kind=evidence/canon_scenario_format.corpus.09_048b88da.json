@@ -1,0 +1,27 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "stale222",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T08:37:24.790479413Z",
+  "authority": "unrecorded",
+  "code_tree": "ed7168b1a9d7c7f68e477899f31d56ca40ac2c7e",
+  "digest": "sha256:c9c5105c90e2eaf009b4b1e9dbceee158d05083f4c4483d50dd7843b6a2ff77c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-fmt --lib a_features_trailing_comment_never_doubles_as_the_next_scenarios_leading_one"
+  },
+  "evidence_note": {
+    "summary": "passes in the workspace nextest run at 044629912 on Rust 1.100.0 (3878 tests, 0 failed)"
+  },
+  "evidence_sha": "0446299120d1303ab0ac369eb698779b9615ad12",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 179,
+  "scenario_id": "format.corpus.09",
+  "schema": 3,
+  "staging_id": "d558589a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

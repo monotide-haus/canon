@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-sb-f1",
+    "role": "implementer",
+    "session_id": "sb-f1-2026-10-26"
+  },
+  "at": "2026-10-26T13:01:21.262736139Z",
+  "authority": "unrecorded",
+  "code_tree": "f7ba8b5614b4f63b960ebc2269b5c555b5debc6d",
+  "digest": "sha256:bcfcda752bc5309d70d6b626a3ce4049d1befbd2312c674aec45dc15cf8f9a59",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_dispatch_demo dispatch_manifest_28_dispatch_diff_outside_a_canon_repository_is_refused_and_writes_nothing"
+  },
+  "evidence_sha": "b5bb0837c492eabacbbdfeb303af3aa97bbbcc58",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 30,
+  "scenario_id": "dispatch.manifest.28",
+  "schema": 3,
+  "staging_id": "b779899d6b57",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

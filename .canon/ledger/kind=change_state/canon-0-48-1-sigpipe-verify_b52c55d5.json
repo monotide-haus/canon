@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "canon-BEA",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-03T07:49:29Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:243e54a67c0130ee40deae787f988d4b78430a586e69e4fc593edfa5361df92b",
+  "change_id": "canon-0-48-1-sigpipe-verify",
+  "code_tree": "dfa7c28807df8365b4fac13acd9d0414f039d0e6",
+  "digest": "sha256:8afb63da6f9b372815d38d0cf4099a33a57966dff4db139d7e51ad8163c8e2e4",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-03T07:49:29Z — \"Owner's standing delegation (2026-12-01: P0/P1을 고쳐 없어지면 위임 통과). Non-breaking chore fixing #164. Independent plan review r1 approve, no P0/P1; text findings fixed. The owner did not read the brief.\" (relayed by orchestrator canon-BEA via chat) (code tree dfa7c28807df8365b4fac13acd9d0414f039d0e6) (brief sha256:243e54a67c0130ee40deae787f988d4b78430a586e69e4fc593edfa5361df92b)",
+  "meaning": "approval",
+  "reason": "Owner's standing delegation (2026-12-01: P0/P1을 고쳐 없어지면 위임 통과). Non-breaking chore fixing #164. Independent plan review r1 approve, no P0/P1; text findings fixed. The owner did not read the brief.",
+  "relay": {
+    "actor": "canon-BEA",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "Owner's standing delegation (2026-12-01: P0/P1을 고쳐 없어지면 위임 통과). Non-breaking chore fixing #164. Independent plan review r1 approve, no P0/P1; text findings fixed. The owner did not read the brief."
+}

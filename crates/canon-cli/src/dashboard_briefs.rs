@@ -150,8 +150,15 @@ pub fn list(repo: &Path) -> Reply {
             | crate::brief::Approval::Reopened { line, .. } => Some(line.as_str()),
             crate::brief::Approval::Missing => None,
         };
-        let relay = line.and_then(crate::relay::parse_marker);
-        let delegation = line.and_then(crate::delegation::parse_marker);
+        let head = crate::change_state::approved_head(repo, &change);
+        let relay = match head.as_ref() {
+            Some(h) => h.relay.clone(),
+            None => line.and_then(crate::relay::parse_marker),
+        };
+        let delegation = match head.as_ref() {
+            Some(h) => crate::brief::delegation_from_record(h, line),
+            None => line.and_then(crate::delegation::parse_marker),
+        };
         if approval.approved() {
             let brief_path = path
                 .strip_prefix(repo)

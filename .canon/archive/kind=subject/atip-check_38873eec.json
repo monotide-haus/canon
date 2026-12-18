@@ -1,0 +1,46 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-11-02T06:42:08.568841Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-33-atip-check",
+    "canon-0-34-atip-check-1-1",
+    "canon-0-34-atip-check-l1",
+    "canon-0-35-check-findings",
+    "canon-0-35-check-fixture",
+    "canon-0-35-check-1-2",
+    "canon-0-35-check-l2-input",
+    "canon-0-35-check-l2-safety",
+    "canon-0-35-check-l2-guides",
+    "canon-0-35-claim-l2"
+  ],
+  "digest": "sha256:768c43997f5cb5235c2af53b4695a9751a190f715734fa43700c87b59a3274bd",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "reopen": {
+    "actor": {
+      "agent_id": "orchestrator-main",
+      "role": "orchestrator",
+      "session_id": "s-0-35-orch"
+    },
+    "change": "canon-0-35-check-1-2",
+    "reason": "0.35 waves A/B approved"
+  },
+  "schema": 2,
+  "status": "verifying",
+  "status_reason": {
+    "actor": {
+      "agent_id": "orchestrator-main",
+      "role": "orchestrator",
+      "session_id": "s-0-35-orch"
+    },
+    "reason": "0.35 waves A/B approved"
+  },
+  "subject_id": "atip-check",
+  "summary": "A binary that runs a tool's built binary and checks it against atip/1",
+  "title": "ATIP: the atip check conformance checker"
+}

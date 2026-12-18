@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-crate-0-35",
+    "role": "implementer",
+    "session_id": "s-0-35-crate"
+  },
+  "at": "2026-11-02T08:17:10.755489Z",
+  "attachments": [
+    {
+      "case": "minor::tests::atip_crate12_03_a_text_that_is_not_a_known_minor_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-crate-1-2-junit.xml",
+      "sha256": "91377b7a664444adb05ce2f42a272a37ce30d2dcb676acad005ec4675026d068"
+    },
+    {
+      "case": "atip_crate12_03_no_source_of_the_checker_reads_the_crates_contract_version",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-crate-1-2-junit.xml",
+      "sha256": "91377b7a664444adb05ce2f42a272a37ce30d2dcb676acad005ec4675026d068"
+    },
+    {
+      "case": "atip_crate12_03_no_source_of_canon_reads_the_crates_contract_version",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-crate-1-2-junit.xml",
+      "sha256": "91377b7a664444adb05ce2f42a272a37ce30d2dcb676acad005ec4675026d068"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "f64b9176e07eda1b87097b51662cc4bd8a7059db",
+  "digest": "sha256:95917d271ad62f54d1c6bfe9fd7a8bf627b0f1be77759281cc4e823f76ca3f95",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-crate-1-2-junit.xml"
+  },
+  "evidence_sha": "6e50ee5f81818f8e44320231928fa5e5f1fa64d1",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "atip.crate12.03",
+  "schema": 3,
+  "staging_id": "1cd8faf4",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

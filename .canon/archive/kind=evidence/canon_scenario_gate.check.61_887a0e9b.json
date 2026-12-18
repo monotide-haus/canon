@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "release-033",
+    "role": "implementer",
+    "session_id": "s-0-33-release"
+  },
+  "at": "2026-10-31T17:07:51.551519Z",
+  "attachments": [
+    {
+      "case": "a_refuted_audit_is_false_success_until_a_newer_audit_confirms",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "2616408e752dd411da5f323b89a338187e1be450",
+  "digest": "sha256:37f3a4a25dfe78ff06b0e64c04cc28d1dea47331a87e7578e7db3358741fdae0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test evidence_audit a_refuted_audit_is_false_success_until_a_newer_audit_confirms"
+  },
+  "evidence_note": {
+    "summary": "0.33 release: nextest workspace run re-attested"
+  },
+  "evidence_sha": "5ad830fb6be196dce5a0df1ef54d9c304f858d81",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 326,
+  "scenario_id": "gate.check.61",
+  "schema": 3,
+  "staging_id": "252c947c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

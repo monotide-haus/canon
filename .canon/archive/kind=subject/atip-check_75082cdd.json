@@ -1,0 +1,36 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-11-02T06:30:12.718367Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-33-atip-check",
+    "canon-0-34-atip-check-1-1",
+    "canon-0-34-atip-check-l1",
+    "canon-0-35-check-findings",
+    "canon-0-35-check-fixture",
+    "canon-0-35-check-1-2",
+    "canon-0-35-check-l2-input",
+    "canon-0-35-check-l2-safety",
+    "canon-0-35-check-l2-guides"
+  ],
+  "digest": "sha256:58634dfe683112aaea78f5b8bd305e0f8b245d27198bfbbbc83f80750f0dd6a8",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "status_reason": {
+    "actor": {
+      "agent_id": "orchestrator-main",
+      "role": "orchestrator",
+      "session_id": "s-0-34-orch"
+    },
+    "reason": "0.34 ATIP 1.1.2 + L1: all changes reviewed, gate clean"
+  },
+  "subject_id": "atip-check",
+  "summary": "A binary that runs a tool's built binary and checks it against atip/1",
+  "title": "ATIP: the atip check conformance checker"
+}

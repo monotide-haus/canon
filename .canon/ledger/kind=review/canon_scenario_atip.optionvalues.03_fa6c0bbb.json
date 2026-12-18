@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-37-option-values",
+    "role": "reviewer",
+    "session_id": "s-0-37-option-values-rev"
+  },
+  "at": "2026-11-05T17:34:27.396398Z",
+  "authority": "unrecorded",
+  "code_tree": "6c821ebc0206bfdb9c42effe7b848374defa9e37",
+  "digest": "sha256:83eb730e603ab845a27d199c7f609199ebfdb3bc0df50e793d8c31f4d1bba790",
+  "kind": "review",
+  "pin": "bcdd902d14ea7f88fa627ca50a73160202e00cef",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_optionvalues_03_a_name_is_trimmed_and_the_trimmed_value_is_what_is_recorded_and_signed",
+          "junit:atip_optionvalues_03_every_name_and_sentence_option_declares_one_domain_in_every_command"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "0ec9ab3d4fb919382c66def5c92e941946c1c3d8ef04a08f24d4d0dbffaa249a",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-37-option-values/brief.md"
+  },
+  "review_id": "01M6PCDEJ4H6RMC01MCC89NSKJ",
+  "reviewer": "rev-0-37-option-values",
+  "scenario_id": "atip.optionvalues.03",
+  "schema": 3,
+  "worktree_dirty": false
+}

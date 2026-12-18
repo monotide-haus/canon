@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "planner"
+  },
+  "at": "2026-12-17T02:56:43.225635Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:5ff97027444460875ae2e1a5d2feede66ba1360c57497e382a0e8717073e8c51",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:203",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "Moved former F4 preservation_event to 0.58b in the 0.58a/0.58b split",
+  "resolution_code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "resolution_sha": "b27ab1f36dca9a2cdbd1f4e5010bd98fb0d14374",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9ZQARMA1WVRWN4K2VFE345B",
+  "reviewed_sha": "6bd48459db15ba418d1f4b86d571ea5a626f983e",
+  "reviewer": "canon-reviewer-058-r3",
+  "round": 3,
+  "schema": 3,
+  "seq": 15,
+  "severity": "blocker",
+  "summary": "P1: Define an atomic or recoverable write of the operation and one event keyed by its identity, and test interrupted writes for every emitting path.",
+  "worktree_dirty": false
+}

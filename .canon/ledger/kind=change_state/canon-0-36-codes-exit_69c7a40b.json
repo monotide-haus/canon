@@ -1,0 +1,25 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "orchestrator-main",
+    "role": "orchestrator"
+  },
+  "approver": "Journey Hwang",
+  "at": "2026-11-03T22:21:29Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:92d836ee933b572ed76877f883a87769fa655924f3cfe8283dbdab57333d8d6f",
+  "change_id": "canon-0-36-codes-exit",
+  "digest": "sha256:2009baf5a8f16277a88d5030816ffa12fc3a6fdd5cc4c1fd72411693b7781f82",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-03T22:21:29Z — \"휴가 중 승인 위임(2026-11-01 대화); 코드 개명은 1.3 컨벤션 나오면 한 번에(2026-11-03 사용자 결정), 체커는 atip 레포로(2026-11-03 사용자 결정)\" (relayed by orchestrator orchestrator-main via chat) (brief sha256:92d836ee933b572ed76877f883a87769fa655924f3cfe8283dbdab57333d8d6f)",
+  "meaning": "approval",
+  "reason": "휴가 중 승인 위임(2026-11-01 대화); 코드 개명은 1.3 컨벤션 나오면 한 번에(2026-11-03 사용자 결정), 체커는 atip 레포로(2026-11-03 사용자 결정)",
+  "relay": {
+    "actor": "orchestrator-main",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "휴가 중 승인 위임(2026-11-01 대화); 코드 개명은 1.3 컨벤션 나오면 한 번에(2026-11-03 사용자 결정), 체커는 atip 레포로(2026-11-03 사용자 결정)"
+}

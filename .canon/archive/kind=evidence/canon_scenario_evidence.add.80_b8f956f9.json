@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-49",
+    "role": "implementer",
+    "session_id": "s-0-49-impl"
+  },
+  "at": "2026-12-04T12:25:49.861168Z",
+  "attachments": [
+    {
+      "case": "evidence_attach::tests::evidence_add_80_a_batch_splits_the_report_by_owner",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon/artifacts/sha256/caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e",
+      "sha256": "caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e"
+    },
+    {
+      "case": "evidence_add_80_one_report_writes_one_record_per_owned_scenario",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon/artifacts/sha256/caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e",
+      "sha256": "caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b193fe8aaf578f8e3f5e30057ef3faad7e3a0e0a",
+  "digest": "sha256:1f70cbb017587cc88fe33869a81b8627a0c20e3c8b95fd7ef1840ec64c0a5d9d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": ".canon/artifacts/sha256/caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e"
+  },
+  "evidence_sha": "9a625d6765965257c5f96a0b055fb2d7f8ec076a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2861,
+  "scenario_id": "evidence.add.80",
+  "schema": 3,
+  "staging_id": "8e8b6f0f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

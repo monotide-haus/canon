@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-023",
+    "role": "implementer",
+    "session_id": "canon-impl-023-2"
+  },
+  "at": "2026-10-17T20:08:46.778798Z",
+  "authority": "unrecorded",
+  "digest": "sha256:e590f391dde0125c233d29b47a87bac329eb12cc6b6e208cd667757c07d9c458",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test subject review_add_61_the_guard_and_status_judge_a_review_that_predates_pinning_as_the_gate_does"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 36,
+  "scenario_id": "review.add.61",
+  "schema": 3,
+  "staging_id": "eb2f6d39f57a",
+  "verification": "faithful"
+}

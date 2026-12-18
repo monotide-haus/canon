@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "planner"
+  },
+  "at": "2026-12-17T05:24:17.450149Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "digest": "sha256:83ee19b8a10883ac7203c5af6c47fac46dd91cd551de8c3dd0be3e4a192b86bc",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58b-migrate-dsse/brief.md:148",
+  "introduced_by": "efcb5d1575f55911229b29980a5da8c06f8cf26d",
+  "kind": "finding",
+  "reason": "F2 defines topological fixed-point transitive rewrite closure over dependent referrers including current-generation findings and finding-to-finding pointer chains",
+  "resolution_code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "resolution_sha": "bf7332e98fb4d696953b4c70b172941b776ac02c",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MA16J5HTQXGCDNVDKZVQVZG6",
+  "reviewed_sha": "45849152268d0cabadc0946bdeef32c855fd78ae",
+  "reviewer": "canon-reviewer-058b-s3",
+  "round": 3,
+  "schema": 3,
+  "seq": 2,
+  "severity": "blocker",
+  "summary": "P1: Rewrite current-generation referrers transitively. A generation-current finding pinning a bumped evidence record must itself change path and digest, and any record pinning that finding must follow; the per-kind generation filter and map of already-rewritten records leave these valid 0.58a repositories without a defined migration.",
+  "worktree_dirty": false
+}

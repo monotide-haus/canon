@@ -1,0 +1,30 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-028",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-028-2"
+  },
+  "at": "2026-10-23T15:07:31.333340861Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-28",
+  "code_tree": "d4c959e50ef49b38b33e9d5cbdb51c73edc4d663",
+  "digest": "sha256:9d3f1b0550cd53a70b5babbf138cc59556ef933902e3a90ee4f1b3239ec9eb41",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/contract_d5.rs:81-100",
+  "kind": "finding",
+  "resolution_code_tree": "7c7d06847373654dafedac3630eedcda014eea0e",
+  "resolution_sha": "7e95cd1df901a7bcf04861ca597da3414ed794ad",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "addf4e86537b6482ea8be249c265f2fe2f65f9ae",
+  "reviewer": "canon-reviewer-028",
+  "round": 1,
+  "scenario_ids": [
+    "context.capability.40"
+  ],
+  "schema": 3,
+  "seq": 17,
+  "severity": "should_fix",
+  "summary": "Standards pass: context.capability.40's bound test runs in an init'ed repo (Given says no canon.yaml) and only with --json; 'without --json it exits 2' is unproven. Mutation confirmed: run/top.rs:193 checking fields only under json stays green (context_index.rs:105 covers it but is not bound)",
+  "worktree_dirty": false
+}

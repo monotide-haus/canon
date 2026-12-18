@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "canon-BEA",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-01T13:15:31Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:ac51d3ea92521c0cfc3509ad34f14a1129518d9eaeca2c3227d3ebcc6573d16b",
+  "change_id": "canon-0-47-storage-local-mode",
+  "code_tree": "76d8ab6ca004b47d864be9479975a0596ac580d0",
+  "digest": "sha256:a3ef5f2fe4ad449e9f1c6cef5e5c3d79dc43684dce868515b8b8a567573aacc2",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-01T13:15:31Z — \"응 승인. 진행해\" (relayed by orchestrator canon-BEA via chat) (code tree 76d8ab6ca004b47d864be9479975a0596ac580d0) (brief sha256:ac51d3ea92521c0cfc3509ad34f14a1129518d9eaeca2c3227d3ebcc6573d16b)",
+  "meaning": "approval",
+  "reason": "응 승인. 진행해",
+  "relay": {
+    "actor": "canon-BEA",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "응 승인. 진행해"
+}

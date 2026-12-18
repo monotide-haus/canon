@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:21:18.204107300Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:5e38c7c21888c9137ae69a749b1537b2564f922d1833db6a6f7ca4e04a4988bf",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-fmt --test wip_feature_stub scan_cost_and_violation_count_are_unchanged_by_the_stub_rewording"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 42,
+  "scenario_id": "format.corpus.07",
+  "schema": 3,
+  "staging_id": "da3d8f9a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

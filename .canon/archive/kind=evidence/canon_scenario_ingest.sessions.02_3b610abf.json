@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:23:21.608104751Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:e40dfd9c4a27d8f2aa9495269c7cf592405d427b3d0cb7a4afa6e454227c5f5b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-ingest --test ingest_integration omp_adapter_scans_dual_root_home_and_derives_session_ids_from_content"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 44,
+  "scenario_id": "ingest.sessions.02",
+  "schema": 3,
+  "staging_id": "8dd97787",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

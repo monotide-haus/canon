@@ -1,0 +1,33 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-030-ln",
+    "role": "reviewer",
+    "session_id": "rev-030-ln-2026-10-26"
+  },
+  "at": "2026-10-26T18:26:30.174635449Z",
+  "authority": "unrecorded",
+  "code_tree": "a63296920ba393b2da8dc7715fead8017ec5435e",
+  "digest": "sha256:caa241f1b98b924808612bb1517a92dd8a28decdb493aec8db8a3e5d5a79fe17",
+  "kind": "review",
+  "pin": "63a5e3c4e25e58d42ca9db7cc692b02490f43ee5",
+  "pins": {
+    "checks": [
+      {
+        "checks": [],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "63c6da63c20be79ad23bc2da94c9af0f228585625f193ff95c0df106666955bf",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": ".canon/changes/canon-0-30-ledger-naming/brief.md"
+  },
+  "reviewer": "rev-030-ln",
+  "scenario_id": "ledger.naming.19",
+  "schema": 3,
+  "worktree_dirty": false
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-026",
+    "role": "implementer",
+    "session_id": "canon-impl-026-1"
+  },
+  "at": "2026-10-21T17:02:23.835672900Z",
+  "authority": "unrecorded",
+  "digest": "sha256:70fb4a0630ce67adfbb76ae602e16464696c33b45e02c3dd726a6d92d29336d7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cd packages/dashboard && bun test test/briefs-render.test.ts -t \"report.dashboard.12\""
+  },
+  "evidence_note": {
+    "summary": "briefs-render.test.ts: 1 pass, 17 filtered out, 0 fail @ 5df188d"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 18,
+  "scenario_id": "report.dashboard.12",
+  "schema": 3,
+  "staging_id": "77aec6f2f072",
+  "verification": "faithful"
+}

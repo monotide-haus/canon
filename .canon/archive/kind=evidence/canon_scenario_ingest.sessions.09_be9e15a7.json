@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:31:53.323602578Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:b3797c668258bc9a376a8eaaa56ff6a5a429d84597e811b95758358aa94e268d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-ingest --test ingest_integration full_pipeline_is_idempotent_across_two_ingest_runs"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 34,
+  "scenario_id": "ingest.sessions.09",
+  "schema": 3,
+  "staging_id": "2ed2cf1e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

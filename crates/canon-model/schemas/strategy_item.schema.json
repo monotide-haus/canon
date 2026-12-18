@@ -42,11 +42,33 @@
     "kind": {
       "$ref": "#/$defs/RecordKind"
     },
+    "promotion_approval": {
+      "description": "Durable DSSE promotion approval envelope (or retired SSH metadata) (0.58b F5).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StrategyPromotionApproval"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "regime_key": {
       "$ref": "#/$defs/RegimeKey"
     },
     "role": {
       "$ref": "#/$defs/RoleId"
+    },
+    "rollback": {
+      "description": "Durable DSSE rollback approval envelope (or retired SSH metadata) (0.58b F5).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StrategyRollbackApproval"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "schema": {
       "description": "Per-kind FORMAT GENERATION — the value\n[`RecordKind::schema_version`] defines and every writer stamps\nvia [`Envelope::current`] (design D2; `canon format`/`canon\nmigrate`, S11, key off it; `canon_store::fold::fold_latest_by_key`\norders an equal-`at` supersession tie by it,\n`s38-evidence-bearing-memory`). See\n[`RecordKind::schema_version`] for the bump rule — it is \"bump\nwhen two generations of one record can tie on `at`\", not \"bump on\nevery field addition\".",
@@ -62,6 +84,13 @@
         {
           "type": "null"
         }
+      ]
+    },
+    "strategy_id": {
+      "description": "Strategy identifier when this record carries durable promotion or rollback approval (0.58b F5).",
+      "type": [
+        "string",
+        "null"
       ]
     }
   },
@@ -113,6 +142,50 @@
         "agent_id"
       ]
     },
+    "DsseEnvelope": {
+      "description": "DSSE 1.0.2 envelope stored durably on signed approval records (F5).",
+      "type": "object",
+      "properties": {
+        "payload": {
+          "description": "Standard base64-encoded RFC 8785 (JCS) statement bytes.",
+          "type": "string"
+        },
+        "payloadType": {
+          "type": "string"
+        },
+        "signatures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DsseSignature"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "payloadType",
+        "payload",
+        "signatures"
+      ]
+    },
+    "DsseSignature": {
+      "description": "One signature entry inside a [`DsseEnvelope`] (DSSE 1.0.2).",
+      "type": "object",
+      "properties": {
+        "keyid": {
+          "description": "SPKI DER fingerprint (`sha256:<64-lower-hex>`), matching `statement.key.fingerprint`.",
+          "type": "string"
+        },
+        "sig": {
+          "description": "Standard base64-encoded 64-byte Ed25519 signature over the DSSE PAE bytes.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "keyid",
+        "sig"
+      ]
+    },
     "RecordActivity": {
       "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
       "type": "string",
@@ -127,7 +200,8 @@
         "finding-closed",
         "deferral",
         "drop",
-        "reopening"
+        "reopening",
+        "approval"
       ]
     },
     "RecordKind": {
@@ -147,12 +221,54 @@
         "subject",
         "finding",
         "change_state",
-        "workflow_event"
+        "workflow_event",
+        "preservation_event"
       ]
     },
     "RegimeKey": {
       "description": "`<role>/<repo>/<area>/<hash>`, four `/`-separated segments, the last a lowercase-hex digest — joins: strategy write ↔ retrieval (identical at both ends)",
       "type": "string"
+    },
+    "RetiredApproval": {
+      "description": "Metadata recorded when `canon migrate` retires a pre-0.58b SSH signature or\nlegacy `approval_digest` (F2/F5). Retired approvals count zero approval credit.",
+      "type": "object",
+      "properties": {
+        "bytes_unavailable": {
+          "description": "`true` when legacy rollback/frontmatter carried only a digest with no detached signature bytes.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "history_path": {
+          "description": "Tracked archive path under `.canon/history/0.57/<rel-path>` for git-tracked sources.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "legacy_approval_digest": {
+          "description": "Legacy `approval_digest` when original detached signature bytes were not present in the repository.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "local_only": {
+          "description": "`true` when the original SSH file was gitignored/local-only (private path & hash omitted from tracked records).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "raw_sha256": {
+          "description": "`sha256:<64-lower-hex>` of the archived original tracked bytes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
     },
     "RoleId": {
       "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",
@@ -161,6 +277,102 @@
     "SessionId": {
       "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
       "type": "string"
+    },
+    "StrategyPromotionApproval": {
+      "description": "Durable Ed25519 DSSE promotion approval stored on [`StrategyItem`] (0.58b F5).",
+      "type": "object",
+      "properties": {
+        "approver": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "envelope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DsseEnvelope"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evaluation_digest": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "operation_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retired": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RetiredApproval"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "approver",
+        "at"
+      ]
+    },
+    "StrategyRollbackApproval": {
+      "description": "Durable Ed25519 DSSE rollback approval stored on [`StrategyItem`] (0.58b F5).",
+      "type": "object",
+      "properties": {
+        "actor": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "envelope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DsseEnvelope"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operation_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "retired": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RetiredApproval"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "actor",
+        "at",
+        "reason"
+      ]
     },
     "TaskId": {
       "description": "`<change_id>#<n>`, where `<n>` is one or more dot-separated integers (`1`, `1.1`, `6.2`) matching `tasks.md`'s own numbering — joins: task ↔ evidence ↔ trajectory",

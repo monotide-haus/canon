@@ -1,0 +1,28 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "code-reviewer-050",
+    "role": "reviewer"
+  },
+  "at": "2026-12-05T08:30:08.377577Z",
+  "authority": "unrecorded",
+  "code_tree": "0f1ef0e869b00f7ad78d92dccebe524e468d3e53",
+  "digest": "sha256:9c3058cd7b2f8e20c56d28e28165e5b8b124ca731abcba6c720b5197db399d61",
+  "kind": "review",
+  "pin": "eceb7a8011cb2d05c08f0b02a3c97046fdb329d0",
+  "pins": {
+    "checks": [],
+    "scenario_digest": "ac0a5897e8a92b15415b106e56855aad64750b06c8cdef4b8b009a718487d0b8",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-50-atip-0-7/brief.md"
+  },
+  "review_id": "01M92N6AZSAFBGW91T8PXM0903",
+  "reviewer": "code-reviewer-050",
+  "reviewer_harness": "omp",
+  "scenario_id": "atip.release050.17",
+  "schema": 3,
+  "worktree_dirty": false
+}

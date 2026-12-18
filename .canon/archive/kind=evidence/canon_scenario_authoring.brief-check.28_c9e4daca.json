@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "JapaneseBriefs",
+    "role": "implementer",
+    "session_id": "agent-JapaneseBriefs"
+  },
+  "at": "2026-12-15T04:15:06.748198Z",
+  "attachments": [
+    {
+      "case": "authoring_brief_check_28_a_weak_or_redundant_phrase_is_reported_outside_code_spans",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "4efe2ccb183bbc12371f57420fe16fd093e56a5eaa824a8661d8074754fca898"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "4c175dd99856487dab1ef863f3d1c00b7bef7606",
+  "digest": "sha256:863d135916d151957dd34c100ca0ec419bdf818cc80914b526d75ccdd9524cf3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli -E 'test(/authoring_brief_check_(04|2[6-9]|3[0-3])/)' (9 tests, 0 failed)"
+  },
+  "evidence_sha": "38c93f9473de3f510e9efabb03e315441a06be3a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1500,
+  "scenario_id": "authoring.brief-check.28",
+  "schema": 3,
+  "staging_id": "757e7960",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

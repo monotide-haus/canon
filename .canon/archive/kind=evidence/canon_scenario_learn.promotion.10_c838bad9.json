@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-dep-037",
+    "role": "implementer",
+    "session_id": "s-0-37-atip-dep"
+  },
+  "at": "2026-11-05T11:17:33.813201Z",
+  "attachments": [
+    {
+      "case": "learn_promotion_10_the_approval_payload_of_a_seeded_strategy_is_the_same_bytes_on_every_call_carrying_the_approver_time_and_subject",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "44f8784de9c58e354423dbc0166cc6de3e0327e080578fa6c54b9c876854e701"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a0b30fc38bd6d7ca24840380886f8f53027384c0",
+  "digest": "sha256:e7d9a737fc721cb4999141b691a9d3893ce3e4fba64b632185a0594f161b81fa",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast (canon-0-37-atip-dep; 3817 tests passed at a5f6b6ba0, the atip crate at atip-crate-v0.2.0, canon declaring 1.4)"
+  },
+  "evidence_sha": "a5f6b6ba0b9e4d5fbb4492067402b082ac4287f2",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 188,
+  "scenario_id": "learn.promotion.10",
+  "schema": 3,
+  "staging_id": "209dbace",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

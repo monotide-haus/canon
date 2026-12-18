@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "implementer"
+  },
+  "at": "2026-12-17T03:52:52.140974745Z",
+  "attachments": [
+    {
+      "case": "gate_delegated_digest_01_the_digest_now_approves_as_a_plain_call_does",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "eafd9efa679ec32520804b6e9cfe92251839142733dffc3fa3a3cb6af79b1937"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "digest": "sha256:c9a4efb8ae7e06514e1e68239c6eb24b3f13f28119988784d12fc6a72737de2c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "071dd4040f68a7f2fc3886045df44eba77382463",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 13,
+  "scenario_id": "gate.delegated-digest.01",
+  "schema": 3,
+  "staging_id": "1d61a6a0",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

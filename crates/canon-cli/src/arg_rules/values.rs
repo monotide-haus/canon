@@ -209,7 +209,10 @@ pub(crate) static TABLES: Tables = Tables {
         .inside(&["https://example.com/pr/147", " a "])
         .outside(&["", " ", "\t"]),
         sentence(&["findings close"], "reason"),
-        sentence(&["strategies rollback"], "reason"),
+        sentence(
+            &["strategies rollback", "strategies approval-payload"],
+            "reason",
+        ),
         sentence(&["subjects move"], "reason"),
         // ---------------------------------------------------------------------------------------- a sentence: --summary
         sentence(

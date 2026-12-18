@@ -141,7 +141,8 @@
         "finding-closed",
         "deferral",
         "drop",
-        "reopening"
+        "reopening",
+        "approval"
       ]
     },
     "RecordKind": {
@@ -161,7 +162,8 @@
         "subject",
         "finding",
         "change_state",
-        "workflow_event"
+        "workflow_event",
+        "preservation_event"
       ]
     },
     "RoleId": {

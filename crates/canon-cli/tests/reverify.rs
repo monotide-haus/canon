@@ -12,8 +12,8 @@ use std::process::{Command, Output};
 
 use canon_model::{
     Actor, Change, ChangeId, ChangeStatus, Envelope, EvidenceRecord, EvidenceVerdict, Finding,
-    FindingSeverity, ProjectId, RecordKind, RoleId, ScenarioId, Sha, Subject, SubjectId,
-    SubjectStatus,
+    FindingSeverity, ProjectId, RecordActivity, RecordKind, RoleId, ScenarioId, Sha, Subject,
+    SubjectId, SubjectStatus,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
@@ -88,7 +88,15 @@ fn actor(id: &str, role: &str) -> Actor {
 }
 
 fn seed_subject(repo: &Path, status: SubjectStatus, changes: &[&str], at: DateTime<Utc>) {
-    let envelope = Envelope::new(1, RecordKind::Subject, at, actor("canon", "implementer"));
+    let format_path = repo.join(canon_model::paths::FORMAT_FILE);
+    if !format_path.exists() {
+        let _ = std::fs::create_dir_all(repo.join(".canon"));
+        let _ = std::fs::write(
+            &format_path,
+            format!("{}\n", canon_model::paths::FORMAT_VERSION),
+        );
+    }
+    let envelope = Envelope::current(RecordKind::Subject, at, actor("canon", "implementer"));
     let subject = Subject::new(
         envelope,
         SubjectId::parse("demo-subject").unwrap(),
@@ -118,12 +126,7 @@ fn seed_scenario_in(repo: &Path, project: &str, id: &str) {
 }
 
 fn seed_change(repo: &Path, id: &str) {
-    let envelope = Envelope::new(
-        1,
-        RecordKind::Change,
-        ago(600),
-        actor("importer", "planner"),
-    );
+    let envelope = Envelope::current(RecordKind::Change, ago(600), actor("importer", "planner"));
     ledger(repo)
         .write(&Change::new(
             envelope,
@@ -136,12 +139,8 @@ fn seed_change(repo: &Path, id: &str) {
 }
 
 fn seed_evidence(repo: &Path, scenario: &str, at: DateTime<Utc>) {
-    let envelope = Envelope::new(
-        1,
-        RecordKind::Evidence,
-        at,
-        actor("impl-agent", "implementer"),
-    );
+    let envelope = Envelope::current(RecordKind::Evidence, at, actor("impl-agent", "implementer"))
+        .with_activity(RecordActivity::Verification);
     let record = EvidenceRecord::new(
         envelope,
         None,
@@ -208,12 +207,8 @@ fn seed_scoped_blocker(
     fixed: Option<DateTime<Utc>>,
     scenarios: &[&str],
 ) {
-    let envelope = Envelope::new(
-        1,
-        RecordKind::Finding,
-        raised,
-        actor("reviewer-2", "reviewer"),
-    );
+    let envelope = Envelope::current(RecordKind::Finding, raised, actor("reviewer-2", "reviewer"))
+        .with_activity(RecordActivity::FindingRaised);
     let finding = Finding::new(
         envelope,
         ChangeId::parse("c-demo").unwrap(),
@@ -228,6 +223,7 @@ fn seed_scoped_blocker(
     if let Some(at) = fixed {
         let mut closed = finding.fixed_by(Sha::parse("c".repeat(40)).unwrap());
         closed.envelope.at = at;
+        closed.envelope.activity = Some(RecordActivity::FindingClosed);
         ledger(repo).write(&closed).unwrap();
     }
 }
@@ -236,6 +232,10 @@ fn write_brief(repo: &Path, change: &str, text: &str) {
     let dir = repo.join(".canon/changes").join(change);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("brief.md"), text).unwrap();
+    if let Some(line) = canon_ingest::markdown::field(text, "Approved:") {
+        let at = canon_cli::brief::approved_at(line).unwrap_or_else(Utc::now);
+        support::seed_approved_change_state_at(repo, change, text, at);
+    }
 }
 
 fn feature_brief(repo: &Path) {
@@ -1114,12 +1114,9 @@ fn gate_check_99_a_scoped_refusal_names_a_command_for_each_spec_root() {
     seed_scenario_in(r, "other", "world.other.01");
     seed_scenario_in(r, "other", "world.other.02");
     let seed_other = |scenario: &str, at: DateTime<Utc>| {
-        let envelope = Envelope::new(
-            1,
-            RecordKind::Evidence,
-            at,
-            actor("impl-agent", "implementer"),
-        );
+        let envelope =
+            Envelope::current(RecordKind::Evidence, at, actor("impl-agent", "implementer"))
+                .with_activity(RecordActivity::Verification);
         let record = EvidenceRecord::new(
             envelope,
             None,

@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-gateclean",
+    "role": "implementer",
+    "session_id": "s-0-35-gateclean"
+  },
+  "at": "2026-11-03T14:48:36.310868Z",
+  "attachments": [
+    {
+      "case": "an_override_never_waives_the_ship_gate_and_a_blank_reason_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "76ee50abdd55b5c003a0ff251ce2cbd353b9df70f13438feb73a58c6ca57f8e1"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "5fa34d9990fac810dff64b76d91ad772e6cd06b9",
+  "digest": "sha256:08b1e3fc3967194c680d14c649b3db77628b20c94c8e1ca57f67f9f8732a86d8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "canon-0-35 gate clean: the same cases re-run on the current tree: cargo nextest run --workspace (default profile, 3732 tests)"
+  },
+  "evidence_sha": "af11ec7eff43d33029b50ee4c5c5d2a23fb31450",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 453,
+  "scenario_id": "subject.lifecycle.17",
+  "schema": 3,
+  "staging_id": "b71eb65f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

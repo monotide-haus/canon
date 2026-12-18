@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-08T17:57:18.277560Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "c-cart"
+  ],
+  "digest": "sha256:a4bd65012ca3c439276e15a273c145110124bcff5a4356137c0f934c4a65d901",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "verifying",
+  "subject_id": "cart",
+  "summary": "",
+  "title": "Cart"
+}

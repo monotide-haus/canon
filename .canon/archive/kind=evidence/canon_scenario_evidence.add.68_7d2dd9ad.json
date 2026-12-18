@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "017-p2-impl",
+    "role": "implementer",
+    "session_id": "017-p2-impl"
+  },
+  "at": "2026-10-12T10:41:15.699316Z",
+  "authority": "unrecorded",
+  "digest": "sha256:9e0a4b9ec5b9b36745ca2e2dddae19a94c1ca1f3698aa190d45420f887781088",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test subject evidence_add_68_an_unapproved_brief_refuses_the_attestation_and_stages_nothing"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 49,
+  "scenario_id": "evidence.add.68",
+  "schema": 3,
+  "staging_id": "f3746df59e4c",
+  "verification": "faithful"
+}

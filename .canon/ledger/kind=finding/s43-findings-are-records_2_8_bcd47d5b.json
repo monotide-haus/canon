@@ -1,0 +1,23 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-01T17:22:53.218097Z",
+  "authority": "unrecorded",
+  "change_id": "s43-findings-are-records",
+  "digest": "sha256:3bf6a37f45cccffb87a9f23b59f943e4018243c394f815e264491e9acb499d8f",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-report/src/snapshot.rs",
+  "introduced_by": "aa9a4552c069bee5db982abe399e4a1341007e78",
+  "kind": "finding",
+  "resolution_sha": "fea1bc8b3c0066e804398adf772842be1d82a733",
+  "reviewed_sha": "aa9a4552c069bee5db982abe399e4a1341007e78",
+  "reviewer": "S43Derive",
+  "round": 2,
+  "schema": 3,
+  "seq": 8,
+  "severity": "should_fix",
+  "summary": "Finding is absent from the snapshot DigestHeader, so a finding-only change leaves source_digest unchanged"
+}

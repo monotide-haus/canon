@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix0522",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T04:49:40.384360764Z",
+  "attachments": [
+    {
+      "case": "remote_release051_17_the_gate_fails_each_remote_check_by_name_and_ci_writes_no_evidence_where_it_must_not",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/remote.xml",
+      "sha256": "ecd0fbef84d609d93a183d78ca0dc9827c957b5ea78e8b95b2a270ec0dbf1774"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ed7168b1a9d7c7f68e477899f31d56ca40ac2c7e",
+  "digest": "sha256:f3612b949ed076e8587c9a2bb9befec7d4518e123ff1a9e73d58641595496bf2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --run-ignored all -p canon-server -p canon-cli --test server_forgejo --test remote_mode --test remote_classes (sandbox, tree f27775d41)"
+  },
+  "evidence_sha": "f27775d41f6253e0ecd2a47ab24e288334ff2977",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 200,
+  "scenario_id": "remote.release051.17",
+  "schema": 3,
+  "staging_id": "7210a030",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

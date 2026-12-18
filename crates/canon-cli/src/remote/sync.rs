@@ -414,6 +414,9 @@ fn adopt_branch(access: &Access, branch: &str, given: &str) -> Result<RemoteSync
 /// # Errors
 /// The refusals of a records write, `REMOTE_PUSH_*`.
 pub fn publish(root: &Path) -> Result<RemotePublishReport, CliError> {
+    if let Some(report) = crate::migrate_058b::publish_pending_remote_migration(root)? {
+        return Ok(report);
+    }
     let settings = super::require(root)?;
     let access = Access::open(root, settings, Need::Write, &Branching::default())?;
     let copy = &access.copy;

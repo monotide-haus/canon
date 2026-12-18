@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-0-43-tests",
+    "role": "reviewer",
+    "session_id": "Rev43_tests"
+  },
+  "at": "2026-11-17T14:48:21.451069839Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-43-test-cleanup",
+  "code_tree": "c3f3f7c271120eb5372352773b42a933a34c569e",
+  "digest": "sha256:e6dc65b8e4e56143cae741b4030356150a7997b6b5e3c0949e5e776ebfda74c0",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/tests/atip_check.rs:89",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "52e0967ac42a22746716da4652536f425bf1f95b",
+  "reviewer": "rev-0-43-tests",
+  "round": 1,
+  "schema": 3,
+  "seq": 7,
+  "severity": "note",
+  "summary": "[standards, P3] atip_check.rs:89 still asserts the fixture's contractVersion against the literal json!(\"1.6\"); the I3 F check says the '\"1.6\"' lines left are DECLARED_MINOR and fixture reads only, so a minor bump edits the constant and the fixture and nothing else. This line is a third edit at the next bump. Fix: json!(canon_cli::json_out::DECLARED_MINOR).",
+  "worktree_dirty": false
+}

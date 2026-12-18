@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-schema-doc",
+    "role": "reviewer",
+    "session_id": "s-0-34-schema-doc-rev"
+  },
+  "at": "2026-11-01T11:32:51.406880Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-34-atip-schema-doc",
+  "code_tree": "5054cd1f165b16ecd65498d8c29a9d0e3caa935b",
+  "digest": "sha256:c02777ffab0b05ffa6d05696b55997aaa4e58642de677fd82a86e7329396a03e",
+  "disposition": "deferred",
+  "file_ref": "crates/atip/src/project.rs:153",
+  "introduced_by": "59cf7ee286190548e499d431a0432e5775dcf3e8",
+  "kind": "finding",
+  "reason": "(a) fixed at 331ca01f: UNKNOWN_COMMAND carries field command and expected only under a group. (b) the field PATH of a schema USAGE is pending in canon-0-34-atip-constraints, the change that reshapes the schema command's own arguments; reopen there if it stays",
+  "reviewed_sha": "9655dc4cf7a280f3031fe6cccc94a13a14f8a317",
+  "reviewer": "rev-schema-doc",
+  "round": 1,
+  "scenario_ids": [
+    "atip.schemadoc.04"
+  ],
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "summary": "[spec fidelity, ATIP feedback] Two refusals carry less than the contract's text suggests. (1) `canon schema finding close nosuch --json` is UNKNOWN_COMMAND with `received` and `hint` but no `expected`, because no word is valid after a command; spec 10.1.2 says `expected` is the valid words at the first unknown position, and 7.2 lists `expected` for UNKNOWN_COMMAND. An empty `expected` is probably what a strict checker wants, or the contract should say a path that runs past a command has none. (2) `canon schema finding --errors --json` is USAGE with `field: \"[PATH]...\"`, the clap id of an operand, not an option or operand name a caller can use in `--input`. Neither is covered by atip.schemadoc.04 (it asserts `expected` only for finding nosuch and the code for the overlaps). Blast radius: `atip check --level L1` may judge (1).",
+  "worktree_dirty": false
+}

@@ -1,0 +1,30 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-016-m2",
+    "role": "reviewer",
+    "session_id": "review-016-m2"
+  },
+  "at": "2026-10-11T16:13:56.666666Z",
+  "authority": "unrecorded",
+  "digest": "sha256:9b9cecf52d81516d3200e30dd38d2256ebfc84831e560ef66dbb49e179627a5c",
+  "kind": "review",
+  "pin": "8d638921c9e3204d12337118610dbe23d1ee185a",
+  "pins": {
+    "evidence": [
+      {
+        "digest": "c7d122128c84",
+        "key": "evidence.add.43"
+      }
+    ],
+    "scenario_digest": "60213da912cce2151933f3b70a6ae2b062d35e2b228829b6ac7186923126f71b",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "docs/superpowers/plans/2026-10-11-canon-0.16.0-one-approval.md#M2"
+  },
+  "reviewer": "canon-reviewer-016-m2",
+  "scenario_id": "evidence.add.43",
+  "schema": 3
+}

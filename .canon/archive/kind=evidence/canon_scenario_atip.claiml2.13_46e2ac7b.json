@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-claim-l2",
+    "role": "implementer",
+    "session_id": "s-0-35-claim-l2"
+  },
+  "at": "2026-11-03T04:07:51.624166Z",
+  "attachments": [
+    {
+      "case": "atip_claiml2_13_the_release_section_carries_every_breaking_change_and_the_evidence_list",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "1493b1d6c075d470757a84b52e6b9f0645c92e1bb56a282c880ca27e3630681f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "3c11756326eee1b6c0bed06135b1804a1ceda3ab",
+  "digest": "sha256:b693a3bf3a9054a4ebdf32bc2ee757a0961139cf0a4eca384d864be8195bbf36",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "cfec1a052e8f272e2e54793177195b8d5d83d94c",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 13,
+  "scenario_id": "atip.claiml2.13",
+  "schema": 3,
+  "staging_id": "ca2e4baa",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T07:51:57.807790Z",
+  "authority": "unrecorded",
+  "digest": "sha256:680e308fc481a5cd4d74259e3d5913b8c42a11a2d2af610a462ae0160fa26663",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "/usr/bin/time -p canon gate check --repo ."
+  },
+  "evidence_note": {
+    "summary": "wall time 0.01s with and without the section; three added tier reads cost no measurable time"
+  },
+  "kind": "evidence",
+  "run_seq": 25,
+  "schema": 3,
+  "staging_id": "dd13f3744edf",
+  "task_id": "s44-spec-derived-worklist#4.5",
+  "verification": "faithful"
+}

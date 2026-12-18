@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-sb-f1",
+    "role": "implementer",
+    "session_id": "sb-f1-2026-10-26"
+  },
+  "at": "2026-10-26T13:01:00.828595669Z",
+  "authority": "unrecorded",
+  "code_tree": "f7ba8b5614b4f63b960ebc2269b5c555b5debc6d",
+  "digest": "sha256:b80a6d27bf68a5ef63f048898c0cdb8bbbe9995234a3d4477ee3f87eb956eabe",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_dispatch_demo dispatch_manifest_09_adapter_authorize_denies_by_default_when_the_policy_declares_no_capability_budget"
+  },
+  "evidence_sha": "b5bb0837c492eabacbbdfeb303af3aa97bbbcc58",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 11,
+  "scenario_id": "dispatch.manifest.09",
+  "schema": 3,
+  "staging_id": "71e759f7b274",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-26T09:52:56.527873556Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep"
+  ],
+  "digest": "sha256:611e7dd9a9c0b9f042b54b830c09ad42808792bbada39e98963e8acfc8ca5124",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "verifying",
+  "subject_id": "plugin-overlay",
+  "summary": "",
+  "title": "Plugin: ledger overlays projected onto a core read"
+}

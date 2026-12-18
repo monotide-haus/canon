@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-07T06:44:34Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:dd76700d8ee7201a02adcc2cf5acecb780eea839e5d52b7d964356d747680639",
+  "change_id": "canon-0-52",
+  "digest": "sha256:91f5175f153bb2336ff2c6bd440f20cf29009701d9b28e7086624f3f42d3d368",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-07T06:44:34Z — \"journey approved in guillotine #312: option approve, all questions at defaults\" (relayed by orchestrator canon-PER via guillotine) (brief sha256:dd76700d8ee7201a02adcc2cf5acecb780eea839e5d52b7d964356d747680639)",
+  "legacy_relay_ref": "guillotine:312",
+  "meaning": "approval",
+  "reason": "journey approved in guillotine #312: option approve, all questions at defaults",
+  "relay": {
+    "actor": "canon-PER",
+    "role": "orchestrator",
+    "tool": "guillotine"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "journey approved in guillotine #312: option approve, all questions at defaults"
+}

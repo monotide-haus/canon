@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-flowfix-036",
+    "role": "implementer",
+    "session_id": "s-0-36-flowfix-2"
+  },
+  "at": "2026-11-04T18:56:52.829591Z",
+  "attachments": [
+    {
+      "case": "atip_codestable_15_an_upgrade_note_that_leaves_a_caller_a_moved_exit_or_a_command_out_fails",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "b6fa131d3e015cd88863077f5efa14444535729dbc8faaed58b537a52c7fed4d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "757c3cd8d917388538b53346e20947471a8b0603",
+  "digest": "sha256:f957ac293a7f4d7c9d079c46c7562656bac96ff0645722ac3f6295fe26726121",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "workspace nextest run, 3801 passed, from the clean worktree at 266c67b94"
+  },
+  "evidence_sha": "266c67b94538a6df9c63bef8958c821e9374c040",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 79,
+  "scenario_id": "atip.codestable.15",
+  "schema": 3,
+  "staging_id": "3e843cac",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

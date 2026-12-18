@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-dep-037",
+    "role": "implementer",
+    "session_id": "s-0-37-atip-dep"
+  },
+  "at": "2026-11-05T11:17:33.813201Z",
+  "attachments": [
+    {
+      "case": "authoring_init_100_a_scenario_edit_and_a_reader_run_leave_only_the_feature_modified",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "44f8784de9c58e354423dbc0166cc6de3e0327e080578fa6c54b9c876854e701"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a0b30fc38bd6d7ca24840380886f8f53027384c0",
+  "digest": "sha256:36a46b462ac5c813cc552d1865f4fe3b51230733fc2a5e4f2865cdb2cb8f8647",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast (canon-0-37-atip-dep; 3817 tests passed at a5f6b6ba0, the atip crate at atip-crate-v0.2.0, canon declaring 1.4)"
+  },
+  "evidence_sha": "a5f6b6ba0b9e4d5fbb4492067402b082ac4287f2",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 681,
+  "scenario_id": "authoring.init.100",
+  "schema": 3,
+  "staging_id": "c3a67fe1",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

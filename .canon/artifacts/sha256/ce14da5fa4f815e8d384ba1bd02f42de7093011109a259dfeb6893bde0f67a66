@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="14" skipped="0" failures="0" errors="0" uuid="1192e1c1-39bf-4669-b442-394e8bb3fcc0" timestamp="2026-12-18T03:52:47.484+00:00" time="8.785">
+    <testsuite name="canon-cli::record_format_058b" tests="14" skipped="0" errors="0" failures="0">
+        <testcase name="format_compat_02_reusing_058a_decision_for_058b_incompatible_schema_change_fails_stability" classname="canon-cli::record_format_058b" timestamp="2026-12-18T03:52:47.486+00:00" time="0.046"/>
+        <testcase name="format_compat_01_fifteen_closed_kinds_distinct_058b_decisions_and_zero_ssh_skills_audit" classname="canon-cli::record_format_058b" timestamp="2026-12-18T03:52:47.486+00:00" time="0.067"/>
+        <testcase name="format_cutover_02_unfinished_journal_and_remote_publish_states_fail_closed" classname="canon-cli::record_format_058b" timestamp="2026-12-18T03:52:47.486+00:00" time="1.365"/>
+        <testcase name="format_journal_02_external_mutation_and_invalid_recovery_refuse_with_journal_mismatch" classname="canon-cli::record_format_058b" timestamp="2026-12-18T03:52:47.486+00:00" time="3.638"/>
+        <testcase name="format_migrate_01_preview_and_commit_upgrade_records_refs_approvals_ssh_and_premis" classname="canon-cli::record_format_058b" timestamp="2026-12-18T03:52:47.486+00:00" time="3.684"/>
+        <testcase name="format_premis_02_refused_run_lock_contention_corrupt_partial_invalid_type_and_missing_event" classname="canon-cli::record_format_058b" timestamp="2026-12-18T03:52:47.558+00:00" time="3.643"/>
+        <testcase name="format_premis_01_four_premis_events_emit_query_reconcile_and_deduplicate_idempotently" classname="canon-cli::record_format_058b" timestamp="2026-12-18T03:52:47.536+00:00" time="3.728"/>
+        <testcase name="format_migrate_02_migration_refusals_and_retired_ssh_fail_closed" classname="canon-cli::record_format_058b" timestamp="2026-12-18T03:52:47.486+00:00" time="3.822"/>
+        <testcase name="format_approvals_02_hand_added_approved_line_forked_chain_and_missing_quote_fail_closed" classname="canon-cli::record_format_058b" timestamp="2026-12-18T03:52:47.486+00:00" time="4.252"/>
+        <testcase name="format_cutover_01_admission_gate_gates_unmigrated_repos_and_self_heals_clean_format_marker" classname="canon-cli::record_format_058b" timestamp="2026-12-18T03:52:47.486+00:00" time="4.566"/>
+        <testcase name="format_dsse_01_ed25519_dsse_approvals_verify_in_process_and_pass_gate_reverification" classname="canon-cli::record_format_058b" timestamp="2026-12-18T03:52:47.486+00:00" time="4.795"/>
+        <testcase name="format_approvals_01_brief_approve_writes_supersedes_chain_coapproves_policy_and_reconciles_crash" classname="canon-cli::record_format_058b" timestamp="2026-12-18T03:52:47.486+00:00" time="5.153"/>
+        <testcase name="format_dsse_02_f5_refusal_table_transplanted_and_corrupt_envelopes_fail_closed" classname="canon-cli::record_format_058b" timestamp="2026-12-18T03:52:47.486+00:00" time="5.972"/>
+        <testcase name="format_journal_01_injected_stops_resume_byte_identically_and_abort_or_restore_cleanly" classname="canon-cli::record_format_058b" timestamp="2026-12-18T03:52:47.486+00:00" time="8.781"/>
+    </testsuite>
+</testsuites>

@@ -1,0 +1,20 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-g5",
+    "role": "reviewer"
+  },
+  "at": "2026-10-09T05:55:55.272474Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-13-review",
+  "digest": "sha256:5e41a7816b5436eebd6844121aec92c6388d1162dd0d055d5eadfd5dfad6d13e",
+  "disposition": "open",
+  "kind": "finding",
+  "reviewed_sha": "b556ab7529a332aa0b28d0a0f98bdd62fcbb9a63",
+  "reviewer": "canon-reviewer-g5",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "should_fix",
+  "summary": "Direct resolve/defer proof checks counts rather than record identity, state payloads and untouched staged bytes."
+}

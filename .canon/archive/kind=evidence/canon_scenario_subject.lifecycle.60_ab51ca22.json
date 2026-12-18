@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-relay",
+    "role": "implementer",
+    "session_id": "s-0-32-relay-impl"
+  },
+  "at": "2026-10-30T15:40:16.148369Z",
+  "authority": "unrecorded",
+  "code_tree": "c45a89c249b08bb6c24770419bf23d40f4295bd5",
+  "digest": "sha256:3b0aee5340a69eb65290c572c3a8cc9e775dd7fc702a97fc04e36d1b555d6def",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test --workspace --locked (r1: guides, scanner, migrate relay option, dashboard panel, relay in accepted line)"
+  },
+  "evidence_note": {
+    "summary": "passes; clippy -D warnings clean; the only failures are 2 pre-existing dashboard smoke/panel-copy tests (flywheel-funnel COLUMNS export), untouched"
+  },
+  "evidence_sha": "a54e36a653a2753f34cb5826f38bf44db99207b5",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 250,
+  "scenario_id": "subject.lifecycle.60",
+  "schema": 3,
+  "staging_id": "0d4b47ce",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

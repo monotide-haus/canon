@@ -1,0 +1,42 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-atip-check",
+    "role": "reviewer",
+    "session_id": "s-0-33-atip-check-rev"
+  },
+  "at": "2026-10-31T16:41:37.748390Z",
+  "authority": "unrecorded",
+  "code_tree": "9bcdc836c50c360943a020e2ff31803db553a392",
+  "digest": "sha256:f88d29aaa362975b28f0d0d5aa64cc1f3e3b94b1a7ecbd5a794962205df6fb1d",
+  "kind": "review",
+  "pin": "61c14f763172fa46123264154f3994c91556c715",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:app::tests::atip_check_06_a_panic_is_an_internal_failure_with_exit_1_and_a_way_to_report_it",
+          "junit:atip_check_06_a_malformed_atip_command_line_is_refused_naming_the_argument_at_fault",
+          "junit:cli::tests::atip_check_06_a_complete_check_line_parses_with_either_option_spelling",
+          "junit:cli::tests::atip_check_06_a_malformed_check_line_is_a_usage_error_naming_the_argument",
+          "junit:cli::tests::atip_check_06_the_root_answers_a_missing_or_unknown_command_with_its_own_code",
+          "junit:output::tests::atip_check_06_the_registry_is_sorted_and_each_code_reads_its_own_row"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "b71d1507d0afa47af875f1b90b42a22a3e56414e41c4ae49140bfc67ec502e6c",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-33-atip-check/brief.md"
+  },
+  "review_id": "01M69DD46M2S0NK4JHKYYZTPMH",
+  "reviewer": "rev-atip-check",
+  "reviewer_harness": "omp",
+  "scenario_id": "atip.check.06",
+  "schema": 3,
+  "worktree_dirty": false
+}

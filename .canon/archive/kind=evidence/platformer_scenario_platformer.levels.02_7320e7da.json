@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl054",
+    "role": "implementer",
+    "session_id": "impl054-s1"
+  },
+  "at": "2026-12-10T21:38:43.007995771Z",
+  "attachments": [
+    {
+      "case": "platformer.levels.02: Best acorns and time persist per level across reloads",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "platformer-junit.xml",
+      "sha256": "0be0e5232d5f27e932491a203ffef195f0b0093e13b061fcd9e84f901e846f7b"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d4040ca437ac4e7cd2d3bedc10037cddd24a48b6",
+  "digest": "sha256:07cb2bc3932b7d18ad8a2585a5307952cff544cd5fc608e31ca0363b8039252d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "bun run test:junit (examples/platformer, vitest, 19 passed)"
+  },
+  "evidence_sha": "f79406d5a96010690ca699303c6ddd7d9695f424",
+  "kind": "evidence",
+  "project_id": "platformer",
+  "run_seq": 27,
+  "scenario_id": "platformer.levels.02",
+  "schema": 3,
+  "staging_id": "24716889",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

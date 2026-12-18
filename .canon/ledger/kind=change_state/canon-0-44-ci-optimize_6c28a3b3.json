@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "planner-oco",
+    "role": "planner"
+  },
+  "approver": "journey",
+  "at": "2026-11-18T14:58:33Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:854a909b5d6ab01b8dbb9e6aaf8d594e33cf9f4cbe4d2036a54faf9cae22c4dc",
+  "change_id": "canon-0-44-ci-optimize",
+  "code_tree": "93bd33395620d15d38198ac8e92c5749c2369b57",
+  "digest": "sha256:ace0d2d36e1634829f59918d2c44c5be755ac05f7d278da548210a97b1ed64fc",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-11-18T14:58:33Z — \"오너가 채팅에서 'CI 최적화'를 요청하고 레버 6개와 질문 3개를 ask로 답함(2026-11-18). 승인은 오케스트레이터에게 위임. 독립 계획 리뷰 1라운드 approve(P0/P1 없음), P2/P3 반영. 오너는 브리프 본문을 읽지 않음.\" (relayed by planner planner-oco via chat) (code tree 93bd33395620d15d38198ac8e92c5749c2369b57) (brief sha256:854a909b5d6ab01b8dbb9e6aaf8d594e33cf9f4cbe4d2036a54faf9cae22c4dc)",
+  "meaning": "approval",
+  "reason": "오너가 채팅에서 'CI 최적화'를 요청하고 레버 6개와 질문 3개를 ask로 답함(2026-11-18). 승인은 오케스트레이터에게 위임. 독립 계획 리뷰 1라운드 approve(P0/P1 없음), P2/P3 반영. 오너는 브리프 본문을 읽지 않음.",
+  "relay": {
+    "actor": "planner-oco",
+    "role": "planner",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "오너가 채팅에서 'CI 최적화'를 요청하고 레버 6개와 질문 3개를 ask로 답함(2026-11-18). 승인은 오케스트레이터에게 위임. 독립 계획 리뷰 1라운드 approve(P0/P1 없음), P2/P3 반영. 오너는 브리프 본문을 읽지 않음."
+}

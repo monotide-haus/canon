@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-check-1-1",
+    "role": "implementer",
+    "session_id": "s-0-34-check-1-1"
+  },
+  "at": "2026-11-01T08:18:50.991207Z",
+  "attachments": [
+    {
+      "case": "atip_check_73_whether_the_tool_pages_is_decided_by_asking_each_command_for_a_cursor_and_not_by_the_fixture",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-34-check-1-1-junit.xml",
+      "sha256": "d4f6ca53d67f3ae4cf200afe3e93c086c002ff3dee5b31ea373a3260039de28a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b12cb85d9282067369eed6fa51553491cd82a0ee",
+  "digest": "sha256:f8c0ac76e107b2d5009b355d0f494fdf6b97346ad7be4e99ced8b43e6e46f932",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-34-check-1-1-junit.xml"
+  },
+  "evidence_sha": "254cd6f4b0785b890131cd0a8f44857a6aab0b16",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 271,
+  "scenario_id": "atip.check.73",
+  "schema": 3,
+  "staging_id": "64a07998",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

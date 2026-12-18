@@ -1,0 +1,19 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "Journey",
+    "role": "human"
+  },
+  "approver": "Journey",
+  "at": "2026-10-11T00:00:00Z",
+  "authority": "decision:direct",
+  "change_id": "c-checkout",
+  "digest": "sha256:a784ae85916aaf7a9b4a57f37ac0e3fc7d4a21d7c097c5a101d002e285890896",
+  "kind": "change_state",
+  "legacy_line": "Journey 2026-10-11 — \"승인. 네 가정대로 진행\"",
+  "meaning": "approval",
+  "reason": "승인. 네 가정대로 진행",
+  "schema": 3,
+  "state": "approved",
+  "words": "승인. 네 가정대로 진행"
+}

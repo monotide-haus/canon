@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-flowfix-036",
+    "role": "implementer",
+    "session_id": "s-0-36-flowfix-3"
+  },
+  "at": "2026-11-04T19:41:26.310337Z",
+  "attachments": [
+    {
+      "case": "atip_shellquote_03_a_command_with_a_bare_apostrophe_a_bare_word_or_a_dropped_quote_is_told_apart_from_canons_own",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "53a72b04147d32b2b4b3adcb7b485cc825fa9b3973ba43f524797439d9ac2737"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c4bdd1b015eb3957e624f586a6b53eb5a6571371",
+  "digest": "sha256:f7b0276b575192f37c060f1f23b536ec6264ba9e5bd13c56419ba27a32fe7b71",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "workspace nextest run, 3816 passed, from the clean worktree at a021655ea"
+  },
+  "evidence_sha": "a021655ea315d001c8bae17fed94592b0f3c6b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "atip.shellquote.03",
+  "schema": 3,
+  "staging_id": "bb5cde40",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

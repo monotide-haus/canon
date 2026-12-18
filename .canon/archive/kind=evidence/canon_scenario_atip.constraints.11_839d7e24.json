@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-dep-037",
+    "role": "implementer",
+    "session_id": "s-0-37-atip-dep"
+  },
+  "at": "2026-11-05T11:17:33.813201Z",
+  "attachments": [
+    {
+      "case": "atip_constraints_11_a_sixty_four_bit_integer_outside_the_safe_range_is_refused_and_never_rounded",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "44f8784de9c58e354423dbc0166cc6de3e0327e080578fa6c54b9c876854e701"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a0b30fc38bd6d7ca24840380886f8f53027384c0",
+  "digest": "sha256:a666d465cb8bc0fc5f47763786ab5071020042bb6d86f03e2804e4dce7739ed9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast (canon-0-37-atip-dep; 3817 tests passed at a5f6b6ba0, the atip crate at atip-crate-v0.2.0, canon declaring 1.4)"
+  },
+  "evidence_sha": "a5f6b6ba0b9e4d5fbb4492067402b082ac4287f2",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 621,
+  "scenario_id": "atip.constraints.11",
+  "schema": 3,
+  "staging_id": "9414d683",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

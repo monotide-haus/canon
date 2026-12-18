@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-schema-doc",
+    "role": "implementer",
+    "session_id": "s-0-34-schema-doc"
+  },
+  "at": "2026-11-01T09:55:45.955208Z",
+  "attachments": [
+    {
+      "case": "project::tests::atip_schemadoc_06_a_default_is_parsed_with_its_type_and_one_that_does_not_parse_fails",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "8fd269ed3c183db338b2b3464ab9ccc1fab1f43723ec669a2b462199d1bfa1d5"
+    },
+    {
+      "case": "project::tests::atip_schemadoc_06_a_custom_parser_without_a_table_entry_fails_and_with_one_passes",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "8fd269ed3c183db338b2b3464ab9ccc1fab1f43723ec669a2b462199d1bfa1d5"
+    },
+    {
+      "case": "atip_schemadoc_06_a_custom_parser_missing_from_the_table_fails_the_generation",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "8fd269ed3c183db338b2b3464ab9ccc1fab1f43723ec669a2b462199d1bfa1d5"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c558119da3a50d05230258a1d3d661c3b7a299e4",
+  "digest": "sha256:4f5d5eac82f76709c55cf3e746b762ec746a50155e4690053ea6cc5b2e42d2a7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "59cf7ee286190548e499d431a0432e5775dcf3e8",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 6,
+  "scenario_id": "atip.schemadoc.06",
+  "schema": 3,
+  "staging_id": "47b63a97",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

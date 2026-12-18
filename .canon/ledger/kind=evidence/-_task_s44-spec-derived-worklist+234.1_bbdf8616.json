@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T07:51:57.661060Z",
+  "authority": "unrecorded",
+  "digest": "sha256:10824387dfa6cda70749f6e98ed4be09f5fb2b540cf66152cc85df3c8488b054",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test gate gate_check_output_is_byte_identical_without_a_spec_coverage_section"
+  },
+  "evidence_note": {
+    "summary": "within-run A/B at one commit over a corpus carrying a malformed row in each new kind"
+  },
+  "kind": "evidence",
+  "run_seq": 21,
+  "schema": 3,
+  "staging_id": "de82f3ad5742",
+  "task_id": "s44-spec-derived-worklist#4.1",
+  "verification": "faithful"
+}

@@ -1,0 +1,20 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-k3",
+    "role": "reviewer"
+  },
+  "at": "2026-10-10T16:15:03.351378Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-14-k3-review",
+  "digest": "sha256:aed12fb625b38d8d38ef9dfd7ec5948b11192d6d1baa0adbfe4b92b4f5d59376",
+  "disposition": "open",
+  "kind": "finding",
+  "reviewed_sha": "09c2ac6bb36e70a54bab96b8c53a887b2ab3a0d8",
+  "reviewer": "canon-reviewer-k3",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "store ran create_dir_all before checking the store chain, so a symlinked .canon/artifacts ancestor let it create directories outside the store"
+}

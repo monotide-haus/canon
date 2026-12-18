@@ -1,0 +1,36 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "stale222",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T08:42:15.358912989Z",
+  "attachments": [
+    {
+      "case": "policy::tests::evidence_binding_defaults_off_and_a_broken_section_is_invalid_not_off",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "a5fdba8104a39da7dd1e4ebf082678693d9ef24bfa60dcda7953ed0006832c0d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ed7168b1a9d7c7f68e477899f31d56ca40ac2c7e",
+  "digest": "sha256:2ea933530c198eaf44a4f722d0ec735efb0a1ec027cf6bd1af9fc69182b57db9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace"
+  },
+  "evidence_note": {
+    "summary": "passes in the workspace nextest run at 044629912 on Rust 1.100.0 (3878 tests, 0 failed)"
+  },
+  "evidence_sha": "0446299120d1303ab0ac369eb698779b9615ad12",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1184,
+  "scenario_id": "gate.check.16",
+  "schema": 3,
+  "staging_id": "e4a35c92",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

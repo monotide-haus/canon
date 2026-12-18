@@ -1,0 +1,30 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-058a-s4",
+    "role": "reviewer",
+    "session_id": "49814d1a-1aa5-4160-b299-726e8e5767c0"
+  },
+  "at": "2026-12-17T00:36:50.441754Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:bcf1341f547bdc49abb2ca89c8a04f9e10204cc57a2ae10d0a382b37d0137ad9",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:257",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "264–270 define reader and writer compatibility and assign semantic review to release review. The optional-property rule still needs the separate correction below.",
+  "resolution_code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "resolution_sha": "8801e471359ac1b69fafc1284988bb85f5fc4f04",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9ZWC6D33G76TZJP7WBGN6VQ",
+  "reviewed_sha": "f05b65c931c89eb035fd4fad79d4edff5aef018f",
+  "reviewer": "canon-reviewer-058a-s3",
+  "round": 6,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "summary": "P2: Structural JSON Schema comparison cannot detect changes in meaning and compatibility also depends on whether previous consumers can decode newly emitted values.",
+  "worktree_dirty": false
+}

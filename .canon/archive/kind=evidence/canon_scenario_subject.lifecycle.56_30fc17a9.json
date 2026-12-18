@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "subject_lifecycle_56_a_relayed_policy_approval_records_its_relay_and_refuses_like_the_brief",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:bc2f6d01723cc622146c3fc320faaa55c4ec51cb4c4f3a63639ab2dfda5f1d87",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1322,
+  "scenario_id": "subject.lifecycle.56",
+  "schema": 3,
+  "staging_id": "20e81061",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

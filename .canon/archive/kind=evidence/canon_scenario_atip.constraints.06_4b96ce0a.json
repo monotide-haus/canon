@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-constraints",
+    "role": "implementer",
+    "session_id": "s-0-34-constraints-r3"
+  },
+  "at": "2026-11-01T16:51:56.113863Z",
+  "attachments": [
+    {
+      "case": "atip_constraints_06_every_domain_is_in_the_profile_and_holds_the_defaults",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "5f0451c473a0f2ebd9d734f14f3b867d4bae6cdc04108adbed8bea45ec723069"
+    },
+    {
+      "case": "atip_constraints_06_the_id_patterns_agree_with_the_rust_parsers",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "5f0451c473a0f2ebd9d734f14f3b867d4bae6cdc04108adbed8bea45ec723069"
+    },
+    {
+      "case": "atip_constraints_06_the_time_pattern_admits_everything_the_parser_accepts",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "5f0451c473a0f2ebd9d734f14f3b867d4bae6cdc04108adbed8bea45ec723069"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "250d51f8d81a18bbe3498b0c5eb40f89b1d3f1ab",
+  "digest": "sha256:4dfd96ea8ff506d40c3d0dbca1127765414ee3c22719074c526cb7b00420ea47",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/junit-constraints.xml"
+  },
+  "evidence_sha": "2843b7c309266dc4f75e256262a8f73ab029b218",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 49,
+  "scenario_id": "atip.constraints.06",
+  "schema": 3,
+  "staging_id": "043dc0e9",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,28 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-relay",
+    "role": "reviewer",
+    "session_id": "s-0-32-relay-rev"
+  },
+  "at": "2026-10-30T13:48:31.432917Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-32-relay-approval",
+  "code_tree": "31c05f0a84077d4671b27f24b63e1c6d7b56337a",
+  "digest": "sha256:eee3bb50183c743cd65326c5a6b2d84fcfae8a748b39d942fc74e03d845c2091",
+  "disposition": "open",
+  "file_ref": "packages/dashboard/src/briefs.ts:77-80",
+  "introduced_by": "0decd2bf68edbf6940c36c538e4e0e5f98997413",
+  "kind": "finding",
+  "reviewed_sha": "cb4bd244d26cb31c7f7baa11f072f9b927d59c01",
+  "reviewer": "rev-relay",
+  "round": 1,
+  "scenario_ids": [
+    "subject.lifecycle.52"
+  ],
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "summary": "Dashboard: afterApproval() calls render([]) when the last pending brief is approved on the page; render() defaults relayed to [] and replaceChildren() drops the 'Approved through an agent' panel until a reload, so the page stops showing the relayed approvals the moment the human approves the last pending brief. Not covered by briefs-render.test.ts (renders the panel only from a fresh load). The /api/briefs `relayed` list itself is correct (checked through dashboard_briefs.rs).",
+  "worktree_dirty": false
+}

@@ -1,0 +1,39 @@
+{
+  "actor": {
+    "agent_id": "canon-migrate",
+    "role": "operator"
+  },
+  "at": "2026-01-01T02:03:43Z",
+  "authority": "decision:direct",
+  "detail": "migrated repository to format 0.58: 8 record(s), 0 brief approval(s), 0 SSH retirement(s), 0 SQLite row(s)",
+  "digest": "sha256:5483ba7cf83d04aee63178a1eb327ffa037e2d935bb7e7e297add284020e15a0",
+  "event_type": "migration",
+  "idempotency_key": "migration:sha256:db2593ff0ce362fd92a76890de118bf0412a6327e4914b1c880e6e5f44d1127d",
+  "kind": "preservation_event",
+  "migration_summary": {
+    "input_sha256s": [
+      ".canon/ledger/kind=evidence/root_scenario_checkout.pay.01_d34f7bc0.json=sha256:17785a8e5e8dda6eade292cbc19be1cb52f70753e7ba9a551f0204b98d6d5cd3",
+      ".canon/ledger/kind=evidence/root_scenario_checkout.pay.02_9796cee6.json=sha256:3674171ac7740bc7e4e1a1e188d488040a8da9bdf7db3b1c6d3466607d129265",
+      ".canon/ledger/kind=scenario/root_checkout.pay.01_3a338243.json=sha256:4dfe8b77bb4549427ce4238db2eb07d7ad45195b6833ecf5dac39a5a4249c53f",
+      ".canon/ledger/kind=scenario/root_checkout.pay.02_b4e9f3f4.json=sha256:d80773be1dd33f90e65e075cdff401c1ed91349194af3973fb1e6cd3e61629b2",
+      ".canon/ledger/kind=subject/checkout_3dea2bfe.json=sha256:0b6809530bdf3ee3a97947ee80be51c935f072211a4b89a26ab5361ea585c4b2",
+      ".canon/ledger/kind=subject/checkout_578b7f4b.json=sha256:97558ad3429ae63ea6ca2d9709e7e289ddb10b9f1760945acb29a14b4f1175d3",
+      ".canon/ledger/kind=subject/checkout_7ca69e8f.json=sha256:4331a71043f3f942d75562a132a2cf64249354cc7d4e115af62b99f1b31761a2",
+      ".canon/ledger/kind=subject/checkout_8bc3b6d5.json=sha256:71f73bb7e9a29f73599087396f8b7ad045c49216853acd62dcddc48bb5c6573f"
+    ],
+    "output_digests": [
+      ".canon/ledger/kind=evidence/root_scenario_checkout.pay.01_941492f8.json=sha256:fe7c15c2a8f57c78f444b56dd623caf449457c47f818eb71a29d24ed880454fa",
+      ".canon/ledger/kind=evidence/root_scenario_checkout.pay.02_71a56b09.json=sha256:6ddd9c28038d531a1e9f0a480ea585a245184a0954ffe254899ff920c15e7d2c",
+      ".canon/ledger/kind=scenario/root_checkout.pay.01_b7072cca.json=sha256:bb1ccea241b8011b9675c4dde7e17f6038a19f28e0c8e922882e9de456a912d8",
+      ".canon/ledger/kind=scenario/root_checkout.pay.02_38072480.json=sha256:c36f08f281337eb4270ff972ff7ad741f7b35598ffe9dea7232e10617b753026",
+      ".canon/ledger/kind=subject/checkout_8dd867be.json=sha256:3b3fe8439cc5259d2edd776c9e862fd5067791cf5fa46667e7f190d0590ab734",
+      ".canon/ledger/kind=subject/checkout_908b6caf.json=sha256:4094d33aca32e61fa7b7a7562a9c48b420163aaaacb3a075eb75817aa326b806",
+      ".canon/ledger/kind=subject/checkout_b3abd9f6.json=sha256:e9d7489f5102362bbccda31c325fccd777f7bdb6289ab8bb322b95d5c64f4dad",
+      ".canon/ledger/kind=subject/checkout_efcc5da3.json=sha256:b048a2384eb47de0d6df28e0285ec2d947990c2c28df608fa293ed9ea237512e"
+    ]
+  },
+  "objects": [],
+  "operation_id": "97QMNMG4BQ4WJ5N1JVEYSF07R5",
+  "outcome": "success",
+  "schema": 1
+}

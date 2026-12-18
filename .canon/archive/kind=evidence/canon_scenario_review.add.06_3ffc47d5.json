@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.699988Z",
+  "authority": "unrecorded",
+  "digest": "sha256:abcdf13b648666d42c4adac6301a06f8a27cae7fdc75b18c4dee1fd7b4ddd2b4",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-store --lib spine_record_missing_project_id_is_malformed"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 6,
+  "scenario_id": "review.add.06",
+  "schema": 3,
+  "staging_id": "7bc9c65836c8",
+  "verification": "faithful"
+}

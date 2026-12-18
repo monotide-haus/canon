@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-crate-0-35",
+    "role": "implementer",
+    "session_id": "s-0-35-crate"
+  },
+  "at": "2026-11-02T09:55:42.998926Z",
+  "attachments": [
+    {
+      "case": "context_capability_58_a_skill_command_that_keeps_an_old_id_spelling_fails_the_parse_check",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-crate-validate-junit.xml",
+      "sha256": "27048186e59d7eeda463139e1605ebf913ab6edd352c99bec5c8fb159248827d"
+    },
+    {
+      "case": "context_capability_58_the_checker_reports_an_id_option_and_a_concept_spelled_two_ways",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-crate-validate-junit.xml",
+      "sha256": "27048186e59d7eeda463139e1605ebf913ab6edd352c99bec5c8fb159248827d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "4da947c38830e13a481447a3106a8a55f60dde50",
+  "digest": "sha256:1fe8bc6c6a6caabf4cb5f858284d0b9d4903fae4e7b38caf8e65ff1f3ac6dac9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-crate-validate-junit.xml"
+  },
+  "evidence_sha": "91d497ab42c64922473498f3c94e98a0d77e742e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 496,
+  "scenario_id": "context.capability.58",
+  "schema": 3,
+  "staging_id": "6696e9da",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

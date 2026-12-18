@@ -1,0 +1,28 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-0-36-stored",
+    "role": "reviewer",
+    "session_id": "s-0-36-stored-rev"
+  },
+  "at": "2026-11-04T07:25:37.194549Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-36-codes-stored",
+  "code_tree": "c5e3806744e604803aeea8898d8fd1f44abfee76",
+  "digest": "sha256:cebbc4d6577ed775be9153cd3b1101cc4462f8e0adba9c90066061529337bdea",
+  "disposition": "open",
+  "introduced_by": "ae941277f52c0177c640f51c0aa3f5b28545b085",
+  "kind": "finding",
+  "reviewed_sha": "4ea21af84a4cad334690b6662e01ba946daace8b",
+  "reviewer": "rev-0-36-stored",
+  "round": 1,
+  "scenario_ids": [
+    "atip.codestored.05",
+    "atip.codestored.02"
+  ],
+  "schema": 3,
+  "seq": 7,
+  "severity": "should_fix",
+  "summary": "[standards] Faults of the user-edited canon.yaml are filed under other subjects. (a) Removing the `change:` line of `routing:` makes `change new` answer REPO_INVALID ('Change: no TierPolicy.routing entry (canon.yaml)'); the registry meaning of REPO_INVALID is 'the path given as the repository ... missing or not a directory'; the CHANGELOG row lists 'a tier that cannot be attached' under it. The rule says a user-edited file that is wrong is INVALID of its own subject: CONFIG_INVALID. `repo_error`'s fallback arm is where it happens. (b) A malformed `specs:` section (`root: [x]`) makes `brief check` of a building change answer SPEC_ROOT_INVALID, while `inventory sync` answers CONFIG_INVALID with the reason SPECS for the same file; SPEC_ROOT_DENIED cannot be reached at all, because `language::for_brief` has already read canon.yaml and answered CONFIG_DENIED. The brief's table asks for SPEC_ROOT_*, so this is also a question for the owner: keep two codes for one fault, or answer CONFIG_INVALID/SPECS as `inventory sync` does. Driven by hand on both.",
+  "worktree_dirty": false
+}

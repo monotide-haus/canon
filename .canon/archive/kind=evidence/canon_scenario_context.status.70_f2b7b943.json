@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "018-n2-impl",
+    "role": "implementer",
+    "session_id": "018-n2-impl"
+  },
+  "at": "2026-10-12T14:02:47.507253Z",
+  "authority": "unrecorded",
+  "digest": "sha256:1fe29f01cb34ccbba797d6460c6a5a0fd236a8abaf61b356e11535a5d5c83785",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test status context_status_70_a_shipped_subject_whose_gate_is_red_is_flagged_and_its_step_is_the_reopen"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 48,
+  "scenario_id": "context.status.70",
+  "schema": 3,
+  "staging_id": "ab399b05553a",
+  "verification": "faithful"
+}

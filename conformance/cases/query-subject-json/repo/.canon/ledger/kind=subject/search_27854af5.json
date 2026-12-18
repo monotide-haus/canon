@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-08T17:18:24.587750Z",
+  "authority": "unrecorded",
+  "digest": "sha256:04410c03abb2ead2be9a56506f03117b213f087ad3d0bc63d850e8cea6f37c99",
+  "domain": "discovery",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "search",
+  "summary": "",
+  "title": "Search"
+}

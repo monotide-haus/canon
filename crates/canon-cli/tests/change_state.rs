@@ -320,8 +320,8 @@ fn change_drop_01_a_human_defers_an_approved_change_and_the_decision_is_recorded
     );
 
     let records = states(repo);
-    assert_eq!(records.len(), 1, "{records:?}");
-    let record = &records[0];
+    assert_eq!(records.len(), 2, "approved + deferred: {records:?}");
+    let record = records.last().unwrap();
     assert_eq!(
         (
             record["change_id"].as_str(),
@@ -627,7 +627,10 @@ fn change_drop_04_an_agent_without_the_humans_answer_and_bad_relays_and_argument
         ),
     );
     assert_eq!((exit, code(&body).0), (2, "ACTOR_DENIED"), "{body}");
-    assert!(states(repo).is_empty());
+    assert!(
+        states(repo).iter().all(|s| s["state"] == "approved"),
+        "refused defer wrote no non-approval state"
+    );
 }
 
 /// change.drop.05: an unknown change, and a different repeat on a closed one, are refused and write nothing.
@@ -644,7 +647,10 @@ fn change_drop_05_an_unknown_change_and_a_different_repeat_on_a_closed_change_ar
             .contains("ingest-plans"),
         "the hint says to import the change first: {body}"
     );
-    assert!(states(repo).is_empty());
+    assert!(
+        states(repo).iter().all(|s| s["state"] == "approved"),
+        "refused defer wrote no non-approval state"
+    );
 
     let (exit, _) = call(repo, None, &closing("defer", CHANGE, REASON));
     assert_eq!(exit, 0);
@@ -692,7 +698,10 @@ fn change_drop_06_a_shipped_change_is_refused_and_one_that_never_shipped_is_clos
             .contains("canon changes create"),
         "the hint says to write a new change: {body}"
     );
-    assert!(states(repo).is_empty());
+    assert!(
+        states(repo).iter().all(|s| s["state"] == "approved"),
+        "refused defer wrote no non-approval state"
+    );
     let (exit, body) = call(repo, None, &closing("drop", CHANGE, REASON));
     assert_eq!(
         (exit, code(&body)),
@@ -756,7 +765,10 @@ fn change_drop_06_a_shipped_change_is_refused_and_one_that_never_shipped_is_clos
         (2, ("CHANGE_CONFLICT", "SHIPPED")),
         "{body}"
     );
-    assert!(states(repo).is_empty());
+    assert!(
+        states(repo).iter().all(|s| s["state"] == "approved"),
+        "refused defer wrote no non-approval state"
+    );
 
     // A change deferred while its subject shipped without it did not ship: a human drops it.
     let dir = repo_with_approved_change();
@@ -793,7 +805,7 @@ fn change_drop_06_a_shipped_change_is_refused_and_one_that_never_shipped_is_clos
             .iter()
             .map(|s| s["state"].as_str().unwrap())
             .collect::<Vec<_>>(),
-        ["reopened"],
+        ["approved", "deferred", "reopened", "approved"],
         "nothing was written"
     );
 }
@@ -817,7 +829,7 @@ fn change_drop_07_a_human_drops_an_approved_change_a_deferred_change_and_a_draft
         said.contains("canon changes create") && said.contains("`add-login`"),
         "the report names the way: {said}"
     );
-    assert_eq!(states(repo)[0]["state"], "dropped");
+    assert_eq!(states(repo).last().unwrap()["state"], "dropped");
 
     let dir = crate::repo();
     let repo = dir.path();
@@ -827,7 +839,7 @@ fn change_drop_07_a_human_drops_an_approved_change_a_deferred_change_and_a_draft
         (0, Some("dropped")),
         "{body}"
     );
-    assert_eq!(states(repo)[0]["state"], "dropped");
+    assert_eq!(states(repo).last().unwrap()["state"], "dropped");
 
     let dir = crate::repo();
     let repo = dir.path();
@@ -844,15 +856,11 @@ fn change_drop_07_a_human_drops_an_approved_change_a_deferred_change_and_a_draft
             .iter()
             .map(|s| s["state"].as_str().unwrap())
             .collect::<Vec<_>>(),
-        ["dropped"]
+        ["deferred", "dropped"]
     );
-    assert_eq!(
-        archived_states(repo)
-            .iter()
-            .map(|s| s["state"].as_str().unwrap())
-            .collect::<Vec<_>>(),
-        ["deferred"],
-        "the deferral is history"
+    assert!(
+        archived_states(repo).is_empty(),
+        "0.58b keeps the full change_state supersedes chain in the ledger"
     );
 }
 
@@ -939,7 +947,7 @@ fn change_drop_18_a_reopened_change_needs_a_new_approval_even_for_the_same_words
         (0, Some("reopened"), &json!(["demo"])),
         "{body}"
     );
-    assert_eq!(states(repo)[0]["state"], "reopened");
+    assert_eq!(states(repo).last().unwrap()["state"], "reopened");
 
     let (_, shown) = call(repo, None, &["briefs", "get", CHANGE]);
     assert_ne!(
@@ -990,7 +998,10 @@ fn change_drop_19_only_a_deferred_change_reopens_and_only_with_the_humans_answer
         &with(reopening(CHANGE), &["--relayed-via", "ask"]),
     );
     assert_eq!((exit, code(&body).0), (2, "INPUT_INVALID"), "{body}");
-    assert!(states(repo).is_empty());
+    assert!(
+        states(repo).iter().all(|s| s["state"] == "approved"),
+        "refused defer wrote no non-approval state"
+    );
 
     let (exit, _) = call(repo, None, &closing("drop", CHANGE, "not building it"));
     assert_eq!(exit, 0);
@@ -1021,7 +1032,7 @@ fn change_drop_19_only_a_deferred_change_reopens_and_only_with_the_humans_answer
         ),
     );
     assert_eq!(exit, 0, "{body}");
-    assert_eq!(states(repo)[0]["relay"]["actor"], "impl-1");
+    assert_eq!(states(repo).last().unwrap()["relay"]["actor"], "impl-1");
 
     // A repo that denies relaying refuses a relayed reopening, and the change stays deferred.
     let dir = crate::repo();
@@ -1307,7 +1318,10 @@ fn change_drop_29_input_dry_run_held_lock_and_repeat() {
         "{body}"
     );
     assert_eq!(tree(repo), before);
-    assert!(states(repo).is_empty());
+    assert!(
+        states(repo).iter().all(|s| s["state"] == "approved"),
+        "refused defer wrote no non-approval state"
+    );
 
     // A held lock is a refusal that writes nothing.
     let held = FileLock::acquire(&repo.join(".canon/repo-write.lock"), StdDuration::ZERO).unwrap();

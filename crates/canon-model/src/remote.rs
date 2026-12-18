@@ -44,6 +44,7 @@ pub const RECORDS_GITIGNORE: &[&str] = &[
     "/dispatch/",
     "/ingest/",
     "/r2/",
+    "/migrate/",
     "/migrate-backup/",
     "/dashboard-snapshot/",
     "/REPORT.md",

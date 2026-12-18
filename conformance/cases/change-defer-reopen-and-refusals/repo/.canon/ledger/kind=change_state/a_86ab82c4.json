@@ -1,0 +1,19 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "Ana",
+    "role": "human"
+  },
+  "approver": "Ana",
+  "at": "2026-10-12T00:00:00Z",
+  "authority": "decision:direct",
+  "change_id": "a",
+  "digest": "sha256:5a1283f58e9497f2743dc1d949d8e935a32a69036a2442810ad990fecf506c73",
+  "kind": "change_state",
+  "legacy_line": "Ana Kim 2026-10-12 — \"ship it\"",
+  "meaning": "approval",
+  "reason": "ship it",
+  "schema": 3,
+  "state": "approved",
+  "words": "ship it"
+}

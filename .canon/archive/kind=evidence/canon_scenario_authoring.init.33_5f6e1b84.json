@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-release-rc",
+    "role": "implementer",
+    "session_id": "s-0-35-release-rc"
+  },
+  "at": "2026-11-03T17:26:13.793999Z",
+  "attachments": [
+    {
+      "case": "authoring_init_33_an_unknown_policy_level_is_refused_and_nothing_is_written",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f6775a15d0ff4615f437c8641b3263d41d73cf4566c6e10c68d3a8951e515d25"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "072f5143aed20d6fa2cb86dc71161dab2ef64f66",
+  "digest": "sha256:78d114a3d4db6eebeb8956ba89fd41526b2cd3356c4eec0ee98307fe7670803e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml,target/nextest/atip/junit.xml"
+  },
+  "evidence_sha": "e99d876f0e0420269ac93b2a1706b0debc5361a6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 347,
+  "scenario_id": "authoring.init.33",
+  "schema": 3,
+  "staging_id": "e7c96be5",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

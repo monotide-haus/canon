@@ -1,0 +1,28 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-0-36-refusals",
+    "role": "reviewer",
+    "session_id": "s-0-36-refusals-rev-b"
+  },
+  "at": "2026-11-04T10:42:34.533911Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-36-codes-refusals",
+  "code_tree": "d47d368cb18e577373ce8dfb015ee523c30f3cba",
+  "digest": "sha256:a15250bf7329e972f68c118a5080476788d7134382f4a14239fe5a58c87a8184",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/src/learn.rs:466",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "c9a5819061188acb352b7288b65c62ad458fcd38",
+  "resolution_sha": "56499ba18041cda113a7cf2dcff93d6b13026848",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "4983b3208c9177bded50efe00dc90220c03fe49f",
+  "reviewer": "rev-0-36-refusals",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "[standards] STRATEGY_SIGNATURE_INVALID is emitted for every `LearnError::InvalidPromotionEvidence`, which for a rollback is five different conditions (rollback.rs 59-90): blank --reason/--actor (RollbackReasonAndActor), no `approval.allowed_signers` verifier configured (NoVerifierConfigured / AllowedSigners), allowed_signers unreadable (AllowedSignersUnreadable), actor not listed (RollbackActorNotListed), signature missing (RollbackSignatureRequired), and the one the code names, a signature that does not verify. The registry says 'the detached signature does not verify'. ATIP 1.3: a different condition is a different code (DENIED for an actor the policy does not list, REQUIRED for a missing signature or verifier, INVALID for a value that does not verify), and an unreadable file is DENIED for a permission problem. The brief only fixed the signature case, so the split is the implementer's to decide: either split the arms (STRATEGY_ACTOR_DENIED / a REQUIRED code / INVALID) or narrow STRATEGY_SIGNATURE_INVALID to `PromotionEvidenceError::Signature` and send the rest to the codes whose condition they are. Exit 2 and 'nothing recorded' hold for all of them, so only the code and the registry text change.",
+  "worktree_dirty": false
+}

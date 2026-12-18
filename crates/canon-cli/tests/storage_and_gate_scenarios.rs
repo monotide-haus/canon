@@ -255,25 +255,33 @@ fn evidence_add_121_an_approval_payload_prints_the_exact_bytes_to_sign_and_write
     let human = repo.canon(&args);
     assert_eq!(human.status.code(), Some(0), "{}", text(&human));
     let payload = String::from_utf8(human.stdout).unwrap();
-    let doc: Value = serde_json::from_str(&payload)
-        .unwrap_or_else(|e| panic!("the payload is one JSON document ({e}): {payload}"));
+    let stmt_json = payload.split_once('{').map_or_else(
+        || panic!("expected DSSE PAE carrying JSON statement: {payload}"),
+        |(_, rest)| format!("{{{rest}"),
+    );
+    let doc: Value = serde_json::from_str(&stmt_json)
+        .unwrap_or_else(|e| panic!("the DSSE statement is one JSON document ({e}): {payload}"));
+    assert!(
+        payload.starts_with("DSSEv1 40 application/vnd.canon.risk-approval+json "),
+        "{payload}"
+    );
     assert_eq!(
         (
-            doc["namespace"].as_str(),
             doc["subject"].as_str(),
             doc["project"].as_str(),
-            doc["actor"].as_str()
+            doc["signer"].as_str(),
+            doc["meaning"].as_str()
         ),
         (
-            Some("canon-approval-v1"),
             Some("game.run.01"),
             Some("root"),
-            Some("alice")
+            Some("alice"),
+            Some("approval")
         ),
         "{payload}"
     );
     assert!(
-        doc["timestamp"]
+        doc["signed_at"]
             .as_str()
             .unwrap()
             .starts_with("2026-10-26T00:00:00"),
@@ -289,10 +297,14 @@ fn evidence_add_121_an_approval_payload_prints_the_exact_bytes_to_sign_and_write
     let json = repo.canon(&json_args);
     assert_eq!(json.status.code(), Some(0), "{}", text(&json));
     let body = stdout_json(&json);
+    let jcs_suffix = payload
+        .find('{')
+        .map(|i| &payload[i..])
+        .expect("DSSE PAE embeds JCS statement JSON");
     assert_eq!(
         body["data"]["payload"].as_str(),
-        Some(payload.as_str()),
-        "--json carries the same bytes"
+        Some(jcs_suffix),
+        "--json payload carries the canonical JCS statement"
     );
     let hex: String = payload.bytes().map(|b| format!("{b:02x}")).collect();
     assert_eq!(body["data"]["payloadHex"].as_str(), Some(hex.as_str()));
@@ -364,25 +376,38 @@ fn evidence_add_130_an_approval_payload_for_a_scenario_the_index_does_not_hold_i
         AT,
     ]);
     assert_eq!(indexed.status.code(), Some(0), "{}", text(&indexed));
-    let doc: Value = serde_json::from_slice(&indexed.stdout)
-        .unwrap_or_else(|e| panic!("the payload is one JSON document ({e}): {}", text(&indexed)));
+    let indexed_payload = String::from_utf8(indexed.stdout.clone()).unwrap();
+    let indexed_stmt = indexed_payload.split_once('{').map_or_else(
+        || panic!("expected DSSE PAE carrying JSON statement: {indexed_payload}"),
+        |(_, rest)| format!("{{{rest}"),
+    );
+    let doc: Value = serde_json::from_str(&indexed_stmt).unwrap_or_else(|e| {
+        panic!(
+            "the DSSE statement is one JSON document ({e}): {}",
+            text(&indexed)
+        )
+    });
+    assert!(
+        indexed_payload.starts_with("DSSEv1 40 application/vnd.canon.risk-approval+json "),
+        "{indexed_payload}"
+    );
     assert_eq!(
         (
-            doc["namespace"].as_str(),
             doc["subject"].as_str(),
             doc["project"].as_str(),
-            doc["actor"].as_str()
+            doc["signer"].as_str(),
+            doc["meaning"].as_str()
         ),
         (
-            Some("canon-approval-v1"),
             Some("game.run.01"),
             Some("root"),
-            Some("alice")
+            Some("alice"),
+            Some("approval")
         ),
         "{doc}"
     );
     assert!(
-        doc["timestamp"]
+        doc["signed_at"]
             .as_str()
             .unwrap()
             .starts_with("2026-10-26T00:00:00"),
@@ -502,6 +527,8 @@ fn compact_repo() -> TempDir {
     let dir = TempDir::new().unwrap();
     let repo = dir.path();
     std::fs::write(repo.join("canon.yaml"), LEDGER_YAML).unwrap();
+    std::fs::create_dir_all(repo.join(".canon")).unwrap();
+    std::fs::write(repo.join(".canon/format"), "0.58\n").unwrap();
     let subject = Subject::new(
         Envelope::new(
             1,
@@ -817,6 +844,8 @@ fn run_record(at: DateTime<Utc>) -> canon_model::records::Run {
 
 fn purge_fixture() -> support::Fixture {
     let fixture = support::Fixture::new();
+    std::fs::create_dir_all(fixture.root.path().join(".canon")).unwrap();
+    std::fs::write(fixture.root.path().join(".canon/format"), "0.58\n").unwrap();
     let store = canon_store::store::Store::new(fixture.root.path(), false);
     store
         .persist(&run_record("2026-01-01T00:00:00Z".parse().unwrap()))
@@ -1105,8 +1134,9 @@ fn gate_check_106_gate_install_hooks_with_dry_run_reports_what_it_would_install_
         .into_keys()
         .filter(|p| !before.contains_key(p))
         .collect();
-    // The lock file is the writer's own: a real run takes the repository write lock, and a dry run (above) wrote nothing, not even it.
+    // The lock file and `.canon/format` (F1 self-heal on a clean repo) are written alongside the installed hooks.
     let expected: Vec<PathBuf> = [
+        ".canon/format",
         ".canon/repo-write.lock",
         ".canon/scripts/canon-gate-pre-commit.sh",
         ".claude/settings.json",

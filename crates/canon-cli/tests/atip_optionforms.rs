@@ -17,9 +17,14 @@ mod rule_support;
 use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 use std::sync::LazyLock;
 
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine as _;
+use canon_model::approval::{ed25519_spki_der, ED25519_ALGORITHM};
+use ring::rand::SystemRandom;
+use ring::signature::{Ed25519KeyPair, KeyPair as _};
 use serde_json::{json, Value};
 use tempfile::TempDir;
 
@@ -393,8 +398,8 @@ fn atip_optionforms_01_an_instant_in_any_rfc_3339_spelling_is_one_payload_and_th
     assert!(first.2.is_empty(), "a payload is a read: {:?}", first.2);
     let text = String::from_utf8(first.1.clone()).expect("the payload is UTF-8");
     assert!(
-        text.contains("\"timestamp\":\"2030-01-01T10:00:00.000000000Z\""),
-        "the instant is UTC to the nanosecond: {text}"
+        text.contains("\"signed_at\":\"2030-01-01T10:00:00Z\""),
+        "the instant is UTC: {text}"
     );
     for at in ONE_INSTANT {
         let got = bare(&payload_args(at));
@@ -547,42 +552,26 @@ fn atip_optionforms_02_a_date_or_a_padded_or_loose_time_is_refused_for_approval_
 struct Signed {
     guard: TempDir,
     repo: PathBuf,
-    key: PathBuf,
+    keypair: Ed25519KeyPair,
 }
 
 impl Signed {
     fn new() -> Signed {
         let (guard, repo) = harness::copy_of(base());
-        let key = guard.path().join("approval_ed25519");
-        let generated = Command::new("ssh-keygen")
-            .args([
-                "-q",
-                "-t",
-                "ed25519",
-                "-N",
-                "",
-                "-C",
-                "canon-optionforms-test",
-                "-f",
-            ])
-            .arg(&key)
-            .output()
-            .expect("ssh-keygen");
-        assert!(
-            generated.status.success(),
-            "{}",
-            String::from_utf8_lossy(&generated.stderr)
-        );
-        let public = std::fs::read_to_string(key.with_extension("pub")).expect("a public key");
-        let mut fields = public.split_whitespace();
-        let signers = repo.join(".canon/allowed_signers");
+        let rng = SystemRandom::new();
+        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng).expect("Ed25519 keygen");
+        let keypair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).expect("Ed25519 decode");
+        let raw: [u8; 32] = keypair.public_key().as_ref().try_into().unwrap();
+        let spki_der = ed25519_spki_der(&raw);
+        let signers = repo.join(".canon/allowed-signers.json");
         std::fs::write(
             &signers,
-            format!(
-                "alice {} {}\n",
-                fields.next().expect("a key type"),
-                fields.next().expect("a key")
-            ),
+            serde_json::to_vec_pretty(&json!([{
+                "principal": "alice",
+                "algorithm": ED25519_ALGORITHM,
+                "public_key": BASE64_STANDARD.encode(spki_der),
+            }]))
+            .expect("json"),
         )
         .expect("allowed signers");
         std::fs::set_permissions(&signers, std::fs::Permissions::from_mode(0o600))
@@ -591,18 +580,22 @@ impl Signed {
         let text = std::fs::read_to_string(&policy).expect("the starter policy");
         std::fs::write(
             &policy,
-            format!("{text}\napproval:\n  allowed_signers: .canon/allowed_signers\n"),
+            format!("{text}\napproval:\n  allowed_signers: .canon/allowed-signers.json\n"),
         )
         .expect("the policy");
         harness::ok(&repo, home(), &["inventory", "sync"]);
-        Signed { guard, repo, key }
+        Signed {
+            guard,
+            repo,
+            keypair,
+        }
     }
 
     fn run(&self, args: &[&str]) -> Output {
         harness::canon_in(&self.repo, home(), &harness::strs(args), &[])
     }
 
-    /// The path of a detached signature over the payload the binary prints for `at`.
+    /// The path of a detached Ed25519 DSSE signature over the PAE bytes the binary prints for `at`.
     fn signature(&self, at: &str) -> PathBuf {
         let payload = self.run(&signed_payload_args(at));
         assert!(
@@ -611,21 +604,10 @@ impl Signed {
             String::from_utf8_lossy(&payload.stdout),
             String::from_utf8_lossy(&payload.stderr)
         );
-        let file = self.guard.path().join("payload.bin");
-        std::fs::write(&file, &payload.stdout).expect("the payload");
-        let signed = Command::new("ssh-keygen")
-            .args(["-Y", "sign", "-f"])
-            .arg(&self.key)
-            .args(["-n", "canon-approval-v1"])
-            .arg(&file)
-            .output()
-            .expect("ssh-keygen");
-        assert!(
-            signed.status.success(),
-            "{}",
-            String::from_utf8_lossy(&signed.stderr)
-        );
-        PathBuf::from(format!("{}.sig", file.display()))
+        let sig = self.keypair.sign(&payload.stdout);
+        let sig_path = self.guard.path().join("payload.bin.sig");
+        std::fs::write(&sig_path, BASE64_STANDARD.encode(sig.as_ref())).expect("the signature");
+        sig_path
     }
 
     /// `canon evidence add` of `auth.login.02` with the approval of `alice`, signed over `signature`, and `at` as the time.

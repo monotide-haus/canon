@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Plan050",
+    "role": "implementer",
+    "session_id": "s-0-50-impl"
+  },
+  "at": "2026-12-05T09:11:51.488747Z",
+  "attachments": [
+    {
+      "path": "evid-tmp/aggregate-probe.txt",
+      "sha256": "0239733130eeef3884e2da3ffc1d2464646472a0b82c520fdcbb48e2ac4f84db"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "0f1ef0e869b00f7ad78d92dccebe524e468d3e53",
+  "digest": "sha256:ee1a7e63305891afecba4d7f49d76fa1623b79793d90e1c6e5b27681a5cd808d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "probe pull request 173 (a failing cargo test): Required checks fail"
+  },
+  "evidence_note": {
+    "summary": "a failed Test fails the aggregate check"
+  },
+  "evidence_sha": "eceb7a8011cb2d05c08f0b02a3c97046fdb329d0",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 23,
+  "scenario_id": "atip.release050.20",
+  "schema": 3,
+  "staging_id": "1d051b55",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

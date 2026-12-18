@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T07:51:56.966957Z",
+  "authority": "unrecorded",
+  "digest": "sha256:bcb4cb4ecefcfaab3725930d58aadfbbeb626826309764b44da7aad8de84e629",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "canon evidence add --scenario-id platformer.movement.01 --project-id platformer --kind test-run"
+  },
+  "evidence_note": {
+    "summary": "four scenario-keyed EvidenceRecords authored and promoted, none carrying a task_id"
+  },
+  "kind": "evidence",
+  "run_seq": 3,
+  "schema": 3,
+  "staging_id": "acf2ad7eb7cb",
+  "task_id": "s44-spec-derived-worklist#0.3",
+  "verification": "faithful"
+}

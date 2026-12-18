@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l2b",
+    "role": "implementer",
+    "session_id": "s-0-35-check-l2b"
+  },
+  "at": "2026-11-02T22:35:38.764312Z",
+  "attachments": [
+    {
+      "case": "atip_checkl2input_22_the_conforming_fake_and_the_checker_itself_pass",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit-0-35-check-l2c.xml",
+      "sha256": "0159331bde324bb6ab2b1f3eb422ec1b0e4b77a675aff032b070bcc422d96405"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "073129b7cd60e72fb9c39cc469e2621d8c8cc4df",
+  "digest": "sha256:c988730b6a50d90b59052e384df9f7c15203d109747f1cfbd1f22927b74c58d4",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit-0-35-check-l2c.xml"
+  },
+  "evidence_sha": "44b242705daf17dd8a56656eef0f24b5109f5501",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 88,
+  "scenario_id": "atip.checkl2input.22",
+  "schema": 3,
+  "staging_id": "cf3542a0",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

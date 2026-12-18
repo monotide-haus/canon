@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "018-n3-impl",
+    "role": "implementer",
+    "session_id": "018-n3-impl"
+  },
+  "at": "2026-10-12T13:48:28.745201Z",
+  "authority": "unrecorded",
+  "digest": "sha256:d6711f31b467067b01a9ae98b425314be06b1c9f4e94c375bf58d09743e4734f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test review_artifacts a_lost_review_blob_with_a_matching_working_tree_is_a_vault_advisory"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 30,
+  "scenario_id": "review.add.90",
+  "schema": 3,
+  "staging_id": "d42d0e282932",
+  "verification": "faithful"
+}

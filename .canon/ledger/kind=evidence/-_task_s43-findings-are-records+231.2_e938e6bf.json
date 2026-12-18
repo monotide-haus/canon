@@ -1,0 +1,24 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-01T16:09:06.173100Z",
+  "authority": "unrecorded",
+  "digest": "sha256:a53772e0b413a33c52810a2501a6ad065306d0165d44f52578a30c08ec27c640",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-store --lib partition::"
+  },
+  "evidence_note": {
+    "command_result": "test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 134 filtered out; finished in 0.00s",
+    "summary": "natural key is {change_id}__{round:04}__{seq:04}, resolved and validated in partition.rs; not area-scoped"
+  },
+  "kind": "evidence",
+  "run_seq": 2,
+  "schema": 3,
+  "staging_id": "ea7bc7557ccd",
+  "task_id": "s43-findings-are-records#1.2",
+  "verification": "faithful"
+}

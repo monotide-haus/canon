@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "017-p2-impl",
+    "role": "implementer",
+    "session_id": "017-p2-impl"
+  },
+  "at": "2026-10-12T10:41:19.456013Z",
+  "authority": "unrecorded",
+  "digest": "sha256:96c184045f0dbaa6707b0b2eb5c81f3ed28b6d0a05f7dcd16a96a32f559ffe85",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test skills_install skills_install_20_skill_and_block_carry_one_approval_per_scope"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 22,
+  "scenario_id": "skills.install.20",
+  "schema": 3,
+  "staging_id": "4a03c3c9504e",
+  "verification": "faithful"
+}

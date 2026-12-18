@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-wf-impl",
+    "role": "reviewer",
+    "session_id": "wf058-review-264"
+  },
+  "at": "2026-12-16T20:24:39.024455Z",
+  "authority": "unrecorded",
+  "code_tree": "15e731e627ee393287db265542db1c5b546cce5d",
+  "digest": "sha256:4ee344862ba2df1dad8a308cd2d04421302fa899be2b457c2d80f6b4d814d065",
+  "kind": "review",
+  "pin": "009925b4d9ca9bdefe6350eb2d2c2c18bae8a819",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:workflow_compose_03_bad_composition_entries_fail"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "cec7a2f37b89b13142410b473621e78f54b5bbba5c59841c732649c155f2b6af",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-58-workflow-step/brief.md"
+  },
+  "review_id": "01MA08EHVGBEKBYZXG00JMEPR5",
+  "reviewer": "canon-reviewer-wf-impl",
+  "scenario_id": "workflow.compose.03",
+  "schema": 3,
+  "worktree_dirty": false
+}

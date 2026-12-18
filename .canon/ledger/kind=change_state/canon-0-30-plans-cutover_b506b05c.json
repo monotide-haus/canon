@@ -1,0 +1,20 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "Journey Hwang",
+    "role": "human"
+  },
+  "approver": "Journey Hwang",
+  "at": "2026-10-26T12:59:26Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:0b3dcb55ad6734af4b7c8c977d1fb1649e8942bbbd44ef632258d0dc462ab144",
+  "change_id": "canon-0-30-plans-cutover",
+  "digest": "sha256:0be7772eb90967a4c0a69249f12039282b852980069ce8b9bf73e8621d0b7c71",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-10-26T12:59:26Z — \"레츠고\" (brief sha256:0b3dcb55ad6734af4b7c8c977d1fb1649e8942bbbd44ef632258d0dc462ab144)",
+  "meaning": "approval",
+  "reason": "레츠고",
+  "schema": 3,
+  "state": "approved",
+  "words": "레츠고"
+}

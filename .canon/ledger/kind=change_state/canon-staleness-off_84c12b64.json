@@ -1,0 +1,27 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-14T13:24:33Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:a5857c2eb049e6394576da1ddc9b74d81dcc216552e8276da046a9ef2223d8ff",
+  "change_id": "canon-staleness-off",
+  "code_tree": "dd05cef356723be69ec08b9c2266eb82d22cc8c5",
+  "digest": "sha256:f6e642b1c5dc895f564c920b484a021813879199f585f3a7bb2653afa0dcc17f",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-14T13:24:33Z — \"journey approved in guillotine #783: 이 digest로 승인\" (relayed by orchestrator canon-PER via guillotine) (code tree dd05cef356723be69ec08b9c2266eb82d22cc8c5) (brief sha256:a5857c2eb049e6394576da1ddc9b74d81dcc216552e8276da046a9ef2223d8ff)",
+  "legacy_relay_ref": "guillotine#783",
+  "meaning": "approval",
+  "reason": "journey approved in guillotine #783: 이 digest로 승인",
+  "relay": {
+    "actor": "canon-PER",
+    "role": "orchestrator",
+    "tool": "guillotine"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "journey approved in guillotine #783: 이 digest로 승인"
+}

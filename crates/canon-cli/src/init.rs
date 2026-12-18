@@ -76,7 +76,7 @@ use crate::skills::{self, Provider};
 /// would otherwise be untracked after the
 /// first run (#105, #107); and the archive of superseded scenario index
 /// versions, which every rewrite of the derived index fills.
-const GITIGNORE_LINES: [(&str, &str); 11] = [
+const GITIGNORE_LINES: [(&str, &str); 12] = [
     ("# canon's sqlite file for task/handoff/run -- db file + WAL/SHM sidecars.", paths::PROGRESS_DB_GITIGNORE),
     ("# canon's read-access audit log (canon query/export/purge) -- local, never committed.", paths::AUDIT_GITIGNORE),
     ("# canon's scenario index -- derived from the .feature files, rebuilt by every reader.", paths::SCENARIO_INDEX_GITIGNORE),
@@ -87,6 +87,7 @@ const GITIGNORE_LINES: [(&str, &str); 11] = [
     ("# the snapshot `canon dashboard` and `canon report snapshot` regenerate -- derived, never committed.", paths::DASHBOARD_SNAPSHOT_GITIGNORE),
     ("# canon's learn scratch area -- rebuildable, never committed.", paths::LEARN_GITIGNORE),
     ("# the copies `canon migrate` keeps so `--revert` can restore them -- local, never committed.", paths::MIGRATE_BACKUP_GITIGNORE),
+    ("# canon's crash-safe migration journal and pre-migration backups -- local, never committed.", paths::MIGRATE_GITIGNORE),
     ("# the index `canon search` and `canon trace` build from the records -- derived, rebuilt when stale, never committed.", paths::INDEX_GITIGNORE),
 ];
 
@@ -1011,6 +1012,20 @@ pub(crate) fn run_init_in(repo: &Path, options: InitOptions, json: bool, emit_da
         ))
         .emit(log.command(), json);
     }
+    if !dry_run {
+        if let Err(e) = crate::migrate_058b::write_format_marker(repo) {
+            return e.emit(log.command(), json);
+        }
+    }
+    log.step(
+        "format",
+        repo.join(paths::FORMAT_FILE).display().to_string(),
+        format!(
+            "canon init: {} {}",
+            if dry_run { "would write" } else { "wrote" },
+            repo.join(paths::FORMAT_FILE).display()
+        ),
+    );
     if let Some(level) = options.policy {
         if let Err(e) = scaffold_policy(repo, level, dry_run, &mut log) {
             return crate::cli_error::refused(

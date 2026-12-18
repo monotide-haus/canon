@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "atip_batchpointers_03_an_item_that_fails_when_it_runs_is_batch_incomplete_at_its_index",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:ea68437c69d3927125f2d5f2c7ee4aaf1bce91ee17cd769b6576ef6aec91255c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 229,
+  "scenario_id": "atip.batchpointers.03",
+  "schema": 3,
+  "staging_id": "e1db9bdf",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

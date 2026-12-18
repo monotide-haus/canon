@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "017-p2-impl",
+    "role": "implementer",
+    "session_id": "017-p2-impl"
+  },
+  "at": "2026-10-12T10:41:10.558787Z",
+  "authority": "unrecorded",
+  "digest": "sha256:324be6df105bdff0b77d46dca120d96eb0e3e3e38d3fd9d4f8e571aa0764a532",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test change change_new_writes_canon_changes_beside_an_external_openspec_source_it_never_touches"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 14,
+  "scenario_id": "authoring.change.07",
+  "schema": 3,
+  "staging_id": "bfc1c6011e1c",
+  "verification": "faithful"
+}

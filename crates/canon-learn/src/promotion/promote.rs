@@ -51,8 +51,9 @@ pub struct Promotion {
     pub path: PathBuf,
     pub warnings: Vec<String>,
     pub rendered: String,
+    /// Durable verified Ed25519 DSSE envelope produced by [`promote_strategy_approved`].
+    pub envelope: Option<canon_model::approval::DsseEnvelope>,
 }
-
 /// Advisory-only lint (S6 task 4.2): a content-length ceiling
 /// ([`CONTENT_ADVISORY_CEILING`]), a literal machine-specific
 /// absolute-path check (a strategy that hard-codes `/Users/…` or
@@ -153,6 +154,7 @@ pub fn plan_promotion(
         path,
         warnings: lint_strategy(&item),
         rendered,
+        envelope: None,
     })
 }
 
@@ -183,6 +185,50 @@ pub fn promote_strategy(
     Ok(promotion)
 }
 
+/// Validates evaluation, allowed-signers, and Ed25519 DSSE signature for a quarantined candidate
+/// and renders its git-tier markdown WITHOUT writing any file or mutating the strategy store.
+/// Callers that run the unified 0.58b `op_journal` stage this plan BEFORE writing durable outputs.
+pub fn plan_promotion_approved(
+    repo_root: &Path,
+    strategy_store: &dyn StrategyStore,
+    strategy_id: &StrategyId,
+    git_tier_root: &Path,
+    evaluation: &PromotionEvaluation,
+    approval: &PromotionApproval,
+) -> Result<(Promotion, StrategyLifecycle), LearnError> {
+    let item = strategy_store
+        .find_by_id(strategy_id)?
+        .ok_or_else(|| LearnError::UnknownStrategyId(strategy_id.to_string()))?;
+    if item.lifecycle != Some(StrategyLifecycle::Quarantined) || item.demotion.is_some() {
+        return Err(LearnError::PromotionApprovalRequired);
+    }
+    let before_lifecycle = item.lifecycle.unwrap_or(StrategyLifecycle::Quarantined);
+    evaluation.validate_for(&item)?;
+    let allowed_signers = canon_gate::policy::allowed_signers_path(repo_root)
+        .map_err(PromotionEvidenceError::AllowedSigners)?
+        .ok_or(PromotionEvidenceError::NoVerifierConfigured)?;
+    let envelope = approval.verify_signature(&item, &allowed_signers)?;
+    approval.validate_for(&item, evaluation)?;
+    let path = git_tier_path(git_tier_root, item.role.as_str(), item.id);
+    if path.exists() {
+        return Err(PromotionEvidenceError::ActivationTargetExists.into());
+    }
+    let rendered = render_strategy_file(
+        &item,
+        Some(evaluation.digest()),
+        Some(approval.integrity_digest.clone()),
+    )?;
+    Ok((
+        Promotion {
+            path,
+            warnings: lint_strategy(&item),
+            rendered,
+            envelope: Some(envelope),
+        },
+        before_lifecycle,
+    ))
+}
+
 /// Validated activation boundary for quarantined candidates.
 pub fn promote_strategy_approved(
     strategy_store: &dyn StrategyStore,
@@ -191,43 +237,26 @@ pub fn promote_strategy_approved(
     evaluation: &PromotionEvaluation,
     approval: &PromotionApproval,
 ) -> Result<Promotion, LearnError> {
-    let item = strategy_store
-        .find_by_id(strategy_id)?
-        .ok_or_else(|| LearnError::UnknownStrategyId(strategy_id.to_string()))?;
-    if item.lifecycle != Some(StrategyLifecycle::Quarantined) || item.demotion.is_some() {
-        return Err(LearnError::PromotionApprovalRequired);
-    }
-    evaluation.validate_for(&item)?;
     let repo_root = git_tier_root
         .parent()
         .and_then(Path::parent)
         .unwrap_or(git_tier_root);
-    let allowed_signers = canon_gate::policy::allowed_signers_path(repo_root)
-        .map_err(PromotionEvidenceError::AllowedSigners)?
-        .ok_or(PromotionEvidenceError::NoVerifierConfigured)?;
-    approval.verify_signature(&item, &allowed_signers)?;
-    approval.validate_for(&item, evaluation)?;
-    let path = git_tier_path(git_tier_root, item.role.as_str(), item.id);
-    if path.exists() {
-        return Err(PromotionEvidenceError::ActivationTargetExists.into());
-    }
+    let (promotion, _before_lifecycle) = plan_promotion_approved(
+        repo_root,
+        strategy_store,
+        strategy_id,
+        git_tier_root,
+        evaluation,
+        approval,
+    )?;
     // Write the target atomically before changing the durable lifecycle.  A
     // failed write leaves the candidate quarantined and unreachable.
-    let rendered = render_strategy_file(
-        &item,
-        Some(evaluation.digest()),
-        Some(approval.integrity_digest.clone()),
-    )?;
-    canon_store::write_atomic(&path, rendered.as_bytes())?;
+    canon_store::write_atomic(&promotion.path, promotion.rendered.as_bytes())?;
     if let Err(error) = strategy_store.set_lifecycle(strategy_id, StrategyLifecycle::Active) {
-        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(&promotion.path);
         return Err(error);
     }
-    Ok(Promotion {
-        path,
-        warnings: lint_strategy(&item),
-        rendered,
-    })
+    Ok(promotion)
 }
 
 #[cfg(test)]

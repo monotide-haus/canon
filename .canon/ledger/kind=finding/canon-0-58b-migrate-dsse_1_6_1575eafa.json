@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "planner"
+  },
+  "at": "2026-12-17T04:41:46.253085Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:19d1ce0cbc4a7345ca5590e1a28fab09b1f93bb13240d367ea17ee10717fecc5",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58b-migrate-dsse/brief.md:175",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "F5/F6 specify exact statement bindings, durable ledger DSSE envelope locations for evidence/promotion/rollback, gate enumeration, and unified PLAN_LOCK op-journal event emission",
+  "resolution_code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "resolution_sha": "a137d100db615c11ac373956db0b8c0ea2b89ef3",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9ZS7WQ527GWEX9KDT4TDCSF",
+  "reviewed_sha": "30352c00ad327409ab34fb522fc8bb592bd6e2c1",
+  "reviewer": "canon-reviewer-058b-s1",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "blocker",
+  "summary": "P1: Specify recoverable strategy envelope and validation event storage",
+  "worktree_dirty": false
+}

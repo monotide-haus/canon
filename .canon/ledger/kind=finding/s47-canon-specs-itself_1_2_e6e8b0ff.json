@@ -1,0 +1,20 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-06T06:25:40.430662Z",
+  "authority": "unrecorded",
+  "change_id": "s47-canon-specs-itself",
+  "digest": "sha256:148487518d07542246cd9e7e98250a68fdec78e2c79dcf48bdc9d1719b9200a1",
+  "disposition": "open",
+  "file_ref": ".canon/ledger/kind=evidence_record",
+  "kind": "finding",
+  "reviewer": "release-voice",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "Four EvidenceRecords claim cargo test -p canon-gate spec_coverage verifies platformer game scenarios; honest as s44 fixtures, wrong as coverage"
+}

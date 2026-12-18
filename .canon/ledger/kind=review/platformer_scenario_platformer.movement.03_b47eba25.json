@@ -1,0 +1,32 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "test-voice",
+    "role": "test"
+  },
+  "at": "2026-07-14T20:56:57.951442Z",
+  "authority": "unrecorded",
+  "digest": "sha256:23859aa6b99e136599dc382aa509b4af0ad3ace33509e93cc963259d58f45625",
+  "kind": "review",
+  "pin": "ea77374f271e927e59bab97374ffdc70eafef7ba",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:platformer.movement.03: No double jump; coyote and buffered jumps fire"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "d542368121009f4990b010b35a3f4e64408e12eff538c3b5a410cd469f123345",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "platformer",
+  "provenance_ref": {
+    "original_spec_ref": "examples/platformer/specs/features/kind=feature/area=platformer/movement.feature"
+  },
+  "reviewer": "test-voice",
+  "scenario_id": "platformer.movement.03",
+  "schema": 3
+}

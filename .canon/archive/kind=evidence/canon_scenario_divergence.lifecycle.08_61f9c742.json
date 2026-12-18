@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-l0",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-l0"
+  },
+  "at": "2026-10-31T14:13:51.296702Z",
+  "authority": "unrecorded",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:dad99ac8a5d5354c778364949238f9af499df95bf975be4cf7e96730f5bb03be",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib divergence::tests::a_moved_live_binding_reads_resolved_invalid_without_rewriting_the_resolution"
+  },
+  "evidence_sha": "25d198e7ce6132363a4ce307b7002121e526474e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 80,
+  "scenario_id": "divergence.lifecycle.08",
+  "schema": 3,
+  "staging_id": "626de8ff",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

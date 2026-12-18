@@ -1,0 +1,26 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-27T08:41:30.413331833Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-spec-backfill",
+    "canon-0-30-rust-sweep",
+    "canon-0-30-ledger-naming",
+    "canon-0-30-record-links",
+    "canon-0-31-cli-ids",
+    "canon-0-31-brief-format",
+    "canon-0-31-loop"
+  ],
+  "digest": "sha256:e4b72cb4417b9e6eed514a4cb81d448d07ffad5035bceb007b70a5798a7b2ce6",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "subject_id": "context-capability",
+  "summary": "",
+  "title": "Context: the authoring-surface capability query"
+}

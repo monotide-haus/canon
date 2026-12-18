@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-release-rc",
+    "role": "implementer",
+    "session_id": "s-0-35-release-rc"
+  },
+  "at": "2026-11-03T17:26:13.793999Z",
+  "attachments": [
+    {
+      "case": "atip_claiml2_04_canon_passes_every_applicable_row_of_l2_and_the_rows_it_does_not_offer_are_unsupported",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f6775a15d0ff4615f437c8641b3263d41d73cf4566c6e10c68d3a8951e515d25"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "072f5143aed20d6fa2cb86dc71161dab2ef64f66",
+  "digest": "sha256:767be8d9f32ed54cba26264c4d995680316ec21f6e8ab1b7617dc49ffdeab623",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml,target/nextest/atip/junit.xml"
+  },
+  "evidence_sha": "e99d876f0e0420269ac93b2a1706b0debc5361a6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 81,
+  "scenario_id": "atip.claiml2.04",
+  "schema": 3,
+  "staging_id": "2307263e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix053",
+    "role": "implementer",
+    "session_id": "Fix053-s1"
+  },
+  "at": "2026-12-10T05:40:44.974297113Z",
+  "authority": "unrecorded",
+  "code_tree": "3aebea74666a3f0c55e143cd39c5cf1c159be5e5",
+  "digest": "sha256:9107b367e8e482f462cd7fe8a852b28cba16c5c114886bfa01351855249d4ab0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-vocab --lib an_invalid_atom_produces_no_task_only_diagnostics"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-vocab --lib an_invalid_atom_produces_no_task_only_diagnostics: passes in the workspace nextest run at da2b37841 (3894 passed, 0 failed)"
+  },
+  "evidence_sha": "da2b3784195069500e9d3b447d7e9f44c29b6f1a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 99,
+  "scenario_id": "vocab.typed.08",
+  "schema": 3,
+  "staging_id": "c3a5e9fc",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-paging-fields",
+    "role": "reviewer",
+    "session_id": "s-0-34-paging-fields-rev"
+  },
+  "at": "2026-11-01T14:10:09.118545Z",
+  "authority": "unrecorded",
+  "code_tree": "01c22c3ff6f286b3485b64eba07f3be53fbde8aa",
+  "digest": "sha256:eadaa5e06d177e82c783341f1e1d89ce2b13426fb67a75fa7c69dd3a73669a23",
+  "kind": "review",
+  "pin": "90d27a5d36241b7c56e1011856a261312e4191c5",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_paging_13_export_is_three_outputs_and_fields_cuts_the_manifest_and_the_file"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "5e2671ac3cfe96eeec1ce0efdc87d3ec9789be87ca4bba20a1156aadedb816b6",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-34-atip-paging-fields/brief.md"
+  },
+  "review_id": "01M6BQ4FJYS4HK6FGCRKC6SDXN",
+  "reviewer": "rev-paging-fields",
+  "scenario_id": "atip.paging.13",
+  "schema": 3,
+  "worktree_dirty": false
+}

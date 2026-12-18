@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "l4-impl"
+  },
+  "at": "2026-10-10T20:03:26.707831Z",
+  "authority": "unrecorded",
+  "digest": "sha256:70cbf797d27de70b519650ec6f6ade185eb19fb9ec52e5a03ebccc9f440d47db",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test evidence_audit the_false_success_fix_names_the_counterexample_drop a_refutation_without_counterexamples_names_no_drop"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 33,
+  "scenario_id": "gate.check.65",
+  "schema": 3,
+  "staging_id": "485d06f924ae",
+  "verification": "faithful"
+}

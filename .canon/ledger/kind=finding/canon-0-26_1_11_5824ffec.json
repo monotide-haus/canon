@@ -1,0 +1,28 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-impl-026",
+    "role": "implementer",
+    "session_id": "canon-impl-026-1"
+  },
+  "at": "2026-10-21T17:41:47.515495214Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-26",
+  "digest": "sha256:4b7365a98829de23aa529efb18e291a521d04435ec6ccda0c7c2f21b50392b02",
+  "disposition": "fixed",
+  "file_ref": "packages/dashboard/test/briefs-render.test.ts",
+  "kind": "finding",
+  "reason": "fixed by the /api/briefs test",
+  "resolution_sha": "cc7378f7df52fa37185b357b784968888c6107e7",
+  "reviewed_sha": "8eff1e88373d4c25af8f9c8a2c8a23beb90202c1",
+  "reviewer": "canon-reviewer-026",
+  "round": 1,
+  "scenario_ids": [
+    "report.dashboard.11",
+    "report.dashboard.12"
+  ],
+  "schema": 3,
+  "seq": 11,
+  "severity": "note",
+  "summary": "[spec fidelity] The When is GET /api/briefs, but the bound bun tests render hand-built Brief objects and never call the API or dashboard_briefs.rs. By hand on a live `canon dashboard`: /api/briefs returned counts, language ko detected and advisories with message=excerpt and the matched value in hint; the page showed '27 advisories in 1 of 2 briefs.', 8 rule groups with counts, and no badge on the clean brief."
+}

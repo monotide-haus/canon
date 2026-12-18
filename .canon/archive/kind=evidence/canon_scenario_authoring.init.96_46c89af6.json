@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "017-p3-impl"
+  },
+  "at": "2026-10-12T10:41:19.415207Z",
+  "authority": "unrecorded",
+  "digest": "sha256:22c1e0ca640102eade9ba02dfdc31e2d53847710c9a878a94617650dbcec9e76",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib init::tests::authoring_init_96_the_prompt_prechecks_the_detected_harnesses"
+  },
+  "evidence_note": {
+    "summary": "prompt lists four harnesses, detected checked; Enter/EOF keeps, list/none replaces, unknown asked again"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 23,
+  "scenario_id": "authoring.init.96",
+  "schema": 3,
+  "staging_id": "c00826554ce4",
+  "verification": "faithful"
+}

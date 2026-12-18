@@ -1,0 +1,29 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-wf-impl",
+    "role": "reviewer",
+    "session_id": "wf058-review-264"
+  },
+  "at": "2026-12-16T20:27:21.401968Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-workflow-step",
+  "code_tree": "15e731e627ee393287db265542db1c5b546cce5d",
+  "digest": "sha256:8d8718cfa0b01111263e20cb5d40301f55bbf7fa579e1a5bf0c910966187eec7",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/tests/workflows.rs:workflow_handoff_04",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MA08EHVGBEKBYZXG00JMEPR5",
+  "reviewed_sha": "009925b4d9ca9bdefe6350eb2d2c2c18bae8a819",
+  "reviewer": "canon-reviewer-wf-impl",
+  "round": 1,
+  "scenario_ids": [
+    "workflow.handoff.04"
+  ],
+  "schema": 3,
+  "seq": 6,
+  "severity": "should_fix",
+  "summary": "P2 spec fidelity: handoff.04 Then covers reopened, superseded and failed-verification handing events but the test only pins superseded. Mutation: write.rs is_current also accepting StepStatus::Reopened left all 49 tests green. Blast radius: reopened/failed-verify stale refusal unexercised.",
+  "worktree_dirty": false
+}

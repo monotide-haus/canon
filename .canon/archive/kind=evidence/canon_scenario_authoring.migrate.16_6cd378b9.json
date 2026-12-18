@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T15:30:18.048935590Z",
+  "authority": "unrecorded",
+  "code_tree": "8c1e601081554d3e7a14ea27d040658c18ed8f9e",
+  "digest": "sha256:50dbb48e48c8163ac048428df251926786e7252f23b2b78df4003e65b429aa52",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec028_b migrate_16"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-cli --test spec028_b migrate_16: passes in the workspace nextest run at 2c5ea809f on Rust 1.100.0 (workspace nextest 3980 passed, 1 skipped)"
+  },
+  "evidence_sha": "2c5ea809f9baceebd42d7a33804afcda6379223e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 936,
+  "scenario_id": "authoring.migrate.16",
+  "schema": 3,
+  "staging_id": "4a15de96",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

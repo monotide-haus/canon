@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "planner-oco",
+    "role": "planner"
+  },
+  "approver": "journey",
+  "at": "2026-11-19T08:46:58Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:07313c7e8d2d40edef923c62f11e6c4ecfddd06e8c253d1335bfa7ffecd4f456",
+  "change_id": "canon-0-45-test-cleanup-2",
+  "code_tree": "b4649db847f8df6a851d8d89b55fefb91e105373",
+  "digest": "sha256:9fbbea0cf84d6e27d5752843c6769b1ea32603e2d17ac57d2c9f068b836d28f2",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-11-19T08:46:58Z — \"오너가 채팅에서 질문 4개의 설명(비밀값 거절 메시지 테스트, hints.rs와 ATIP 오류 목록, subject 11개, safety.rs 중복)을 보고 '승인하고'로 직접 승인함(2026-11-19). 오너 지시로 에이전트 계획 리뷰는 돌리지 않음. 브리프 본문 전체는 읽지 않음.\" (relayed by planner planner-oco via chat) (code tree b4649db847f8df6a851d8d89b55fefb91e105373) (brief sha256:07313c7e8d2d40edef923c62f11e6c4ecfddd06e8c253d1335bfa7ffecd4f456)",
+  "meaning": "approval",
+  "reason": "오너가 채팅에서 질문 4개의 설명(비밀값 거절 메시지 테스트, hints.rs와 ATIP 오류 목록, subject 11개, safety.rs 중복)을 보고 '승인하고'로 직접 승인함(2026-11-19). 오너 지시로 에이전트 계획 리뷰는 돌리지 않음. 브리프 본문 전체는 읽지 않음.",
+  "relay": {
+    "actor": "planner-oco",
+    "role": "planner",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "오너가 채팅에서 질문 4개의 설명(비밀값 거절 메시지 테스트, hints.rs와 ATIP 오류 목록, subject 11개, safety.rs 중복)을 보고 '승인하고'로 직접 승인함(2026-11-19). 오너 지시로 에이전트 계획 리뷰는 돌리지 않음. 브리프 본문 전체는 읽지 않음."
+}

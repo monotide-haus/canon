@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-057-s1",
+    "role": "reviewer",
+    "session_id": "01a27ec2-b6d1-754c-ada8-5e9d417d4910"
+  },
+  "at": "2026-12-16T12:32:58.577592Z",
+  "authority": "unrecorded",
+  "code_tree": "ce1d8778d373cf12df9fdb72e1bde31cfb07c67a",
+  "digest": "sha256:3007b488a04a8bf685241cd0855950bbdb30c6362c7bd990fda751ae45a8d167",
+  "kind": "review",
+  "pin": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:finding::tests::a_revision_that_names_no_commit_is_refused_on_every_flag",
+          "junit:finding::tests::a_revision_this_repository_holds_is_accepted_and_stored_in_full",
+          "junit:finding_close_08_a_fixed_close_records_head_by_default_and_refuses_a_revision_it_cannot_hold"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "cdd6061b1c0f04707428d3578d75e9a9e3525f9fb85c87b79e9809cadd09691a",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-57-fixes/brief.md"
+  },
+  "review_id": "01M9ZDEWPHVPZJ9XSSMYWEPH9E",
+  "reviewer": "canon-reviewer-057-s1",
+  "scenario_id": "finding.add.05",
+  "schema": 3,
+  "worktree_dirty": true
+}

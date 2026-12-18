@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-07T04:01:48.517380Z",
+  "authority": "unrecorded",
+  "digest": "sha256:41aefa06fa9880a22e34737373e9f084d47141fb95cef95d55b4b19f0b3dc075",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test evidence approval_requires_external_signature_and_ignores_environment_identity"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 10,
+  "scenario_id": "evidence.add.10",
+  "schema": 3,
+  "staging_id": "428255922300",
+  "verification": "faithful"
+}

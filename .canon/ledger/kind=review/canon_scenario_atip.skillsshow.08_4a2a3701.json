@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-canon-0-35",
+    "role": "reviewer",
+    "session_id": "s-0-35-canon-rev"
+  },
+  "at": "2026-11-02T14:45:03.503703Z",
+  "authority": "unrecorded",
+  "code_tree": "b8a48c4b4956ea1c0592ba6b9d6f6080ddb8852b",
+  "digest": "sha256:6334e541c7e0c45db249dc5b1ebdcb98812e1ce30bf47aad84c8be0ebcdbefb2",
+  "kind": "review",
+  "pin": "c8b373e15621138f77bf3954acea54a3d404ba62",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_skillsshow_08_a_wrong_line_in_a_guide_is_found"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "c8149a9010e9735463c749a34950f9a5a62a1f6b68cbf6dccdc9304f09a945d1",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-35-skills-show/brief.md"
+  },
+  "review_id": "01M6EBH3WFXJE8PD47GCWRPM76",
+  "reviewer": "rev-canon-0-35",
+  "scenario_id": "atip.skillsshow.08",
+  "schema": 3,
+  "worktree_dirty": false
+}

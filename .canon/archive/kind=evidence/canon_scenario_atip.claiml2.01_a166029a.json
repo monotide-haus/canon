@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-refusals-fix",
+    "role": "implementer",
+    "session_id": "s-0-36-refusals-fix"
+  },
+  "at": "2026-11-04T09:02:21.075724Z",
+  "attachments": [
+    {
+      "case": "atip_claiml2_01_every_envelope_declares_1_2_and_the_schema_tree_says_l2",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "b44b2ddee3a618e932817939ef666ee1ed483fc89a8ae3c8ec174a68a20cae09"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "20a9e09475e7c649b925e8e0b8b236256495f384",
+  "digest": "sha256:8fd9123998c1689ca2593485688bbc6f73f15145b13fa2d643b3432a432dc495",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "481ea88dee39886ba8142a97598a0074b5cdc9d5",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 174,
+  "scenario_id": "atip.claiml2.01",
+  "schema": 3,
+  "staging_id": "e2ab8bc9",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

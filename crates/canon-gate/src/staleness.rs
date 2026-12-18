@@ -914,6 +914,8 @@ mod tests {
             tombstoned_scenarios: std::collections::BTreeSet::default(),
             change_states: Vec::new(),
             set_aside: crate::set_aside::SetAside::default(),
+            strategy_items: Vec::new(),
+            preservation_events: Vec::new(),
             code_tree: None,
             derived: crate::derived::Derived::default(),
             now,

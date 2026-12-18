@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-10T15:37:07.645135Z",
+  "authority": "unrecorded",
+  "digest": "sha256:ef5c47008dff616e779f12d1ab2df2186466b86708de2b922b403ba21923707d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test init init_then_ingest_plans_exits_0_as_a_clean_no_op"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 9,
+  "scenario_id": "authoring.init.09",
+  "schema": 3,
+  "staging_id": "88e44194ce72",
+  "verification": "faithful"
+}

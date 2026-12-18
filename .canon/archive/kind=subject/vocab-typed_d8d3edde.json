@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T09:46:56.756289Z",
+  "authority": "unrecorded",
+  "digest": "sha256:a6665ef48c9ce43d704e9c40182037d8f69f3c644828bf8c977386f54a7c761b",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "vocab-typed",
+  "summary": "",
+  "title": "Vocab: typed directives, enums, and atoms"
+}

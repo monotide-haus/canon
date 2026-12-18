@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-058a-s4",
+    "role": "reviewer",
+    "session_id": "49814d1a-1aa5-4160-b299-726e8e5767c0"
+  },
+  "at": "2026-12-17T00:58:05.813985Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:0515af84ba69358d753e4379853929adffa33626956ead5a2dbd16a915b36f26",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:162",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MA0Q08J16NMZA680N8VNE00M",
+  "reviewed_sha": "8801e471359ac1b69fafc1284988bb85f5fc4f04",
+  "reviewer": "canon-reviewer-058a-s4",
+  "round": 7,
+  "schema": 3,
+  "seq": 6,
+  "severity": "should_fix",
+  "summary": "P2: The brief sidecar currently stores a digest and reference rather than a relay object, and its actor and tool marker lives on the Approved line.",
+  "worktree_dirty": false
+}

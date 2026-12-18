@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:18:00.564035826Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:ffcab8d205b0cf2f8c2b2cc799e109b88e1ba214df1b9ec575af066547908ded",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_dispatch_demo dispatch_manifest_18_context_pack_verify_confirms_a_stored_pack_is_intact"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 102,
+  "scenario_id": "dispatch.manifest.18",
+  "schema": 3,
+  "staging_id": "de970114",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

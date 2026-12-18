@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-45",
+    "role": "implementer",
+    "session_id": "s-0-45-impl"
+  },
+  "at": "2026-11-19T16:01:38.960495601Z",
+  "authority": "unrecorded",
+  "code_tree": "1d7c8052ff22700a37fcc0e7962bf4eac6436406",
+  "digest": "sha256:cc95dea44ed48e3cfc8068666b25230a80be5e21bd7002557924d06fc12a7053",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib a_broken_spec_coverage_section_does_not_discard_the_rest_of_the_file"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-gate --lib a_broken_spec_coverage_section_does_not_discard_the_rest_of_the_file: passes in the workspace nextest run at ed612d724 on Rust 1.100.0 (workspace nextest)"
+  },
+  "evidence_sha": "ed612d72429f87cb869eca74f9b25bea0c45f9dc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 223,
+  "scenario_id": "policy.expressions.09",
+  "schema": 3,
+  "staging_id": "e723f5f4",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

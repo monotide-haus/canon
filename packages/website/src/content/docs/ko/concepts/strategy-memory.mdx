@@ -171,39 +171,37 @@ regressions는 0이어야 합니다. 누락되었거나 unknown인 metric, 중�
 decision은 거부됩니다. Canon은 evaluator를 실행하지 않으며, 이
 repository에는 현재 **측정된 uplift 결과가 공개되어 있지 않습니다**.
 
-`canon strategies approval-payload`는 서명하지 않은 payload를 출력합니다:
-namespace `canon-learning-approval-v1`, subject `strategy:<id>`,
-evaluation digest, RFC3339 `approved_at`, `payload_hex`입니다. private
-key를 읽거나 `verified`를 설정하지 않습니다. 정확히 그 bytes를
-decode한 뒤 외부에서
-`ssh-keygen -Y sign -n canon-learning-approval-v1`으로 서명합니다.
-Armored detached signature를 `PromotionApproval.signature`에 넣고
+`canon strategies approval-payload`는 `application/vnd.canon.strategy-promotion+json`
+(또는 `--rollback --reason` 시 `application/vnd.canon.strategy-rollback+json`)의
+DSSE 1.0.2 Pre-Authentication Encoding 바이트와 JCS statement, `approved_at`,
+`payload_hex`를 출력합니다. private key를 읽거나 `verified`를 설정하지 않습니다.
+출력된 PAE 바이트를 외부 Ed25519 개인키(예: `openssl pkeyutl -sign -rawin -inkey <key> -in <file>`)로
+서명합니다. 64바이트 raw 또는 표준 base64 서명을 `PromotionApproval.signature`에 넣고
 `signer_key`를 principal과 같게 하며 `approver_role: human`을 사용합니다.
 `--approval-at`은 RFC 3339 date-time(`2026-10-02T12:00:00Z`, 날짜만 쓰면
 거절됩니다)이며 canon이 직접 찍지 않으므로, 한 번 정해 서명과
-`canon strategies rollback`에 같은 값을 씁니다.
-서명되는 canonical JSON은 다음과 같습니다:
+`canon strategies promote` / `canon strategies rollback`에 같은 값을 씁니다.
+DSSE envelope 내부의 정규 JCS statement는 다음과 같습니다:
 
 ```json
-{"namespace":"canon-learning-approval-v1","subject":"strategy:<id>","project":null,"artifact_sha":"<evaluation_digest>","run_id":null,"surface":[],"effects":[],"actor":"<principal>","timestamp":"<RFC3339 nanosecond timestamp>"}
+{"approver_role":"human","evaluation_digest":"<evaluation_digest>","key":{"algorithm":"ed25519","fingerprint":"sha256:<spki-der-sha256>"},"meaning":"approval","signed_at":"<RFC3339 UTC timestamp>","signer":"<principal>","strategy":"<id>"}
 ```
 
-rollback에서는 subject와 `artifact_sha`가
-`strategy:<id>:rollback:<sha256(reason)>` 및 해당 reason digest를 사용합니다.
+rollback에서는 `canon strategies approval-payload --rollback --reason "<reason>"`으로
+`strategy`와 `reason_digest`(`sha256:<hex>`)를 바인딩합니다.
 signature는 policy에 pin된 principal만 인증하며 실제 인간인지 또는
 policy 밖의 권한이 있는지는 증명하지 않습니다. Repository policy의
-verifier는 다음처럼 pin해야 합니다:
+JSON Ed25519 서명자 목록(`allowed-signers.schema.json`)은 다음처럼 pin해야 합니다:
 
 ```yaml
 approval:
-  allowed_signers: .canon/allowed_signers
+  allowed_signers: .canon/allowed-signers.json
 ```
 
-승급은 이 policy-pinned 파일과 `ssh-keygen -Y verify`로 signature를
-검증합니다. `--evaluation`과 `--approval`은 함께 필요하며
-`--signature <path>`로 armored signature를 approval JSON에 붙일 수
-있습니다. 유효한 paired evidence와 이 signature가 없으면 quarantine
-candidate는 계속 quarantine 상태입니다. `--force`는 없습니다.
+승급은 이 policy-pinned JSON 파일로 Ed25519 DSSE 서명을 인프로세스 검증합니다(SSH 서명은 폐기되어 거절됩니다).
+`--evaluation`과 `--approval`은 함께 필요하며 `--signature-file <path>`로
+Ed25519 서명을 approval JSON에 붙일 수 있습니다. 유효한 paired evidence와
+이 서명이 없으면 quarantine candidate는 계속 quarantine 상태입니다. `--force`는 없습니다.
 
 **Done when:** `canon strategies promote`가 exit `0`으로 끝나면 전략이 git 티어에서 active입니다.
 결과는 그 출력의 `data`와 `.canon/strategies/`의 파일에서 읽습니다.
@@ -220,10 +218,11 @@ canon strategies rollback 01ARZ3NDEKTSV4RRFFQ69G5FAV --reason "regression" --act
   --contradicting-trajectory 01ARZ3NDEKTSV4RRFFQ69G5FAW --repo .
 ```
 
-rollback signature는 `canon-learning-approval-v1` namespace에서
-`strategy:<id>:rollback:<sha256(reason)>`, actor, timestamp에 바인딩됩니다.
+rollback 서명은 `application/vnd.canon.strategy-rollback+json`의 DSSE PAE 바이트에
+`strategy`, `reason_digest`, `signer`, `meaning: "approval"`, `signed_at`을 바인딩합니다.
 actor는 policy-pinned `approval.allowed_signers`에 있어야 하며, 성공한
-rollback은 provenance를 기록하고 lifecycle을 `rolled_back`로 설정합니다.
+rollback은 영속 DSSE envelope(`StrategyItem.rollback.envelope`)과 `digital signature validation`
+보존 이벤트를 기록하고 lifecycle을 `rolled_back`로 설정합니다.
 
 ## 태스크 전에 retrieve하기
 

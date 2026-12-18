@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T09:46:56.711146Z",
+  "authority": "unrecorded",
+  "digest": "sha256:d77897ce14117fe8f7cc8b0179728dd82b1123c15c172b82143b9238b814be5d",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "specced",
+  "subject_id": "policy-expressions",
+  "summary": "",
+  "title": "Policy: CEL expressions bound to a record kind"
+}

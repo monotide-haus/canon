@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l2",
+    "role": "implementer",
+    "session_id": "s-0-35-check-l2"
+  },
+  "at": "2026-11-02T18:45:07.627970Z",
+  "attachments": [
+    {
+      "case": "atip_checkl2safety_02_a_preview_that_writes_fails_only_l2_destructive_preview_and_a_commit_that_is_not_flag_only_fails_l2_destructive_safety",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-check-l2-junit.xml",
+      "sha256": "cfa1c0512f4a9e7b44b2bbf66f442f31e0ecedae35e32b2b97a88ee8a2121211"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6459f47806fae8ed34497094860ec43489d0b6a0",
+  "digest": "sha256:5d5b85caa851fb1dae793dfcca9135fda7ee56e6df7dbe88f1aefb702b60da43",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-check-l2-junit.xml"
+  },
+  "evidence_sha": "c774a98f0d3b0a647ed4771aacfb55450907c0e2",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 16,
+  "scenario_id": "atip.checkl2safety.02",
+  "schema": 3,
+  "staging_id": "8afbeb72",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

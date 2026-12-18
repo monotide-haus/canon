@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-constraints",
+    "role": "implementer",
+    "session_id": "s-0-34-constraints-r5"
+  },
+  "at": "2026-11-01T19:17:07.082136Z",
+  "attachments": [
+    {
+      "case": "atip_constraints_13_a_declaration_with_no_check_behind_it_is_found",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "ef03a66f5db4011d3bfa1b08aa7d836b8329c3c49ae164e51dd8c093ac974b1d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "37c6159ab44015669dc5eb99b20fc56310bc0a0d",
+  "digest": "sha256:9274e9d6d3d09e51fc1ea9145e57589022d98e03e1791535c3c40c4931f900bd",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/junit-constraints.xml"
+  },
+  "evidence_sha": "6f099676791d547cdb959baf7d1d5891518bd144",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 103,
+  "scenario_id": "atip.constraints.13",
+  "schema": 3,
+  "staging_id": "8da3775d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

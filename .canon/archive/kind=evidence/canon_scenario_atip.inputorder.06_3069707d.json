@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-canon-input",
+    "role": "implementer",
+    "session_id": "s-0-35-canon-input"
+  },
+  "at": "2026-11-02T11:59:02.641386Z",
+  "attachments": [
+    {
+      "case": "atip_inputorder_06_the_command_line_that_does_not_parse_answers_before_the_conflict_check",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-batch-pointers-junit.xml",
+      "sha256": "4ef313b8fa4b54516f27d2d67915a56bfa5ee2f71e48d5eece7d3bb0b54cc844"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a7273e9d613129dd3526455fb7f9eb9fc98a9e82",
+  "digest": "sha256:987adba5816e974b64657206d9b948d7bc99edafdad793f4c3154ae6bc4a86f3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-batch-pointers-junit.xml"
+  },
+  "evidence_sha": "fb40075881281c9bfc62fc53e3db0635fcbee8f1",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 26,
+  "scenario_id": "atip.inputorder.06",
+  "schema": 3,
+  "staging_id": "1d1f995b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

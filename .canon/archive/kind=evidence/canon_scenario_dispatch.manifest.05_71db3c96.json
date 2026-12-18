@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:00.697910Z",
+  "authority": "unrecorded",
+  "digest": "sha256:c5420b17f178298e181556736300b3aad13efae0bfcea0ab5e6ef270db0e4429",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib dispatch::begin_tests::an_unknown_row_fails_loud_naming_the_id_and_persists_no_manifest"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "dispatch.manifest.05",
+  "schema": 3,
+  "staging_id": "12950a207e55",
+  "verification": "faithful"
+}

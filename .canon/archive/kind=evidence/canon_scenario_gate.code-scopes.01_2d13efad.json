@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-code-scopes",
+    "role": "implementer",
+    "session_id": "s-0-38-code-scopes"
+  },
+  "at": "2026-11-06T10:05:23.827449Z",
+  "attachments": [
+    {
+      "case": "gate_code_scopes_01_a_chore_that_changes_only_app_asks_the_app_scenarios_and_not_the_core_one",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "391f3bf766eefcbd5c11ccb8979cfb872d16dfe03e6185e7af34685e60122d05"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "49feaf5b29688ae566a123f9d8e79515099dc637",
+  "digest": "sha256:39ba8d19f0bb1a64cdf55e411d00cbea48230ed00a5178d7a01c3f2648fdc4f9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "ce16ffaaaf2a9338b7610a370cd48b5a59d23836",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 14,
+  "scenario_id": "gate.code-scopes.01",
+  "schema": 3,
+  "staging_id": "2647d144",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

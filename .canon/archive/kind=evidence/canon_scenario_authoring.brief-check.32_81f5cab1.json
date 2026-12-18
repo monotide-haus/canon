@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "JapaneseBriefs",
+    "role": "implementer",
+    "session_id": "agent-JapaneseBriefs"
+  },
+  "at": "2026-12-15T04:15:25.540283Z",
+  "attachments": [
+    {
+      "case": "authoring_brief_check_32_a_brief_in_japanese_with_no_language_gets_the_japanese_rules",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "4efe2ccb183bbc12371f57420fe16fd093e56a5eaa824a8661d8074754fca898"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "4c175dd99856487dab1ef863f3d1c00b7bef7606",
+  "digest": "sha256:9ca94a75b807fc26d1efc8b22504b63201a82f18d042808d99e39a02c22bbf83",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli -E 'test(/authoring_brief_check_(04|2[6-9]|3[0-3])/)' (9 tests, 0 failed)"
+  },
+  "evidence_sha": "38c93f9473de3f510e9efabb03e315441a06be3a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1504,
+  "scenario_id": "authoring.brief-check.32",
+  "schema": 3,
+  "staging_id": "1e99c00a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

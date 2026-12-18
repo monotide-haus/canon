@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-028",
+    "role": "implementer",
+    "session_id": "canon-impl-028-2"
+  },
+  "at": "2026-10-23T14:23:55.041453574Z",
+  "authority": "unrecorded",
+  "code_tree": "54e8398434596ae2a031bdb2368efe1b8b19aff3",
+  "digest": "sha256:f4ab7ca97398938bd82b5ce41fdcd233f0c971d8604f9191a344c4bb7674d9f1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test evidence_batch evidence_add_84_a_task_report_without_a_scenario_binds_every_case"
+  },
+  "evidence_note": {
+    "summary": "evidence_batch evidence_add_84_a_task_report_without_a_scenario_binds_every_case: 1 passed, 0 failed, 18 filtered out @ 271f2054"
+  },
+  "evidence_sha": "271f205407c281f5b00a7f62309c3f24a7fdb5bc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 147,
+  "scenario_id": "evidence.add.84",
+  "schema": 3,
+  "staging_id": "16e342d2fad8",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

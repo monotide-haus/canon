@@ -1,0 +1,25 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "orchestrator-main",
+    "role": "orchestrator"
+  },
+  "approver": "Journey Hwang",
+  "at": "2026-11-03T13:46:00Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:9f8d30f75f93ce8f6557bcc110dd358ead1254027f776117b849a32bf87f19a0",
+  "change_id": "canon-0-35-split-atip-check",
+  "digest": "sha256:d549675ffdffa08d085f2ef0c9a86c17b2c606213cc3bb6f25497e71f65437a5",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-03T13:46:00Z — \"휴가 중 승인 위임(2026-11-01 대화): 리뷰 1_1·1_4 반영 — cargo test --workspace는 0.36 레포 이동에서 해소\" (relayed by orchestrator orchestrator-main via chat) (brief sha256:9f8d30f75f93ce8f6557bcc110dd358ead1254027f776117b849a32bf87f19a0)",
+  "meaning": "approval",
+  "reason": "휴가 중 승인 위임(2026-11-01 대화): 리뷰 1_1·1_4 반영 — cargo test --workspace는 0.36 레포 이동에서 해소",
+  "relay": {
+    "actor": "orchestrator-main",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "휴가 중 승인 위임(2026-11-01 대화): 리뷰 1_1·1_4 반영 — cargo test --workspace는 0.36 레포 이동에서 해소"
+}

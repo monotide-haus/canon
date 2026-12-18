@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-38-schema-shape",
+    "role": "reviewer",
+    "session_id": "s-0-38-shape-rev"
+  },
+  "at": "2026-11-06T16:50:54.883703Z",
+  "authority": "unrecorded",
+  "code_tree": "639c82a391de1dd0b94e927f8b17260d0b1fe9d6",
+  "digest": "sha256:443c13a1a9066c75118d72d40850fb184368263cd143a92d1cde7f8d0e60dff1",
+  "kind": "review",
+  "pin": "41d01f1943f98a5e79e7722c376062163bee63f7",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_schemashape_12_the_check_of_the_changelog_fails_for_a_missing_row_an_empty_cell_a_missing_header_and_missing_bytes"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "51092a3ed02df37bbde73f850a102cc36739fb5cd3beaf621f11445d4f08adfd",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-38-schema-shape/brief.md"
+  },
+  "review_id": "01M6RWAE934G8EPBANNRHZ143A",
+  "reviewer": "rev-0-38-schema-shape",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-5",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "atip.schemashape.12",
+  "schema": 3,
+  "worktree_dirty": false
+}

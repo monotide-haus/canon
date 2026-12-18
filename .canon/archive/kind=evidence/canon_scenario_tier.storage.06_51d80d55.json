@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:30:21.072400493Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:b2d970e080bfb3b7c9116c9131dbd96f8c8371f360e39bca2c9e1ba844702111",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test query_tier_degradation pg_routed_kind_query_fails_naming_pg_and_the_no_live_dsn_reason"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 52,
+  "scenario_id": "tier.storage.06",
+  "schema": 3,
+  "staging_id": "605b45c8",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

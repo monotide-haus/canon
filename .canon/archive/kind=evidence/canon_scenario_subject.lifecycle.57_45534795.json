@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-relay",
+    "role": "implementer",
+    "session_id": "s-0-32-relay-impl"
+  },
+  "at": "2026-10-30T12:50:53.351308Z",
+  "authority": "unrecorded",
+  "code_tree": "b3a3d3ce8f98f5100738c6e7f4f7f16f057b5044",
+  "digest": "sha256:c547890c634a54a82f4d781cbad892fe4523ad1b5466f55324384ee12293e3da",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test brief_format subject_lifecycle_57"
+  },
+  "evidence_note": {
+    "summary": "passes; cargo test --workspace --locked, clippy -D warnings (3 lines) and check-release-workflow-safety.py green"
+  },
+  "evidence_sha": "2592417f32d1d71d54c8eb68d3e043e56ea796c2",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 184,
+  "scenario_id": "subject.lifecycle.57",
+  "schema": 3,
+  "staging_id": "b363ded3",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

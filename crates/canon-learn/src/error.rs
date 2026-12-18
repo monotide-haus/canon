@@ -194,7 +194,7 @@ pub enum PromotionEvidenceError {
     ApprovalIntegrity,
     #[error("promotion approval signature is missing")]
     ApprovalSignatureMissing,
-    /// The detached SSH signature did not verify.
+    /// The Ed25519 DSSE signature did not verify.
     #[error(transparent)]
     Signature(#[from] canon_gate::ApprovalError),
     /// `policy.yaml` names no usable allowed-signers file.
@@ -206,7 +206,7 @@ pub enum PromotionEvidenceError {
         "activation target already exists; rollback or remove the stale target before activation"
     )]
     ActivationTargetExists,
-    #[error("rollback requires a detached SSH signature and policy-pinned approval verifier")]
+    #[error("rollback requires an Ed25519 DSSE signature and policy-pinned approval verifier")]
     RollbackUnauthenticated,
     #[error("rollback reason and actor are required")]
     RollbackReasonAndActor,
@@ -214,6 +214,6 @@ pub enum PromotionEvidenceError {
     AllowedSignersUnreadable(#[source] std::io::Error),
     #[error("rollback actor is not listed in policy-pinned approval.allowed_signers")]
     RollbackActorNotListed,
-    #[error("rollback detached signature is required")]
+    #[error("rollback Ed25519 signature is required")]
     RollbackSignatureRequired,
 }

@@ -178,6 +178,9 @@ fn run() -> ExitCode {
     if let Some(code) = canon_cli::old_layout::refuse_write(&command, &parsed) {
         return code;
     }
+    if let Some(code) = canon_cli::migrate_058b::refuse_if_unmigrated(&command, &parsed) {
+        return code;
+    }
     // The repository write lock (atip/1 12.7): a committed destructive command holds it from before it recomputes its plan to its
     // last effect, and every other leaf that writes what a plan reads holds it while it writes (`write_lock::POLICY`). It is
     // released when the run ends, so the plan cannot change between the check of its digest and the effects.
@@ -193,7 +196,11 @@ fn run() -> ExitCode {
         }
         return code;
     }
-    let code = canon_cli::remote::write::end_for_call(canon_cli::run::run(cli));
+    let run_code = canon_cli::run::run(cli);
+    if run_code == ExitCode::SUCCESS && write_lock.is_some() {
+        canon_cli::migrate_058b::ensure_format_marker_if_clean_for_call(&parsed);
+    }
+    let code = canon_cli::remote::write::end_for_call(run_code);
     // The tests' way to keep the lock held past the last effect, to see another writer wait for it and a killed holder release it.
     #[cfg(debug_assertions)]
     if let Some(millis) = std::env::var("CANON_TEST_HOLD_AFTER_RUN_MS")

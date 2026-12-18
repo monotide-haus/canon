@@ -1,0 +1,15 @@
+{
+  "actor": {
+    "agent_id": "canon-plan-import-openspec"
+  },
+  "at": "2026-10-08T17:55:56.450545Z",
+  "authority": "unrecorded",
+  "change_id": "c-cart",
+  "digest": "sha256:b5835de520fcb02614c2f0beace7504cb5ee3334de421c3642fb5e4365597a09",
+  "kind": "change",
+  "schema": 3,
+  "status": "completed",
+  "subject_id": "cart",
+  "summary": "Cart.",
+  "title": "c-cart"
+}

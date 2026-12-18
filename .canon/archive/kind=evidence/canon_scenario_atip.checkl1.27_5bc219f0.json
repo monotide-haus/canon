@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l1",
+    "role": "implementer",
+    "session_id": "s-0-34-check-l1"
+  },
+  "at": "2026-11-01T16:30:50.991609Z",
+  "attachments": [
+    {
+      "case": "atip_checkl1_27_contract_examples_every_report_example_is_judged_by_the_data_checks",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit.xml",
+      "sha256": "4a9ded99c16eb99ea72b3a31445581f42516df19f68283201eb43d98123fd44e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "7f111ed603c2b3d23938b021e7ca77d54e223bc5",
+  "digest": "sha256:61875661f0d2d387f51e1b7f1d41130393ed1e5bc55e62bd469b595d244c8fe4",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit.xml"
+  },
+  "evidence_sha": "a9d3e93cbd7c5a31a019938e800f4314aca55898",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 60,
+  "scenario_id": "atip.checkl1.27",
+  "schema": 3,
+  "staging_id": "a9bd0c1f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-054d",
+    "role": "reviewer",
+    "session_id": "ses_36425cd847e7346972974ed8"
+  },
+  "at": "2026-12-08T19:54:47.340430123Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-54-openspec-end",
+  "code_tree": "0ad214bcf5de4fff3fdbb1b957b34764ced8f78f",
+  "digest": "sha256:2625fd693b2426c9dbdaf2ce76f127f16918c7b704b31f76361ee84069c5ec80",
+  "disposition": "fixed",
+  "file_ref": "brief.md:67,89,129",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "verified round 4: step 0 moves the change-dir engine to plan_adapters/change_dir.rs; a scratch copy of origin/main with that split compiles and passes canon-ingest tests apart from three assertions that name the openspec actor, reason and nested path; canon.rs and superpowers.rs use only items the step lists",
+  "resolution_code_tree": "0ad214bcf5de4fff3fdbb1b957b34764ced8f78f",
+  "resolution_sha": "2c6268c25e81e3619ba27264b19b86abb9de405e",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "70cd4c395bdbdc5cd427f3109cd01737512eb19d",
+  "reviewer": "plan-reviewer-054c",
+  "round": 3,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "B3-1 (P1): plan_adapters/openspec.rs is not deletable whole. The kept native adapter plan_adapters/canon.rs is built on it (use super::openspec::{self, ChangeDirLayout}; parse_root, layout_source_files, parse_one, locate, flip, change_dir), as are the shared parse_change_dir/parse_tasks_file/collect_rows/dependency_refs/derive_status. Step 0 moves only derive_status, so 'every commit compiles', the 'delete 1,513 lines whole' count and the test plan (tests of the engine move, not go) are wrong. Fix: step 0 relocates the change-dir layout engine (and the DIAG_* constants canon uses) to a neutral module, then step 2 deletes only OpenspecPlanAdapter, OPENSPEC_LAYOUT, proposal_path, why_summary and spec-delta code; correct sizes and file lists.",
+  "worktree_dirty": false
+}

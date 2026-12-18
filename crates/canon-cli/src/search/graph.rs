@@ -242,7 +242,10 @@ fn references_of(kind: RecordKind, body: &Value) -> Vec<Reference> {
             one("openspec_change_slug", Target::Change, None);
         }
         RecordKind::Scenario => one("subject_id", Target::Subject, None),
-        RecordKind::Change | RecordKind::Subject | RecordKind::Task => {}
+        RecordKind::Change
+        | RecordKind::Subject
+        | RecordKind::Task
+        | RecordKind::PreservationEvent => {}
     }
     let lists: &[(&'static str, Target)] = match kind {
         RecordKind::Change => &[("subject_ids", Target::Subject)],

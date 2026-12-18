@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.986877Z",
+  "authority": "unrecorded",
+  "digest": "sha256:6fed2358333fb62dff2490e8bfc9222aa6fbd767bde6a426e400346ec04772c6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test learn_promote promote_materializes_a_seeded_strategy_as_a_git_tier_file"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1,
+  "scenario_id": "learn.promotion.01",
+  "schema": 3,
+  "staging_id": "051516e3628c",
+  "verification": "faithful"
+}

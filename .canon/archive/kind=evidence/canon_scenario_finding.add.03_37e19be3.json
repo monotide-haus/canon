@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T17:09:08.856058977Z",
+  "authority": "unrecorded",
+  "code_tree": "ad066d7d085083f115628358ef1dea11c03ee9d5",
+  "digest": "sha256:cb82c5c11ea57fa81aaf901fb3808fb63eaa8c7a87133b72b417c5eb4fdeca81",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib fixed_without_a_resolution_rev_defaults_to_head"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-cli --lib fixed_without_a_resolution_rev_defaults_to_head: passes in the workspace nextest run at b5a805bd4 on Rust 1.100.0 (workspace nextest 3980 passed, 1 skipped)"
+  },
+  "evidence_sha": "b5a805bd41234740f676c6706fcbed82255524cb",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 728,
+  "scenario_id": "finding.add.03",
+  "schema": 3,
+  "staging_id": "6fbf243e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

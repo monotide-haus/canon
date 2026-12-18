@@ -1,0 +1,29 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-designrefs",
+    "role": "implementer",
+    "session_id": "01a278c1-8c2e-753a-8698-992e4ef240d0"
+  },
+  "at": "2026-12-15T09:51:28.468941Z",
+  "authority": "unrecorded",
+  "code_tree": "85eae2be5b6f1f5eb3c6188c920a106e4356d670",
+  "digest": "sha256:f0fd4f19db36eee56ad75411d5ba35fe60e8af8ac2fa2257440a57e48436ded1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib axis_tags_are_written_subject_lane_case_flow_above_the_id_tag"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-cli --lib axis_tags_are_written_subject_lane_case_flow_above_the_id_tag: passes in the workspace nextest run at 66e427a5f (3933 passed, 0 failed)"
+  },
+  "evidence_sha": "66e427a5fdfa524d7bccde49e7e2a6d9c7b2b3d6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 314,
+  "scenario_id": "authoring.scaffold.12",
+  "schema": 3,
+  "staging_id": "0288f11d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

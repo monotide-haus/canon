@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-36-audit",
+    "role": "reviewer",
+    "session_id": "s-0-36-audit-rev"
+  },
+  "at": "2026-11-04T18:21:49.714111Z",
+  "authority": "unrecorded",
+  "code_tree": "6351a9f6f2b8bafcf85cd509563cd7109f30e7af",
+  "digest": "sha256:72a7f269471124be1cd45a4736806d6db147e882e1a237b3651371c7f5df50d3",
+  "kind": "review",
+  "pin": "4b1732a54c54fc3b84f257210a1c362255dd004f",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:context_status_62_ship_is_the_agents_step_once_the_brief_is_approved"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "06f684778822b5833002b9113dce3b4863aa3a4e8c3b097845049bd0f97a6f4f",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-36-evidence-audit/brief.md"
+  },
+  "review_id": "01M6KWQF8JFGEJF9N4QV3YHQ4J",
+  "reviewer": "rev-0-36-audit",
+  "scenario_id": "context.status.03",
+  "schema": 3,
+  "worktree_dirty": false
+}

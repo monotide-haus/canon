@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "018-n4-impl"
+  },
+  "at": "2026-10-12T13:56:49.837592Z",
+  "authority": "unrecorded",
+  "digest": "sha256:7530ff2beb607db6e2d3f31a47c3715b32faf1b482aa241cead1d82f06d3a9ee",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test report_hot_tier report_generation_11 && cargo test -p canon-report --lib tier_boundary"
+  },
+  "evidence_note": {
+    "summary": "missing hot db is no rows and not created; non-sqlite hot db exits 1 naming it"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 12,
+  "scenario_id": "report.generation.11",
+  "schema": 3,
+  "staging_id": "f523eb36f22d",
+  "verification": "faithful"
+}

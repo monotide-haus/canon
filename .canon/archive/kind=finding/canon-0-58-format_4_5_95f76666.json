@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-058a-s1",
+    "role": "reviewer",
+    "session_id": "638cc54e-7708-4e99-b3b5-fb393590cf7d"
+  },
+  "at": "2026-12-16T16:19:36.295580Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:7d8ff98285f6f6bc49afb1f692958d239fdd2a91457c0541f15fd09a325d6a6e",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:182",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZT0M7FQ94JBVA2P2FGE79R",
+  "reviewed_sha": "608d5de3001ce635430ba0ede6e81859332dd31c",
+  "reviewer": "canon-reviewer-058a-s1",
+  "round": 4,
+  "schema": 3,
+  "seq": 5,
+  "severity": "blocker",
+  "summary": "P1: A natural key can identify several accepted operations, and retry after a partial write can hit an unchanged or already-rolled-back path before the event writer. Only interruption of direct policy approval is tested.",
+  "worktree_dirty": false
+}

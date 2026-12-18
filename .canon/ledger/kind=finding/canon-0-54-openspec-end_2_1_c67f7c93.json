@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-054c",
+    "role": "reviewer",
+    "session_id": "ses_36425cd847e7346972974ed8"
+  },
+  "at": "2026-12-08T19:08:35.900059963Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-54-openspec-end",
+  "code_tree": "0ad214bcf5de4fff3fdbb1b957b34764ced8f78f",
+  "digest": "sha256:98d186eeb7e89697e23646e1b4750ae345637c8784ed5f953b3218d57bce4dd4",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-54-openspec-end/brief.md:42-52,88,109",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "0ad214bcf5de4fff3fdbb1b957b34764ced8f78f",
+  "resolution_sha": "70cd4c395bdbdc5cd427f3109cd01737512eb19d",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9BF67NZ4CEFVHGHGBBBYGG8",
+  "reviewed_sha": "88f8118e3411ae2c6c8d72193560defb9b00c719",
+  "reviewer": "plan-reviewer-053b",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "B2-1 (P1): the 0.54 answers 'unchanged' for status and migrate rest on code the brief deletes. CONFIG_UNREADABLE comes only from brief::plan_roots (status.rs:823), deleted in step 1; migrate's only plans.sources read is migrate.rs:872 inside the openspec step deleted in step 2, so MIGRATION_INVALID cannot stay without a read the brief does not name. Scenario 01 expects CONFIG_UNREADABLE from query, which reports dangling.unchecked instead. The subjects row names `subjects adopt` where the consumer is `subjects move` (subject.rs:1459); `canon search` is missing. Fix: decide per command which warning or refusal stays and the read that produces it; correct scenario 01. Blast radius: the same table drives the tactus and nyang-quest upgrade path.",
+  "worktree_dirty": false
+}

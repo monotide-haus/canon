@@ -1,0 +1,23 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-025",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-025-1"
+  },
+  "at": "2026-10-21T13:29:52.596564296Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-25",
+  "digest": "sha256:4b81287a908137141d492e682357879fdef1eeb15691fd99134b5a24e35d96fb",
+  "disposition": "open",
+  "kind": "finding",
+  "reviewer": "canon-reviewer-025",
+  "round": 3,
+  "scenario_ids": [
+    "report.dashboard.06"
+  ],
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "summary": "report_dashboard_06 is flaky: it strips `approvedAt` from both policy.approval.json records before comparing, but the file's key is `approved_at`, so the comparison includes the timestamp and fails whenever the page approval and the CLI approval land in different seconds. Observed: one failure at crates/canon-cli/tests/dashboard_briefs.rs:281 in a full run of the suite, then 8/8 passes. Strip `approved_at` (the brief comparison already masks its timestamp). Standards pass."
+}

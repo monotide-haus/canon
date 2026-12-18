@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:00.905737Z",
+  "authority": "unrecorded",
+  "digest": "sha256:133f6b112d9395383a78ff6c7145ab38afb344cf933e7b6e47e6ac1968eda654",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test gate evidence_add_refuses_a_scenario_id_without_a_project_id"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "evidence.add.05",
+  "schema": 3,
+  "staging_id": "70700ebda6c3",
+  "verification": "faithful"
+}

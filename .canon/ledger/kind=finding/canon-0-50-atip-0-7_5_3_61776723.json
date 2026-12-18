@@ -1,0 +1,26 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "Plan050",
+    "role": "planner"
+  },
+  "at": "2026-12-05T05:38:17.226689Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-50-atip-0-7",
+  "code_tree": "b1618f87ba3790620b7088ef82e3ae01be6fd615",
+  "digest": "sha256:456cf9b9b16b25626d9f5c2174427b04c51b925f6ea70e9516b1382da99e6f61",
+  "disposition": "fixed",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "b1618f87ba3790620b7088ef82e3ae01be6fd615",
+  "resolution_sha": "a798bea393f7bf49f8189401f0b5a8b00e8cf585",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "92a5fafe69a46ddc0f87e47b1fe0af2b10ef70e8",
+  "reviewer": "plan-reviewer-050",
+  "round": 5,
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "summary": "F6: '(2)에서 실패하면 아무것도 바뀌지 않으며' ignores the policy approval write_one records first; also remove the temp file on a rename failure",
+  "worktree_dirty": false
+}

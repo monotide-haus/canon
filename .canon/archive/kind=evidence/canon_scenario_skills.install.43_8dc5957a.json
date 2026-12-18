@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "m3-impl"
+  },
+  "at": "2026-10-11T15:14:09.669249Z",
+  "authority": "unrecorded",
+  "digest": "sha256:9c39a43145e8e27fde60e8c2562241158091cd406b545be704620b703f8d577c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test skills_install skills_install_43 && cargo test -p canon-cli --lib skills::tests::build_claims_need_a_build_verb_and_a_build_object_in_one_sentence && cargo test -p canon-cli --test conformance (skills-doctor-competing-skill)"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 19,
+  "scenario_id": "skills.install.43",
+  "schema": 3,
+  "staging_id": "40d65b840a65",
+  "verification": "faithful"
+}

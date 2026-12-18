@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T07:51:57.699442Z",
+  "authority": "unrecorded",
+  "digest": "sha256:742490e49e1a6c5744b64252f3cdf6eb95d1042a7be4c0582f1d09539970967e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test gate canons_own_policy_does_not_enable_spec_coverage"
+  },
+  "evidence_note": {
+    "summary": "canon's own policy.yaml declares no spec_coverage and resolves to None"
+  },
+  "kind": "evidence",
+  "run_seq": 22,
+  "schema": 3,
+  "staging_id": "b86403e52d58",
+  "task_id": "s44-spec-derived-worklist#4.2",
+  "verification": "faithful"
+}

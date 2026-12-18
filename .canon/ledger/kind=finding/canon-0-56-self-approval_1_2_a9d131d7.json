@@ -1,0 +1,30 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-agy-selfapp",
+    "role": "reviewer",
+    "session_id": "fef2cd51-b219-4027-834f-099e236fcdfb"
+  },
+  "at": "2026-12-15T07:02:43.643647Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-56-self-approval",
+  "code_tree": "a887fde3c5c0f76c7297a67fe0ed817d3cf707e7",
+  "digest": "sha256:09d51474c868afcc1b5b27eb5064720e9f9a2bc5aaee796e59e39e62824f63b8",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-56-self-approval/brief.md:31",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "CANON_SESSION env var and required --session specified for changes create, briefs attribute, and briefs approve --delegated (c89c6f6f6)",
+  "resolution_code_tree": "a887fde3c5c0f76c7297a67fe0ed817d3cf707e7",
+  "resolution_sha": "c89c6f6f66369d623918f6813bc5e0e7d8e60507",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9W7WNS43B8JNPNH308KC4M1",
+  "reviewed_sha": "fffd090fd8b2444e8e923a79fdabc7027624d9fa",
+  "reviewer": "canon-reviewer-agy-selfapp",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "blocker",
+  "summary": "no harness session env var exists in canon (spec.rs ENV_VARS, SessionArgs); optional --session leaves the #242 actor-rename bypass open",
+  "worktree_dirty": false
+}

@@ -222,23 +222,102 @@ pub fn approval_of(text: &str) -> Approval {
     }
 }
 
-/// [`approval_of`] for the brief of `change` under `repo`: an approval written no later than the second the change was
-/// reopened at (`canon changes reopen`) reads as [`Approval::Reopened`], not as an approval. The one reading of a
-/// brief's approval that knows the change's decisions; a caller with no repo or change reads [`approval_of`].
+/// Authoritative 0.58b F4 approval reader: `change` is approved if and only if
+/// the unique head of its `change_state` `supersedes` chain is `approved` with
+/// `brief_digest` equal to the brief's current digest. A hand-added `Approved:`
+/// line with no backing `change_state` record counts as unapproved (`Missing`).
 pub fn approval_in(repo: &Path, change: &ChangeId, text: &str) -> Approval {
-    let verdict = approval_of(text);
-    let (Approval::Bound { line } | Approval::Unbound { line }) = &verdict else {
-        return verdict;
+    let states = crate::change_state::local_states(repo);
+    let group: Vec<&canon_model::ChangeState> =
+        states.iter().filter(|s| &s.change_id == change).collect();
+    let Ok(Some(head)) = canon_gate::set_aside::resolve_chain_head(change, &group) else {
+        return Approval::Missing;
     };
-    match crate::change_state::reopened_since(repo, change, line) {
-        Some(reopened) => Approval::Reopened {
-            line: line.clone(),
-            reopened,
+    let display_line =
+        field(text, "Approved:").map_or_else(|| format_record_display_line(head), str::to_string);
+    match head.state {
+        canon_model::ChangeDecision::Approved => {
+            let current = brief_digest(text);
+            let normalized = crate::brief_approve::approval_digest(text);
+            match head.brief_digest.as_deref() {
+                Some(recorded) if recorded == current || recorded == normalized => {
+                    Approval::Bound { line: display_line }
+                }
+                Some(recorded) => Approval::Changed {
+                    line: display_line,
+                    recorded: recorded.to_string(),
+                    current,
+                },
+                None if head.legacy_line.is_some() => Approval::Unbound { line: display_line },
+                None => Approval::Missing,
+            }
+        }
+        canon_model::ChangeDecision::Reopened => Approval::Reopened {
+            line: display_line,
+            reopened: head.envelope.at,
         },
-        None => verdict,
+        canon_model::ChangeDecision::Deferred | canon_model::ChangeDecision::Dropped => {
+            Approval::Missing
+        }
     }
 }
 
+/// Reconstruct [`crate::delegation::ApprovalDelegation`] from an authoritative `ChangeState`
+/// record without depending on the display-only `Approved:` line in `brief.md` (0.58b F4).
+pub(crate) fn delegation_from_record(
+    head: &canon_model::ChangeState,
+    fallback_line: Option<&str>,
+) -> Option<crate::delegation::ApprovalDelegation> {
+    let review_id = head.review_id.as_ref()?;
+    let (policy_digest, auth_role) = head
+        .envelope
+        .authority
+        .as_deref()
+        .and_then(|a| a.strip_prefix("delegation:"))
+        .and_then(|rest| rest.split_once('#'))
+        .map_or_else(
+            || {
+                let parsed = fallback_line.and_then(crate::delegation::parse_marker);
+                (
+                    parsed.map_or_default(|d| d.policy_digest),
+                    head.envelope
+                        .actor
+                        .role
+                        .as_ref()
+                        .map_or_else(String::new, |r| r.as_str().to_string()),
+                )
+            },
+            |(dig, role)| (dig.to_string(), role.to_string()),
+        );
+    Some(crate::delegation::ApprovalDelegation {
+        approver: head.approver.clone(),
+        role: auth_role,
+        actor: head.envelope.actor.agent_id.clone(),
+        policy_digest,
+        review_id: review_id.to_string(),
+    })
+}
+
+fn format_record_display_line(head: &canon_model::ChangeState) -> String {
+    let when = head
+        .envelope
+        .at
+        .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let words = head.words.as_deref().unwrap_or(&head.reason);
+    let digest = head.brief_digest.as_deref().unwrap_or("");
+    let mut line = format!("{} {when} (approval) — \"{words}\"", head.approver);
+    if let Some(relay) = head.relay.as_ref() {
+        line.push_str(&format!(
+            " (relayed by {} {} via {})",
+            relay.role, relay.actor, relay.tool
+        ));
+    }
+    if let Some(tree) = head.code_tree.as_deref() {
+        line.push_str(&format!(" (code tree {tree})"));
+    }
+    line.push_str(&format!(" (brief {digest})"));
+    line
+}
 /// When the human approved: the `<when>` of an `Approved:` line,
 /// `<who> <when> [(<meaning>)] — "<words>" (brief sha256:<digest>)`.
 /// Strips an optional trailing `(<meaning>)` token from the closed 0.58a set
@@ -507,10 +586,15 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
                 }
                 _ => None,
             };
-            // A stale approval is no approval: `status` says it is stale, not that it is there.
-            let approval = field(&text, "Approved:")
-                .filter(|_| reopened.is_none())
-                .map(str::to_string);
+            let head_record = crate::change_state::approved_head(repo, change);
+            let approval = if reopened.is_none() {
+                head_record.as_ref().map(|head| {
+                    field(&text, "Approved:")
+                        .map_or_else(|| format_record_display_line(head), str::to_string)
+                })
+            } else {
+                None
+            };
             let old_format = canon_ingest::brief::parse(&text).old_format.map(|old| {
                 crate::old_briefs::OldBrief {
                     change: change.as_str().to_string(),
@@ -527,10 +611,16 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
                 brief: Some(rel(repo, &path)),
                 brief_exists: true,
                 source: field(&text, "Source:").map(str::to_string),
-                relay: approval.as_deref().and_then(crate::relay::parse_marker),
-                delegation: approval
-                    .as_deref()
-                    .and_then(crate::delegation::parse_marker),
+                relay: match head_record.as_ref() {
+                    Some(h) => h.relay.clone(),
+                    None => approval.as_deref().and_then(crate::relay::parse_marker),
+                },
+                delegation: match head_record.as_ref() {
+                    Some(h) => delegation_from_record(h, approval.as_deref()),
+                    None => approval
+                        .as_deref()
+                        .and_then(crate::delegation::parse_marker),
+                },
                 approval,
                 changed: matches!(verdict, Approval::Changed { .. }),
                 reopened,
@@ -575,9 +665,7 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
 /// Whether `change`'s canon `brief.md` carries an `Approved:` line (approved
 /// now, or edited since).
 fn has_approved_line(repo: &Path, change: &ChangeId) -> bool {
-    canon_brief(repo, change)
-        .and_then(|path| canon_store::eio::read_to_string(path).ok())
-        .is_some_and(|text| field(&text, "Approved:").is_some())
+    crate::change_state::has_any_approved(repo, change)
 }
 
 /// What a brief's approval reads as ([`BriefStatus::status`]).
@@ -686,10 +774,7 @@ pub fn governing(
             canon_brief(repo, change).and_then(|path| canon_store::eio::read_to_string(path).ok());
         let reason = if tagged.contains(change) {
             Some(Reason::Tagged)
-        } else if text
-            .as_deref()
-            .is_some_and(|text| field(text, "Approved:").is_some())
-        {
+        } else if crate::change_state::has_any_approved(repo, change) {
             Some(Reason::Approved)
         } else if text.as_deref().is_some_and(crate::brief_check::is_chore) {
             Some(Reason::Chore)

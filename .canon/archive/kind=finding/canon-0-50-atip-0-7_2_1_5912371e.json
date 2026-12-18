@@ -1,0 +1,23 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-050",
+    "role": "reviewer"
+  },
+  "at": "2026-12-05T05:09:22.212996Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-50-atip-0-7",
+  "code_tree": "b1618f87ba3790620b7088ef82e3ae01be6fd615",
+  "digest": "sha256:8da4bdc7d2998cb7dfcfa1441a81c217cab11bb219b8dd9fe264fab57c905af8",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "4b38d1808ec682758f8f5e6e7f4bdf19eea6d3d3",
+  "reviewer": "plan-reviewer-050",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "F8 dist-tag step has no defined behaviour in the publish workflow_dispatch dry run",
+  "worktree_dirty": false
+}

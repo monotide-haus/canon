@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:31:19.450245891Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:4dc30fee5598ef2d91db8f5d3118945edf3f65b70a69776ed71b49d2d9c1f67d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-ingest --lib verdict::tests::native_divergence_role_is_always_the_actor_role_never_a_fixed_dev_constant"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 22,
+  "scenario_id": "ingest.artifacts.05",
+  "schema": 3,
+  "staging_id": "01327460",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

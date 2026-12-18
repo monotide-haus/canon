@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T07:51:57.133610Z",
+  "authority": "unrecorded",
+  "digest": "sha256:3c8d43b6fb4adc82ed50da4b703832c26dced8ae491f35c128b2a5c5e49232bf",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate a_corpus_kind_routed_off_the_read_rung_refuses_rather_than_passing_empty"
+  },
+  "evidence_note": {
+    "summary": "a kind routed off the read rung refuses instead of passing by seeing nothing"
+  },
+  "kind": "evidence",
+  "run_seq": 8,
+  "schema": 3,
+  "staging_id": "96a159c763d4",
+  "task_id": "s44-spec-derived-worklist#1.4",
+  "verification": "faithful"
+}

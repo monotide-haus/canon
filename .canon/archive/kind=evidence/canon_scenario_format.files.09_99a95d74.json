@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-237",
+    "role": "implementer",
+    "session_id": "01a27de3-8ba7-7057-a994-efb512b4fe3d"
+  },
+  "at": "2026-12-16T10:59:04.913965Z",
+  "attachments": [
+    {
+      "case": "format_files_09_a_removed_placement_key_is_refused_with_its_own_reason_and_migrate_still_runs",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-format-subject.xml",
+      "sha256": "969086845aad0d795f8e3ce038459c24d1ebab5dd0b823fc3ae272725f52b352"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "aa9961b54c115cc86918420bae66141b3cc8eb59",
+  "digest": "sha256:dcb58d24f38e7f0d520064730d03a3e908e17c93ebead923b9f51488d7447a27",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/junit-format-subject.xml"
+  },
+  "evidence_sha": "85aea95b650d58bf34736317614ea539870198ca",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 21,
+  "scenario_id": "format.files.09",
+  "schema": 3,
+  "staging_id": "f9724939",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix0522",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T20:09:07.813322334Z",
+  "attachments": [
+    {
+      "case": "ledger_migrate_02_evidence_add_is_refused_and_writes_nothing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/rerun4.xml",
+      "sha256": "2ee83f1b69e6093717f03b65a1e90cfa581d0a7ffe58238b64ee056c9f24ac02"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "23f240fc95bf972b0bd2ac4ce1bf0f3e4f71a6d8",
+  "digest": "sha256:545986097adb4da4419fae427e5acce7ffa888d9764674774527047c0f33747c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace (sandbox, tree 1bda95961; four tests re-run alone)"
+  },
+  "evidence_sha": "f5bd04441ea46eb0f27bf62590b957484564a6bf",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 912,
+  "scenario_id": "ledger.migrate.02",
+  "schema": 3,
+  "staging_id": "9894f90a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "planner-oco",
+    "role": "planner"
+  },
+  "approver": "Journey Hwang",
+  "at": "2026-11-08T06:11:30Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:91473bcbb0c7ed81364e4ae259ccc551d2150003191c620e2ae9b448dd76c2b3",
+  "change_id": "canon-0-39-prune-temps",
+  "code_tree": "7c28ab134d4701f16f343da5e87c7582b9521417",
+  "digest": "sha256:47bb37708a9378963ec0efccf0ba6b4b635b048140dcabdcee7e21d1c3207cfe",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-08T06:11:30Z — \"승인 (canon 0.39 브리프 7개와 정책)\" (relayed by planner planner-oco via ask) (code tree 7c28ab134d4701f16f343da5e87c7582b9521417) (brief sha256:91473bcbb0c7ed81364e4ae259ccc551d2150003191c620e2ae9b448dd76c2b3)",
+  "meaning": "approval",
+  "reason": "승인 (canon 0.39 브리프 7개와 정책)",
+  "relay": {
+    "actor": "planner-oco",
+    "role": "planner",
+    "tool": "ask"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "승인 (canon 0.39 브리프 7개와 정책)"
+}

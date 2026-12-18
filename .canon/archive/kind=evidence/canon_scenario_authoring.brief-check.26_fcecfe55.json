@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "JapaneseBriefs",
+    "role": "implementer",
+    "session_id": "01a277d5-7bfd-74fe-9d02-4934c04dcf68"
+  },
+  "at": "2026-12-15T04:24:50.207844Z",
+  "attachments": [
+    {
+      "case": "authoring_brief_check_26_a_new_brief_in_a_ja_repo_is_guided_in_japanese_under_english_headings",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "533a65b12de1e12b7c5b4cb29a2e1ff0c24e4151bcda7b414ec91c9509301092"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "4c175dd99856487dab1ef863f3d1c00b7bef7606",
+  "digest": "sha256:05bc83a96338914330bfa9a40cad51b00eadd2301df388ceddd160a6e28ae1e7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli -E 'test(/authoring_brief_check_(04|2[6-9]|3[0-3])/)' (9 tests, 0 failed)"
+  },
+  "evidence_sha": "0434f11eb5ab1e19808ddab5cd0703c542b9b5b6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1507,
+  "scenario_id": "authoring.brief-check.26",
+  "schema": 3,
+  "staging_id": "1d794d48",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

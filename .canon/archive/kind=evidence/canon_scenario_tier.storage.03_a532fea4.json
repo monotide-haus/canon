@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.971052Z",
+  "authority": "unrecorded",
+  "digest": "sha256:9e6583c6c00217e2ced824cfaf736819386b92850e08efd150ef00cf284c4b37",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test tier_age dry_run_reports_candidates_and_performs_no_writes"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "tier.storage.03",
+  "schema": 3,
+  "staging_id": "de81f0a2b064",
+  "verification": "faithful"
+}

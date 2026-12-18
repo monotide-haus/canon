@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-refs"
+  },
+  "at": "2026-10-26T19:44:22.968316205Z",
+  "authority": "unrecorded",
+  "code_tree": "86779563bdaf9bb2a2dfff7f4bc7cd6f8f2b60a7",
+  "digest": "sha256:6c7380d8c619252babd1347b24c309c46a979b5a060cf5c335e2b6053a3b23b8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test init init_keeps_an_existing_policy_yaml_byte_identical"
+  },
+  "evidence_sha": "bdf0ac42680d33c7a44b528115190303445447ab",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 105,
+  "scenario_id": "authoring.init.08",
+  "schema": 3,
+  "staging_id": "50e6c228",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

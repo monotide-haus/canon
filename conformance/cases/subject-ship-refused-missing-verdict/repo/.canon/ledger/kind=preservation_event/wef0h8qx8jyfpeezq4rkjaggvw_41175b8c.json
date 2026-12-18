@@ -1,0 +1,37 @@
+{
+  "actor": {
+    "agent_id": "canon-migrate",
+    "role": "operator"
+  },
+  "at": "2026-01-01T15:19:39Z",
+  "authority": "decision:direct",
+  "detail": "migrated repository to format 0.58: 7 record(s), 0 brief approval(s), 0 SSH retirement(s), 0 SQLite row(s)",
+  "digest": "sha256:b3900d0ba11e55ba2fa4b84085f3fe47227f28dbdfe2a2b8e660ae7f02d3b317",
+  "event_type": "migration",
+  "idempotency_key": "migration:sha256:a7ede78b91613d70ddb357387a07c7f22df249a5c06d9ff742a90b1867c866ee",
+  "kind": "preservation_event",
+  "migration_summary": {
+    "input_sha256s": [
+      ".canon/ledger/kind=evidence/root_scenario_checkout.pay.01_2cf03361.json=sha256:3d1e8727d46ad9f19e508290daf43344041c31bf0363170ee67cdf6df8af3e91",
+      ".canon/ledger/kind=scenario/root_checkout.pay.01_d6ad0142.json=sha256:013fd9e5609a4ac4dc723749a147d41a2de7f3e20374968f62308afac764b341",
+      ".canon/ledger/kind=scenario/root_checkout.pay.02_f2648b93.json=sha256:0c7f861dd0b3f98b540c0fc876be72a0d6824b4624e136c4d1244fb2d1af83f8",
+      ".canon/ledger/kind=subject/checkout_0f7d7396.json=sha256:43f07403dcb2dc45259e04326e84b1135197f6c6a864807f86126b3780f152e7",
+      ".canon/ledger/kind=subject/checkout_1f8508a7.json=sha256:c4b422fe376eb5fbd92afae68960bdfc533315c3698514aca11715171cd9569f",
+      ".canon/ledger/kind=subject/checkout_844b9e84.json=sha256:f6bf934c96f0551dc2f9598db07920b21e8e95469e6f957e02a765da95f1cbee",
+      ".canon/ledger/kind=subject/checkout_b0b15806.json=sha256:326428bcff38e5aaf74aad420482a603920ebbf861be87d95044e13b20dd9bf1"
+    ],
+    "output_digests": [
+      ".canon/ledger/kind=evidence/root_scenario_checkout.pay.01_3e2aae3b.json=sha256:0559ee0ac73a3a366491946da0d22f856d3ef9730a7a99f626e4f794c7718794",
+      ".canon/ledger/kind=scenario/root_checkout.pay.01_50473104.json=sha256:c580679d2ec95b25a73c31fc9b7860691f3944143cfa94a734ac13afeee1e9a6",
+      ".canon/ledger/kind=scenario/root_checkout.pay.02_ebf2d070.json=sha256:5164c51bd44e9c3d62db343151bb50362e4d5fb009d373f1daed3ba795a49ca3",
+      ".canon/ledger/kind=subject/checkout_1aeef9c9.json=sha256:5a72337084fd04be4c62c358d6cf0a88b88f3e87cfeac674213dc65637abdc89",
+      ".canon/ledger/kind=subject/checkout_2fc32c38.json=sha256:285814907e1999ee3fe5ca6421c6827fb9e7518a82eb17965fcba8e49d93d480",
+      ".canon/ledger/kind=subject/checkout_8d9cd4c7.json=sha256:8128041e2ec146c936b03c921efb50016d2008b077fe915e601375572788df42",
+      ".canon/ledger/kind=subject/checkout_c42d14a6.json=sha256:d44ae9967d7fd979725e4a7e40fde89041fae449c75f57843b04d5c9a1b8922c"
+    ]
+  },
+  "objects": [],
+  "operation_id": "WEF0H8QX8JYFPEEZQ4RKJAGGVW",
+  "outcome": "success",
+  "schema": 1
+}

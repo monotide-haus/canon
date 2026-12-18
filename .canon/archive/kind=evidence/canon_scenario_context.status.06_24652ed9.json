@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-10T15:36:20.195512Z",
+  "authority": "unrecorded",
+  "digest": "sha256:7f113c0c3dfc07f92ab9cc4f8648b6a3c87f81a3f9109a01c037517440e544c9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test status status_reports_an_unreadable_canon_yaml_and_still_exits_zero"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 6,
+  "scenario_id": "context.status.06",
+  "schema": 3,
+  "staging_id": "cfd222fc8b49",
+  "verification": "faithful"
+}

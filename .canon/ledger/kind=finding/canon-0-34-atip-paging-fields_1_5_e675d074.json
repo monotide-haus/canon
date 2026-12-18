@@ -1,0 +1,32 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-paging-fields",
+    "role": "reviewer",
+    "session_id": "s-0-34-paging-fields-rev"
+  },
+  "at": "2026-11-01T14:10:07.765208Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-34-atip-paging-fields",
+  "code_tree": "85d3f2121351444d5a0ad8272b73f661db6e001d",
+  "digest": "sha256:c966fe4d00f678e933ad880ddd85499ed9ab74539d7df5643e751631cb45fef9",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/src/paging.rs:76-89",
+  "introduced_by": "67ea7ee00f6c6800f4d14a0b3dec9fceefd6fe07",
+  "kind": "finding",
+  "reason": "verified at 90d27a5d: --json no longer binds (text cursor == json cursor, works in both modes), explicit --repo . is ARGUMENTS_CHANGED, documented in changelog and reasons registry",
+  "resolution_code_tree": "01c22c3ff6f286b3485b64eba07f3be53fbde8aa",
+  "resolution_sha": "90d27a5d36241b7c56e1011856a261312e4191c5",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "637392a78a5c591c4e2cf7a6a2585367a735bcf0",
+  "reviewer": "rev-paging-fields",
+  "round": 1,
+  "scenario_ids": [
+    "atip.paging.03"
+  ],
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "summary": "[spec fidelity] Behaviour to confirm: the binding is the explicit clap arguments, so --json is bound (a cursor of a human listing is ARGUMENTS_CHANGED with --json and the reverse; the human line 'rerun with --cursor X' holds only without --json) and an explicit default counts as a change (--repo . against none). Literal to spec 6.9 ('the arguments'), not a defect; ATIP feedback. Blast radius: scripts that switch --json between pages; meta.next keeps --json, so the printed next step is safe.",
+  "worktree_dirty": false
+}

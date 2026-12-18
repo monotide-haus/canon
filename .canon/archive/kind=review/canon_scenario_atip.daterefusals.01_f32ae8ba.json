@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-38-date-refusals",
+    "role": "reviewer",
+    "session_id": "s-0-38-date-rev"
+  },
+  "at": "2026-11-06T17:34:00.353507Z",
+  "authority": "unrecorded",
+  "code_tree": "ca57826d766b036bf5441d11c4f7f646f7454fb5",
+  "digest": "sha256:1a3e5e78e57de7f75ab2b305a052212a879aea4c22557535f00326004cecbf62",
+  "kind": "review",
+  "pin": "66d909b855034a340270a82ee40a2527a50ccc56",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_daterefusals_01_a_leap_second_is_refused_in_the_twelve_places_and_the_second_before_and_the_next_day_are_taken"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "0a7a71fd4e183cdb3c7c3f0213337a16d0b3e3696aca311420fc4b6dbf130ce3",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-38-date-refusals/brief.md"
+  },
+  "review_id": "01M6RYSB51D8S4VH283Y7N29SA",
+  "reviewer": "rev-0-38-date-refusals",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-5",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "atip.daterefusals.01",
+  "schema": 3,
+  "worktree_dirty": false
+}

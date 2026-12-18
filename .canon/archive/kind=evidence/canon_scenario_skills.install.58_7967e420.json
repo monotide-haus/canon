@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "018-n4-impl"
+  },
+  "at": "2026-10-12T14:11:31.476685Z",
+  "authority": "unrecorded",
+  "digest": "sha256:d0b656c3e5358464fb27d7129a65c076c9f7d898867dc21c8f120f29efb9d349",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test skills_install skills_install_58 && cargo test -p canon-cli --lib formatter_rewrites"
+  },
+  "evidence_note": {
+    "summary": "joined args, joined continuation, changed fenced command and new paragraph all stay stale"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 35,
+  "scenario_id": "skills.install.58",
+  "schema": 3,
+  "staging_id": "23b59c0c31f1",
+  "verification": "faithful"
+}

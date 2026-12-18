@@ -1,0 +1,20 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "Journey Hwang",
+    "role": "human"
+  },
+  "approver": "Journey Hwang",
+  "at": "2026-10-27T10:13:52Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:e699cb02e64458604998d5a67cb973ac04c409fd77bc3076a1743ac57a8cdbc8",
+  "change_id": "canon-0-31-cli-ids",
+  "digest": "sha256:65acd0623ae9cf7cc723cdb4aa202779ac0964061b8d2b9f8c1dbabb17ae9ff8",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-10-27T10:13:52Z — \"레츠고\" (brief sha256:e699cb02e64458604998d5a67cb973ac04c409fd77bc3076a1743ac57a8cdbc8)",
+  "meaning": "approval",
+  "reason": "레츠고",
+  "schema": 3,
+  "state": "approved",
+  "words": "레츠고"
+}

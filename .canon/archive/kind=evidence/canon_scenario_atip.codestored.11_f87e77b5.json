@@ -1,0 +1,72 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-46",
+    "role": "implementer",
+    "session_id": "s-0-46-impl"
+  },
+  "at": "2026-11-30T21:27:10.090477543Z",
+  "attachments": [
+    {
+      "case": "adapter::tests::atip_codestored_11_a_response_file_the_system_fails_to_read_is_unavailable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    },
+    {
+      "case": "artifacts::tests::atip_codestored_11_a_canon_yaml_the_artifact_store_fails_to_read_is_unavailable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    },
+    {
+      "case": "dispatch::tests::atip_codestored_11_a_manifest_or_plan_document_the_system_fails_to_read_is_unavailable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    },
+    {
+      "case": "evidence_attach::tests::atip_codestored_11_a_binding_the_system_fails_to_read_is_unavailable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    },
+    {
+      "case": "read_cause::tests::atip_codestored_11_a_read_the_system_fails_for_a_repeat_to_pass_is_unavailable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    },
+    {
+      "case": "review::tests::atip_codestored_11_a_review_artifact_the_system_fails_to_read_is_unavailable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "13805ea78645fce21fb38c5f7d00c6535c9fd6a2",
+  "digest": "sha256:21b564e49de11706af1c0d8f1c3650e844b037dc4a3c08a57a806922d238ff34",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3993 passed, 1 skipped) from the clean tree at 3b0f628a3, --rev 3b0f628a3, Rust 1.100.0"
+  },
+  "evidence_sha": "3b0f628a356f5ed2d0f84ecc1125c74ac3e5a558",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 387,
+  "scenario_id": "atip.codestored.11",
+  "schema": 3,
+  "staging_id": "a03d4958",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,29 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-liveproof",
+    "role": "implementer",
+    "session_id": "01a27878-c756-748f-be26-746397f1b60f"
+  },
+  "at": "2026-12-15T07:46:12.802894Z",
+  "authority": "unrecorded",
+  "code_tree": "70f2bc73081321f8b8f35295c1d360cd33a24ef8",
+  "digest": "sha256:023b2accb7935b8977bccafcac092c67d5d3bdc306ce7f3d6e72dab59f3cd855",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test live_proof gate_proof_11"
+  },
+  "evidence_note": {
+    "summary": "live_proof.rs gate_proof_11 runs the real canon binary against a temp repo"
+  },
+  "evidence_sha": "f36e891599e19e4d4c2050735fcdca48d66d4156",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 11,
+  "scenario_id": "gate.proof.11",
+  "schema": 3,
+  "staging_id": "e81148cb",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

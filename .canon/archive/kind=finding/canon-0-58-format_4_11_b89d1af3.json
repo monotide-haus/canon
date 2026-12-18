@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-058a-s1",
+    "role": "reviewer",
+    "session_id": "638cc54e-7708-4e99-b3b5-fb393590cf7d"
+  },
+  "at": "2026-12-16T16:24:31.420835Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:aa380fda3ae04e4834e03cef50af4569c1bfa0d679eeb40fd0330014bc8959fd",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:127",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZT0M7FQ94JBVA2P2FGE79R",
+  "reviewed_sha": "608d5de3001ce635430ba0ede6e81859332dd31c",
+  "reviewer": "canon-reviewer-058a-s1",
+  "round": 4,
+  "schema": 3,
+  "seq": 11,
+  "severity": "should_fix",
+  "summary": "P2: The grammar leaves message ID, session turn and https shapes underspecified, and Acceptance skips invalid source and blank quotes on several paths.",
+  "worktree_dirty": false
+}

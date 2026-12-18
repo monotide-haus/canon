@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-ln",
+    "role": "implementer",
+    "session_id": "ln-fix-2026-10-26"
+  },
+  "at": "2026-10-26T19:14:29.884206467Z",
+  "authority": "unrecorded",
+  "code_tree": "009b0ebca2f6f452a9a37a3e93fec184081957b0",
+  "digest": "sha256:0aa0e79788de5cab2064e7483168b15963638b5d206ce6e61d0fc7ea3ec9e7de",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test ledger_migrate ledger_migrate_10; CANON_REQUIRE_LIVE=1 CANON_PG_DSN=postgres://canon:canon@127.0.0.1:55432/canon_v1 cargo test -p canon-cli --test ledger_pg_live ledger_migrate_10; CANON_REQUIRE_LIVE=1 CANON_PG_DSN=postgres://canon:canon@127.0.0.1:55432/canon_v1 cargo test -p canon-store --features live-pg --test pg_tier_live ledger_migrate_10"
+  },
+  "evidence_sha": "230eac79859c234ccf89c88aeb786d911ea5cec5",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 19,
+  "scenario_id": "ledger.migrate.10",
+  "schema": 3,
+  "staging_id": "65805ad9",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

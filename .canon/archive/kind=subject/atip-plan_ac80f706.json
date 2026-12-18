@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-11-02T06:41:21.466243Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-35-plan-jcs"
+  ],
+  "digest": "sha256:52619716c589a759723adf474ccec49748b1f6493bac25e7198c38d794943e28",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "atip-plan",
+  "summary": "Plan digest over effects and inputs, preview next entries and the PLAN_STALE gate of atip/1 L2",
+  "title": "ATIP: canon's destructive plan, preview and commit (L2)"
+}

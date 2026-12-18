@@ -1,0 +1,25 @@
+{
+  "actor": {
+    "agent_id": "canon-migrate",
+    "role": "operator"
+  },
+  "at": "2026-01-01T01:34:18Z",
+  "authority": "decision:direct",
+  "detail": "migrated repository to format 0.58: 1 record(s), 0 brief approval(s), 0 SSH retirement(s), 0 SQLite row(s)",
+  "digest": "sha256:3217b2e31876afa8145652fe36d05c66a4dac9d547e5b7c34a5c07d8bcf415cc",
+  "event_type": "migration",
+  "idempotency_key": "migration:sha256:5927861adc09a1b1d93696a579cca45ad6fcb7841db0747b113972f553c3b7ce",
+  "kind": "preservation_event",
+  "migration_summary": {
+    "input_sha256s": [
+      ".canon/ledger/kind=subject/checkout_98804f82.json=sha256:7b791442e6e8e99d7418b9d880298d4c6f65e3613c3c98dd2d5566dee3410454"
+    ],
+    "output_digests": [
+      ".canon/ledger/kind=subject/checkout_35261499.json=sha256:7603ee34288c3c7287ffdcf1f37de553b6e5334bdb0b1958a6846800becef1e4"
+    ]
+  },
+  "objects": [],
+  "operation_id": "C92FR869VW50RGABWH3VAZ8N4R",
+  "outcome": "success",
+  "schema": 1
+}

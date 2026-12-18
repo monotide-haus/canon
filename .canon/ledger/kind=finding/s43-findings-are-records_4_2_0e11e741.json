@@ -1,0 +1,23 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-01T18:28:29.529488Z",
+  "authority": "unrecorded",
+  "change_id": "s43-findings-are-records",
+  "digest": "sha256:350ebf0631b766424fb93dd6546f092aad3cb37ff8cc5b3b71edc425876ba756",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/finding.rs:571-580",
+  "introduced_by": "e3c0860172352d284bb28bc6220edf8e7bad71e5",
+  "kind": "finding",
+  "resolution_sha": "ed946e958d85b1552008e2df9b930f72eeddbff6",
+  "reviewed_sha": "e3c0860172352d284bb28bc6220edf8e7bad71e5",
+  "reviewer": "R4Final",
+  "round": 4,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "The count guard is directional: shape 1 only looks for a noun AFTER a quantity and shape 2 only for a value AFTER a counting word, so `Findings: 3` and `Findings: 3 total.` ship green"
+}

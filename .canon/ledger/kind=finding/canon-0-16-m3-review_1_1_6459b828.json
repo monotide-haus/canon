@@ -1,0 +1,22 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-016-m3",
+    "role": "reviewer",
+    "session_id": "review-016-m3"
+  },
+  "at": "2026-10-11T16:13:57.798544Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-16-m3-review",
+  "digest": "sha256:6907fad9ae9162557075b4e9deb809317d30dd055dadf863316112a64af0fbf4",
+  "disposition": "fixed",
+  "kind": "finding",
+  "resolution_sha": "c7c2e70d8a82f02fa2186a8bceaf118453b35de7",
+  "reviewed_sha": "0f59708dcfa5dc573ffce6d45316b995e6a7512e",
+  "reviewer": "canon-reviewer-016-m3",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "skills doctor flagged any description containing a generic word such as feature as a build competitor"
+}

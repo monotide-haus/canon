@@ -1,0 +1,27 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-09T03:39:48Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:9b7b47b2ff699fd3f15a5bfa54dfff9be5fda3b6119dbbc7b77f55f3acd22efc",
+  "change_id": "canon-0-53",
+  "code_tree": "0ad214bcf5de4fff3fdbb1b957b34764ced8f78f",
+  "digest": "sha256:45d675588682ad59e1697deeb2a3cd0bd16e2d7658a40880ebdb7531babb6089",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-09T03:39:48Z — \"journey approved in guillotine #553: option 승인\" (relayed by orchestrator canon-PER via guillotine) (code tree 0ad214bcf5de4fff3fdbb1b957b34764ced8f78f) (brief sha256:9b7b47b2ff699fd3f15a5bfa54dfff9be5fda3b6119dbbc7b77f55f3acd22efc)",
+  "legacy_relay_ref": "guillotine:553",
+  "meaning": "approval",
+  "reason": "journey approved in guillotine #553: option 승인",
+  "relay": {
+    "actor": "canon-PER",
+    "role": "orchestrator",
+    "tool": "guillotine"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "journey approved in guillotine #553: option 승인"
+}

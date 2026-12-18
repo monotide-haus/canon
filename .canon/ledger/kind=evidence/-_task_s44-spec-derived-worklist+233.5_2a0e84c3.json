@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T07:51:57.520253Z",
+  "authority": "unrecorded",
+  "digest": "sha256:199c9405ed624c68648bbaa8ae03ecda01ae39f414809fa4ddd28a17f74c45c3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate scope_narrows_to_subjects_in_the_named_statuses"
+  },
+  "evidence_note": {
+    "summary": "scope narrows by subject status; a dangling subject link is reported, not skipped"
+  },
+  "kind": "evidence",
+  "run_seq": 18,
+  "schema": 3,
+  "staging_id": "3c1a4407d58f",
+  "task_id": "s44-spec-derived-worklist#3.5",
+  "verification": "faithful"
+}

@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T17:40:26.301953Z",
+  "attachments": [
+    {
+      "case": "platformer.moving.01: A moving platform carries the standing player",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "5ab577d5f1533661c9055e79df379e29a8697376773507609fd7affefbc8c3c7"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "035a659dd13233d91a4b4a0c5870bcddd216cec0",
+  "digest": "sha256:1acb6cce43bd2a29ef50cde752708d156742682575cf213afff24ffdd9b19c0a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cd examples/platformer && bun run test:junit (bun test 1.4.5, happy-dom, 19 passed)"
+  },
+  "evidence_sha": "1dfd16804422c9b46dab15e17ab10d61898806b4",
+  "kind": "evidence",
+  "project_id": "platformer",
+  "proof": "package",
+  "run_seq": 30,
+  "scenario_id": "platformer.moving.01",
+  "schema": 3,
+  "staging_id": "dde8b28f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

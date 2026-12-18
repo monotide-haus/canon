@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "release-033",
+    "role": "implementer",
+    "session_id": "s-0-33-release"
+  },
+  "at": "2026-10-31T17:07:06.741650Z",
+  "attachments": [
+    {
+      "case": "gate_check_from_a_subdirectory_resolves_the_ancestor_repo_root",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "2616408e752dd411da5f323b89a338187e1be450",
+  "digest": "sha256:a10ef71add0033890024560ed625fca11f3bdfdf69c800897f7d42af1cb0fc3e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test gate gate_check_from_a_subdirectory_resolves_the_ancestor_repo_root"
+  },
+  "evidence_note": {
+    "summary": "0.33 release: nextest workspace run re-attested"
+  },
+  "evidence_sha": "5ad830fb6be196dce5a0df1ef54d9c304f858d81",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 303,
+  "scenario_id": "gate.check.06",
+  "schema": 3,
+  "staging_id": "94623db4",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

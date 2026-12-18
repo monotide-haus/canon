@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-09-16T11:06:29.045835Z",
+  "authority": "unrecorded",
+  "digest": "sha256:bc57c421ec1fad920327afc4d7e58d86fd73a30b820c01f4fc05ca9f10d78212",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test scaffold"
+  },
+  "evidence_note": {
+    "summary": "20 scaffold tests green; canon format specs: 26 files, 0 violations over the pre-s49 trailing-form corpus"
+  },
+  "kind": "evidence",
+  "run_seq": 3,
+  "schema": 3,
+  "staging_id": "bf11944acd12",
+  "task_id": "s49-authoring-the-corpus-agents-write#1.3",
+  "verification": "faithful"
+}

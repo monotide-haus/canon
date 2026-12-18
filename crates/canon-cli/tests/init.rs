@@ -206,9 +206,9 @@ fn init_rerun_with_no_agents_md_leaves_an_existing_canon_yaml_alone_and_reports_
     );
 }
 
-/// Every canon `.gitignore` line, as a repo set up by `canon init` 0.17 has them.
+/// Every canon `.gitignore` line, as a repo set up by `canon init` 0.17+ has them.
 const CANON_GITIGNORE: &str =
-    ".canon/progress.db*\n.canon/audit/\n.canon/ledger/kind=scenario/\n.canon/archive/kind=scenario/\n.canon/scenario-index.lock\n.canon/artifact-store.lock\n.canon/repo-write.lock\n.canon/dashboard-snapshot/\n.canon/learn/\n.canon/migrate-backup/\n.canon/index/\n";
+    ".canon/progress.db*\n.canon/audit/\n.canon/ledger/kind=scenario/\n.canon/archive/kind=scenario/\n.canon/scenario-index.lock\n.canon/artifact-store.lock\n.canon/repo-write.lock\n.canon/dashboard-snapshot/\n.canon/learn/\n.canon/migrate-backup/\n.canon/migrate/\n.canon/index/\n";
 
 /// authoring.init.97 (#35): `canon init` re-run on a repo an older canon
 /// set up adds the canon `.gitignore` lines it lacks, each once, and keeps
@@ -1431,6 +1431,23 @@ fn change_drop_23_this_repos_gitignore_does_not_ignore_change_state_records() {
     assert!(
         !ignored(dir.path(), ".canon/ledger/kind=finding/demo__0123abcd.json"),
         "the kinds re-included before are unchanged"
+    );
+    assert!(
+        !ignored(
+            dir.path(),
+            ".canon/ledger/kind=preservation_event/01MA1000000000000000000001_0123abcd.json"
+        ),
+        "a preservation_event record is tracked: `!.canon/ledger/kind=preservation_event/`"
+    );
+    assert!(own
+        .lines()
+        .any(|line| line.trim() == "!.canon/ledger/kind=preservation_event/"));
+    assert!(
+        ignored(
+            dir.path(),
+            ".canon/ledger/_staging/kind=preservation_event/01MA1000000000000000000001.json"
+        ),
+        "a staged preservation_event record stays local"
     );
 }
 

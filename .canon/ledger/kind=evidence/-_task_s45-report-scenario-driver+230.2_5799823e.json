@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T08:38:57.170911Z",
+  "authority": "unrecorded",
+  "digest": "sha256:573cb97511ff48d280c35e0fd893f69fed06ce5889d24dbd32671c7f085dc99b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "git show <pre>:crates/canon-store/sql/views.sql | awk '/mart_trust_matrix AS/,/ORDER BY change_id/' | sha256sum"
+  },
+  "evidence_note": {
+    "summary": "mart_trust_matrix SQL hash identical before and after: 6920419634bb1a84, 46 lines both"
+  },
+  "kind": "evidence",
+  "run_seq": 2,
+  "schema": 3,
+  "staging_id": "bd26e232a2d6",
+  "task_id": "s45-report-scenario-driver#0.2",
+  "verification": "faithful"
+}

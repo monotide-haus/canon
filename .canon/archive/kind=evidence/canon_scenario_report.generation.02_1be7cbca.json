@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.454255Z",
+  "authority": "unrecorded",
+  "digest": "sha256:967d7b2db508a9414e13e3c9e6904f643a7a7ab63a0649146c54990201ff5550",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-report --test check_gate check_reports_missing_when_the_report_was_never_generated"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2,
+  "scenario_id": "report.generation.02",
+  "schema": 3,
+  "staging_id": "b35a066a6724",
+  "verification": "faithful"
+}

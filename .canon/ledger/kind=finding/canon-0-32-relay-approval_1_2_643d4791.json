@@ -1,0 +1,31 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-relay",
+    "role": "reviewer",
+    "session_id": "s-0-32-relay-rev"
+  },
+  "at": "2026-10-30T15:52:24.740929Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-32-relay-approval",
+  "code_tree": "31c05f0a84077d4671b27f24b63e1c6d7b56337a",
+  "digest": "sha256:312821a12234e65892967e3ffa8a0063df03a0e024181cd1aa81954d50c1e702",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/relay_approval.rs:422-460",
+  "introduced_by": "0decd2bf68edbf6940c36c538e4e0e5f98997413",
+  "kind": "finding",
+  "resolution_code_tree": "c45a89c249b08bb6c24770419bf23d40f4295bd5",
+  "resolution_sha": "639d675389e29f757b9d83d77fb9be87470b0692",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "cb4bd244d26cb31c7f7baa11f072f9b927d59c01",
+  "reviewer": "rev-relay",
+  "round": 1,
+  "scenario_ids": [
+    "subject.lifecycle.51"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "summary": "Standards: subject_lifecycle_51 proves 'no sentence tells the planner to report and wait' only by asserting four hard-coded old strings (OLD_STOPS) and 'Stop for the human' are absent; it passes while the stale 'handed to the human and you stop' and 'The brief is the report; stop' sentences (finding 1) remain, so the Then step is not actually pinned. Subject.lifecycle.50 likewise only checks substring presence (needles) in three guides. Blast radius: guide wording regressions elsewhere (canon-subject.md, role-implementer.md) are unchecked.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-l0",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-l0"
+  },
+  "at": "2026-10-31T14:17:23.289807Z",
+  "authority": "unrecorded",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:8d71e501bf1e3e5f6a247387b9e945652974d8f7f6d4a7c46f5a5618513ab46e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-vocab --lib evidence_kind_outside_policy_domain_is_rejected_with_the_invalid_kinds_list"
+  },
+  "evidence_sha": "25d198e7ce6132363a4ce307b7002121e526474e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 33,
+  "scenario_id": "vocab.typed.06",
+  "schema": 3,
+  "staging_id": "3a8b5f40",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

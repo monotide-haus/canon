@@ -67,9 +67,36 @@ fn git(dir: &Path, args: &[&str]) {
     );
 }
 
-/// One record straight into the ledger.
-fn put(repo: &Path, body: Value) {
+/// One record straight into the ledger (upgraded & sealed for 0.58b format).
+fn put(repo: &Path, mut body: Value) {
     use canon_store::tier::{RawWrite, Tier};
+    if let Some(obj) = body.as_object_mut() {
+        let kind_str = obj
+            .get("kind")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        if let Some(kind) = canon_model::RecordKind::ALL
+            .into_iter()
+            .find(|k| k.as_str() == kind_str)
+        {
+            obj.insert("schema".to_string(), json!(kind.schema_version()));
+        }
+        obj.entry("authority".to_string())
+            .or_insert_with(|| json!("decision:direct"));
+        if kind_str == "change_state" {
+            let act = match obj.get("state").and_then(Value::as_str) {
+                Some("deferred") => "deferral",
+                Some("dropped") => "drop",
+                Some("reopened") => "reopening",
+                _ => "approval",
+            };
+            obj.entry("activity".to_string())
+                .or_insert_with(|| json!(act));
+        }
+    }
+    let digest = canon_model::jcs::record_jcs_digest(&body).unwrap();
+    body["digest"] = json!(digest);
     let tier = canon_store::git_tier::GitTier::new(repo.join(".canon/ledger"));
     tier.write(&RawWrite(canon_model::RawRecord(body)))
         .expect("write the record");
@@ -97,6 +124,7 @@ fn repo_with(yaml: &str) -> TempDir {
     std::fs::write(repo.join("canon.yaml"), yaml).unwrap();
     std::fs::write(repo.join(".gitignore"), IGNORE).unwrap();
     std::fs::create_dir_all(repo.join(".canon/specs")).unwrap();
+    std::fs::write(repo.join(".canon/format"), "0.58\n").unwrap();
     std::fs::write(repo.join(".canon/specs/.keep"), "").unwrap();
     let actor = json!({"agent_id": "plan", "role": "planner"});
     for (change, subjects) in [
@@ -332,7 +360,7 @@ fn change_drop_17_an_unknown_status_is_a_usage_error_listing_the_three_states() 
         assert_eq!(doc["error"]["field"], "/status", "{doc}");
         assert_eq!(
             doc["error"]["expected"],
-            json!(["deferred", "dropped", "reopened"]),
+            json!(["deferred", "dropped", "reopened", "approved"]),
             "{doc}"
         );
     }

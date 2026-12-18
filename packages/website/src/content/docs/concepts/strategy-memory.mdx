@@ -167,38 +167,39 @@ metrics, duplicate/shared result digests, a mismatched integrity digest, or a
 non-passing decision is rejected. Canon does not run the evaluator, and this
 repository currently publishes **no measured uplift result**.
 
-`canon strategies approval-payload` prints an unsigned payload: namespace
-`canon-learning-approval-v1`, subject `strategy:<id>`, evaluation digest,
-RFC3339 `approved_at`, and `payload_hex`. It never reads a private key or
-sets `verified`. Decode those exact bytes and sign them externally with
-`ssh-keygen -Y sign -n canon-learning-approval-v1`. Put the armored detached
-signature in `PromotionApproval.signature`, set `signer_key` equal to the
+`canon strategies approval-payload` prints the DSSE 1.0.2 Pre-Authentication Encoding
+bytes for `application/vnd.canon.strategy-promotion+json` (or
+`application/vnd.canon.strategy-rollback+json` with `--rollback --reason`), along with
+the JCS statement, `approved_at`, and `payload_hex`. It never reads a private key or
+sets `verified`. Sign those PAE bytes externally with an Ed25519 private key (for example,
+`openssl pkeyutl -sign -rawin -inkey <key> -in <file>`). Put the 64-byte raw or standard
+base64 signature in `PromotionApproval.signature`, set `signer_key` equal to the
 principal, and use `approver_role: human`. `--approval-at` is an RFC 3339
 date-time (`2026-10-02T12:00:00Z`; a date alone is refused): canon never stamps
 it, so fix it once and give the same value to the signature and to
-`canon strategies rollback`.
+`canon strategies promote` / `canon strategies rollback`.
 
-The signed canonical JSON is equivalent to:
+The signed JCS statement inside the DSSE envelope is:
 
 ```json
-{"namespace":"canon-learning-approval-v1","subject":"strategy:<id>","project":null,"artifact_sha":"<evaluation_digest>","run_id":null,"surface":[],"effects":[],"actor":"<principal>","timestamp":"<RFC3339 nanosecond timestamp>"}
+{"approver_role":"human","evaluation_digest":"<evaluation_digest>","key":{"algorithm":"ed25519","fingerprint":"sha256:<spki-der-sha256>"},"meaning":"approval","signed_at":"<RFC3339 UTC timestamp>","signer":"<principal>","strategy":"<id>"}
 ```
 
-For rollback, the subject and `artifact_sha` use
-`strategy:<id>:rollback:<sha256(reason)>` and that reason digest. The signature
-authenticates the configured principal, not humanity or authorization outside
-the policy. The repository policy MUST pin the verifier, for example:
+For rollback, pass `--rollback --reason "<reason>"` to `canon strategies approval-payload`
+to bind `strategy` and `reason_digest` (`sha256:<hex>`). The signature authenticates the
+configured principal, not humanity or authorization outside the policy. The repository
+policy MUST pin the JSON Ed25519 signer list (`allowed-signers.schema.json`), for example:
 
 ```yaml
 approval:
-  allowed_signers: .canon/allowed_signers
+  allowed_signers: .canon/allowed-signers.json
 ```
 
-Promotion verifies that signature with `ssh-keygen -Y verify` and that
-policy-pinned file. `--evaluation` and `--approval` are required together;
-`--signature-file <path>` can attach the armored signature to the approval JSON.
-Without valid paired evidence and this signature, the quarantined candidate
-stays quarantined. There is no `--force`.
+Promotion verifies that Ed25519 DSSE signature in process against that
+policy-pinned JSON file (SSH signatures are retired and refused). `--evaluation` and
+`--approval` are required together; `--signature-file <path>` can attach the detached
+Ed25519 signature to the approval JSON. Without valid paired evidence and this signature,
+the quarantined candidate stays quarantined. There is no `--force`.
 
 An ordinary contradiction demotes an already-active strategy: by default it
 soft-flags the existing git file (`status: demoted`, `reason:`), or
@@ -212,11 +213,12 @@ canon strategies rollback 01ARZ3NDEKTSV4RRFFQ69G5FAV --reason "regression" --act
   --contradicting-trajectory 01ARZ3NDEKTSV4RRFFQ69G5FAW --repo .
 ```
 
-The rollback signature covers the
-`canon-learning-approval-v1` subject
-`strategy:<id>:rollback:<sha256(reason)>`, actor, and timestamp. The actor
+The rollback signature covers the DSSE PAE bytes for
+`application/vnd.canon.strategy-rollback+json` bound to `strategy`,
+`reason_digest`, `signer`, `meaning: "approval"`, and `signed_at`. The actor
 must be listed in policy-pinned `approval.allowed_signers`; successful
-rollback records provenance and sets lifecycle `rolled_back`.
+rollback stores the durable DSSE envelope on `StrategyItem.rollback.envelope`,
+emits a `digital signature validation` preservation event, and sets lifecycle `rolled_back`.
 
 ## Retrieving before a task
 

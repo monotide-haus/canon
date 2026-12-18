@@ -1,0 +1,21 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-10-14T16:09:24.150305Z",
+  "authority": "unrecorded",
+  "change_id": "s49-authoring-the-corpus-agents-write",
+  "digest": "sha256:33606d55d813a680c4a3dea5d1437944109bb6208807843d74ad2a918b1538f6",
+  "disposition": "fixed",
+  "file_ref": ".canon/specs/kind=feature/area=skills/install.feature:118-120",
+  "kind": "finding",
+  "resolution_sha": "b65075b549e480576cd5db32b7a8fe7890b47654",
+  "reviewer": "canon-reviewer-019-r",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "Expand skills.install.20 test to assert digest invalidation and optional tasks wording added by a59b1df3"
+}

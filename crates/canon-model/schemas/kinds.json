@@ -4,6 +4,13 @@
     "at": "created",
     "quoted_from": "source"
   },
+  "premis": {
+    "vocabulary": "http://id.loc.gov/vocabulary/preservation/eventType",
+    "policy_assignment": "poa",
+    "digital_signature_validation": "dig",
+    "migration": "mig",
+    "fixity_check": "fix"
+  },
   "kinds": [
     {
       "id": "change",
@@ -16,7 +23,7 @@
         "path": "crates/canon-model/schemas/change.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:298f9e939c094f844160f9253894496a7008bb0dac40e59b4d8e73ecfe6cb7ca",
+      "schema_digest": "sha256:04820fe3062ec8a95cd2c4d292ef765fb335623486a9b4dcc14821fcc7a99a5a",
       "decision": "pr:262"
     },
     {
@@ -30,7 +37,7 @@
         "path": "crates/canon-model/schemas/task.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:cbac9cfd7225c7208058f9304f7335f3e256fb8d5d1e8bd58b92463caed3f855",
+      "schema_digest": "sha256:0b09f5df428fc4a7d3e6249494bab38de04f8c470519f161ec48e31c2aa1ba4a",
       "decision": "pr:262"
     },
     {
@@ -44,7 +51,7 @@
         "path": "crates/canon-model/schemas/scenario.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:285408c62022ba80b16362b8131e64a5a9c90217becf40c046c9f8effa55c46a",
+      "schema_digest": "sha256:689f3c51a0033407278603c1243b2d555e1eb25245353533bf56e4a63200772f",
       "decision": "pr:262"
     },
     {
@@ -58,7 +65,7 @@
         "path": "crates/canon-model/schemas/run.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:0f8f8c330e815ceb776f5535dc0d0edab42d4e8641e78e6f67973bdaa7d0e0b7",
+      "schema_digest": "sha256:c44923a35cbd44ad4db2d3e63d2e0c1b3588e6b43455b1aad4db8735d6ee90d1",
       "decision": "pr:262"
     },
     {
@@ -72,7 +79,7 @@
         "path": "crates/canon-model/schemas/handoff.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:88fb779e29512defd3e14bc322b15f371d0382a656153860158ce82a57e55070",
+      "schema_digest": "sha256:f0eca90adfb57f52470952f8b4df1f35d258271c20e0758a641358051e9ea009",
       "decision": "pr:262"
     },
     {
@@ -86,7 +93,7 @@
         "path": "crates/canon-model/schemas/review.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:81d7876edad949995bb83e2302afa4172516952a86296371eae134a44731eac7",
+      "schema_digest": "sha256:c32917b2683856fdd58ada1ddcf53aed433ba71ed38a1c3f1931f75c713d39d4",
       "decision": "pr:262"
     },
     {
@@ -100,7 +107,7 @@
         "path": "crates/canon-model/schemas/divergence.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:357911462af4de485ffbd8abdc6888a1e73bcb6da7898964fcfedc6b2b68657d",
+      "schema_digest": "sha256:77713df16a7fdd9711a8a3549c645bb2432d932b9e4c2a81de9e88f32ba53580",
       "decision": "pr:262"
     },
     {
@@ -114,7 +121,7 @@
         "path": "crates/canon-model/schemas/trajectory.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:5bcf190225b6d7b118ed773d527d702c247e10d08dc947ea02ed005dc0f398eb",
+      "schema_digest": "sha256:336d947a517be809c5081efb67089d41eb0e5f0ffb5f008761dfdad1a43ac817",
       "decision": "pr:262"
     },
     {
@@ -127,9 +134,9 @@
         "repo": "monotide-haus/canon",
         "path": "crates/canon-model/schemas/strategy_item.schema.json"
       },
-      "generation": 2,
-      "schema_digest": "sha256:aee0617812c6f6af5a0ea1a7b7bb1903d055a038e8f6df8ab83741397c83adc8",
-      "decision": "pr:262"
+      "generation": 3,
+      "schema_digest": "sha256:fa6c7d0eacbea54f6ee7362d767fb6a026066492380109c62d6ca05965b0faa5",
+      "decision": "pr:301"
     },
     {
       "id": "evidence",
@@ -141,9 +148,9 @@
         "repo": "monotide-haus/canon",
         "path": "crates/canon-model/schemas/evidence.schema.json"
       },
-      "generation": 2,
-      "schema_digest": "sha256:281b1a169d65ec7c78db2e01e7641d141776dbd2edb7ff5970e676a96f0f490e",
-      "decision": "pr:262"
+      "generation": 3,
+      "schema_digest": "sha256:5054b1af5d52fc6dc121259d4e1c7c55c07c00f069248bc66accb6b2cfd92a03",
+      "decision": "pr:301"
     },
     {
       "id": "subject",
@@ -156,7 +163,7 @@
         "path": "crates/canon-model/schemas/subject.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:89a5386dbd548baba8778f7b42df52f0b3a16474ad39087b9b12719a10bc09bb",
+      "schema_digest": "sha256:c8c76d0c2c7e09aae664bd781f89cb21996a6144ab3ae7dabbb1039da40dd1b0",
       "decision": "pr:262"
     },
     {
@@ -170,7 +177,7 @@
         "path": "crates/canon-model/schemas/finding.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:70c0db6b1861cc60f72ce49fbc3a1efc17e2729b2afa14fc6ca8408d3778c0e5",
+      "schema_digest": "sha256:2e6f37fffd8a04b49d3baddc5612ec9164d64067f56b18e45f7edb3f0291b5aa",
       "decision": "pr:262"
     },
     {
@@ -183,9 +190,9 @@
         "repo": "monotide-haus/canon",
         "path": "crates/canon-model/schemas/change_state.schema.json"
       },
-      "generation": 2,
-      "schema_digest": "sha256:9272eb63f33e81c67a0e36ecc8c0cba27635d2fd3c2d987f06302aaff1bc271d",
-      "decision": "pr:262"
+      "generation": 3,
+      "schema_digest": "sha256:4711762cceabb31fcf4167c1dce392c17f4024e67c199e0e15eaa04bd3acc45a",
+      "decision": "pr:301"
     },
     {
       "id": "workflow_event",
@@ -198,8 +205,22 @@
         "path": "crates/canon-model/schemas/workflow_event.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:9976dcf1243964d2a5d73abeed0ea827241da6691ec47ba8c0bf108b710a9ad3",
+      "schema_digest": "sha256:5cf6a625569d507caa292f6e55cb69f24c12be48971a70997ec0a51dbf47cdb7",
       "decision": "pr:262"
+    },
+    {
+      "id": "preservation_event",
+      "name": "PreservationEvent",
+      "state": "candidate",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/preservation_event.schema.json"
+      },
+      "generation": 1,
+      "schema_digest": "sha256:7ec0a909c5175c782b37df53c6254e377be8bf38587279e6e1228bfa353118bf",
+      "decision": "pr:301"
     },
     {
       "id": "session",

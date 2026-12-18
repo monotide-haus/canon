@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-031-b",
+    "role": "reviewer",
+    "session_id": "rev-031-w2-2026-10-27"
+  },
+  "at": "2026-10-27T13:26:31.826841490Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-31-brief-format",
+  "code_tree": "5e9f62f7c965204e3652570a2c0cd5b519263c6e",
+  "digest": "sha256:3383c0b24b8cc1b06a04bb90bc21bdffe627edf16a3e9d51dac8425c1d058989",
+  "disposition": "open",
+  "file_ref": "crates/canon-ingest/src/plan_adapters/openspec.rs:746-752",
+  "introduced_by": "ab68062142c59ff1be4a9b0bf9c5406df33eda9e",
+  "kind": "finding",
+  "reviewed_sha": "008e5eb34d6d920782ab69721486f43aec6994ed",
+  "reviewer": "rev-031-b",
+  "round": 1,
+  "schema": 3,
+  "seq": 9,
+  "severity": "note",
+  "summary": "[standards] why_summary returns an empty summary and the missing-Why diagnostic for a proposal.md that has ## Why plus two known canon headings (e.g. ## Acceptance and ## Out of scope): the shared parser now reads it as a PRD brief, finds no Intent, and returns before the ## Why scan. 0.30 needed a canon:section intent marker, so this is new. Fix: fall through to the ## Why scan when intent_summary is None.",
+  "worktree_dirty": false
+}

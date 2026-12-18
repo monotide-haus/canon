@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-40",
+    "role": "implementer",
+    "session_id": "s-0-40-impl"
+  },
+  "at": "2026-11-09T13:13:07.206689Z",
+  "attachments": [
+    {
+      "case": "tier_purge_preview_03_a_preview_whose_tiers_all_attach_offers_the_commit_command_and_it_deletes",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "9191e666d1e224cc9567e5ba9e10d24ed63073c6296032f5e306aab8bc98e389"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "36926aff7faf26d84438f4d610ebb6636f41c99a",
+  "digest": "sha256:70b7dc034f742a9212f92de4542243948d2ac7aedbf2ebc43641c0d3bc63c06e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "/Volumes/External/wt/canon/fix-0.40-followups/target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "5eb67f96eeb768469667b673accf85acf7178702",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 6,
+  "scenario_id": "tier.purge-preview.03",
+  "schema": 3,
+  "staging_id": "9cef29f9",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,27 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T07:24:58.364324Z",
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:87e3e88e80001e0094a9fd02ba5fef0277f5a508b81c8ab464cb2dd0126a6716",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib resolve_spec_root_refuses_an_ambiguous_multi_root_config_and_names_the_flag_that_fixes_it"
+  },
+  "evidence_note": {
+    "summary": "canon-0-38 test-determinism: command re-run on the merged tree: cargo nextest run --workspace (3887 tests, none failed; the tests of this record passed)"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 169,
+  "scenario_id": "authoring.scaffold.07",
+  "schema": 3,
+  "staging_id": "404435a9",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

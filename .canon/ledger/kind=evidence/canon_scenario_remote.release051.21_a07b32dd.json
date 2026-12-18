@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix0522",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T04:49:40.384360764Z",
+  "attachments": [
+    {
+      "case": "remote_release051_21_disable_and_archive_refuse_a_stale_copy_open_records_an_unmerged_move_and_an_unknown_repository",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/remote.xml",
+      "sha256": "ecd0fbef84d609d93a183d78ca0dc9827c957b5ea78e8b95b2a270ec0dbf1774"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ed7168b1a9d7c7f68e477899f31d56ca40ac2c7e",
+  "digest": "sha256:b0a4680b2b7281ffc5e53cf830bb8b4d07dfb66e8a23eda45bb7c9ad1a56a294",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --run-ignored all -p canon-server -p canon-cli --test server_forgejo --test remote_mode --test remote_classes (sandbox, tree f27775d41)"
+  },
+  "evidence_sha": "f27775d41f6253e0ecd2a47ab24e288334ff2977",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 204,
+  "scenario_id": "remote.release051.21",
+  "schema": 3,
+  "staging_id": "63676709",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

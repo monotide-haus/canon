@@ -1,0 +1,28 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-0-43-tests-r3-rest",
+    "role": "reviewer",
+    "session_id": "Rev43r3_rest"
+  },
+  "at": "2026-11-17T17:31:23.570790837Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-43-test-cleanup",
+  "code_tree": "ad066d7d085083f115628358ef1dea11c03ee9d5",
+  "digest": "sha256:8367d5da1d4e9372212d949922e7c69a0bfba9ba87499b3c8e4b240401bba4e2",
+  "disposition": "open",
+  "file_ref": ".canon/specs/kind=feature/area=subject/lifecycle.feature:391-399",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "239d36b1e5c75268859371b70c13720023fc50b4",
+  "reviewer": "rev-0-43-tests-r3-rest",
+  "round": 3,
+  "scenario_ids": [
+    "subject.lifecycle.39"
+  ],
+  "schema": 3,
+  "seq": 65,
+  "severity": "note",
+  "summary": "[spec fidelity, P3] The When of subject.lifecycle.39 says the subject is 'with b's scenario attested, shipped again'. In subject_lifecycle_39_ship_names_the_tagged_draft_and_every_change_set_aside (crates/canon-cli/tests/brief_scope.rs:854-890), b's scenario shop.cart.03 is never attested before the refused ship, and the subject was never shipped: it ships from verifying. shipped_with_tagged_draft does not attest shop.cart.03 either. Fix: word the When as the test runs it ('and the verifying subject shipped'), or attest shop.cart.03 before the refused ship.",
+  "worktree_dirty": false
+}

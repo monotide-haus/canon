@@ -1,0 +1,29 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "review226",
+    "role": "reviewer",
+    "session_id": "review226-s1"
+  },
+  "at": "2026-12-10T03:53:16.400115126Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-30-spec-backfill",
+  "code_tree": "157f64cbf1c8ffdc2cf3977ce7f1524121dabab5",
+  "digest": "sha256:c48c128c3009a041c4b93dbe3c2bdea39de0976fa0a908b75be489aa3b235087",
+  "disposition": "open",
+  "file_ref": "crates/canon-learn/src/promotion/demote.rs:211",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9F15SDD1VX3WXVNNJJQ927V",
+  "reviewed_sha": "b9e0c4f13849876abab7deca8650822fd3594f23",
+  "reviewer": "review226",
+  "round": 2,
+  "scenario_ids": [
+    "learn.promotion.09"
+  ],
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "summary": "P3 [spec-fidelity]: the last Then of learn.promotion.09 says the front matter the file already carried survives unchanged; the test writes `title` and `description` and asserts `status: demoted`, `title: title` and the body, never `description: description`, nor the rest of the front matter. `soft_flag_front_matter` (demote.rs:130) re-serializes the whole mapping through serde_yaml although its doc comment says every other key is left byte-unchanged, so quoting, key order and comments of a hand-edited file can change unseen. Blast radius: every git-tier strategy file a person edited and a later demotion rewrites. Not mutated.",
+  "worktree_dirty": false
+}

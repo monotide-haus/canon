@@ -1,0 +1,29 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-loop",
+    "role": "implementer",
+    "session_id": "loop-2026-10-27"
+  },
+  "at": "2026-10-27T11:04:12.268218829Z",
+  "authority": "unrecorded",
+  "code_tree": "3a25cd810e85a89da5925ec37bd9f75fae18210b",
+  "digest": "sha256:d50b418698794b2d9d456d496de8adabce02623ae1a23cde13dff04f36eb2660",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test governing_changes evidence_add_125"
+  },
+  "evidence_note": {
+    "command_result": "ok",
+    "summary": "test run green, branch feat/0.31"
+  },
+  "evidence_sha": "cbfb7db731bebcb11314a9a8cb965036f4b6680b",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 288,
+  "scenario_id": "evidence.add.125",
+  "schema": 3,
+  "staging_id": "f3120be1",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

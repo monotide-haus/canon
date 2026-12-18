@@ -1,0 +1,33 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-058b-r1",
+    "role": "reviewer",
+    "session_id": "rev-058b-r1-68ab35b8"
+  },
+  "at": "2026-12-18T04:05:50.823292529Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "473244842b61acba5e4298d324dade5ae16fafcc",
+  "digest": "sha256:abdacf8500ed45e2e07670ff9184d274f2d504f22f315f2d7d951cfa452509a1",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "            } => crate::cli_error::refused(",
+    "prefix": "ion_id,\n                detail,\n",
+    "suffix": "\n                \"MIGRATION_CONF"
+  },
+  "file_ref": "crates/canon-cli/src/op_journal.rs:195",
+  "introduced_by": "02f03e4ad8ae9a4dfd9a44ac9cc286ff2a65fd76",
+  "kind": "finding",
+  "reviewed_sha": "02f03e4ad8ae9a4dfd9a44ac9cc286ff2a65fd76",
+  "reviewer": "canon-reviewer-058b-r1",
+  "round": 5,
+  "scenario_ids": [
+    "format.premis.02"
+  ],
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "summary": "OpJournalError::JournalMismatch maps to MIGRATION_CONFLICT (reason JOURNAL_MISMATCH) instead of PLAN_STALE (reason JOURNAL_MISMATCH) specified in brief F6.",
+  "worktree_dirty": false
+}

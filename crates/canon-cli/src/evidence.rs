@@ -38,11 +38,12 @@
 //!   flips happened by hand, leaving nothing at all. That is the whole
 //!   delta, and it is worth having; it is not proof.
 //! - A risk approval is a separate authenticated attestation. `--approver`
-//!   identifies the signer for the policy's allowed-signers file; the gate
-//!   counts it only after `ssh-keygen -Y verify` succeeds over a deterministic
-//!   `canon-approval-v1` payload bound to subject, project, artifact SHA, run,
-//!   normalized surface/effects, actor, and timestamp. `CANON_ACTOR` and the
-//!   persisted `verified` display bit are never authentication.
+//!   identifies the signer for the policy's JSON allowed-signers file; the gate
+//!   counts it only after in-process Ed25519 DSSE 1.0.2 verification succeeds
+//!   over the deterministic JCS statement (`application/vnd.canon.risk-approval+json`)
+//!   bound to subject, project, artifact SHA, run, normalized surface/effects,
+//!   actor, and timestamp. `CANON_ACTOR` and the persisted `verified` display
+//!   bit are never authentication.
 //! - `--surface-ref` records an explicitly bound path pattern or `effect:<slug>`: a pattern from
 //!   the repository root ([`canon_model::path_glob`]; `src/`, `src/**`) that `canon gate check`
 //!   reads against the paths that changed since `evidence_sha`, and one that matches no file of
@@ -216,16 +217,25 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::cli_error::{CliError, CliErrorExt as _};
+use crate::context::resolve_repo_root;
+use crate::gate::{evidence_staging_dir, typed_evidence_contract_for_task};
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine as _;
 use canon_gate::review_gate::{in_effect_reviews, review_gap, ReviewGapKind};
 use canon_gate::{
-    scan_note_text, verify_risk_approval, FailureClass, GateContext, GateCtx, Violation,
+    find_signer_by_principal, load_allowed_signers, scan_note_text, verify_and_wrap_signature,
+    ApprovalError, FailureClass, GateContext, GateCtx, Violation,
 };
 use canon_ingest::task_rows::first_row_line_break;
+use canon_model::approval::{
+    dsse_pae, ApprovalKey, RiskApprovalStatement, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE,
+};
 use canon_model::{
-    approval_payload_bytes, Actor, ApprovalPayload, AuditResult, BriefOverride, ChangeId, Envelope,
-    EvidenceApproval, EvidenceAudit, EvidenceRecord, EvidenceVerdict, ProjectId, ProofLevel,
-    ProvenanceRef, RawRecord, RecordKind, ReportFormat, Review, RoleId, RunId, Scenario,
-    ScenarioId, SessionId, Sha, TaskId, WaivedViolation, APPROVAL_NAMESPACE,
+    Actor, AuditResult, BriefOverride, ChangeId, Envelope, EvidenceApproval, EvidenceAudit,
+    EvidenceRecord, EvidenceVerdict, PreservationEvent, PreservationEventType, PreservationObject,
+    PreservationOutcome, ProjectId, ProofLevel, ProvenanceRef, RawRecord, RecordKind, ReportFormat,
+    Review, RoleId, RunId, Scenario, ScenarioId, SessionId, Sha, TaskId, WaivedViolation,
 };
 use canon_policy::SchemaRegistry;
 use canon_store::git_tier::GitTier;
@@ -234,10 +244,6 @@ use canon_store::tier::{RawWrite, Tier};
 use chrono::Utc;
 use schemars::JsonSchema;
 use serde::Serialize;
-
-use crate::cli_error::{CliError, CliErrorExt as _};
-use crate::context::resolve_repo_root;
-use crate::gate::{evidence_staging_dir, typed_evidence_contract_for_task};
 
 /// What `canon evidence add` tells the agent when a brief refuses the
 /// attestation (0.16 M7): the stop belongs at the brief.
@@ -555,6 +561,12 @@ pub struct EvidenceArgs {
     pub approval_signature_file: Option<PathBuf>,
     /// RFC 3339 date-time covered by the external signature.
     pub approval_at: Option<String>,
+    /// Signing meaning verified inside the DSSE statement (default `"approval"`).
+    pub approval_meaning: String,
+    /// Optional SPKI DER fingerprint (`sha256:<hex>`).
+    pub fingerprint: Option<String>,
+    /// Optional idempotency key for the `digital signature validation` preservation event.
+    pub idempotency_key: Option<String>,
     /// The commit the evidence is about (`--rev`, resolved by the caller): its
     /// sha is persisted as `evidence_sha` and bound by an approval, with the
     /// code tree the command saw (0.28 D7b).
@@ -827,10 +839,18 @@ pub struct ApprovalPayloadArgs {
     pub surface_ref: Vec<String>,
     pub approval_by: String,
     pub approval_at: String,
+    pub meaning: String,
+    pub fingerprint: Option<String>,
     pub json: bool,
 }
 
-type ApprovalBinding = (Vec<u8>, Vec<String>, Vec<String>);
+struct ApprovalBinding {
+    statement: RiskApprovalStatement,
+    jcs_bytes: Vec<u8>,
+    pae_bytes: Vec<u8>,
+    surface: Vec<String>,
+    effects: Vec<String>,
+}
 
 fn approval_binding(
     repo: &Path,
@@ -891,32 +911,66 @@ fn approval_binding(
             .filter_map(|value| value.strip_prefix("effect:").map(str::to_string))
             .collect::<Vec<_>>(),
     );
-    let payload = approval_payload_bytes(&ApprovalPayload {
-        namespace: APPROVAL_NAMESPACE,
-        subject: &subject,
-        project: args.project_id.as_ref().map(ToString::to_string).as_deref(),
-        artifact_sha: &args.artifact_sha.to_string(),
-        run_id: args.run_id.as_ref().map(ToString::to_string).as_deref(),
-        surface: &surface,
-        effects: &effects,
-        actor: &args.approval_by,
-        timestamp: &at,
+    let fingerprint = args.fingerprint.clone().unwrap_or_else(|| {
+        canon_gate::policy::allowed_signers_path(repo)
+            .ok()
+            .flatten()
+            .and_then(|path| load_allowed_signers(&path).ok())
+            .and_then(|signers| {
+                find_signer_by_principal(&signers, &args.approval_by)
+                    .map(|entry| entry.fingerprint.clone())
+            })
+            .unwrap_or_else(|| "sha256:<signer-spki-der-sha256>".to_string())
     });
-    Ok((payload, surface, effects))
+    let statement = RiskApprovalStatement {
+        signer: args.approval_by.clone(),
+        signed_at: at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
+        meaning: args.meaning.clone(),
+        key: ApprovalKey {
+            algorithm: ED25519_ALGORITHM.to_string(),
+            fingerprint,
+        },
+        subject,
+        project: args.project_id.as_ref().map(ToString::to_string),
+        artifact_sha: args.artifact_sha.to_string(),
+        run: args.run_id.as_ref().map(ToString::to_string),
+        surface: surface.clone(),
+        effects: effects.clone(),
+        role: "human".to_string(),
+    };
+    let jcs_bytes = statement.jcs_bytes().map_err(|err| {
+        ApprovalRefusal::Refused(crate::cli_error::failed(
+            "SERIALIZE_FAILED",
+            format!("cannot serialize DSSE risk approval statement: {err}"),
+        ))
+    })?;
+    let pae_bytes = dsse_pae(RISK_APPROVAL_PAYLOAD_TYPE, &jcs_bytes);
+    Ok(ApprovalBinding {
+        statement,
+        jcs_bytes,
+        pae_bytes,
+        surface,
+        effects,
+    })
 }
 
-/// `canon evidence approval-payload --json`: the bytes an external signer signs.
+/// `canon evidence approval-payload --json`: the DSSE 1.0.2 statement and PAE bytes an external signer signs.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EvidenceApprovalPayloadReport {
-    /// The payload bytes, hex-encoded.
+    pub payload_type: String,
+    pub statement: canon_model::approval::RiskApprovalStatement,
+    /// The DSSE PAE bytes, standard base64-encoded.
+    pub pae_base64: String,
+    /// The DSSE PAE bytes, hex-encoded.
     pub payload_hex: String,
-    /// The payload as text; `null` when it is not UTF-8.
+    /// The JCS statement JSON as UTF-8 text.
     pub payload: Option<String>,
+    /// Example external signing command (Canon never reads private keys).
+    pub signing_command: String,
     pub surface: Vec<String>,
     pub effects: Vec<String>,
 }
-
 impl crate::reports::Report for EvidenceApprovalPayloadReport {}
 
 /// One record `canon evidence add` wrote, or found already written.
@@ -1014,14 +1068,29 @@ pub fn run_approval_payload(repo: &Path, args: &ApprovalPayloadArgs) -> u8 {
         Ok(bound)
     });
     match bound {
-        Ok((payload, surface, effects)) if args.json => {
-            let hex: String = payload.iter().map(|byte| format!("{byte:02x}")).collect();
+        Ok(binding) if args.json => {
+            let hex: String = binding
+                .pae_bytes
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect();
             crate::json_out::data(
                 "evidence approval-payload",
-                &EvidenceApprovalPayloadReport { payload_hex: hex, payload: String::from_utf8(payload).ok(), surface, effects });
+                &EvidenceApprovalPayloadReport {
+                    payload_type: RISK_APPROVAL_PAYLOAD_TYPE.to_string(),
+                    statement: binding.statement,
+                    pae_base64: BASE64_STANDARD.encode(&binding.pae_bytes),
+                    payload_hex: hex,
+                    payload: String::from_utf8(binding.jcs_bytes).ok(),
+                    signing_command: "openssl pkeyutl -sign -rawin -inkey <key> -in <file>"
+                        .to_string(),
+                    surface: binding.surface,
+                    effects: binding.effects,
+                },
+            );
             0
         }
-        Ok((payload, _, _)) => match std::io::stdout().lock().write_all(&payload) {
+        Ok(binding) => match std::io::stdout().lock().write_all(&binding.pae_bytes) {
             Ok(()) => 0,
             Err(error) => {
                 crate::cli_error::refused("WRITE_FAILED", error.to_string()).hint(atip::Hint::text("check that the path is writable and the disk has room, then run the command again")).emit("canon evidence approval-payload", false)
@@ -1389,6 +1458,36 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         }
     };
 
+    if approval_requested {
+        if let Err(err) = crate::op_journal::reconcile_ops(&repo) {
+            return err.into_cli_error().emit(&args.full(), args.json);
+        }
+        if let Some(key) = args.idempotency_key.as_deref() {
+            if crate::op_journal::find_by_idempotency_key(&repo, key).is_some() {
+                crate::json_out::mark_unchanged();
+                crate::say!(
+                    args.json,
+                    "canon evidence add: unchanged — idempotency key `{key}` already recorded; nothing written"
+                );
+                if args.json {
+                    crate::json_out::data(
+                        args.command(),
+                        &EvidenceAddReport {
+                            records: Vec::new(),
+                            skipped: None,
+                            brief_skipped: None,
+                            cases_without_scenario_id: None,
+                            reports: None,
+                            stale_reviews: Vec::new(),
+                            overrides: overrides_of(args, &refusals),
+                        },
+                    );
+                }
+                return 0;
+            }
+        }
+    }
+
     let at = Utc::now();
     let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
     if let Some(session_id) = &args.session_id {
@@ -1435,6 +1534,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     if let Some(project_id) = &args.project_id {
         record = record.with_project_id(project_id.clone());
     }
+    let mut pending_sig_event: Option<(String, PreservationEvent)> = None;
     if approval_requested {
         let approver = args
             .approval_by
@@ -1457,7 +1557,125 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             .map(ToString::to_string)
             .or_else(|| args.scenario_id.as_ref().map(ToString::to_string))
             .expect("a task or scenario id was required above");
-        let (payload, surface, effects) = match approval_binding(
+        let allowed_signers_path = match canon_gate::policy::allowed_signers_path(&repo) {
+            Ok(Some(path)) => path,
+            Ok(None) => {
+                return crate::cli_error::refused(
+                    "EVIDENCE_APPROVAL_INVALID",
+                    "no policy-pinned approval.allowed_signers verifier is configured",
+                )
+                .reason("VERIFIER_REQUIRED")
+                .hint(atip::Hint::text(
+                    "set `approval: { allowed_signers: <path> }` in .canon/policy.yaml pointing to a JSON signer list (`allowed-signers.schema.json`) and approve the policy",
+                ))
+                .emit(&args.full(), args.json);
+            }
+            Err(canon_gate::AllowedSignersError::Read { source, .. }) => {
+                let err = crate::read_cause::config_error(source.to_string());
+                let err = if err.code() == "CONFIG_INVALID" {
+                    err.reason("POLICY")
+                } else {
+                    err
+                };
+                return err.emit(&args.full(), args.json);
+            }
+            Err(error) => {
+                return crate::cli_error::refused("CONFIG_INVALID", error.to_string())
+                    .reason("POLICY")
+                    .hint(atip::Hint::text(
+                        "fix the `approval.allowed_signers` entry in .canon/policy.yaml",
+                    ))
+                    .emit(&args.full(), args.json);
+            }
+        };
+        let signers = match load_allowed_signers(&allowed_signers_path) {
+            Ok(signers) => signers,
+            Err(ApprovalError::AllowedSignersUnreadable(source)) => {
+                let err = crate::read_cause::config_error(source.to_string());
+                let err = if err.code() == "CONFIG_INVALID" {
+                    err.reason("POLICY")
+                } else {
+                    err
+                };
+                return err.emit(&args.full(), args.json);
+            }
+            Err(ApprovalError::AllowedSignersInvalid(msg)) => {
+                return crate::cli_error::refused("CONFIG_INVALID", msg)
+                    .reason("POLICY")
+                    .hint(atip::Hint::text(
+                        "format `approval.allowed_signers` as JSON matching allowed-signers.schema.json",
+                    ))
+                    .emit(&args.full(), args.json);
+            }
+            Err(err) => {
+                return crate::cli_error::refused("CONFIG_INVALID", err.to_string())
+                    .reason("POLICY")
+                    .emit(&args.full(), args.json);
+            }
+        };
+        let signature_path = args
+            .approval_signature_file
+            .as_ref()
+            .expect("approval_requested implies --signature-file");
+        let signature_bytes = match std::fs::read(signature_path) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                return crate::cli_error::refused(
+                    "EVIDENCE_APPROVAL_INVALID",
+                    format!("read detached signature: {error}"),
+                )
+                .reason("SIGNATURE_REQUIRED")
+                .hint(atip::Hint::text(
+                    "pass --signature-file <path> pointing at a readable 64-byte raw or base64 Ed25519 signature",
+                ))
+                .emit(&args.full(), args.json);
+            }
+        };
+        if args.approval_meaning != "approval" {
+            return crate::cli_error::refused(
+                "EVIDENCE_APPROVAL_INVALID",
+                format!(
+                    "approval meaning `{}` does not authorize; expected `approval`",
+                    args.approval_meaning
+                ),
+            )
+            .reason("MEANING_NOT_AUTHORIZING")
+            .emit(&args.full(), args.json);
+        }
+        if let Err(decode_err) = canon_model::approval::decode_ed25519_signature(&signature_bytes) {
+            let (reason, msg) = match decode_err {
+                canon_model::approval::SignatureDecodeError::Empty => (
+                    "SIGNATURE_REQUIRED",
+                    "signature file is empty",
+                ),
+                canon_model::approval::SignatureDecodeError::SshSignatureRetired => (
+                    "SSH_SIGNATURE_RETIRED",
+                    "armored SSH signatures are retired in 0.58b; sign the DSSE PAE bytes with Ed25519",
+                ),
+                canon_model::approval::SignatureDecodeError::Malformed => (
+                    "SIGNATURE_MALFORMED",
+                    "signature must be 64 raw Ed25519 bytes or standard base64 decoding to 64 bytes",
+                ),
+            };
+            return crate::cli_error::refused("EVIDENCE_APPROVAL_INVALID", msg)
+                .reason(reason)
+                .emit(&args.full(), args.json);
+        }
+        let resolved_fp = match args.fingerprint.as_deref() {
+            Some(fp) => fp.to_string(),
+            None => match find_signer_by_principal(&signers, approver) {
+                Some(entry) => entry.fingerprint.clone(),
+                None => {
+                    return crate::cli_error::refused(
+                        "EVIDENCE_APPROVAL_INVALID",
+                        format!("signer `{approver}` is not listed in approval.allowed_signers"),
+                    )
+                    .reason("SIGNER_DENIED")
+                    .emit(&args.full(), args.json);
+                }
+            },
+        };
+        let binding = match approval_binding(
             &repo,
             &ApprovalPayloadArgs {
                 task_id: args.task_id.clone(),
@@ -1471,6 +1689,8 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
                     .approval_at
                     .clone()
                     .expect("approval_requested implies --approval-at"),
+                meaning: args.approval_meaning.clone(),
+                fingerprint: Some(resolved_fp.clone()),
                 json: args.json,
             },
         ) {
@@ -1480,47 +1700,73 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
                 return error.name(crate::cli_error::refused(error.code, error.message.clone()).hint(atip::Hint::text("fix what the message names, then run `canon evidence add` again (`canon schema evidence.add` lists the arguments)"))).emit(&args.full(), args.json);
             }
         };
-        record = record.with_surface_ref(surface.clone());
-        let signature_path = args
-            .approval_signature_file
-            .as_ref()
-            .expect("approval_requested implies --signature-file");
-        let signature = match std::fs::read(signature_path) {
-            Ok(signature) => signature,
-            Err(error) => {
-                return crate::cli_error::refused("EVIDENCE_APPROVAL_INVALID", format!("read detached signature: {error}")).reason("SIGNATURE_MISMATCH").hint(atip::Hint::text("pass --signature-file <path> pointing at a readable armored SSH signature over the bytes `canon evidence approval-payload` prints")).emit(&args.full(), args.json);
+        record = record.with_surface_ref(binding.surface.clone());
+        let envelope = match verify_and_wrap_signature(
+            &signers,
+            approver,
+            &resolved_fp,
+            &args.approval_meaning,
+            RISK_APPROVAL_PAYLOAD_TYPE,
+            &binding.jcs_bytes,
+            &signature_bytes,
+        ) {
+            Ok(env) => env,
+            Err(err) => {
+                let reason = match &err {
+                    ApprovalError::SshSignatureRetired => "SSH_SIGNATURE_RETIRED",
+                    ApprovalError::SignatureRequired => "SIGNATURE_REQUIRED",
+                    ApprovalError::SignatureMalformed => "SIGNATURE_MALFORMED",
+                    ApprovalError::SignerDenied { .. } => "SIGNER_DENIED",
+                    ApprovalError::MeaningNotAuthorizing { .. } => "MEANING_NOT_AUTHORIZING",
+                    _ => "SIGNATURE_MISMATCH",
+                };
+                return crate::cli_error::refused("EVIDENCE_APPROVAL_INVALID", err.to_string())
+                    .reason(reason)
+                    .hint(atip::Hint::text(
+                        "sign the exact DSSE PAE bytes `canon evidence approval-payload` prints with an Ed25519 key listed in `approval.allowed_signers`",
+                    ))
+                    .emit(&args.full(), args.json);
             }
         };
-        let allowed_signers = match canon_gate::policy::allowed_signers_path(&repo) {
-            Ok(Some(path)) => path,
-            Ok(None) => {
-                return crate::cli_error::refused("EVIDENCE_APPROVAL_INVALID", "no policy-pinned allowed_signers verifier is configured").reason("SIGNATURE_MISMATCH").hint(atip::Hint::text("set `approval: { allowed_signers: <path> }` in .canon/policy.yaml and approve the change with `canon policy approve --approver <name>`, then record the approval again")).emit(&args.full(), args.json);
-            }
-            Err(error) => {
-                return crate::cli_error::refused("EVIDENCE_APPROVAL_INVALID", format!("approval policy is malformed: {error}")).reason("SIGNATURE_MISMATCH").hint(atip::Hint::text("fix the approval settings in .canon/policy.yaml, then run `canon policy approve --approver <name>`")).emit(&args.full(), args.json);
-            }
-        };
-        if let Err(error) = verify_risk_approval(&payload, &signature, approver, &allowed_signers) {
-            return crate::cli_error::failed("EVIDENCE_APPROVAL_INVALID", error.to_string()).reason("SIGNATURE_MISMATCH").hint(atip::Hint::text("sign the exact bytes `canon evidence approval-payload` prints with a key listed in the policy's allowed_signers, then record the approval again")).emit(&args.full(), args.json);
-        }
-        let Ok(signature) = String::from_utf8(signature) else {
-            return crate::cli_error::refused("EVIDENCE_APPROVAL_INVALID", "detached signature must be UTF-8 armored SSH signature text").reason("SIGNATURE_MISMATCH").hint(atip::Hint::text("sign the bytes `canon evidence approval-payload` prints with `ssh-keygen -Y sign` and pass the armored output as --signature-file")).emit(&args.full(), args.json);
-        };
+        let op_id = crate::op_journal::new_operation_id();
+        let env_digest =
+            crate::op_journal::sha256_prefixed(&serde_json::to_vec(&envelope).unwrap_or_default());
+        let mut ev_envelope = Envelope::current(
+            RecordKind::PreservationEvent,
+            Utc::now(),
+            Actor::new(&args.actor_id, args.role.clone()),
+        );
+        ev_envelope.authority = Some(crate::authority::for_policy(&repo));
+        let mut pres_event = PreservationEvent::new(
+            ev_envelope,
+            PreservationEventType::DigitalSignatureValidation,
+            PreservationOutcome::Success,
+            format!("validated Ed25519 DSSE risk approval by `{approver}` for `{subject}`"),
+            vec![PreservationObject {
+                r#ref: format!("evidence:{subject}"),
+                digest: env_digest,
+            }],
+            op_id.clone(),
+        );
+        pres_event.idempotency_key.clone_from(&args.idempotency_key);
+        pending_sig_event = Some((op_id.clone(), pres_event));
         record = record.with_approval(EvidenceApproval {
             approver: approver.clone(),
             role: role.clone(),
             at: approval_at,
-            verified: false,
-            signature: Some(signature),
+            verified: true,
+            signature: None,
+            envelope: Some(envelope),
+            retired: None,
+            operation_id: Some(op_id),
             subject: Some(subject),
             project_id: args.project_id.clone(),
             artifact_sha: Some(artifact_sha.clone()),
             run_id: args.run_id,
-            surface,
-            effects,
+            surface: binding.surface,
+            effects: binding.effects,
         });
     }
-
     let body = record_body(&record, args);
 
     // A repeat of the subject's latest record writes nothing (`crate::retry`).
@@ -1634,71 +1880,163 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             "canon evidence add"
         },
     );
-    let staging = GitTier::new(evidence_staging_dir(&ledger_root));
-    match staging.write(&RawWrite(RawRecord(body))) {
-        Ok(receipt) => {
-            // The next step differs by subject: a task-keyed record
-            // feeds a checkbox flip, a scenario-only one feeds
-            // `canon gate check`'s spec-coverage pass. Naming the wrong
-            // one would send an operator to a command that cannot apply.
-            let settled = crate::gate::promote_after_stage(
-                &args.full(),
-                "EVIDENCE_INCOMPLETE",
-                &ledger_root,
-                &receipt.location,
-                promote,
-                args.json,
-            );
-            crate::say!(
-                args.json,
-                "canon evidence add: {} for {} ({outcome}) — {}, {}",
-                settled.landed(&receipt.location),
-                subject,
-                settled.suffix(),
-                next
-            );
-            let stale = print_stale_reviews(
-                &stale_reviews,
-                matches!(settled, crate::gate::StagedOutcome::Promoted { .. }),
-                args.json,
-            );
-            if settled.exit_code() == 0 {
-                let record = EvidenceRecordEntry {
-                    landing: settled.landing(&receipt.location),
-                    subject: subject.clone(),
-                    outcome,
-                    next: Some(next),
-                    unchanged: None,
-                };
-                let scope = match &args.task_id {
-                    Some(_) => crate::next::Scope::Repo,
-                    None => crate::next::Scope::Scenarios(vec![subject]),
-                };
-                let staged = matches!(settled, crate::gate::StagedOutcome::Staged);
-                crate::next::finish(
-                    &repo,
-                    args.command(),
-                    &scope,
-                    staged,
-                    args.json,
-                    &EvidenceAddReport {
-                        records: vec![record],
-                        skipped: None,
-                        brief_skipped: None,
-                        cases_without_scenario_id: None,
-                        reports: None,
-                        stale_reviews: stale,
-                        overrides: overrides_of(args, &refusals),
-                    },
-                );
+    let (location, settled) = if let Some((op_id, pres_event)) = pending_sig_event {
+        // F6 Steps 0–3: stage the `preservation_event` and write `.canon/migrate/ops/<op_id>.json`
+        // with real `before_sha256` -> `after_sha256` BEFORE writing the evidence file on disk.
+        let (loc_str, target_abs, final_body, outcome_state) = if promote {
+            match canon_gate::promote::plan_promoted_evidence(&GitTier::new(&ledger_root), &body) {
+                Ok((rel_under_ledger, committed_body)) => {
+                    let loc = rel_under_ledger.display().to_string();
+                    let abs = ledger_root.join(&rel_under_ledger);
+                    (
+                        loc.clone(),
+                        abs,
+                        committed_body,
+                        crate::gate::StagedOutcome::Promoted { target: loc },
+                    )
+                }
+                Err(err) => {
+                    return crate::cli_error::failed(
+                        "WRITE_FAILED",
+                        format!("could not plan promoted evidence record: {err}"),
+                    )
+                    .emit(&args.full(), args.json);
+                }
             }
-            settled.exit_code()
+        } else {
+            let mut staged_body = body;
+            if let Err(err) = canon_store::seal_record(RecordKind::Evidence, &mut staged_body) {
+                return crate::cli_error::failed(
+                    "WRITE_FAILED",
+                    format!("could not seal staged evidence record: {err}"),
+                )
+                .emit(&args.full(), args.json);
+            }
+            let rel_under_staging = match canon_store::partition::expected_relative_path(
+                RecordKind::Evidence,
+                &staged_body,
+            ) {
+                Ok(p) => p,
+                Err(err) => {
+                    return crate::cli_error::failed(
+                        "WRITE_FAILED",
+                        format!("could not name staged evidence record: {err}"),
+                    )
+                    .emit(&args.full(), args.json);
+                }
+            };
+            let loc = rel_under_staging.display().to_string();
+            let abs = evidence_staging_dir(&ledger_root).join(&rel_under_staging);
+            (loc, abs, staged_body, crate::gate::StagedOutcome::Staged)
+        };
+        let mut target_bytes = match serde_json::to_vec_pretty(&final_body) {
+            Ok(b) => b,
+            Err(err) => {
+                return crate::cli_error::failed(
+                    "WRITE_FAILED",
+                    format!("could not encode evidence record: {err}"),
+                )
+                .emit(&args.full(), args.json);
+            }
+        };
+        target_bytes.push(b'\n');
+        let target_rel = target_abs
+            .strip_prefix(&repo)
+            .unwrap_or(&target_abs)
+            .to_string_lossy()
+            .replace('\\', "/");
+        let target = match crate::op_journal::OpTarget::file(&repo, target_rel, &target_bytes) {
+            Ok(t) => t,
+            Err(err) => {
+                return crate::cli_error::failed(
+                    "WRITE_FAILED",
+                    format!("could not prepare op-journal target: {err}"),
+                )
+                .emit(&args.full(), args.json);
+            }
+        };
+        let journal = match crate::op_journal::OpJournal::new(
+            op_id,
+            "evidence add",
+            args.idempotency_key.clone(),
+            vec![target],
+            Some(&pres_event),
+        ) {
+            Ok(j) => j,
+            Err(err) => return err.into_cli_error().emit(&args.full(), args.json),
+        };
+        if let Err(err) = crate::op_journal::execute_op(&repo, &journal) {
+            return err.into_cli_error().emit(&args.full(), args.json);
         }
-        Err(e) => crate::cli_error::refused("WRITE_FAILED", e.to_string())
-            .hint(atip::Hint::text(
-                "check that the path is writable and the disk has room, then run the command again",
-            ))
-            .emit(&args.full(), args.json),
+        (loc_str, outcome_state)
+    } else {
+        let staging = GitTier::new(evidence_staging_dir(&ledger_root));
+        match staging.write(&RawWrite(RawRecord(body))) {
+            Ok(receipt) => {
+                let settled = crate::gate::promote_after_stage(
+                    &args.full(),
+                    "EVIDENCE_INCOMPLETE",
+                    &ledger_root,
+                    &receipt.location,
+                    promote,
+                    args.json,
+                );
+                (receipt.location, settled)
+            }
+            Err(err) => {
+                return crate::cli_error::refused("WRITE_FAILED", err.to_string())
+                    .hint(atip::Hint::text(
+                        "check that the path is writable and the disk has room, then run the command again",
+                    ))
+                    .emit(&args.full(), args.json);
+            }
+        }
+    };
+    {
+        crate::say!(
+            args.json,
+            "canon evidence add: {} for {} ({outcome}) — {}, {}",
+            settled.landed(&location),
+            subject,
+            settled.suffix(),
+            next
+        );
+        let stale = print_stale_reviews(
+            &stale_reviews,
+            matches!(settled, crate::gate::StagedOutcome::Promoted { .. }),
+            args.json,
+        );
+        if settled.exit_code() == 0 {
+            let record = EvidenceRecordEntry {
+                landing: settled.landing(&location),
+                subject: subject.clone(),
+                outcome,
+                next: Some(next),
+                unchanged: None,
+            };
+            let scope = match &args.task_id {
+                Some(_) => crate::next::Scope::Repo,
+                None => crate::next::Scope::Scenarios(vec![subject]),
+            };
+            let staged = matches!(settled, crate::gate::StagedOutcome::Staged);
+            crate::next::finish(
+                &repo,
+                args.command(),
+                &scope,
+                staged,
+                args.json,
+                &EvidenceAddReport {
+                    records: vec![record],
+                    skipped: None,
+                    brief_skipped: None,
+                    cases_without_scenario_id: None,
+                    reports: None,
+                    stale_reviews: stale,
+                    overrides: overrides_of(args, &refusals),
+                },
+            );
+        }
+        settled.exit_code()
     }
 }
 
@@ -3346,12 +3684,15 @@ mod tests {
             approval_by: None,
             approval_role: None,
             approval_signature_file: None,
+            approval_at: None,
+            approval_meaning: "approval".to_string(),
+            fingerprint: None,
+            idempotency_key: None,
             commit: crate::git_rev::Bound {
                 sha: canon_model::Sha::parse("a".repeat(40)).expect("a literal sha"),
                 code_tree: "t".repeat(40),
                 worktree_dirty: false,
             },
-            approval_at: None,
             artifacts: Vec::new(),
             reports: Vec::new(),
             report_cases: Vec::new(),
@@ -3645,6 +3986,8 @@ mod tests {
             surface_ref: vec!["../outside".to_string()],
             approval_by: "alice".to_string(),
             approval_at: "2030-01-01T00:00:00Z".to_string(),
+            meaning: "approval".to_string(),
+            fingerprint: None,
             json: true,
         };
         let Err(ApprovalRefusal::Binding(refusal)) =

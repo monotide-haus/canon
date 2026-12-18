@@ -1,0 +1,19 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "Journey",
+    "role": "human"
+  },
+  "approver": "Journey",
+  "at": "2026-10-08T00:00:00Z",
+  "authority": "decision:direct",
+  "change_id": "c-cart",
+  "digest": "sha256:6a8f98cf7ad35a53c8405dc9d95efdcc908cbca8bb33841986d1af5da9b17744",
+  "kind": "change_state",
+  "legacy_line": "Journey 2026-10-08 — \"approved, go ahead\"",
+  "meaning": "approval",
+  "reason": "approved, go ahead",
+  "schema": 3,
+  "state": "approved",
+  "words": "approved, go ahead"
+}

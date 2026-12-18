@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-08T14:06:59.702115Z",
+  "authority": "unrecorded",
+  "digest": "sha256:e1c96b43a9ba41f856f84206ee1fc7fd1ae8812f979a4131d7cc9558b928275a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test skills_install canonical_invalid_provider_fails_before_writing"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 7,
+  "scenario_id": "skills.install.07",
+  "schema": 3,
+  "staging_id": "42b52a53702f",
+  "verification": "faithful"
+}

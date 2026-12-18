@@ -1,0 +1,31 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-atip-l0",
+    "role": "reviewer",
+    "session_id": "s-0-33-atip-l0-rev"
+  },
+  "at": "2026-10-31T16:28:50.907051Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-33-atip-l0",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:dfa2f133627a5234a7f9171788221c83570422c712f4c0ea6eb7e5cc4be34503",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-vocab/tests/pilot_consumer_change.rs:64",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "cf1be55f5f03a322cda3aa717af16242a9e3fc95",
+  "resolution_sha": "9342db524690e0b9002844541b8bb69b528373e5",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "28574880f3865aefde48bc190db4f4b932b0f7e3",
+  "reviewer": "rev-atip-l0",
+  "round": 1,
+  "scenario_ids": [
+    "vocab.typed.03"
+  ],
+  "schema": 3,
+  "seq": 13,
+  "severity": "should_fix",
+  "summary": "Spec fidelity and standards: the test never parses the pilot atom; it checks that the literal `test-run` is in `snapshot.evidence_kinds`, so a changed atom would not be caught. Not signed.",
+  "worktree_dirty": false
+}

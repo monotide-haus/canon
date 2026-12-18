@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:00.500804Z",
+  "authority": "unrecorded",
+  "digest": "sha256:8203a6892fea8becec82dfc1644d04574a1b325617a5c609d5e2273c6dcbebbe",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib resolve_spec_root_refuses_an_ambiguous_multi_root_config_and_names_the_flag_that_fixes_it"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 7,
+  "scenario_id": "authoring.scaffold.07",
+  "schema": 3,
+  "staging_id": "f9f899fb5872",
+  "verification": "faithful"
+}

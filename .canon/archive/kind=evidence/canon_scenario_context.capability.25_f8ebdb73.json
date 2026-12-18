@@ -1,0 +1,36 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "stale222",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T09:26:24.844478769Z",
+  "attachments": [
+    {
+      "case": "enum_arguments_list_their_values_and_defaults",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "8e200fa4147f9461f2d2af53c688d720e1e87e14b3528bd4ad57d0badd14e28a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "452e932670b8d5457816b758279f0c6059274e43",
+  "digest": "sha256:20bf69e211dc86136c9b60c95427c3d54190c9714a8e8ac40c948b8c88ca0745",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli --test schema enum_arguments_list_their_values_and_defaults"
+  },
+  "evidence_note": {
+    "summary": "passes in the nextest run of the touched tests at 5ba335c90 on Rust 1.100.0 (43 run, 43 passed)"
+  },
+  "evidence_sha": "5ba335c9036d0e6e4519e1e59d455e3b5672b3f5",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2568,
+  "scenario_id": "context.capability.25",
+  "schema": 3,
+  "staging_id": "9af89241",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

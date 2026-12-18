@@ -1,0 +1,56 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-237",
+    "role": "implementer",
+    "session_id": "01a27de3-8ba7-7057-a994-efb512b4fe3d"
+  },
+  "at": "2026-12-16T10:33:38.514884Z",
+  "attachments": [
+    {
+      "case": "atip_release050_12_a_ref_without_relayed_via_and_a_ref_with_a_space_are_refused_and_nothing_is_written",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-format-files.xml",
+      "sha256": "585ecef053d3565e45b28a532144059e7e705cc69354e1d59c39a4d610c1eb27"
+    },
+    {
+      "case": "atip_release050_12_a_relay_file_that_cannot_be_written_refuses_before_the_line_is_written",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-format-files.xml",
+      "sha256": "585ecef053d3565e45b28a532144059e7e705cc69354e1d59c39a4d610c1eb27"
+    },
+    {
+      "case": "atip_release050_12_no_ref_and_no_entry_creates_no_file_and_a_human_approval_has_no_relay",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-format-files.xml",
+      "sha256": "585ecef053d3565e45b28a532144059e7e705cc69354e1d59c39a4d610c1eb27"
+    },
+    {
+      "case": "atip_release050_12_an_approval_without_a_ref_drops_the_earlier_ref",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-format-files.xml",
+      "sha256": "585ecef053d3565e45b28a532144059e7e705cc69354e1d59c39a4d610c1eb27"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "aa9961b54c115cc86918420bae66141b3cc8eb59",
+  "digest": "sha256:4e7fb3d8ec3a99b108fbcf2b48990e8213ba50bfd06418fd53783bd9a0ce7b63",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/junit-format-files.xml"
+  },
+  "evidence_sha": "2b827bb333a31d8e339295307bfc4f95dbcd6d6d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 163,
+  "scenario_id": "atip.release050.12",
+  "schema": 3,
+  "staging_id": "3324c37f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

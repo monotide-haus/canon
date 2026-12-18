@@ -1,0 +1,21 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-k2",
+    "role": "reviewer"
+  },
+  "at": "2026-10-10T16:11:39.935293Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-14-k2-review",
+  "digest": "sha256:5a6506f1cc03fd823d1a5cc656e19518ee0ebf0793ac14427bc8983cd6335acc",
+  "disposition": "fixed",
+  "kind": "finding",
+  "resolution_sha": "cd102d95807ce571f0cc7f039a562e92116f9520",
+  "reviewed_sha": "37d8affdfc0dd6b26620850db5737a6fc1d1f496",
+  "reviewer": "canon-reviewer-k2",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "change new was not transactional: a failure after scaffolding left proposal/tasks and records behind; the two-record adopt write is now ordered subject-first, idempotent, and prints an exact repair"
+}

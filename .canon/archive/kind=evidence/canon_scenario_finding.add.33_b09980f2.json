@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-dep",
+    "role": "implementer",
+    "session_id": "s-0-36-atip-dep"
+  },
+  "at": "2026-11-04T00:36:43.716263Z",
+  "attachments": [
+    {
+      "case": "finding_add_33_refuses_a_scenario_id_the_index_does_not_know",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "af76b5570c3d26b937698c15089f547a44cdc5e505c284e7b1113913b064c71b"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "96bc5485cc3a5d17b0c978ad311586937c0823c3",
+  "digest": "sha256:d8664e696fc89c85db8d37e14d57317c62ef98831f7faf18c59d2fe68823570e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked (canon-0-36-atip-dep; the JUnit report of the whole workspace after the move of atip, atip-check and atip-probe to the atip repository)"
+  },
+  "evidence_sha": "deaed16e8a5511dd3e9659999563adadd307d11e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 240,
+  "scenario_id": "finding.add.33",
+  "schema": 3,
+  "staging_id": "380eefc4",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

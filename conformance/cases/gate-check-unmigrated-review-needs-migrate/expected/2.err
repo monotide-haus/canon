@@ -1,1 +1,2 @@
-this repo's ledger is laid out by canon 0.29 (10 record file(s) named by the 0.29 rule, e.g. `kind=change/c-cart__0a04f4f3ea29.json`, `kind=change/c-cart__de904648ce98.json`, `kind=evidence_record/cart.add.01__ca470d326b9c.json`); canon 0.30 does not use those files for any judgement. Hint: run `canon migrate --json` to preview the move (a bare run only previews; `--commit --plan-digest <digest>` applies it)
+canon: MIGRATION_REQUIRED: this repository holds pre-0.58b state (.canon/ledger/kind=change/c-cart__0a04f4f3ea29.json) and `.canon/format` is not `0.58`; run `canon migrate` to preview and `canon migrate --commit --plan-digest <digest>` to migrate
+  hint: run `canon migrate` to inspect the 0.58b migration plan, then commit it with `--commit --plan-digest <digest>`

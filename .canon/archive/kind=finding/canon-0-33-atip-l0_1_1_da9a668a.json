@@ -1,0 +1,29 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-atip-l0",
+    "role": "reviewer",
+    "session_id": "s-0-33-atip-l0-rev"
+  },
+  "at": "2026-10-31T14:50:04.419047Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-33-atip-l0",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:1ed28d91b51321d79d138d520545b07eee080b4d8e72fab38ba76509bfeac66e",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/src/removed.rs:295",
+  "introduced_by": "f5ffd46512ada25b709226102b2fd3bce513814e",
+  "kind": "finding",
+  "reviewed_sha": "28574880f3865aefde48bc190db4f4b932b0f7e3",
+  "reviewer": "rev-atip-l0",
+  "round": 1,
+  "scenario_ids": [
+    "atip.l0.16",
+    "atip.l0.15"
+  ],
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "Spec fidelity (F5, contract 7.2.1): `canon brief --json` and `canon report --json` answer USAGE (\"without a subcommand was removed in 0.28.0\", field `brief`/`report`), not COMMAND_REQUIRED, and `canon brief nosuch --json` is USAGE, not UNKNOWN_COMMAND. A sweep of all 27 groups with `--json` and with `nosuch` shows every other group correct, so the 0.28 removed-spelling rule wins over the group rule for these two. The bound test only tries `finding`. Blast radius: atip check L0.bare samples one group, so it passes while two groups break the contract.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,21 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-26T09:53:00.579002282Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "s37-execution-graph-topology",
+    "canon-0-30-spec-backfill"
+  ],
+  "digest": "sha256:81e92c80a584f7a71dd9c58f1b9eaf24bfbfd93978fe596d5392bc36ca5f211c",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "specced",
+  "subject_id": "flywheel-execution-graph",
+  "summary": "Wire canon-learn's reward/promotion seams into the CLI, then record execution lineage and declared task dependencies so a plan-vs-actual graph diff becomes possible",
+  "title": "Flywheel repair + execution-graph lineage"
+}

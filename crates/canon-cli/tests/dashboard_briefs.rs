@@ -725,14 +725,12 @@ fn report_dashboard_06_approving_from_the_page_equals_canon_brief_approve() {
                 .expect("the policy approval is recorded"),
         )
         .unwrap();
+        let obj = approval.as_object_mut().unwrap();
         assert!(
-            approval
-                .as_object_mut()
-                .unwrap()
-                .remove("approved_at")
-                .is_some(),
+            obj.remove("approved_at").is_some(),
             "the policy approval carries its time: {approval}"
         );
+        obj.remove("operation_id");
         approval
     };
     assert_eq!(record(dir.path()), record(twin.path()));
@@ -887,7 +885,9 @@ fn report_dashboard_13_several_selected_briefs_are_approved_as_the_cli_approves_
             &std::fs::read_to_string(repo.join(".canon/policy.approval.json")).unwrap(),
         )
         .unwrap();
-        approval.as_object_mut().unwrap().remove("approved_at");
+        let obj = approval.as_object_mut().unwrap();
+        obj.remove("approved_at");
+        obj.remove("operation_id");
         approval
     };
     assert_eq!(strip(dir.path()), strip(twin.path()));

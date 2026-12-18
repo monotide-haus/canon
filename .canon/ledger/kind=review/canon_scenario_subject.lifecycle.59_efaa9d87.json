@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-relay",
+    "role": "reviewer",
+    "session_id": "s-0-32-relay-rev"
+  },
+  "at": "2026-10-30T16:02:08.016921Z",
+  "authority": "unrecorded",
+  "code_tree": "c45a89c249b08bb6c24770419bf23d40f4295bd5",
+  "digest": "sha256:abca41adb8e514cac114a49fd7bf90c9a9f2be708d8ba13fe78c9711f2271a00",
+  "kind": "review",
+  "pin": "8aaab8716f8204498862568ed937f9fd8b056272",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:subject_lifecycle_59_a_denied_relay_is_human_only_and_the_hint_names_the_key"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "0770d19a25113f6a79c3a55fb638d6237930f447fc7e2e9d4761843d3c481861",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-32-relay-approval/brief.md"
+  },
+  "review_id": "01M66RR30G1HNNR53CK0Y1HHRE",
+  "reviewer": "rev-relay",
+  "reviewer_harness": "omp",
+  "scenario_id": "subject.lifecycle.59",
+  "schema": 3,
+  "worktree_dirty": false
+}

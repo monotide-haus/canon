@@ -1,0 +1,32 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "Fix053",
+    "role": "implementer",
+    "session_id": "Fix053-s1"
+  },
+  "at": "2026-12-10T05:09:39.815674795Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-53",
+  "code_tree": "e3b0990897cdeeebbad3b4d1c2e0918afbc1f180",
+  "digest": "sha256:fed7d823833a7dc3e961b1f14f48e693ad52ad1ffd908e612583228a848e84b0",
+  "disposition": "fixed",
+  "file_ref": "canon/skills/reference/canon-policy.md:40",
+  "introduced_by": "29bfbd7db2c31166d836f8c964cca805559a3cc2",
+  "kind": "finding",
+  "reason": "fixed in 6af9c722f (round-1 fix of 1)",
+  "resolution_code_tree": "6453a6a434b487641211386690f8d87a24b556a8",
+  "resolution_sha": "6af9c722f5855f4c506e155b08643c2305c53100",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "dcd0fcfa73bde1a2ba5b3dd4dd6f7ff66302d1bc",
+  "reviewer": "review-053a",
+  "round": 1,
+  "scenario_ids": [
+    "authoring.release053.11"
+  ],
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "[P2 guides] canon-policy.md, the guide `canon skills get canon-policy` serves for the `delegation:` key, still says \"All four keys are required and unknown keys are refused\" and names none of kinds, untouched, when, touches, the AND rule, the `when` limit (record.change_id and record.subject_ids only) or the new `canon policy approve` after a scope edit. The brief file list named canon-gate.md, which has no delegation section. Blast radius: an owner writing the entry from the guide never learns the scope; no test reads this guide.",
+  "worktree_dirty": false
+}

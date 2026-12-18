@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-09-16T11:05:56.977652Z",
+  "authority": "unrecorded",
+  "digest": "sha256:b3817c31231f5a86f3ec0da61d86b3041414d5d96b39deaab7e38b950a356c0e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib unknown_namespace_is_counted_once_per_scenario_and_namespace"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 11,
+  "scenario_id": "inventory.sync.11",
+  "schema": 3,
+  "staging_id": "f70d11703330",
+  "verification": "faithful"
+}

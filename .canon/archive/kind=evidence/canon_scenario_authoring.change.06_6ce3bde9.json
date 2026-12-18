@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:14:05.606031877Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:4efd0a75e02bf1bb67dcb5e3bacf1c2f95a0982255c5cbdb2cff8fa85392dc35",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test change change_new_failing_between_record_writes_prints_a_repair_that_completes_the_link"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 37,
+  "scenario_id": "authoring.change.06",
+  "schema": 3,
+  "staging_id": "a7c7a8bd",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

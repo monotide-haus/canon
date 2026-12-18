@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "018-n4-impl"
+  },
+  "at": "2026-10-12T13:56:46.991907Z",
+  "authority": "unrecorded",
+  "digest": "sha256:b83047f44cf803cb383f646ea3c147b27ef2d8e4ac3777e44d0a6c0b94298318",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test report_hot_tier report_generation_10"
+  },
+  "evidence_note": {
+    "summary": "fresh init repo trust matrix task columns filled from sqlite hot tier; no WARN"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 11,
+  "scenario_id": "report.generation.10",
+  "schema": 3,
+  "staging_id": "4db35e2ed9eb",
+  "verification": "faithful"
+}

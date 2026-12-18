@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.248495Z",
+  "authority": "unrecorded",
+  "digest": "sha256:69bb0499ede5215983eb65af0e8b140793e061d09020e613e21d7c3e4e333d95",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-policy --lib rejects_comparison_between_incompatible_operand_types"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "policy.expressions.03",
+  "schema": 3,
+  "staging_id": "946febdaa9b9",
+  "verification": "faithful"
+}

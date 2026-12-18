@@ -1,0 +1,28 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-0-47",
+    "role": "reviewer",
+    "session_id": "s-0-47-rev"
+  },
+  "at": "2026-12-01T15:59:36.132734499Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-47-storage-local-mode",
+  "code_tree": "43087813d68b4a224232f1a996c8e3d9a7b04a99",
+  "digest": "sha256:e821d1248beb84e273c31045b9b3c41f17bb867a312a58d674104f4f8f4cd60d",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/src/migrate_storage.rs:229-231",
+  "introduced_by": "19c9605ee9003c5abd85ebd2d8b67bb696182d9a",
+  "kind": "finding",
+  "reviewed_sha": "ec4f55735361593cc14594ca5e66a4043e87abca",
+  "reviewer": "rev-0-47",
+  "round": 2,
+  "scenario_ids": [
+    "tier.local.01"
+  ],
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "summary": "P3, migrate_storage.rs deletes every contiguous column-0 comment line directly above a removed key, so a file header written without a blank line before tiers: goes with it. The brief says the comments attached right above go, so this is by design, and the tests always put a blank line between the header and the key. Optional: keep a comment run that starts at line 1 and ends in a blank line, or pin the chosen behaviour in a unit test. Blast radius: the comments of a canon.yaml being migrated, never its values (the result is compared with the original document).",
+  "worktree_dirty": false
+}

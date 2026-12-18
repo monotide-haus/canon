@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T09:00:47.786294966Z",
+  "attachments": [
+    {
+      "case": "inventory_sync_55_an_edited_step_replaces_the_record_and_the_old_record_goes_to_the_archive",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "9e44719778cd1e292add74766d3eadc447408a5c99f621cde55cfa15290c3b81"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "5bee37c1d83e8fb88625900c9cd3ff7262cf5769",
+  "digest": "sha256:bc8dff6588b6f4fc0da56a23594f0bf7f6625211bc9dc9bd8a59dbce0d912ec2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "6e3370a54b234fe2e115c585abe618204e79f23f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 548,
+  "scenario_id": "inventory.sync.55",
+  "schema": 3,
+  "staging_id": "47dbe5b7",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

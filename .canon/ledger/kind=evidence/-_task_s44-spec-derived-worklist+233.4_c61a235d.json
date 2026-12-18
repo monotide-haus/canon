@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T07:51:57.475582Z",
+  "authority": "unrecorded",
+  "digest": "sha256:127dac87d610d6845cbdaebce40bb6a59525726f9476ccd0fefe8e850caf870c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate a_divergent_latest_verdict_is_mismatched_work"
+  },
+  "evidence_note": {
+    "summary": "a divergent latest verdict reports via the shared latest_verdicts fold"
+  },
+  "kind": "evidence",
+  "run_seq": 17,
+  "schema": 3,
+  "staging_id": "9bbc6f37258e",
+  "task_id": "s44-spec-derived-worklist#3.4",
+  "verification": "faithful"
+}

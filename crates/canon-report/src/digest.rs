@@ -137,8 +137,8 @@ const fn digest_side(kind: RecordKind) -> DigestSide {
         | RecordKind::Review
         | RecordKind::Divergence
         | RecordKind::Finding
-        | RecordKind::WorkflowEvent => DigestSide::Ledger,
-        // Execution telemetry: a dispatched run, routed off the git
+        | RecordKind::WorkflowEvent
+        | RecordKind::PreservationEvent => DigestSide::Ledger,
         // tier this module reads. Not something a `git diff` shows a
         // reviewer, which is the module doc's own membership test.
         RecordKind::Run => DigestSide::Neither,
@@ -482,7 +482,8 @@ mod tests {
                 RecordKind::Divergence,
                 RecordKind::Evidence,
                 RecordKind::Finding,
-                RecordKind::WorkflowEvent
+                RecordKind::WorkflowEvent,
+                RecordKind::PreservationEvent,
             ]
         );
         assert_eq!(

@@ -2091,10 +2091,12 @@ fn resolve_record_pointer(
         let Some(std::path::Component::Normal(dir)) = comps.next() else {
             return false;
         };
-        let Some(std::path::Component::Normal(_file)) = comps.next() else {
+        let Some(std::path::Component::Normal(file)) = comps.next() else {
             return false;
         };
-        comps.next().is_none() && dir.to_string_lossy().starts_with("kind=")
+        comps.next().is_none()
+            && dir.to_string_lossy().starts_with("kind=")
+            && Path::new(file).extension().and_then(|e| e.to_str()) == Some("json")
     };
     let in_ledger = is_committed_kind_file(ledger_root);
     let in_archive = canon_store::archive::archive_root_of(ledger_root)
@@ -2105,7 +2107,7 @@ fn resolve_record_pointer(
             "--pointer target `{record_path}` is not a committed ledger or archive record"
         )));
     }
-    let bytes = std::fs::read(&resolved_path).map_err(|e| {
+    let bytes = std::fs::read(&canonical_target).map_err(|e| {
         unresolved(format!(
             "--pointer target `{record_path}` cannot be read: {e}"
         ))

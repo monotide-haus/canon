@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-48",
+    "role": "reviewer",
+    "session_id": "s-0-48-rev"
+  },
+  "at": "2026-12-02T18:38:23.867326230Z",
+  "authority": "unrecorded",
+  "code_tree": "6f3b83d101b68012f0192401301f112890300f66",
+  "digest": "sha256:f13401ea3c7370ae9ff79de0a0f8e8efaccb970226e11c6df8ab13298f5568b2",
+  "kind": "review",
+  "pin": "b74498ec372af5347688a9031aaebbd669050111",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:evidence_add_129_the_reason_follows_the_brief_and_a_rerun_after_approval_records_the_rest"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "af2209c2162bab4c524aa72998900c7e39c365777b07630c8f651f37367e1649",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-48-batch-evidence-stale-brief/brief.md"
+  },
+  "review_id": "01M8W0SY3VJP1NWXSWDAZGSJ9Y",
+  "reviewer": "rev-0-48",
+  "reviewer_harness": "omp",
+  "scenario_id": "evidence.add.129",
+  "schema": 3,
+  "worktree_dirty": false
+}

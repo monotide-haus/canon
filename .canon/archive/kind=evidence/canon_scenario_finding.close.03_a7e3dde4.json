@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T15:35:36.235780867Z",
+  "authority": "unrecorded",
+  "code_tree": "8c1e601081554d3e7a14ea27d040658c18ed8f9e",
+  "digest": "sha256:a51be152badda47e03374327e23738c6494dbcaa5610eb02821ffde998ef643f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib a_body_that_moves_more_than_the_disposition_is_still_refused"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-gate --lib a_body_that_moves_more_than_the_disposition_is_still_refused: passes in the workspace nextest run at 2c5ea809f on Rust 1.100.0 (workspace nextest 3980 passed, 1 skipped)"
+  },
+  "evidence_sha": "2c5ea809f9baceebd42d7a33804afcda6379223e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 536,
+  "scenario_id": "finding.close.03",
+  "schema": 3,
+  "staging_id": "52b13144",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

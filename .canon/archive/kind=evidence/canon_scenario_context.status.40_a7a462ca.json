@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "l3-impl"
+  },
+  "at": "2026-10-10T19:32:38.580797Z",
+  "authority": "unrecorded",
+  "digest": "sha256:c36265bf55fe2c9273ee0309ba85f6764304603bb5c50d7a51d8e9661fff8a33",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test policy"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 18,
+  "scenario_id": "context.status.40",
+  "schema": 3,
+  "staging_id": "efeeddf4e1d6",
+  "verification": "faithful"
+}

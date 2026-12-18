@@ -1,0 +1,38 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-41",
+    "role": "implementer",
+    "session_id": "s-0-41-impl"
+  },
+  "at": "2026-11-13T22:04:56.790362Z",
+  "attachments": [
+    {
+      "path": "target/atip-notes/stage1-output.txt",
+      "sha256": "07d458774f560b868ea06d1ea43548e805e27461d491fc9274c1eaa63b6403d0"
+    },
+    {
+      "case": "atip_claim16_01_every_envelope_and_schema_answer_says_1_6_and_the_tree_says_l2",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "4c7e17b3daa584a995ebf700f998e6dc65b50cf0b0f8547eb181ab00e703ab01"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b51d73bd211797e885d14b7ac177f917e41368d4",
+  "digest": "sha256:677a888d867a86dd869fd4f147a47a1511a00ae82581482391fcd1f2fb18ad5e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "145932e0c33b561a34919e793c21df36b72fe696",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 22,
+  "scenario_id": "atip.claim16.01",
+  "schema": 3,
+  "staging_id": "6e2c9005",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

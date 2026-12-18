@@ -1,7 +1,7 @@
 use std::fs;
-use std::path::PathBuf;
-use std::process::Command;
 
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine as _;
 use canon_ingest::verdict::{Becomes, Polarity, VerdictRow};
 use canon_learn::{
     promote_strategy_approved, rebuild_namespace, retrieve, rollback_strategy_authenticated,
@@ -9,16 +9,23 @@ use canon_learn::{
     PromotionEvaluation, PromotionEvaluationFields, StrategyLifecycle, StrategyStore, Trajectory,
     TrajectoryId, TrajectoryStore,
 };
-use canon_model::approval::{approval_payload_bytes, ApprovalPayload};
+use canon_model::approval::{
+    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest, ApprovalKey,
+    StrategyPromotionStatement, StrategyRollbackStatement, ED25519_ALGORITHM,
+    STRATEGY_PROMOTION_PAYLOAD_TYPE, STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+};
 use canon_model::ids::{regime_key, RegimeKey, RoleId};
 use chrono::{DateTime, Utc};
+use ring::rand::SystemRandom;
+use ring::signature::{Ed25519KeyPair, KeyPair as _};
 use sha2::{Digest, Sha256};
 
 type TestResult<T> = Result<T, Box<dyn std::error::Error>>;
 
 struct SigningFixture {
     repo: tempfile::TempDir,
-    private_key: PathBuf,
+    keypair: Ed25519KeyPair,
+    fingerprint: String,
     principal: &'static str,
 }
 
@@ -27,64 +34,41 @@ impl SigningFixture {
         let repo = tempfile::tempdir()?;
         let canon_dir = repo.path().join(".canon");
         fs::create_dir_all(&canon_dir)?;
-        let private_key = repo.path().join("approval_ed25519");
-        let generated = Command::new("ssh-keygen")
-            .args([
-                "-q",
-                "-t",
-                "ed25519",
-                "-N",
-                "",
-                "-C",
-                "canon-learning-test",
-                "-f",
-            ])
-            .arg(&private_key)
-            .output()?;
-        if !generated.status.success() {
-            return Err(format!(
-                "ssh-keygen key generation failed: {}",
-                String::from_utf8_lossy(&generated.stderr)
-            )
-            .into());
-        }
-        let public_key = fs::read_to_string(private_key.with_extension("pub"))?;
+        let rng = SystemRandom::new();
+        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng)
+            .map_err(|err| format!("Ed25519 key generation failed: {err}"))?;
+        let keypair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref())
+            .map_err(|err| format!("Ed25519 key decode failed: {err}"))?;
+        let raw: [u8; 32] = keypair.public_key().as_ref().try_into()?;
+        let spki_der = ed25519_spki_der(&raw);
+        let fingerprint = ed25519_spki_fingerprint(&spki_der)?;
+        let signers_json = serde_json::json!([{
+            "principal": "alice",
+            "algorithm": ED25519_ALGORITHM,
+            "public_key": BASE64_STANDARD.encode(spki_der),
+        }]);
         fs::write(
-            canon_dir.join("allowed_signers"),
-            format!("alice {public_key}"),
+            canon_dir.join("allowed-signers.json"),
+            serde_json::to_vec_pretty(&signers_json)?,
         )?;
         fs::write(
             canon_dir.join("policy.yaml"),
-            "approval:\n  allowed_signers: .canon/allowed_signers\n",
+            "approval:\n  allowed_signers: .canon/allowed-signers.json\n",
         )?;
         Ok(Self {
             repo,
-            private_key,
+            keypair,
+            fingerprint,
             principal: "alice",
         })
     }
 
-    fn sign(&self, namespace: &str, payload: &[u8]) -> TestResult<String> {
-        let payload_file = tempfile::NamedTempFile::new()?;
-        fs::write(payload_file.path(), payload)?;
-        let output = Command::new("ssh-keygen")
-            .args(["-Y", "sign", "-f"])
-            .arg(&self.private_key)
-            .args(["-n", namespace])
-            .arg(payload_file.path())
-            .output()?;
-        if !output.status.success() {
-            return Err(format!(
-                "ssh-keygen signing failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            )
-            .into());
-        }
-        let signature_path = PathBuf::from(format!("{}.sig", payload_file.path().display()));
-        Ok(String::from_utf8(fs::read(signature_path)?)?)
+    fn sign_dsse_base64(&self, payload_type: &str, payload: &[u8]) -> String {
+        let pae = dsse_pae(payload_type, payload);
+        let sig = self.keypair.sign(&pae);
+        BASE64_STANDARD.encode(sig.as_ref())
     }
 }
-
 fn regime() -> RegimeKey {
     RegimeKey::parse(regime_key(
         "dev",
@@ -170,19 +154,22 @@ fn approved_bundle(
         true,
         approved_at,
     );
-    let payload = approval_payload_bytes(&ApprovalPayload {
-        namespace: "canon-learning-approval-v1",
-        subject: &format!("strategy:{}", candidate.id),
-        project: None,
-        artifact_sha: &evaluation.digest(),
-        run_id: None,
-        surface: &[],
-        effects: &[],
-        actor: signing.principal,
-        timestamp: &approved_at,
-    });
-    approval.signature = Some(signing.sign("canon-learning-approval-v1", &payload)?);
+    let stmt = StrategyPromotionStatement {
+        signer: signing.principal.to_string(),
+        signed_at: approved_at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
+        meaning: "approval".to_string(),
+        key: ApprovalKey {
+            algorithm: ED25519_ALGORITHM.to_string(),
+            fingerprint: signing.fingerprint.clone(),
+        },
+        strategy: candidate.id.to_string(),
+        evaluation_digest: evaluation.digest(),
+        approver_role: "human".to_string(),
+    };
+    let payload = stmt.jcs_bytes()?;
+    approval.signature = Some(signing.sign_dsse_base64(STRATEGY_PROMOTION_PAYLOAD_TYPE, &payload));
     approval.signer_key = Some(signing.principal.to_string());
+    approval.key_fingerprint = Some(signing.fingerprint.clone());
     approval.integrity_digest = approval.recomputed_integrity_digest();
     Ok((evaluation, approval))
 }
@@ -193,21 +180,20 @@ fn rollback_signature(
     reason: &str,
     at: &DateTime<Utc>,
 ) -> TestResult<String> {
-    let reason_digest = format!("{:x}", Sha256::digest(reason.as_bytes()));
-    let payload = approval_payload_bytes(&ApprovalPayload {
-        namespace: "canon-learning-approval-v1",
-        subject: &format!("strategy:{strategy_id}:rollback:{reason_digest}"),
-        project: None,
-        artifact_sha: &reason_digest,
-        run_id: None,
-        surface: &[],
-        effects: &[],
-        actor: signing.principal,
-        timestamp: at,
-    });
-    signing.sign("canon-learning-approval-v1", &payload)
+    let stmt = StrategyRollbackStatement {
+        signer: signing.principal.to_string(),
+        signed_at: at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
+        meaning: "approval".to_string(),
+        key: ApprovalKey {
+            algorithm: ED25519_ALGORITHM.to_string(),
+            fingerprint: signing.fingerprint.clone(),
+        },
+        strategy: strategy_id.to_string(),
+        reason_digest: sha256_digest(reason.as_bytes()),
+    };
+    let payload = stmt.jcs_bytes()?;
+    Ok(signing.sign_dsse_base64(STRATEGY_ROLLBACK_PAYLOAD_TYPE, &payload))
 }
-
 fn active_ids(items: &[canon_learn::StrategyItem]) -> Vec<canon_learn::StrategyId> {
     items
         .iter()
@@ -282,16 +268,23 @@ fn authenticated_activation_retrieval_rebuild_and_rollback_are_end_to_end() -> T
     let rollback_reason = "paired fixture contradiction";
     let rollback_at = Utc::now();
     let rollback_sig = rollback_signature(&signing, candidate.id, rollback_reason, &rollback_at)?;
-    rollback_strategy_authenticated(AuthenticatedRollback {
+    let rb = rollback_strategy_authenticated(AuthenticatedRollback {
         strategy_store: &strategies,
         strategy_id: candidate.id,
         reason: rollback_reason,
         actor: signing.principal,
         contradicting_trajectory_id: Some(source.id),
         git_tier_root: &git_tier,
-        signature: &rollback_sig,
+        repo_root: Some(signing.repo.path()),
+        signature: rollback_sig.as_bytes(),
+        meaning: "approval",
+        key_fingerprint: Some(&signing.fingerprint),
         approved_at: rollback_at,
     })?;
+    assert!(
+        rb.envelope.is_some(),
+        "rollback returns durable DSSE envelope"
+    );
     assert!(
         retrieve(&strategies, &regime(), None)?.is_empty(),
         "rolled-back candidates must be excluded"
@@ -306,7 +299,10 @@ fn authenticated_activation_retrieval_rebuild_and_rollback_are_end_to_end() -> T
         actor: signing.principal,
         contradicting_trajectory_id: Some(source.id),
         git_tier_root: &git_tier,
-        signature: &rollback_sig,
+        repo_root: Some(signing.repo.path()),
+        signature: rollback_sig.as_bytes(),
+        meaning: "approval",
+        key_fingerprint: Some(&signing.fingerprint),
         approved_at: rollback_at,
     })?;
     assert_eq!(

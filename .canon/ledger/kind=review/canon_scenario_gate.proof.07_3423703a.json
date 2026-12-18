@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "reviewer",
+    "session_id": "ses_d215f81f4e5952b8f0c47c49"
+  },
+  "at": "2026-12-15T18:42:16.007487Z",
+  "authority": "unrecorded",
+  "code_tree": "25a433cbf774d785d07563f7949cc3cfba3ba8f0",
+  "digest": "sha256:ce7f6c27f88a5227852b330e64a5d07feff6574fafa65b4fec21d67d553dae97",
+  "kind": "review",
+  "pin": "42018488f058a13a7ab9a1a03fcf230b5c25f58a",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_proof_07_package_evidence_leaves_a_stack_scenario_open"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "fcf4915f795acf83a71ec75d0fffa92230d71dbc7a7394e21912f0d1b62ca8bc",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-56-live-proof/brief.md"
+  },
+  "review_id": "01M9XG6BT72KKGWT48WPCS05X4",
+  "reviewer": "canon-owner",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-opus-5-5",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "gate.proof.07",
+  "schema": 3,
+  "worktree_dirty": false
+}

@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l2",
+    "role": "implementer",
+    "session_id": "s-0-35-check-l2"
+  },
+  "at": "2026-11-02T17:52:43.879739Z",
+  "attachments": [
+    {
+      "case": "atip_checkl2safety_11_the_same_operation_key_returns_the_same_work_and_another_payload_is_operation_reused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-check-l2-junit.xml",
+      "sha256": "11ffba0659d600a334f167d9fa0af2e986db3ab264a1a978ebe4dc9b7ec7c16a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "f58a11eb422eccd72e33d8ffaac677b9e8f286ca",
+  "digest": "sha256:621624aeaf2f150d8caeb0a14ae435f7b32ea5fc42d9673aa834686f9ffa589c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-check-l2-junit.xml"
+  },
+  "evidence_sha": "b54f24a82299706b9d7ad8d0f334fd4ca35d6ad5",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 11,
+  "scenario_id": "atip.checkl2safety.11",
+  "schema": 3,
+  "staging_id": "c9fc2a53",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

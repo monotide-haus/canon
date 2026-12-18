@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-026",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-026-1"
+  },
+  "at": "2026-10-21T17:53:25.170206921Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-26",
+  "digest": "sha256:a5c295e7e28c3b3d00407dbfa00be528dc77f7ba89d022df7753d90a2b3bc64f",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/src/brief_check.rs",
+  "kind": "finding",
+  "reviewed_sha": "ec056dfc826c47ff0171bb62ae6c7e57ccdf72d5",
+  "reviewer": "canon-reviewer-026",
+  "round": 2,
+  "scenario_ids": [
+    "authoring.brief-check.06"
+  ],
+  "schema": 3,
+  "seq": 7,
+  "severity": "note",
+  "summary": "[probe] The Next.js exemption (no slash, uppercase start, .js) also exempts file names: 'The pick is saved by App.js as usual.' draws no citation; in backticks `App.js` still counts as an identifier."
+}

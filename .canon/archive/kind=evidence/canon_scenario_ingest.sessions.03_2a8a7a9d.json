@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.775530Z",
+  "authority": "unrecorded",
+  "digest": "sha256:8f4588e860aab9e6efd2d96fb9646d54143a0d82b2293184e776a51d99046319",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-ingest --test claude_ingest_integration claude_adapter_scans_dot_claude_projects_and_derives_workspace_from_path"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "ingest.sessions.03",
+  "schema": 3,
+  "staging_id": "b4727a23a6fc",
+  "verification": "faithful"
+}

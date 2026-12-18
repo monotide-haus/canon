@@ -1,0 +1,31 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-025",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-025-1"
+  },
+  "at": "2026-10-21T12:31:23.525405900Z",
+  "authority": "unrecorded",
+  "digest": "sha256:de6d8cd202ede4c65cbb042276b6fa249a0a912972f2a0eed7c36789cab3c868",
+  "kind": "review",
+  "pin": "17f7c7c08dd42d3f48130a506f768775d7c2957f",
+  "pins": {
+    "checks": [
+      {
+        "checks": [],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "b37239cb66a1afbb7ba6fa14f31d1cf8473b97ec74443c39bd6211d1ab9c73ca",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "origin/main...17f7c7c08dd4"
+  },
+  "reviewer": "canon-reviewer-025",
+  "scenario_id": "evidence.add.102",
+  "schema": 3
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:15:37.170202536Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:8367386d5a2b47e08e7d641bb0ccfc1b408e5bc940f8f1a7769fd6a397edcabc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test scaffold scenario_new_emits_leading_provenance_subject_lane_and_actor"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 66,
+  "scenario_id": "authoring.scaffold.09",
+  "schema": 3,
+  "staging_id": "6420da9f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

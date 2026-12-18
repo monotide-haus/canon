@@ -224,7 +224,14 @@ fn normalized(text: &str) -> String {
             .take_while(|c| c.is_ascii_alphanumeric())
             .count();
         let boundary = i == 0 || !chars[i - 1].is_ascii_alphanumeric();
-        if boundary && word == 26 && rest[..26].iter().all(|c| is_ulid(*c)) && rest[0] == '0' {
+        if boundary
+            && word == 26
+            && rest[0] == '0'
+            && (rest[..26].iter().all(|c| is_ulid(*c))
+                || rest[..26]
+                    .iter()
+                    .all(|c| c.is_ascii_digit() || c.is_ascii_lowercase()))
+        {
             out.push_str("<ulid>");
             i += 26;
             continue;

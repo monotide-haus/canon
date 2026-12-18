@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-08T17:41:13.312913Z",
+  "authority": "unrecorded",
+  "digest": "sha256:9fa49ab1466ecccdc32029beb08105107bb05ab0ff44fe3a1c9f7fd636ddf711",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test subject require_review_skips_and_says_so_outside_its_scope"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 19,
+  "scenario_id": "subject.lifecycle.19",
+  "schema": 3,
+  "staging_id": "05a3361f5344",
+  "verification": "faithful"
+}

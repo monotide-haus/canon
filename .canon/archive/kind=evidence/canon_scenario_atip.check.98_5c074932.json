@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-0-35",
+    "role": "implementer",
+    "session_id": "s-0-35-check"
+  },
+  "at": "2026-11-02T09:14:57.340154Z",
+  "attachments": [
+    {
+      "case": "atip_check_98_canon_lists_dashboard_under_not_run_and_passes_its_own_level_with_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-check-fixture-junit.xml",
+      "sha256": "77d6ee1edcb7dc3f2c3fcc77a14003dd575a19a50d83b4cf5e763f6a383a318a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b1cb2b90fec78db3098a7e5bad95310221bf7a65",
+  "digest": "sha256:e6fd5fb69d2429b78f8d6a19d9a6a10ba620ab8f049c5d31e36348345fd596f8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-check-fixture-junit.xml"
+  },
+  "evidence_sha": "11cd338cc0d004f0715f327374e7344819f9909c",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 521,
+  "scenario_id": "atip.check.98",
+  "schema": 3,
+  "staging_id": "3ec128c0",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -287,6 +287,8 @@ fn trace_repo() -> TempDir {
         );
     }
     use canon_store::tier::{RawWrite, Tier};
+    std::fs::create_dir_all(repo.join(".canon")).unwrap();
+    std::fs::write(repo.join(".canon/format"), "0.58\n").unwrap();
     let tier = canon_store::git_tier::GitTier::new(repo.join(".canon/ledger"));
     for (n, sha) in [
         "abcdef0123456789abcdef0123456789abcdef01",
@@ -295,7 +297,22 @@ fn trace_repo() -> TempDir {
     .iter()
     .enumerate()
     {
-        let body = json!({"actor": {"agent_id": "t", "role": "implementer"}, "at": "2026-08-01T00:00:00Z", "evidence": {"kind": "test-run", "ref": "x"}, "evidence_sha": sha, "kind": "evidence", "project_id": "root", "run_seq": n, "scenario_id": format!("loop.run.0{}", n + 1), "schema": 1, "verdict": "faithful"});
+        let mut body = json!({
+            "activity": "verification",
+            "actor": {"agent_id": "t", "role": "implementer"},
+            "at": "2026-08-01T00:00:00Z",
+            "authority": "unapproved-policy",
+            "evidence": {"kind": "test-run", "ref": "x"},
+            "evidence_sha": sha,
+            "kind": "evidence",
+            "project_id": "root",
+            "run_seq": n,
+            "scenario_id": format!("loop.run.0{}", n + 1),
+            "schema": 3,
+            "verification": "faithful"
+        });
+        let digest = canon_model::jcs::record_jcs_digest(&body).unwrap();
+        body["digest"] = json!(digest);
         tier.write(&RawWrite(canon_model::RawRecord(body)))
             .expect("write the record");
     }

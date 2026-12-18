@@ -6,6 +6,7 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+mod support;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -210,11 +211,9 @@ fn a_task_flip_keeps_the_changes_adopted_subject() {
     // The human approved the brief (0.16 M7: nothing is attested before).
     let brief_path = repo.join(".canon/changes/add-login/brief.md");
     let brief = std::fs::read_to_string(&brief_path).unwrap();
-    std::fs::write(
-        &brief_path,
-        format!("{brief}\nApproved: Journey 2026-10-12 — \"go\"\n"),
-    )
-    .unwrap();
+    let approved = format!("{brief}\nApproved: Journey 2026-10-12 — \"go\"\n");
+    std::fs::write(&brief_path, &approved).unwrap();
+    support::seed_approved_change_state(repo, "add-login", &approved);
 
     let evidence = run(
         repo,

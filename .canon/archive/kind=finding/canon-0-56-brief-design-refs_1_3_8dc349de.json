@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-agy-proof",
+    "role": "reviewer",
+    "session_id": "10d61f65-4b12-4ff5-9fc4-1088258bd3d5"
+  },
+  "at": "2026-12-15T06:48:37.368383Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-56-brief-design-refs",
+  "code_tree": "a887fde3c5c0f76c7297a67fe0ed817d3cf707e7",
+  "digest": "sha256:b56c5c02033cdf5d7c2052221ec3dbd482e74c9961de837253ff698e5981c0c5",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-56-brief-design-refs/brief.md:31",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9W78TKMQHVESM6Z8ESJEE6H",
+  "reviewed_sha": "0af196b338cac9a54bf41e3ee0d7f1ec9ebcda23",
+  "reviewer": "canon-reviewer-agy-proof",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "blocker",
+  "summary": "P1: Materials is not a registered section in canon-ingest/src/brief.rs and kind: chore scope is unspecified",
+  "worktree_dirty": false
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:29:25.810329307Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:fc4365d7a0ae4afe845a6b7ba390d23937a1ca9ecdd70adf9157c086ff33569b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test fmt_check format_with_repo_flag_resolves_identically_to_the_absolute_form"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 26,
+  "scenario_id": "format.corpus.02",
+  "schema": 3,
+  "staging_id": "a607323e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

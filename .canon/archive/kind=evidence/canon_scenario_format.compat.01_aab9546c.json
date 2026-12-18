@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-058b",
+    "role": "implementer",
+    "session_id": "ses_6ebda7a83f05b3f7aad0f115"
+  },
+  "at": "2026-12-18T05:50:25.260075739Z",
+  "attachments": [
+    {
+      "case": "format_compat_01_fifteen_closed_kinds_distinct_058b_decisions_and_zero_ssh_skills_audit",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "6371256164babdb0c793710fcc96d1365f03fb48bdf2e3e8b513cb54192f546c"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "0748d55d1629a761dfac5cc17571cba09cdb2841",
+  "digest": "sha256:26fe63cb76925fcf9ef353bb1de9f7e8092b302699a3126e6003ba467019d50b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "878f4d4bf2039066e15666e5a0a4b5ab4f194acb",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 3,
+  "scenario_id": "format.compat.01",
+  "schema": 3,
+  "staging_id": "e6455749",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

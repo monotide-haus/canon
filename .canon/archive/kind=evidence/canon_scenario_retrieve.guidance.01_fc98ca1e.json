@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:26:52.496147888Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:e0cd4fddc3bc5081cbd885d4d75de5688c9a4a463ab8671a72160d8e71b21b92",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test retrieve retrieve_over_a_seeded_store_returns_the_role_and_regime_snapshot"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 16,
+  "scenario_id": "retrieve.guidance.01",
+  "schema": 3,
+  "staging_id": "8efd8dc8",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

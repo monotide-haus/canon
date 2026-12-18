@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-canon-input",
+    "role": "implementer",
+    "session_id": "s-0-35-canon-input"
+  },
+  "at": "2026-11-02T10:36:09.917838Z",
+  "attachments": [
+    {
+      "case": "atip_inputorder_07_a_value_given_two_ways_that_differ_is_a_conflict_at_the_document_pointer",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-input-order-red-junit.xml",
+      "sha256": "a97ddbc942d7025d1019da579f3eeb6010d7b51bc754c92f107a9314d9af2644"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d1c1740f4a8b21d854d4751139b12dc126c3b288",
+  "digest": "sha256:512149e6828a4af0132ae36d843b9ef7e7e318d7d8ac144146e49e637d7d7836",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-input-order-red-junit.xml"
+  },
+  "evidence_sha": "fb5334a4b55ad6dd9c6383a472e223002830fbdd",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 14,
+  "scenario_id": "atip.inputorder.07",
+  "schema": 3,
+  "staging_id": "919e91b2",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

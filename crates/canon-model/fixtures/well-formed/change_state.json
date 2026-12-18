@@ -8,7 +8,7 @@
   "at": "2026-11-14T09:30:00Z",
   "authority": "decision:https://github.com/monotide-haus/canon/pull/147",
   "change_id": "canon-0-41-ci-nextest",
-  "digest": "sha256:17d36f372ec00d2edb14d55b35d25234e7d49127c9eb8de10055c9d7ae59f39b",
+  "digest": "sha256:5376abed0c3211542e5b0a3674528ed001b6189215a4fccf9d12535b1740a980",
   "kind": "change_state",
   "on_behalf_of": "journey",
   "quoted_from": {
@@ -25,6 +25,6 @@
     "role": "planner",
     "tool": "ask"
   },
-  "schema": 2,
+  "schema": 3,
   "state": "deferred"
 }

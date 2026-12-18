@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l1",
+    "role": "implementer",
+    "session_id": "s-0-34-check-l1"
+  },
+  "at": "2026-11-01T16:30:10.099719Z",
+  "attachments": [
+    {
+      "case": "atip_checkl1_13_an_integer_one_beyond_the_safe_range_that_is_accepted_rounded_fails_only_l1_numbers",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit.xml",
+      "sha256": "4a9ded99c16eb99ea72b3a31445581f42516df19f68283201eb43d98123fd44e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "7f111ed603c2b3d23938b021e7ca77d54e223bc5",
+  "digest": "sha256:07b83c03ff0839b17eb759f2382de29a5d7cbcc655428e54a305bda63ec530de",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit.xml"
+  },
+  "evidence_sha": "a9d3e93cbd7c5a31a019938e800f4314aca55898",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 46,
+  "scenario_id": "atip.checkl1.13",
+  "schema": 3,
+  "staging_id": "be66abc0",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

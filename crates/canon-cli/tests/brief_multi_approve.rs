@@ -126,7 +126,9 @@ fn policy_approval(repo: &Path) -> Value {
         &std::fs::read_to_string(repo.join(".canon/policy.approval.json")).unwrap(),
     )
     .unwrap();
-    value.as_object_mut().unwrap().remove("approved_at");
+    let obj = value.as_object_mut().unwrap();
+    obj.remove("approved_at");
+    obj.remove("operation_id");
     value
 }
 
@@ -529,5 +531,10 @@ fn skills_install_72_a_write_failure_keeps_earlier_ids_and_skips_the_rest() {
         .iter()
         .map(|a| a["outcome"].as_str().unwrap())
         .collect();
-    assert_eq!(outcomes, ["unchanged", "written", "written"], "{doc}");
+    // 0.58b op-journal crash recovery finishes `b`'s pending display-line write automatically
+    // on retry, so both `a` and `b` report `unchanged` and `c` is newly `written`.
+    assert_eq!(outcomes, ["unchanged", "unchanged", "written"], "{doc}");
+    assert!(std::fs::read_to_string(brief_path(repo, "b"))
+        .unwrap()
+        .contains("Approved: Ana "));
 }

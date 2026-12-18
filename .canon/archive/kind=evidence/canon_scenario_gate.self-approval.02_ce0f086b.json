@@ -1,0 +1,38 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-selfapp",
+    "role": "implementer",
+    "session_id": "01a27942-95f2-74df-b6b9-9c8cb59f60fd"
+  },
+  "at": "2026-12-15T14:15:35.031493Z",
+  "attachments": [
+    {
+      "case": "gate_self_approval_02_a_missing_session_is_refused_and_writes_nothing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "e37f72075fdb5ac90a1765dfcd89b7e602d056bd125b4c36b40c9e33fd84ccf6"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "549209d5085031639eed713cba5ac38098459350",
+  "digest": "sha256:aef1436f479a79c1297f039828fddedc2100d3eccf84834190b0b7b01ea6662f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "self_approval.rs: 12 tests, scenarios gate.self-approval.01-12, against the built canon binary"
+  },
+  "evidence_sha": "812458ed5efc3ed5ab6f1cd4e030b0275047e5ac",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 11,
+  "scenario_id": "gate.self-approval.02",
+  "schema": 3,
+  "staging_id": "de5cf377",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

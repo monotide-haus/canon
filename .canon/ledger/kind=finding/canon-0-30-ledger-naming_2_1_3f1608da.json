@@ -1,0 +1,32 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-030-ln",
+    "role": "reviewer",
+    "session_id": "rev-030-ln-r3-2026-10-26"
+  },
+  "at": "2026-10-26T20:46:14.491288763Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-30-ledger-naming",
+  "code_tree": "86779563bdaf9bb2a2dfff7f4bc7cd6f8f2b60a7",
+  "digest": "sha256:5f3247a23faa48db079196dc899d7e48010130fca303fa813f2532b4bf30ffd1",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/src/query.rs:451-457; crates/canon-cli/tests/ledger_migrate.rs:715-732",
+  "introduced_by": "d8876f11f5644941ddcb28f35a62e54658a2f4bd",
+  "kind": "finding",
+  "reason": "round 3: is_key_ordered (query.rs:390-403) limits key order to the kinds 0.29 folded; evidence 913/913 and review 1002/1007 in 0.29's at order, the 5 others share one at, which F4 allows",
+  "resolution_code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "resolution_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "bdf0ac42680d33c7a44b528115190303445447ab",
+  "reviewer": "rev-030-ln",
+  "round": 2,
+  "scenario_ids": [
+    "ledger.migrate.06"
+  ],
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "The fix for round-1 finding 2 sorts every latest-only kind by name components (query.rs:455, latest_order), not only the folded kinds 0.29 ordered by key. 0.29 returned evidence and review in at order (its fold_latest_by_natural_key ran only for pg-routed/rewritten kinds; other kinds kept the store's at order). On canon's own repo migrated from 927f80d3, canon query --kind evidence --all now differs from 0.29 at 812 of 913 positions and --kind review at 1006 of 1007, both no longer at-sorted; F4 and the ledger.migrate.06 Then allow only same-at reordering. Test 06b (ledger_migrate.rs:715-732) asserts the new name order for evidence and passes only because the fixture's at order coincides. Fix: apply latest_order only where 0.29 sorted by key (the folded kinds), keep record_order for the rest, and check evidence/review order against 0.29's at order.",
+  "worktree_dirty": false
+}

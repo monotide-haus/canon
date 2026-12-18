@@ -1,6 +1,10 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use canon_model::approval::{
+    ApprovalKey, DsseEnvelope, StrategyPromotionStatement, ED25519_ALGORITHM,
+    STRATEGY_PROMOTION_PAYLOAD_TYPE,
+};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -8,7 +12,6 @@ use sha2::{Digest, Sha256};
 use crate::error::PromotionEvidenceError;
 use crate::ids::{StrategyId, TrajectoryId};
 use crate::strategy::{StrategyItem, StrategyLifecycle};
-
 pub const PROMOTION_EVALUATION_VERSION: u32 = 1;
 pub const PROMOTION_APPROVAL_VERSION: u32 = 1;
 
@@ -43,11 +46,17 @@ pub struct PromotionApproval {
     pub approver_role: String,
     pub verified: bool,
     pub approved_at: DateTime<Utc>,
-    /// Detached signature over the domain-separated candidate binding.
+    /// Detached Ed25519 signature (base64 or raw) over DSSE PAE bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signer_key: Option<String>,
+    /// Explicit signing meaning (defaults to `"approval"`; any other value is refused).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meaning: Option<String>,
+    /// Optional SPKI DER fingerprint (`sha256:<hex>`); inferred from `allowed_signers` when omitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_fingerprint: Option<String>,
     pub integrity_digest: String,
 }
 #[derive(Serialize)]
@@ -82,6 +91,10 @@ struct ApprovalIntegrity<'a> {
     approved_at: DateTime<Utc>,
     signature: &'a Option<String>,
     signer_key: &'a Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    meaning: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    key_fingerprint: Option<&'a str>,
 }
 
 fn sha256<T: Serialize>(value: &T) -> String {
@@ -302,6 +315,8 @@ impl PromotionApproval {
             approved_at,
             signature: None,
             signer_key: None,
+            meaning: None,
+            key_fingerprint: None,
             integrity_digest: String::new(),
         };
         value.integrity_digest = value.recomputed_integrity_digest();
@@ -319,6 +334,8 @@ impl PromotionApproval {
             approved_at: self.approved_at,
             signature: &self.signature,
             signer_key: &self.signer_key,
+            meaning: self.meaning.as_deref(),
+            key_fingerprint: self.key_fingerprint.as_deref(),
         })
     }
 
@@ -330,15 +347,7 @@ impl PromotionApproval {
         if self.schema_version != PROMOTION_APPROVAL_VERSION {
             return Err(PromotionEvidenceError::ApprovalVersion);
         }
-        if self
-            .signature
-            .as_ref()
-            .is_none_or(std::string::String::is_empty)
-            || self
-                .signer_key
-                .as_ref()
-                .is_none_or(std::string::String::is_empty)
-        {
+        if self.signature.as_ref().is_none_or(|s| s.trim().is_empty()) {
             return Err(PromotionEvidenceError::ApprovalSignatureRequired);
         }
         if self.candidate_strategy_id != candidate.id
@@ -349,8 +358,10 @@ impl PromotionApproval {
         if self.approver_identity.trim().is_empty() || self.approver_role != "human" {
             return Err(PromotionEvidenceError::ApproverNotHuman);
         }
-        if self.signer_key.as_deref() != Some(self.approver_identity.as_str()) {
-            return Err(PromotionEvidenceError::ApprovalActorMismatch);
+        if let Some(signer_key) = self.signer_key.as_deref() {
+            if signer_key != self.approver_identity {
+                return Err(PromotionEvidenceError::ApprovalActorMismatch);
+            }
         }
         if self.integrity_digest != self.recomputed_integrity_digest() {
             return Err(PromotionEvidenceError::ApprovalIntegrity);
@@ -358,33 +369,73 @@ impl PromotionApproval {
         Ok(())
     }
 
+    /// Verify the Ed25519 DSSE signature in process and return the durable [`DsseEnvelope`] (0.58b F5).
     pub fn verify_signature(
         &self,
         candidate: &StrategyItem,
         allowed_signers: &Path,
-    ) -> Result<(), PromotionEvidenceError> {
-        if self.signature.is_none() || self.signer_key.is_none() {
-            return Err(PromotionEvidenceError::ApprovalSignatureMissing);
+    ) -> Result<DsseEnvelope, PromotionEvidenceError> {
+        let signers = canon_gate::load_allowed_signers(allowed_signers)?;
+        let sig_input = self.signature.as_deref().unwrap_or("");
+        let meaning = self.meaning.as_deref().unwrap_or("approval");
+        if meaning != "approval" {
+            return Err(canon_gate::ApprovalError::MeaningNotAuthorizing {
+                meaning: meaning.to_string(),
+            }
+            .into());
         }
-        let payload =
-            canon_model::approval::approval_payload_bytes(&canon_model::ApprovalPayload {
-                namespace: "canon-learning-approval-v1",
-                subject: &format!("strategy:{}", candidate.id),
-                project: None,
-                artifact_sha: &self.evaluation_digest,
-                run_id: None,
-                surface: &[],
-                effects: &[],
-                actor: &self.approver_identity,
-                timestamp: &self.approved_at,
-            });
-        Ok(canon_gate::verify_ssh_signature(
-            "canon-learning-approval-v1",
-            &payload,
-            self.signature.as_ref().expect("checked above").as_bytes(),
-            self.signer_key.as_ref().expect("checked above"),
-            allowed_signers,
-        )?)
+        // Decode signature early so empty / retired SSH / malformed inputs report their exact reason before signer lookup.
+        let _ = canon_model::approval::decode_ed25519_signature(sig_input.as_bytes()).map_err(
+            |err| match err {
+                canon_model::approval::SignatureDecodeError::Empty => {
+                    canon_gate::ApprovalError::SignatureRequired
+                }
+                canon_model::approval::SignatureDecodeError::SshSignatureRetired => {
+                    canon_gate::ApprovalError::SshSignatureRetired
+                }
+                canon_model::approval::SignatureDecodeError::Malformed => {
+                    canon_gate::ApprovalError::SignatureMalformed
+                }
+            },
+        )?;
+        let fingerprint = match self.key_fingerprint.as_deref() {
+            Some(fp) => fp.to_string(),
+            None => canon_gate::find_signer_by_principal(&signers, &self.approver_identity)
+                .map(|entry| entry.fingerprint.clone())
+                .ok_or_else(|| canon_gate::ApprovalError::SignerDenied {
+                    signer: self.approver_identity.clone(),
+                    fingerprint: String::new(),
+                })?,
+        };
+        let stmt = StrategyPromotionStatement {
+            signer: self.approver_identity.clone(),
+            signed_at: self
+                .approved_at
+                .to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
+            meaning: meaning.to_string(),
+            key: ApprovalKey {
+                algorithm: ED25519_ALGORITHM.to_string(),
+                fingerprint: fingerprint.clone(),
+            },
+            strategy: candidate.id.to_string(),
+            evaluation_digest: self.evaluation_digest.clone(),
+            approver_role: self.approver_role.clone(),
+        };
+        let payload_bytes =
+            stmt.jcs_bytes()
+                .map_err(|e| canon_gate::ApprovalError::EnvelopeMalformed {
+                    detail: e.to_string(),
+                })?;
+        let envelope = canon_gate::verify_and_wrap_signature(
+            &signers,
+            &self.approver_identity,
+            &fingerprint,
+            meaning,
+            STRATEGY_PROMOTION_PAYLOAD_TYPE,
+            &payload_bytes,
+            sig_input.as_bytes(),
+        )?;
+        Ok(envelope)
     }
 }
 
@@ -530,11 +581,16 @@ mod tests {
         unsigned_path.signature = Some("sig".into());
         unsigned_path.signer_key = Some("alice".into());
         let err = unsigned_path
-            .verify_signature(&candidate, Path::new("/nonexistent/allowed_signers"))
+            .verify_signature(&candidate, Path::new("/nonexistent/allowed_signers.json"))
             .unwrap_err();
         assert!(
-            std::error::Error::source(&err).is_none(),
-            "transparent wrapper forwards the inner source, which has none"
+            matches!(
+                err,
+                PromotionEvidenceError::Signature(
+                    canon_gate::ApprovalError::AllowedSignersUnreadable(_)
+                )
+            ),
+            "unreadable signer list surfaces AllowedSignersUnreadable, got {err:?}"
         );
     }
 }

@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.506587Z",
+  "authority": "unrecorded",
+  "digest": "sha256:724117bbe87e8144af35e73aff52043a9541907bb580dc902c598ad617ece353",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-report --test byte_stability rendering_the_same_fixture_twice_is_byte_identical"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 6,
+  "scenario_id": "report.generation.06",
+  "schema": 3,
+  "staging_id": "e20ba2b8f049",
+  "verification": "faithful"
+}

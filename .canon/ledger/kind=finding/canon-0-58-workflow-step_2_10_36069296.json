@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-wf-r1",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-wf-r1-s1"
+  },
+  "at": "2026-12-16T17:45:54.338692Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-workflow-step",
+  "code_tree": "c663750675e202eb59801d0672272107e01fd729",
+  "digest": "sha256:bd20f8ee8951f7f1dd8a017c8201333dcc553484474ef13b2c946d8cceee828e",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZX8XEHACBX4TRNT2Z5GJWG",
+  "reviewed_sha": "795c90c4e1a7e761665c0b840db0c80596156a8c",
+  "reviewer": "canon-reviewer-wf-r1",
+  "round": 2,
+  "schema": 3,
+  "seq": 10,
+  "severity": "should_fix",
+  "summary": "F1/F7/F8: format drift. F1 says unknown fields are refused and lists steps' fields, but F7-F10 add extends/after/before/override/remove/labels/role/verify/handsTo and a second format scale/1; `canon schema workflow --json` is OPERATION_NOT_FOUND today (schema lists command operations; file schemas live in crates/canon-model/schemas), and a `workflow` operation would collide with the new `workflows` group. `<root>/scale/` collides with a workflow id `scale`.",
+  "worktree_dirty": false
+}

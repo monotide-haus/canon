@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-11-02T06:41:13.515494Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-35-input-order"
+  ],
+  "digest": "sha256:f5621160ba3673b7593fe6db7c10c174ffbbc26d98d2c9ccab03e88ecf535904",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "atip-input",
+  "summary": "The --input document processing order, fragment schemas, conflicts, env values and batch pointers of atip/1 L2",
+  "title": "ATIP: canon's --input documents and batches (L2)"
+}

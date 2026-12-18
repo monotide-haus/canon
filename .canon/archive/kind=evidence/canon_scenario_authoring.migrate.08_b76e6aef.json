@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "017-p4-impl",
+    "role": "implementer",
+    "session_id": "017-p4-impl"
+  },
+  "at": "2026-10-12T11:49:48.748520Z",
+  "authority": "unrecorded",
+  "digest": "sha256:00ef361f9a08bf43d83523bf174a940f35e226c3896ba3dc6ad42f11a0052d78",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test migrate authoring_migrate_08_a_canon_yaml_it_cannot_edit_safely_is_refused"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 8,
+  "scenario_id": "authoring.migrate.08",
+  "schema": 3,
+  "staging_id": "4fd3d15e7a07",
+  "verification": "faithful"
+}

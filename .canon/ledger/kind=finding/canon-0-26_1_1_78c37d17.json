@@ -1,0 +1,27 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-impl-026",
+    "role": "implementer",
+    "session_id": "canon-impl-026-1"
+  },
+  "at": "2026-10-21T17:41:46.662183703Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-26",
+  "digest": "sha256:5e63dd3846a9d9ac7f9c759ccd17770e3df512fd3f3b6862405ccacf51498011",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/src/brief_check.rs",
+  "kind": "finding",
+  "reason": "fixed by the prose rules change",
+  "resolution_sha": "8c50a008dbda2d2a556f9dff83157dfa5f489347",
+  "reviewed_sha": "8eff1e88373d4c25af8f9c8a2c8a23beb90202c1",
+  "reviewer": "canon-reviewer-026",
+  "round": 1,
+  "scenario_ids": [
+    "authoring.brief-check.10"
+  ],
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "[probe/standards] prose.ko-ending reports noun fragments in list items: '- 알림 받는 사람: 주최자, 참가자' and '- 검토 대상: 후보자' as hortative ~자, '- 반납 거절 사유: 분실, 파손, 하자' as ~자, '- 배경색: 보라' as imperative ~라. ko_ending matches KO_HORTATIVE/KO_IMPERATIVE by suffix before the item-fragment exemption, so any noun ending 참가자/평가자/후보자/하자/보라 is flagged; the scenario says list-item fragments report nothing. Blast radius: the inflated count feeds canon status' polish step and the briefs page badge. Also: scenario 10's text changed in cad5d69 after its evidence (5df188d)."
+}

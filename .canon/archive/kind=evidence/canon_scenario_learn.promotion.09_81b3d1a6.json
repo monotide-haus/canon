@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T17:14:26.908263536Z",
+  "authority": "unrecorded",
+  "code_tree": "ad066d7d085083f115628358ef1dea11c03ee9d5",
+  "digest": "sha256:e3f8cbd59a19e9d8a2245b7bdc37d2277153987d7c66a0eb32dd9d24fe74a7ab",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-learn --lib promotion::demote::tests::default_policy_soft_flags_an_existing_git_tier_file_leaving_other_front_matter_intact"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-learn --lib promotion::demote::tests::default_policy_soft_flags_an_existing_git_tier_file_leaving_other_front_matter_intact: passes in the workspace nextest run at b5a805bd4 on Rust 1.100.0 (workspace nextest 3980 passed, 1 skipped)"
+  },
+  "evidence_sha": "b5a805bd41234740f676c6706fcbed82255524cb",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 294,
+  "scenario_id": "learn.promotion.09",
+  "schema": 3,
+  "staging_id": "30bae2a2",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

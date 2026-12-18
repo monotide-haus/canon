@@ -1,0 +1,32 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-impl-031-r",
+    "role": "implementer",
+    "session_id": "canon-impl-031-r-2026-10-28"
+  },
+  "at": "2026-10-28T10:25:57.602960Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-31-brief-format",
+  "code_tree": "98447f5d2bbf3dcd120a6fd9e4c1c8641cd7fca0",
+  "digest": "sha256:f095c3566fdae69c81f9c4b44f774a03f5387d4f618f471bdfb7a54ba3500d85",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/brief_format.rs",
+  "kind": "finding",
+  "resolution_code_tree": "58d375c7471d005928f5ec57ef66bcfda918ca7c",
+  "resolution_sha": "201ef420f7d6b6e79f0ed91e5297db7906270fbf",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "51d3138ea2d7bb34b584c8fcb97f34817f2d4837",
+  "reviewer": "rev-031-d",
+  "round": 3,
+  "scenario_ids": [
+    "authoring.brief-check.17",
+    "authoring.brief-check.22",
+    "authoring.migrate.25"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "summary": "[spec-fidelity] Complete remaining r2/2 assertions: brief-check.17 and .22 never exercise an actual chore ship check; migrate.25 has no review fixture, so cannot prove old-review restoration or refusal of a later review version. Add these assertions and bind their cases. The five assigned brief_format tests passed. migrate.25 also remains unsigned for the independently confirmed deletion defect already recorded as canon-0-31-brief-format_3_1; do not duplicate it. Blast radius: chore ship classification and review-pin restoration are outside these bound checks.",
+  "worktree_dirty": true
+}

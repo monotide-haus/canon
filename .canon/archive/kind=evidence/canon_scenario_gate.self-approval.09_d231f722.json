@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-selfapp",
+    "role": "implementer",
+    "session_id": "01a27942-95f2-74df-b6b9-9c8cb59f60fd"
+  },
+  "at": "2026-12-15T12:16:58.972241Z",
+  "attachments": [
+    {
+      "case": "gate_self_approval_09_a_human_approval_has_no_author_check",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "3c482b1f5fcaa1d221bc54434856d2609b18f0b8cd295a4c22f4ba9cb57382a1"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "bd6929cda766ec9c70e06469d8919d8e6868d1c8",
+  "digest": "sha256:c817a76e399a60c165bb6bd99e34d61d99fee6caa5c1cbb6a3d1cf1aa7bfbb78",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "4412a7faec9b9291557b2245673f44a9b656d3b3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 9,
+  "scenario_id": "gate.self-approval.09",
+  "schema": 3,
+  "staging_id": "b4bc1d46",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

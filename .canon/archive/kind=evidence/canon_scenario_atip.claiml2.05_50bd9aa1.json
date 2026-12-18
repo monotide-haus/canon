@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-claim-l2",
+    "role": "implementer",
+    "session_id": "s-0-35-claim-l2-fix"
+  },
+  "at": "2026-11-03T10:21:07.470540Z",
+  "attachments": [
+    {
+      "case": "atip_claiml2_05_a_fixture_without_the_previews_leaves_the_destructive_rows_unprovided",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "fd2e17a51b29d71052d5b6aa824242c8d86a1c1936bcc47e67af8888a831618a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c03db2eeabac0b9259d93c8f3ab857416360668c",
+  "digest": "sha256:b9e252f54748880508aa49ee359bec0d5924453a2ccf99dc8f5278831d1f4402",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "fd55f5a569f7d2791414f56b606da713cf06f028",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 21,
+  "scenario_id": "atip.claiml2.05",
+  "schema": 3,
+  "staging_id": "938f6fc3",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

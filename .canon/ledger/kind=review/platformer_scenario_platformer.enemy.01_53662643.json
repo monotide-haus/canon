@@ -1,0 +1,33 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-018-n5",
+    "role": "reviewer",
+    "session_id": "review-018-n5"
+  },
+  "at": "2026-10-12T15:22:32.136705Z",
+  "authority": "unrecorded",
+  "digest": "sha256:329d2fd65db9793240706b9ebb2c6e69d8fa68cd33a68102b5e661d9f66abed6",
+  "kind": "review",
+  "pin": "8f682391e68cbefebd6792c92c7386b2baf1b671",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:platformer.enemy.01: Pinecone contact costs a heart and grants brief invulnerability"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "0d3b1e084a09c4fc15f17e75ab02339c177251088446d93b9b8790e869a5a38f",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "platformer",
+  "provenance_ref": {
+    "upstream_ref": "docs/superpowers/plans/2026-10-12-canon-0.18.0-fewer-calls.md#D7"
+  },
+  "reviewer": "canon-reviewer-018-n5",
+  "scenario_id": "platformer.enemy.01",
+  "schema": 3
+}

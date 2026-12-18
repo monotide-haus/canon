@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-054d",
+    "role": "reviewer",
+    "session_id": "ses_36425cd847e7346972974ed8"
+  },
+  "at": "2026-12-08T19:57:32.317351504Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-54-openspec-end",
+  "code_tree": "0ad214bcf5de4fff3fdbb1b957b34764ced8f78f",
+  "digest": "sha256:537e918988fd5c747be5962212fbe0df48a3d420f76c820bb93a3a5fc38b6c07",
+  "disposition": "fixed",
+  "file_ref": "brief.md:115,123",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "verified round 4 on 0.52.1: no sync gives the same gate check as sync; sync adds removed:true; last @case:failure retired gives uncovered-cell with and without sync; a fully retired flow gives brief.flow-uncovered in briefs check, not gate check; old evidence and review stay",
+  "resolution_code_tree": "0ad214bcf5de4fff3fdbb1b957b34764ced8f78f",
+  "resolution_sha": "2c6268c25e81e3619ba27264b19b86abb9de405e",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "70cd4c395bdbdc5cd427f3109cd01737512eb19d",
+  "reviewer": "plan-reviewer-054c",
+  "round": 3,
+  "schema": 3,
+  "seq": 2,
+  "severity": "blocker",
+  "summary": "B3-2 (P1): scenario gate.release054.06's failure path cannot occur. Probed on 0.52.1: after deleting a scenario's .feature lines (with passing evidence recorded), 'canon gate check' gives the same result without and with 'canon inventory sync', because gate.rs:184 overlay_stale_index tombstones it in memory; no uncovered-cell for the deleted scenario. Line 123 ('sync를 빼먹으면 uncovered-cell') is false for gate check (the 0.39 text relied on the same overlay). Fix: name the observable difference sync makes (removed:true record in the ledger, committed with the change; write commands also refresh it) and drop the uncovered-cell claim; keep the brief.flow-uncovered failure path.",
+  "worktree_dirty": false
+}

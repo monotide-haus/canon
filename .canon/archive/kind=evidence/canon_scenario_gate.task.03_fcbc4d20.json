@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.423252Z",
+  "authority": "unrecorded",
+  "digest": "sha256:940ffeba3f531865ee835b19f3f6065c7240564119e552377251410e5ba872c3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test gate gate_task_flip_is_blocked_on_a_divergent_verdict"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "gate.task.03",
+  "schema": 3,
+  "staging_id": "ded3623fa581",
+  "verification": "faithful"
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-l0",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-l0"
+  },
+  "at": "2026-10-31T14:16:42.725238Z",
+  "authority": "unrecorded",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:966f21b123e98f0c1aa64468f402b73b5c16e87bd6a17fa3946998ee96fd0423",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib spec_coverage::tests::a_pinned_review_counts_only_while_its_spec_and_evidence_are_current && cargo test -p canon-cli --test review_pins review_add_32_a_changed_verdict_stales_the_review && cargo test -p canon-cli --test conformance (review-pin-stale-evidence)"
+  },
+  "evidence_sha": "25d198e7ce6132363a4ce307b7002121e526474e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 204,
+  "scenario_id": "review.add.23",
+  "schema": 3,
+  "staging_id": "eeb5e44a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

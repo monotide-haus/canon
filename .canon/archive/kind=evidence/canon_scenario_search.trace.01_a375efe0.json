@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-search",
+    "role": "implementer",
+    "session_id": "search-2026-10-27"
+  },
+  "at": "2026-10-27T15:03:53.647229158Z",
+  "authority": "unrecorded",
+  "code_tree": "072600ff66fbfaa074ad942c6a41349bf7bf0a76",
+  "digest": "sha256:20b4d87d16d5a2e693e425b45082899694779bceeacdb7f30f7526b8521c44bb",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli --test search search_trace_01"
+  },
+  "evidence_note": {
+    "summary": "search_trace_01_* passed against the debug binary of the working tree (crates/canon-cli/tests/search.rs); full workspace nextest, clippy -D warnings, conformance and CLI spec drift green"
+  },
+  "evidence_sha": "86317ddd27d60358a7b3f1b8287c3a6554b4e6d7",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1,
+  "scenario_id": "search.trace.01",
+  "schema": 3,
+  "staging_id": "a4d3b8a7",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

@@ -1,0 +1,24 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-07-31T15:10:48.976344Z",
+  "authority": "unrecorded",
+  "digest": "sha256:90d1bf4789381e9026e6b68340d70d3128df99088e3a9d008a6650cf4828d77a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-learn --lib"
+  },
+  "evidence_note": {
+    "command_result": "test result: ok. 199 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s",
+    "summary": "Trajectory.run_id is additive and absent when unset"
+  },
+  "kind": "evidence",
+  "run_seq": 8,
+  "schema": 3,
+  "staging_id": "74edc167dab0",
+  "task_id": "s42-close-the-open-loops#3.1",
+  "verification": "faithful"
+}

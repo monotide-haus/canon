@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.463006Z",
+  "authority": "unrecorded",
+  "digest": "sha256:c34e92b9e7e920c857527054f8742f07be89543fbb3984dc165bf79f7d368ca5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test gate gate_task_reports_an_unknown_task_id_as_a_usage_failure"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 6,
+  "scenario_id": "gate.task.06",
+  "schema": 3,
+  "staging_id": "d6e278c7ad2c",
+  "verification": "faithful"
+}

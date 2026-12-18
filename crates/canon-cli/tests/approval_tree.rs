@@ -150,12 +150,19 @@ fn repo() -> TempDir {
             .collect(),
     );
     ledger.write(&subject).unwrap();
-    write(
+    let seeded_brief = "## Why\n\nSeeded.\n\nApproved: Journey 2026-10-12 — \"go\"\n";
+    write(r, ".canon/changes/add-cart/brief.md", seeded_brief);
+    write_approved_change_state(
         r,
-        ".canon/changes/add-cart/brief.md",
-        "## Why\n\nSeeded.\n\nApproved: Journey 2026-10-12 — \"go\"\n",
+        "add-cart",
+        seeded_brief,
+        chrono::DateTime::parse_from_rfc3339("2026-10-12T00:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc),
+        None,
     );
     write(r, CHORE_BRIEF, CHORE);
+    write(r, ".canon/format", "0.58\n");
     commit_all(r, "setup");
 
     ok(
@@ -220,14 +227,55 @@ fn approve(repo: &Path) {
     );
 }
 
-/// A chore approval written as 0.36 wrote it: no recorded tree, no digest.
-fn approve_as_before_0_37(repo: &Path) {
-    let at = (Utc::now() + Span::seconds(3)).to_rfc3339_opts(SecondsFormat::Secs, true);
-    write(
-        repo,
-        CHORE_BRIEF,
-        &format!("{CHORE}\nApproved: Journey {at} — \"go\"\n"),
+/// Write a gen-3 `change_state` `approved` record with `code_tree: None` (0.58b F4).
+fn write_approved_change_state(
+    repo: &Path,
+    change: &str,
+    brief_text: &str,
+    at: chrono::DateTime<Utc>,
+    relay: Option<&ApprovalRelay>,
+) {
+    let digest = canon_cli::brief::brief_digest(brief_text);
+    let ledger = GitTier::new(repo.join(".canon/ledger"));
+    let existing = ledger
+        .read(&canon_store::tier::TierQuery::kind(RecordKind::ChangeState))
+        .map_or_default(|r| r.records);
+    let supersedes = existing
+        .iter()
+        .filter_map(|raw| serde_json::from_value::<canon_model::ChangeState>(raw.0.clone()).ok())
+        .filter(|cs| cs.change_id.as_str() == change)
+        .max_by_key(|cs| cs.envelope.at)
+        .and_then(|cs| cs.envelope.digest);
+    let mut env = Envelope::current(
+        RecordKind::ChangeState,
+        at,
+        Actor::new("Journey", RoleId::parse("human").unwrap()),
     );
+    env.authority = Some("decision:direct".to_string());
+    env.activity = Some(canon_model::RecordActivity::Approval);
+    let mut cs = canon_model::ChangeState::new(
+        env,
+        ChangeId::parse(change).unwrap(),
+        canon_model::ChangeDecision::Approved,
+        "go",
+        Vec::new(),
+        "Journey",
+    );
+    cs.brief_digest = Some(digest);
+    cs.words = Some("go".to_string());
+    cs.meaning = Some(canon_model::ApprovalMeaning::Approval);
+    cs.supersedes = supersedes;
+    cs.relay = relay.cloned();
+    ledger.write(&cs).unwrap();
+}
+
+/// A chore approval written with no recorded code tree (as pre-0.37 approvals).
+fn approve_as_before_0_37(repo: &Path) {
+    let dt = Utc::now() + Span::seconds(3);
+    let at = dt.to_rfc3339_opts(SecondsFormat::Secs, true);
+    let approved = format!("{CHORE}\nApproved: Journey {at} — \"go\"\n");
+    write(repo, CHORE_BRIEF, &approved);
+    write_approved_change_state(repo, "bump-client", &approved, dt, None);
 }
 
 fn approval_line(brief: &str) -> String {
@@ -833,8 +881,9 @@ fn gate_approval_tree_09_a_line_from_before_0_37_is_read_with_no_error_and_no_ne
     let dir = repo();
     let r = dir.path();
     other_change_edits_code(r);
-    let at = (Utc::now() + Span::seconds(3)).to_rfc3339_opts(SecondsFormat::Secs, true);
-    for relay in [
+    let dt = Utc::now() + Span::seconds(3);
+    let at = dt.to_rfc3339_opts(SecondsFormat::Secs, true);
+    for (idx, relay) in [
         None,
         Some(ApprovalRelay {
             role: "planner".into(),
@@ -843,7 +892,10 @@ fn gate_approval_tree_09_a_line_from_before_0_37_is_read_with_no_error_and_no_ne
             approver: None,
             answer: None,
         }),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let approved = canon_cli::brief_approve::approved_text(
             CHORE,
             "Journey",
@@ -855,6 +907,13 @@ fn gate_approval_tree_09_a_line_from_before_0_37_is_read_with_no_error_and_no_ne
         )
         .unwrap();
         write(r, CHORE_BRIEF, &approved);
+        write_approved_change_state(
+            r,
+            "bump-client",
+            &approved,
+            dt + Span::seconds(i64::try_from(idx).unwrap()),
+            relay.as_ref(),
+        );
         assert!(!approval_line(&approved).contains("code tree"));
 
         let status = status_json(r);

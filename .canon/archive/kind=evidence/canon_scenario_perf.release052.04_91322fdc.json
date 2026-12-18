@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl052",
+    "role": "implementer",
+    "session_id": "s-0-52-impl"
+  },
+  "at": "2026-12-07T13:02:14.684772855Z",
+  "attachments": [
+    {
+      "path": "ev-release-check.log",
+      "sha256": "dbe5a0d33b3a13fa26807b4ce88f978881e155a8b75f78c2570a098bdc96a17a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "4f203b69791939d57ff82dc72532b8aaab608b4b",
+  "digest": "sha256:90d9112125990c394400f0ec4dc76cc84fe7eae878c7b522b759be63c0dcbd39",
+  "evidence": {
+    "kind": "command-run",
+    "ref": "python3 scripts/test-start-cost.py at d6022a186 on forca-canon-e77bf8d8 (full052.sh release-check step) and in test.yml offline and bench-shape on GitHub (run 47810625655)"
+  },
+  "evidence_note": {
+    "command_result": "Ran 7 tests: OK",
+    "summary": "the start-cost check fails a count over its limit, a missing or broken limit file and callgrind output without a count, and measures a binary named relative to the checkout"
+  },
+  "evidence_sha": "d6022a186e34c66b018ab5727443c86dd63e7f11",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 4,
+  "scenario_id": "perf.release052.04",
+  "schema": 3,
+  "staging_id": "e0456218",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

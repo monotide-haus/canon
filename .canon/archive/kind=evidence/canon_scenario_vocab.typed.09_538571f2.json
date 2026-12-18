@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:30:44.140202873Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:ee25d8e3c3d5c8d55ebe8a3e1b087578eff1e850ed51bb0020fb4ad5b71f5cd7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-vocab --lib evidence_with_an_unchecked_extra_key_is_rejected_not_silently_passed"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 27,
+  "scenario_id": "vocab.typed.09",
+  "schema": 3,
+  "staging_id": "96134b4e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

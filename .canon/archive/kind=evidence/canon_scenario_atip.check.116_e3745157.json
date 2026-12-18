@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l2b",
+    "role": "implementer",
+    "session_id": "s-0-35-check-l2b"
+  },
+  "at": "2026-11-02T20:59:02.269671Z",
+  "attachments": [
+    {
+      "case": "atip_check_116_a_not_run_command_refused_at_its_start_by_a_precondition_is_unprovided_with_its_code_and_any_other_refusal_is_a_fixture_error",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit-0-35-check-l2b.xml",
+      "sha256": "0474b61edd76c1a02fe258e23714470da9fa4aff0e4cf4633e6002e9dfc175bf"
+    },
+    {
+      "case": "atip_check_116_a_command_that_ends_on_its_own_before_or_after_its_first_document_is_a_fixture_error_and_no_check_runs",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit-0-35-check-l2b.xml",
+      "sha256": "0474b61edd76c1a02fe258e23714470da9fa4aff0e4cf4633e6002e9dfc175bf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "20fe1f32037994a8b834db07968a075fb306f935",
+  "digest": "sha256:420865d387d1b8d74343e5750d2835a99e6d3bc1edb60a8d93b8db55c07128fd",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit-0-35-check-l2b.xml"
+  },
+  "evidence_sha": "aa6ca67b67d6b4d1795fb533fc25d1c7993a3ba7",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 555,
+  "scenario_id": "atip.check.116",
+  "schema": 3,
+  "staging_id": "4df40987",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

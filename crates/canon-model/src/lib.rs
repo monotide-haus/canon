@@ -36,7 +36,14 @@ pub mod schema_export;
 pub mod secret_scan;
 pub mod trust;
 
-pub use approval::{approval_payload_bytes, ApprovalPayload, APPROVAL_NAMESPACE};
+pub use approval::{
+    build_dsse_envelope, decode_ed25519_signature, decode_spki_base64, dsse_pae,
+    ed25519_raw_public_key, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest, ApprovalKey,
+    DsseEnvelope, DsseSignature, RetiredApproval, RiskApprovalStatement, SignatureDecodeError,
+    StrategyPromotionStatement, StrategyRollbackStatement, ED25519_ALGORITHM, ED25519_SPKI_LEN,
+    ED25519_SPKI_PREFIX, RISK_APPROVAL_PAYLOAD_TYPE, STRATEGY_PROMOTION_PAYLOAD_TYPE,
+    STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+};
 pub use envelope::{Actor, CanonRecord, Envelope, RecordActivity, RecordKind};
 pub use evidence::{
     validate_evidence, validate_evidence_batch, EvidenceViolation, FailureClass, RawRecord,
@@ -55,18 +62,20 @@ pub use jcs::{canonicalize_value, is_valid_jcs_digest, record_jcs_digest};
 pub use provenance::{
     decision_authority, delegation_authority, is_valid_authority, policy_authority,
     validate_quote_source, ApprovalMeaning, EvidenceJudgmentKind, QuotedFrom, RecordPointer,
-    TextQuote, UNAPPROVED_POLICY_AUTHORITY,
+    TextQuote, UNAPPROVED_POLICY_AUTHORITY, UNRECORDED_AUTHORITY,
 };
 pub use records::{
     ApprovalRelay, AuditResult, BriefOverride, Change, ChangeDecision, ChangeState, ChangeStatus,
     CheckPin, CiReport, CiRun, ContextSnapshot, Divergence, DivergenceFields, DivergenceStatus,
     EvidenceApproval, EvidenceAttachment, EvidenceAudit, EvidencePin, EvidenceRecord,
-    EvidenceVerdict, Finding, FindingDisposition, FindingSeverity, PinnedSpec, PlanReview,
-    PlanVerdict, PlanVerdictError, PolicySnapshot, ProofLevel, ProvenanceRef, Reopen, ReportFormat,
-    ReportOutcome, Review, ReviewArtifact, ReviewOutcome, ReviewPins, Run, RunLineage, RunStatus,
-    Scenario, ScenarioStep, SkillSnapshot, StatusOverride, StatusReason, StepOrigin, StrategyItem,
-    StrategyRef, Subject, SubjectStatus, Task, TaskStatus, Trajectory, VerifyVerdict,
-    WaivedViolation, WorkflowEvent, WorkflowEventKind,
+    EvidenceVerdict, Finding, FindingDisposition, FindingSeverity, MigrationEventSummary,
+    PinnedSpec, PlanReview, PlanVerdict, PlanVerdictError, PolicySnapshot, PreservationEvent,
+    PreservationEventType, PreservationObject, PreservationOutcome, ProofLevel, ProvenanceRef,
+    Reopen, ReportFormat, ReportOutcome, Review, ReviewArtifact, ReviewOutcome, ReviewPins, Run,
+    RunLineage, RunStatus, Scenario, ScenarioStep, SkillSnapshot, StatusOverride, StatusReason,
+    StepOrigin, StrategyItem, StrategyPromotionApproval, StrategyRef, StrategyRollbackApproval,
+    Subject, SubjectStatus, Task, TaskStatus, Trajectory, VerifyVerdict, WaivedViolation,
+    WorkflowEvent, WorkflowEventKind,
 };
 pub use trust::{FlaggedOverlay, TrustLifecycle};
 

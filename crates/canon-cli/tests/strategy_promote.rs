@@ -22,16 +22,23 @@
 #[path = "support/hermetic.rs"]
 mod hermetic;
 use std::path::Path;
-use std::process::Command;
 
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine as _;
 use canon_ingest::verdict::{Becomes, Polarity, VerdictRow};
 use canon_learn::{
     ParquetStrategyStore, ParquetTrajectoryStore, PromotionApproval, PromotionEvaluation,
     PromotionEvaluationFields, StrategyId, StrategyItem, StrategyItemFields, StrategyLifecycle,
     StrategyStore, Trajectory, TrajectoryId, TrajectoryStore, TrajectoryVerdict, VerdictOutcome,
 };
+use canon_model::approval::{
+    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, ApprovalKey, StrategyPromotionStatement,
+    ED25519_ALGORITHM, STRATEGY_PROMOTION_PAYLOAD_TYPE,
+};
 use canon_model::ids::{regime_key, RegimeKey, RoleId};
 use chrono::{Duration, Utc};
+use ring::rand::SystemRandom;
+use ring::signature::{Ed25519KeyPair, KeyPair as _};
 
 /// The single regime every fixture in this file shares — the strategy
 /// and its corroborating trajectories MUST agree on it, because
@@ -147,70 +154,49 @@ fn git_tier_file(repo: &Path, id: &StrategyId) -> std::path::PathBuf {
         .join(format!("{id}.md"))
 }
 
-/// Configures `.canon/policy.yaml` to pin an `allowed_signers` file
-/// holding a freshly generated ed25519 key for principal `alice`, and
-/// returns the private key path an external signer would use.
-fn pin_approval_signer(repo: &Path) -> std::path::PathBuf {
+struct SignerKey {
+    keypair: Ed25519KeyPair,
+    fingerprint: String,
+}
+
+/// Configures `.canon/policy.yaml` to pin an Ed25519 JSON `allowed-signers.json`
+/// file holding a freshly generated key for principal `alice`.
+fn pin_approval_signer(repo: &Path) -> SignerKey {
     let canon_dir = repo.join(".canon");
     std::fs::create_dir_all(&canon_dir).unwrap();
-    let private_key = repo.join("approval_ed25519");
-    let generated = Command::new("ssh-keygen")
-        .args([
-            "-q",
-            "-t",
-            "ed25519",
-            "-N",
-            "",
-            "-C",
-            "canon-learn-promote-test",
-            "-f",
-        ])
-        .arg(&private_key)
-        .output()
-        .expect("spawn ssh-keygen");
-    assert!(
-        generated.status.success(),
-        "ssh-keygen key generation failed: {}",
-        String::from_utf8_lossy(&generated.stderr)
-    );
-    let public_key = std::fs::read_to_string(private_key.with_extension("pub")).unwrap();
+    let rng = SystemRandom::new();
+    let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng).expect("Ed25519 key generation");
+    let keypair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).expect("Ed25519 key decode");
+    let raw: [u8; 32] = keypair.public_key().as_ref().try_into().unwrap();
+    let spki_der = ed25519_spki_der(&raw);
+    let fingerprint = ed25519_spki_fingerprint(&spki_der).expect("fingerprint");
+    let signers_json = serde_json::json!([{
+        "principal": "alice",
+        "algorithm": ED25519_ALGORITHM,
+        "public_key": BASE64_STANDARD.encode(spki_der),
+    }]);
     std::fs::write(
-        canon_dir.join("allowed_signers"),
-        format!("alice {public_key}"),
+        canon_dir.join("allowed-signers.json"),
+        serde_json::to_vec_pretty(&signers_json).unwrap(),
     )
     .unwrap();
     std::fs::write(
         canon_dir.join("policy.yaml"),
-        "approval:\n  allowed_signers: .canon/allowed_signers\n",
+        "approval:\n  allowed_signers: .canon/allowed-signers.json\n",
     )
     .unwrap();
-    private_key
-}
-
-fn ssh_sign(private_key: &Path, namespace: &str, payload: &[u8]) -> String {
-    let payload_file = tempfile::NamedTempFile::new().unwrap();
-    std::fs::write(payload_file.path(), payload).unwrap();
-    let output = Command::new("ssh-keygen")
-        .args(["-Y", "sign", "-f"])
-        .arg(private_key)
-        .args(["-n", namespace])
-        .arg(payload_file.path())
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "ssh-keygen signing failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    std::fs::read_to_string(format!("{}.sig", payload_file.path().display())).unwrap()
+    SignerKey {
+        keypair,
+        fingerprint,
+    }
 }
 
 /// Writes a passing paired evaluation for `candidate` and a human
-/// approval of it signed by `alice`, returning their file paths.
+/// approval of it signed by `alice` with Ed25519 DSSE, returning their file paths.
 fn write_approved_bundle(
     repo: &Path,
     candidate: &StrategyItem,
-    private_key: &Path,
+    signer: &SignerKey,
 ) -> (
     std::path::PathBuf,
     std::path::PathBuf,
@@ -255,23 +241,24 @@ fn write_approved_bundle(
         true,
         approved_at,
     );
-    let payload = canon_model::approval_payload_bytes(&canon_model::ApprovalPayload {
-        namespace: "canon-learning-approval-v1",
-        subject: &format!("strategy:{}", candidate.id),
-        project: None,
-        artifact_sha: &evaluation.digest(),
-        run_id: None,
-        surface: &[],
-        effects: &[],
-        actor: "alice",
-        timestamp: &approved_at,
-    });
-    approval.signature = Some(ssh_sign(
-        private_key,
-        "canon-learning-approval-v1",
-        &payload,
-    ));
+    let statement = StrategyPromotionStatement {
+        signer: "alice".to_string(),
+        signed_at: approved_at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
+        meaning: "approval".to_string(),
+        key: ApprovalKey {
+            algorithm: ED25519_ALGORITHM.to_string(),
+            fingerprint: signer.fingerprint.clone(),
+        },
+        strategy: candidate.id.to_string(),
+        evaluation_digest: evaluation.digest(),
+        approver_role: "human".to_string(),
+    };
+    let payload_bytes = statement.jcs_bytes().expect("statement JCS");
+    let pae = dsse_pae(STRATEGY_PROMOTION_PAYLOAD_TYPE, &payload_bytes);
+    let sig = signer.keypair.sign(&pae);
+    approval.signature = Some(BASE64_STANDARD.encode(sig.as_ref()));
     approval.signer_key = Some("alice".to_string());
+    approval.key_fingerprint = Some(signer.fingerprint.clone());
     approval.integrity_digest = approval.recomputed_integrity_digest();
     let evaluation_path = repo.join("evaluation.json");
     let approval_path = repo.join("approval.json");

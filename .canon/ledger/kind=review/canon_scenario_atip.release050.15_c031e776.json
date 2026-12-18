@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "reviewer",
+    "session_id": "ses_d215f81f4e5952b8f0c47c49"
+  },
+  "at": "2026-12-15T10:29:00.146400Z",
+  "authority": "unrecorded",
+  "code_tree": "ad708157c274cb2ea28b87bab9575b53808a65cf",
+  "digest": "sha256:07b0bbf242f306b65bc040370c19f7cc093ca9669eb21091f6bbe3d58d3d8ec3",
+  "kind": "review",
+  "pin": "f42683c860b48ab7e5e9de011636bbdb6eb2080f",
+  "pins": {
+    "checks": [
+      {
+        "checks": [],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "7b8061c5219f06e3e2d2c718a040a1c49bcc1e6cb8b70aacb3424383680ad1e7",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/specs"
+  },
+  "review_id": "01M9WKZ5KJQAX097NQ9K0X2M6M",
+  "reviewer": "canon-owner",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-opus-5-5",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "atip.release050.15",
+  "schema": 3,
+  "worktree_dirty": false
+}

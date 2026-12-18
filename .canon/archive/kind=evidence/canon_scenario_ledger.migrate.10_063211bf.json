@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-031-r",
+    "role": "implementer",
+    "session_id": "canon-impl-031-r-2026-10-28"
+  },
+  "at": "2026-10-28T10:24:56.919490Z",
+  "attachments": [
+    {
+      "case": "ledger_migrate_10_sqlite_rows_take_their_0_30_keys",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/031r-junit.xml",
+      "sha256": "b7e4a2362608d1a8144d1763a7b84870ce4fbd5aa2529d2b0af2f5fae0f2abb9"
+    },
+    {
+      "case": "ledger_migrate_10_a_postgres_row_holding_a_planned_key_with_other_json_refuses_the_run",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/031r-junit.xml",
+      "sha256": "b7e4a2362608d1a8144d1763a7b84870ce4fbd5aa2529d2b0af2f5fae0f2abb9"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "58d375c7471d005928f5ec57ef66bcfda918ca7c",
+  "digest": "sha256:eee124ef6039bf956207ffe95abe4c2fbf8cf7af42bb1ae654baaa53d6dc98b6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/031r-junit.xml"
+  },
+  "evidence_sha": "eac30bbcc34f1d90101b95d81d0fd4cb509525f3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 71,
+  "scenario_id": "ledger.migrate.10",
+  "schema": 3,
+  "staging_id": "7886075c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

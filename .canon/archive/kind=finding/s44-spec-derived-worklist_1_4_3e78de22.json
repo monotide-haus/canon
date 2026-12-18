@@ -1,0 +1,20 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-04T06:45:29.142963Z",
+  "authority": "unrecorded",
+  "change_id": "s44-spec-derived-worklist",
+  "digest": "sha256:85a7eeb2885b3f367c2996971969f3d435679a531307ec8348ce42a3b9ed864d",
+  "disposition": "open",
+  "file_ref": "openspec/changes/s44-spec-derived-worklist/tasks.md:19-22",
+  "kind": "finding",
+  "reviewer": "SpecCritic",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "blocker",
+  "summary": "Blast radius wrong: six struct-literal compile breaks unbudgeted and canon evidence add named as a GateContext site it is not"
+}

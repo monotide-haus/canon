@@ -1,0 +1,35 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-relay",
+    "role": "reviewer",
+    "session_id": "s-0-32-relay-rev"
+  },
+  "at": "2026-10-30T15:52:50.534412Z",
+  "authority": "unrecorded",
+  "code_tree": "c45a89c249b08bb6c24770419bf23d40f4295bd5",
+  "digest": "sha256:87cad425c9114f27ed48e276179337d4337af26d3592faa16dca0fa7e90d5b9f",
+  "kind": "review",
+  "pin": "639d675389e29f757b9d83d77fb9be87470b0692",
+  "pins": {
+    "checks": [
+      {
+        "checks": [],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "81e14bc456d8d711441b5e5a7eaa0678705474687b9e5ae12be9d4bc8ffa43dc",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-32-relay-approval/brief.md"
+  },
+  "review_id": "01M66R72K63NYMWS97HXHSQGXF",
+  "reviewer": "rev-relay",
+  "reviewer_harness": "omp",
+  "scenario_id": "subject.lifecycle.57",
+  "schema": 3,
+  "worktree_dirty": false
+}

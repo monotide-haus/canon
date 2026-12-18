@@ -1,0 +1,23 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-018-n5",
+    "role": "reviewer",
+    "session_id": "review-018-n5"
+  },
+  "at": "2026-10-12T15:22:31.046362Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-18-n5-review",
+  "digest": "sha256:bb3d4459c013ce7e2d6af8f4cfda7dbe449115d6eb8db9150580168361597917",
+  "disposition": "fixed",
+  "file_ref": "examples/platformer/tests/movement.test.ts:125-145",
+  "kind": "finding",
+  "resolution_sha": "5fc74300926962f4eab271b252f9fb9ce0272a3e",
+  "reviewed_sha": "27e029ada53f44b272f305ae66a96cb85080771b",
+  "reviewer": "canon-reviewer-018-n5",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "movement.03 test pinned the buffered jump on L+1 while the scenario says the landing frame"
+}

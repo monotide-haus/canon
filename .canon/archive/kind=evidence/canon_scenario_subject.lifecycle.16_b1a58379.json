@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-08T17:41:13.168086Z",
+  "authority": "unrecorded",
+  "digest": "sha256:25d05f33509f9f663b66528e5b8481682931413d6c324a839184381bc803a2e9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test subject an_override_records_the_reason_and_gate_check_lists_an_advisory"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 16,
+  "scenario_id": "subject.lifecycle.16",
+  "schema": 3,
+  "staging_id": "db8ef29ef4cb",
+  "verification": "faithful"
+}

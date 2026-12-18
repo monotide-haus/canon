@@ -14,8 +14,8 @@ use std::process::{Command, Output};
 
 use canon_model::{
     Actor, Change, ChangeId, ChangeStatus, Envelope, EvidenceRecord, EvidenceVerdict, Finding,
-    FindingSeverity, ProjectId, ProvenanceRef, RecordKind, Review, RoleId, ScenarioId, SessionId,
-    Sha, Subject, SubjectId, SubjectStatus,
+    FindingSeverity, ProjectId, ProvenanceRef, RecordActivity, RecordKind, Review, RoleId,
+    ScenarioId, SessionId, Sha, Subject, SubjectId, SubjectStatus,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
@@ -57,6 +57,12 @@ fn repo() -> TempDir {
     let dir = TempDir::new().unwrap();
     git_seed(dir.path());
     std::fs::write(dir.path().join("canon.yaml"), CANON_YAML).unwrap();
+    std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
+    std::fs::write(
+        dir.path().join(canon_model::paths::FORMAT_FILE),
+        format!("{}\n", canon_model::paths::FORMAT_VERSION),
+    )
+    .unwrap();
     dir
 }
 
@@ -90,8 +96,7 @@ fn ledger(repo: &Path) -> GitTier {
 }
 
 fn seed_change(repo: &Path, change_id: &str) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Change,
         Utc::now(),
         Actor::new("importer", RoleId::parse("planner").unwrap()),
@@ -122,8 +127,7 @@ fn seed_subject_with_changes(
     scenarios: &[&str],
     changes: &[&str],
 ) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Subject,
         Utc::now(),
         Actor::new("canon", RoleId::parse("implementer").unwrap()),
@@ -159,12 +163,12 @@ fn seed_subject_with_changes(
 }
 
 fn seed_scenario_verdict(repo: &Path, scenario: &str, verdict: EvidenceVerdict) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Evidence,
         Utc::now(),
         Actor::new("reviewer-1", RoleId::parse("reviewer").unwrap()),
-    );
+    )
+    .with_activity(RecordActivity::Verification);
     let record = EvidenceRecord::new(
         envelope,
         None,
@@ -184,11 +188,12 @@ const APPROVED: &str = "Approved: Journey 2026-10-12 — \"승인. 네 가정대
 fn write_brief(repo: &Path, change: &str, body: &str) {
     let dir = repo.join(".canon/changes").join(change);
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(
-        dir.join("brief.md"),
-        format!("## Why\n\nSeeded brief.\n\n{body}"),
-    )
-    .unwrap();
+    let full = format!("## Why\n\nSeeded brief.\n\n{body}");
+    std::fs::write(dir.join("brief.md"), &full).unwrap();
+    if let Some(line) = canon_ingest::markdown::field(&full, "Approved:") {
+        let at = canon_cli::brief::approved_at(line).unwrap_or_else(Utc::now);
+        support::seed_approved_change_state_at(repo, change, &full, at);
+    }
 }
 
 fn query_subjects(repo: &Path, extra: &[&str]) -> Value {
@@ -1084,7 +1089,8 @@ fn seed_attested_subject_with(repo: &Path, session: Option<&str>, status: Subjec
     if let Some(session) = session {
         actor = actor.with_session(SessionId::parse(session).unwrap());
     }
-    let envelope = Envelope::new(1, RecordKind::Evidence, Utc::now(), actor);
+    let envelope = Envelope::current(RecordKind::Evidence, Utc::now(), actor)
+        .with_activity(RecordActivity::Verification);
     let record = EvidenceRecord::new(
         envelope,
         None,
@@ -1157,12 +1163,12 @@ fn seed_review(repo: &Path, reviewer: &str, actor: &str) {
 }
 
 fn seed_blocker(repo: &Path, fixed_after: Option<i64>) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Finding,
         Utc::now(),
         Actor::new("reviewer-2", RoleId::parse("reviewer").unwrap()),
-    );
+    )
+    .with_activity(RecordActivity::FindingRaised);
     let finding = Finding::new(
         envelope,
         ChangeId::parse("c-demo").unwrap(),
@@ -1177,6 +1183,7 @@ fn seed_blocker(repo: &Path, fixed_after: Option<i64>) {
         Some(seconds) => {
             let mut fixed = finding.fixed_by(Sha::parse("c".repeat(40)).unwrap());
             fixed.envelope.at += chrono::Duration::seconds(seconds);
+            fixed.envelope.activity = Some(RecordActivity::FindingClosed);
             fixed
         }
     };
@@ -1187,12 +1194,12 @@ fn seed_blocker(repo: &Path, fixed_after: Option<i64>) {
 /// review of it, both after the blocker was raised and closed.
 fn seed_reverification(repo: &Path, scenario: &str) {
     let later = |seconds: i64| Utc::now() + chrono::Duration::seconds(seconds);
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Evidence,
         later(10),
         Actor::new("impl-agent", RoleId::parse("implementer").unwrap()),
-    );
+    )
+    .with_activity(RecordActivity::Verification);
     let evidence = EvidenceRecord::new(
         envelope,
         None,
@@ -1528,8 +1535,7 @@ fn gate_check_reports_unreviewed_and_open_blocker_for_an_in_scope_subject() {
     seed_blocker(dir.path(), None);
     // Reached `verifying` with no guard in the way (e.g. before the
     // policy existed): the gate must still see it.
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Subject,
         Utc::now() + chrono::Duration::seconds(2),
         Actor::new("canon", RoleId::parse("implementer").unwrap()),
@@ -2889,12 +2895,12 @@ fn subject_lifecycle_32_shipping_a_reopened_subject_runs_every_guard_again() {
 
     seed_blocker(dir.path(), Some(5));
     seed_reverification(dir.path(), "world.demo.01");
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Evidence,
         Utc::now() + chrono::Duration::seconds(10),
         Actor::new("impl-agent", RoleId::parse("implementer").unwrap()),
-    );
+    )
+    .with_activity(RecordActivity::Verification);
     let evidence = EvidenceRecord::new(
         envelope,
         None,
@@ -3068,7 +3074,8 @@ fn the_ship_guard_refuses_brief_blockers_and_only_the_briefs_own_waiver_clears_t
     );
 
     let waiver = format!("---\nwaive:\n  - rule: brief.flow-uncovered\n    section: flow\n    reason: \"world.demo.01 predates flow tags\"\n---\n\n{}", prd_brief_with(""));
-    std::fs::write(dir.path().join(".canon/changes/c-demo/brief.md"), waiver).unwrap();
+    std::fs::write(dir.path().join(".canon/changes/c-demo/brief.md"), &waiver).unwrap();
+    support::seed_approved_change_state(dir.path(), "c-demo", &waiver);
     let out = run(
         dir.path(),
         &["subjects", "move", "demo-subject", "--to", "shipped"],

@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-check-0-35",
+    "role": "reviewer",
+    "session_id": "s-0-35-check-rev"
+  },
+  "at": "2026-11-02T10:28:51.349685Z",
+  "authority": "unrecorded",
+  "code_tree": "270bae3f4c4f512bcf367a5df596b50ab839b177",
+  "digest": "sha256:9615584e54db82912edc0c3f90f268186d27534364dd0302be5adb5a34c50ce6",
+  "kind": "review",
+  "pin": "180496f738748c6fbe0d4f2a563a60a7409aa669",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_check_89_a_fixture_call_refused_with_a_registered_precondition_code_makes_the_checks_that_run_it_unprovided_and_names_the_code"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "a72fef1e1f6e6abd134c23aaa3cc0f0d183ccda71729b51bf2e8b52d997b1701",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-35-check-fixture/brief.md"
+  },
+  "review_id": "01M6DWW00NMENYS9ZY5ST3G7KR",
+  "reviewer": "rev-check-0-35",
+  "scenario_id": "atip.check.89",
+  "schema": 3,
+  "worktree_dirty": false
+}

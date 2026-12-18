@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-10T16:00:19.927691Z",
+  "authority": "unrecorded",
+  "digest": "sha256:08eef3fa2159a3e1c4d897552801d277b31d3d2840c4be4588362499227333d2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test status status_treats_an_invalid_coverage_policy_as_a_blocking_gap"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 11,
+  "scenario_id": "context.status.11",
+  "schema": 3,
+  "staging_id": "aa4268aabacc",
+  "verification": "faithful"
+}

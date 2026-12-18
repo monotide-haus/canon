@@ -1,0 +1,27 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-028",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-028-2"
+  },
+  "at": "2026-10-23T15:06:27.761235951Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-28",
+  "code_tree": "d4c959e50ef49b38b33e9d5cbdb51c73edc4d663",
+  "digest": "sha256:d0b24085af57aa0dd4310d4fb7a5fc57abed0e1529922813c39f003623630d1a",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/src/cli/finding.rs:10",
+  "kind": "finding",
+  "resolution_code_tree": "7c7d06847373654dafedac3630eedcda014eea0e",
+  "resolution_sha": "7e95cd1df901a7bcf04861ca597da3414ed794ad",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "addf4e86537b6482ea8be249c265f2fe2f65f9ae",
+  "reviewer": "canon-reviewer-028",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "Standards pass: `canon finding add --help` is stale against 0.28: it says --resolution-rev is 'never resolved, never read' (the option line and finding.rs:1240 resolve it to a full sha) and 'nothing here is gated' (open-blocker is a gate/ship-guard violation); the test finding_add_help_states_it_is_an_observation_and_names_what_canon_skips pins that wrong wording",
+  "worktree_dirty": false
+}

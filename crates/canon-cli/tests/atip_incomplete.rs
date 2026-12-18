@@ -185,6 +185,7 @@ const INCOMPLETE: &[(&str, bool, &[&str])] = &[
             "BRIEF_INVALID",
             "BRIEF_WRITE_FAILED",
             "POLICY_APPROVAL_FAILED",
+            "WRITE_FAILED",
         ],
     ),
     ("CHANGE_ADOPTION_INCOMPLETE", false, &["WRITE_FAILED"]),
@@ -247,7 +248,11 @@ const REFUSAL_REASONS: &[&str] = &[
 const STOPPING_CODES: &[(&str, &[&str])] = &[
     (
         "BRIEF_APPROVAL_INCOMPLETE",
-        &["BRIEF_WRITE_FAILED", "POLICY_APPROVAL_FAILED"],
+        &[
+            "BRIEF_WRITE_FAILED",
+            "POLICY_APPROVAL_FAILED",
+            "WRITE_FAILED",
+        ],
     ),
     ("EVIDENCE_INCOMPLETE", &["PROMOTION_FAILED"]),
 ];

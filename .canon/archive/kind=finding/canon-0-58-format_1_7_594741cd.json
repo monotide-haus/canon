@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-058-r1",
+    "role": "reviewer",
+    "session_id": "ac9337d2-454c-40ba-b7d0-0733e7279719"
+  },
+  "at": "2026-12-16T14:24:07.716586Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:e89abac82bf56900587922f2f0ea3b8eedbd90c2e78417447251cd29d30d73b5",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:3",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZKA0CSW94G1715P0RBSNQP",
+  "reviewed_sha": "6f9adc894b836ee92ac602aaa1061655ff822ed3",
+  "reviewer": "canon-reviewer-058-r1",
+  "round": 1,
+  "schema": 3,
+  "seq": 7,
+  "severity": "blocker",
+  "summary": "P1: Deletion is correct. Same-day public release and cross-owner coordination require contact, and obtaining the owner's recorded policy decision requires hands. No paid purchase or service is specified.",
+  "worktree_dirty": false
+}
