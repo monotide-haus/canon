@@ -217,7 +217,11 @@ fn run() -> ExitCode {
     let code = canon_cli::remote::write::end_for_call(run_code);
     if code == ExitCode::SUCCESS {
         if let Some(pending) = idempotency_pending {
-            let _ = pending.commit(canon_cli::json_out::take_last_success_envelope());
+            if let Err(err) = pending.commit(canon_cli::json_out::take_last_success_envelope()) {
+                if !atip::json_mode() {
+                    eprintln!("warning: could not persist idempotency receipt: {err}");
+                }
+            }
         }
     }
     // The tests' way to keep the lock held past the last effect, to see another writer wait for it and a killed holder release it.
