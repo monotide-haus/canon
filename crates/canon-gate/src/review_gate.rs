@@ -96,7 +96,7 @@ use canon_model::{
     Review, Scenario, SpecDigest, StatusOverride, Subject, SubjectId, SubjectStatus,
 };
 
-use crate::context::GateContext;
+use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
 use crate::freshness::{
     current_checks, drift, scenario_evidence, scenarios_without_evidence_after, Drift,
@@ -693,6 +693,90 @@ pub fn review_gap(
     )
 }
 
+/// Active ledger findings whose `(change_id, round, seq)` id is shared by two or
+/// more distinct findings (different [`Finding::identity_key()`]). Multiple versions
+/// of the same finding across disposition transitions share one `identity_key()` and
+/// fold into one entry, so they never collide.
+pub fn duplicate_finding_ids(ctx: &GateContext) -> Vec<Violation> {
+    let mut by_id: BTreeMap<(&str, u32, u32), Vec<&Finding>> = BTreeMap::new();
+    let mut max_seq_by_round: BTreeMap<(&str, u32), u32> = BTreeMap::new();
+    for finding in &ctx.findings {
+        let entry = max_seq_by_round
+            .entry((finding.change_id.as_str(), finding.round))
+            .or_insert(0);
+        if finding.seq > *entry {
+            *entry = finding.seq;
+        }
+    }
+    for &i in ctx.finding_fold() {
+        let finding = &ctx.findings[i];
+        by_id
+            .entry((finding.change_id.as_str(), finding.round, finding.seq))
+            .or_default()
+            .push(finding);
+    }
+    let mut violations = Vec::new();
+    for ((change_id, round, seq), mut group) in by_id {
+        if group.len() < 2 {
+            continue;
+        }
+        group.sort_by(|a, b| {
+            a.reviewer
+                .cmp(&b.reviewer)
+                .then_with(|| a.summary.cmp(&b.summary))
+                .then_with(|| a.envelope.at.cmp(&b.envelope.at))
+        });
+        let next_seq = max_seq_by_round
+            .get(&(change_id, round))
+            .copied()
+            .unwrap_or(seq)
+            .saturating_add(1);
+        let details = group
+            .iter()
+            .map(|f| {
+                let severity = match f.severity {
+                    FindingSeverity::Blocker => "blocker",
+                    FindingSeverity::ShouldFix => "should-fix",
+                    FindingSeverity::Note => "note",
+                };
+                format!(
+                    "reviewer `{}` ({}, {}, \"{}\")",
+                    f.reviewer,
+                    severity,
+                    f.disposition().as_str(),
+                    f.summary
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("; ");
+        violations.push(Violation::new(
+            FailureClass::FindingIdConflict,
+            format!("{change_id}#{round}.{seq}"),
+            format!(
+                "`{change_id}_{round}_{seq}` is shared by {} distinct findings in the active ledger ({details}); re-record one with `canon findings create --change {change_id} --round {round} --seq {next_seq} ...` and remove its colliding record file",
+                group.len()
+            ),
+        ));
+    }
+    violations
+}
+
+/// Unconditional gate check flagging distinct findings that collide on one
+/// `(change_id, round, seq)` id in the active ledger, regardless of policy
+/// settings or disposition.
+#[derive(Debug)]
+pub struct FindingIdConflictCheck;
+
+impl GateCheck for FindingIdConflictCheck {
+    fn name(&self) -> &'static str {
+        "finding-id-conflict"
+    }
+
+    fn run(&self, ctx: &GateContext) -> Vec<Violation> {
+        duplicate_finding_ids(ctx)
+    }
+}
+
 /// The latest version of every Finding per `(change_id, round, seq)`
 /// whose disposition is still `open` and whose severity is `blocker`,
 /// in natural-key order.
@@ -766,7 +850,7 @@ pub fn fixed_blockers(ctx: &GateContext) -> Vec<FixedBlocker<'_>> {
         })
         .map(|finding| FixedBlocker {
             finding,
-            closed: finding.envelope.at,
+            closed: finding.fixed_at.unwrap_or(finding.envelope.at),
         })
         .collect()
 }

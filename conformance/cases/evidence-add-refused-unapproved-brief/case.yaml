@@ -6,7 +6,7 @@ steps:
     exit: 2
   - args: [gate, promote]
     exit: 0
-  - args: [reviews, scenario, checkout.pay.01, --project, root, --actor, reviewer-2, --role, reviewer, --original-spec-ref, specs/kind=feature/area=checkout/add.feature]
+  - args: [reviews, scenario, checkout.pay.01, --project, root, --actor, reviewer-2, --session, sess-review, --role, reviewer, --original-spec-ref, specs/kind=feature/area=checkout/add.feature]
     exit: 0
   - args: [status]
     exit: 0

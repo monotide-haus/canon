@@ -221,6 +221,8 @@ fn repo_custom(policy: &str, approved: bool, late: impl FnOnce(&Path)) -> TempDi
                 "reviewer-2",
                 "--role",
                 "reviewer",
+                "--session",
+                "sess-review",
                 "--original-spec-ref",
                 "docs/prd.md",
             ],

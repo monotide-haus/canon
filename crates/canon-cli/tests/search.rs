@@ -207,6 +207,9 @@ fn review(repo: &Path, ids: &[&str], extra: &[&str]) -> String {
     if !extra.contains(&"--actor") {
         args.extend(["--actor", "rev"]);
     }
+    if !extra.contains(&"--session") {
+        args.extend(["--session", "sess-rev"]);
+    }
     args.extend_from_slice(extra);
     let out = canon(&args, repo);
     assert!(out.status.success(), "{}", text(&out));
@@ -1196,6 +1199,8 @@ fn search_query_08_the_graph_joins_records_by_reference_fields_commits_and_flow_
                 "rev",
                 "--role",
                 "reviewer",
+                "--session",
+                "sess-review",
                 "--rev",
                 &s2,
                 "--json",
@@ -1454,6 +1459,8 @@ fn search_trace_03_tracing_a_review_id_starts_from_every_review_the_run_wrote_an
             "rev",
             "--role",
             "reviewer",
+            "--session",
+            "sess-review",
             "--json",
         ],
         r,

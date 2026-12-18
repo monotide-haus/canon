@@ -95,8 +95,8 @@ pub struct ReviewOptions {
     /// The reviewer's role. Required unless the declared role (--as / CANON_ROLE) is implementer or reviewer, which it then defaults to
     #[arg(long, value_parser = crate::retrieve::parse_role, value_name = "ROLE")]
     pub role: Option<RoleId>,
-    /// The reviewing session (recorded as actor.session_id). Under require_review.distinct_actor a review whose session also attested the scenario's evidence does not count
-    #[arg(long = "session", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
+    /// The reviewing session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused; a signed review requires a session distinct from any target evidence or change-author session (REVIEW_DENIED)
+    #[arg(long = "session", env = "CANON_SESSION", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
     pub session_id: Option<canon_model::SessionId>,
     /// How the reviewer's run ended: signed (an approval), indeterminate (ran, reached no verdict) or unavailable (could not run). Only signed counts; the others are recorded as review gaps
     #[arg(long, default_value = "signed", value_parser = crate::review::outcome_parser(), value_name = "REVIEW_OUTCOME")]

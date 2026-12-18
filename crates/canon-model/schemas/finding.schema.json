@@ -69,6 +69,14 @@
         "null"
       ]
     },
+    "fixed_at": {
+      "description": "Preserved close timestamp when a `fixed` finding's `resolution_sha` is updated to a\nsquash-merged or rebased commit with the same `resolution_code_tree` (0.58 F2 / #288).\n`canon_gate::review_gate::fixed_blockers` uses `fixed_at.unwrap_or(envelope.at)` so\npost-fix evidence recorded before the SHA update stays valid. Absent on ordinary closes.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
     "introduced_by": {
       "description": "The commit that introduced the defect — see this type's doc:\n`None` means UNSOURCED, never \"no cause\", and is one of the two\nreasons a derived fix-of-fix count UNDER-counts.",
       "anyOf": [

@@ -647,6 +647,19 @@ const REPORT_CHECK_FAILED_REASONS: &[ReasonInfo] = &[ReasonInfo {
     meaning: "`report check` found the report missing or out of date",
     fix: "Run `canon report build` or `canon report snapshot` to refresh the report.",
 }];
+
+const REVIEW_DENIED_REASONS: &[ReasonInfo] = &[
+    ReasonInfo {
+        reason: "SELF_REVIEW",
+        meaning: "the reviewing session matches a session that attested the target evidence or authored the target change's brief; nothing was written",
+        fix: "Have an independent reviewer in a separate session run `canon reviews scenario` or `canon reviews change` (clear inherited harness session variables if starting a separate session).",
+    },
+    ReasonInfo {
+        reason: "SESSION_REQUIRED",
+        meaning: "a signed `reviews scenario` or `reviews change` was invoked without a session (`--session`, `CANON_SESSION`, or a harness session variable); nothing was written",
+        fix: "Run from an independent session and pass `--session <your session id>`, set `CANON_SESSION`, or run under a harness that sets `PI_SESSION_ID`, `CLAUDE_SESSION_ID`, or `ANTIGRAVITY_CONVERSATION_ID`.",
+    },
+];
 const CODES: &[CodeInfo] = &[
     CodeInfo::of("ACTOR_DENIED", Condition::Denied, "this leaf records a human's decision (`briefs approve`, `policy approve`, `divergences accept`, `changes defer`, `changes drop`, `changes reopen`, a `migrate --commit` that re-binds `Approved:` lines), so an agent role (planner, implementer, reviewer, orchestrator declared with --as or CANON_ROLE) is refused unless it relays the human's explicit answer with --relayed-via, and a repo whose canon.yaml says `approval: { relay: deny }` refuses that too", "Show the human what they approve (`canon briefs get <change> --body` for a brief), ask with the harness question tool, and only on their explicit approval run the call again with --relayed-via <tool>, --actor, --approver and --note (a brief also takes --digest <change>=<shown digest>; `changes defer`, `changes drop` and `changes reopen` take --reason, the human's words, in place of --note). Where canon.yaml says `approval: { relay: deny }`, the human runs the call in their own shell (or on the dashboard for a brief). Never remove your role (`env -u CANON_ROLE`, dropping --as) to run it yourself.", &[]),
     CodeInfo::of("ADAPTER_AUTHORIZATION_FAILED", Condition::Failed, "`adapter-authorize` read the response and its answer is that execution is not authorized: the check's negative answer, its result in data", "Have the adapter return a response that authorizes execution, or do not run the command through this adapter.", &[]).verdict(),
@@ -851,6 +864,7 @@ const CODES: &[CodeInfo] = &[
     CodeInfo::of("REVIEW_ARTIFACT_NOT_FOUND", Condition::NotFound, "a review artifact does not exist", "Bind an artifact that exists inside the repository.", &[]),
     CodeInfo::of("REVIEW_ARTIFACT_STALE", Condition::Stale, "a review artifact changed after it was bound, so its bytes no longer match the digest taken first", "Bind the file again so the digest is taken from its current bytes.", &[]),
     CodeInfo::of("REVIEW_ARTIFACT_UNAVAILABLE", Condition::Unavailable, "a review artifact exists but the system failed the read in a way a repeat can pass (an I/O error, an interrupted or timed-out call); nothing was bound", "Wait a moment, then run the command again.", &[]),
+    CodeInfo::of("REVIEW_DENIED", Condition::Denied, "the signed review was refused because the reviewer has no session or shares a session with the target evidence or change author; nothing was written", "Have an independent reviewer in its own separate session record the review.", REVIEW_DENIED_REASONS),
     CodeInfo::of("ROLE_INVALID", Condition::Invalid, "`CANON_ROLE` holds a value that is not a role (planner, implementer, reviewer, orchestrator)", "Set CANON_ROLE to planner, implementer, reviewer or orchestrator, or unset it.", &[]),
     CodeInfo::of("SCAFFOLD_ARGUMENT_INVALID", Condition::Invalid, "a scaffold argument is invalid", "Correct the scaffold argument named in the error.", &[]),
     CodeInfo::of("SCENARIO_INDEX_REQUIRED", Condition::Required, "an evidence or review call names a scenario that the scenario index does not hold; no record was written", "Run `canon inventory sync` so the scenario is indexed, or pass the id of a scenario the spec root declares.", &[]),

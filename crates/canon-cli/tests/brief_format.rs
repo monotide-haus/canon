@@ -528,6 +528,8 @@ fn authoring_brief_check_17_english_headings_without_comments_pass_and_every_rea
             "rev",
             "--role",
             "reviewer",
+            "--session",
+            "sess-review",
         ],
     );
     assert!(reviewed.status.success(), "{}", out_text(&reviewed));
@@ -1006,6 +1008,8 @@ fn authoring_brief_check_22_kind_chore_in_the_frontmatter_makes_a_chore_and_its_
             "rev",
             "--role",
             "reviewer",
+            "--session",
+            "sess-review",
         ],
     );
     assert!(out.status.success(), "{}", out_text(&out));
@@ -1023,6 +1027,8 @@ fn authoring_brief_check_22_kind_chore_in_the_frontmatter_makes_a_chore_and_its_
             "rev",
             "--role",
             "reviewer",
+            "--session",
+            "sess-review",
         ],
     );
     assert!(
@@ -1957,6 +1963,8 @@ fn review_add_103_a_change_review_pins_a_new_chore_brief_and_refuses_an_old_form
             "rev",
             "--role",
             "reviewer",
+            "--session",
+            "sess-review",
             "--json",
         ],
     );
@@ -1976,6 +1984,8 @@ fn review_add_103_a_change_review_pins_a_new_chore_brief_and_refuses_an_old_form
             "rev",
             "--role",
             "reviewer",
+            "--session",
+            "sess-review",
         ],
     );
     assert!(out.status.success(), "{}", out_text(&out));
@@ -2241,6 +2251,8 @@ fn old_chore_with_review(r: &Path) -> Value {
             "rev",
             "--role",
             "reviewer",
+            "--session",
+            "sess-review",
         ],
     );
     assert!(reviewed.status.success(), "{}", out_text(&reviewed));

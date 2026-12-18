@@ -91,6 +91,8 @@ fn review(repo: &Path, reviewer: &str, extra: &[&str]) -> Output {
         "specs/title.feature",
         "--actor",
         reviewer,
+        "--session",
+        "sess-reviewer",
         "--role",
         "reviewer",
     ];

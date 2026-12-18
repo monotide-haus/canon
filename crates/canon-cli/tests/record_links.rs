@@ -90,6 +90,8 @@ fn review(repo: &Path, ids: &[&str]) -> Value {
         "r",
         "--actor",
         "rev",
+        "--session",
+        "sess-rev",
         "--role",
         "reviewer",
         "--json",

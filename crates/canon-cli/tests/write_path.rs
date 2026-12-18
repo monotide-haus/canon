@@ -829,6 +829,8 @@ fn review_add_and_subject_status_need_no_sync_step() {
             "specs/x.feature",
             "--role",
             "reviewer",
+            "--session",
+            "sess-review",
             "--actor",
             "rev",
         ],

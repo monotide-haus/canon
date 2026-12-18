@@ -630,6 +630,47 @@ fn build_approval_signature_invalid(dir: &Path) {
         .expect("write invalid dsse signature evidence");
 }
 
+fn build_finding_id_conflict(dir: &Path) {
+    let change_id = ChangeId::parse("selftest-finding-conflict").expect("valid ChangeId");
+    let first = Finding::new(
+        Envelope::new(
+            1,
+            RecordKind::Finding,
+            Utc::now(),
+            Actor::new(
+                "reviewer-a",
+                RoleId::parse("reviewer").expect("valid RoleId"),
+            ),
+        ),
+        change_id.clone(),
+        1,
+        1,
+        FindingSeverity::Note,
+        "reviewer-a",
+        "first distinct finding on shared id",
+    );
+    let second = Finding::new(
+        Envelope::new(
+            1,
+            RecordKind::Finding,
+            Utc::now(),
+            Actor::new(
+                "reviewer-b",
+                RoleId::parse("reviewer").expect("valid RoleId"),
+            ),
+        ),
+        change_id,
+        1,
+        1,
+        FindingSeverity::Note,
+        "reviewer-b",
+        "second distinct finding on shared id",
+    );
+    let tier = GitTier::new(ledger_root(dir));
+    tier.write(&first).expect("write first colliding finding");
+    tier.write(&second).expect("write second colliding finding");
+}
+
 // ── runners: reduce one fixture's build to its actual `(class, subject)` set ──
 
 fn run_check_fixture(build: fn(&Path), now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
@@ -725,6 +766,9 @@ fn run_approval_envelope_malformed(now: DateTime<Utc>) -> BTreeSet<(FailureClass
 fn run_approval_signature_invalid(now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
     run_check_fixture(build_approval_signature_invalid, now)
 }
+fn run_finding_id_conflict(now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
+    run_check_fixture(build_finding_id_conflict, now)
+}
 
 fn fixtures() -> Vec<Fixture> {
     vec![
@@ -807,6 +851,11 @@ fn fixtures() -> Vec<Fixture> {
             class: FailureClass::ApprovalSignatureInvalid,
             run: run_approval_signature_invalid,
             expected: include_str!("../fixtures/approval-signature-invalid/expected_failures.txt"),
+        },
+        Fixture {
+            class: FailureClass::FindingIdConflict,
+            run: run_finding_id_conflict,
+            expected: include_str!("../fixtures/finding-id-conflict/expected_failures.txt"),
         },
     ]
 }

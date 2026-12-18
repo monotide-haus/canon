@@ -1488,10 +1488,15 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         }
     }
 
+    let resolved_session = match crate::authors::resolve_optional_session(args.session_id.as_ref())
+    {
+        Ok(session) => session,
+        Err(error) => return error.emit(&args.full(), args.json),
+    };
     let at = Utc::now();
     let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
-    if let Some(session_id) = &args.session_id {
-        actor = actor.with_session(session_id.clone());
+    if let Some(session_id) = resolved_session {
+        actor = actor.with_session(session_id);
     }
     let authority = crate::authority::for_policy(&repo);
     let env = Envelope::current(RecordKind::Evidence, at, actor).with_authority(authority);
@@ -2429,6 +2434,7 @@ pub(crate) fn check_add(args: &crate::cli::evidence::EvidenceAddArgs) -> Result<
         args.scenario_id.as_ref(),
     )?;
     check_proof(args.proof, args.environment.as_deref())?;
+    crate::authors::resolve_optional_session(args.session_id.as_ref())?;
     check_approval(args)
 }
 
@@ -2437,7 +2443,8 @@ pub(crate) fn check_add_all(
     args: &crate::cli::evidence::EvidenceAddAllArgs,
 ) -> Result<(), CliError> {
     check_artifact_scopes(&args.artifacts, true, None)?;
-    check_proof(args.proof, args.environment.as_deref())
+    check_proof(args.proof, args.environment.as_deref())?;
+    crate::authors::resolve_optional_session(args.session_id.as_ref()).map(|_| ())
 }
 
 const APPROVAL_HINT: &str = "pass --approver, --approval-role human, --signature-file and --approval-at together (--rev names the commit it binds); `canon evidence approval-payload` prints the bytes to sign";
@@ -2520,7 +2527,8 @@ pub(crate) fn check_audit(args: &crate::cli::evidence::EvidenceAuditArgs) -> Res
                 .hint(atip::Hint::text("an audit takes neither --proof nor --environment")));
         }
     }
-    check_artifact_scopes(&args.artifacts, false, Some(&args.scenario_id))
+    check_artifact_scopes(&args.artifacts, false, Some(&args.scenario_id))?;
+    crate::authors::resolve_optional_session(args.session_id.as_ref()).map(|_| ())
 }
 
 /// `--artifact` binds to ONE record (0.24 D4, #83): `evidence add-all` refuses a bare
@@ -2761,11 +2769,16 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         }
     };
 
+    let resolved_session = match crate::authors::resolve_optional_session(args.session_id.as_ref())
+    {
+        Ok(session) => session,
+        Err(error) => return error.emit(operation, args.json),
+    };
     let at = Utc::now();
     warn_unmatched_surface_refs(repo, &args.surface_ref);
     let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
-    if let Some(session_id) = &args.session_id {
-        actor = actor.with_session(session_id.clone());
+    if let Some(session_id) = resolved_session {
+        actor = actor.with_session(session_id);
     }
     let authority = crate::authority::for_policy(repo);
     let recorded: Vec<ScenarioId> = kept.iter().map(|&i| scenario_ids[i].clone()).collect();

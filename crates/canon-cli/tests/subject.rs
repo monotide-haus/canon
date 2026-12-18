@@ -1323,13 +1323,39 @@ fn a_review_from_the_evidence_session_does_not_count_under_distinct_actor() {
     seed_attested_subject_in_session(dir.path(), Some("sess-impl"));
 
     let out = review_via_cli(dir.path(), "reviewer-2", Some("sess-impl"));
-    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert_eq!(out.status.code(), Some(2), "stderr: {}", stderr(&out));
+    assert!(
+        stderr(&out).contains("REVIEW_DENIED") && stderr(&out).contains("sess-impl"),
+        "write-time guard must refuse same-session signed review: {}",
+        stderr(&out)
+    );
+
+    // Also prove the gate rule itself rejects a same-session review already in the ledger.
+    let same_session_review = Review::new(
+        Envelope::new(
+            RecordKind::Review.schema_version(),
+            RecordKind::Review,
+            Utc::now(),
+            Actor::new("reviewer-2", RoleId::parse("reviewer").unwrap())
+                .with_session(canon_model::SessionId::parse("sess-impl").unwrap()),
+        )
+        .with_authority("unapproved-policy")
+        .with_activity(canon_model::envelope::RecordActivity::ScenarioReview),
+        ProjectId::parse("demo").unwrap(),
+        ScenarioId::parse("world.demo.01").unwrap(),
+        "reviewer-2",
+        "pin-same-session",
+        ProvenanceRef::OriginalSpecRef("specs/demo.feature".into()),
+    );
+    ledger(dir.path())
+        .write(&pinned(dir.path(), same_session_review))
+        .unwrap();
     let review: Value =
         serde_json::from_slice(&std::fs::read(review_files(dir.path())[0].clone()).unwrap())
             .unwrap();
     assert_eq!(
         review["actor"]["session_id"], "sess-impl",
-        "--session fills actor.session_id: {review}"
+        "seeded review carries actor.session_id: {review}"
     );
 
     let out = run(
@@ -1366,9 +1392,15 @@ fn a_session_on_one_side_only_leaves_the_actor_rule_in_charge() {
         let dir = repo();
         write_policy(dir.path(), REQUIRE_REVIEW);
         seed_attested_subject_in_session(dir.path(), evidence_session);
-        assert!(review_via_cli(dir.path(), "reviewer-2", review_session)
-            .status
-            .success());
+        if review_session.is_some() {
+            assert!(review_via_cli(dir.path(), "reviewer-2", review_session)
+                .status
+                .success());
+        } else {
+            // Historical pre-0.58 sessionless reviews remain valid in `canon-gate` even though
+            // 0.58 CLI refuses creating new sessionless signed reviews.
+            seed_review(dir.path(), "reviewer-2", "reviewer-2");
+        }
 
         let out = run(
             dir.path(),
@@ -2340,7 +2372,7 @@ fn evidence_add_68_an_unapproved_brief_refuses_the_attestation_and_stages_nothin
         "a refused add stages and commits nothing"
     );
 
-    let review = review_via_cli(dir.path(), "reviewer-2", None);
+    let review = review_via_cli(dir.path(), "reviewer-2", Some("sess-review"));
     assert!(
         review.status.success(),
         "review add is not refused: {}",

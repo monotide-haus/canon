@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "ses_cb0ce80870bb5cd378bc7126"
+  },
+  "at": "2026-12-18T21:33:51.389278763Z",
+  "attachments": [
+    {
+      "case": "finding_reclose_sha_02_same_sha_noop_different_tree_advances_boundary_and_unknown_rev_refuses",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "canon-058-fixes-junit.xml",
+      "sha256": "f979927e9fb2b042698986ff8334fa7fbe93ee0273c65aae1416e523ec8d49d2"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "1e42eee8de764fd5baf57e1991b2230120bed1e1",
+  "digest": "sha256:dee6e14c5f976580462fe2905341874acb4ddd5d2aa8bbe6184ad218a6ed913f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test canon_058_fixes --locked"
+  },
+  "evidence_sha": "f3eee2d9052e9f83364552b09d60f9309f25f8f8",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 2,
+  "scenario_id": "finding.reclose-sha.02",
+  "schema": 3,
+  "staging_id": "944d169b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

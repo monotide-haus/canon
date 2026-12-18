@@ -305,6 +305,8 @@ fn review_add_92_an_unknown_project_id_is_refused_and_writes_no_review() {
                 "reviewer-2",
                 "--role",
                 "reviewer",
+                "--session",
+                "sess-review",
                 "--json",
             ],
         )
@@ -451,6 +453,8 @@ fn project_id_is_optional_with_one_spec_root_and_required_with_several() {
                 "reviewer-2",
                 "--role",
                 "reviewer",
+                "--session",
+                "sess-review",
                 "--json",
             ],
         )

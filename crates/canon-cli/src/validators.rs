@@ -258,6 +258,18 @@ pub fn refusal(
             action: FindingCommand::Add(args),
         } => ("canon findings create", crate::finding::check_add(args)),
         Command::Review {
+            action: ReviewCommand::Scenario(args),
+        } => (
+            "canon reviews scenario",
+            crate::authors::resolve_optional_session(args.review.session_id.as_ref()).map(|_| ()),
+        ),
+        Command::Review {
+            action: ReviewCommand::Change(args),
+        } => (
+            "canon reviews change",
+            crate::authors::resolve_optional_session(args.review.session_id.as_ref()).map(|_| ()),
+        ),
+        Command::Review {
             action: ReviewCommand::Brief(args),
         } => (
             "canon reviews brief",

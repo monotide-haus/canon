@@ -573,6 +573,8 @@ fn artifacts_prune_06_each_kept_blob_names_every_reason_that_holds() {
         "specs/run.feature",
         "--actor",
         "reviewer-1",
+        "--session",
+        "sess-reviewer-1",
         "--role",
         "reviewer",
         "--artifact",

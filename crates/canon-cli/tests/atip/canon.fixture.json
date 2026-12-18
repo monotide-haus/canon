@@ -330,12 +330,12 @@
       "ok": [{"operation": "divergences.resolve", "arguments": {"scenario": "auth.login.01", "actor": "fixture", "role": "reviewer"}}]
     },
     "reviews.scenario": {
-      "batchFailsAt": [{"input":[{"scenarios":["auth.login.01"],"actor":"fixture","role":"reviewer","originalSpecRef":"docs/prd.md"},{"scenarios":["auth.login.01"],"actor":"fixture","role":"reviewer","originalSpecRef":"docs/prd.md","repo":"fixture-doc.md"}],"index":1}],
-      "ok": [{"operation": "reviews.scenario", "arguments": {"scenarios": ["auth.login.01"], "actor": "fixture", "role": "reviewer", "originalSpecRef": "docs/prd.md"}}]
+      "batchFailsAt": [{"input":[{"scenarios":["auth.login.01"],"actor":"fixture","session":"fixture-reviewer-session","role":"reviewer","originalSpecRef":"docs/prd.md"},{"scenarios":["auth.login.01"],"actor":"fixture","session":"fixture-reviewer-session","role":"reviewer","originalSpecRef":"docs/prd.md","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "reviews.scenario", "arguments": {"scenarios": ["auth.login.01"], "actor": "fixture", "session": "fixture-reviewer-session", "role": "reviewer", "originalSpecRef": "docs/prd.md"}}]
     },
     "reviews.change": {
-      "batchFailsAt": [{"input":[{"change":"fixture-chore","actor":"fixture","role":"reviewer","originalSpecRef":".canon/changes/fixture-chore/brief.md"},{"change":"fixture-chore","actor":"fixture","role":"reviewer","originalSpecRef":".canon/changes/fixture-chore/brief.md","repo":"fixture-doc.md"}],"index":1}],
-      "ok": [{"operation": "reviews.change", "arguments": {"change": "fixture-chore", "actor": "fixture", "role": "reviewer", "originalSpecRef": ".canon/changes/fixture-chore/brief.md"}}]
+      "batchFailsAt": [{"input":[{"change":"fixture-chore","actor":"fixture","session":"fixture-reviewer-session","role":"reviewer","originalSpecRef":".canon/changes/fixture-chore/brief.md"},{"change":"fixture-chore","actor":"fixture","session":"fixture-reviewer-session","role":"reviewer","originalSpecRef":".canon/changes/fixture-chore/brief.md","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "reviews.change", "arguments": {"change": "fixture-chore", "actor": "fixture", "session": "fixture-reviewer-session", "role": "reviewer", "originalSpecRef": ".canon/changes/fixture-chore/brief.md"}}]
     },
     "reviews.brief": {
       "batchFailsAt": [{"input":[{"change":"fixture-chore","actor":"fixture-reviewer","session":"fixture-reviewer-session","round":1,"verdict":"revise","digest":"fixture-chore=sha256:272caf25b1d4db9b7081741c4b2199499bb936ea08e6fadf4682cb527954fa07"},{"change":"fixture-chore","actor":"fixture-reviewer","session":"fixture-reviewer-session","round":1,"verdict":"revise","digest":"fixture-chore=sha256:272caf25b1d4db9b7081741c4b2199499bb936ea08e6fadf4682cb527954fa07","repo":"fixture-doc.md"}],"index":1}],

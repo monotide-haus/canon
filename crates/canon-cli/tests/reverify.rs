@@ -169,6 +169,8 @@ fn review_add(repo: &Path, scenario: &str) {
             "reviewer-2",
             "--role",
             "reviewer",
+            "--session",
+            "sess-review",
         ],
     );
     assert!(out.status.success(), "review add: {}", stderr(&out));
@@ -192,6 +194,8 @@ fn change_review(repo: &Path, change: &str) -> Output {
             "reviewer-3",
             "--role",
             "reviewer",
+            "--session",
+            "sess-review",
         ],
     )
 }
@@ -594,6 +598,8 @@ fn a_chore_review_goes_stale_when_the_brief_changes_and_a_feature_change_is_refu
             "reviewer-3",
             "--role",
             "reviewer",
+            "--session",
+            "sess-review",
             "--json",
         ],
     );
@@ -1143,6 +1149,8 @@ fn gate_check_99_a_scoped_refusal_names_a_command_for_each_spec_root() {
                 "reviewer-2",
                 "--role",
                 "reviewer",
+                "--session",
+                "sess-review",
             ],
         );
         assert!(out.status.success(), "review add: {}", stderr(&out));

@@ -12403,12 +12403,13 @@
           },
           {
             "cli": {
+              "env": "CANON_SESSION",
               "valueName": "SESSION_ID"
             },
             "domain": {
               "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
             },
-            "help": "The attesting session (recorded as actor.session_id). Under require_review.distinct_actor a review from this session does not count",
+            "help": "The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused. Under require_review.distinct_actor a review from this session does not count",
             "name": "session"
           },
           {
@@ -13415,7 +13416,7 @@
                 "type": "string"
               },
               "session": {
-                "description": "The attesting session (recorded as actor.session_id). Under require_review.distinct_actor a review from this session does not count",
+                "description": "The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused. Under require_review.distinct_actor a review from this session does not count",
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
                 "type": "string"
               },
@@ -13666,12 +13667,13 @@
           },
           {
             "cli": {
+              "env": "CANON_SESSION",
               "valueName": "SESSION_ID"
             },
             "domain": {
               "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
             },
-            "help": "The attesting session (recorded as actor.session_id)",
+            "help": "The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused",
             "name": "session"
           },
           "rev",
@@ -14489,7 +14491,7 @@
                 "type": "string"
               },
               "session": {
-                "description": "The attesting session (recorded as actor.session_id)",
+                "description": "The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused",
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
                 "type": "string"
               },
@@ -15227,12 +15229,13 @@
           },
           {
             "cli": {
+              "env": "CANON_SESSION",
               "valueName": "SESSION_ID"
             },
             "domain": {
               "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
             },
-            "help": "The attesting session (recorded as actor.session_id)",
+            "help": "The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused",
             "name": "session"
           },
           "rev",
@@ -16015,7 +16018,7 @@
                 "type": "string"
               },
               "session": {
-                "description": "The attesting session (recorded as actor.session_id)",
+                "description": "The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused",
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
                 "type": "string"
               },
@@ -25608,6 +25611,7 @@
                 "evidence_sha",
                 "file_quote",
                 "file_ref",
+                "fixed_at",
                 "flagged",
                 "from",
                 "from_role",
@@ -26051,6 +26055,9 @@
                 "description": "a member of the records of: finding"
               },
               "file_ref": {
+                "description": "a member of the records of: finding"
+              },
+              "fixed_at": {
                 "description": "a member of the records of: finding"
               },
               "flagged": {
@@ -29497,6 +29504,7 @@
           "REVIEW_ARTIFACT_NOT_FOUND",
           "REVIEW_ARTIFACT_STALE",
           "REVIEW_ARTIFACT_UNAVAILABLE",
+          "REVIEW_DENIED",
           "ROLE_INVALID",
           "STORAGE_FILE_CONFLICT",
           "STORAGE_MIGRATION_REQUIRED",
@@ -29969,12 +29977,13 @@
           },
           {
             "cli": {
+              "env": "CANON_SESSION",
               "valueName": "SESSION_ID"
             },
             "domain": {
               "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
             },
-            "help": "The reviewing session (recorded as actor.session_id). Under require_review.distinct_actor a review whose session also attested the scenario's evidence does not count",
+            "help": "The reviewing session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused; a signed review requires a session distinct from any target evidence or change-author session (REVIEW_DENIED)",
             "name": "session"
           },
           "reviewOutcome",
@@ -30077,6 +30086,7 @@
           "REVIEW_ARTIFACT_NOT_FOUND",
           "REVIEW_ARTIFACT_STALE",
           "REVIEW_ARTIFACT_UNAVAILABLE",
+          "REVIEW_DENIED",
           "ROLE_INVALID",
           "SPEC_ROOT_NOT_FOUND",
           "STORAGE_FILE_CONFLICT",
@@ -30098,7 +30108,8 @@
             "actor": "alice",
             "change": "add-login",
             "originalSpecRef": "docs/prd.md",
-            "role": "reviewer"
+            "role": "reviewer",
+            "session": "reviewer-session"
           }
         ],
         "idempotency": "content-keyed",
@@ -30275,7 +30286,7 @@
                 "type": "string"
               },
               "session": {
-                "description": "The reviewing session (recorded as actor.session_id). Under require_review.distinct_actor a review whose session also attested the scenario's evidence does not count",
+                "description": "The reviewing session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused; a signed review requires a session distinct from any target evidence or change-author session (REVIEW_DENIED)",
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
                 "type": "string"
               },
@@ -30485,12 +30496,13 @@
           },
           {
             "cli": {
+              "env": "CANON_SESSION",
               "valueName": "SESSION_ID"
             },
             "domain": {
               "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
             },
-            "help": "The reviewing session (recorded as actor.session_id). Under require_review.distinct_actor a review whose session also attested the scenario's evidence does not count",
+            "help": "The reviewing session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused; a signed review requires a session distinct from any target evidence or change-author session (REVIEW_DENIED)",
             "name": "session"
           },
           "reviewOutcome",
@@ -30592,6 +30604,7 @@
           "REVIEW_ARTIFACT_NOT_FOUND",
           "REVIEW_ARTIFACT_STALE",
           "REVIEW_ARTIFACT_UNAVAILABLE",
+          "REVIEW_DENIED",
           "ROLE_INVALID",
           "SPEC_ROOT_NOT_FOUND",
           "STORAGE_FILE_CONFLICT",
@@ -30615,7 +30628,8 @@
             "role": "reviewer",
             "scenarios": [
               "auth.login.01"
-            ]
+            ],
+            "session": "reviewer-session"
           }
         ],
         "idempotency": "content-keyed",
@@ -30796,7 +30810,7 @@
                 "type": "array"
               },
               "session": {
-                "description": "The reviewing session (recorded as actor.session_id). Under require_review.distinct_actor a review whose session also attested the scenario's evidence does not count",
+                "description": "The reviewing session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused; a signed review requires a session distinct from any target evidence or change-author session (REVIEW_DENIED)",
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
                 "type": "string"
               },
@@ -48892,6 +48906,25 @@
             "meaning": "a review artifact exists but the system failed the read in a way a repeat can pass (an I/O error, an interrupted or timed-out call); nothing was bound",
             "refused": true,
             "retryable": true
+          },
+          {
+            "code": "REVIEW_DENIED",
+            "fix": "Have an independent reviewer in its own separate session record the review.",
+            "meaning": "the signed review was refused because the reviewer has no session or shares a session with the target evidence or change author; nothing was written",
+            "reasons": [
+              {
+                "fix": "Have an independent reviewer in a separate session run `canon reviews scenario` or `canon reviews change` (clear inherited harness session variables if starting a separate session).",
+                "meaning": "the reviewing session matches a session that attested the target evidence or authored the target change's brief; nothing was written",
+                "reason": "SELF_REVIEW"
+              },
+              {
+                "fix": "Run from an independent session and pass `--session <your session id>`, set `CANON_SESSION`, or run under a harness that sets `PI_SESSION_ID`, `CLAUDE_SESSION_ID`, or `ANTIGRAVITY_CONVERSATION_ID`.",
+                "meaning": "a signed `reviews scenario` or `reviews change` was invoked without a session (`--session`, `CANON_SESSION`, or a harness session variable); nothing was written",
+                "reason": "SESSION_REQUIRED"
+              }
+            ],
+            "refused": true,
+            "retryable": false
           },
           {
             "code": "ROLE_INVALID",

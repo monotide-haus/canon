@@ -471,6 +471,8 @@ fn atip_readwrites_02_a_call_that_is_accepted_refreshes_the_index_it_owes() {
         "auth.login.01",
         "--actor",
         "alice",
+        "--session",
+        "sess-alice",
         "--role",
         "reviewer",
         "--original-spec-ref",

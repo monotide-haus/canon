@@ -461,6 +461,8 @@ fn every_write_command_stages_or_writes_directly_as_its_mode_says() {
         "root",
         "--actor",
         "r",
+        "--session",
+        "sess-r",
         "--original-spec-ref",
         "specs/x.feature",
         "--role",

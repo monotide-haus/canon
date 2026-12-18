@@ -1279,7 +1279,14 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         }
     };
 
-    if existing.disposition() == args.disposition {
+    let updating_fixed_sha = existing.disposition() == FindingDisposition::Fixed
+        && args.disposition == FindingDisposition::Fixed
+        && args.resolution_rev.is_some()
+        && resolution
+            .as_ref()
+            .is_some_and(|bound| existing.resolution_sha() != Some(&bound.sha));
+
+    if existing.disposition() == args.disposition && !updating_fixed_sha {
         // Not an error: re-running a close is how a caller recovers from
         // a half-finished batch. But it stages NOTHING — an identical
         // body at one key is not a transition, `promote` would refuse
@@ -1335,9 +1342,17 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         existing.summary.as_str(),
     );
     transitioned = match (args.disposition, resolution) {
-        (FindingDisposition::Fixed, Some(resolution)) => transitioned
-            .fixed_by(resolution.sha)
-            .with_resolution_code(&resolution.code_tree, resolution.worktree_dirty),
+        (FindingDisposition::Fixed, Some(resolution)) => {
+            let mut next = transitioned
+                .fixed_by(resolution.sha)
+                .with_resolution_code(&resolution.code_tree, resolution.worktree_dirty);
+            if updating_fixed_sha
+                && existing.resolution_code_tree.as_deref() == Some(resolution.code_tree.as_str())
+            {
+                next = next.with_fixed_at(existing.fixed_at.unwrap_or(existing.envelope.at));
+            }
+            next
+        }
         (FindingDisposition::Rejected, _) => transitioned.rejected(),
         (FindingDisposition::Deferred, _) => transitioned.deferred(),
         // Unreachable: the parser takes only the three dispositions that close a finding (`CLOSE_DISPOSITION_VALUES`).
@@ -1373,6 +1388,10 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
     }
     if let Some(reason) = &args.reason {
         transitioned = transitioned.with_reason(reason.trim());
+    } else if updating_fixed_sha {
+        if let Some(reason) = &existing.reason {
+            transitioned = transitioned.with_reason(reason.as_str());
+        }
     }
     // The scenarios it is about carry over: a close takes no list of its
     // own, and dropping them would widen the re-verification to the suite.

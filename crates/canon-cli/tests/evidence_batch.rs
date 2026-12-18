@@ -1453,6 +1453,8 @@ fn review_args<'a>(ids: &[&'a str], extra: &[&'a str]) -> Vec<&'a str> {
         "root",
         "--actor",
         "reviewer-2",
+        "--session",
+        "sess-reviewer-2",
         "--role",
         "reviewer",
         "--original-spec-ref",

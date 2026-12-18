@@ -1,3 +1,0 @@
-canon reviews scenario: pinned cart.add.01 at scenario digest 6bb1bf143405 and the verdict and checks of its 1 role(s) of evidence; the review counts only while they are unchanged
-canon reviews scenario: wrote kind=review/root_scenario_cart.add.01_<digest8>.json (new) — written directly; nothing to promote; review id <ulid> of cart.add.01
-next: canon reviews scenario cart.add.01 --project root --actor <reviewer> --session <review-session> --role reviewer --original-spec-ref "<feature file>" — cart: 1 of 1 scenario(s) lack a qualifying review; review from another session (--session must differ from every evidence session), as an actor other than the evidence actor
