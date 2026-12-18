@@ -611,18 +611,16 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
                 brief: Some(rel(repo, &path)),
                 brief_exists: true,
                 source: field(&text, "Source:").map(str::to_string),
-                relay: head_record
-                    .as_ref()
-                    .and_then(|h| h.relay.clone())
-                    .or_else(|| approval.as_deref().and_then(crate::relay::parse_marker)),
-                delegation: head_record
-                    .as_ref()
-                    .and_then(|h| delegation_from_record(h, approval.as_deref()))
-                    .or_else(|| {
-                        approval
-                            .as_deref()
-                            .and_then(crate::delegation::parse_marker)
-                    }),
+                relay: match head_record.as_ref() {
+                    Some(h) => h.relay.clone(),
+                    None => approval.as_deref().and_then(crate::relay::parse_marker),
+                },
+                delegation: match head_record.as_ref() {
+                    Some(h) => delegation_from_record(h, approval.as_deref()),
+                    None => approval
+                        .as_deref()
+                        .and_then(crate::delegation::parse_marker),
+                },
                 approval,
                 changed: matches!(verdict, Approval::Changed { .. }),
                 reopened,

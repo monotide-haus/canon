@@ -2441,8 +2441,8 @@ fn format_journal_regression_remote_mode_migration_no_path_doubling_and_abort_re
     );
     assert_eq!(
         std::fs::read_to_string(p.join(".canon/.gitignore")).unwrap(),
-        "# remote-copy-gitignore\n",
-        "remote migration must NEVER overwrite .canon/.gitignore with product .gitignore"
+        "# remote-copy-gitignore\n/migrate/\n",
+        "remote migration must preserve .canon/.gitignore and append /migrate/, never overwriting with product .gitignore"
     );
     assert_ne!(
         git(&p.join(".canon"), &["rev-parse", "HEAD"]),
@@ -2464,7 +2464,11 @@ fn format_journal_regression_remote_mode_migration_no_path_doubling_and_abort_re
     assert!(!p.join(".canon/.canon").exists());
     assert_eq!(
         std::fs::read_to_string(p.join(".canon/.gitignore")).unwrap(),
-        "# remote-copy-gitignore\n"
+        "# remote-copy-gitignore\n/migrate/\n"
+    );
+    assert!(
+        !p.join(".canon/migrate/plan.json").exists(),
+        "completed remote migration must clean up .canon/migrate/plan.json"
     );
     let remote_tree = git(bare.path(), &["ls-tree", "-r", "--name-only", "main"]);
     assert!(
@@ -2592,4 +2596,209 @@ fn format_migrate_regression_multiversion_evidence_pins_and_dangling_pin_refused
     let rj = json_of(&refused);
     assert_eq!(rj["error"]["code"], "MIGRATION_INVALID", "{rj}");
     assert_eq!(rj["error"]["reason"], "REFERENCE_UNRESOLVED", "{rj}");
+}
+
+#[test]
+fn format_journal_regression_remote_crash_resume_multistep_refs_and_set3_guard() {
+    // Covers PR #301 Round 2 P0 #1 (remote crash-resume not deadlocked by copy.drafts),
+    // P0 #2 (phantom intermediate removals from multi-step ref rewrite + gitignored scenario file),
+    // P1 #3 (.canon/.gitignore /migrate/ + plan.json cleanup), and P1 #4 (Set 3 checks .canon/.git).
+    let bare = TempDir::new().unwrap();
+    git(bare.path(), &["init", "-q", "--bare", "-b", "main"]);
+    let bare_url = format!("file://{}", bare.path().display());
+
+    let seed = TempDir::new().unwrap();
+    git(seed.path(), &["init", "-q", "-b", "main"]);
+    git(seed.path(), &["config", "user.email", "t@example.com"]);
+    git(seed.path(), &["config", "user.name", "t"]);
+    write_file(seed.path(), "canon-layout.json", "{\"layout\":1}\n");
+    write_file(
+        seed.path(),
+        ".gitignore",
+        "# remote-copy-gitignore\n/ledger/kind=scenario/\n",
+    );
+    let rem_ev = json!({
+        "schema": 1,
+        "kind": "evidence",
+        "at": "2026-01-01T00:00:00Z",
+        "actor": { "agent_id": "a", "role": "implementer" },
+        "task_id": "remref#1",
+        "verdict": "faithful"
+    });
+    let rem_ev_dig = canon_store::partition::content_digest(&rem_ev);
+    write_file(
+        seed.path(),
+        &format!("ledger/kind=evidence/remref_ev_{rem_ev_dig}.json"),
+        &serde_json::to_string_pretty(&rem_ev).unwrap(),
+    );
+    // Review pinning the evidence record forces Step 1 (schema upgrade) + Step 4 (pin rewrite),
+    // creating an intermediate digest that never existed on disk before migration.
+    let rem_rev = json!({
+        "schema": 1,
+        "kind": "review",
+        "at": "2026-01-02T00:00:00Z",
+        "actor": { "agent_id": "rev", "role": "reviewer" },
+        "project_id": "root",
+        "review_id": "01MA1000000000000000000091",
+        "scenario_id": "remref.test.01",
+        "reviewer": "rev",
+        "pin": "b".repeat(40),
+        "provenance_ref": "cargo test",
+        "pins": {
+            "evidence": [
+                { "key": "remref_ev", "digest": rem_ev_dig }
+            ]
+        }
+    });
+    let rem_rev_dig = canon_store::partition::content_digest(&rem_rev);
+    write_file(
+        seed.path(),
+        &format!("ledger/kind=review/remref.test.01_{rem_rev_dig}.json"),
+        &serde_json::to_string_pretty(&rem_rev).unwrap(),
+    );
+    git(seed.path(), &["add", "-A"]);
+    git(
+        seed.path(),
+        &["commit", "-q", "-m", "remote seed with refs"],
+    );
+    git(seed.path(), &["remote", "add", "origin", &bare_url]);
+    git(seed.path(), &["push", "-q", "origin", "main"]);
+
+    let prod = TempDir::new().unwrap();
+    let p = prod.path();
+    git(p, &["init", "-q", "-b", "main"]);
+    git(p, &["config", "user.email", "t@example.com"]);
+    git(p, &["config", "user.name", "t"]);
+    write_file(p, ".gitignore", "# product-gitignore\n.canon/\n");
+    write_file(
+        p,
+        "canon.yaml",
+        "storage:\n  mode: remote\n  attachments: git\nremote:\n  url: http://127.0.0.1:9\nspecs:\n  roots:\n    - id: root\n      root: .canon/specs\n",
+    );
+    git(p, &["add", "-A"]);
+    git(p, &["commit", "-q", "-m", "product init"]);
+    git(
+        p,
+        &["clone", "-q", &bare_url, p.join(".canon").to_str().unwrap()],
+    );
+    git(
+        &p.join(".canon"),
+        &["config", "user.email", "t@example.com"],
+    );
+    git(&p.join(".canon"), &["config", "user.name", "t"]);
+
+    // Add a local gitignored legacy scenario record under `.canon/ledger/kind=scenario/`
+    // so `plan.writes` includes a gitignored path (must not fail Phase 6 `git add`).
+    let ignored_scen = json!({
+        "schema": 1,
+        "kind": "scenario",
+        "at": "2026-01-01T00:00:00Z",
+        "actor": { "agent_id": "canon-inventory-sync" },
+        "project_id": "root",
+        "scenario_id": "remref.test.01",
+        "title": "Remote ignored scenario",
+        "scenario_digest": "c".repeat(64),
+        "source_digest": "d".repeat(64)
+    });
+    let scen_dig = canon_store::partition::content_digest(&ignored_scen);
+    write_file(
+        p,
+        &format!(".canon/ledger/kind=scenario/root_remref.test.01_{scen_dig}.json"),
+        &serde_json::to_string_pretty(&ignored_scen).unwrap(),
+    );
+
+    let preview = json_of(&ok(p, &["migrate", "--json"]));
+    let digest = preview["data"]["planDigest"].as_str().unwrap().to_string();
+
+    // Crash after first write (mid-Phase 2, leaving uncommitted journal-owned drafts in `.canon/.git`).
+    let crashed = canon_env(
+        p,
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+        &[("CANON_TEST_FAIL_MIGRATE_AT", "after_first_write")],
+    );
+    assert!(!crashed.status.success());
+
+    // Set 3 in remote mode must detect an external untracked file inside `.canon/.git`!
+    write_file(p, ".canon/rogue-external.txt", "unexpected");
+    let tamper = canon(
+        p,
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+    );
+    assert_eq!(tamper.status.code(), Some(2));
+    let tj = json_of(&tamper);
+    assert_eq!(tj["error"]["code"], "PLAN_STALE", "{tj}");
+    assert_eq!(tj["error"]["reason"], "JOURNAL_MISMATCH", "{tj}");
+    std::fs::remove_file(p.join(".canon/rogue-external.txt")).unwrap();
+
+    // Now resume: must NOT deadlock on `REMOTE_DRAFTS` and must NOT fail Phase 6 `git add`.
+    ok(
+        p,
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+    );
+    assert!(!p.join(".canon/migrate/plan.json").exists());
+    let copy_ignore = std::fs::read_to_string(p.join(".canon/.gitignore")).unwrap();
+    assert!(
+        copy_ignore.contains("# remote-copy-gitignore") && copy_ignore.contains("/migrate/"),
+        "{copy_ignore}"
+    );
+    let remote_tree = git(bare.path(), &["ls-tree", "-r", "--name-only", "main"]);
+    assert!(remote_tree.lines().any(|l| l == "format"), "{remote_tree}");
+    assert!(
+        !remote_tree.lines().any(|l| l.starts_with("migrate/")),
+        "migrate control files must never be pushed to remote: {remote_tree}"
+    );
+}
+
+#[test]
+fn format_journal_regression_set2b_deleted_progress_db_fails_closed() {
+    // Covers PR #301 Round 2 P1 #6: deleting `.canon/progress.db` mid-migration must fail closed
+    // with `PLAN_STALE` / `JOURNAL_MISMATCH` rather than silently recreating an empty DB.
+    let dir = init_clean_repo();
+    let r = dir.path();
+    std::fs::remove_file(r.join(".canon/format")).unwrap();
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "drop format marker"]);
+
+    let tier =
+        canon_store::sqlite_tier::SqliteTier::connect(&r.join(".canon/progress.db")).unwrap();
+    let legacy_row = json!({
+        "schema": 1,
+        "kind": "evidence",
+        "at": "2026-01-01T00:00:00Z",
+        "actor": { "agent_id": "a", "role": "implementer" },
+        "task_id": "sql2b#1",
+        "verdict": "faithful"
+    });
+    canon_store::tier::Tier::write(
+        &tier,
+        &canon_store::tier::RawWrite(canon_model::RawRecord(legacy_row)),
+    )
+    .unwrap();
+    drop(tier);
+
+    let preview = json_of(&ok(r, &["migrate", "--json"]));
+    let digest = preview["data"]["planDigest"].as_str().unwrap().to_string();
+
+    let crashed = canon_env(
+        r,
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+        &[("CANON_TEST_FAIL_MIGRATE_AT", "after_journal_planned")],
+    );
+    let crashed_out = String::from_utf8_lossy(&crashed.stdout);
+    assert!(!crashed.status.success(), "{crashed_out}");
+    assert!(
+        crashed_out.contains("after_journal_planned"),
+        "expected injected crash at after_journal_planned, got: {crashed_out}"
+    );
+
+    // Externally delete `.canon/progress.db` while journal owns legacy SQLite rows.
+    std::fs::remove_file(r.join(".canon/progress.db")).unwrap();
+    let resumed = canon(
+        r,
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+    );
+    assert_eq!(resumed.status.code(), Some(2));
+    let rj = json_of(&resumed);
+    assert_eq!(rj["error"]["code"], "PLAN_STALE", "{rj}");
+    assert_eq!(rj["error"]["reason"], "JOURNAL_MISMATCH", "{rj}");
 }

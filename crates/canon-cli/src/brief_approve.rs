@@ -974,9 +974,9 @@ pub fn approve_all_with(
     let approved_by = checked
         .first()
         .map_or_else(|| by.clone(), |one| one.by.clone());
-    let idempotency_hit = opts
+    let prior_idempotent_event = opts
         .idempotency_key
-        .is_some_and(|key| crate::op_journal::find_by_idempotency_key(repo, key).is_some());
+        .and_then(|key| crate::op_journal::find_by_idempotency_key(repo, key));
     let mut entries: Vec<(ApprovalEntry, Option<Approved>)> = Vec::new();
     let mut failure: Option<CliError> = None;
     let mut policy_co_approved_in_batch = false;
@@ -996,6 +996,11 @@ pub fn approve_all_with(
             ));
             continue;
         }
+        let idempotency_hit = prior_idempotent_event.as_ref().is_some_and(|ev| {
+            ev.objects.iter().any(|o| {
+                o.r#ref.contains(&format!("/{change}_")) || o.r#ref.contains(&format!("/{change}/"))
+            })
+        });
         if one.unchanged || idempotency_hit {
             let done = Approved {
                 policy_held: held.clone(),

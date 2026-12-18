@@ -625,10 +625,10 @@ fn latest_approval(repo: &Path, briefs: &[BriefStatus]) -> Option<SubjectApprova
             }
         })
         .max_by(|a, b| a.3.cmp(&b.3))?;
-    let relay_info = head
-        .as_ref()
-        .and_then(|h| h.relay.as_ref())
-        .or(brief.relay.as_ref());
+    let relay_info = match head.as_ref() {
+        Some(h) => h.relay.as_ref(),
+        None => brief.relay.as_ref(),
+    };
     let reference = relay_info.and_then(|_| {
         head.as_ref().and_then(|h| {
             h.quoted_from

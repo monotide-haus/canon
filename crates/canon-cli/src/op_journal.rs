@@ -304,10 +304,9 @@ fn inspect_target(repo: &Path, target: &OpTarget) -> Result<(TargetState, String
             let found = store
                 .find_by_id(&id)
                 .map_err(|e| OpJournalError::Store(e.to_string()))?;
-            let current = found
-                .as_ref()
-                .and_then(|item| item.lifecycle)
-                .map_or("none", lifecycle_to_str);
+            let current = found.as_ref().map_or("none", |item| {
+                item.lifecycle.map_or("active", lifecycle_to_str)
+            });
             let demotion_applied =
                 demotion.is_none() || found.as_ref().is_some_and(|item| item.demotion.is_some());
             if current == before_lifecycle && current == after_lifecycle && demotion_applied {
