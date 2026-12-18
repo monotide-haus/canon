@@ -346,7 +346,10 @@ pub fn seed_approved_change_state_at(
         if let Some(parent) = format_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        let _ = std::fs::write(&format_path, format!("{}\n", canon_model::paths::FORMAT_VERSION));
+        let _ = std::fs::write(
+            &format_path,
+            format!("{}\n", canon_model::paths::FORMAT_VERSION),
+        );
     }
     let ledger = GitTier::new(repo.join(".canon/ledger"));
     let existing = ledger

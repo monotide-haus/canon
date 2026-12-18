@@ -347,11 +347,7 @@ impl PromotionApproval {
         if self.schema_version != PROMOTION_APPROVAL_VERSION {
             return Err(PromotionEvidenceError::ApprovalVersion);
         }
-        if self
-            .signature
-            .as_ref()
-            .is_none_or(|s| s.trim().is_empty())
-        {
+        if self.signature.as_ref().is_none_or(|s| s.trim().is_empty()) {
             return Err(PromotionEvidenceError::ApprovalSignatureRequired);
         }
         if self.candidate_strategy_id != candidate.id
@@ -425,11 +421,11 @@ impl PromotionApproval {
             evaluation_digest: self.evaluation_digest.clone(),
             approver_role: self.approver_role.clone(),
         };
-        let payload_bytes = stmt.jcs_bytes().map_err(|e| {
-            canon_gate::ApprovalError::EnvelopeMalformed {
-                detail: e.to_string(),
-            }
-        })?;
+        let payload_bytes =
+            stmt.jcs_bytes()
+                .map_err(|e| canon_gate::ApprovalError::EnvelopeMalformed {
+                    detail: e.to_string(),
+                })?;
         let envelope = canon_gate::verify_and_wrap_signature(
             &signers,
             &self.approver_identity,

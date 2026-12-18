@@ -41,7 +41,10 @@ pub fn record_schemas() -> Vec<(RecordKind, schemars::Schema)> {
         (RecordKind::Finding, schema_for!(Finding)),
         (RecordKind::ChangeState, schema_for!(ChangeState)),
         (RecordKind::WorkflowEvent, schema_for!(WorkflowEvent)),
-        (RecordKind::PreservationEvent, schema_for!(PreservationEvent)),
+        (
+            RecordKind::PreservationEvent,
+            schema_for!(PreservationEvent),
+        ),
     ]
 }
 

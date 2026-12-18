@@ -711,7 +711,9 @@ fn format_provenance_01_relayed_brief_format2_crash_recovery_and_failures() {
     let brief_text = std::fs::read_to_string(r.join(".canon/changes/add-mfa/brief.md")).unwrap();
     assert!(brief_text.contains("(approval)"), "{brief_text}");
     // 0.58b F4: relayed provenance lives directly on the `change_state` `approved` record, not `approval-relay.json`.
-    assert!(!r.join(".canon/changes/add-mfa/approval-relay.json").exists());
+    assert!(!r
+        .join(".canon/changes/add-mfa/approval-relay.json")
+        .exists());
     let cs_records: Vec<Value> = ledger_files(r, "change_state")
         .iter()
         .map(|p| read_json(p))
@@ -719,7 +721,10 @@ fn format_provenance_01_relayed_brief_format2_crash_recovery_and_failures() {
         .collect();
     assert_eq!(cs_records.len(), 1, "{cs_records:?}");
     assert_eq!(cs_records[0]["on_behalf_of"], "Ana");
-    assert_eq!(cs_records[0]["quoted_from"]["source"], "session:sess-human#4");
+    assert_eq!(
+        cs_records[0]["quoted_from"]["source"],
+        "session:sess-human#4"
+    );
     assert_eq!(cs_records[0]["quoted_from"]["via"], "ask");
     assert_eq!(cs_records[0]["quoted_from"]["exact"], "Ship MFA.");
 
@@ -828,7 +833,11 @@ fn format_provenance_02_relayed_change_state_and_policy_provenance_failures() {
         String::from_utf8_lossy(&deferred.stdout)
     );
     let cs_files = ledger_files(r, "change_state");
-    assert_eq!(cs_files.len(), 2, "approved + deferred change_state records");
+    assert_eq!(
+        cs_files.len(),
+        2,
+        "approved + deferred change_state records"
+    );
     let cs = cs_files
         .iter()
         .map(|p| read_json(p))
@@ -1400,7 +1409,7 @@ fn format_registry_01_kinds_registry_lists_stable_and_withdrawn_kinds() {
         let actual = format!("sha256:{:x}", Sha256::digest(&bytes));
         assert_eq!(entry["schema_digest"].as_str(), Some(actual.as_str()));
         let expected_decision = match entry["id"].as_str() {
-            Some("evidence" | "strategy_item" | "change_state") => "pr:295",
+            Some("evidence" | "strategy_item" | "change_state") => "pr:301",
             _ => "pr:262",
         };
         assert_eq!(entry["decision"].as_str(), Some(expected_decision));

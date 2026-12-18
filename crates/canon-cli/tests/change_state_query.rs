@@ -91,7 +91,8 @@ fn put(repo: &Path, mut body: Value) {
                 Some("reopened") => "reopening",
                 _ => "approval",
             };
-            obj.entry("activity".to_string()).or_insert_with(|| json!(act));
+            obj.entry("activity".to_string())
+                .or_insert_with(|| json!(act));
         }
     }
     let digest = canon_model::jcs::record_jcs_digest(&body).unwrap();

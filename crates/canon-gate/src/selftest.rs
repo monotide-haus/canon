@@ -527,7 +527,10 @@ fn build_approval_envelope_malformed(dir: &Path) {
         Envelope::current(
             RecordKind::Evidence,
             at,
-            Actor::new("selftest-agent", RoleId::parse("implementer").expect("role")),
+            Actor::new(
+                "selftest-agent",
+                RoleId::parse("implementer").expect("role"),
+            ),
         ),
         None,
         Some(scenario_id.clone()),
@@ -566,8 +569,7 @@ fn build_approval_envelope_malformed(dir: &Path) {
 fn build_approval_signature_invalid(dir: &Path) {
     let fp = write_selftest_allowed_signers(dir);
     let at = DateTime::UNIX_EPOCH + chrono::Duration::seconds(1_800_000_000);
-    let scenario_id =
-        ScenarioId::parse("selftest.approval-invalid.01").expect("valid ScenarioId");
+    let scenario_id = ScenarioId::parse("selftest.approval-invalid.01").expect("valid ScenarioId");
     let sha_str = "b".repeat(40);
     let stmt = RiskApprovalStatement {
         signer: "selftest@example.com".to_string(),
@@ -590,7 +592,10 @@ fn build_approval_signature_invalid(dir: &Path) {
         Envelope::current(
             RecordKind::Evidence,
             at,
-            Actor::new("selftest-agent", RoleId::parse("implementer").expect("role")),
+            Actor::new(
+                "selftest-agent",
+                RoleId::parse("implementer").expect("role"),
+            ),
         ),
         None,
         Some(scenario_id.clone()),

@@ -129,7 +129,8 @@ fn approve_brief(repo: &Path, subject: &str) {
         ],
     );
     let brief = repo.join(".canon/changes").join(&change).join("brief.md");
-    let brief_text = "# The brief\n\n## Why\n\nThe brief.\n\nApproved: Journey 2026-10-12 — \"승인\"\n";
+    let brief_text =
+        "# The brief\n\n## Why\n\nThe brief.\n\nApproved: Journey 2026-10-12 — \"승인\"\n";
     std::fs::write(brief, brief_text).unwrap();
     support::seed_approved_change_state(repo, &change, brief_text);
 }

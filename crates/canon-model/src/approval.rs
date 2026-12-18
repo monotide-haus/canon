@@ -160,7 +160,12 @@ pub struct RetiredApproval {
 /// DSSE 1.0.2 Pre-Authentication Encoding (PAE):
 /// `"DSSEv1 " || len(payloadType) || " " || payloadType || " " || len(payload) || " " || payload`.
 pub fn dsse_pae(payload_type: &str, payload: &[u8]) -> Vec<u8> {
-    let prefix = format!("DSSEv1 {} {} {} ", payload_type.len(), payload_type, payload.len());
+    let prefix = format!(
+        "DSSEv1 {} {} {} ",
+        payload_type.len(),
+        payload_type,
+        payload.len()
+    );
     let mut out = Vec::with_capacity(prefix.len() + payload.len());
     out.extend_from_slice(prefix.as_bytes());
     out.extend_from_slice(payload);
@@ -187,7 +192,9 @@ pub fn build_dsse_envelope(
 /// Extract the raw 32-byte Ed25519 public key from a 44-byte RFC 8410 SPKI DER encoding.
 pub fn ed25519_raw_public_key(spki_der: &[u8]) -> Result<[u8; 32], &'static str> {
     if spki_der.len() != ED25519_SPKI_LEN || !spki_der.starts_with(&ED25519_SPKI_PREFIX) {
-        return Err("public_key must be a 44-byte Ed25519 SubjectPublicKeyInfo (SPKI) DER encoding");
+        return Err(
+            "public_key must be a 44-byte Ed25519 SubjectPublicKeyInfo (SPKI) DER encoding",
+        );
     }
     let mut raw = [0u8; 32];
     raw.copy_from_slice(&spki_der[ED25519_SPKI_PREFIX.len()..]);
@@ -301,7 +308,10 @@ mod tests {
             "b".repeat(40),
             "a".repeat(64)
         );
-        assert_eq!(String::from_utf8(risk_jcs.clone()).unwrap(), expected_risk_jcs);
+        assert_eq!(
+            String::from_utf8(risk_jcs.clone()).unwrap(),
+            expected_risk_jcs
+        );
         let risk_pae = dsse_pae(RISK_APPROVAL_PAYLOAD_TYPE, &risk_jcs);
         assert_eq!(
             risk_pae,
@@ -366,11 +376,19 @@ mod tests {
         let b64 = BASE64_STANDARD.encode(raw);
         assert_eq!(decode_ed25519_signature(b64.as_bytes()), Ok(raw));
         assert_eq!(
-            decode_ed25519_signature(b"-----BEGIN SSH SIGNATURE-----\nabc\n-----END SSH SIGNATURE-----"),
+            decode_ed25519_signature(
+                b"-----BEGIN SSH SIGNATURE-----\nabc\n-----END SSH SIGNATURE-----"
+            ),
             Err(SignatureDecodeError::SshSignatureRetired)
         );
-        assert_eq!(decode_ed25519_signature(b"   \n"), Err(SignatureDecodeError::Empty));
-        assert_eq!(decode_ed25519_signature(b"not-valid!!!"), Err(SignatureDecodeError::Malformed));
+        assert_eq!(
+            decode_ed25519_signature(b"   \n"),
+            Err(SignatureDecodeError::Empty)
+        );
+        assert_eq!(
+            decode_ed25519_signature(b"not-valid!!!"),
+            Err(SignatureDecodeError::Malformed)
+        );
     }
 
     #[test]

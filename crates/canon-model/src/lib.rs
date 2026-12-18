@@ -38,11 +38,11 @@ pub mod trust;
 
 pub use approval::{
     build_dsse_envelope, decode_ed25519_signature, decode_spki_base64, dsse_pae,
-    ed25519_raw_public_key, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest,
-    ApprovalKey, DsseEnvelope, DsseSignature, RetiredApproval, RiskApprovalStatement,
-    SignatureDecodeError, StrategyPromotionStatement, StrategyRollbackStatement,
-    ED25519_ALGORITHM, ED25519_SPKI_LEN, ED25519_SPKI_PREFIX, RISK_APPROVAL_PAYLOAD_TYPE,
-    STRATEGY_PROMOTION_PAYLOAD_TYPE, STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+    ed25519_raw_public_key, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest, ApprovalKey,
+    DsseEnvelope, DsseSignature, RetiredApproval, RiskApprovalStatement, SignatureDecodeError,
+    StrategyPromotionStatement, StrategyRollbackStatement, ED25519_ALGORITHM, ED25519_SPKI_LEN,
+    ED25519_SPKI_PREFIX, RISK_APPROVAL_PAYLOAD_TYPE, STRATEGY_PROMOTION_PAYLOAD_TYPE,
+    STRATEGY_ROLLBACK_PAYLOAD_TYPE,
 };
 pub use envelope::{Actor, CanonRecord, Envelope, RecordActivity, RecordKind};
 pub use evidence::{

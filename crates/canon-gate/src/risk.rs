@@ -277,7 +277,9 @@ fn approval_is_authenticated(
     let artifact_sha = current_sha.to_string();
     let project = current.project_id.as_ref().map(ToString::to_string);
     let run_id = current.run_id.as_ref().map(ToString::to_string);
-    let signed_at = approval.at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true);
+    let signed_at = approval
+        .at
+        .to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true);
     let binding = RiskApprovalBinding {
         approver: &approval.approver,
         signed_at_rfc3339: &signed_at,
@@ -339,7 +341,12 @@ impl GateCheck for DsseEnvelopeCheck {
             let subj = approval
                 .subject
                 .as_deref()
-                .or_else(|| record.scenario_id.as_ref().map(canon_model::ScenarioId::as_str))
+                .or_else(|| {
+                    record
+                        .scenario_id
+                        .as_ref()
+                        .map(canon_model::ScenarioId::as_str)
+                })
                 .or_else(|| record.task_id.as_ref().map(canon_model::TaskId::as_str))
                 .unwrap_or("evidence");
             if let Some(envelope) = approval.envelope.as_ref() {
@@ -369,7 +376,9 @@ impl GateCheck for DsseEnvelopeCheck {
                     .as_ref()
                     .or(record.run_id.as_ref())
                     .map(ToString::to_string);
-                let signed_at = approval.at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true);
+                let signed_at = approval
+                    .at
+                    .to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true);
                 let binding = RiskApprovalBinding {
                     approver: &approval.approver,
                     signed_at_rfc3339: &signed_at,
@@ -437,11 +446,7 @@ impl GateCheck for DsseEnvelopeCheck {
                         }
                     };
                     if let Err(err) = verify_strategy_rollback_envelope(
-                        envelope,
-                        signers,
-                        sid,
-                        &rb.reason,
-                        &rb.actor,
+                        envelope, signers, sid, &rb.reason, &rb.actor,
                     ) {
                         violations.push(map_dsse_error(sid, err));
                     }
@@ -477,7 +482,12 @@ pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
         let subj = approval
             .subject
             .as_deref()
-            .or_else(|| record.scenario_id.as_ref().map(canon_model::ScenarioId::as_str))
+            .or_else(|| {
+                record
+                    .scenario_id
+                    .as_ref()
+                    .map(canon_model::ScenarioId::as_str)
+            })
             .unwrap_or("evidence");
         if approval.retired.is_some() {
             out.push(GateAdvisory {
@@ -491,7 +501,9 @@ pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
                 out.push(GateAdvisory {
                     rule: "preservation-event-missing",
                     subject: subj.to_string(),
-                    detail: format!("risk approval operation `{op_id}` has no promoted preservation_event"),
+                    detail: format!(
+                        "risk approval operation `{op_id}` has no promoted preservation_event"
+                    ),
                 });
             }
         }
@@ -506,7 +518,8 @@ pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
                 out.push(GateAdvisory {
                     rule: "approval-signature-retired",
                     subject: sid.to_string(),
-                    detail: "retired pre-0.58b SSH strategy promotion approval counts zero credit".to_string(),
+                    detail: "retired pre-0.58b SSH strategy promotion approval counts zero credit"
+                        .to_string(),
                 });
             }
             if let Some(op_id) = promo.operation_id.as_deref() {
@@ -524,7 +537,8 @@ pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
                 out.push(GateAdvisory {
                     rule: "approval-signature-retired",
                     subject: sid.to_string(),
-                    detail: "retired pre-0.58b SSH strategy rollback approval counts zero credit".to_string(),
+                    detail: "retired pre-0.58b SSH strategy rollback approval counts zero credit"
+                        .to_string(),
                 });
             }
             if let Some(op_id) = rb.operation_id.as_deref() {
@@ -544,7 +558,9 @@ pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
                 out.push(GateAdvisory {
                     rule: "preservation-event-missing",
                     subject: cs.change_id.as_str().to_string(),
-                    detail: format!("change_state operation `{op_id}` has no promoted preservation_event"),
+                    detail: format!(
+                        "change_state operation `{op_id}` has no promoted preservation_event"
+                    ),
                 });
             }
         }

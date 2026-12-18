@@ -58,10 +58,9 @@ use canon_gate::{find_signer_by_principal, load_allowed_signers, ApprovalError};
 use canon_learn::{
     demote_strategy, evaluate_now, plan_promotion, plan_promotion_approved,
     plan_rollback_authenticated, promote_strategy, AuthenticatedRollback, CrnPromotionGate,
-    DemotionPolicy, PlannedRollback,
-    LearnConfig, LearnError, OccurrencePromotionGate, ParquetStrategyStore, ParquetTrajectoryStore,
-    Promotion, PromotionApproval, PromotionDecision, PromotionEvaluation, StrategyId,
-    StrategyLifecycle, StrategyStore, TrajectoryStore,
+    DemotionPolicy, LearnConfig, LearnError, OccurrencePromotionGate, ParquetStrategyStore,
+    ParquetTrajectoryStore, PlannedRollback, Promotion, PromotionApproval, PromotionDecision,
+    PromotionEvaluation, StrategyId, StrategyLifecycle, StrategyStore, TrajectoryStore,
 };
 use canon_model::approval::{
     dsse_pae, sha256_digest, ApprovalKey, StrategyPromotionStatement, StrategyRollbackStatement,
@@ -352,8 +351,7 @@ pub fn run_promote_with_options(
                             item.content,
                             None,
                         );
-                        ledger_item.envelope.authority =
-                            Some(crate::authority::for_decision(None));
+                        ledger_item.envelope.authority = Some(crate::authority::for_decision(None));
                         ledger_item.strategy_id = Some(strategy_id.to_string());
                         ledger_item.promotion_approval = Some(StrategyPromotionApproval {
                             approver: approval.approver_identity.clone(),
@@ -368,10 +366,8 @@ pub fn run_promote_with_options(
                         if canon_store::seal_record(RecordKind::StrategyItem, &mut item_body)
                             .is_ok()
                         {
-                            let item_digest = item_body["digest"]
-                                .as_str()
-                                .unwrap_or_default()
-                                .to_string();
+                            let item_digest =
+                                item_body["digest"].as_str().unwrap_or_default().to_string();
                             if let Ok(name) = canon_store::partition::resolve_name(
                                 RecordKind::StrategyItem,
                                 &item_body,
@@ -422,9 +418,11 @@ pub fn run_promote_with_options(
                                 );
                                 pres.idempotency_key = idempotency_key.map(str::to_string);
                                 let mut targets = Vec::new();
-                                if let Ok(t) =
-                                    crate::op_journal::OpTarget::file(&repo, ledger_rel, &item_bytes)
-                                {
+                                if let Ok(t) = crate::op_journal::OpTarget::file(
+                                    &repo,
+                                    ledger_rel,
+                                    &item_bytes,
+                                ) {
                                     targets.push(t);
                                 }
                                 if let Ok(t) = crate::op_journal::OpTarget::file(
@@ -457,8 +455,7 @@ pub fn run_promote_with_options(
                                 };
                                 if let Err(err) = crate::op_journal::execute_op(&repo, &journal) {
                                     return ExitCode::from(
-                                        err.into_cli_error()
-                                            .emit("canon strategies promote", json),
+                                        err.into_cli_error().emit("canon strategies promote", json),
                                     );
                                 }
                             }
@@ -506,9 +503,9 @@ pub fn run_promote_with_options(
             }
             ExitCode::SUCCESS
         }
-        Err(canon_learn::LearnError::InvalidPromotionEvidence(evidence)) => ExitCode::from(
-            promotion_refusal(&evidence).emit("canon strategies promote", json),
-        ),
+        Err(canon_learn::LearnError::InvalidPromotionEvidence(evidence)) => {
+            ExitCode::from(promotion_refusal(&evidence).emit("canon strategies promote", json))
+        }
         Err(err) => {
             crate::cli_error::failed("STRATEGY_PROMOTION_FAILED", err.to_string()).hint(atip::Hint::text("the message names the cause; fix it and run `canon strategies promote` again (`--dry-run` previews)")).emit("canon strategies promote", json);
             ExitCode::from(1)
@@ -1033,8 +1030,7 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
                             item.content,
                             None,
                         );
-                        ledger_item.envelope.authority =
-                            Some(crate::authority::for_decision(None));
+                        ledger_item.envelope.authority = Some(crate::authority::for_decision(None));
                         ledger_item.strategy_id = Some(strategy_id.to_string());
                         ledger_item.rollback = Some(StrategyRollbackApproval {
                             actor: actor.to_string(),
@@ -1049,10 +1045,8 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
                         if canon_store::seal_record(RecordKind::StrategyItem, &mut item_body)
                             .is_ok()
                         {
-                            let item_digest = item_body["digest"]
-                                .as_str()
-                                .unwrap_or_default()
-                                .to_string();
+                            let item_digest =
+                                item_body["digest"].as_str().unwrap_or_default().to_string();
                             if let Ok(name) = canon_store::partition::resolve_name(
                                 RecordKind::StrategyItem,
                                 &item_body,
@@ -1092,9 +1086,11 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
                                 );
                                 pres.idempotency_key = idempotency_key.map(str::to_string);
                                 let mut targets = Vec::new();
-                                if let Ok(t) =
-                                    crate::op_journal::OpTarget::file(&repo, ledger_rel, &item_bytes)
-                                {
+                                if let Ok(t) = crate::op_journal::OpTarget::file(
+                                    &repo,
+                                    ledger_rel,
+                                    &item_bytes,
+                                ) {
                                     targets.push(t);
                                 }
                                 if let Some((md_path, md_bytes)) = markdown_update {

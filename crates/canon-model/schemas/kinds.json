@@ -136,7 +136,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:cb1ab4749d07af668973579afc3bad16d71a9e4f12ae6047d4455237811f6391",
-      "decision": "pr:295"
+      "decision": "pr:301"
     },
     {
       "id": "evidence",
@@ -150,7 +150,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:ac047849dbca77dd2bc591cd5a0150f8addc2fc6a666f686b12487ec15b5939a",
-      "decision": "pr:295"
+      "decision": "pr:301"
     },
     {
       "id": "subject",
@@ -192,7 +192,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:4711762cceabb31fcf4167c1dce392c17f4024e67c199e0e15eaa04bd3acc45a",
-      "decision": "pr:295"
+      "decision": "pr:301"
     },
     {
       "id": "workflow_event",
@@ -220,7 +220,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:7ec0a909c5175c782b37df53c6254e377be8bf38587279e6e1228bfa353118bf",
-      "decision": "pr:295"
+      "decision": "pr:301"
     },
     {
       "id": "session",

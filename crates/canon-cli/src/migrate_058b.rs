@@ -42,9 +42,9 @@ use canon_store::sqlite_tier::SqliteTier;
 use canon_store::storage::StorageConfig;
 use canon_store::tier::{RowRekey, StoredRow};
 use chrono::{DateTime, TimeZone as _, Utc};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use schemars::JsonSchema;
 
 /// Typed JSON report for 0.58b migration operations (preview, commit, abort, prune-backup, restore-progress).
 #[derive(Debug, Clone, Default, Serialize, JsonSchema)]
@@ -153,7 +153,10 @@ pub fn ensure_format_marker_if_clean(repo: &Path) {
 /// Self-healing `.canon/format` write for a clean repository on any successful write command (F1).
 pub fn ensure_format_marker_if_clean_for_call(matches: &clap::ArgMatches) {
     let cmd = command_path_from_matches(matches);
-    if matches!(cmd.as_str(), "migrate" | "migrate-revert" | "init" | "demo-init") {
+    if matches!(
+        cmd.as_str(),
+        "migrate" | "migrate-revert" | "init" | "demo-init"
+    ) {
         return;
     }
     let repo = repo_root_from_matches(matches);
@@ -543,7 +546,10 @@ fn extract_strategy_md_legacy_approval_digest(text: &str) -> Option<String> {
     let rest = text.strip_prefix("---\n")?;
     let end = rest.find("\n---\n")?;
     let front = &rest[..end];
-    if front.lines().any(|l| l.trim_start().starts_with("retired_approval_digest:")) {
+    if front
+        .lines()
+        .any(|l| l.trim_start().starts_with("retired_approval_digest:"))
+    {
         return None;
     }
     for line in front.lines() {
@@ -652,9 +658,8 @@ pub fn read_journal(repo: &Path) -> Result<Option<MigrateJournal>, CliError> {
 
 fn write_journal(repo: &Path, journal: &MigrateJournal) -> Result<(), CliError> {
     let path = repo.join(paths::MIGRATE_JOURNAL_FILE);
-    let bytes = serde_json::to_vec_pretty(journal).map_err(|e| {
-        refused("WRITE_FAILED", format!("cannot encode journal: {e}"))
-    })?;
+    let bytes = serde_json::to_vec_pretty(journal)
+        .map_err(|e| refused("WRITE_FAILED", format!("cannot encode journal: {e}")))?;
     write_atomic(&path, &bytes).map_err(|e| {
         refused(
             "WRITE_FAILED",
@@ -702,7 +707,10 @@ fn reconcile_three_sets(repo: &Path, journal: &MigrateJournal) -> Result<(), Cli
             let tier = SqliteTier::connect_read_only(&db_path).map_err(|e| {
                 refused(
                     "PLAN_STALE",
-                    format!("cannot inspect `{}` during reconciliation: {e}", db_path.display()),
+                    format!(
+                        "cannot inspect `{}` during reconciliation: {e}",
+                        db_path.display()
+                    ),
                 )
                 .reason("JOURNAL_MISMATCH")
             })?;
@@ -887,20 +895,29 @@ fn rollback_journal(repo: &Path, journal: &MigrateJournal) -> Result<(), CliErro
         let current_tier = SqliteTier::connect(&db_target).map_err(|e| {
             refused(
                 "WRITE_FAILED",
-                format!("failed to open `{}` for owned-row rollback: {e}", db_target.display()),
+                format!(
+                    "failed to open `{}` for owned-row rollback: {e}",
+                    db_target.display()
+                ),
             )
         })?;
         let backup_tier = SqliteTier::connect_read_only(&db_backup).map_err(|e| {
             refused(
                 "WRITE_FAILED",
-                format!("failed to open `{}` for owned-row rollback: {e}", db_backup.display()),
+                format!(
+                    "failed to open `{}` for owned-row rollback: {e}",
+                    db_backup.display()
+                ),
             )
         })?;
-        let current_rows = current_tier.all_rows().map_err(|e| {
-            refused("WRITE_FAILED", format!("cannot read progress.db: {e}"))
-        })?;
+        let current_rows = current_tier
+            .all_rows()
+            .map_err(|e| refused("WRITE_FAILED", format!("cannot read progress.db: {e}")))?;
         let backup_rows = backup_tier.all_rows().map_err(|e| {
-            refused("WRITE_FAILED", format!("cannot read backup progress.db: {e}"))
+            refused(
+                "WRITE_FAILED",
+                format!("cannot read backup progress.db: {e}"),
+            )
         })?;
         let current_map: BTreeMap<(String, String, String), StoredRow> = current_rows
             .into_iter()
@@ -918,7 +935,11 @@ fn rollback_journal(repo: &Path, journal: &MigrateJournal) -> Result<(), CliErro
         {
             let after_key = (after.kind.clone(), after.id.clone(), after.digest.clone());
             if current_map.contains_key(&after_key) {
-                let before_key = (before.kind.clone(), before.id.clone(), before.digest.clone());
+                let before_key = (
+                    before.kind.clone(),
+                    before.id.clone(),
+                    before.digest.clone(),
+                );
                 let Some(orig_row) = backup_map.get(&before_key) else {
                     return Err(refused(
                         "WRITE_FAILED",
@@ -991,16 +1012,19 @@ fn rollback_journal(repo: &Path, journal: &MigrateJournal) -> Result<(), CliErro
                     ));
                 };
                 let spec = format!("{base_sha}:{}", intent.rel_path);
-                let out = GitCall::new(repo).args(["show", &spec]).run().map_err(|e| {
-                    refused(
-                        "WRITE_FAILED",
-                        format!(
-                            "failed to restore `{}` from baseline commit `{base_sha}`: {}",
-                            intent.rel_path,
-                            e.stderr_text()
-                        ),
-                    )
-                })?;
+                let out = GitCall::new(repo)
+                    .args(["show", &spec])
+                    .run()
+                    .map_err(|e| {
+                        refused(
+                            "WRITE_FAILED",
+                            format!(
+                                "failed to restore `{}` from baseline commit `{base_sha}`: {}",
+                                intent.rel_path,
+                                e.stderr_text()
+                            ),
+                        )
+                    })?;
                 write_atomic(&target, &out.stdout).map_err(|e| {
                     refused(
                         "WRITE_FAILED",
@@ -1214,7 +1238,11 @@ pub fn run_restore_progress(repo: &Path, json: bool) -> u8 {
             .reason("JOURNAL_MISMATCH")
             .emit("canon migrate", json);
         }
-        let before_key = (before.kind.clone(), before.id.clone(), before.digest.clone());
+        let before_key = (
+            before.kind.clone(),
+            before.id.clone(),
+            before.digest.clone(),
+        );
         let Some(orig_row) = backup_map.get(&before_key) else {
             return refused(
                 "PLAN_STALE",
@@ -1236,7 +1264,10 @@ pub fn run_restore_progress(repo: &Path, json: bool) -> u8 {
     if let Err(e) = current_tier.rekey(&rekeys) {
         return refused(
             "WRITE_FAILED",
-            format!("failed to restore owned rows in `{}`: {e}", db_path.display()),
+            format!(
+                "failed to restore owned rows in `{}`: {e}",
+                db_path.display()
+            ),
         )
         .emit("canon migrate", json);
     }
@@ -1293,11 +1324,7 @@ pub fn publish_pending_remote_migration(
             write_journal(repo, &journal)?;
             return Ok(Some(crate::remote::sync::RemotePublishReport {
                 id: mig_sha,
-                files: journal
-                    .files
-                    .iter()
-                    .map(|f| f.rel_path.clone())
-                    .collect(),
+                files: journal.files.iter().map(|f| f.rel_path.clone()).collect(),
                 pushed: false,
             }));
         }
@@ -1336,11 +1363,7 @@ pub fn publish_pending_remote_migration(
     write_journal(repo, &journal)?;
     Ok(Some(crate::remote::sync::RemotePublishReport {
         id: mig_sha,
-        files: journal
-            .files
-            .iter()
-            .map(|f| f.rel_path.clone())
-            .collect(),
+        files: journal.files.iter().map(|f| f.rel_path.clone()).collect(),
         pushed: true,
     }))
 }
@@ -1428,12 +1451,7 @@ pub fn maybe_resume_active_journal(
 /// Entry point from `canon migrate` (after pre-0.58b structural steps have no work): if
 /// `.canon/format` is missing/stale or any unmigrated item exists, run the 0.58b migration
 /// flow and return `Some(exit_code)`. Otherwise return `None`.
-pub fn maybe_run(
-    repo: &Path,
-    mode: &Mode,
-    relay_args: &RelayArgs,
-    json: bool,
-) -> Option<u8> {
+pub fn maybe_run(repo: &Path, mode: &Mode, relay_args: &RelayArgs, json: bool) -> Option<u8> {
     if let Some(code) = maybe_resume_active_journal(repo, mode, relay_args, json) {
         return Some(code);
     }
@@ -1496,7 +1514,10 @@ fn run_with_058b(
                 },
             );
         } else {
-            println!("canon migrate: repository is already at format {}", paths::FORMAT_VERSION);
+            println!(
+                "canon migrate: repository is already at format {}",
+                paths::FORMAT_VERSION
+            );
         }
         return 0;
     }
@@ -1509,7 +1530,11 @@ fn run_with_058b(
                     &Migrate058bReport {
                         format: Some(paths::FORMAT_VERSION.to_string()),
                         plan_digest: Some(plan.plan_digest.clone()),
-                        effects: plan.summary_effects.iter().map(safety::effect_line).collect(),
+                        effects: plan
+                            .summary_effects
+                            .iter()
+                            .map(safety::effect_line)
+                            .collect(),
                         record_upgrades: Some(plan.record_upgrades),
                         brief_approvals_folded: Some(plan.brief_approvals_folded),
                         ssh_retirements: Some(plan.ssh_retirements),
@@ -1520,7 +1545,10 @@ fn run_with_058b(
                     },
                 );
             } else {
-                println!("canon migrate (0.58b preview, planDigest={}):", plan.plan_digest);
+                println!(
+                    "canon migrate (0.58b preview, planDigest={}):",
+                    plan.plan_digest
+                );
                 for effect in &plan.summary_effects {
                     println!("  {}", safety::effect_line(effect));
                 }
@@ -1589,12 +1617,9 @@ fn validate_relay_args(relay: &RelayArgs) -> Result<(), CliError> {
         .field("/relayRef"));
     };
     if rref.is_empty() {
-        return Err(refused(
-            "INPUT_INVALID",
-            "`--relay-ref` must not be empty",
-        )
-        .reason("QUOTE_REQUIRED")
-        .field("/relayRef"));
+        return Err(refused("INPUT_INVALID", "`--relay-ref` must not be empty")
+            .reason("QUOTE_REQUIRED")
+            .field("/relayRef"));
     }
     let quoted = QuotedFrom {
         source: rref.to_string(),
@@ -1897,26 +1922,20 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             continue;
         }
         if strat_file.extension().and_then(|e| e.to_str()) == Some("md") {
-            let text = canon_store::eio::read_to_string(&strat_file).map_err(|e| {
-                refused("MIGRATION_INVALID", format!("cannot read `{rel}`: {e}"))
-            })?;
+            let text = canon_store::eio::read_to_string(&strat_file)
+                .map_err(|e| refused("MIGRATION_INVALID", format!("cannot read `{rel}`: {e}")))?;
             if let Some(legacy_dig) = extract_strategy_md_legacy_approval_digest(&text) {
                 // Active git-tier strategy markdown with digest-only legacy `approval_digest`
                 // (`bytes_unavailable: true` per F2): retire frontmatter digest in place.
-                let retired_text = text.replacen(
-                    "approval_digest:",
-                    "retired_approval_digest:",
-                    1,
-                );
+                let retired_text = text.replacen("approval_digest:", "retired_approval_digest:", 1);
                 writes_map.insert(rel, retired_text.into_bytes());
                 unavailable_retirement_digests.push(legacy_dig);
                 ssh_retirements += 1;
             }
             continue;
         }
-        let raw_bytes = fs::read(&strat_file).map_err(|e| {
-            refused("MIGRATION_INVALID", format!("cannot read `{rel}`: {e}"))
-        })?;
+        let raw_bytes = fs::read(&strat_file)
+            .map_err(|e| refused("MIGRATION_INVALID", format!("cannot read `{rel}`: {e}")))?;
         let raw_hash = sha256_prefixed(&raw_bytes);
         let tracked = is_git_tracked(repo, &strat_file) && !is_git_ignored(repo, &strat_file);
         if tracked {
@@ -1934,9 +1953,15 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     }
     if !local_manifest_entries.is_empty() {
         let manifest_bytes = serde_json::to_vec_pretty(&local_manifest_entries).map_err(|e| {
-            refused("MIGRATION_INVALID", format!("cannot encode learn history manifest: {e}"))
+            refused(
+                "MIGRATION_INVALID",
+                format!("cannot encode learn history manifest: {e}"),
+            )
         })?;
-        writes_map.insert(paths::LEARN_HISTORY_057_MANIFEST.to_string(), manifest_bytes);
+        writes_map.insert(
+            paths::LEARN_HISTORY_057_MANIFEST.to_string(),
+            manifest_bytes,
+        );
     }
 
     // ------------------------------------------------------------------------
@@ -2025,8 +2050,8 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
                 continue;
             }
 
-            let selected_line = canon_ingest::markdown::field(&brief_text, "Approved:")
-                .map(str::to_string);
+            let selected_line =
+                canon_ingest::markdown::field(&brief_text, "Approved:").map(str::to_string);
             let mut matched_relay_indices: BTreeSet<usize> = BTreeSet::new();
 
             // Partition into historical lines (file order) and selected line
@@ -2040,8 +2065,8 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
                     &relay_entries,
                     &mut matched_relay_indices,
                 )?;
-                let is_selected = selected_line.as_deref() == Some(line.as_str())
-                    && selected_state.is_none();
+                let is_selected =
+                    selected_line.as_deref() == Some(line.as_str()) && selected_state.is_none();
                 if is_selected {
                     selected_state = Some(parsed);
                 } else {
@@ -2077,10 +2102,8 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
                     .then_with(|| decision_tie_rank(a.state).cmp(&decision_tie_rank(b.state)))
             });
 
-            let mut chain: Vec<(Option<String>, ChangeState)> = historical_states
-                .into_iter()
-                .map(|cs| (None, cs))
-                .collect();
+            let mut chain: Vec<(Option<String>, ChangeState)> =
+                historical_states.into_iter().map(|cs| (None, cs)).collect();
             chain.extend(tail_events);
 
             // Seal chain sequentially so each `supersedes` points to previous record's JCS digest
@@ -2089,12 +2112,18 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
                 cs.supersedes.clone_from(&prev_digest);
                 cs.envelope.schema = RecordKind::ChangeState.schema_version();
                 let mut val = serde_json::to_value(&cs).map_err(|e| {
-                    refused("MIGRATION_INVALID", format!("cannot serialize change_state: {e}"))
+                    refused(
+                        "MIGRATION_INVALID",
+                        format!("cannot serialize change_state: {e}"),
+                    )
                 })?;
                 let dig = seal_value_digest(&mut val)?;
                 let tier_rel = resolve_name(RecordKind::ChangeState, &val)
                     .map_err(|e| {
-                        refused("MIGRATION_INVALID", format!("cannot name change_state: {e}"))
+                        refused(
+                            "MIGRATION_INVALID",
+                            format!("cannot name change_state: {e}"),
+                        )
                     })?
                     .relative_path(RecordKind::ChangeState.as_str(), "json");
                 let new_rel = rel_slash(repo, &ledger.join(&tier_rel));
@@ -2144,7 +2173,10 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
                     };
                     let tier_rel = resolve_name(*kind, &cloned)
                         .map_err(|e| {
-                            refused("MIGRATION_INVALID", format!("cannot rename referrer `{cur_rel}`: {e}"))
+                            refused(
+                                "MIGRATION_INVALID",
+                                format!("cannot rename referrer `{cur_rel}`: {e}"),
+                            )
                         })?
                         .relative_path(kind.as_str(), "json");
                     let new_rel = rel_slash(repo, &tier_base.join(&tier_rel));
@@ -2215,8 +2247,8 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     for (rel, (_kind, val, _dig)) in &planned_records {
         let on_disk = repo.join(rel);
         let bytes = pretty_json_bytes(val)?;
-        let unchanged = on_disk.is_file()
-            && fs::read(&on_disk).ok().as_deref() == Some(bytes.as_slice());
+        let unchanged =
+            on_disk.is_file() && fs::read(&on_disk).ok().as_deref() == Some(bytes.as_slice());
         if !unchanged {
             writes_map.insert(rel.clone(), bytes);
             removals_set.remove(rel);
@@ -2237,9 +2269,10 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
                 format!("cannot open `{}`: {e}", db_path.display()),
             )
         })?;
-        for row in tier.all_rows().map_err(|e| {
-            refused("MIGRATION_INVALID", format!("cannot read progress.db: {e}"))
-        })? {
+        for row in tier
+            .all_rows()
+            .map_err(|e| refused("MIGRATION_INVALID", format!("cannot read progress.db: {e}")))?
+        {
             if !row_needs_upgrade(&row) {
                 continue;
             }
@@ -2248,10 +2281,9 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             };
             let mut upgraded = upgrade_record_value(kind, &row.body);
             let new_digest = seal_value_digest(&mut upgraded)?;
-            let new_dig_short = new_digest.strip_prefix("sha256:").map_or_else(
-                || new_digest.clone(),
-                |h| h[..8.min(h.len())].to_string(),
-            );
+            let new_dig_short = new_digest
+                .strip_prefix("sha256:")
+                .map_or_else(|| new_digest.clone(), |h| h[..8.min(h.len())].to_string());
             sqlite_before_rows.push(SqliteRowFingerprint {
                 kind: row.kind.clone(),
                 id: row.id.clone(),
@@ -2292,8 +2324,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         writes_map.insert(".gitignore".to_string(), updated.into_bytes());
     }
 
-    let format_marker_needed =
-        read_format_marker(repo).as_deref() != Some(paths::FORMAT_VERSION);
+    let format_marker_needed = read_format_marker(repo).as_deref() != Some(paths::FORMAT_VERSION);
 
     let has_data_changes = record_upgrades > 0
         || brief_approvals_folded > 0
@@ -2362,11 +2393,19 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         );
         fixity_event.idempotency_key = Some(format!("fixity:{plan_digest}"));
         let mut fixity_val = serde_json::to_value(&fixity_event).map_err(|e| {
-            refused("MIGRATION_INVALID", format!("cannot encode fixity event: {e}"))
+            refused(
+                "MIGRATION_INVALID",
+                format!("cannot encode fixity event: {e}"),
+            )
         })?;
         let _ = seal_value_digest(&mut fixity_val)?;
         let fixity_tier_rel = resolve_name(RecordKind::PreservationEvent, &fixity_val)
-            .map_err(|e| refused("MIGRATION_INVALID", format!("cannot name fixity event: {e}")))?
+            .map_err(|e| {
+                refused(
+                    "MIGRATION_INVALID",
+                    format!("cannot name fixity event: {e}"),
+                )
+            })?
             .relative_path(RecordKind::PreservationEvent.as_str(), "json");
         writes_map.insert(
             rel_slash(repo, &ledger.join(&fixity_tier_rel)),
@@ -2379,11 +2418,8 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             Ok(r) => Actor::new(mig_actor_id, r),
             Err(_) => Actor::new_unattributed(mig_actor_id),
         };
-        let mut mig_env = Envelope::current(
-            RecordKind::PreservationEvent,
-            deterministic_at,
-            mig_actor,
-        );
+        let mut mig_env =
+            Envelope::current(RecordKind::PreservationEvent, deterministic_at, mig_actor);
         mig_env.authority = Some(match relay_args.via.as_deref() {
             Some(via) => format!("decision:{via}"),
             None => "decision:direct".to_string(),
@@ -2433,11 +2469,19 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             local_only_retired_count,
         });
         let mut mig_val = serde_json::to_value(&mig_event).map_err(|e| {
-            refused("MIGRATION_INVALID", format!("cannot encode migration event: {e}"))
+            refused(
+                "MIGRATION_INVALID",
+                format!("cannot encode migration event: {e}"),
+            )
         })?;
         let _ = seal_value_digest(&mut mig_val)?;
         let mig_tier_rel = resolve_name(RecordKind::PreservationEvent, &mig_val)
-            .map_err(|e| refused("MIGRATION_INVALID", format!("cannot name migration event: {e}")))?
+            .map_err(|e| {
+                refused(
+                    "MIGRATION_INVALID",
+                    format!("cannot name migration event: {e}"),
+                )
+            })?
             .relative_path(RecordKind::PreservationEvent.as_str(), "json");
         writes_map.insert(
             rel_slash(repo, &ledger.join(&mig_tier_rel)),
@@ -2478,8 +2522,9 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     }
     if sqlite_upgrades > 0 {
         summary_effects.push(
-            Effect::record("rewrite", format!("sqlite:{}", paths::PROGRESS_DB_FILE))
-                .detail(format!("{sqlite_upgrades} legacy progress row(s) upgraded to 0.58b")),
+            Effect::record("rewrite", format!("sqlite:{}", paths::PROGRESS_DB_FILE)).detail(
+                format!("{sqlite_upgrades} legacy progress row(s) upgraded to 0.58b"),
+            ),
         );
     }
 
@@ -2514,70 +2559,78 @@ fn execute_plan(
     let mut journal = if let Some(j) = existing_journal {
         j
     } else {
-            let baseline_commit = git_head_sha(repo);
-            let baseline_canon_tracked = baseline_commit
-                .as_deref()
-                .map_or_default(|sha| git_tree_paths_under_canon(repo, sha));
-            let mut intents = Vec::new();
-            let mut backup_map = BTreeMap::new();
-            for w in &plan.writes {
-                let full = repo.join(&w.rel_path);
-                let before_sha = sha256_file(&full)?;
-                if before_sha.is_some() && !baseline_canon_tracked.contains(&w.rel_path) {
-                    let backup_rel = format!(".canon/migrate/before/{}", w.rel_path);
-                    let orig = fs::read(&full).map_err(|e| {
-                        refused("WRITE_FAILED", format!("cannot back up `{}`: {e}", w.rel_path))
-                    })?;
-                    write_atomic(&repo.join(&backup_rel), &orig).map_err(|e| {
-                        refused("WRITE_FAILED", format!("cannot save backup `{backup_rel}`: {e}"))
-                    })?;
-                    backup_map.insert(w.rel_path.clone(), backup_rel);
-                }
-                intents.push(JournalFileIntent {
-                    rel_path: w.rel_path.clone(),
-                    op: FileOpKind::CreateOrRewrite,
-                    before_sha256: before_sha,
-                    after_sha256: Some(sha256_prefixed(&w.bytes)),
-                    state: FileIntentState::Pending,
-                });
+        let baseline_commit = git_head_sha(repo);
+        let baseline_canon_tracked = baseline_commit
+            .as_deref()
+            .map_or_default(|sha| git_tree_paths_under_canon(repo, sha));
+        let mut intents = Vec::new();
+        let mut backup_map = BTreeMap::new();
+        for w in &plan.writes {
+            let full = repo.join(&w.rel_path);
+            let before_sha = sha256_file(&full)?;
+            if before_sha.is_some() && !baseline_canon_tracked.contains(&w.rel_path) {
+                let backup_rel = format!(".canon/migrate/before/{}", w.rel_path);
+                let orig = fs::read(&full).map_err(|e| {
+                    refused(
+                        "WRITE_FAILED",
+                        format!("cannot back up `{}`: {e}", w.rel_path),
+                    )
+                })?;
+                write_atomic(&repo.join(&backup_rel), &orig).map_err(|e| {
+                    refused(
+                        "WRITE_FAILED",
+                        format!("cannot save backup `{backup_rel}`: {e}"),
+                    )
+                })?;
+                backup_map.insert(w.rel_path.clone(), backup_rel);
             }
-            for r in &plan.removals {
-                let full = repo.join(r);
-                let before_sha = sha256_file(&full)?;
-                if before_sha.is_some() && !baseline_canon_tracked.contains(r) {
-                    let backup_rel = format!(".canon/migrate/before/{r}");
-                    let orig = fs::read(&full).map_err(|e| {
-                        refused("WRITE_FAILED", format!("cannot back up `{r}`: {e}"))
-                    })?;
-                    write_atomic(&repo.join(&backup_rel), &orig).map_err(|e| {
-                        refused("WRITE_FAILED", format!("cannot save backup `{backup_rel}`: {e}"))
-                    })?;
-                    backup_map.insert(r.clone(), backup_rel);
-                }
-                intents.push(JournalFileIntent {
-                    rel_path: r.clone(),
-                    op: FileOpKind::Remove,
-                    before_sha256: before_sha,
-                    after_sha256: None,
-                    state: FileIntentState::Pending,
-                });
+            intents.push(JournalFileIntent {
+                rel_path: w.rel_path.clone(),
+                op: FileOpKind::CreateOrRewrite,
+                before_sha256: before_sha,
+                after_sha256: Some(sha256_prefixed(&w.bytes)),
+                state: FileIntentState::Pending,
+            });
+        }
+        for r in &plan.removals {
+            let full = repo.join(r);
+            let before_sha = sha256_file(&full)?;
+            if before_sha.is_some() && !baseline_canon_tracked.contains(r) {
+                let backup_rel = format!(".canon/migrate/before/{r}");
+                let orig = fs::read(&full)
+                    .map_err(|e| refused("WRITE_FAILED", format!("cannot back up `{r}`: {e}")))?;
+                write_atomic(&repo.join(&backup_rel), &orig).map_err(|e| {
+                    refused(
+                        "WRITE_FAILED",
+                        format!("cannot save backup `{backup_rel}`: {e}"),
+                    )
+                })?;
+                backup_map.insert(r.clone(), backup_rel);
             }
-            let j = MigrateJournal {
-                schema: 1,
-                plan_digest: plan.plan_digest.clone(),
-                state: JournalState::Planned,
-                baseline_commit,
-                baseline_tree: git_canon_tree_sha(repo),
-                remote_base_sha: None,
-                migration_commit_sha: None,
-                files: intents,
-                sqlite_before_rows: plan.sqlite_before_rows.clone(),
-                sqlite_after_rows: plan.sqlite_after_rows.clone(),
-                backup_map,
-            };
-            write_journal(repo, &j)?;
-            maybe_fail_migrate_at("after_journal_planned")?;
-            j
+            intents.push(JournalFileIntent {
+                rel_path: r.clone(),
+                op: FileOpKind::Remove,
+                before_sha256: before_sha,
+                after_sha256: None,
+                state: FileIntentState::Pending,
+            });
+        }
+        let j = MigrateJournal {
+            schema: 1,
+            plan_digest: plan.plan_digest.clone(),
+            state: JournalState::Planned,
+            baseline_commit,
+            baseline_tree: git_canon_tree_sha(repo),
+            remote_base_sha: None,
+            migration_commit_sha: None,
+            files: intents,
+            sqlite_before_rows: plan.sqlite_before_rows.clone(),
+            sqlite_after_rows: plan.sqlite_after_rows.clone(),
+            backup_map,
+        };
+        write_journal(repo, &j)?;
+        maybe_fail_migrate_at("after_journal_planned")?;
+        j
     };
 
     let intent_idx: BTreeMap<String, usize> = journal
@@ -2601,19 +2654,27 @@ fn execute_plan(
                 continue;
             }
             let target = repo.join(&w.rel_path);
-            let already = sha256_file(&target)?.as_deref() == Some(sha256_prefixed(&w.bytes).as_str());
+            let already =
+                sha256_file(&target)?.as_deref() == Some(sha256_prefixed(&w.bytes).as_str());
             if !already {
                 if batch_sync {
-                    let tmp = write_staged_tmp(&target, &w.bytes, &mut dirs_to_sync).map_err(|e| {
-                        for (t, _) in &staged_renames {
-                            let _ = fs::remove_file(t);
-                        }
-                        refused("WRITE_FAILED", format!("failed to stage `{}`: {e}", w.rel_path))
-                    })?;
+                    let tmp =
+                        write_staged_tmp(&target, &w.bytes, &mut dirs_to_sync).map_err(|e| {
+                            for (t, _) in &staged_renames {
+                                let _ = fs::remove_file(t);
+                            }
+                            refused(
+                                "WRITE_FAILED",
+                                format!("failed to stage `{}`: {e}", w.rel_path),
+                            )
+                        })?;
                     staged_renames.push((tmp, target));
                 } else {
                     write_atomic(&target, &w.bytes).map_err(|e| {
-                        refused("WRITE_FAILED", format!("failed to write `{}`: {e}", w.rel_path))
+                        refused(
+                            "WRITE_FAILED",
+                            format!("failed to write `{}`: {e}", w.rel_path),
+                        )
                     })?;
                 }
             }
@@ -2632,7 +2693,10 @@ fn execute_plan(
                 for (t, _) in &staged_renames {
                     let _ = fs::remove_file(t);
                 }
-                refused("WRITE_FAILED", format!("failed to sync staged migration files: {e}"))
+                refused(
+                    "WRITE_FAILED",
+                    format!("failed to sync staged migration files: {e}"),
+                )
             })?;
             for (tmp, target) in &staged_renames {
                 if let Err(e) = fs::rename(tmp, target) {
@@ -2648,7 +2712,10 @@ fn execute_plan(
         }
         for dir in dirs_to_sync {
             sync_dir(&dir).map_err(|e| {
-                refused("WRITE_FAILED", format!("failed to sync `{}`: {e}", dir.display()))
+                refused(
+                    "WRITE_FAILED",
+                    format!("failed to sync `{}`: {e}", dir.display()),
+                )
             })?;
         }
     }
@@ -2668,10 +2735,16 @@ fn execute_plan(
         let backup_path = repo.join(paths::MIGRATE_PROGRESS_BEFORE_FILE);
         if !backup_path.is_file() {
             let db_bytes = fs::read(&db_path).map_err(|e| {
-                refused("WRITE_FAILED", format!("cannot back up `{}`: {e}", db_path.display()))
+                refused(
+                    "WRITE_FAILED",
+                    format!("cannot back up `{}`: {e}", db_path.display()),
+                )
             })?;
             write_atomic(&backup_path, &db_bytes).map_err(|e| {
-                refused("WRITE_FAILED", format!("cannot write `{}`: {e}", backup_path.display()))
+                refused(
+                    "WRITE_FAILED",
+                    format!("cannot write `{}`: {e}", backup_path.display()),
+                )
             })?;
         }
         let manifest = ProgressRestoreManifest {
@@ -2680,21 +2753,37 @@ fn execute_plan(
             after_rows: plan.sqlite_after_rows.clone(),
         };
         let manifest_bytes = serde_json::to_vec_pretty(&manifest).map_err(|e| {
-            refused("WRITE_FAILED", format!("cannot encode progress manifest: {e}"))
+            refused(
+                "WRITE_FAILED",
+                format!("cannot encode progress manifest: {e}"),
+            )
         })?;
-        write_atomic(&repo.join(paths::MIGRATE_PROGRESS_MANIFEST_FILE), &manifest_bytes).map_err(
-            |e| refused("WRITE_FAILED", format!("cannot write progress manifest: {e}")),
-        )?;
+        write_atomic(
+            &repo.join(paths::MIGRATE_PROGRESS_MANIFEST_FILE),
+            &manifest_bytes,
+        )
+        .map_err(|e| {
+            refused(
+                "WRITE_FAILED",
+                format!("cannot write progress manifest: {e}"),
+            )
+        })?;
 
         let tier = SqliteTier::connect(&db_path).map_err(|e| {
-            refused("WRITE_FAILED", format!("cannot open `{}`: {e}", db_path.display()))
+            refused(
+                "WRITE_FAILED",
+                format!("cannot open `{}`: {e}", db_path.display()),
+            )
         })?;
         let current_fps = tier
             .all_rows()
             .map_or_default(|rows| fingerprint_sqlite_rows(&rows));
         if current_fps != journal.sqlite_after_rows {
             tier.rekey(&plan.sqlite_rekeys).map_err(|e| {
-                refused("WRITE_FAILED", format!("failed to migrate progress.db rows: {e}"))
+                refused(
+                    "WRITE_FAILED",
+                    format!("failed to migrate progress.db rows: {e}"),
+                )
             })?;
         }
         maybe_fail_migrate_at("after_sqlite_rekey")?;
@@ -2710,7 +2799,10 @@ fn execute_plan(
         let target = repo.join(r);
         if target.exists() {
             fs::remove_file(&target).map_err(|e| {
-                refused("WRITE_FAILED", format!("failed to remove legacy `{r}`: {e}"))
+                refused(
+                    "WRITE_FAILED",
+                    format!("failed to remove legacy `{r}`: {e}"),
+                )
             })?;
             if let Some(parent) = target.parent() {
                 removal_dirs.insert(parent.to_path_buf());
@@ -2734,9 +2826,16 @@ fn execute_plan(
 
     // Phase 5: Write `.canon/format` STRICTLY LAST!
     maybe_fail_migrate_at("before_format_marker")?;
-    if let Some(fmt_write) = plan.writes.iter().find(|w| w.rel_path == paths::FORMAT_FILE) {
+    if let Some(fmt_write) = plan
+        .writes
+        .iter()
+        .find(|w| w.rel_path == paths::FORMAT_FILE)
+    {
         write_atomic(&repo.join(paths::FORMAT_FILE), &fmt_write.bytes).map_err(|e| {
-            refused("WRITE_FAILED", format!("failed to write `.canon/format`: {e}"))
+            refused(
+                "WRITE_FAILED",
+                format!("failed to write `.canon/format`: {e}"),
+            )
         })?;
         if let Some(intent) = journal
             .files
@@ -2752,12 +2851,18 @@ fn execute_plan(
     if let Some(copy_dir) = remote_copy_root(repo) {
         if journal.state != JournalState::PublishPending {
             let base_sha = git_head_sha(&copy_dir).ok_or_else(|| {
-                refused("REMOTE_UNAVAILABLE", "cannot determine remote copy HEAD SHA before migration commit")
+                refused(
+                    "REMOTE_UNAVAILABLE",
+                    "cannot determine remote copy HEAD SHA before migration commit",
+                )
             })?;
             for w in &plan.writes {
                 let dst = copy_dir.join(&w.rel_path);
                 write_atomic(&dst, &w.bytes).map_err(|e| {
-                    refused("WRITE_FAILED", format!("failed to stage `{}` in remote copy: {e}", w.rel_path))
+                    refused(
+                        "WRITE_FAILED",
+                        format!("failed to stage `{}` in remote copy: {e}", w.rel_path),
+                    )
                 })?;
             }
             for r in &plan.removals {
@@ -2783,7 +2888,10 @@ fn execute_plan(
                 .map_err(|e| {
                     refused(
                         "WRITE_FAILED",
-                        format!("failed to create remote migration commit: {}", e.stderr_text()),
+                        format!(
+                            "failed to create remote migration commit: {}",
+                            e.stderr_text()
+                        ),
                     )
                 })?;
             let mig_sha = git_head_sha(&copy_dir).ok_or_else(|| {
@@ -2835,7 +2943,10 @@ fn verify_post_migration(repo: &Path, plan: &Plan058b) -> Result<(), CliError> {
             verify_jcs_digest(&val).map_err(|e| {
                 refused(
                     "MIGRATION_INVALID",
-                    format!("post-write digest verification failed on `{}`: {e}", w.rel_path),
+                    format!(
+                        "post-write digest verification failed on `{}`: {e}",
+                        w.rel_path
+                    ),
                 )
                 .reason("FIXITY_FAILED")
             })?;
@@ -2892,8 +3003,8 @@ fn compute_pre_migration_approval_state(
     change_states.sort_by_key(|s| s.envelope.at);
 
     let line_approval = crate::brief::approval_of(brief_text);
-    let line_at = canon_ingest::markdown::field(brief_text, "Approved:")
-        .and_then(crate::brief::approved_at);
+    let line_at =
+        canon_ingest::markdown::field(brief_text, "Approved:").and_then(crate::brief::approved_at);
 
     if let Some(latest_cs) = change_states.last() {
         let cs_newer = line_at.is_none_or(|lat| latest_cs.envelope.at >= lat);
@@ -3125,7 +3236,10 @@ fn retire_record_ssh(
     }
 
     // Source 2: StrategyItem `promotion_approval.signature`
-    if let Some(promo) = obj.get_mut("promotion_approval").and_then(Value::as_object_mut) {
+    if let Some(promo) = obj
+        .get_mut("promotion_approval")
+        .and_then(Value::as_object_mut)
+    {
         let has_sig = promo
             .get("signature")
             .and_then(Value::as_str)
@@ -3254,7 +3368,10 @@ fn parse_legacy_approved_line(
     let is_058a_line = crate::brief::has_approval_meaning(line);
     let at = crate::brief::approved_at(line).unwrap_or_else(|| Utc.timestamp_opt(0, 0).unwrap());
     let at_token = crate::brief::approved_at_token(line).unwrap_or("");
-    let head = line.split_once(" — ").or_else(|| line.split_once(" - ")).map_or(line, |(h, _)| h);
+    let head = line
+        .split_once(" — ")
+        .or_else(|| line.split_once(" - "))
+        .map_or(line, |(h, _)| h);
     let approver = head
         .split_whitespace()
         .next()
@@ -3313,12 +3430,17 @@ fn parse_legacy_approved_line(
         if is_058a_line {
             // 0.58a relayed line MUST resolve a format-2 entry by `(digest, approved_at)`!
             let found = brief_digest.as_deref().and_then(|dig| {
-                relay_entries.iter().enumerate().find_map(|(idx, e)| match e {
-                    ApprovalRelayEntry::V2(v2) if v2.digest == dig && v2.approved_at == at_token => {
-                        Some((idx, v2))
-                    }
-                    _ => None,
-                })
+                relay_entries
+                    .iter()
+                    .enumerate()
+                    .find_map(|(idx, e)| match e {
+                        ApprovalRelayEntry::V2(v2)
+                            if v2.digest == dig && v2.approved_at == at_token =>
+                        {
+                            Some((idx, v2))
+                        }
+                        _ => None,
+                    })
             });
             match found {
                 Some((idx, v2)) => {
@@ -3424,7 +3546,11 @@ fn rewrite_references_in_value(
                 }
             }
         }
-        if let Some(old_dig) = ptr.get("digest").and_then(Value::as_str).map(str::to_string) {
+        if let Some(old_dig) = ptr
+            .get("digest")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+        {
             if let Some(new_dig) = digest_map.get(&old_dig) {
                 if *new_dig != old_dig {
                     ptr.insert("digest".to_string(), Value::String(new_dig.clone()));
@@ -3432,7 +3558,11 @@ fn rewrite_references_in_value(
                 }
             }
         }
-        if let Some(jp) = ptr.get("pointer").and_then(Value::as_str).map(str::to_string) {
+        if let Some(jp) = ptr
+            .get("pointer")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+        {
             if jp == "/verdict" || jp.starts_with("/verdict/") {
                 let updated = jp.replacen("/verdict", "/verification", 1);
                 ptr.insert("pointer".to_string(), Value::String(updated));
@@ -3456,7 +3586,8 @@ fn rewrite_references_in_value(
         if let Some(ev_pins) = pins.get_mut("evidence").and_then(Value::as_array_mut) {
             for item in ev_pins {
                 if let Some(eobj) = item.as_object_mut() {
-                    if let Some(old_key) = eobj.get("key").and_then(Value::as_str).map(str::to_string)
+                    if let Some(old_key) =
+                        eobj.get("key").and_then(Value::as_str).map(str::to_string)
                     {
                         if let Some((new_key, new_dig)) = key_map.get(&old_key) {
                             if *new_key != old_key {
@@ -3481,8 +3612,10 @@ fn rewrite_references_in_value(
                             }
                         }
                     }
-                    if let Some(old_dig) =
-                        eobj.get("digest").and_then(Value::as_str).map(str::to_string)
+                    if let Some(old_dig) = eobj
+                        .get("digest")
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
                     {
                         if let Some(new_dig) = digest_map.get(&old_dig) {
                             if *new_dig != old_dig {
@@ -3535,7 +3668,11 @@ fn rewrite_checks_array(
                     }
                 }
             }
-            if let Some(old_dig) = cobj.get("digest").and_then(Value::as_str).map(str::to_string) {
+            if let Some(old_dig) = cobj
+                .get("digest")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+            {
                 if let Some(new_dig) = digest_map.get(&old_dig) {
                     if *new_dig != old_dig {
                         cobj.insert("digest".to_string(), Value::String(new_dig.clone()));
@@ -3566,7 +3703,9 @@ fn verify_jcs_digest(val: &Value) -> Result<(), String> {
         .ok_or_else(|| "missing `digest` field".to_string())?;
     let expected = record_jcs_digest(val).map_err(|e| format!("cannot canonicalize JSON: {e}"))?;
     if recorded != expected {
-        return Err(format!("digest mismatch: recorded `{recorded}`, expected `{expected}`"));
+        return Err(format!(
+            "digest mismatch: recorded `{recorded}`, expected `{expected}`"
+        ));
     }
     Ok(())
 }
@@ -3576,7 +3715,10 @@ fn seal_value_digest(val: &mut Value) -> Result<String, CliError> {
         obj.remove("digest");
     }
     let digest = record_jcs_digest(val).map_err(|e| {
-        refused("MIGRATION_INVALID", format!("cannot compute JCS digest: {e}"))
+        refused(
+            "MIGRATION_INVALID",
+            format!("cannot compute JCS digest: {e}"),
+        )
     })?;
     if let Some(obj) = val.as_object_mut() {
         obj.insert("digest".to_string(), Value::String(digest.clone()));
@@ -3586,7 +3728,10 @@ fn seal_value_digest(val: &mut Value) -> Result<String, CliError> {
 
 fn pretty_json_bytes(val: &Value) -> Result<Vec<u8>, CliError> {
     let mut s = serde_json::to_string_pretty(val).map_err(|e| {
-        refused("MIGRATION_INVALID", format!("cannot format JSON record: {e}"))
+        refused(
+            "MIGRATION_INVALID",
+            format!("cannot format JSON record: {e}"),
+        )
     })?;
     s.push('\n');
     Ok(s.into_bytes())
@@ -3631,7 +3776,6 @@ fn extract_filename_digest8(path: &Path) -> Option<String> {
     let suffix = stem.rsplit('_').next()?;
     (suffix.len() == 8 && suffix.bytes().all(|b| b.is_ascii_hexdigit())).then(|| suffix.to_string())
 }
-
 
 /// Derive a deterministic UTC timestamp from `plan_digest` so clean reruns are byte-identical.
 fn deterministic_timestamp_from_digest(plan_digest: &str) -> DateTime<Utc> {

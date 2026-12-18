@@ -2884,9 +2884,14 @@ pub fn guard_blockers(repo: &Path, change: &ChangeId) -> Vec<Finding> {
     let approval = crate::brief::approval_in(repo, change, &text);
     let flows = flow_scenarios(repo, change).ok();
     let refs = refs_soft(repo, change, &path, &text);
-    let mut findings =
-        evaluate_with_approval(&text, &language, flows.as_ref(), refs.as_ref(), Some(approval))
-            .findings;
+    let mut findings = evaluate_with_approval(
+        &text,
+        &language,
+        flows.as_ref(),
+        refs.as_ref(),
+        Some(approval),
+    )
+    .findings;
     findings.retain(|f| f.severity == Severity::Blocker);
     findings
 }
@@ -2917,8 +2922,13 @@ pub fn status_report(
         None
     };
     let refs = refs_soft(repo, change, &path, &text);
-    let mut evaluation =
-        evaluate_with_approval(&text, &language, flows.as_ref(), refs.as_ref(), Some(approval));
+    let mut evaluation = evaluate_with_approval(
+        &text,
+        &language,
+        flows.as_ref(),
+        refs.as_ref(),
+        Some(approval),
+    );
     if evaluation.legacy || evaluation.old_format {
         return None;
     }

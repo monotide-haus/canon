@@ -700,11 +700,9 @@ fn atip_release050_17_a_new_ref_alone_changes_the_digest_because_approval_relay_
     assert!(relayed(repo, &["--relay-ref", "issue:1"]).status.success());
     let first = status(repo)["data"]["inputs"].clone();
     assert!(
-        first["files"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|file| file.as_str().is_some_and(|s| s.starts_with(".canon/ledger/kind=change_state/"))),
+        first["files"].as_array().unwrap().iter().any(|file| file
+            .as_str()
+            .is_some_and(|s| s.starts_with(".canon/ledger/kind=change_state/"))),
         "0.58b status inputs list the change_state approval record: {first}"
     );
     assert_eq!(

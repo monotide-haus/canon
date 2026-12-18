@@ -529,7 +529,11 @@ fn ledger_migrate_01_read_commands_warn_and_point_at_migrate() {
         );
     }
     let (ctx_doc, ctx_out) = repo.json(&["context"]);
-    assert_eq!(ctx_out.status.code(), Some(0), "`canon context` exit: {ctx_doc}");
+    assert_eq!(
+        ctx_out.status.code(),
+        Some(0),
+        "`canon context` exit: {ctx_doc}"
+    );
     assert_eq!(ctx_doc["ok"], true, "`canon context`: {ctx_doc}");
     assert!(
         warnings(&ctx_doc)

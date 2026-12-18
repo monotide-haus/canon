@@ -381,8 +381,12 @@ fn evidence_add_130_an_approval_payload_for_a_scenario_the_index_does_not_hold_i
         || panic!("expected DSSE PAE carrying JSON statement: {indexed_payload}"),
         |(_, rest)| format!("{{{rest}"),
     );
-    let doc: Value = serde_json::from_str(&indexed_stmt)
-        .unwrap_or_else(|e| panic!("the DSSE statement is one JSON document ({e}): {}", text(&indexed)));
+    let doc: Value = serde_json::from_str(&indexed_stmt).unwrap_or_else(|e| {
+        panic!(
+            "the DSSE statement is one JSON document ({e}): {}",
+            text(&indexed)
+        )
+    });
     assert!(
         indexed_payload.starts_with("DSSEv1 40 application/vnd.canon.risk-approval+json "),
         "{indexed_payload}"

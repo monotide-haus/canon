@@ -154,7 +154,8 @@ fn write_brief(repo: &Path, change: &str, text: &str) {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("brief.md"), text).unwrap();
     if let Some(line) = canon_ingest::markdown::field(text, "Approved:") {
-        let when = canon_cli::brief::approved_at(line).unwrap_or_else(|| at("2026-01-20T00:00:00Z"));
+        let when =
+            canon_cli::brief::approved_at(line).unwrap_or_else(|| at("2026-01-20T00:00:00Z"));
         support::seed_approved_change_state_at(repo, change, text, when);
     }
 }

@@ -136,7 +136,9 @@ impl OpJournal {
                 canon_store::seal_record(RecordKind::PreservationEvent, &mut body)
                     .map_err(|e| OpJournalError::Store(e.to_string()))?;
                 (
-                    Some(format!("{STAGING_PRESERVATION_DIR_REL}/{operation_id}.json")),
+                    Some(format!(
+                        "{STAGING_PRESERVATION_DIR_REL}/{operation_id}.json"
+                    )),
                     Some(body),
                 )
             }
@@ -263,8 +265,8 @@ fn inspect_target(repo: &Path, target: &OpTarget) -> Result<(TargetState, String
             before_lifecycle,
             after_lifecycle,
         } => {
-            let id = StrategyId::parse(strategy_id)
-                .map_err(|e| OpJournalError::Store(e.to_string()))?;
+            let id =
+                StrategyId::parse(strategy_id).map_err(|e| OpJournalError::Store(e.to_string()))?;
             let store = ParquetStrategyStore::open(repo.join(strategies_root_rel));
             let current = store
                 .find_by_id(&id)
@@ -309,8 +311,8 @@ fn apply_target(repo: &Path, target: &OpTarget) -> Result<(), OpJournalError> {
             after_lifecycle,
             ..
         } => {
-            let id = StrategyId::parse(strategy_id)
-                .map_err(|e| OpJournalError::Store(e.to_string()))?;
+            let id =
+                StrategyId::parse(strategy_id).map_err(|e| OpJournalError::Store(e.to_string()))?;
             let lc = parse_lifecycle(after_lifecycle)?;
             let store = ParquetStrategyStore::open(repo.join(strategies_root_rel));
             store
@@ -381,16 +383,15 @@ pub fn reconcile_ops(repo: &Path) -> Result<ReconcileSummary, OpJournalError> {
 
         for journal_path in entries {
             let bytes = std::fs::read(&journal_path)?;
-            let journal: OpJournal = serde_json::from_slice(&bytes).map_err(|e| {
-                OpJournalError::JournalMismatch {
+            let journal: OpJournal =
+                serde_json::from_slice(&bytes).map_err(|e| OpJournalError::JournalMismatch {
                     operation_id: journal_path
                         .file_stem()
                         .and_then(|s| s.to_str())
                         .unwrap_or("unknown")
                         .to_string(),
                     detail: format!("corrupt op-journal JSON: {e}"),
-                }
-            })?;
+                })?;
             seen_op_ids.insert(journal.operation_id.clone());
 
             let mut states = Vec::with_capacity(journal.targets.len());
@@ -452,7 +453,9 @@ pub fn reconcile_ops(repo: &Path) -> Result<ReconcileSummary, OpJournalError> {
                     if state != TargetState::MatchesAfter {
                         return Err(OpJournalError::JournalMismatch {
                             operation_id: journal.operation_id,
-                            detail: format!("target did not match after-state post-replay: {detail}"),
+                            detail: format!(
+                                "target did not match after-state post-replay: {detail}"
+                            ),
                         });
                     }
                 }
@@ -540,8 +543,8 @@ pub fn execute_op(repo: &Path, journal: &OpJournal) -> Result<(), OpJournalError
         journal.staged_event_rel_path.as_deref(),
         journal.event_body.as_ref(),
     ) {
-        let mut bytes =
-            serde_json::to_vec_pretty(body).map_err(|e| OpJournalError::Serialize(e.to_string()))?;
+        let mut bytes = serde_json::to_vec_pretty(body)
+            .map_err(|e| OpJournalError::Serialize(e.to_string()))?;
         bytes.push(b'\n');
         canon_store::write_atomic(&repo.join(rel), &bytes)?;
     }

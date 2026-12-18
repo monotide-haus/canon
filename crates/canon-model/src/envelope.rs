@@ -519,11 +519,19 @@ mod tests {
                     | RecordKind::Evidence
                     | RecordKind::StrategyItem
             ) {
-                assert_eq!(kind.schema_version(), 3, "{kind:?} is at generation 3 in 0.58b");
+                assert_eq!(
+                    kind.schema_version(),
+                    3,
+                    "{kind:?} is at generation 3 in 0.58b"
+                );
                 continue;
             }
             if kind == RecordKind::PreservationEvent {
-                assert_eq!(kind.schema_version(), 1, "PreservationEvent enters at generation 1 in 0.58b");
+                assert_eq!(
+                    kind.schema_version(),
+                    1,
+                    "PreservationEvent enters at generation 1 in 0.58b"
+                );
                 continue;
             }
             assert_eq!(

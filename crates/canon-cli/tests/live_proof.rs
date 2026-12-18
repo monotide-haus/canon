@@ -287,7 +287,8 @@ fn approve_brief(repo: &Path) {
             "The brief",
         ],
     );
-    let brief_text = "# The brief\n\n## Why\n\nThe brief.\n\nApproved: Journey 2026-10-12 — \"승인\"\n";
+    let brief_text =
+        "# The brief\n\n## Why\n\nThe brief.\n\nApproved: Journey 2026-10-12 — \"승인\"\n";
     write(repo, ".canon/changes/c-run/brief.md", brief_text);
     support::seed_approved_change_state(repo, "c-run", brief_text);
 }

@@ -231,9 +231,7 @@ pub fn resolve_chain_head<'a>(
                 format!("cycle detected in change_state supersedes chain at `{d}`"),
             ));
         }
-        cursor = by_digest
-            .get(d)
-            .and_then(|s| s.supersedes.as_deref());
+        cursor = by_digest.get(d).and_then(|s| s.supersedes.as_deref());
     }
     if visited.len() != by_digest.len() {
         return Err(Violation::new(
@@ -264,7 +262,10 @@ pub fn validate_change_state_chains(states: &[ChangeState]) -> Vec<Violation> {
 }
 
 /// Return the unique approved head of `change_id`'s `supersedes` chain (0.58b F4).
-pub fn approved_head<'a>(states: &'a [ChangeState], change_id: &ChangeId) -> Option<&'a ChangeState> {
+pub fn approved_head<'a>(
+    states: &'a [ChangeState],
+    change_id: &ChangeId,
+) -> Option<&'a ChangeState> {
     let group: Vec<&ChangeState> = states
         .iter()
         .filter(|s| &s.change_id == change_id)

@@ -76,7 +76,7 @@ pub struct KindRegistry {
 /// Recorded decision reference for every incompatible 0.58a schema change (F4).
 pub const DECISION_058A: &str = "pr:262";
 /// Recorded decision reference for every incompatible 0.58b schema change (0.58b F7).
-pub const DECISION_058B: &str = "pr:295";
+pub const DECISION_058B: &str = "pr:301";
 
 const REPO_NAME: &str = "monotide-haus/canon";
 

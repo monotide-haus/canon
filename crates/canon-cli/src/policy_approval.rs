@@ -25,6 +25,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::cli_error::CliErrorExt as _;
+use crate::context::resolve_repo_root;
+use crate::file_schema::{self, File};
 use canon_model::files::approval::PolicyApproval;
 use canon_model::{
     paths, Actor, ApprovalRelay, Envelope, PreservationEvent, PreservationEventType,
@@ -34,9 +37,6 @@ use chrono::{SecondsFormat, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use crate::cli_error::CliErrorExt as _;
-use crate::context::resolve_repo_root;
-use crate::file_schema::{self, File};
 
 /// What the approval file says about the policy in force.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -451,7 +451,14 @@ pub fn plan_policy_approval_target(
     quoted_from: Option<&canon_model::QuotedFrom>,
     operation_id: &str,
     idempotency_key: Option<&str>,
-) -> Result<(PolicyApproval, crate::op_journal::OpTarget, PreservationEvent), PolicyApprovalError> {
+) -> Result<
+    (
+        PolicyApproval,
+        crate::op_journal::OpTarget,
+        PreservationEvent,
+    ),
+    PolicyApprovalError,
+> {
     if by.trim().is_empty() {
         return Err(PolicyApprovalError::BlankApprover);
     }
@@ -485,11 +492,12 @@ pub fn plan_policy_approval_target(
     let mut body =
         serde_json::to_string_pretty(&approval).expect("a PolicyApproval always serializes");
     body.push('\n');
-    let target = crate::op_journal::OpTarget::file(repo, paths::POLICY_APPROVAL_FILE, body.as_bytes())
-        .map_err(|source| PolicyApprovalError::WriteApproval {
-            path: repo.join(paths::POLICY_APPROVAL_FILE),
-            source,
-        })?;
+    let target =
+        crate::op_journal::OpTarget::file(repo, paths::POLICY_APPROVAL_FILE, body.as_bytes())
+            .map_err(|source| PolicyApprovalError::WriteApproval {
+                path: repo.join(paths::POLICY_APPROVAL_FILE),
+                source,
+            })?;
     let actor = match relay {
         Some(r) => RoleId::parse(r.role.clone()).map_or_else(
             |_| Actor::new_unattributed(&r.actor),
@@ -507,7 +515,10 @@ pub fn plan_policy_approval_target(
         ev_env,
         PreservationEventType::PolicyAssignment,
         PreservationOutcome::Success,
-        format!("approved policy `{}` ({digest}) by `{by}`", paths::POLICY_FILE),
+        format!(
+            "approved policy `{}` ({digest}) by `{by}`",
+            paths::POLICY_FILE
+        ),
         vec![PreservationObject {
             r#ref: paths::POLICY_FILE.to_string(),
             digest,

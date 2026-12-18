@@ -707,7 +707,12 @@ fn write_one(
             .replace('\\', "/");
         targets.push(
             crate::op_journal::OpTarget::file(repo, brief_rel, approved.as_bytes()).map_err(
-                |e| refuse("BRIEF_WRITE_FAILED", &format!("cannot prepare `{}`: {e}", checked.brief)),
+                |e| {
+                    refuse(
+                        "BRIEF_WRITE_FAILED",
+                        &format!("cannot prepare `{}`: {e}", checked.brief),
+                    )
+                },
             )?,
         );
     }
@@ -964,7 +969,14 @@ pub fn approve_all_with(
             continue;
         }
         let brief = one.brief.clone();
-        match write_one(repo, one, &when, policy_approved, opts.relay, opts.idempotency_key) {
+        match write_one(
+            repo,
+            one,
+            &when,
+            policy_approved,
+            opts.relay,
+            opts.idempotency_key,
+        ) {
             Ok(done) => {
                 let done = Approved {
                     policy_held: held.clone(),

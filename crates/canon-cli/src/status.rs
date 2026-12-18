@@ -617,9 +617,7 @@ fn latest_approval(repo: &Path, briefs: &[BriefStatus]) -> Option<SubjectApprova
         // 0.58b F4: read relay provenance directly from the authoritative `change_state` `approved` head record.
         let change_id = canon_model::ChangeId::parse(brief.change.as_deref()?).ok()?;
         let head = crate::change_state::approved_head(repo, &change_id)?;
-        head.quoted_from
-            .map(|q| q.source)
-            .or(head.legacy_relay_ref)
+        head.quoted_from.map(|q| q.source).or(head.legacy_relay_ref)
     });
     Some(SubjectApproval {
         approved_by: by,

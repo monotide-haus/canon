@@ -15,8 +15,8 @@ use std::process::{Command, Output};
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
 use canon_model::approval::{
-    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, ApprovalKey, DsseEnvelope,
-    DsseSignature, RiskApprovalStatement, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE,
+    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, ApprovalKey, DsseEnvelope, DsseSignature,
+    RiskApprovalStatement, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE,
 };
 use canon_model::{
     Actor, Envelope, EvidenceApproval, EvidenceRecord, EvidenceVerdict, ProjectId, RawRecord,

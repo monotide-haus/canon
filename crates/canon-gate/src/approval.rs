@@ -81,15 +81,12 @@ pub fn load_allowed_signers(path: &Path) -> Result<Vec<AllowedSigner>, ApprovalE
                 entry.algorithm
             )));
         }
-        let spki_der = decode_spki_base64(&entry.public_key).map_err(|msg| {
-            ApprovalError::AllowedSignersInvalid(format!("entry {idx}: {msg}"))
-        })?;
-        let raw_public_key = ed25519_raw_public_key(&spki_der).map_err(|msg| {
-            ApprovalError::AllowedSignersInvalid(format!("entry {idx}: {msg}"))
-        })?;
-        let fingerprint = ed25519_spki_fingerprint(&spki_der).map_err(|msg| {
-            ApprovalError::AllowedSignersInvalid(format!("entry {idx}: {msg}"))
-        })?;
+        let spki_der = decode_spki_base64(&entry.public_key)
+            .map_err(|msg| ApprovalError::AllowedSignersInvalid(format!("entry {idx}: {msg}")))?;
+        let raw_public_key = ed25519_raw_public_key(&spki_der)
+            .map_err(|msg| ApprovalError::AllowedSignersInvalid(format!("entry {idx}: {msg}")))?;
+        let fingerprint = ed25519_spki_fingerprint(&spki_der)
+            .map_err(|msg| ApprovalError::AllowedSignersInvalid(format!("entry {idx}: {msg}")))?;
         out.push(AllowedSigner {
             principal: entry.principal,
             spki_der,
@@ -165,7 +162,12 @@ pub fn verify_and_wrap_signature(
     })?;
     let authorized = find_authorized_signer(signers, signer, fingerprint)?;
     verify_ed25519_pae(authorized, payload_type, payload_bytes, &sig)?;
-    Ok(build_dsse_envelope(payload_type, payload_bytes, fingerprint, &sig))
+    Ok(build_dsse_envelope(
+        payload_type,
+        payload_bytes,
+        fingerprint,
+        &sig,
+    ))
 }
 
 /// Decode and structurally validate a stored [`DsseEnvelope`], returning `(payload_bytes, keyid, sig_bytes)`.
@@ -232,8 +234,7 @@ pub fn verify_risk_approval_envelope(
     signers: &[AllowedSigner],
     expected: &RiskApprovalBinding<'_>,
 ) -> Result<RiskApprovalStatement, ApprovalError> {
-    let (payload_bytes, keyid, sig) =
-        decode_stored_envelope(envelope, RISK_APPROVAL_PAYLOAD_TYPE)?;
+    let (payload_bytes, keyid, sig) = decode_stored_envelope(envelope, RISK_APPROVAL_PAYLOAD_TYPE)?;
     let stmt: RiskApprovalStatement =
         serde_json::from_slice(&payload_bytes).map_err(|e| ApprovalError::EnvelopeMalformed {
             detail: format!("risk approval statement JSON invalid: {e}"),

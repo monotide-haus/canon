@@ -304,7 +304,9 @@ pub fn components(kind: RecordKind, json: &Value) -> Result<Vec<Component>, Evid
             vec![id(json, "change_id")?, Component::Int(int(json, "seq")?)]
         }
         RecordKind::PreservationEvent => {
-            vec![Component::Id(text(json, "operation_id")?.to_ascii_lowercase())]
+            vec![Component::Id(
+                text(json, "operation_id")?.to_ascii_lowercase(),
+            )]
         }
     })
 }

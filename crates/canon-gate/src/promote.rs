@@ -420,8 +420,8 @@ pub fn plan_promoted_evidence(
     }
     let staging_id = staging_candidate_id(&staged);
     let final_body = committed_body(RecordKind::Evidence, &staged, highest_seq + 1, &staging_id)?;
-    let target = expected_relative_path(RecordKind::Evidence, &final_body)
-        .map_err(StoreError::Layout)?;
+    let target =
+        expected_relative_path(RecordKind::Evidence, &final_body).map_err(StoreError::Layout)?;
     Ok((target, final_body))
 }
 

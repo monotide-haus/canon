@@ -217,6 +217,9 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::cli_error::{CliError, CliErrorExt as _};
+use crate::context::resolve_repo_root;
+use crate::gate::{evidence_staging_dir, typed_evidence_contract_for_task};
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
 use canon_gate::review_gate::{in_effect_reviews, review_gap, ReviewGapKind};
@@ -241,9 +244,6 @@ use canon_store::tier::{RawWrite, Tier};
 use chrono::Utc;
 use schemars::JsonSchema;
 use serde::Serialize;
-use crate::cli_error::{CliError, CliErrorExt as _};
-use crate::context::resolve_repo_root;
-use crate::gate::{evidence_staging_dir, typed_evidence_contract_for_task};
 
 /// What `canon evidence add` tells the agent when a brief refuses the
 /// attestation (0.16 M7): the stop belongs at the brief.
@@ -1726,9 +1726,8 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             }
         };
         let op_id = crate::op_journal::new_operation_id();
-        let env_digest = crate::op_journal::sha256_prefixed(
-            &serde_json::to_vec(&envelope).unwrap_or_default(),
-        );
+        let env_digest =
+            crate::op_journal::sha256_prefixed(&serde_json::to_vec(&envelope).unwrap_or_default());
         let mut ev_envelope = Envelope::current(
             RecordKind::PreservationEvent,
             Utc::now(),
@@ -1991,50 +1990,50 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         }
     };
     {
-            crate::say!(
+        crate::say!(
+            args.json,
+            "canon evidence add: {} for {} ({outcome}) — {}, {}",
+            settled.landed(&location),
+            subject,
+            settled.suffix(),
+            next
+        );
+        let stale = print_stale_reviews(
+            &stale_reviews,
+            matches!(settled, crate::gate::StagedOutcome::Promoted { .. }),
+            args.json,
+        );
+        if settled.exit_code() == 0 {
+            let record = EvidenceRecordEntry {
+                landing: settled.landing(&location),
+                subject: subject.clone(),
+                outcome,
+                next: Some(next),
+                unchanged: None,
+            };
+            let scope = match &args.task_id {
+                Some(_) => crate::next::Scope::Repo,
+                None => crate::next::Scope::Scenarios(vec![subject]),
+            };
+            let staged = matches!(settled, crate::gate::StagedOutcome::Staged);
+            crate::next::finish(
+                &repo,
+                args.command(),
+                &scope,
+                staged,
                 args.json,
-                "canon evidence add: {} for {} ({outcome}) — {}, {}",
-                settled.landed(&location),
-                subject,
-                settled.suffix(),
-                next
+                &EvidenceAddReport {
+                    records: vec![record],
+                    skipped: None,
+                    brief_skipped: None,
+                    cases_without_scenario_id: None,
+                    reports: None,
+                    stale_reviews: stale,
+                    overrides: overrides_of(args, &refusals),
+                },
             );
-            let stale = print_stale_reviews(
-                &stale_reviews,
-                matches!(settled, crate::gate::StagedOutcome::Promoted { .. }),
-                args.json,
-            );
-            if settled.exit_code() == 0 {
-                let record = EvidenceRecordEntry {
-                    landing: settled.landing(&location),
-                    subject: subject.clone(),
-                    outcome,
-                    next: Some(next),
-                    unchanged: None,
-                };
-                let scope = match &args.task_id {
-                    Some(_) => crate::next::Scope::Repo,
-                    None => crate::next::Scope::Scenarios(vec![subject]),
-                };
-                let staged = matches!(settled, crate::gate::StagedOutcome::Staged);
-                crate::next::finish(
-                    &repo,
-                    args.command(),
-                    &scope,
-                    staged,
-                    args.json,
-                    &EvidenceAddReport {
-                        records: vec![record],
-                        skipped: None,
-                        brief_skipped: None,
-                        cases_without_scenario_id: None,
-                        reports: None,
-                        stale_reviews: stale,
-                        overrides: overrides_of(args, &refusals),
-                    },
-                );
-            }
-            settled.exit_code()
+        }
+        settled.exit_code()
     }
 }
 

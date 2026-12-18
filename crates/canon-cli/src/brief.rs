@@ -228,15 +228,13 @@ pub fn approval_of(text: &str) -> Approval {
 /// line with no backing `change_state` record counts as unapproved (`Missing`).
 pub fn approval_in(repo: &Path, change: &ChangeId, text: &str) -> Approval {
     let states = crate::change_state::local_states(repo);
-    let group: Vec<&canon_model::ChangeState> = states
-        .iter()
-        .filter(|s| &s.change_id == change)
-        .collect();
+    let group: Vec<&canon_model::ChangeState> =
+        states.iter().filter(|s| &s.change_id == change).collect();
     let Ok(Some(head)) = canon_gate::set_aside::resolve_chain_head(change, &group) else {
         return Approval::Missing;
     };
-    let display_line = field(text, "Approved:")
-        .map_or_else(|| format_record_display_line(head), str::to_string);
+    let display_line =
+        field(text, "Approved:").map_or_else(|| format_record_display_line(head), str::to_string);
     match head.state {
         canon_model::ChangeDecision::Approved => {
             let current = brief_digest(text);

@@ -280,7 +280,10 @@ fn authenticated_activation_retrieval_rebuild_and_rollback_are_end_to_end() -> T
         key_fingerprint: Some(&signing.fingerprint),
         approved_at: rollback_at,
     })?;
-    assert!(rb.envelope.is_some(), "rollback returns durable DSSE envelope");
+    assert!(
+        rb.envelope.is_some(),
+        "rollback returns durable DSSE envelope"
+    );
     assert!(
         retrieve(&strategies, &regime(), None)?.is_empty(),
         "rolled-back candidates must be excluded"

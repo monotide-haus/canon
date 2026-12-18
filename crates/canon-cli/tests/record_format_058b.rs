@@ -9,10 +9,10 @@ use std::process::{Command, Output};
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
 use canon_model::approval::{
-    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest, ApprovalKey,
-    DsseEnvelope, DsseSignature, RiskApprovalStatement, StrategyPromotionStatement,
-    StrategyRollbackStatement, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE,
-    STRATEGY_PROMOTION_PAYLOAD_TYPE, STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest, ApprovalKey, DsseEnvelope,
+    DsseSignature, RiskApprovalStatement, StrategyPromotionStatement, StrategyRollbackStatement,
+    ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE, STRATEGY_PROMOTION_PAYLOAD_TYPE,
+    STRATEGY_ROLLBACK_PAYLOAD_TYPE,
 };
 use canon_model::jcs::record_jcs_digest;
 use canon_model::kind_registry::{build_registry, check_schema_compatibility, KindStabilityState};
@@ -527,14 +527,19 @@ fn format_migrate_01_preview_and_commit_upgrade_records_refs_approvals_ssh_and_p
     );
 
     // approval-relay.json retired, change_state approved record synthesized with legacy_relay_ref
-    assert!(!r.join(".canon/changes/add-login/approval-relay.json").exists());
+    assert!(!r
+        .join(".canon/changes/add-login/approval-relay.json")
+        .exists());
     let cs_files = ledger_files(r, "change_state");
     assert_eq!(cs_files.len(), 1, "one folded change_state approved record");
     let cs = read_json(&cs_files[0]);
     assert_eq!(cs["state"], "approved");
     assert_eq!(cs["authority"], "unrecorded");
     assert_eq!(cs["legacy_relay_ref"], "ask:legacy-1");
-    assert!(cs.get("on_behalf_of").is_none(), "0.57 source-only relay never fabricates on_behalf_of");
+    assert!(
+        cs.get("on_behalf_of").is_none(),
+        "0.57 source-only relay never fabricates on_behalf_of"
+    );
 
     // SSH evidence approval archived to `.canon/history/0.57/` and retired on upgraded gen-3 evidence
     let ev_files = ledger_files(r, "evidence");
@@ -631,13 +636,21 @@ fn format_migrate_02_migration_refusals_and_retired_ssh_fail_closed() {
 
     // Corrupt `approval-relay.json` refuses with MIGRATION_INVALID / RECORD_MALFORMED
     let orig_relay = std::fs::read(r.join(".canon/changes/add-login/approval-relay.json")).unwrap();
-    write_file(r, ".canon/changes/add-login/approval-relay.json", "{bad json");
+    write_file(
+        r,
+        ".canon/changes/add-login/approval-relay.json",
+        "{bad json",
+    );
     let corrupt_relay = canon(r, &["migrate", "--json"]);
     assert_eq!(corrupt_relay.status.code(), Some(2));
     let cr_doc = json_of(&corrupt_relay);
     assert_eq!(cr_doc["error"]["code"], "MIGRATION_INVALID", "{cr_doc}");
     assert_eq!(cr_doc["error"]["reason"], "RECORD_MALFORMED", "{cr_doc}");
-    std::fs::write(r.join(".canon/changes/add-login/approval-relay.json"), orig_relay).unwrap();
+    std::fs::write(
+        r.join(".canon/changes/add-login/approval-relay.json"),
+        orig_relay,
+    )
+    .unwrap();
 
     // Tampered schema-2 0.58a record (e.g. `subject` with JCS `digest`) also refuses with FIXITY_FAILED
     let mut bad_s2 = json!({
@@ -660,8 +673,14 @@ fn format_migrate_02_migration_refusals_and_retired_ssh_fail_closed() {
     let bad_s2_out = canon(r, &["migrate", "--json"]);
     assert_eq!(bad_s2_out.status.code(), Some(2));
     let bad_s2_doc = json_of(&bad_s2_out);
-    assert_eq!(bad_s2_doc["error"]["code"], "MIGRATION_INVALID", "{bad_s2_doc}");
-    assert_eq!(bad_s2_doc["error"]["reason"], "FIXITY_FAILED", "{bad_s2_doc}");
+    assert_eq!(
+        bad_s2_doc["error"]["code"], "MIGRATION_INVALID",
+        "{bad_s2_doc}"
+    );
+    assert_eq!(
+        bad_s2_doc["error"]["reason"], "FIXITY_FAILED",
+        "{bad_s2_doc}"
+    );
     std::fs::remove_file(&s2_path).unwrap();
 
     // Unresolved finding pointer refuses with MIGRATION_INVALID / REFERENCE_UNRESOLVED
@@ -692,8 +711,14 @@ fn format_migrate_02_migration_refusals_and_retired_ssh_fail_closed() {
     let unres_out = canon(r, &["migrate", "--json"]);
     assert_eq!(unres_out.status.code(), Some(2));
     let unres_doc = json_of(&unres_out);
-    assert_eq!(unres_doc["error"]["code"], "MIGRATION_INVALID", "{unres_doc}");
-    assert_eq!(unres_doc["error"]["reason"], "REFERENCE_UNRESOLVED", "{unres_doc}");
+    assert_eq!(
+        unres_doc["error"]["code"], "MIGRATION_INVALID",
+        "{unres_doc}"
+    );
+    assert_eq!(
+        unres_doc["error"]["reason"], "REFERENCE_UNRESOLVED",
+        "{unres_doc}"
+    );
     std::fs::remove_file(&f_path).unwrap();
     let _ = &mut bad_s2;
 
@@ -735,13 +760,19 @@ fn format_journal_01_injected_stops_resume_byte_identically_and_abort_or_restore
             &["migrate", "--commit", "--plan-digest", &digest, "--json"],
             &[("CANON_TEST_FAIL_MIGRATE_AT", stop)],
         );
-        assert!(!crashed.status.success(), "expected injected stop at {stop}");
+        assert!(
+            !crashed.status.success(),
+            "expected injected stop at {stop}"
+        );
         assert!(r.join(".canon/migrate/journal.json").is_file());
 
         // Ordinary commands refuse with MIGRATION_IN_PROGRESS
         let blocked = canon(r, &["status", "--json"]);
         assert_eq!(blocked.status.code(), Some(2));
-        assert_eq!(json_of(&blocked)["error"]["reason"], "MIGRATION_IN_PROGRESS");
+        assert_eq!(
+            json_of(&blocked)["error"]["reason"],
+            "MIGRATION_IN_PROGRESS"
+        );
 
         // Resume completes cleanly
         let resumed = ok(
@@ -777,8 +808,13 @@ fn format_journal_01_injected_stops_resume_byte_identically_and_abort_or_restore
     assert_eq!(json_of(&aborted)["data"]["aborted"], true);
     assert!(!r.join(".canon/migrate/journal.json").exists());
     assert!(!r.join(".canon/format").exists());
-    assert!(r.join(".canon/changes/add-login/approval-relay.json").is_file());
-    assert_eq!(std::fs::read_to_string(r.join("notes.txt")).unwrap(), "keep me\n");
+    assert!(r
+        .join(".canon/changes/add-login/approval-relay.json")
+        .is_file());
+    assert_eq!(
+        std::fs::read_to_string(r.join("notes.txt")).unwrap(),
+        "keep me\n"
+    );
 
     // 3. Post-commit `--restore-progress` and `--prune-backup`
     let dir2 = seed_legacy_057_repo();
@@ -845,10 +881,10 @@ fn format_journal_01_injected_stops_resume_byte_identically_and_abort_or_restore
         "abort must preserve unrelated progress.db rows added later: {rows_after_abort:?}"
     );
     assert!(
-        rows_after_abort
-            .iter()
-            .any(|row| row.id.eq_ignore_ascii_case("01MA1000000000000000000010")
-                && row.body["schema"] == 1),
+        rows_after_abort.iter().any(|row| row
+            .id
+            .eq_ignore_ascii_case("01MA1000000000000000000010")
+            && row.body["schema"] == 1),
         "abort must restore owned progress.db row back to schema 1: {rows_after_abort:?}"
     );
 }
@@ -875,7 +911,11 @@ fn format_journal_02_external_mutation_and_invalid_recovery_refuse_with_journal_
     );
     assert!(!crashed.status.success());
 
-    write_file(r, ".canon/policy.yaml", "spec_coverage:\n  require_evidence: false\n");
+    write_file(
+        r,
+        ".canon/policy.yaml",
+        "spec_coverage:\n  require_evidence: false\n",
+    );
     let resume_err = canon(
         r,
         &["migrate", "--commit", "--plan-digest", &digest, "--json"],
@@ -897,20 +937,14 @@ fn format_journal_02_external_mutation_and_invalid_recovery_refuse_with_journal_
 // ============================================================================
 
 #[test]
-fn format_approvals_01_brief_approve_writes_supersedes_chain_coapproves_policy_and_reconciles_crash() {
+fn format_approvals_01_brief_approve_writes_supersedes_chain_coapproves_policy_and_reconciles_crash(
+) {
     let dir = init_clean_repo();
     let r = dir.path();
     ok(
         r,
         &[
-            "subjects",
-            "create",
-            "--id",
-            "auth",
-            "--domain",
-            "dev",
-            "--title",
-            "Auth",
+            "subjects", "create", "--id", "auth", "--domain", "dev", "--title", "Auth",
         ],
     );
     ok(
@@ -945,7 +979,9 @@ fn format_approvals_01_brief_approve_writes_supersedes_chain_coapproves_policy_a
     );
     let doc = json_of(&approved);
     assert_eq!(doc["data"]["policyApproved"], true, "{doc}");
-    assert!(!r.join(".canon/changes/add-login/approval-relay.json").exists());
+    assert!(!r
+        .join(".canon/changes/add-login/approval-relay.json")
+        .exists());
 
     let cs_files = ledger_files(r, "change_state");
     assert_eq!(cs_files.len(), 1);
@@ -1052,14 +1088,7 @@ fn format_approvals_02_hand_added_approved_line_forked_chain_and_missing_quote_f
     ok(
         r,
         &[
-            "subjects",
-            "create",
-            "--id",
-            "auth",
-            "--domain",
-            "dev",
-            "--title",
-            "Auth",
+            "subjects", "create", "--id", "auth", "--domain", "dev", "--title", "Auth",
         ],
     );
     ok(
@@ -1081,7 +1110,9 @@ fn format_approvals_02_hand_added_approved_line_forked_chain_and_missing_quote_f
     write_file(
         r,
         ".canon/changes/hand-edit/brief.md",
-        &format!("{base}\nApproved: alice 2026-10-09T01:00:00Z (approval) — \"ok\" (brief {dig})\n"),
+        &format!(
+            "{base}\nApproved: alice 2026-10-09T01:00:00Z (approval) — \"ok\" (brief {dig})\n"
+        ),
     );
     let status = json_of(&ok(r, &["status", "--json"]));
     let brief_status = &status["data"]["subjects"][0]["briefs"][0]["status"];
@@ -1184,18 +1215,21 @@ fn format_dsse_01_ed25519_dsse_approvals_verify_in_process_and_pass_gate_reverif
         ".canon/policy.yaml",
         "risk_tiers:\n  high:\n    rank: 1\n    paths:\n      - src/**\n    effects: []\n    min_human_approvals: 1\napproval:\n  allowed_signers: .canon/allowed-signers.json\n",
     );
-    ok(r, &["policy", "approve", "--approver", "alice", "--note", "pin signers"]);
     ok(
         r,
         &[
-            "subjects",
-            "create",
-            "--id",
-            "core",
-            "--domain",
-            "dev",
-            "--title",
-            "Core",
+            "policy",
+            "approve",
+            "--approver",
+            "alice",
+            "--note",
+            "pin signers",
+        ],
+    );
+    ok(
+        r,
+        &[
+            "subjects", "create", "--id", "core", "--domain", "dev", "--title", "Core",
         ],
     );
     write_file(
@@ -1302,18 +1336,14 @@ fn format_dsse_02_f5_refusal_table_transplanted_and_corrupt_envelopes_fail_close
         ".canon/policy.yaml",
         "risk_tiers:\n  high:\n    rank: 1\n    paths:\n      - src/**\n    effects: []\n    min_human_approvals: 1\napproval:\n  allowed_signers: .canon/allowed-signers.json\n",
     );
-    ok(r, &["policy", "approve", "--approver", "alice", "--note", "pin"]);
+    ok(
+        r,
+        &["policy", "approve", "--approver", "alice", "--note", "pin"],
+    );
     ok(
         r,
         &[
-            "subjects",
-            "create",
-            "--id",
-            "core",
-            "--domain",
-            "dev",
-            "--title",
-            "Core",
+            "subjects", "create", "--id", "core", "--domain", "dev", "--title", "Core",
         ],
     );
     write_file(
@@ -1328,7 +1358,11 @@ fn format_dsse_02_f5_refusal_table_transplanted_and_corrupt_envelopes_fail_close
     let at = "2030-01-01T10:00:00Z";
 
     // Refusal table checks on risk approval: SSH retired, empty, malformed, wrong meaning, unlisted signer, mismatch
-    write_file(r, "ssh.sig", "-----BEGIN SSH SIGNATURE-----\nfoo\n-----END SSH SIGNATURE-----\n");
+    write_file(
+        r,
+        "ssh.sig",
+        "-----BEGIN SSH SIGNATURE-----\nfoo\n-----END SSH SIGNATURE-----\n",
+    );
     write_file(r, "empty.sig", "");
     write_file(r, "badlen.sig", "not-64-bytes");
     write_file(r, "zero64.sig", &BASE64_STANDARD.encode([0u8; 64]));
@@ -1368,12 +1402,30 @@ fn format_dsse_02_f5_refusal_table_transplanted_and_corrupt_envelopes_fail_close
         ))
     };
 
-    assert_eq!(run_ev("alice", "ssh.sig", "approval")["error"]["reason"], "SSH_SIGNATURE_RETIRED");
-    assert_eq!(run_ev("alice", "empty.sig", "approval")["error"]["reason"], "SIGNATURE_REQUIRED");
-    assert_eq!(run_ev("alice", "badlen.sig", "approval")["error"]["reason"], "SIGNATURE_MALFORMED");
-    assert_eq!(run_ev("alice", "zero64.sig", "review")["error"]["reason"], "MEANING_NOT_AUTHORIZING");
-    assert_eq!(run_ev("mallory", "zero64.sig", "approval")["error"]["reason"], "SIGNER_DENIED");
-    assert_eq!(run_ev("alice", "zero64.sig", "approval")["error"]["reason"], "SIGNATURE_MISMATCH");
+    assert_eq!(
+        run_ev("alice", "ssh.sig", "approval")["error"]["reason"],
+        "SSH_SIGNATURE_RETIRED"
+    );
+    assert_eq!(
+        run_ev("alice", "empty.sig", "approval")["error"]["reason"],
+        "SIGNATURE_REQUIRED"
+    );
+    assert_eq!(
+        run_ev("alice", "badlen.sig", "approval")["error"]["reason"],
+        "SIGNATURE_MALFORMED"
+    );
+    assert_eq!(
+        run_ev("alice", "zero64.sig", "review")["error"]["reason"],
+        "MEANING_NOT_AUTHORIZING"
+    );
+    assert_eq!(
+        run_ev("mallory", "zero64.sig", "approval")["error"]["reason"],
+        "SIGNER_DENIED"
+    );
+    assert_eq!(
+        run_ev("alice", "zero64.sig", "approval")["error"]["reason"],
+        "SIGNATURE_MISMATCH"
+    );
 
     // Transplanted valid DSSE envelope (signed for another subject) fails `gate check` with `approval-signature-invalid`
     let wrong_stmt = RiskApprovalStatement {
@@ -1428,7 +1480,9 @@ fn format_dsse_02_f5_refusal_table_transplanted_and_corrupt_envelopes_fail_close
     });
     canon_store::seal_record(RecordKind::Evidence, &mut bad_ev).unwrap();
     let ev_name = canon_store::partition::resolve_name(RecordKind::Evidence, &bad_ev).unwrap();
-    let ev_path = r.join(".canon/ledger").join(ev_name.relative_path("evidence", "json"));
+    let ev_path = r
+        .join(".canon/ledger")
+        .join(ev_name.relative_path("evidence", "json"));
     std::fs::create_dir_all(ev_path.parent().unwrap()).unwrap();
     std::fs::write(&ev_path, serde_json::to_vec_pretty(&bad_ev).unwrap()).unwrap();
 
@@ -1520,7 +1574,10 @@ fn format_premis_01_four_premis_events_emit_query_reconcile_and_deduplicate_idem
     let pe_ctx = &ctx["data"]["kinds"]["preservation_event"];
     assert_eq!(pe_ctx["schemaVersion"], 1, "{pe_ctx}");
     assert_eq!(pe_ctx["premis"]["policy_assignment"], "poa", "{pe_ctx}");
-    assert_eq!(pe_ctx["premis"]["digital_signature_validation"], "dig", "{pe_ctx}");
+    assert_eq!(
+        pe_ctx["premis"]["digital_signature_validation"], "dig",
+        "{pe_ctx}"
+    );
     assert_eq!(pe_ctx["premis"]["migration"], "mig", "{pe_ctx}");
     assert_eq!(pe_ctx["premis"]["fixity_check"], "fix", "{pe_ctx}");
 }
@@ -1587,7 +1644,17 @@ fn format_premis_02_refused_run_lock_contention_corrupt_partial_invalid_type_and
     std::fs::remove_dir_all(r.join(".canon/ledger/kind=preservation_event")).unwrap();
 
     // 4. Missing event for a durable output carrying `operation_id` reports advisory `preservation-event-missing`
-    ok(r, &["policy", "approve", "--approver", "alice", "--note", "valid"]);
+    ok(
+        r,
+        &[
+            "policy",
+            "approve",
+            "--approver",
+            "alice",
+            "--note",
+            "valid",
+        ],
+    );
     for pe in ledger_files(r, "preservation_event") {
         std::fs::remove_file(pe).unwrap();
     }

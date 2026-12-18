@@ -180,10 +180,7 @@ pub(crate) fn local_states(repo: &Path) -> Vec<ChangeState> {
 /// The current state of `change` in the local ledger: the unique head of its `supersedes` chain (0.58b F4).
 pub(crate) fn current_state(repo: &Path, change: &ChangeId) -> Option<ChangeState> {
     let states = local_states(repo);
-    let group: Vec<&ChangeState> = states
-        .iter()
-        .filter(|s| &s.change_id == change)
-        .collect();
+    let group: Vec<&ChangeState> = states.iter().filter(|s| &s.change_id == change).collect();
     canon_gate::set_aside::resolve_chain_head(change, &group)
         .ok()
         .flatten()

@@ -91,7 +91,10 @@ fn seed_subject(repo: &Path, status: SubjectStatus, changes: &[&str], at: DateTi
     let format_path = repo.join(canon_model::paths::FORMAT_FILE);
     if !format_path.exists() {
         let _ = std::fs::create_dir_all(repo.join(".canon"));
-        let _ = std::fs::write(&format_path, format!("{}\n", canon_model::paths::FORMAT_VERSION));
+        let _ = std::fs::write(
+            &format_path,
+            format!("{}\n", canon_model::paths::FORMAT_VERSION),
+        );
     }
     let envelope = Envelope::current(RecordKind::Subject, at, actor("canon", "implementer"));
     let subject = Subject::new(
@@ -123,11 +126,7 @@ fn seed_scenario_in(repo: &Path, project: &str, id: &str) {
 }
 
 fn seed_change(repo: &Path, id: &str) {
-    let envelope = Envelope::current(
-        RecordKind::Change,
-        ago(600),
-        actor("importer", "planner"),
-    );
+    let envelope = Envelope::current(RecordKind::Change, ago(600), actor("importer", "planner"));
     ledger(repo)
         .write(&Change::new(
             envelope,
@@ -140,12 +139,8 @@ fn seed_change(repo: &Path, id: &str) {
 }
 
 fn seed_evidence(repo: &Path, scenario: &str, at: DateTime<Utc>) {
-    let envelope = Envelope::current(
-        RecordKind::Evidence,
-        at,
-        actor("impl-agent", "implementer"),
-    )
-    .with_activity(RecordActivity::Verification);
+    let envelope = Envelope::current(RecordKind::Evidence, at, actor("impl-agent", "implementer"))
+        .with_activity(RecordActivity::Verification);
     let record = EvidenceRecord::new(
         envelope,
         None,
@@ -212,12 +207,8 @@ fn seed_scoped_blocker(
     fixed: Option<DateTime<Utc>>,
     scenarios: &[&str],
 ) {
-    let envelope = Envelope::current(
-        RecordKind::Finding,
-        raised,
-        actor("reviewer-2", "reviewer"),
-    )
-    .with_activity(RecordActivity::FindingRaised);
+    let envelope = Envelope::current(RecordKind::Finding, raised, actor("reviewer-2", "reviewer"))
+        .with_activity(RecordActivity::FindingRaised);
     let finding = Finding::new(
         envelope,
         ChangeId::parse("c-demo").unwrap(),
@@ -1123,12 +1114,9 @@ fn gate_check_99_a_scoped_refusal_names_a_command_for_each_spec_root() {
     seed_scenario_in(r, "other", "world.other.01");
     seed_scenario_in(r, "other", "world.other.02");
     let seed_other = |scenario: &str, at: DateTime<Utc>| {
-        let envelope = Envelope::current(
-            RecordKind::Evidence,
-            at,
-            actor("impl-agent", "implementer"),
-        )
-        .with_activity(RecordActivity::Verification);
+        let envelope =
+            Envelope::current(RecordKind::Evidence, at, actor("impl-agent", "implementer"))
+                .with_activity(RecordActivity::Verification);
         let record = EvidenceRecord::new(
             envelope,
             None,
