@@ -526,7 +526,8 @@ fn collect_legacy_strategy_ssh_files(repo: &Path) -> Vec<PathBuf> {
                                 .is_some_and(|s| s.contains("BEGIN SSH SIGNATURE"))
                                 || has_unretired_ssh_signature(&o)
                         })
-                });
+                })
+                || (name.ends_with(".md") && strategy_md_has_legacy_approval_digest(&file));
             if is_ssh_sig && seen.insert(file.clone()) {
                 out.push(file);
             }
@@ -534,6 +535,33 @@ fn collect_legacy_strategy_ssh_files(repo: &Path) -> Vec<PathBuf> {
     }
     out.sort();
     out
+}
+
+/// Returns `Some(digest)` when a git-tier strategy `.md` file carries a legacy frontmatter
+/// `approval_digest:` without a `retired_approval_digest:` marker (0.58b F2).
+fn extract_strategy_md_legacy_approval_digest(text: &str) -> Option<String> {
+    let rest = text.strip_prefix("---\n")?;
+    let end = rest.find("\n---\n")?;
+    let front = &rest[..end];
+    if front.lines().any(|l| l.trim_start().starts_with("retired_approval_digest:")) {
+        return None;
+    }
+    for line in front.lines() {
+        if let Some(val) = line.trim_start().strip_prefix("approval_digest:") {
+            let trimmed = val.trim().trim_matches('"').trim_matches('\'');
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn strategy_md_has_legacy_approval_digest(path: &Path) -> bool {
+    canon_store::eio::read_to_string(path)
+        .ok()
+        .and_then(|t| extract_strategy_md_legacy_approval_digest(&t))
+        .is_some()
 }
 
 // ============================================================================
@@ -722,19 +750,25 @@ fn reconcile_three_sets(repo: &Path, journal: &MigrateJournal) -> Result<(), Cli
         }
     }
 
-    // Set 3: non-owned tracked/unignored paths under `.canon/` must be unchanged vs git baseline.
+    // Set 3: non-owned tracked/unignored paths under `.canon/` must match `baseline_tree` unchanged.
+    // Note (F3): if `HEAD` moved on commits OUTSIDE `.canon/`, `HEAD:.canon` still matches
+    // `baseline_tree`, so `--abort` can still restore removed files from pinned `baseline_commit`.
     if in_git_work_tree(repo) {
         if let Some(baseline_commit) = &journal.baseline_commit {
             let head = git_head_sha(repo);
-            if head.as_deref() != Some(baseline_commit.as_str()) {
-                return Err(refused(
-                    "PLAN_STALE",
-                    format!(
-                        "git HEAD moved from migration baseline `{baseline_commit}` to `{}`",
-                        head.as_deref().unwrap_or("<none>")
-                    ),
-                )
-                .reason("JOURNAL_MISMATCH"));
+            let head_moved = head.as_deref() != Some(baseline_commit.as_str());
+            if head_moved {
+                let current_canon_tree = git_canon_tree_sha(repo);
+                if journal.baseline_tree.is_some() && current_canon_tree != journal.baseline_tree {
+                    return Err(refused(
+                        "PLAN_STALE",
+                        format!(
+                            "git HEAD moved from migration baseline `{baseline_commit}` to `{}` and altered `.canon/` tree",
+                            head.as_deref().unwrap_or("<none>")
+                        ),
+                    )
+                    .reason("JOURNAL_MISMATCH"));
+                }
             }
             if let Ok(out) = GitCall::new(repo)
                 .args(["status", "--porcelain=v1", "-uall", "--", ".canon"])
@@ -845,10 +879,73 @@ pub fn run_abort(repo: &Path, json: bool) -> u8 {
 }
 
 fn rollback_journal(repo: &Path, journal: &MigrateJournal) -> Result<(), CliError> {
-    // 1. Restore SQLite progress.db from pre-migration backup if present
+    // 1. Restore ONLY owned rows in SQLite `.canon/progress.db` from `.canon/migrate/progress.db.before`
+    //    inside one SQLite transaction, preserving any unrelated rows added later (F3).
     let db_backup = repo.join(paths::MIGRATE_PROGRESS_BEFORE_FILE);
     let db_target = repo.join(paths::PROGRESS_DB_FILE);
-    if db_backup.is_file() {
+    if db_backup.is_file() && db_target.is_file() && !journal.sqlite_before_rows.is_empty() {
+        let current_tier = SqliteTier::connect(&db_target).map_err(|e| {
+            refused(
+                "WRITE_FAILED",
+                format!("failed to open `{}` for owned-row rollback: {e}", db_target.display()),
+            )
+        })?;
+        let backup_tier = SqliteTier::connect_read_only(&db_backup).map_err(|e| {
+            refused(
+                "WRITE_FAILED",
+                format!("failed to open `{}` for owned-row rollback: {e}", db_backup.display()),
+            )
+        })?;
+        let current_rows = current_tier.all_rows().map_err(|e| {
+            refused("WRITE_FAILED", format!("cannot read progress.db: {e}"))
+        })?;
+        let backup_rows = backup_tier.all_rows().map_err(|e| {
+            refused("WRITE_FAILED", format!("cannot read backup progress.db: {e}"))
+        })?;
+        let current_map: BTreeMap<(String, String, String), StoredRow> = current_rows
+            .into_iter()
+            .map(|r| ((r.kind.clone(), r.id.clone(), r.digest.clone()), r))
+            .collect();
+        let backup_map: BTreeMap<(String, String, String), StoredRow> = backup_rows
+            .into_iter()
+            .map(|r| ((r.kind.clone(), r.id.clone(), r.digest.clone()), r))
+            .collect();
+        let mut rekeys = Vec::new();
+        for (before, after) in journal
+            .sqlite_before_rows
+            .iter()
+            .zip(journal.sqlite_after_rows.iter())
+        {
+            let after_key = (after.kind.clone(), after.id.clone(), after.digest.clone());
+            if current_map.contains_key(&after_key) {
+                let before_key = (before.kind.clone(), before.id.clone(), before.digest.clone());
+                let Some(orig_row) = backup_map.get(&before_key) else {
+                    return Err(refused(
+                        "WRITE_FAILED",
+                        format!(
+                            "pre-migration row ({}, {}) missing from `{}`",
+                            before.kind,
+                            before.id,
+                            db_backup.display()
+                        ),
+                    ));
+                };
+                rekeys.push(RowRekey {
+                    from: after_key,
+                    to: before_key,
+                    body: orig_row.body.clone(),
+                });
+            }
+        }
+        if !rekeys.is_empty() {
+            current_tier.rekey(&rekeys).map_err(|e| {
+                refused(
+                    "WRITE_FAILED",
+                    format!("failed to restore owned progress.db rows: {e}"),
+                )
+            })?;
+        }
+    } else if db_backup.is_file() && !db_target.is_file() {
         let bytes = fs::read(&db_backup).map_err(|e| {
             refused(
                 "WRITE_FAILED",
@@ -1614,8 +1711,10 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     let mut unmatched_relay_entries: Vec<String> = Vec::new();
     let mut local_only_retired_count: usize = 0;
 
-    // Track `old_rel_path -> (new_rel_path, new_digest)` AND `old_digest -> new_digest`
+    // Track `old_rel_path -> (new_rel_path, new_digest)`, `old_key -> (new_key, new_digest)`,
+    // AND `old_digest -> new_digest`.
     let mut path_map: BTreeMap<String, (String, String)> = BTreeMap::new();
+    let mut key_map: BTreeMap<String, (String, String)> = BTreeMap::new();
     let mut digest_map: BTreeMap<String, String> = BTreeMap::new();
     // All candidate record JSON values indexed by their current (or planned) relative path
     let mut planned_records: BTreeMap<String, (RecordKind, Value, String)> = BTreeMap::new();
@@ -1658,9 +1757,23 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             }
         };
 
-        // Fixity check: schema >= 3 checks JCS `digest`; pre-0.58a checks filename digest8!
+        let parsed_kind = val
+            .get("kind")
+            .and_then(Value::as_str)
+            .and_then(parse_record_kind);
+
+        // Fixity check (F2): every 0.58a/0.58b record (carries `digest` or post-0.58a generation,
+        // including all 10 schema-2 0.58a kinds!) verifies RFC 8785 JCS `digest`; pre-0.58a records
+        // verify their legacy filename digest8.
         let schema = val.get("schema").and_then(Value::as_u64).unwrap_or(0);
-        if schema >= 3 {
+        let is_post_058a = val.get("digest").is_some()
+            || parsed_kind.is_some_and(|k| {
+                !canon_store::envelope_check::is_pre_058a_generation(
+                    k,
+                    u32::try_from(schema).unwrap_or(u32::MAX),
+                )
+            });
+        if is_post_058a {
             if let Err(e) = verify_jcs_digest(&val) {
                 fixity_failures.push(format!("{rel}: {e}"));
                 continue;
@@ -1683,10 +1796,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             digest: raw_hash.clone(),
         });
 
-        let Some(kind_str) = val.get("kind").and_then(Value::as_str) else {
-            continue;
-        };
-        let Some(kind) = parse_record_kind(kind_str) else {
+        let Some(kind) = parsed_kind else {
             continue;
         };
 
@@ -1733,21 +1843,25 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             }
         }
 
+        let old_key = extract_filename_key(path);
         let new_digest = seal_value_digest(&mut upgraded)?;
-        let new_tier_rel = resolve_name(kind, &upgraded)
-            .map_err(|e| {
-                refused(
-                    "MIGRATION_INVALID",
-                    format!("cannot name upgraded record `{rel}`: {e}"),
-                )
-            })?
-            .relative_path(kind.as_str(), "json");
+        let new_resolved = resolve_name(kind, &upgraded).map_err(|e| {
+            refused(
+                "MIGRATION_INVALID",
+                format!("cannot name upgraded record `{rel}`: {e}"),
+            )
+        })?;
+        let new_key = new_resolved.key.clone();
+        let new_tier_rel = new_resolved.relative_path(kind.as_str(), "json");
         let new_full = tier_root.join(&new_tier_rel);
         let new_rel = rel_slash(repo, &new_full);
 
         input_sha256s.push(format!("{rel}={raw_hash}"));
         output_digests.push(format!("{new_rel}={new_digest}"));
         path_map.insert(rel.clone(), (new_rel.clone(), new_digest.clone()));
+        if let Some(ok) = old_key {
+            key_map.insert(ok, (new_key, new_digest.clone()));
+        }
         if let Some(od) = old_digest {
             digest_map.insert(od, new_digest.clone());
         }
@@ -1780,6 +1894,24 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     for strat_file in collect_legacy_strategy_ssh_files(repo) {
         let rel = rel_slash(repo, &strat_file);
         if path_map.contains_key(&rel) {
+            continue;
+        }
+        if strat_file.extension().and_then(|e| e.to_str()) == Some("md") {
+            let text = canon_store::eio::read_to_string(&strat_file).map_err(|e| {
+                refused("MIGRATION_INVALID", format!("cannot read `{rel}`: {e}"))
+            })?;
+            if let Some(legacy_dig) = extract_strategy_md_legacy_approval_digest(&text) {
+                // Active git-tier strategy markdown with digest-only legacy `approval_digest`
+                // (`bytes_unavailable: true` per F2): retire frontmatter digest in place.
+                let retired_text = text.replacen(
+                    "approval_digest:",
+                    "retired_approval_digest:",
+                    1,
+                );
+                writes_map.insert(rel, retired_text.into_bytes());
+                unavailable_retirement_digests.push(legacy_dig);
+                ssh_retirements += 1;
+            }
             continue;
         }
         let raw_bytes = fs::read(&strat_file).map_err(|e| {
@@ -1990,11 +2122,16 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     for round in 0..max_rounds {
         let mut changed_this_round: Vec<(String, String, RecordKind, Value, String)> = Vec::new();
         for (cur_rel, (kind, val, cur_dig)) in &planned_records {
-            if val.get("pointer").is_none() && val.get("checks").is_none() {
+            if val.get("pointer").is_none()
+                && val.get("checks").is_none()
+                && val.get("pins").is_none()
+                && val.get("status").is_none()
+            {
                 continue;
             }
             let mut cloned = val.clone();
-            let touched = rewrite_references_in_value(&mut cloned, &path_map, &digest_map);
+            let touched =
+                rewrite_references_in_value(&mut cloned, &path_map, &key_map, &digest_map);
             if touched {
                 let new_dig = seal_value_digest(&mut cloned)?;
                 if new_dig != *cur_dig {
@@ -2038,6 +2175,39 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             }
             planned_records.insert(new_rel, (kind, new_val, new_dig));
             references_rewritten += 1;
+        }
+    }
+
+    // Verify every finding `pointer` in `planned_records` resolves cleanly to a planned record
+    // with matching digest (`REFERENCE_UNRESOLVED` on dangling or mismatched targets per F2).
+    for (cur_rel, (_kind, val, _cur_dig)) in &planned_records {
+        if let Some(ptr) = val.get("pointer").and_then(Value::as_object) {
+            if let Some(target_path) = ptr.get("path").and_then(Value::as_str) {
+                if target_path.starts_with(".canon/ledger/")
+                    || target_path.starts_with(".canon/archive/")
+                {
+                    let Some((_tk, _tv, target_dig)) = planned_records.get(target_path) else {
+                        return Err(refused(
+                            "MIGRATION_INVALID",
+                            format!(
+                                "finding `{cur_rel}` pointer references unresolved record `{target_path}`"
+                            ),
+                        )
+                        .reason("REFERENCE_UNRESOLVED"));
+                    };
+                    if let Some(expected_dig) = ptr.get("digest").and_then(Value::as_str) {
+                        if expected_dig != target_dig {
+                            return Err(refused(
+                                "MIGRATION_INVALID",
+                                format!(
+                                    "finding `{cur_rel}` pointer digest `{expected_dig}` does not match `{target_path}` (`{target_dig}`)"
+                                ),
+                            )
+                            .reason("REFERENCE_UNRESOLVED"));
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -2425,6 +2595,7 @@ fn execute_plan(
 
         let batch_sync = plan.writes.len() > 256;
         let mut dirs_to_sync: BTreeSet<PathBuf> = BTreeSet::new();
+        let mut staged_renames: Vec<(PathBuf, PathBuf)> = Vec::new();
         for (idx, w) in plan.writes.iter().enumerate() {
             if w.rel_path == paths::FORMAT_FILE {
                 continue;
@@ -2433,9 +2604,13 @@ fn execute_plan(
             let already = sha256_file(&target)?.as_deref() == Some(sha256_prefixed(&w.bytes).as_str());
             if !already {
                 if batch_sync {
-                    write_staged_rename(&target, &w.bytes, &mut dirs_to_sync).map_err(|e| {
-                        refused("WRITE_FAILED", format!("failed to write `{}`: {e}", w.rel_path))
+                    let tmp = write_staged_tmp(&target, &w.bytes, &mut dirs_to_sync).map_err(|e| {
+                        for (t, _) in &staged_renames {
+                            let _ = fs::remove_file(t);
+                        }
+                        refused("WRITE_FAILED", format!("failed to stage `{}`: {e}", w.rel_path))
                     })?;
+                    staged_renames.push((tmp, target));
                 } else {
                     write_atomic(&target, &w.bytes).map_err(|e| {
                         refused("WRITE_FAILED", format!("failed to write `{}`: {e}", w.rel_path))
@@ -2447,6 +2622,28 @@ fn execute_plan(
             }
             if idx == 0 {
                 maybe_fail_migrate_at("after_first_write")?;
+            }
+        }
+        if !staged_renames.is_empty() {
+            // Two-phase batch durability: flush every staged `.tmp` file's bytes to stable storage
+            // BEFORE any `rename`, then atomically rename each `.tmp` over its target, then
+            // `sync_dir` every touched/created directory before advancing `journal.json`.
+            flush_staged_data(&staged_renames).map_err(|e| {
+                for (t, _) in &staged_renames {
+                    let _ = fs::remove_file(t);
+                }
+                refused("WRITE_FAILED", format!("failed to sync staged migration files: {e}"))
+            })?;
+            for (tmp, target) in &staged_renames {
+                if let Err(e) = fs::rename(tmp, target) {
+                    for (t, _) in &staged_renames {
+                        let _ = fs::remove_file(t);
+                    }
+                    return Err(refused(
+                        "WRITE_FAILED",
+                        format!("failed to rename `{}`: {e}", target.display()),
+                    ));
+                }
             }
         }
         for dir in dirs_to_sync {
@@ -3077,19 +3274,14 @@ fn parse_legacy_approved_line(
     // Extract quoted words `"..."`
     let words = extract_quoted_words(line).unwrap_or_else(|| line.to_string());
 
-    // Detect relayed marker `(relayed by <actor> via <tool>)` or delegated marker
+    // Detect relayed marker `(relayed by <actor> via <tool>)`
     let is_relayed = line.contains("(relayed by ") || line.contains(" via ");
-    let is_delegated = line.contains("(delegated to ");
 
     let mut on_behalf_of: Option<String> = None;
     let mut quoted_from: Option<QuotedFrom> = None;
     let mut legacy_relay_ref: Option<String> = None;
     let mut relay_info: Option<canon_model::ApprovalRelay> = None;
-    let mut authority = if is_delegated {
-        UNRECORDED_AUTHORITY.to_string()
-    } else {
-        "decision:direct".to_string()
-    };
+    let mut authority = UNRECORDED_AUTHORITY.to_string();
     let mut actor_id = approver.clone();
     let mut actor_role = if is_relayed { "orchestrator" } else { "human" }.to_string();
 
@@ -3207,11 +3399,13 @@ fn decision_tie_rank(d: ChangeDecision) -> u8 {
     }
 }
 
-/// Rewrite legacy `checks` pins, `EvidencePin` arrays, and `pointer` references in a record value.
+/// Rewrite legacy `checks` pins (`checks`, `pins.checks`, `status.accepted.checks`),
+/// legacy `pins.evidence` (`EvidencePin`), and `pointer` references in a record value.
 /// Returns `true` if any field changed.
 fn rewrite_references_in_value(
     val: &mut Value,
     path_map: &BTreeMap<String, (String, String)>,
+    key_map: &BTreeMap<String, (String, String)>,
     digest_map: &BTreeMap<String, String>,
 ) -> bool {
     let mut changed = false;
@@ -3247,39 +3441,118 @@ fn rewrite_references_in_value(
         }
     }
 
-    // 2. Review / Divergence acceptance `checks` array pins (`path`, `digest`, `verdict` -> `verification`)
+    // 2. Top-level `checks`, `pins.checks`, `status.accepted.checks`, and legacy `pins.evidence` (`EvidencePin`)
     if let Some(checks) = val.get_mut("checks").and_then(Value::as_array_mut) {
-        for item in checks {
-            if let Some(cobj) = item.as_object_mut() {
-                if let Some(v) = cobj.remove("verdict") {
-                    cobj.entry("verification".to_string()).or_insert(v);
-                    changed = true;
-                }
-                if let Some(old_path) = cobj.get("path").and_then(Value::as_str).map(str::to_string) {
-                    if let Some((new_path, new_dig)) = path_map.get(&old_path) {
-                        if *new_path != old_path {
-                            cobj.insert("path".to_string(), Value::String(new_path.clone()));
-                            changed = true;
-                        }
-                        if cobj.get("digest").and_then(Value::as_str) != Some(new_dig.as_str()) {
-                            cobj.insert("digest".to_string(), Value::String(new_dig.clone()));
-                            changed = true;
+        if rewrite_checks_array(checks, path_map, digest_map) {
+            changed = true;
+        }
+    }
+    if let Some(pins) = val.get_mut("pins").and_then(Value::as_object_mut) {
+        if let Some(checks) = pins.get_mut("checks").and_then(Value::as_array_mut) {
+            if rewrite_checks_array(checks, path_map, digest_map) {
+                changed = true;
+            }
+        }
+        if let Some(ev_pins) = pins.get_mut("evidence").and_then(Value::as_array_mut) {
+            for item in ev_pins {
+                if let Some(eobj) = item.as_object_mut() {
+                    if let Some(old_key) = eobj.get("key").and_then(Value::as_str).map(str::to_string)
+                    {
+                        if let Some((new_key, new_dig)) = key_map.get(&old_key) {
+                            if *new_key != old_key {
+                                eobj.insert("key".to_string(), Value::String(new_key.clone()));
+                                changed = true;
+                            }
+                            let short_dig = new_dig
+                                .strip_prefix("sha256:")
+                                .map_or(new_dig.as_str(), |h| &h[..8.min(h.len())]);
+                            let cur_dig = eobj.get("digest").and_then(Value::as_str).unwrap_or("");
+                            let target_dig = if cur_dig.starts_with("sha256:") {
+                                new_dig.as_str()
+                            } else {
+                                short_dig
+                            };
+                            if cur_dig != target_dig {
+                                eobj.insert(
+                                    "digest".to_string(),
+                                    Value::String(target_dig.to_string()),
+                                );
+                                changed = true;
+                            }
                         }
                     }
-                }
-                if let Some(old_dig) = cobj.get("digest").and_then(Value::as_str).map(str::to_string) {
-                    if let Some(new_dig) = digest_map.get(&old_dig) {
-                        if *new_dig != old_dig {
-                            cobj.insert("digest".to_string(), Value::String(new_dig.clone()));
-                            changed = true;
+                    if let Some(old_dig) =
+                        eobj.get("digest").and_then(Value::as_str).map(str::to_string)
+                    {
+                        if let Some(new_dig) = digest_map.get(&old_dig) {
+                            if *new_dig != old_dig {
+                                eobj.insert("digest".to_string(), Value::String(new_dig.clone()));
+                                changed = true;
+                            }
                         }
                     }
                 }
             }
         }
     }
+    if let Some(accepted) = val
+        .get_mut("status")
+        .and_then(Value::as_object_mut)
+        .and_then(|s| s.get_mut("accepted"))
+        .and_then(Value::as_object_mut)
+    {
+        if let Some(checks) = accepted.get_mut("checks").and_then(Value::as_array_mut) {
+            if rewrite_checks_array(checks, path_map, digest_map) {
+                changed = true;
+            }
+        }
+    }
 
     changed
+}
+
+fn rewrite_checks_array(
+    checks: &mut [Value],
+    path_map: &BTreeMap<String, (String, String)>,
+    digest_map: &BTreeMap<String, String>,
+) -> bool {
+    let mut changed = false;
+    for item in checks {
+        if let Some(cobj) = item.as_object_mut() {
+            if let Some(v) = cobj.remove("verdict") {
+                cobj.entry("verification".to_string()).or_insert(v);
+                changed = true;
+            }
+            if let Some(old_path) = cobj.get("path").and_then(Value::as_str).map(str::to_string) {
+                if let Some((new_path, new_dig)) = path_map.get(&old_path) {
+                    if *new_path != old_path {
+                        cobj.insert("path".to_string(), Value::String(new_path.clone()));
+                        changed = true;
+                    }
+                    if cobj.get("digest").and_then(Value::as_str) != Some(new_dig.as_str()) {
+                        cobj.insert("digest".to_string(), Value::String(new_dig.clone()));
+                        changed = true;
+                    }
+                }
+            }
+            if let Some(old_dig) = cobj.get("digest").and_then(Value::as_str).map(str::to_string) {
+                if let Some(new_dig) = digest_map.get(&old_dig) {
+                    if *new_dig != old_dig {
+                        cobj.insert("digest".to_string(), Value::String(new_dig.clone()));
+                        changed = true;
+                    }
+                }
+            }
+        }
+    }
+    changed
+}
+
+fn extract_filename_key(path: &Path) -> Option<String> {
+    let stem = path.file_stem()?.to_str()?;
+    let (key, suffix) = stem.rsplit_once('_')?;
+    (suffix.len() == 8 && suffix.chars().all(|c| c.is_ascii_hexdigit()) && !key.is_empty())
+        .then(|| key.to_string())
 }
 
 // ============================================================================
@@ -3487,11 +3760,11 @@ fn git_tree_paths_under_canon(repo: &Path, commit: &str) -> BTreeSet<String> {
         .collect()
 }
 
-fn write_staged_rename(
+fn write_staged_tmp(
     path: &Path,
     bytes: &[u8],
     dirs_to_sync: &mut BTreeSet<PathBuf>,
-) -> std::io::Result<()> {
+) -> std::io::Result<PathBuf> {
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     let dir = if dir.as_os_str().is_empty() {
         Path::new(".")
@@ -3520,9 +3793,25 @@ fn write_staged_rename(
         std::process::id()
     );
     let tmp_path = dir.join(tmp_name);
-    if let Err(e) = fs::write(&tmp_path, bytes).and_then(|()| fs::rename(&tmp_path, path)) {
-        let _ = fs::remove_file(&tmp_path);
-        return Err(e);
+    fs::write(&tmp_path, bytes)?;
+    Ok(tmp_path)
+}
+
+/// Durably flush all staged `.tmp` files before renaming them into place (two-phase batch
+/// durability for large migrations so no renamed file ever points to unsynced bytes).
+fn flush_staged_data(staged: &[(PathBuf, PathBuf)]) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        let status = std::process::Command::new("sync").status();
+        if let Ok(st) = status {
+            if st.success() {
+                return Ok(());
+            }
+        }
+    }
+    for (tmp, _) in staged {
+        let f = fs::File::open(tmp)?;
+        f.sync_all()?;
     }
     Ok(())
 }

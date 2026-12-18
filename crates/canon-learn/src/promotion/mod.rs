@@ -37,9 +37,12 @@ pub use evaluation::{
     strategy_digest, PromotionApproval, PromotionEvaluation, PromotionEvaluationFields,
 };
 pub use occurrence::OccurrencePromotionGate;
-pub use promote::{plan_promotion, promote_strategy, promote_strategy_approved, Promotion};
+pub use promote::{
+    plan_promotion, plan_promotion_approved, promote_strategy, promote_strategy_approved, Promotion,
+};
 pub use rollback::{
-    rollback_strategy, rollback_strategy_authenticated, AuthenticatedRollback, RollbackRecord,
+    plan_rollback_authenticated, rollback_strategy, rollback_strategy_authenticated,
+    AuthenticatedRollback, PlannedRollback, RollbackRecord,
 };
 /// The git-tier file path for a promoted/demoted strategy:
 /// `<git_tier_root>/<role>/<strategy_id>.md` (S6 design decision 4).

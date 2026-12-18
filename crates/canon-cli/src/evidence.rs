@@ -38,11 +38,12 @@
 //!   flips happened by hand, leaving nothing at all. That is the whole
 //!   delta, and it is worth having; it is not proof.
 //! - A risk approval is a separate authenticated attestation. `--approver`
-//!   identifies the signer for the policy's allowed-signers file; the gate
-//!   counts it only after `ssh-keygen -Y verify` succeeds over a deterministic
-//!   `canon-approval-v1` payload bound to subject, project, artifact SHA, run,
-//!   normalized surface/effects, actor, and timestamp. `CANON_ACTOR` and the
-//!   persisted `verified` display bit are never authentication.
+//!   identifies the signer for the policy's JSON allowed-signers file; the gate
+//!   counts it only after in-process Ed25519 DSSE 1.0.2 verification succeeds
+//!   over the deterministic JCS statement (`application/vnd.canon.risk-approval+json`)
+//!   bound to subject, project, artifact SHA, run, normalized surface/effects,
+//!   actor, and timestamp. `CANON_ACTOR` and the persisted `verified` display
+//!   bit are never authentication.
 //! - `--surface-ref` records an explicitly bound path pattern or `effect:<slug>`: a pattern from
 //!   the repository root ([`canon_model::path_glob`]; `src/`, `src/**`) that `canon gate check`
 //!   reads against the paths that changed since `evidence_sha`, and one that matches no file of
@@ -1877,58 +1878,123 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             "canon evidence add"
         },
     );
-    let staging = GitTier::new(evidence_staging_dir(&ledger_root));
-    match staging.write(&RawWrite(RawRecord(body))) {
-        Ok(receipt) => {
-            // The next step differs by subject: a task-keyed record
-            // feeds a checkbox flip, a scenario-only one feeds
-            // `canon gate check`'s spec-coverage pass. Naming the wrong
-            // one would send an operator to a command that cannot apply.
-            let settled = crate::gate::promote_after_stage(
-                &args.full(),
-                "EVIDENCE_INCOMPLETE",
-                &ledger_root,
-                &receipt.location,
-                promote,
-                args.json,
-            );
-            if settled.exit_code() == 0 {
-                if let Some((op_id, pres_event)) = pending_sig_event {
-                    let landed_abs = match &settled {
-                        crate::gate::StagedOutcome::Promoted { target, .. } => {
-                            ledger_root.join(target)
-                        }
-                        _ => evidence_staging_dir(&ledger_root).join(&receipt.location),
-                    };
-                    let landed_rel = landed_abs
-                        .strip_prefix(&repo)
-                        .unwrap_or(&landed_abs)
-                        .to_string_lossy()
-                        .replace('\\', "/");
-                    let landed_bytes = std::fs::read(&landed_abs).unwrap_or_default();
-                    let target = crate::op_journal::OpTarget::File {
-                        rel_path: landed_rel,
-                        before_sha256: crate::op_journal::sha256_prefixed(&landed_bytes),
-                        after_sha256: crate::op_journal::sha256_prefixed(&landed_bytes),
-                        payload_base64: BASE64_STANDARD.encode(&landed_bytes),
-                    };
-                    if let Ok(journal) = crate::op_journal::OpJournal::new(
-                        op_id,
-                        "evidence add",
-                        args.idempotency_key.clone(),
-                        vec![target],
-                        Some(&pres_event),
-                    ) {
-                        if let Err(err) = crate::op_journal::execute_op(&repo, &journal) {
-                            return err.into_cli_error().emit(&args.full(), args.json);
-                        }
-                    }
+    let (location, settled) = if let Some((op_id, pres_event)) = pending_sig_event {
+        // F6 Steps 0–3: stage the `preservation_event` and write `.canon/migrate/ops/<op_id>.json`
+        // with real `before_sha256` -> `after_sha256` BEFORE writing the evidence file on disk.
+        let (loc_str, target_abs, final_body, outcome_state) = if promote {
+            match canon_gate::promote::plan_promoted_evidence(&GitTier::new(&ledger_root), &body) {
+                Ok((rel_under_ledger, committed_body)) => {
+                    let loc = rel_under_ledger.display().to_string();
+                    let abs = ledger_root.join(&rel_under_ledger);
+                    (
+                        loc.clone(),
+                        abs,
+                        committed_body,
+                        crate::gate::StagedOutcome::Promoted { target: loc },
+                    )
+                }
+                Err(err) => {
+                    return crate::cli_error::failed(
+                        "WRITE_FAILED",
+                        format!("could not plan promoted evidence record: {err}"),
+                    )
+                    .emit(&args.full(), args.json);
                 }
             }
+        } else {
+            let mut staged_body = body;
+            if let Err(err) = canon_store::seal_record(RecordKind::Evidence, &mut staged_body) {
+                return crate::cli_error::failed(
+                    "WRITE_FAILED",
+                    format!("could not seal staged evidence record: {err}"),
+                )
+                .emit(&args.full(), args.json);
+            }
+            let rel_under_staging = match canon_store::partition::expected_relative_path(
+                RecordKind::Evidence,
+                &staged_body,
+            ) {
+                Ok(p) => p,
+                Err(err) => {
+                    return crate::cli_error::failed(
+                        "WRITE_FAILED",
+                        format!("could not name staged evidence record: {err}"),
+                    )
+                    .emit(&args.full(), args.json);
+                }
+            };
+            let loc = rel_under_staging.display().to_string();
+            let abs = evidence_staging_dir(&ledger_root).join(&rel_under_staging);
+            (loc, abs, staged_body, crate::gate::StagedOutcome::Staged)
+        };
+        let mut target_bytes = match serde_json::to_vec_pretty(&final_body) {
+            Ok(b) => b,
+            Err(err) => {
+                return crate::cli_error::failed(
+                    "WRITE_FAILED",
+                    format!("could not encode evidence record: {err}"),
+                )
+                .emit(&args.full(), args.json);
+            }
+        };
+        target_bytes.push(b'\n');
+        let target_rel = target_abs
+            .strip_prefix(&repo)
+            .unwrap_or(&target_abs)
+            .to_string_lossy()
+            .replace('\\', "/");
+        let target = match crate::op_journal::OpTarget::file(&repo, target_rel, &target_bytes) {
+            Ok(t) => t,
+            Err(err) => {
+                return crate::cli_error::failed(
+                    "WRITE_FAILED",
+                    format!("could not prepare op-journal target: {err}"),
+                )
+                .emit(&args.full(), args.json);
+            }
+        };
+        let journal = match crate::op_journal::OpJournal::new(
+            op_id,
+            "evidence add",
+            args.idempotency_key.clone(),
+            vec![target],
+            Some(&pres_event),
+        ) {
+            Ok(j) => j,
+            Err(err) => return err.into_cli_error().emit(&args.full(), args.json),
+        };
+        if let Err(err) = crate::op_journal::execute_op(&repo, &journal) {
+            return err.into_cli_error().emit(&args.full(), args.json);
+        }
+        (loc_str, outcome_state)
+    } else {
+        let staging = GitTier::new(evidence_staging_dir(&ledger_root));
+        match staging.write(&RawWrite(RawRecord(body))) {
+            Ok(receipt) => {
+                let settled = crate::gate::promote_after_stage(
+                    &args.full(),
+                    "EVIDENCE_INCOMPLETE",
+                    &ledger_root,
+                    &receipt.location,
+                    promote,
+                    args.json,
+                );
+                (receipt.location, settled)
+            }
+            Err(err) => {
+                return crate::cli_error::refused("WRITE_FAILED", err.to_string())
+                    .hint(atip::Hint::text(
+                        "check that the path is writable and the disk has room, then run the command again",
+                    ))
+                    .emit(&args.full(), args.json);
+            }
+        }
+    };
+    {
             crate::say!(
                 args.json,
                 "canon evidence add: {} for {} ({outcome}) — {}, {}",
-                settled.landed(&receipt.location),
+                settled.landed(&location),
                 subject,
                 settled.suffix(),
                 next
@@ -1940,7 +2006,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             );
             if settled.exit_code() == 0 {
                 let record = EvidenceRecordEntry {
-                    landing: settled.landing(&receipt.location),
+                    landing: settled.landing(&location),
                     subject: subject.clone(),
                     outcome,
                     next: Some(next),
@@ -1969,12 +2035,6 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
                 );
             }
             settled.exit_code()
-        }
-        Err(e) => crate::cli_error::refused("WRITE_FAILED", e.to_string())
-            .hint(atip::Hint::text(
-                "check that the path is writable and the disk has room, then run the command again",
-            ))
-            .emit(&args.full(), args.json),
     }
 }
 

@@ -301,6 +301,12 @@ struct Checked {
     quoted_from: Option<canon_model::QuotedFrom>,
     /// Unpaired format-2 entry's `approved_at` reused during entry-first crash recovery (0.58a F2).
     reuse_approved_at: Option<String>,
+    /// True when the `change_state` approved head already matches this brief and only the
+    /// `Approved:` display line (and/or policy co-approval) needs repair without appending a
+    /// duplicate `change_state` record (0.58b F4).
+    repair_line_only: bool,
+    /// True when policy co-approval is already recorded on disk.
+    policy_current: bool,
     /// The `Approved:` line (and the policy approval with it) is written.
     write_line: bool,
 }
@@ -446,6 +452,7 @@ fn check_one(
         .is_some();
 
     let unchanged = head_same && line_same && policy_current;
+    let repair_line_only = head_same && !unchanged;
     let write_line = !unchanged;
 
     if write_line {
@@ -495,6 +502,8 @@ fn check_one(
         want_ref,
         quoted_from: want_quote,
         reuse_approved_at: None,
+        repair_line_only,
+        policy_current,
         write_line,
     })
 }
@@ -639,32 +648,40 @@ fn write_one(
         cs.on_behalf_of = Some(checked.by.clone());
         cs.quoted_from.clone_from(&checked.quoted_from);
     }
-    let co_approve_policy = checked.write_line && policy_approved && checked.delegation.is_none();
-    if co_approve_policy {
-        cs.operation_id = Some(op_id.clone());
-    }
-    let mut cs_body = serde_json::to_value(&cs).expect("ChangeState always serializes");
-    canon_store::seal_record(canon_model::RecordKind::ChangeState, &mut cs_body)
-        .map_err(|e| refuse("BRIEF_WRITE_FAILED", &e.to_string()))?;
-    let cs_name = canon_store::partition::resolve_name(canon_model::RecordKind::ChangeState, &cs_body)
-        .map_err(|e| refuse("BRIEF_WRITE_FAILED", &e.to_string()))?;
-    let cs_rel = format!(
-        "{}/kind={}/{}_{}.json",
-        canon_store::storage::LEDGER_ROOT,
-        canon_model::RecordKind::ChangeState.as_str(),
-        cs_name.key,
-        cs_name.digest
-    );
-    let mut cs_bytes = serde_json::to_vec_pretty(&cs_body).expect("ChangeState body serializes");
-    cs_bytes.push(b'\n');
-
-    // F4 crash-safe write order: (1) change_state approved record, (2) conditional policy.approval.json,
-    // (3) Approved: display line in brief.md, (4) promote staged policy assignment event + remove op-journal.
+    // F4 crash-safe write order: (1) change_state approved record (skipped when `repair_line_only`
+    // so display-line repair never appends a second `change_state` record or advances `supersedes`),
+    // (2) conditional policy.approval.json, (3) Approved: display line in brief.md,
+    // (4) promote staged policy assignment event + remove op-journal.
+    let co_approve_policy = checked.write_line
+        && policy_approved
+        && !checked.policy_current
+        && checked.delegation.is_none();
     let mut targets = Vec::new();
-    targets.push(
-        crate::op_journal::OpTarget::file(repo, cs_rel, &cs_bytes)
-            .map_err(|e| refuse("BRIEF_WRITE_FAILED", &e.to_string()))?,
-    );
+    if !checked.repair_line_only {
+        if co_approve_policy {
+            cs.operation_id = Some(op_id.clone());
+        }
+        let mut cs_body = serde_json::to_value(&cs).expect("ChangeState always serializes");
+        canon_store::seal_record(canon_model::RecordKind::ChangeState, &mut cs_body)
+            .map_err(|e| refuse("BRIEF_WRITE_FAILED", &e.to_string()))?;
+        let cs_name =
+            canon_store::partition::resolve_name(canon_model::RecordKind::ChangeState, &cs_body)
+                .map_err(|e| refuse("BRIEF_WRITE_FAILED", &e.to_string()))?;
+        let cs_rel = format!(
+            "{}/kind={}/{}_{}.json",
+            canon_store::storage::LEDGER_ROOT,
+            canon_model::RecordKind::ChangeState.as_str(),
+            cs_name.key,
+            cs_name.digest
+        );
+        let mut cs_bytes =
+            serde_json::to_vec_pretty(&cs_body).expect("ChangeState body serializes");
+        cs_bytes.push(b'\n');
+        targets.push(
+            crate::op_journal::OpTarget::file(repo, cs_rel, &cs_bytes)
+                .map_err(|e| refuse("BRIEF_WRITE_FAILED", &e.to_string()))?,
+        );
+    }
     let mut pres_event: Option<canon_model::PreservationEvent> = None;
     if co_approve_policy {
         let (_pol, pol_target, event) = crate::policy_approval::plan_policy_approval_target(

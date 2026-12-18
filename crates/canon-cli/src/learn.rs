@@ -56,8 +56,9 @@ use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
 use canon_gate::{find_signer_by_principal, load_allowed_signers, ApprovalError};
 use canon_learn::{
-    demote_strategy, evaluate_now, plan_promotion, promote_strategy, promote_strategy_approved,
-    rollback_strategy_authenticated, AuthenticatedRollback, CrnPromotionGate, DemotionPolicy,
+    demote_strategy, evaluate_now, plan_promotion, plan_promotion_approved,
+    plan_rollback_authenticated, promote_strategy, AuthenticatedRollback, CrnPromotionGate,
+    DemotionPolicy, PlannedRollback,
     LearnConfig, LearnError, OccurrencePromotionGate, ParquetStrategyStore, ParquetTrajectoryStore,
     Promotion, PromotionApproval, PromotionDecision, PromotionEvaluation, StrategyId,
     StrategyLifecycle, StrategyStore, TrajectoryStore,
@@ -302,16 +303,22 @@ pub fn run_promote_with_options(
             &git_tier_root,
             evidence.as_ref(),
         );
+    let mut planned_before_lifecycle: Option<StrategyLifecycle> = None;
     let outcome = if dry_run || already {
         plan_promotion(&strategy_store, strategy_id, &git_tier_root)
     } else if let Some((evaluation, approval)) = evidence.as_ref() {
-        promote_strategy_approved(
+        // F6 Steps 0–3: verify DSSE signature & plan markdown WITHOUT writing disk or parquet yet!
+        plan_promotion_approved(
             &strategy_store,
             strategy_id,
             &git_tier_root,
             evaluation,
             approval,
         )
+        .map(|(promo, before_lc)| {
+            planned_before_lifecycle = Some(before_lc);
+            promo
+        })
     } else {
         promote_strategy(&strategy_store, strategy_id, &git_tier_root)
     };
@@ -327,6 +334,8 @@ pub fn run_promote_with_options(
                 if let (Some((evaluation, approval)), Some(dsse_env)) =
                     (evidence.as_ref(), envelope.as_ref())
                 {
+                    let before_lc =
+                        planned_before_lifecycle.unwrap_or(StrategyLifecycle::Quarantined);
                     if let Ok(Some(item)) = strategy_store.find_by_id(strategy_id) {
                         let op_id = crate::op_journal::new_operation_id();
                         let mut ledger_item = LedgerStrategyItem::new(
@@ -418,37 +427,39 @@ pub fn run_promote_with_options(
                                 {
                                     targets.push(t);
                                 }
-                                targets.push(crate::op_journal::OpTarget::File {
-                                    rel_path: md_rel,
-                                    before_sha256: crate::op_journal::sha256_prefixed(
-                                        rendered.as_bytes(),
-                                    ),
-                                    after_sha256: crate::op_journal::sha256_prefixed(
-                                        rendered.as_bytes(),
-                                    ),
-                                    payload_base64: BASE64_STANDARD.encode(rendered.as_bytes()),
-                                });
+                                if let Ok(t) = crate::op_journal::OpTarget::file(
+                                    &repo,
+                                    md_rel,
+                                    rendered.as_bytes(),
+                                ) {
+                                    targets.push(t);
+                                }
                                 targets.push(crate::op_journal::OpTarget::strategy_lifecycle(
                                     strategies_root_rel,
                                     strategy_id,
-                                    StrategyLifecycle::Active,
+                                    before_lc,
                                     StrategyLifecycle::Active,
                                 ));
-                                if let Ok(journal) = crate::op_journal::OpJournal::new(
+                                let journal = match crate::op_journal::OpJournal::new(
                                     op_id,
                                     "strategies promote",
                                     idempotency_key.map(str::to_string),
                                     targets,
                                     Some(&pres),
                                 ) {
-                                    if let Err(err) =
-                                        crate::op_journal::execute_op(&repo, &journal)
-                                    {
+                                    Ok(j) => j,
+                                    Err(err) => {
                                         return ExitCode::from(
                                             err.into_cli_error()
                                                 .emit("canon strategies promote", json),
                                         );
                                     }
+                                };
+                                if let Err(err) = crate::op_journal::execute_op(&repo, &journal) {
+                                    return ExitCode::from(
+                                        err.into_cli_error()
+                                            .emit("canon strategies promote", json),
+                                    );
                                 }
                             }
                         }
@@ -979,7 +990,8 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
             return ExitCode::from(code);
         }
     }
-    match rollback_strategy_authenticated(AuthenticatedRollback {
+    // F6 Steps 0–3: verify DSSE signature & plan markdown/lifecycle WITHOUT mutating disk first!
+    match plan_rollback_authenticated(AuthenticatedRollback {
         strategy_store: &store,
         strategy_id: *strategy_id,
         reason,
@@ -991,8 +1003,22 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
         key_fingerprint: fingerprint,
         approved_at,
     }) {
-        Ok(record) => {
-            if !was_rolled_back {
+        Ok(PlannedRollback {
+            record,
+            already_rolled_back,
+            before_lifecycle,
+            demotion_evidence,
+            markdown_update,
+        }) => {
+            if !was_rolled_back && !already_rolled_back {
+                if let Some(evidence) = demotion_evidence {
+                    if let Err(err) = store.mark_demoted(strategy_id, evidence) {
+                        return ExitCode::from(
+                            crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                .emit("canon strategies rollback", json),
+                        );
+                    }
+                }
                 if let Some(dsse_env) = record.envelope.as_ref() {
                     if let Ok(Some(item)) = store.find_by_id(strategy_id) {
                         let op_id = crate::op_journal::new_operation_id();
@@ -1004,7 +1030,7 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
                             ),
                             item.regime_key.clone(),
                             item.role.clone(),
-                            item.content.clone(),
+                            item.content,
                             None,
                         );
                         ledger_item.envelope.authority =
@@ -1040,6 +1066,13 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
                                 let mut item_bytes =
                                     serde_json::to_vec_pretty(&item_body).unwrap_or_default();
                                 item_bytes.push(b'\n');
+                                let strategies_root_rel = repo
+                                    .join(&config.root)
+                                    .join("strategies")
+                                    .strip_prefix(&repo)
+                                    .unwrap_or(Path::new(".canon/learn/strategies"))
+                                    .to_string_lossy()
+                                    .replace('\\', "/");
                                 let mut ev_env = Envelope::current(
                                     RecordKind::PreservationEvent,
                                     Utc::now(),
@@ -1064,38 +1097,44 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
                                 {
                                     targets.push(t);
                                 }
-                                let md_path = repo
-                                    .join(&config.strategies_root)
-                                    .join(item.role.as_str())
-                                    .join(format!("{strategy_id}.md"));
-                                if let Ok(md_bytes) = std::fs::read(&md_path) {
+                                if let Some((md_path, md_bytes)) = markdown_update {
                                     let md_rel = md_path
                                         .strip_prefix(&repo)
                                         .unwrap_or(&md_path)
                                         .to_string_lossy()
                                         .replace('\\', "/");
-                                    targets.push(crate::op_journal::OpTarget::File {
-                                        rel_path: md_rel,
-                                        before_sha256: crate::op_journal::sha256_prefixed(&md_bytes),
-                                        after_sha256: crate::op_journal::sha256_prefixed(&md_bytes),
-                                        payload_base64: BASE64_STANDARD.encode(&md_bytes),
-                                    });
+                                    if let Ok(t) =
+                                        crate::op_journal::OpTarget::file(&repo, md_rel, &md_bytes)
+                                    {
+                                        targets.push(t);
+                                    }
                                 }
-                                if let Ok(journal) = crate::op_journal::OpJournal::new(
+                                targets.push(crate::op_journal::OpTarget::strategy_lifecycle(
+                                    strategies_root_rel,
+                                    strategy_id,
+                                    before_lifecycle,
+                                    StrategyLifecycle::RolledBack,
+                                ));
+                                let journal = match crate::op_journal::OpJournal::new(
                                     op_id,
                                     "strategies rollback",
                                     idempotency_key.map(str::to_string),
                                     targets,
                                     Some(&pres),
                                 ) {
-                                    if let Err(err) =
-                                        crate::op_journal::execute_op(&repo, &journal)
-                                    {
+                                    Ok(j) => j,
+                                    Err(err) => {
                                         return ExitCode::from(
                                             err.into_cli_error()
                                                 .emit("canon strategies rollback", json),
                                         );
                                     }
+                                };
+                                if let Err(err) = crate::op_journal::execute_op(&repo, &journal) {
+                                    return ExitCode::from(
+                                        err.into_cli_error()
+                                            .emit("canon strategies rollback", json),
+                                    );
                                 }
                             }
                         }

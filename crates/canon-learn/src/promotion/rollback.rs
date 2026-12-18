@@ -30,7 +30,7 @@ pub struct RollbackRecord {
     pub outcome_provenance: String,
 }
 /// Legacy callers cannot bypass authenticated rollback. Use
-/// [`rollback_strategy_authenticated`] with a detached SSH signature.
+/// [`rollback_strategy_authenticated`] with an Ed25519 DSSE signature.
 pub fn rollback_strategy(
     _strategy_store: &dyn StrategyStore,
     _strategy_id: StrategyId,
@@ -69,9 +69,23 @@ impl std::fmt::Debug for AuthenticatedRollback<'_> {
     }
 }
 
-pub fn rollback_strategy_authenticated(
+/// Pre-verified rollback plan returned by [`plan_rollback_authenticated`] without mutating
+/// parquet or markdown files on disk, so callers running the 0.58b `op_journal` stage all
+/// targets BEFORE writing durable outputs.
+#[derive(Debug, Clone)]
+pub struct PlannedRollback {
+    pub record: RollbackRecord,
+    pub already_rolled_back: bool,
+    pub before_lifecycle: StrategyLifecycle,
+    pub demotion_evidence: Option<DemotionEvidence>,
+    pub markdown_update: Option<(std::path::PathBuf, Vec<u8>)>,
+}
+
+/// Verifies the Ed25519 DSSE rollback signature and plans the parquet/markdown updates WITHOUT
+/// mutating any durable state on disk.
+pub fn plan_rollback_authenticated(
     rollback: AuthenticatedRollback<'_>,
-) -> Result<RollbackRecord, LearnError> {
+) -> Result<PlannedRollback, LearnError> {
     let AuthenticatedRollback {
         strategy_store,
         strategy_id,
@@ -153,20 +167,27 @@ pub fn rollback_strategy_authenticated(
     let Some(item) = strategy_store.find_by_id(&strategy_id)? else {
         return Err(LearnError::UnknownStrategyId(strategy_id.to_string()));
     };
+    let before_lifecycle = item.lifecycle.unwrap_or(StrategyLifecycle::Active);
     if item.lifecycle == Some(StrategyLifecycle::RolledBack) {
-        return Ok(RollbackRecord {
-            strategy_id,
-            actor: actor.to_string(),
-            reason: reason.to_string(),
-            rolled_back_at: item
-                .demotion
-                .as_ref()
-                .map_or_else(Utc::now, DemotionEvidence::demoted_at),
-            evaluation_digest: None,
-            approval_digest: None,
-            envelope: Some(envelope),
-            contradicting_trajectory_id,
-            outcome_provenance: "already rolled back; no additional write".to_string(),
+        return Ok(PlannedRollback {
+            record: RollbackRecord {
+                strategy_id,
+                actor: actor.to_string(),
+                reason: reason.to_string(),
+                rolled_back_at: item
+                    .demotion
+                    .as_ref()
+                    .map_or_else(Utc::now, DemotionEvidence::demoted_at),
+                evaluation_digest: None,
+                approval_digest: None,
+                envelope: Some(envelope),
+                contradicting_trajectory_id,
+                outcome_provenance: "already rolled back; no additional write".to_string(),
+            },
+            already_rolled_back: true,
+            before_lifecycle,
+            demotion_evidence: None,
+            markdown_update: None,
         });
     }
     let now = Utc::now();
@@ -183,35 +204,58 @@ pub fn rollback_strategy_authenticated(
         contradicting_trajectory_id,
         outcome_provenance: format!("authenticated rollback actor {actor} approved at {approved_at} and applied at {now} for regime {}", item.regime_key.as_str()),
     };
-    if let Some(contradicting_trajectory_id) = contradicting_trajectory_id {
-        let evidence = DemotionEvidence {
-            envelope: canon_model::envelope::Envelope::new(
-                1,
-                canon_model::envelope::RecordKind::Evidence,
-                now,
-                canon_model::envelope::Actor::new_unattributed(actor),
-            ),
-            contradicting_trajectory_id,
-            reason: reason.to_string(),
-            evaluation_digest: record.evaluation_digest.clone(),
-            approval_digest: record.approval_digest.clone(),
-            outcome_provenance: Some(record.outcome_provenance.clone()),
-        };
-        strategy_store.mark_demoted(&strategy_id, evidence)?;
-    }
-    strategy_store.set_lifecycle(&strategy_id, StrategyLifecycle::RolledBack)?;
+    let demotion_evidence = contradicting_trajectory_id.map(|tid| DemotionEvidence {
+        envelope: canon_model::envelope::Envelope::new(
+            1,
+            canon_model::envelope::RecordKind::Evidence,
+            now,
+            canon_model::envelope::Actor::new_unattributed(actor),
+        ),
+        contradicting_trajectory_id: tid,
+        reason: reason.to_string(),
+        evaluation_digest: record.evaluation_digest.clone(),
+        approval_digest: record.approval_digest.clone(),
+        outcome_provenance: Some(record.outcome_provenance.clone()),
+    });
     let path = git_tier_path(git_tier_root, item.role.as_str(), strategy_id);
-    if path.exists() {
+    let markdown_update = if path.exists() {
         let mut content = fs::read_to_string(&path)?;
-        if content.starts_with("---\n") {
+        content.starts_with("---\n").then(|| {
             content = content.replacen("status: active", "status: rolled_back", 1);
             content = content.replacen(
                 "---\n",
                 &format!("---\nrollback_reason: {reason:?}\nrollback_actor: {actor:?}\n"),
                 1,
             );
-            fs::write(path, content)?;
-        }
+            (path, content.into_bytes())
+        })
+    } else {
+        None
+    };
+    Ok(PlannedRollback {
+        record,
+        already_rolled_back: false,
+        before_lifecycle,
+        demotion_evidence,
+        markdown_update,
+    })
+}
+
+pub fn rollback_strategy_authenticated(
+    rollback: AuthenticatedRollback<'_>,
+) -> Result<RollbackRecord, LearnError> {
+    let strategy_store = rollback.strategy_store;
+    let strategy_id = rollback.strategy_id;
+    let planned = plan_rollback_authenticated(rollback)?;
+    if planned.already_rolled_back {
+        return Ok(planned.record);
     }
-    Ok(record)
+    if let Some(evidence) = planned.demotion_evidence {
+        strategy_store.mark_demoted(&strategy_id, evidence)?;
+    }
+    strategy_store.set_lifecycle(&strategy_id, StrategyLifecycle::RolledBack)?;
+    if let Some((path, bytes)) = planned.markdown_update {
+        fs::write(path, bytes)?;
+    }
+    Ok(planned.record)
 }

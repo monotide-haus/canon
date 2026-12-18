@@ -2506,6 +2506,15 @@ fn authoring_migrate_23_a_changed_plan_is_refused_and_a_brief_edited_after_appro
     let out = commit(r, None, &digest);
     assert!(out.status.success(), "{}", out_text(&out));
     assert!(!read_brief(r, "a").contains("<!--"));
+    // Pass 2 folds the legacy Approved: line (whose digest is stale) into a 0.58b `change_state`
+    // record so F4 readers report `changed-since-approval` from `change_state`.
+    commit_all(r);
+    let pass2 = json(&ok(r, &["migrate", "--json"]));
+    if !pass2["data"]["effects"].as_array().unwrap().is_empty() {
+        let d2 = pass2["data"]["planDigest"].as_str().unwrap().to_string();
+        let out2 = commit(r, None, &d2);
+        assert!(out2.status.success(), "{}", out_text(&out2));
+    }
     let shown = json(&ok(r, &["briefs", "get", "a", "--json"]));
     assert_eq!(shown["data"]["state"], "changed-since-approval", "{shown}");
 }

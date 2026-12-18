@@ -639,6 +639,64 @@ fn format_migrate_02_migration_refusals_and_retired_ssh_fail_closed() {
     assert_eq!(cr_doc["error"]["reason"], "RECORD_MALFORMED", "{cr_doc}");
     std::fs::write(r.join(".canon/changes/add-login/approval-relay.json"), orig_relay).unwrap();
 
+    // Tampered schema-2 0.58a record (e.g. `subject` with JCS `digest`) also refuses with FIXITY_FAILED
+    let mut bad_s2 = json!({
+        "schema": 2,
+        "kind": "subject",
+        "at": "2026-10-09T01:00:00Z",
+        "actor": { "agent_id": "alice", "role": "planner" },
+        "authority": "policy:sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "subject_id": "tampered-s2",
+        "domain": "dev",
+        "title": "Tampered",
+        "summary": "Tampered",
+        "status": "proposed",
+        "owner_role": "planner",
+        "change_ids": [],
+        "digest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    });
+    let s2_path = r.join(".canon/ledger/kind=subject/tampered-s2_deadbeef.json");
+    std::fs::write(&s2_path, serde_json::to_vec_pretty(&bad_s2).unwrap()).unwrap();
+    let bad_s2_out = canon(r, &["migrate", "--json"]);
+    assert_eq!(bad_s2_out.status.code(), Some(2));
+    let bad_s2_doc = json_of(&bad_s2_out);
+    assert_eq!(bad_s2_doc["error"]["code"], "MIGRATION_INVALID", "{bad_s2_doc}");
+    assert_eq!(bad_s2_doc["error"]["reason"], "FIXITY_FAILED", "{bad_s2_doc}");
+    std::fs::remove_file(&s2_path).unwrap();
+
+    // Unresolved finding pointer refuses with MIGRATION_INVALID / REFERENCE_UNRESOLVED
+    let mut bad_finding = json!({
+        "schema": 2,
+        "kind": "finding",
+        "at": "2026-10-09T01:00:00Z",
+        "actor": { "agent_id": "rev-1", "role": "reviewer" },
+        "authority": "policy:sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "activity": "review",
+        "change_id": "add-login",
+        "round": 1,
+        "seq": 99,
+        "severity": "note",
+        "disposition": "open",
+        "summary": "dangling pointer",
+        "pointer": {
+            "path": ".canon/ledger/kind=evidence/does-not-exist_00000000.json",
+            "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "pointer": "/verification"
+        }
+    });
+    let fdig = record_jcs_digest(&bad_finding).unwrap();
+    bad_finding["digest"] = json!(fdig);
+    let f_path = r.join(".canon/ledger/kind=finding/add-login_1_99_deadbeef.json");
+    std::fs::create_dir_all(f_path.parent().unwrap()).unwrap();
+    std::fs::write(&f_path, serde_json::to_vec_pretty(&bad_finding).unwrap()).unwrap();
+    let unres_out = canon(r, &["migrate", "--json"]);
+    assert_eq!(unres_out.status.code(), Some(2));
+    let unres_doc = json_of(&unres_out);
+    assert_eq!(unres_doc["error"]["code"], "MIGRATION_INVALID", "{unres_doc}");
+    assert_eq!(unres_doc["error"]["reason"], "REFERENCE_UNRESOLVED", "{unres_doc}");
+    std::fs::remove_file(&f_path).unwrap();
+    let _ = &mut bad_s2;
+
     // Tampered pre-migration digest refuses with FIXITY_FAILED
     let ev_path = ledger_files(r, "evidence")[0].clone();
     let orig_ev = std::fs::read(&ev_path).unwrap();
@@ -741,6 +799,58 @@ fn format_journal_01_injected_stops_resume_byte_identically_and_abort_or_restore
     let pruned = ok(r2, &["migrate", "--prune-backup", "--json"]);
     assert_eq!(json_of(&pruned)["ok"], true);
     assert!(!r2.join(".canon/migrate/progress.db.before").exists());
+
+    // 4. `--abort` restores owned progress.db rows while preserving unrelated rows added later,
+    //    and succeeds even if HEAD moved on a commit outside `.canon/` (`.canon/` tree unchanged).
+    let dir3 = seed_legacy_057_repo();
+    let r3 = dir3.path();
+    let d3 = json_of(&ok(r3, &["migrate", "--json"]))["data"]["planDigest"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let stopped = canon_env(
+        r3,
+        &["migrate", "--commit", "--plan-digest", &d3, "--json"],
+        &[("CANON_TEST_FAIL_MIGRATE_AT", "after_sqlite_written")],
+    );
+    assert!(!stopped.status.success());
+    // Add an unrelated row to progress.db AND advance HEAD outside `.canon/`.
+    let tier3 = SqliteTier::connect(&r3.join(".canon/progress.db")).unwrap();
+    let mut extra_row = json!({
+        "schema": 2,
+        "kind": "run",
+        "at": "2026-10-10T00:00:00Z",
+        "actor": { "agent_id": "extra", "role": "implementer" },
+        "authority": "policy:sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "run_id": "01MA1000000000000000000777",
+        "task_id": "extra#1.1",
+        "status": "completed"
+    });
+    let extra_dig = record_jcs_digest(&extra_row).unwrap();
+    extra_row["digest"] = json!(extra_dig);
+    tier3.write(&RawWrite(RawRecord(extra_row))).unwrap();
+    write_file(r3, "README-outside-canon.md", "moved HEAD outside .canon\n");
+    git(r3, &["add", "README-outside-canon.md"]);
+    git(r3, &["commit", "-m", "outside canon commit"]);
+    let abort_ok = ok(r3, &["migrate", "--abort", "--json"]);
+    assert_eq!(json_of(&abort_ok)["data"]["aborted"], true);
+    let rows_after_abort = SqliteTier::connect_read_only(&r3.join(".canon/progress.db"))
+        .unwrap()
+        .all_rows()
+        .unwrap();
+    assert!(
+        rows_after_abort
+            .iter()
+            .any(|row| row.id.eq_ignore_ascii_case("01MA1000000000000000000777")),
+        "abort must preserve unrelated progress.db rows added later: {rows_after_abort:?}"
+    );
+    assert!(
+        rows_after_abort
+            .iter()
+            .any(|row| row.id.eq_ignore_ascii_case("01MA1000000000000000000010")
+                && row.body["schema"] == 1),
+        "abort must restore owned progress.db row back to schema 1: {rows_after_abort:?}"
+    );
 }
 
 #[test]
@@ -899,6 +1009,40 @@ fn format_approvals_01_brief_approve_writes_supersedes_chain_coapproves_policy_a
     );
     let repaired = std::fs::read_to_string(r.join(".canon/changes/add-login/brief.md")).unwrap();
     assert!(repaired.contains("re-approved"), "{repaired}");
+
+    // 4. Deleting the `Approved:` display line and re-running `briefs approve` repairs ONLY the
+    //    display line without appending a duplicate `change_state` record!
+    let without_line: String = repaired
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("Approved:"))
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+    write_file(r, ".canon/changes/add-login/brief.md", &without_line);
+    // `briefs check` must still read `approved: true` from `change_state` even with display line missing.
+    let chk_missing_line = json_of(&ok(r, &["briefs", "check", "add-login", "--json"]));
+    assert_eq!(
+        chk_missing_line["data"]["approved"], true,
+        "briefs check must read authoritative change_state approval: {chk_missing_line}"
+    );
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "add-login",
+            "--approver",
+            "alice",
+            "--note",
+            "re-approved",
+            "--json",
+        ],
+    );
+    assert_eq!(
+        ledger_files(r, "change_state").len(),
+        2,
+        "display-line repair must not append a second change_state record"
+    );
 }
 
 #[test]
@@ -944,6 +1088,11 @@ fn format_approvals_02_hand_added_approved_line_forked_chain_and_missing_quote_f
     assert_ne!(
         brief_status, "approved",
         "hand-added Approved: line without change_state must not count as approved: {status}"
+    );
+    let check_hand = json_of(&ok(r, &["briefs", "check", "hand-edit", "--json"]));
+    assert_eq!(
+        check_hand["data"]["approved"], false,
+        "briefs check must report approved=false for hand-added Approved: line without change_state: {check_hand}"
     );
 
     // 2. Two `change_state` heads for the same change fail `canon gate check` with `change-state-fork`.

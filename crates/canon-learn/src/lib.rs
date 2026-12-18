@@ -137,8 +137,9 @@ pub use guidance::{
 pub use ids::{StrategyId, StrategyIdentity, TrajectoryId};
 pub use mark_verdict::mark_trajectory_verdict;
 pub use promotion::{
-    demote_strategy, evaluate_now, plan_promotion, promote_strategy, promote_strategy_approved,
-    rollback_strategy, rollback_strategy_authenticated, AuthenticatedRollback, CrnPromotionGate,
+    demote_strategy, evaluate_now, plan_promotion, plan_promotion_approved,
+    plan_rollback_authenticated, promote_strategy, promote_strategy_approved, rollback_strategy,
+    rollback_strategy_authenticated, AuthenticatedRollback, CrnPromotionGate, PlannedRollback,
     DemotionPolicy, DemotionRecord, OccurrencePromotionGate, Promotion, PromotionApproval,
     PromotionDecision, PromotionEvaluation, PromotionEvaluationFields, PromotionGate,
     RollbackRecord,
