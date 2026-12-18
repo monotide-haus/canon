@@ -2347,8 +2347,7 @@ fn execute_plan(
             let baseline_commit = git_head_sha(repo);
             let baseline_canon_tracked = baseline_commit
                 .as_deref()
-                .map(|sha| git_tree_paths_under_canon(repo, sha))
-                .unwrap_or_default();
+                .map_or_default(|sha| git_tree_paths_under_canon(repo, sha));
             let mut intents = Vec::new();
             let mut backup_map = BTreeMap::new();
             for w in &plan.writes {
