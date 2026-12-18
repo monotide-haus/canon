@@ -35,7 +35,7 @@ use canon_model::records::{
     PreservationObject, PreservationOutcome,
 };
 use canon_model::{ChangeId, QuotedFrom, RoleId};
-use canon_store::atomic::write_atomic;
+use canon_store::atomic::{sync_dir, write_atomic};
 use canon_store::git::GitCall;
 use canon_store::partition::{content_digest, resolve_name};
 use canon_store::sqlite_tier::SqliteTier;
@@ -863,7 +863,9 @@ fn rollback_journal(repo: &Path, journal: &MigrateJournal) -> Result<(), CliErro
         })?;
     }
 
-    // 2. Restore modified/removed owned files from `.canon/migrate/before/`, delete newly created files.
+    // 2. Restore modified/removed owned files from `.canon/migrate/before/` or pinned `baseline_commit`,
+    //    and delete newly created files.
+    let mut synced_dirs: BTreeSet<PathBuf> = BTreeSet::new();
     for intent in journal.files.iter().rev() {
         let target = repo.join(&intent.rel_path);
         if let Some(backup_rel) = journal.backup_map.get(&intent.rel_path) {
@@ -880,6 +882,35 @@ fn rollback_journal(repo: &Path, journal: &MigrateJournal) -> Result<(), CliErro
                     format!("failed to restore `{}`: {e}", target.display()),
                 )
             })?;
+        } else if intent.before_sha256.is_some() {
+            if sha256_file(&target)?.as_deref() != intent.before_sha256.as_deref() {
+                let Some(base_sha) = journal.baseline_commit.as_deref() else {
+                    return Err(refused(
+                        "WRITE_FAILED",
+                        format!(
+                            "cannot restore `{}`: missing backup and baseline_commit",
+                            intent.rel_path
+                        ),
+                    ));
+                };
+                let spec = format!("{base_sha}:{}", intent.rel_path);
+                let out = GitCall::new(repo).args(["show", &spec]).run().map_err(|e| {
+                    refused(
+                        "WRITE_FAILED",
+                        format!(
+                            "failed to restore `{}` from baseline commit `{base_sha}`: {}",
+                            intent.rel_path,
+                            e.stderr_text()
+                        ),
+                    )
+                })?;
+                write_atomic(&target, &out.stdout).map_err(|e| {
+                    refused(
+                        "WRITE_FAILED",
+                        format!("failed to restore `{}`: {e}", target.display()),
+                    )
+                })?;
+            }
         } else if intent.before_sha256.is_none() && target.exists() {
             fs::remove_file(&target).map_err(|e| {
                 refused(
@@ -887,8 +918,13 @@ fn rollback_journal(repo: &Path, journal: &MigrateJournal) -> Result<(), CliErro
                     format!("failed to remove created file `{}`: {e}", target.display()),
                 )
             })?;
-            sync_parent_dir(&target);
+            if let Some(parent) = target.parent() {
+                synced_dirs.insert(parent.to_path_buf());
+            }
         }
+    }
+    for dir in synced_dirs {
+        let _ = sync_dir(&dir);
     }
 
     // 3. Remove journal and before backups.
@@ -2308,12 +2344,17 @@ fn execute_plan(
     let mut journal = if let Some(j) = existing_journal {
         j
     } else {
+            let baseline_commit = git_head_sha(repo);
+            let baseline_canon_tracked = baseline_commit
+                .as_deref()
+                .map(|sha| git_tree_paths_under_canon(repo, sha))
+                .unwrap_or_default();
             let mut intents = Vec::new();
             let mut backup_map = BTreeMap::new();
             for w in &plan.writes {
                 let full = repo.join(&w.rel_path);
                 let before_sha = sha256_file(&full)?;
-                if before_sha.is_some() {
+                if before_sha.is_some() && !baseline_canon_tracked.contains(&w.rel_path) {
                     let backup_rel = format!(".canon/migrate/before/{}", w.rel_path);
                     let orig = fs::read(&full).map_err(|e| {
                         refused("WRITE_FAILED", format!("cannot back up `{}`: {e}", w.rel_path))
@@ -2334,7 +2375,7 @@ fn execute_plan(
             for r in &plan.removals {
                 let full = repo.join(r);
                 let before_sha = sha256_file(&full)?;
-                if before_sha.is_some() {
+                if before_sha.is_some() && !baseline_canon_tracked.contains(r) {
                     let backup_rel = format!(".canon/migrate/before/{r}");
                     let orig = fs::read(&full).map_err(|e| {
                         refused("WRITE_FAILED", format!("cannot back up `{r}`: {e}"))
@@ -2356,7 +2397,7 @@ fn execute_plan(
                 schema: 1,
                 plan_digest: plan.plan_digest.clone(),
                 state: JournalState::Planned,
-                baseline_commit: git_head_sha(repo),
+                baseline_commit,
                 baseline_tree: git_canon_tree_sha(repo),
                 remote_base_sha: None,
                 migration_commit_sha: None,
@@ -2383,6 +2424,8 @@ fn execute_plan(
         write_journal(repo, &journal)?;
         maybe_fail_migrate_at("after_journal_writing")?;
 
+        let batch_sync = plan.writes.len() > 256;
+        let mut dirs_to_sync: BTreeSet<PathBuf> = BTreeSet::new();
         for (idx, w) in plan.writes.iter().enumerate() {
             if w.rel_path == paths::FORMAT_FILE {
                 continue;
@@ -2390,9 +2433,15 @@ fn execute_plan(
             let target = repo.join(&w.rel_path);
             let already = sha256_file(&target)?.as_deref() == Some(sha256_prefixed(&w.bytes).as_str());
             if !already {
-                write_atomic(&target, &w.bytes).map_err(|e| {
-                    refused("WRITE_FAILED", format!("failed to write `{}`: {e}", w.rel_path))
-                })?;
+                if batch_sync {
+                    write_staged_rename(&target, &w.bytes, &mut dirs_to_sync).map_err(|e| {
+                        refused("WRITE_FAILED", format!("failed to write `{}`: {e}", w.rel_path))
+                    })?;
+                } else {
+                    write_atomic(&target, &w.bytes).map_err(|e| {
+                        refused("WRITE_FAILED", format!("failed to write `{}`: {e}", w.rel_path))
+                    })?;
+                }
             }
             if let Some(&i) = intent_idx.get(&w.rel_path) {
                 journal.files[i].state = FileIntentState::Applied;
@@ -2400,6 +2449,11 @@ fn execute_plan(
             if idx == 0 {
                 maybe_fail_migrate_at("after_first_write")?;
             }
+        }
+        for dir in dirs_to_sync {
+            sync_dir(&dir).map_err(|e| {
+                refused("WRITE_FAILED", format!("failed to sync `{}`: {e}", dir.display()))
+            })?;
         }
     }
 
@@ -2455,17 +2509,23 @@ fn execute_plan(
     }
 
     // Phase 3: Remove replaced legacy files & approval-relay.json (AFTER new files landed)
+    let mut removal_dirs: BTreeSet<PathBuf> = BTreeSet::new();
     for r in &plan.removals {
         let target = repo.join(r);
         if target.exists() {
             fs::remove_file(&target).map_err(|e| {
                 refused("WRITE_FAILED", format!("failed to remove legacy `{r}`: {e}"))
             })?;
-            sync_parent_dir(&target);
+            if let Some(parent) = target.parent() {
+                removal_dirs.insert(parent.to_path_buf());
+            }
         }
         if let Some(&i) = intent_idx.get(r) {
             journal.files[i].state = FileIntentState::Applied;
         }
+    }
+    for dir in removal_dirs {
+        let _ = sync_dir(&dir);
     }
     maybe_fail_migrate_at("after_removals")?;
 
@@ -3411,6 +3471,61 @@ fn is_git_ignored(repo: &Path, path: &Path) -> bool {
         .args(["check-ignore", "-q", "--", &rel])
         .run()
         .is_ok()
+}
+
+fn git_tree_paths_under_canon(repo: &Path, commit: &str) -> BTreeSet<String> {
+    let Ok(out) = GitCall::new(repo)
+        .args(["ls-tree", "-r", "--name-only", commit, "--", ".canon"])
+        .run()
+    else {
+        return BTreeSet::new();
+    };
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(ToOwned::to_owned)
+        .collect()
+}
+
+fn write_staged_rename(
+    path: &Path,
+    bytes: &[u8],
+    dirs_to_sync: &mut BTreeSet<PathBuf>,
+) -> std::io::Result<()> {
+    let dir = path.parent().unwrap_or_else(|| Path::new("."));
+    let dir = if dir.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        dir
+    };
+    if !dirs_to_sync.contains(dir) {
+        let mut cursor = dir;
+        loop {
+            dirs_to_sync.insert(cursor.to_path_buf());
+            if cursor.exists() {
+                break;
+            }
+            match cursor.parent() {
+                Some(parent) if !parent.as_os_str().is_empty() => cursor = parent,
+                _ => break,
+            }
+        }
+        fs::create_dir_all(dir)?;
+    }
+    let tmp_name = format!(
+        "{}.tmp.{}",
+        path.file_name()
+            .and_then(|f| f.to_str())
+            .unwrap_or("canon-mig"),
+        std::process::id()
+    );
+    let tmp_path = dir.join(tmp_name);
+    if let Err(e) = fs::write(&tmp_path, bytes).and_then(|()| fs::rename(&tmp_path, path)) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(e);
+    }
+    Ok(())
 }
 
 fn sync_parent_dir(path: &Path) {
