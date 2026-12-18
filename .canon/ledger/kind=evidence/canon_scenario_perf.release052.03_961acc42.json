@@ -1,0 +1,36 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "ses_cb0ce80870bb5cd378bc7126"
+  },
+  "at": "2026-12-18T09:13:11.376439171Z",
+  "attachments": [
+    {
+      "path": ".canon/artifacts/sha256/f2f09ed168760fb7010ba2cd272897f932702f3894227c21232c6691c0fc3854",
+      "sha256": "f2f09ed168760fb7010ba2cd272897f932702f3894227c21232c6691c0fc3854"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "d2b577cc37613dc52757fbdedce4e501fc295bdd",
+  "digest": "sha256:bcba6c7c0e270dfef2fa36dfd7316378144676fc4eb0592ae5b853dde2f7b67b",
+  "evidence": {
+    "kind": "command-run",
+    "ref": "verified ancestor bb3240ea8 and intact byte-equal artifact ev-m1-bb3240ea8.txt"
+  },
+  "evidence_note": {
+    "command_result": "byte-equal: 19, different: 0",
+    "summary": "bb3240ea8 remains an immutable ancestor of HEAD and its 0.51.0 byte-for-byte comparison artifact (19/19 equal) verifies intact"
+  },
+  "evidence_sha": "8c63916f74f7c2b7ff119629d6527cda422bd667",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 19,
+  "scenario_id": "perf.release052.03",
+  "schema": 3,
+  "staging_id": "143bfd71",
+  "verification": "faithful",
+  "worktree_dirty": false
+}
