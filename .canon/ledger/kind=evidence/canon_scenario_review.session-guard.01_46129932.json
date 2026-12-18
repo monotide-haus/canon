@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "ses_cb0ce80870bb5cd378bc7126"
+  },
+  "at": "2026-12-18T21:33:51.389278763Z",
+  "attachments": [
+    {
+      "case": "review_session_guard_01_harness_session_auto_resolution_and_independent_signed_reviews",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "canon-058-fixes-junit.xml",
+      "sha256": "f979927e9fb2b042698986ff8334fa7fbe93ee0273c65aae1416e523ec8d49d2"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "1e42eee8de764fd5baf57e1991b2230120bed1e1",
+  "digest": "sha256:0e5cf15db6e2a3ad5b465bc28ae4ce6b85b84afe9dca9e7670506ab263215e8b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test canon_058_fixes --locked"
+  },
+  "evidence_sha": "f3eee2d9052e9f83364552b09d60f9309f25f8f8",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1,
+  "scenario_id": "review.session-guard.01",
+  "schema": 3,
+  "staging_id": "b13109e7",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

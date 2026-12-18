@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "ses_cb0ce80870bb5cd378bc7126"
+  },
+  "at": "2026-12-18T21:33:51.389278763Z",
+  "attachments": [
+    {
+      "case": "evidence_external_report_01_outside_report_stores_blob_and_records_basename_only",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "canon-058-fixes-junit.xml",
+      "sha256": "f979927e9fb2b042698986ff8334fa7fbe93ee0273c65aae1416e523ec8d49d2"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "1e42eee8de764fd5baf57e1991b2230120bed1e1",
+  "digest": "sha256:31bcda1f66c2133ca1c254982874b1eed9ba44d2292b5d0b182242e8baedfb66",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test canon_058_fixes --locked"
+  },
+  "evidence_sha": "f3eee2d9052e9f83364552b09d60f9309f25f8f8",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1,
+  "scenario_id": "evidence.external-report.01",
+  "schema": 3,
+  "staging_id": "69fbc873",
+  "verification": "faithful",
+  "worktree_dirty": false
+}
