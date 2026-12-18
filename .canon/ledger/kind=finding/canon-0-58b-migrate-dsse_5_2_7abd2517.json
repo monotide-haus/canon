@@ -1,0 +1,34 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-058b-r1",
+    "role": "reviewer",
+    "session_id": "rev-058b-r1-68ab35b8"
+  },
+  "at": "2026-12-18T04:05:25.056099662Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "473244842b61acba5e4298d324dade5ae16fafcc",
+  "digest": "sha256:adce6f66b09e6c49afcaddce600d50c5294a160674b8e18ccee99b83fc6ca656",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "        write_atomic(&db_target, &bytes).map_err(|e| {",
+    "prefix": "()),\n            )\n        })?;\n",
+    "suffix": "\n            refused(\n          "
+  },
+  "file_ref": "crates/canon-cli/src/migrate_058b.rs:858",
+  "introduced_by": "02f03e4ad8ae9a4dfd9a44ac9cc286ff2a65fd76",
+  "kind": "finding",
+  "reviewed_sha": "02f03e4ad8ae9a4dfd9a44ac9cc286ff2a65fd76",
+  "reviewer": "canon-reviewer-058b-r1",
+  "round": 5,
+  "scenario_ids": [
+    "format.journal.01",
+    "format.journal.02"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "blocker",
+  "summary": "F3 abort and durability defects: rollback_journal overwrites the entire .canon/progress.db file instead of restoring only owned rows in one SQLite transaction (wiping unrelated rows); reconcile_three_sets refuses --abort with JOURNAL_MISMATCH whenever git HEAD moved even if .canon tree matches baseline_tree; and execute_plan write_staged_rename for >256 writes omits fsync(tmp).",
+  "worktree_dirty": false
+}
