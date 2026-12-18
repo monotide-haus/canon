@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Rel0521",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T03:44:38.427912100Z",
+  "attachments": [
+    {
+      "case": "ingest_removal_15_a_source_with_no_readable_change_is_refused_and_writes_no_record_and_no_cursor_file",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "5c9fbadedbe43fa2e0173ef132038fc164525f754a0942f66bf3f2f94f216baf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "815a02c44e0c32d04325c2ce0eb816c606180e20",
+  "digest": "sha256:5964b586c0248112a94c5f4c16556864f189e04735b7c73bdc727ed91c07c42f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "8218b426e30348e07da623a6b3a943d813e2639a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 351,
+  "scenario_id": "ingest.removal.15",
+  "schema": 3,
+  "staging_id": "14d6d3b3",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

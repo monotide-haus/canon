@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-025",
+    "role": "implementer",
+    "session_id": "canon-impl-025-1"
+  },
+  "at": "2026-10-21T13:26:22.411172437Z",
+  "authority": "unrecorded",
+  "digest": "sha256:6a39ab20f4236055c25426cd1b76d7f7f8d59574ff301cbf8e8fd7db70bb64c1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test dashboard_briefs report_dashboard_04; bun test test/unavailable-banner.test.ts (packages/dashboard)"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-cli --test dashboard_briefs report_dashboard_04: 2 passed, 11 filtered out, 0 failed (lib report_dashboard_04: 1 passed, 425 filtered out, 0 failed); bun test test/unavailable-banner.test.ts in packages/dashboard: 1 pass, 0 fail @ 8aac5e0"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 15,
+  "scenario_id": "report.dashboard.04",
+  "schema": 3,
+  "staging_id": "a54a280c6d18",
+  "verification": "faithful"
+}

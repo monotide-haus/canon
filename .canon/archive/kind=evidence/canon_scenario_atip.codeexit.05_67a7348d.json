@@ -1,0 +1,40 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T09:00:47.786294966Z",
+  "attachments": [
+    {
+      "case": "evidence::tests::atip_codeexit_05_a_batch_whose_second_record_the_gate_refuses_writes_nothing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "9e44719778cd1e292add74766d3eadc447408a5c99f621cde55cfa15290c3b81"
+    },
+    {
+      "case": "evidence::tests::atip_codeexit_05_a_refusal_found_while_promoting_is_batch_incomplete_with_the_place_it_stopped",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "9e44719778cd1e292add74766d3eadc447408a5c99f621cde55cfa15290c3b81"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "5bee37c1d83e8fb88625900c9cd3ff7262cf5769",
+  "digest": "sha256:d4221fabf4d8930d3b50230ea347b60ccc63e5a22aeebcacaeaf4b38163c8648",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "6e3370a54b234fe2e115c585abe618204e79f23f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 420,
+  "scenario_id": "atip.codeexit.05",
+  "schema": 3,
+  "staging_id": "ed9e3ce4",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

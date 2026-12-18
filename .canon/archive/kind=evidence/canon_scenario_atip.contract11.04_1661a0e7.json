@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl052",
+    "role": "implementer",
+    "session_id": "s-0-52-impl"
+  },
+  "at": "2026-12-07T16:04:53.825358250Z",
+  "attachments": [
+    {
+      "case": "atip_contract11_04_every_input_error_the_corpus_froze_has_a_registered_reason",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "04de3d7a45add3999ed3db5c5864d61b44569fec7df651f439a839425cdecf75"
+    },
+    {
+      "case": "atip_contract11_04_every_reason_canon_emits_is_registered_under_its_code_and_a_missing_one_fails",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "04de3d7a45add3999ed3db5c5864d61b44569fec7df651f439a839425cdecf75"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a521a660fa760ea9bd4dd9109fba066474fa9436",
+  "digest": "sha256:322ada66c2b1f8ffbf11a2cf2294aa1df21845373b22d1bfebcd09448e496907",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 4d763be4fc188657e4008a33a3428112ee2280a6 on forca-canon-e77bf8d8 (full052.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "4d763be4fc188657e4008a33a3428112ee2280a6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 741,
+  "scenario_id": "atip.contract11.04",
+  "schema": 3,
+  "staging_id": "4b988cbb",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

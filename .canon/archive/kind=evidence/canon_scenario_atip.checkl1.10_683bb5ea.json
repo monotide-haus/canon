@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l1",
+    "role": "implementer",
+    "session_id": "s-0-34-check-l1"
+  },
+  "at": "2026-11-01T16:30:01.041075Z",
+  "attachments": [
+    {
+      "case": "atip_checkl1_10_a_domain_that_admits_a_bound_or_refuses_a_value_inside_it_fails_only_l1_domains",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit.xml",
+      "sha256": "4a9ded99c16eb99ea72b3a31445581f42516df19f68283201eb43d98123fd44e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "7f111ed603c2b3d23938b021e7ca77d54e223bc5",
+  "digest": "sha256:cd4a5ad4576007f5dabfa8dac9d3a5874ec8dc91a344ccb4c673d0f3d484d6fc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit.xml"
+  },
+  "evidence_sha": "a9d3e93cbd7c5a31a019938e800f4314aca55898",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 43,
+  "scenario_id": "atip.checkl1.10",
+  "schema": 3,
+  "staging_id": "c61da62f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

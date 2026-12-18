@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-artifacts-prune",
+    "role": "implementer",
+    "session_id": "s-0-38-artifacts-prune"
+  },
+  "at": "2026-11-06T10:00:25.317811Z",
+  "attachments": [
+    {
+      "case": "artifacts_prune_10_an_object_store_tier_is_pruned_by_the_same_rule",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "060b80809b11513726471b839e7ae355d83f3c00c97894f0c42510ed8d9f7d81"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b1b13a6bfb598c90bbfdac7343e28faab213ac6c",
+  "digest": "sha256:b256985c8ba8b9586ad11cde668e9a18f840ad499f4e588ea4475a7b41612e92",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "3328e7aeccdb4880a3f069c6df67b72a86237961",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 24,
+  "scenario_id": "artifacts.prune.10",
+  "schema": 3,
+  "staging_id": "eee39469",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

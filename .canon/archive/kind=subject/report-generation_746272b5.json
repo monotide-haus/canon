@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T09:46:56.376105Z",
+  "authority": "unrecorded",
+  "digest": "sha256:b830dd33b4aa948dc8d574ffbd706a31e8ea58248deea250243698a543ae9dc3",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "building",
+  "subject_id": "report-generation",
+  "summary": "",
+  "title": "Report: generated-never-edited markdown and its drift gate"
+}

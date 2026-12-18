@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T14:17:33.996953Z",
+  "attachments": [
+    {
+      "case": "gate_check_in_a_directory_without_canon_yaml_refuses_instead_of_reporting_clean",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    },
+    {
+      "case": "gate_check_with_a_repo_that_has_no_canon_yaml_refuses_even_inside_a_canon_repo",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "bf96022293ba6e87fd98ae6927c18d4426a7c2a7",
+  "digest": "sha256:65a18db4bca118e49e11ded00e4d027eb89fd2401badaa63163ff6e54a50a549",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "bound to the cases of its previous record in the workspace nextest run of canon-model, canon-store, canon-gate and canon-cli (3173 passed, 0 failed)"
+  },
+  "evidence_sha": "73583703a780a2009e91757e4e668f074884c035",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1341,
+  "scenario_id": "gate.check.100",
+  "schema": 3,
+  "staging_id": "b72b1f0f",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

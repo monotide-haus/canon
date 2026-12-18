@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-42",
+    "role": "implementer",
+    "session_id": "s-0-42-impl"
+  },
+  "at": "2026-11-16T11:13:03.263757882Z",
+  "attachments": [
+    {
+      "case": "gate_git_boundary_04_git_dir_does_not_make_a_directory_that_is_not_a_work_tree_one",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "4292f540353441043cdcb353be3e982ee5756bafa300fbd69f35ccd55d6ebe71"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "8e260a40a05df5371d4977ae015b3e95c25aaafd",
+  "digest": "sha256:9c1407d93c9a180ce60bc24ce2f271c7b8d96f5ba502df6d8e4c142b784623b7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (4158 passed, 2 skipped) from the clean tree at eb34d1623, --rev eb34d1623"
+  },
+  "evidence_sha": "eb34d1623438b2e0cb9224f64c3d101ae19cb021",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 85,
+  "scenario_id": "gate.git-boundary.04",
+  "schema": 3,
+  "staging_id": "debb9431",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

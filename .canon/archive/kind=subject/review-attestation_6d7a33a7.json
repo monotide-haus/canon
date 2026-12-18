@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-26T09:52:57.214793623Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep"
+  ],
+  "digest": "sha256:b9f7e87e7d8cf2b871f70d2cf9369344fe3d1efa43e23f04a61d602d4938a810",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "verifying",
+  "subject_id": "review-attestation",
+  "summary": "",
+  "title": "Review: attributed per-scenario review verdict"
+}

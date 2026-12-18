@@ -1,0 +1,36 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "stale222",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T08:26:06.765612518Z",
+  "attachments": [
+    {
+      "case": "canon_init_never_gitignores_the_artifact_store",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "a5fdba8104a39da7dd1e4ebf082678693d9ef24bfa60dcda7953ed0006832c0d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ed7168b1a9d7c7f68e477899f31d56ca40ac2c7e",
+  "digest": "sha256:f013e8a675c124cc5fc1729a773c3328bdf27ad9ae34c1a1a834f9f87a1736a5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace"
+  },
+  "evidence_note": {
+    "summary": "passes in the workspace nextest run at 044629912 on Rust 1.100.0 (3878 tests, 0 failed)"
+  },
+  "evidence_sha": "0446299120d1303ab0ac369eb698779b9615ad12",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3291,
+  "scenario_id": "evidence.add.18",
+  "schema": 3,
+  "staging_id": "ec8ead53",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

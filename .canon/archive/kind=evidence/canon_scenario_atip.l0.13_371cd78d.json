@@ -1,0 +1,69 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-rename",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-rename"
+  },
+  "at": "2026-11-04T03:57:06.964114Z",
+  "attachments": [
+    {
+      "case": "atip_l0_13_a_warning_is_a_coded_object_with_a_registered_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "a395256258a1000fea97b1de753d3aa6d9fed04c7f0170ef3f7c1ec4ec74c343"
+    },
+    {
+      "case": "atip_l0_13_no_warning_macro_call_lacks_a_code_literal",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "a395256258a1000fea97b1de753d3aa6d9fed04c7f0170ef3f7c1ec4ec74c343"
+    },
+    {
+      "case": "atip_l0_13_every_warning_site_names_a_registered_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "a395256258a1000fea97b1de753d3aa6d9fed04c7f0170ef3f7c1ec4ec74c343"
+    },
+    {
+      "case": "atip_l0_13_every_warning_the_status_report_produces_has_a_registered_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "a395256258a1000fea97b1de753d3aa6d9fed04c7f0170ef3f7c1ec4ec74c343"
+    },
+    {
+      "case": "atip_l0_13_a_warning_code_has_the_registry_shape_of_a_warning_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "a395256258a1000fea97b1de753d3aa6d9fed04c7f0170ef3f7c1ec4ec74c343"
+    },
+    {
+      "case": "atip_l0_13_status_json_carries_coded_warnings_in_meta_and_plain_lines_in_data",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "a395256258a1000fea97b1de753d3aa6d9fed04c7f0170ef3f7c1ec4ec74c343"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "e906ba7be5735b0a6898cedc4fcd13d5f52a4224",
+  "digest": "sha256:9cb18ce6ba5fed9c668288fc0ae9ae713227e27cbc84fc8d1133511d3a36f5f3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "bbd7fc47efc579444d6419e9e367031031297a05",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 383,
+  "scenario_id": "atip.l0.13",
+  "schema": 3,
+  "staging_id": "1c33f8ba",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "review-054a",
+    "role": "reviewer",
+    "session_id": "review054-s1"
+  },
+  "at": "2026-12-10T22:10:55.444396899Z",
+  "authority": "unrecorded",
+  "code_tree": "d4040ca437ac4e7cd2d3bedc10037cddd24a48b6",
+  "digest": "sha256:268e63fa4a44ca23e8f0f1865e36969963bdf86b92c8789bddb9cf257f1caef8",
+  "kind": "review",
+  "pin": "0873142af6b78449129557039d6fdc5be2fb229b",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:plans_release054_03_no_live_file_outside_the_allowlist_spells_openspec",
+          "junit:plans_release054_03_the_handoff_files_keep_only_the_field_name",
+          "junit:plans_release054_03_what_canon_init_writes_has_no_openspec"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "c7e34b0db08b7ec323b25d4fe373bf710dcd411bda54eed54c3be9e6f349ef86",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-54-openspec-end/brief.md"
+  },
+  "review_id": "01M9H04TTM8X3JQGP8D1S8DM21",
+  "reviewer": "review-054a",
+  "scenario_id": "plans.release054.03",
+  "schema": 3,
+  "worktree_dirty": false
+}

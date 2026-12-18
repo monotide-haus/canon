@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "018-n1-impl",
+    "role": "implementer",
+    "session_id": "018-n1-impl"
+  },
+  "at": "2026-10-12T14:23:28.567939Z",
+  "authority": "unrecorded",
+  "digest": "sha256:a6f68b802668df274c7466dbfbf01362f0274804ce55015591d50bc16587d8f2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test evidence_batch evidence_add_83_any_refusal_refuses_the_whole_batch && cargo test -p canon-cli --lib evidence::tests::evidence_add_83_a_batch_that_fails_partway_leaves_nothing_behind"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 61,
+  "scenario_id": "evidence.add.83",
+  "schema": 3,
+  "staging_id": "41bb38d5725d",
+  "verification": "faithful"
+}

@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.904268Z",
+  "authority": "unrecorded",
+  "digest": "sha256:c300c5037d0d05c04c240ae0de87eb58a31be2e3e6c7680e40ff6e3385005473",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib resync_of_an_unchanged_corpus_writes_zero_new_records"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 4,
+  "scenario_id": "inventory.sync.04",
+  "schema": 3,
+  "staging_id": "ba6b5a1a1b06",
+  "verification": "faithful"
+}

@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl053",
+    "role": "implementer",
+    "session_id": "s-0-53-impl"
+  },
+  "at": "2026-12-09T04:03:30.034736105Z",
+  "attachments": [
+    {
+      "case": "atip_canoncursor_15_a_fields_value_that_cannot_be_read_is_the_same_usage_in_text_mode_and_in_json_mode",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "607a3b316308119c92e767de652fbbabbe6333a4a643aa8704802fa600d9a40c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "e3b0990897cdeeebbad3b4d1c2e0918afbc1f180",
+  "digest": "sha256:d5a9cb50788863fc0062c238006593c44ee5e2bc01e74ae2d7238cdfbbe12a15",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "219fd736086c379899a3b00880cb6a84487b0bd9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 816,
+  "scenario_id": "atip.canoncursor.15",
+  "schema": 3,
+  "staging_id": "7034e37d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

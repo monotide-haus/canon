@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "atip_inputorder_11_an_environment_value_the_document_cannot_give_still_refuses_the_call",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:ca5806c34ac776536c3d519af7dcd7b9d2c4d85dea7f8246920b751dd266c0c4",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 303,
+  "scenario_id": "atip.inputorder.11",
+  "schema": 3,
+  "staging_id": "a80ddb80",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

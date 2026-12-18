@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-44",
+    "role": "implementer",
+    "session_id": "s-0-44-impl"
+  },
+  "at": "2026-11-18T16:50:51.441666527Z",
+  "authority": "unrecorded",
+  "code_tree": "6bf35c37d653755b05ba9bf271ec9d13ff6bf414",
+  "digest": "sha256:0372993badf2987dd9934fba6f97ecea58005bcbc2fc526fdb19b2e81c9bdccf",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test subject review_add_refuses_an_unsynced_scenario_and_names_inventory_sync && cargo test -p canon-cli --lib review::tests::refuses_a_scenario_without_a_record_and_writes_nothing"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-cli --test subject review_add_refuses_an_unsynced_scenario_and_names_inventory_sync && cargo test -p canon-cli --lib review::tests::refuses_a_scenario_without_a_record_and_writes_nothing: passes in the workspace nextest run at 21c235635 on Rust 1.100.0 (workspace nextest)"
+  },
+  "evidence_sha": "21c2356352085c53c5e70cf6766b214460713bfa",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 627,
+  "scenario_id": "review.add.21",
+  "schema": 3,
+  "staging_id": "3346729a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

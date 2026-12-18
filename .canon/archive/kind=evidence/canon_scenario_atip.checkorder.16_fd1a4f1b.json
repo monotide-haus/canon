@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-split",
+    "role": "implementer",
+    "session_id": "s-0-35-split-fix"
+  },
+  "at": "2026-11-03T14:27:04.951678Z",
+  "attachments": [
+    {
+      "case": "arg_rules::enforce::tests::atip_checkorder_16_the_argument_object_has_the_default_and_a_constraint_sees_only_what_was_given",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "002dca60d5ccae597493ca5afd865b715a80797cace5e2c7308f87122d380827"
+    },
+    {
+      "case": "arg_rules::enforce::tests::atip_checkorder_16_an_integer_outside_its_bound_is_a_domain_and_no_integer_is_a_failure_to_parse",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "002dca60d5ccae597493ca5afd865b715a80797cace5e2c7308f87122d380827"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "8fa758de852cbe6f3744b7b1073879eb02b2430a",
+  "digest": "sha256:b16287e8ee3084bf7cdd83903ae15a65256656395d7253c69e17db00a98a8e13",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml,target/nextest/atip/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "canon-0-35-split-atip-check after review 1_1-1_5: cargo nextest run --workspace (default profile, 3732 passed) and just test-atip = cargo nextest run -p atip-check --profile atip (369 passed), from the clean worktree at the fix commit, under the load of parallel agents"
+  },
+  "evidence_sha": "70cf7b30fbb3c0367850aefa7bdd051325458a83",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 55,
+  "scenario_id": "atip.checkorder.16",
+  "schema": 3,
+  "staging_id": "14d94be1",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

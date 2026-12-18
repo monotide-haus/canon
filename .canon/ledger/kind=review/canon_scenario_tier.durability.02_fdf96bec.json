@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-39-durasecret",
+    "role": "reviewer",
+    "session_id": "s-0-39-durasecret-rev"
+  },
+  "at": "2026-11-08T07:37:26.089204Z",
+  "authority": "unrecorded",
+  "code_tree": "084fb79d31fa4eb89922ff92cd18931af69634b0",
+  "digest": "sha256:c95ddf6b1cfc7e191d20181f1536ce56c187c88384bfaa59c470bb3faab93623",
+  "kind": "review",
+  "pin": "ef2e822a05d4aeb9bb858f714e83f665cc7b84a7",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atomic::tests::tier_durability_02_a_path_with_no_parent_is_invalid_input",
+          "junit:atomic::tests::tier_durability_02_a_refused_path_records_no_sync"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "b99c9a64042ac2500563a3a9599f0c3f3329a0e09611803f0b2897ddc01fbb68",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-39-write-durability/brief.md"
+  },
+  "review_id": "01M6X1EDT9XDRF9DGWHMP6KC5F",
+  "reviewer": "rev-0-39-durasecret",
+  "scenario_id": "tier.durability.02",
+  "schema": 3,
+  "worktree_dirty": false
+}

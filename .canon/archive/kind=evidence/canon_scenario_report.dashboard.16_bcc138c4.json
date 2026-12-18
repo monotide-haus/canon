@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-refusals",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-refusals"
+  },
+  "at": "2026-11-04T05:45:10.226680Z",
+  "attachments": [
+    {
+      "case": "report_dashboard_16_the_shared_reader_gives_each_section_its_key_and_role_and_flags_the_old_format",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "0b313248c0dd2e6b2df348cb4f40cb99cb529c301a6eec19b71cc73e84655d9c"
+    },
+    {
+      "case": "report_dashboard_16_reads_sections_by_their_english_headings",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "0b313248c0dd2e6b2df348cb4f40cb99cb529c301a6eec19b71cc73e84655d9c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d47d368cb18e577373ce8dfb015ee523c30f3cba",
+  "digest": "sha256:7fcb98a50e71ca2f5c1a0ed0c696c1146a864abd2f6e73c322a81bc23e9493b5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "c0e7c7b891827aa1f2ae9533e407569b815bef1a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 252,
+  "scenario_id": "report.dashboard.16",
+  "schema": 3,
+  "staging_id": "a514aadd",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

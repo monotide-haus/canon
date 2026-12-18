@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl051",
+    "role": "implementer",
+    "session_id": "s-0-51-impl"
+  },
+  "at": "2026-12-06T15:49:15.779618892Z",
+  "attachments": [
+    {
+      "case": "gate_git_boundary_07_a_name_that_is_not_utf8_gives_no_surface_and_never_a_stale_verdict",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "78fe41d7bb362a41b7a14d946433fad60c93c84e6a1fb2cbbe3c58d38451f33f"
+    },
+    {
+      "case": "risk::tests::gate_git_boundary_07_a_commit_that_changed_a_name_that_is_not_utf8_closes_the_risk_check",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "78fe41d7bb362a41b7a14d946433fad60c93c84e6a1fb2cbbe3c58d38451f33f"
+    },
+    {
+      "case": "staleness::tests::gate_git_boundary_07_a_name_that_is_not_utf8_leaves_the_surface_query_unanswered_and_the_evidence_not_stale",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "78fe41d7bb362a41b7a14d946433fad60c93c84e6a1fb2cbbe3c58d38451f33f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "28cc1540e66486fe9dd838b271765311139cbc75",
+  "digest": "sha256:f76711889e9968de01572bffa63faf6566fbf0365658d418e142aceb86edca2e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 3a55848f474c89bd1e0b8d3f5f3f2684a166991d on forca-canon-e77bf8d8 (full.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "3a55848f474c89bd1e0b8d3f5f3f2684a166991d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 289,
+  "scenario_id": "gate.git-boundary.07",
+  "schema": 3,
+  "staging_id": "2be6fe79",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

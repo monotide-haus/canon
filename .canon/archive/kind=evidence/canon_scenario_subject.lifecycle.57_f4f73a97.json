@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-relay",
+    "role": "implementer",
+    "session_id": "s-0-32-relay-impl"
+  },
+  "at": "2026-10-30T15:57:18.913707Z",
+  "attachments": [
+    {
+      "case": "subject_lifecycle_57_the_relay_option_of_migrate_is_never_ignored",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-32-relay-junit.xml",
+      "sha256": "4f4f192089376846b65aa513eee7ab482596e8dd67cf838d7079beace20b2d55"
+    },
+    {
+      "case": "subject_lifecycle_57_a_relayed_migrate_commit_records_the_relay_in_the_backup_journal",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-32-relay-junit.xml",
+      "sha256": "4f4f192089376846b65aa513eee7ab482596e8dd67cf838d7079beace20b2d55"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c45a89c249b08bb6c24770419bf23d40f4295bd5",
+  "digest": "sha256:6adb40b6ffc80073995b3fb6699f291d6333f88df652014b0821d65cc8be70b5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-32-relay-junit.xml"
+  },
+  "evidence_sha": "f4cc412a20bcff010c059b580e52419631759130",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 260,
+  "scenario_id": "subject.lifecycle.57",
+  "schema": 3,
+  "staging_id": "96896262",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

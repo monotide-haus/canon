@@ -1,0 +1,36 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T07:25:46.166758Z",
+  "attachments": [
+    {
+      "case": "scenario_new_emits_leading_provenance_subject_lane_and_actor",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:670ead86d8a1226e4e1146de44b2783f76e674e3c5c08be54140444aeb3d5047",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "canon-0-38 test-determinism: the same cases re-run on the merged tree (cargo nextest run --workspace, 3887 tests, no role or actor declared)"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 171,
+  "scenario_id": "authoring.scaffold.09",
+  "schema": 3,
+  "staging_id": "2268b595",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

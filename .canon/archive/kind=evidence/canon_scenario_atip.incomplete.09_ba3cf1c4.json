@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl051",
+    "role": "implementer",
+    "session_id": "s-0-51-impl"
+  },
+  "at": "2026-12-06T15:49:15.779618892Z",
+  "attachments": [
+    {
+      "case": "atip_incomplete_09_a_sync_that_indexed_nothing_answers_the_corpus_refusal_and_a_preview_never_answers_incomplete",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "78fe41d7bb362a41b7a14d946433fad60c93c84e6a1fb2cbbe3c58d38451f33f"
+    },
+    {
+      "case": "atip_incomplete_09_a_store_failure_after_an_earlier_root_was_indexed_is_incomplete_and_one_before_any_is_inventory_failed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "78fe41d7bb362a41b7a14d946433fad60c93c84e6a1fb2cbbe3c58d38451f33f"
+    },
+    {
+      "case": "atip_incomplete_09_a_spec_root_left_unindexed_after_an_earlier_one_was_indexed_is_incomplete_with_its_reason",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "78fe41d7bb362a41b7a14d946433fad60c93c84e6a1fb2cbbe3c58d38451f33f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "28cc1540e66486fe9dd838b271765311139cbc75",
+  "digest": "sha256:e7abedf1adcff4b861e142e710c95846f91a22ba69c01a96020902450dc045b8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 3a55848f474c89bd1e0b8d3f5f3f2684a166991d on forca-canon-e77bf8d8 (full.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "3a55848f474c89bd1e0b8d3f5f3f2684a166991d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 410,
+  "scenario_id": "atip.incomplete.09",
+  "schema": 3,
+  "staging_id": "2d6de98a",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

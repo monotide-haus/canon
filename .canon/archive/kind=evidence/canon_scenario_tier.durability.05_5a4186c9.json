@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl051",
+    "role": "implementer",
+    "session_id": "s-0-51-impl"
+  },
+  "at": "2026-12-06T15:49:15.779618892Z",
+  "attachments": [
+    {
+      "case": "atomic::tests::tier_durability_05_an_unreadable_parent_fails_the_directory_sync_naming_the_directory_skipped_as_root",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "78fe41d7bb362a41b7a14d946433fad60c93c84e6a1fb2cbbe3c58d38451f33f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "28cc1540e66486fe9dd838b271765311139cbc75",
+  "digest": "sha256:b5a23a62bc5f6014df661112fd05c39b75b9091ac8acc44e73508abc542f0430",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 3a55848f474c89bd1e0b8d3f5f3f2684a166991d on forca-canon-e77bf8d8 (full.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "3a55848f474c89bd1e0b8d3f5f3f2684a166991d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 299,
+  "scenario_id": "tier.durability.05",
+  "schema": 3,
+  "staging_id": "ee7902eb",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

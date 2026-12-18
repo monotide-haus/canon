@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-claim-1-4",
+    "role": "implementer",
+    "session_id": "s-0-36-claim-1-4"
+  },
+  "at": "2026-11-04T17:31:09.598911Z",
+  "attachments": [
+    {
+      "case": "atip_reasons_09_the_changelog_table_is_the_registry_and_stopped_midway_and_its_reason_are_gone",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "37225a801748ea73e0265161ca465c554ba6850d9d56e7ff4a20f68ef36b00d3"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6351a9f6f2b8bafcf85cd509563cd7109f30e7af",
+  "digest": "sha256:cafcd4dc2e796d67bdd8c2089e4a3becde7647f1951751d8a5bd63f4224894c4",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "examples/platformer/reports/junit.xml"
+  },
+  "evidence_sha": "22d30144d79b96472c3b32a0eacc58fe66453ffa",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 65,
+  "scenario_id": "atip.reasons.09",
+  "schema": 3,
+  "staging_id": "6f417263",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

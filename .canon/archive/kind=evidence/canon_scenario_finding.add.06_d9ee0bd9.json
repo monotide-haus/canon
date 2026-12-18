@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-incomplete",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-incomplete"
+  },
+  "at": "2026-11-04T12:58:51.193417Z",
+  "attachments": [
+    {
+      "case": "finding_add_06_an_annotated_tag_resolves_to_the_commit_it_names",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "3dda22a0c50209222a85ca91eb879d243c07ce2c65a70f060bcfe9c8590de77d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "50b56872df3bf2fa8e8bec57fd6ef23d8422a8c0",
+  "digest": "sha256:30df87e3af233a4e3c4744067dee1d191a7a8d91eb0d8c14ac12f749fbabf0f3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "f26f96942d4c8e1d01117b718d9ff823dc363642",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 376,
+  "scenario_id": "finding.add.06",
+  "schema": 3,
+  "staging_id": "86bd11c5",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

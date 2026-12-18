@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-incomplete",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-incomplete"
+  },
+  "at": "2026-11-04T11:26:25.561613Z",
+  "attachments": [
+    {
+      "case": "atip_l0_31_every_error_object_passes_the_contract_error_schema",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "c45e769084bec2f134c1fb7a6cb9941749500d86619202dbc04290892e8f412e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "69f874b97c5fe2773072f357faa2a411970ba5f2",
+  "digest": "sha256:8e140f4afd1376f74e59bcc56072fc7dc585b1fdcd119e7bbf2f3f9b3e64e47c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "e78850731e858b7cae70a3e4244a0670b081c25a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 551,
+  "scenario_id": "atip.l0.31",
+  "schema": 3,
+  "staging_id": "ea9d7ea7",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

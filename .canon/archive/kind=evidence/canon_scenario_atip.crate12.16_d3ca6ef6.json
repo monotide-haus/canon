@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "cli_error::incomplete_probe::atip_crate12_16_canons_code_table_gives_a_probe_row_every_exit_2_row_as_a_reason",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:c648867e4fd1b32ec6c94dc94ed1e4a5fd92cb5e7055c4b4dab90f87a3a68baa",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 108,
+  "scenario_id": "atip.crate12.16",
+  "schema": 3,
+  "staging_id": "b85a45de",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

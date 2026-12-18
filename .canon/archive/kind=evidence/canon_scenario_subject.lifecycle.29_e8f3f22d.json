@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T09:00:47.786294966Z",
+  "attachments": [
+    {
+      "case": "subject_lifecycle_29_a_shipped_subject_reopens_inside_its_approved_scope_and_records_why",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "9e44719778cd1e292add74766d3eadc447408a5c99f621cde55cfa15290c3b81"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "5bee37c1d83e8fb88625900c9cd3ff7262cf5769",
+  "digest": "sha256:12ef55fb5165a325fff8e477dc32d1a0e4e9c673d5f867104dca4e8c936344da",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "6e3370a54b234fe2e115c585abe618204e79f23f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2074,
+  "scenario_id": "subject.lifecycle.29",
+  "schema": 3,
+  "staging_id": "17c5c39c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

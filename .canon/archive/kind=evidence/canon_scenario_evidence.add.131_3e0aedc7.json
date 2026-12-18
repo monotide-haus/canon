@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-rename",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-rename"
+  },
+  "at": "2026-11-04T03:11:40.070866Z",
+  "attachments": [
+    {
+      "case": "evidence_add_131_every_governing_change_of_the_subject_is_checked",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "77681cdc9de998571ea22e5795a6ef27aaaed9993cae4e9db6e908807aa91831"
+    },
+    {
+      "case": "evidence_add_131_is_refused_when_a_brief_it_judges_is_old_format_and_an_override_does_not_waive_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "77681cdc9de998571ea22e5795a6ef27aaaed9993cae4e9db6e908807aa91831"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "fd1e8c18fb20f8275319def81b07c9b0bc728663",
+  "digest": "sha256:b11c0a2b8fd138efbdae2bb75ca842e5f855451c67d98e417fe60d8d11733217",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "030701e96eebda8cd3585529b39bc4e5cc704e35",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 869,
+  "scenario_id": "evidence.add.131",
+  "schema": 3,
+  "staging_id": "28916066",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

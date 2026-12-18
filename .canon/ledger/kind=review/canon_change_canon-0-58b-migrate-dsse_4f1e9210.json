@@ -1,0 +1,26 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-058b-r5",
+    "role": "reviewer",
+    "session_id": "01a28364-e01b-7177-a133-f2d614df3dee"
+  },
+  "at": "2026-12-17T09:47:55.080036Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "digest": "sha256:3471accfb89a492c60b26d0dd050f2e9379d6349653c94fb02059fdb507ae79f",
+  "kind": "review",
+  "pin": "f30f88dcc07b9e5c0fb9e20815bfd49fb1c5fd44",
+  "plan": {
+    "digest": "sha256:090f7e265bc835366ef5518f4114120ad24a026b0841b2bbd5ef364bcdfc844a",
+    "round": 5,
+    "verdict": "approve"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-58b-migrate-dsse/brief.md"
+  },
+  "review_id": "01MA1PDCA8SZCVT51KZFSXEB7N",
+  "reviewer": "canon-reviewer-058b-r5",
+  "schema": 3
+}

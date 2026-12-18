@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "atip_input13_05_the_item_that_fails_when_it_runs_stops_the_batch_and_its_code_tells_whether_it_had_an_effect",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:fd3ea3c5304b3b042024280f59d0e3b6009e462d94d30fe01977ee1b769af2cf",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 265,
+  "scenario_id": "atip.input13.05",
+  "schema": 3,
+  "staging_id": "6a9379fd",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

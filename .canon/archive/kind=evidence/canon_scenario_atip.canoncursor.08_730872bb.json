@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Plan050",
+    "role": "implementer",
+    "session_id": "s-0-50-impl"
+  },
+  "at": "2026-12-05T09:07:20.469055Z",
+  "attachments": [
+    {
+      "case": "atip_canoncursor_08_fields_is_checked_the_same_in_text_mode_and_in_json_mode",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "46f37e7911ee6e0a42c29cb43ba76bc53bdf0a02e67e9bf118eb7848897da810"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "0f1ef0e869b00f7ad78d92dccebe524e468d3e53",
+  "digest": "sha256:6ff49ef2df992f9184919d329fd7bce29b434d9a7af96d692c18d34cf55c0900",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "eceb7a8011cb2d05c08f0b02a3c97046fdb329d0",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 721,
+  "scenario_id": "atip.canoncursor.08",
+  "schema": 3,
+  "staging_id": "dd42a850",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

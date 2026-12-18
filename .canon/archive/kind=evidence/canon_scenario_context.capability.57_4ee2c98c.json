@@ -1,0 +1,47 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T09:00:47.786294966Z",
+  "attachments": [
+    {
+      "case": "context_capability_57_the_schema_shows_no_option_ending_in_id",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "9e44719778cd1e292add74766d3eadc447408a5c99f621cde55cfa15290c3b81"
+    },
+    {
+      "case": "context_capability_57_a_code_span_that_wraps_a_line_or_uses_double_backticks_is_read_whole",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "9e44719778cd1e292add74766d3eadc447408a5c99f621cde55cfa15290c3b81"
+    },
+    {
+      "case": "context_capability_57_every_command_in_the_docs_and_hints_parses",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "9e44719778cd1e292add74766d3eadc447408a5c99f621cde55cfa15290c3b81"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "5bee37c1d83e8fb88625900c9cd3ff7262cf5769",
+  "digest": "sha256:5c5326f0c045c06f403d6a6bd2f72733624c8ec6e65e398e7220bc516db3b413",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "6e3370a54b234fe2e115c585abe618204e79f23f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2210,
+  "scenario_id": "context.capability.57",
+  "schema": 3,
+  "staging_id": "ca7d3542",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

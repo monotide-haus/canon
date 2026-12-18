@@ -1,0 +1,23 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-backfill",
+    "role": "reviewer"
+  },
+  "at": "2026-08-01T15:38:38.618710Z",
+  "authority": "unrecorded",
+  "change_id": "s42-close-the-open-loops",
+  "digest": "sha256:82cb1f7bebccb754b4d6b95afefa70bf3586e7ac6f686555c081b5eb4990c7d3",
+  "disposition": "fixed",
+  "file_ref": ".canon/ledger/kind=evidence_record",
+  "introduced_by": "b22fe8f51f66c679162d4c89b861e44d665c5af9",
+  "kind": "finding",
+  "resolution_sha": "60174541df5a755d2737ae8453c09f8de07ecc8a",
+  "reviewed_sha": "b22fe8f51f66c679162d4c89b861e44d665c5af9",
+  "reviewer": "LastSurface",
+  "round": 11,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "Evidence 4.3's captured result no longer contains the task/ledger cross-check its summary leads with"
+}

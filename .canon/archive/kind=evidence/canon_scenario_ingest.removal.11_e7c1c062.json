@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl053",
+    "role": "implementer",
+    "session_id": "s-0-53-impl"
+  },
+  "at": "2026-12-09T04:03:30.034736105Z",
+  "attachments": [
+    {
+      "case": "ingest_removal_11_a_scenario_whose_feature_file_is_deleted_is_tombstoned_and_leaves_query",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "607a3b316308119c92e767de652fbbabbe6333a4a643aa8704802fa600d9a40c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "e3b0990897cdeeebbad3b4d1c2e0918afbc1f180",
+  "digest": "sha256:2e525f883602ee50f520ae2a0fa998a83994d52ccee448769b076fa52e05a099",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "219fd736086c379899a3b00880cb6a84487b0bd9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 363,
+  "scenario_id": "ingest.removal.11",
+  "schema": 3,
+  "staging_id": "5c66f419",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

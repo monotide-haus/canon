@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:15:47.089600808Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:48c53e4416529b3b2009cd3b7e43f11f99279c8fc3a08c384e213e21914822f2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test context context_exits_zero_with_a_full_surface_even_when_the_corpus_fails_fmt_check"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 197,
+  "scenario_id": "context.capability.01",
+  "schema": 3,
+  "staging_id": "3e91d733",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

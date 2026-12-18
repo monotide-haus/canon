@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-44",
+    "role": "implementer",
+    "session_id": "s-0-44-impl"
+  },
+  "at": "2026-11-18T16:39:54.422847998Z",
+  "authority": "unrecorded",
+  "code_tree": "6bf35c37d653755b05ba9bf271ec9d13ff6bf414",
+  "digest": "sha256:266fb8588b32c6b1acff838d899cb626318a9a76d5e84294439d66c989d562dd",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test migrate_pins migrate_pins_08"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-cli --test migrate_pins migrate_pins_08: passes in the workspace nextest run at 21c235635 on Rust 1.100.0 (workspace nextest)"
+  },
+  "evidence_sha": "21c2356352085c53c5e70cf6766b214460713bfa",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 987,
+  "scenario_id": "authoring.migrate.17",
+  "schema": 3,
+  "staging_id": "c1f584d3",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "planner-oco",
+    "role": "planner"
+  },
+  "approver": "Journey",
+  "at": "2026-11-13T18:02:18Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:441157c6606201cfb2e717a3082f7eaaea2c7a58d276dd25a1b0a4ac64c82f9f",
+  "change_id": "canon-0-41-atip-1-6",
+  "code_tree": "51b89bf2b963c503fe2446c18039e5ac654da5f1",
+  "digest": "sha256:44aaa61a3db1de92bcef0b2d9660370625fbd5e7d4d5d7c1e4dbdb0aa2220271",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-13T18:02:18Z — \"Approved on the owner's behalf: the owner delegated approval to the orchestrator (canon-OCO) in chat on 2026-11-14 ('슬로우나 플랜 애이전트에게 리뷰받고 승인해서 진행해'), conditional on an independent plan review with no P0/P1. Reviews: ci-nextest round 2 approve, atip-1-6 round 1 approve (JSON on NAS 2026-11-14-0.41-plan-review). The owner did not read the brief text. The atip 1.6 claim itself was the owner's own instruction ('atip 1.6 출시했어 따라가자').\" (relayed by planner planner-oco via chat) (code tree 51b89bf2b963c503fe2446c18039e5ac654da5f1) (brief sha256:441157c6606201cfb2e717a3082f7eaaea2c7a58d276dd25a1b0a4ac64c82f9f)",
+  "meaning": "approval",
+  "reason": "Approved on the owner's behalf: the owner delegated approval to the orchestrator (canon-OCO) in chat on 2026-11-14 ('슬로우나 플랜 애이전트에게 리뷰받고 승인해서 진행해'), conditional on an independent plan review with no P0/P1. Reviews: ci-nextest round 2 approve, atip-1-6 round 1 approve (JSON on NAS 2026-11-14-0.41-plan-review). The owner did not read the brief text. The atip 1.6 claim itself was the owner's own instruction ('atip 1.6 출시했어 따라가자').",
+  "relay": {
+    "actor": "planner-oco",
+    "role": "planner",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "Approved on the owner's behalf: the owner delegated approval to the orchestrator (canon-OCO) in chat on 2026-11-14 ('슬로우나 플랜 애이전트에게 리뷰받고 승인해서 진행해'), conditional on an independent plan review with no P0/P1. Reviews: ci-nextest round 2 approve, atip-1-6 round 1 approve (JSON on NAS 2026-11-14-0.41-plan-review). The owner did not read the brief text. The atip 1.6 claim itself was the owner's own instruction ('atip 1.6 출시했어 따라가자')."
+}

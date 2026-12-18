@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-refusals-fix",
+    "role": "implementer",
+    "session_id": "s-0-36-refusals-fix"
+  },
+  "at": "2026-11-04T10:08:48.851756Z",
+  "attachments": [
+    {
+      "case": "dispatch_manifest_24_prompt_show_on_an_unregistered_bundle_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "e9cb74c023ab9b2ae65cb7f9ea743b4078c5bd03c50a8db9c8ada1e084db1f12"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c9a5819061188acb352b7288b65c62ad458fcd38",
+  "digest": "sha256:3edc7e05e0da4b3564d029152007eca77a59acf4f6944e657af002d2a5dfb430",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "56499ba18041cda113a7cf2dcff93d6b13026848",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 490,
+  "scenario_id": "dispatch.manifest.24",
+  "schema": 3,
+  "staging_id": "51ba30fd",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

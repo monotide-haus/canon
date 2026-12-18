@@ -1,0 +1,55 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T13:36:44.076604Z",
+  "attachments": [
+    {
+      "case": "atip_contract11_14_a_refused_trace_leaves_a_fresh_index_as_it_was_and_a_trace_that_answers_still_writes_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    },
+    {
+      "case": "atip_contract11_14_a_search_of_an_empty_text_is_refused_and_writes_no_index",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    },
+    {
+      "case": "atip_contract11_14_a_trace_of_an_operand_with_no_shape_is_refused_and_writes_no_index",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    },
+    {
+      "case": "atip_contract11_14_a_trace_of_an_id_no_record_says_is_refused_and_writes_no_index",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "bf96022293ba6e87fd98ae6927c18d4426a7c2a7",
+  "digest": "sha256:91ea1f1bc6381ab994f703265e2aae45e067d459b9dcd0237e3ec7b77421d3b2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-model -p canon-store -p canon-gate -p canon-cli"
+  },
+  "evidence_sha": "73583703a780a2009e91757e4e668f074884c035",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 861,
+  "scenario_id": "atip.contract11.14",
+  "schema": 3,
+  "staging_id": "71147286",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

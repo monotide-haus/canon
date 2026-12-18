@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T15:23:36.728436259Z",
+  "attachments": [
+    {
+      "case": "atip_schemashape_09_a_roles_value_that_is_not_all_or_an_array_of_role_names_or_a_missing_member_fails_the_check",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "eba4c39c2fd7773b8bbb5d76dd9a32d3aa88260c57a18d3cd3117e2f970b5547"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "8c1e601081554d3e7a14ea27d040658c18ed8f9e",
+  "digest": "sha256:d5a466d963480a213180d584f99cad2126347a03688962d406982bf108fa0fac",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3980 passed, 1 skipped) from the clean tree at 2c5ea809f, --rev 2c5ea809f, Rust 1.100.0"
+  },
+  "evidence_sha": "2c5ea809f9baceebd42d7a33804afcda6379223e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 115,
+  "scenario_id": "atip.schemashape.09",
+  "schema": 3,
+  "staging_id": "9116f643",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

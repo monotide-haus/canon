@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-incomplete",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-incomplete"
+  },
+  "at": "2026-11-04T12:58:51.193417Z",
+  "attachments": [
+    {
+      "case": "atip_midway_06_a_refusal_with_no_effect_is_exit_2_with_the_refusals_own_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "3dda22a0c50209222a85ca91eb879d243c07ce2c65a70f060bcfe9c8590de77d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "50b56872df3bf2fa8e8bec57fd6ef23d8422a8c0",
+  "digest": "sha256:af418dd9a6d8d9ddc4bf96c733881d2e3d9a4b227acab9cd15d0ef3e79c10319",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "f26f96942d4c8e1d01117b718d9ff823dc363642",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 199,
+  "scenario_id": "atip.midway.06",
+  "schema": 3,
+  "staging_id": "9b0a47dd",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

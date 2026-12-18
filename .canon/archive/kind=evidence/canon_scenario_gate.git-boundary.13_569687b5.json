@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-41",
+    "role": "implementer",
+    "session_id": "s-0-41-impl"
+  },
+  "at": "2026-11-13T21:06:05.152606Z",
+  "attachments": [
+    {
+      "case": "gate_git_boundary_13_a_tree_without_a_launch_outside_the_path_is_clean",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "b55ed149132d4f5935462066502a713c28792823904c4965b7d0b61d63ed311a"
+    },
+    {
+      "case": "gate_git_boundary_13_no_crate_source_starts_git_outside_the_one_path",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "b55ed149132d4f5935462066502a713c28792823904c4965b7d0b61d63ed311a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b51d73bd211797e885d14b7ac177f917e41368d4",
+  "digest": "sha256:40e4005828cfe1934c187af1129407836cdf0aa8cd5728921e2b5d0a6e9816b5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "/Volumes/External/wt/canon/next-0.41-atip/target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "01ec9a138ca47bd69880b47c5d0f6c9ec2352ad2",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 78,
+  "scenario_id": "gate.git-boundary.13",
+  "schema": 3,
+  "staging_id": "47b4b4e3",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

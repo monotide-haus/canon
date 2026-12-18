@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-rename",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-rename"
+  },
+  "at": "2026-11-04T03:57:06.964114Z",
+  "attachments": [
+    {
+      "case": "skills_install_52_explicit_providers_rewrite_the_config_list_that_later_runs_follow",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "a395256258a1000fea97b1de753d3aa6d9fed04c7f0170ef3f7c1ec4ec74c343"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "e906ba7be5735b0a6898cedc4fcd13d5f52a4224",
+  "digest": "sha256:d9e94f75b26f916be07c23d586ff4a673857e9aa27e9ca9c6b7a65e9fd495450",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "bbd7fc47efc579444d6419e9e367031031297a05",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 533,
+  "scenario_id": "skills.install.52",
+  "schema": 3,
+  "staging_id": "af6be2ec",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

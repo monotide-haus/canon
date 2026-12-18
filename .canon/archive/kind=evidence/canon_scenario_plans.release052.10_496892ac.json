@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix0522",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T20:09:07.813322334Z",
+  "attachments": [
+    {
+      "case": "plans_release052_10_migrate_writes_the_openspec_source_a_repository_without_a_plans_key_reads",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full-minus4.xml",
+      "sha256": "cf35b1fb90f27e7034cf33ef9e77b352b19c021af485a5cd1558cbaada1ecd5e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "23f240fc95bf972b0bd2ac4ce1bf0f3e4f71a6d8",
+  "digest": "sha256:ca7ecbd8ccaa305ae46f78ab7d3169d8723e250b0ac75cf7b95758faca8b77c0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace (sandbox, tree 1bda95961; four tests re-run alone)"
+  },
+  "evidence_sha": "f5bd04441ea46eb0f27bf62590b957484564a6bf",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 10,
+  "scenario_id": "plans.release052.10",
+  "schema": 3,
+  "staging_id": "e2e06b4e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

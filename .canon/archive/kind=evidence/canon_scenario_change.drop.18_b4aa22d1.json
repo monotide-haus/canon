@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-42",
+    "role": "implementer",
+    "session_id": "s-0-42-impl"
+  },
+  "at": "2026-11-16T11:13:03.263757882Z",
+  "attachments": [
+    {
+      "case": "change_drop_18_a_reopened_change_needs_a_new_approval_even_for_the_same_words",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "4292f540353441043cdcb353be3e982ee5756bafa300fbd69f35ccd55d6ebe71"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "8e260a40a05df5371d4977ae015b3e95c25aaafd",
+  "digest": "sha256:01aae7d08d42fb6c3bb7f0d34ec87f0641c9c52adb45bedc21ca4957e0419787",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (4158 passed, 2 skipped) from the clean tree at eb34d1623, --rev eb34d1623"
+  },
+  "evidence_sha": "eb34d1623438b2e0cb9224f64c3d101ae19cb021",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 18,
+  "scenario_id": "change.drop.18",
+  "schema": 3,
+  "staging_id": "5a4aa96f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

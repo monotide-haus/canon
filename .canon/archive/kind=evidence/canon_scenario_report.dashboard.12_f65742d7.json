@@ -1,0 +1,36 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "stale222",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T09:00:53.526351025Z",
+  "attachments": [
+    {
+      "case": "report.dashboard.12: the page total counts advisories across briefs and says when there are none",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/dashboard-junit.xml",
+      "sha256": "264f8b50aff4f9dcb9d5000a7345050a2744a39639b79588a88e634fcbc72599"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ed7168b1a9d7c7f68e477899f31d56ca40ac2c7e",
+  "digest": "sha256:47d781355af7cd29fece4de5cfda166d3b65a0e50e73edcb19ba9b5aff167d29",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "bun test packages/dashboard/test/briefs-render.test.ts --reporter=junit"
+  },
+  "evidence_note": {
+    "summary": "bun test packages/dashboard/test/briefs-render.test.ts re-run at 044629912 on bun 1.4.4: 27 pass, 0 fail"
+  },
+  "evidence_sha": "0446299120d1303ab0ac369eb698779b9615ad12",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 904,
+  "scenario_id": "report.dashboard.12",
+  "schema": 3,
+  "staging_id": "8f536014",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

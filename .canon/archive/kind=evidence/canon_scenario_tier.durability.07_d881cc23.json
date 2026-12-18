@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T13:56:48.241738190Z",
+  "attachments": [
+    {
+      "case": "legacy::tests::tier_durability_07_migrate_failures_keep_their_cause",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "8f646babe61b37e60d46916c2c88e85fb68d2980c4b5d3159ee7e1b31a9c73d5"
+    },
+    {
+      "case": "tier_durability_07_a_canon_yaml_that_cannot_be_replaced_stops_the_migrate_incomplete_and_the_next_run_finishes",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "8f646babe61b37e60d46916c2c88e85fb68d2980c4b5d3159ee7e1b31a9c73d5"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c3f3f7c271120eb5372352773b42a933a34c569e",
+  "digest": "sha256:57552f6b145f3637507fe3c260358fdb85ce14b5139b13ed2490229053167935",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3980 passed, 1 skipped) from the clean tree at 11acda0de, --rev 11acda0de, Rust 1.100.0"
+  },
+  "evidence_sha": "11acda0de760a28d1930db96b60826c66cee66a8",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 119,
+  "scenario_id": "tier.durability.07",
+  "schema": 3,
+  "staging_id": "61eb99f5",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

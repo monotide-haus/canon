@@ -1,0 +1,23 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-018-n3",
+    "role": "reviewer",
+    "session_id": "review-018-n3"
+  },
+  "at": "2026-10-12T14:13:34.483571Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-18-n3-review",
+  "digest": "sha256:b7831888f51b6c1cc932b37827058444b9b514f0403088987b046a4dd2ebf1f2",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/src/evidence.rs:1124-1133",
+  "kind": "finding",
+  "resolution_sha": "35a7b1144cbd73c56ed2b8fe239f9b273ea4e74d",
+  "reviewed_sha": "2a3bade69e627c41fac08c4cee5f9350dfb9a291",
+  "reviewer": "canon-reviewer-018-n3",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "evidence vault stored artifacts of superseded reviews the gate no longer checks"
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-refs"
+  },
+  "at": "2026-10-26T19:44:02.975650938Z",
+  "authority": "unrecorded",
+  "code_tree": "86779563bdaf9bb2a2dfff7f4bc7cd6f8f2b60a7",
+  "digest": "sha256:369e66d051d7e36df87c62df5bd0047c29f23814a9ff2937590802403d24ac8c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test change change_new_writes_canon_changes_beside_an_external_openspec_source_it_never_touches"
+  },
+  "evidence_sha": "bdf0ac42680d33c7a44b528115190303445447ab",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 24,
+  "scenario_id": "authoring.change.07",
+  "schema": 3,
+  "staging_id": "78866fe8",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

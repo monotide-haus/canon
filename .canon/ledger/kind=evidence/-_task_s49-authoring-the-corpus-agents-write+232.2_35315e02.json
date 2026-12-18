@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-09-16T11:06:43.600045Z",
+  "authority": "unrecorded",
+  "digest": "sha256:5da194b0579eb8a02eb83f433b6c9fe80b2df08cf6487fdf961804a1be817b14",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test scaffold scenario_new_emits_leading_provenance_subject_lane_and_actor"
+  },
+  "evidence_note": {
+    "summary": "at stamped 2026-09-16T11:04:12Z, no fractional part"
+  },
+  "kind": "evidence",
+  "run_seq": 5,
+  "schema": 3,
+  "staging_id": "cae5544bce82",
+  "task_id": "s49-authoring-the-corpus-agents-write#2.2",
+  "verification": "faithful"
+}

@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T08:28:21.711493810Z",
+  "attachments": [
+    {
+      "case": "atip_l0_17_an_unknown_option_a_missing_value_or_an_unknown_field_name_is_usage",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "2a1dc57d71b9f63c4268e93c31080f51545e62072a904a545336a38b7b0b6a02"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "042201c268e14b2ec26f176de804fd913a53e9b4",
+  "digest": "sha256:d1fc1441b2659261db2bd59a43265274aa00e302ae1426639e9d2c88c9a121ef",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "7caf6fa5865128763250ebb3f26031517066de94",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1423,
+  "scenario_id": "atip.l0.17",
+  "schema": 3,
+  "staging_id": "30b2dd80",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

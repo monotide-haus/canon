@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-option-values",
+    "role": "implementer",
+    "session_id": "s-0-37-option-values"
+  },
+  "at": "2026-11-05T17:20:17.088904Z",
+  "attachments": [
+    {
+      "case": "atip_optionvalues_02_a_value_that_is_no_kebab_slug_is_refused_with_exit_2_and_nothing_is_written",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "1ca8df582c2331466b37964ced5bca1d8b05d574cda564843af25702d6adcff3"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6c821ebc0206bfdb9c42effe7b848374defa9e37",
+  "digest": "sha256:ed9e8505f5659c3cdebe99b75da0badd15d17d9c3e5517a87743be65f4481f76",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "95c690e4732859ae66b4158c00ca0c0c53ed6c19",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 35,
+  "scenario_id": "atip.optionvalues.02",
+  "schema": 3,
+  "staging_id": "ea1d566b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

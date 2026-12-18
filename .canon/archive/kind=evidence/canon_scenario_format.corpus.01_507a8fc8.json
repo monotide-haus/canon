@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T17:09:53.522679165Z",
+  "attachments": [
+    {
+      "case": "format_exits_nonzero_and_lists_the_audited_failure_classes",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "a141b97b4b09a2e0485ac522b16917ac3b08ece491c84ebbed9c958eb6954daf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ad066d7d085083f115628358ef1dea11c03ee9d5",
+  "digest": "sha256:4c23903f4f39aeded82bf0506906cb7b848394d1f32209807e13402136f3c9a8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "bound to the cases of its previous record in the workspace nextest run at b5a805bd4 on Rust 1.100.0 (workspace nextest 3980 passed, 1 skipped)"
+  },
+  "evidence_sha": "b5a805bd41234740f676c6706fcbed82255524cb",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 125,
+  "scenario_id": "format.corpus.01",
+  "schema": 3,
+  "staging_id": "7e29fbbf",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

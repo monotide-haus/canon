@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-gateclean",
+    "role": "implementer",
+    "session_id": "s-0-35-gateclean"
+  },
+  "at": "2026-11-03T14:35:49.386560Z",
+  "authority": "unrecorded",
+  "code_tree": "5fa34d9990fac810dff64b76d91ad772e6cd06b9",
+  "digest": "sha256:11653e67ebcddd833ee0ba1e837566da4e22f7b77199b71199b9e1ef99720a4a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib spec_coverage::tests::a_pinned_review_counts_only_while_its_spec_and_evidence_are_current && cargo test -p canon-cli --test conformance (review-pin-stale-spec)"
+  },
+  "evidence_note": {
+    "summary": "canon-0-35 gate clean: command re-run on the current tree: cargo nextest run --workspace (default profile, 3732 tests; the test of this record passed), from the clean worktree"
+  },
+  "evidence_sha": "af11ec7eff43d33029b50ee4c5c5d2a23fb31450",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 254,
+  "scenario_id": "review.add.22",
+  "schema": 3,
+  "staging_id": "f55fd9d1",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

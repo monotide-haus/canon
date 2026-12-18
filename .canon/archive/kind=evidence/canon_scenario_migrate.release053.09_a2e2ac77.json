@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix053",
+    "role": "implementer",
+    "session_id": "Fix053-s1"
+  },
+  "at": "2026-12-10T05:06:12.582467474Z",
+  "attachments": [
+    {
+      "case": "migrate_release053_09_the_skills_comment_names_all_three_commands_and_migrate_brings_the_old_lines_up",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "31f6726e9df2dce038bbc46e43a84212a5bceaecf33c538e9fef843530ade307"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "3aebea74666a3f0c55e143cd39c5cf1c159be5e5",
+  "digest": "sha256:cba2ef4a68be2b4b8e6f87e806e09eab1a820e4951307a812a5cb1a54fe8d486",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "da2b3784195069500e9d3b447d7e9f44c29b6f1a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2,
+  "scenario_id": "migrate.release053.09",
+  "schema": 3,
+  "staging_id": "3da56629",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T13:36:44.076604Z",
+  "attachments": [
+    {
+      "case": "gate_tombstone_corpus_01_a_last_feature_file_deleted_before_the_sync_is_not_stale_evidence",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    },
+    {
+      "case": "gate_tombstone_corpus_01_the_old_evidence_of_the_last_deleted_scenario_is_not_stale_evidence_and_not_unresolvable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    },
+    {
+      "case": "staleness::tests::gate_tombstone_corpus_01_a_tombstone_in_an_empty_corpus_makes_the_scenario_undeclared",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "bf96022293ba6e87fd98ae6927c18d4426a7c2a7",
+  "digest": "sha256:e89af03a6d0b41efdd9c846125d7ad701426693597b553e0b0dd999d16e6215e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-model -p canon-store -p canon-gate -p canon-cli"
+  },
+  "evidence_sha": "73583703a780a2009e91757e4e668f074884c035",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 59,
+  "scenario_id": "gate.tombstone-corpus.01",
+  "schema": 3,
+  "staging_id": "b75cbc7e",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

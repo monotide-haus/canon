@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Plan050",
+    "role": "implementer",
+    "session_id": "s-0-50-impl"
+  },
+  "at": "2026-12-05T09:07:20.469055Z",
+  "attachments": [
+    {
+      "case": "finding_add_41_a_new_blocker_or_should_fix_with_no_introducing_commit_and_no_unknown_mark_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "46f37e7911ee6e0a42c29cb43ba76bc53bdf0a02e67e9bf118eb7848897da810"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "0f1ef0e869b00f7ad78d92dccebe524e468d3e53",
+  "digest": "sha256:777d95e66513798cf31f35e4ad06b02ca3f8bbd26c594fd295b1a603c057998b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "eceb7a8011cb2d05c08f0b02a3c97046fdb329d0",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 885,
+  "scenario_id": "finding.add.41",
+  "schema": 3,
+  "staging_id": "de0b4e72",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

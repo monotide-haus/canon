@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl054",
+    "role": "implementer",
+    "session_id": "impl054-s1"
+  },
+  "at": "2026-12-10T21:31:22.125227024Z",
+  "attachments": [
+    {
+      "case": "artifacts_prune_30_the_local_store_writes_and_keeps_plain_blobs_and_never_a_zst",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e04f06a3653faa61d12180f7185529adb6feae83b10612823415fa45442005da"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d4040ca437ac4e7cd2d3bedc10037cddd24a48b6",
+  "digest": "sha256:7c343024fbf7b5f2d3d7bd5d75396db083517ababec3788c76973205c8f7f41b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --no-fail-fast --locked (3867 tests, 0 failed)"
+  },
+  "evidence_sha": "91a83e5b7792f0b61fd4eeb4264c9ef0e75df351",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 718,
+  "scenario_id": "artifacts.prune.30",
+  "schema": 3,
+  "staging_id": "cd66ed8c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-incomplete",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-incomplete"
+  },
+  "at": "2026-11-04T11:26:25.561613Z",
+  "attachments": [
+    {
+      "case": "atip_contract11_13_reviving_one_of_the_old_names_fails_the_check",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "c45e769084bec2f134c1fb7a6cb9941749500d86619202dbc04290892e8f412e"
+    },
+    {
+      "case": "atip_contract11_13_a_revived_name_in_a_scanned_file_fails_the_scan",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "c45e769084bec2f134c1fb7a6cb9941749500d86619202dbc04290892e8f412e"
+    },
+    {
+      "case": "atip_contract11_13_the_0_33_names_are_gone_from_every_guide_page_script_spec_and_scenario",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "c45e769084bec2f134c1fb7a6cb9941749500d86619202dbc04290892e8f412e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "69f874b97c5fe2773072f357faa2a411970ba5f2",
+  "digest": "sha256:523dd2f5a592542a974f45f15eb58425598c2bf9434fb508cebe61315c25774f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "e78850731e858b7cae70a3e4244a0670b081c25a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 220,
+  "scenario_id": "atip.contract11.13",
+  "schema": 3,
+  "staging_id": "d9a5255a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

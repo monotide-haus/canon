@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "018-n1-impl",
+    "role": "implementer",
+    "session_id": "018-n1-impl"
+  },
+  "at": "2026-10-12T14:00:23.732651Z",
+  "authority": "unrecorded",
+  "digest": "sha256:7a3d66efcc23d3f2527f459b62f026ab89959d26b9ed5badff9f6eb72e54b1aa",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test evidence_batch evidence_add_82_unindexed_ids_are_named_and_skipped"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 55,
+  "scenario_id": "evidence.add.82",
+  "schema": 3,
+  "staging_id": "86151bf259f6",
+  "verification": "faithful"
+}

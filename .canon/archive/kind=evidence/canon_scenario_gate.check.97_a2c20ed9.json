@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-incomplete",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-incomplete"
+  },
+  "at": "2026-11-04T12:18:47.822581Z",
+  "attachments": [
+    {
+      "case": "gate_check_97_evidence_for_another_scenario_does_not_reverify_a_scoped_finding",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "62113960762c5a53e495a6ff98e444c27873ba2bd9dc96695edec70742097c75"
+    },
+    {
+      "case": "gate_check_97_a_fixed_blocker_naming_a_scenario_is_reverified_by_that_scenarios_evidence_alone",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "62113960762c5a53e495a6ff98e444c27873ba2bd9dc96695edec70742097c75"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "84454e6621e493af02ddc9c1cd5b2158249ee38a",
+  "digest": "sha256:ef73c1d5078348f605146db1b075e02346ba477b1df0e92d430dc3b7770a29ce",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "91a47e478825254994473672e759b11ec606c931",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 496,
+  "scenario_id": "gate.check.97",
+  "schema": 3,
+  "staging_id": "d4b71798",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

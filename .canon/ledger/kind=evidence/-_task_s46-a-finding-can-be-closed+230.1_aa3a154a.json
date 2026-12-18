@@ -1,0 +1,20 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T14:21:24.097762Z",
+  "authority": "unrecorded",
+  "digest": "sha256:5f7d6ee4507d6538cfc54544e165186b9d0d5167414a4e7bde914ad03a6f60e6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "canon report"
+  },
+  "kind": "evidence",
+  "run_seq": 1,
+  "schema": 3,
+  "staging_id": "fb0e9f5533a7",
+  "task_id": "s46-a-finding-can-be-closed#0.1",
+  "verification": "faithful"
+}

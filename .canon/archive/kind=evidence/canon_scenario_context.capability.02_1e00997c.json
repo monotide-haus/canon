@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T14:03:11.286474638Z",
+  "attachments": [
+    {
+      "case": "context::tests::resolve_surface_never_fails_on_a_repo_with_no_canon_state_at_all",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "8f646babe61b37e60d46916c2c88e85fb68d2980c4b5d3159ee7e1b31a9c73d5"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c3f3f7c271120eb5372352773b42a933a34c569e",
+  "digest": "sha256:65f8581d857a97f6b49f5feb03c51612da2b99a7713a121ed1cfd863aac5cabf",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "bound to the workspace nextest run (3980 passed, 1 skipped) at 11acda0de on Rust 1.100.0: the cases of its previous record"
+  },
+  "evidence_sha": "11acda0de760a28d1930db96b60826c66cee66a8",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1772,
+  "scenario_id": "context.capability.02",
+  "schema": 3,
+  "staging_id": "733e8392",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

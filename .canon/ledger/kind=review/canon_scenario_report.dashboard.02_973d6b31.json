@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-36-exit",
+    "role": "reviewer",
+    "session_id": "s-0-36-exit-rev"
+  },
+  "at": "2026-11-04T03:20:15.450020Z",
+  "authority": "unrecorded",
+  "code_tree": "fd1e8c18fb20f8275319def81b07c9b0bc728663",
+  "digest": "sha256:4f87a4b8ee799737e53e897a67e3486a5e14fb23e58ef44ea688f40eec770a98",
+  "kind": "review",
+  "pin": "26cb75b58a24267289e93a7f3032e196d665641e",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:report_dashboard_02_a_missing_repo_is_refused_and_not_created",
+          "junit:report_dashboard_02_no_app_is_refused_and_another_projects_dashboard_is_never_served"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "7732c94e3134874e7f0cd612a8989db7d874855a3018987376f6a24cf0840fc6",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-36-codes-exit/brief.md"
+  },
+  "review_id": "01M6J94MTTYTE7DRAKPXHSG57B",
+  "reviewer": "rev-0-36-exit",
+  "scenario_id": "report.dashboard.02",
+  "schema": 3,
+  "worktree_dirty": false
+}

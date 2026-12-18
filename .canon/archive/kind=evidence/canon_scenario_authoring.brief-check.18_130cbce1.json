@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "authoring_brief_check_18_a_misspelt_heading_names_the_nearest_one_and_a_deleted_or_moved_section_is_reported",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:e210e4ce7f01d1d71896b3b882515669dc323f983a1d7ddb69ff56fd636dde47",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 833,
+  "scenario_id": "authoring.brief-check.18",
+  "schema": 3,
+  "staging_id": "1c1836a6",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

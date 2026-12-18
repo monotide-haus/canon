@@ -1,0 +1,40 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-08T06:39:31.548365Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-plans-cutover",
+    "canon-0-30-rust-sweep",
+    "canon-0-33-atip-l0",
+    "canon-0-34-atip-1-1",
+    "canon-0-39-session-ingest-removal",
+    "canon-0-39-session-kinds-removal"
+  ],
+  "digest": "sha256:dbd7e478af60e9bbe058dc2acbd2548b179e3e3d2361f1bc4e162d7ef5402897",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "reopen": {
+    "actor": {
+      "agent_id": "orchestrator-oco",
+      "role": "orchestrator"
+    },
+    "change": "canon-0-39-session-kinds-removal",
+    "reason": "0.39 changes reopen the subject"
+  },
+  "schema": 2,
+  "status": "verifying",
+  "status_reason": {
+    "actor": {
+      "agent_id": "orchestrator-oco",
+      "role": "orchestrator"
+    },
+    "reason": "0.39 changes reopen the subject"
+  },
+  "subject_id": "ingest-pipelines",
+  "summary": "",
+  "title": "Ingest: sessions, artifacts, and foreign plan dialects"
+}

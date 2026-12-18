@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl052",
+    "role": "implementer",
+    "session_id": "s-0-52-impl"
+  },
+  "at": "2026-12-07T16:04:53.825358250Z",
+  "attachments": [
+    {
+      "case": "authoring_brief_check_19_the_language_never_changes_the_headings_and_a_note_with_one_known_heading_is_legacy",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "04de3d7a45add3999ed3db5c5864d61b44569fec7df651f439a839425cdecf75"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a521a660fa760ea9bd4dd9109fba066474fa9436",
+  "digest": "sha256:73ad8a45e9bd4dc924e50e0b46b618b475a3715a9b84be136215a8da1329ab50",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 4d763be4fc188657e4008a33a3428112ee2280a6 on forca-canon-e77bf8d8 (full052.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "4d763be4fc188657e4008a33a3428112ee2280a6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1393,
+  "scenario_id": "authoring.brief-check.19",
+  "schema": 3,
+  "staging_id": "8b12716c",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

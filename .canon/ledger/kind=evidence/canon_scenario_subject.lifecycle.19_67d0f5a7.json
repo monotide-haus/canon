@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix053",
+    "role": "implementer",
+    "session_id": "Fix053-s1"
+  },
+  "at": "2026-12-10T05:40:23.847774420Z",
+  "attachments": [
+    {
+      "case": "require_review_skips_and_says_so_outside_its_scope",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "31f6726e9df2dce038bbc46e43a84212a5bceaecf33c538e9fef843530ade307"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "3aebea74666a3f0c55e143cd39c5cf1c159be5e5",
+  "digest": "sha256:ee7ce2f1901c7234d43a08b36aa2ba7307ec8486ebf18ffc2bb881d8077af02c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "bound to the cases of its previous record that still exist in the workspace nextest run at da2b37841 (3894 passed, 0 failed)"
+  },
+  "evidence_sha": "da2b3784195069500e9d3b447d7e9f44c29b6f1a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2477,
+  "scenario_id": "subject.lifecycle.19",
+  "schema": 3,
+  "staging_id": "6c2ec108",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

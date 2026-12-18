@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-incomplete",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-incomplete"
+  },
+  "at": "2026-11-04T12:18:47.822581Z",
+  "attachments": [
+    {
+      "case": "ledger_migrate_08_another_digest_is_refused_plan_changed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "62113960762c5a53e495a6ff98e444c27873ba2bd9dc96695edec70742097c75"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "84454e6621e493af02ddc9c1cd5b2158249ee38a",
+  "digest": "sha256:26f8e55d9731c4b304ee0ba49cf2febb273b4aa5ff017288c5829c912db7d6b3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "91a47e478825254994473672e759b11ec606c931",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 336,
+  "scenario_id": "ledger.migrate.08",
+  "schema": 3,
+  "staging_id": "7465b5fc",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

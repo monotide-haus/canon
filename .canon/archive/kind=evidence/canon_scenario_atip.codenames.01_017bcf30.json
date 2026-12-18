@@ -1,0 +1,55 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix053",
+    "role": "implementer",
+    "session_id": "Fix053-s1"
+  },
+  "at": "2026-12-10T05:06:12.582467474Z",
+  "attachments": [
+    {
+      "case": "atip_codenames_01_a_task_of_a_plan_dialect_that_cannot_be_flipped_is_task_unsupported",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "31f6726e9df2dce038bbc46e43a84212a5bceaecf33c538e9fef843530ade307"
+    },
+    {
+      "case": "atip_codenames_01_skills_check_that_finds_drift_is_skills_check_failed_with_the_reason_drift",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "31f6726e9df2dce038bbc46e43a84212a5bceaecf33c538e9fef843530ade307"
+    },
+    {
+      "case": "atip_codenames_01_retrieve_with_a_domain_that_makes_no_regime_key_is_retrieve_invalid",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "31f6726e9df2dce038bbc46e43a84212a5bceaecf33c538e9fef843530ade307"
+    },
+    {
+      "case": "atip_codenames_01_a_call_that_raised_an_old_name_raises_the_new_one_with_the_same_exit_field_and_reason",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "31f6726e9df2dce038bbc46e43a84212a5bceaecf33c538e9fef843530ade307"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "3aebea74666a3f0c55e143cd39c5cf1c159be5e5",
+  "digest": "sha256:e338600edc63eec72b8d8e857cad38fcb5df9cd7fba38793ea378019f529521d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "da2b3784195069500e9d3b447d7e9f44c29b6f1a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 309,
+  "scenario_id": "atip.codenames.01",
+  "schema": 3,
+  "staging_id": "2fb136d3",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

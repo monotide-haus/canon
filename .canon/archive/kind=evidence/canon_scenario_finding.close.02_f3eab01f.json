@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix0522",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T20:09:07.813322334Z",
+  "attachments": [
+    {
+      "case": "finding_close_02_a_close_adds_only_the_disposition_resolution_sha_reason_actor_and_time",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full-minus4.xml",
+      "sha256": "cf35b1fb90f27e7034cf33ef9e77b352b19c021af485a5cd1558cbaada1ecd5e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "23f240fc95bf972b0bd2ac4ce1bf0f3e4f71a6d8",
+  "digest": "sha256:c37443d9a18d2c15359a3f451e87ccf22e92b3ddf181b241cbd32b5a43e4b1cc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace (sandbox, tree 1bda95961; four tests re-run alone)"
+  },
+  "evidence_sha": "f5bd04441ea46eb0f27bf62590b957484564a6bf",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 743,
+  "scenario_id": "finding.close.02",
+  "schema": 3,
+  "staging_id": "3d68c1fb",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

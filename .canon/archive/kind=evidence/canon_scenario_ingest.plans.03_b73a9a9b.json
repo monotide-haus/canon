@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.659510Z",
+  "authority": "unrecorded",
+  "digest": "sha256:9afc74b595500939af7efeb8f4f9c26182dced61c7c1155187c2b82f430c7302",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test plans_ingest superpowers_dialect_end_to_end_import_via_one_shot_override"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "ingest.plans.03",
+  "schema": 3,
+  "staging_id": "a5d28ffa9443",
+  "verification": "faithful"
+}

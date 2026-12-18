@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T17:00:27.979777177Z",
+  "attachments": [
+    {
+      "case": "authoring_scaffold_14_an_explicit_feature_file_still_refuses_an_unknown_project_id",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "a141b97b4b09a2e0485ac522b16917ac3b08ece491c84ebbed9c958eb6954daf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ad066d7d085083f115628358ef1dea11c03ee9d5",
+  "digest": "sha256:fb92af1935a2aa8f946d4bceb47651169b3d63b08a15789b4a43be056ae9aeec",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3980 passed, 1 skipped) from the clean tree at b5a805bd4, --rev b5a805bd4, Rust 1.100.0"
+  },
+  "evidence_sha": "b5a805bd41234740f676c6706fcbed82255524cb",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 210,
+  "scenario_id": "authoring.scaffold.14",
+  "schema": 3,
+  "staging_id": "c55ef91c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

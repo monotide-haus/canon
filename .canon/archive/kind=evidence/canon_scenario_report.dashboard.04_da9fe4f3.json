@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl051",
+    "role": "implementer",
+    "session_id": "s-0-51-impl"
+  },
+  "at": "2026-12-06T15:49:15.779618892Z",
+  "attachments": [
+    {
+      "case": "dashboard::tests::report_dashboard_04_the_demo_fixture_is_never_served_from_either_source",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "78fe41d7bb362a41b7a14d946433fad60c93c84e6a1fb2cbbe3c58d38451f33f"
+    },
+    {
+      "case": "report_dashboard_04_a_repo_whose_snapshot_cannot_be_generated_is_still_served",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "78fe41d7bb362a41b7a14d946433fad60c93c84e6a1fb2cbbe3c58d38451f33f"
+    },
+    {
+      "case": "report_dashboard_04_serves_an_explicit_snapshot_without_duckdb",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "78fe41d7bb362a41b7a14d946433fad60c93c84e6a1fb2cbbe3c58d38451f33f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "28cc1540e66486fe9dd838b271765311139cbc75",
+  "digest": "sha256:c8e056ebfa2cfa4830986398d5dd19e68ddb39bdd4323890581284224016cf90",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 3a55848f474c89bd1e0b8d3f5f3f2684a166991d on forca-canon-e77bf8d8 (full.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "3a55848f474c89bd1e0b8d3f5f3f2684a166991d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 817,
+  "scenario_id": "report.dashboard.04",
+  "schema": 3,
+  "staging_id": "d2e3799c",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

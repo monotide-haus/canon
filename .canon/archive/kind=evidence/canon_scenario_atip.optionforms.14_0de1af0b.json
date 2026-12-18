@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "atip_optionforms_14_the_check_of_the_changelog_fails_for_a_missing_row_a_missing_answer_and_a_missing_note",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:cb7dca94de83d9a2d942736518432a0c8520d5910819fac9811cd4c8df843a49",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 46,
+  "scenario_id": "atip.optionforms.14",
+  "schema": 3,
+  "staging_id": "e289f3fd",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

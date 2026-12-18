@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:29:42.646546885Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:a564720dab342957018c8f89e2ca8f7ca240845b2b64089cb8054e7f8b071ee6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test gate gate_check_release_flag_engages_release_trust_check_but_ordinary_run_stays_silent_on_it"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 115,
+  "scenario_id": "gate.check.05",
+  "schema": 3,
+  "staging_id": "71597874",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

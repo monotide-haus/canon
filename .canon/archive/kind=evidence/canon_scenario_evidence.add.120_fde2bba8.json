@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "evidence_add_120_artifacts_move_refuses_a_plan_that_changed_since_its_preview_and_moves_nothing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:e6729e64bd9a384fe6e269f8a8e4c1b0ec732d4622f4cc00d1903f1a7e934d42",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1755,
+  "scenario_id": "evidence.add.120",
+  "schema": 3,
+  "staging_id": "f1235291",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

@@ -1,0 +1,27 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "stale222",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T08:57:29.410853977Z",
+  "authority": "unrecorded",
+  "code_tree": "ed7168b1a9d7c7f68e477899f31d56ca40ac2c7e",
+  "digest": "sha256:7ed4ac5a90e03ee0cb2cc4cc95767a8e02a70d063cc3f6a85185b2f4f182a005",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-policy --lib rejects_comparison_between_incompatible_operand_types"
+  },
+  "evidence_note": {
+    "summary": "passes in the workspace nextest run at 044629912 on Rust 1.100.0 (3878 tests, 0 failed)"
+  },
+  "evidence_sha": "0446299120d1303ab0ac369eb698779b9615ad12",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 258,
+  "scenario_id": "policy.expressions.03",
+  "schema": 3,
+  "staging_id": "abcd82be",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

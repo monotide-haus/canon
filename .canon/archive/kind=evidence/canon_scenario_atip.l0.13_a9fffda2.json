@@ -1,0 +1,72 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-47",
+    "role": "implementer",
+    "session_id": "s-0-47-impl"
+  },
+  "at": "2026-12-01T15:50:28.309332388Z",
+  "attachments": [
+    {
+      "case": "atip_l0_13_a_warning_is_a_coded_object_with_a_registered_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "6d17319b57113af54d5377265858884fb83af8586ec318baecf4ed1216ed493f"
+    },
+    {
+      "case": "atip_l0_13_a_warning_code_has_the_registry_shape_of_a_warning_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "6d17319b57113af54d5377265858884fb83af8586ec318baecf4ed1216ed493f"
+    },
+    {
+      "case": "atip_l0_13_every_warning_site_names_a_registered_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "6d17319b57113af54d5377265858884fb83af8586ec318baecf4ed1216ed493f"
+    },
+    {
+      "case": "atip_l0_13_every_warning_the_status_report_produces_has_a_registered_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "6d17319b57113af54d5377265858884fb83af8586ec318baecf4ed1216ed493f"
+    },
+    {
+      "case": "atip_l0_13_no_warning_macro_call_lacks_a_code_literal",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "6d17319b57113af54d5377265858884fb83af8586ec318baecf4ed1216ed493f"
+    },
+    {
+      "case": "atip_l0_13_status_json_carries_coded_warnings_in_meta_and_plain_lines_in_data",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "6d17319b57113af54d5377265858884fb83af8586ec318baecf4ed1216ed493f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "081eaade04ffab3125ebee617d3d9518e1b7d584",
+  "digest": "sha256:e81e2a2cab86696f510071bec08618212d9c4a1c589293112cbd87d82bd56f09",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3789 passed, 1 skipped) from the clean tree at ca866d961, --rev ca866d961, Rust 1.100.0"
+  },
+  "evidence_sha": "ca866d96193287f37d401e05162711a32b224558",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1359,
+  "scenario_id": "atip.l0.13",
+  "schema": 3,
+  "staging_id": "654ded53",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

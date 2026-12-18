@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T09:46:56.621166Z",
+  "authority": "unrecorded",
+  "digest": "sha256:4defcf5767586f51e4444633a83af1cef32facad8f07cd12f848c7281ba00f1f",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "verifying",
+  "subject_id": "tier-storage",
+  "summary": "",
+  "title": "Tier: storage rungs, routing, and aging"
+}

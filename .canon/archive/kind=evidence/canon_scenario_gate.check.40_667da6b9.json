@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "l1-impl"
+  },
+  "at": "2026-10-10T19:35:39.539322Z",
+  "authority": "unrecorded",
+  "digest": "sha256:5e83ba6ad1409dabdd2b9a5134a0f392474f1dab2b5a1c503bc64ae0e549a920",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib spec_coverage::tests::an_unpinned_review_still_counts_and_is_counted_by_the_advisory && cargo test -p canon-cli --test conformance (review-gate-distinct-review-passes, status-gaps)"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 26,
+  "scenario_id": "gate.check.40",
+  "schema": 3,
+  "staging_id": "2ff64bdf1ff5",
+  "verification": "faithful"
+}

@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-42",
+    "role": "implementer",
+    "session_id": "s-0-42-impl"
+  },
+  "at": "2026-11-16T11:13:03.263757882Z",
+  "attachments": [
+    {
+      "case": "context_capability_35_a_removed_leaf_is_exit_two_with_the_leaf_that_replaced_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "4292f540353441043cdcb353be3e982ee5756bafa300fbd69f35ccd55d6ebe71"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "8e260a40a05df5371d4977ae015b3e95c25aaafd",
+  "digest": "sha256:7a63f7542528d8919c57366c0a36eb8d6c349f9988639368c42ab969fbad163e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (4158 passed, 2 skipped) from the clean tree at eb34d1623, --rev eb34d1623"
+  },
+  "evidence_sha": "eb34d1623438b2e0cb9224f64c3d101ae19cb021",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1655,
+  "scenario_id": "context.capability.35",
+  "schema": 3,
+  "staging_id": "b97e31e7",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

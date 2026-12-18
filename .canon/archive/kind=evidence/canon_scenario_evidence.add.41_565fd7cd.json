@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "l2-impl"
+  },
+  "at": "2026-10-10T19:38:06.051978Z",
+  "authority": "unrecorded",
+  "digest": "sha256:58dcdbeda8241047e320283ed278d998f4ef52242034531230502b15c943745f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test evidence_audit a_reattest_that_drops_a_binding_is_refused_until_rebound_or_dropped_on_purpose"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 27,
+  "scenario_id": "evidence.add.41",
+  "schema": 3,
+  "staging_id": "29feed195fda",
+  "verification": "faithful"
+}

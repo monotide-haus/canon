@@ -1,0 +1,24 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T02:20:08.120943Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-spec-backfill",
+    "canon-0-31-fixes",
+    "canon-0-31-cli-ids",
+    "canon-0-48-1-sigpipe-verify"
+  ],
+  "digest": "sha256:a27cc77baeac4a490b7351e02784c7f8de916632c14f6c705e31064b408e4534",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "subject_id": "learn-promotion",
+  "summary": "",
+  "title": "Learn: strategy promotion and demotion gates"
+}

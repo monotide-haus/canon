@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-43-tests-r3-evidence_gate",
+    "role": "reviewer",
+    "session_id": "Rev43r3_evgate"
+  },
+  "at": "2026-11-17T17:32:10.658431981Z",
+  "authority": "unrecorded",
+  "code_tree": "ad066d7d085083f115628358ef1dea11c03ee9d5",
+  "digest": "sha256:f14bcc831298d01eee9cf0605f7489b1c5bc5aec5bcdea4a9794a5ba289c23d3",
+  "kind": "review",
+  "pin": "239d36b1e5c75268859371b70c13720023fc50b4",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:artifacts_prune_28_what_is_no_stale_temp_file_is_not_listed_and_offers_no_commit"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "8b65f0e92c52eac0084a9f8d75c0c94802ffbd333939b6660ead27ecb390ba37",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-43-test-cleanup/brief.md"
+  },
+  "review_id": "01M7N91X12HZVKDE6GG7NZ6PH2",
+  "reviewer": "rev-0-43-tests-r3-evidence_gate",
+  "scenario_id": "artifacts.prune.28",
+  "schema": 3,
+  "worktree_dirty": false
+}

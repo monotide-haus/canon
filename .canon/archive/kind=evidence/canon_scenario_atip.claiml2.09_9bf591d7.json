@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-incomplete",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-incomplete"
+  },
+  "at": "2026-11-04T12:18:47.822581Z",
+  "attachments": [
+    {
+      "case": "atip_claiml2_09_the_fixture_claims_1_2_and_lists_what_the_l2_rows_need",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "62113960762c5a53e495a6ff98e444c27873ba2bd9dc96695edec70742097c75"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "84454e6621e493af02ddc9c1cd5b2158249ee38a",
+  "digest": "sha256:349c46a5e4a6945d8a40262bee93201361abe326774b8bb285b4916ff7f8dd5b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "91a47e478825254994473672e759b11ec606c931",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 217,
+  "scenario_id": "atip.claiml2.09",
+  "schema": 3,
+  "staging_id": "23adfacd",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

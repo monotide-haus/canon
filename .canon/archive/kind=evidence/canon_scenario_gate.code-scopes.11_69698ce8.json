@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-code-scopes",
+    "role": "implementer",
+    "session_id": "s-0-38-code-scopes"
+  },
+  "at": "2026-11-06T08:37:39.594690Z",
+  "attachments": [
+    {
+      "case": "gate_code_scopes_11_the_warnings_do_not_change_an_exit_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "3bc08f83607ebde4a929e37cb7d16345b43b18d77be49e87eef18417e7c2ae49"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "af18f64671d77216c1a5909f38f49ea887c0f9a8",
+  "digest": "sha256:66cc946fa6bde2b03eff896b992c5b831e10b542e6ddf9aefcf7cd29766e72c0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "54482e63c51c10515389f9612703f74582b6c53e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 11,
+  "scenario_id": "gate.code-scopes.11",
+  "schema": 3,
+  "staging_id": "0ac95a0d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

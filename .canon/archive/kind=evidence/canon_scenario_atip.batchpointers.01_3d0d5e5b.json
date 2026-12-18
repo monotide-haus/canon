@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-canon-input",
+    "role": "implementer",
+    "session_id": "s-0-35-canon-input"
+  },
+  "at": "2026-11-02T11:59:02.641386Z",
+  "attachments": [
+    {
+      "case": "atip_batchpointers_01_a_preflight_refusal_is_the_items_code_at_its_index_with_no_data_and_nothing_ran",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-batch-pointers-junit.xml",
+      "sha256": "4ef313b8fa4b54516f27d2d67915a56bfa5ee2f71e48d5eece7d3bb0b54cc844"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a7273e9d613129dd3526455fb7f9eb9fc98a9e82",
+  "digest": "sha256:33809a90d5157794049f8272857d634e0fd70b2721ff16ca28db578db8d73846",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-batch-pointers-junit.xml"
+  },
+  "evidence_sha": "fb40075881281c9bfc62fc53e3db0635fcbee8f1",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1,
+  "scenario_id": "atip.batchpointers.01",
+  "schema": 3,
+  "staging_id": "0d1e80bb",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

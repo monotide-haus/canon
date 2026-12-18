@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-45",
+    "role": "implementer",
+    "session_id": "s-0-45-impl"
+  },
+  "at": "2026-11-19T15:46:11.464954910Z",
+  "attachments": [
+    {
+      "case": "atip_readwrites_07_artifacts_store_refused_for_an_unwritable_store_leaves_a_stale_index_alone",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "0be1b0cbc1bfa9123a23076ed2b93c038075008e7737affd079c3e69b19eb26b"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "1d7c8052ff22700a37fcc0e7962bf4eac6436406",
+  "digest": "sha256:341a9c96c617320355fb3ad3b2435fd4ecd20dd2d6f87e4fda8ee0acbf6c3d09",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3976 passed, 1 skipped) from the clean tree at ed612d724, --rev ed612d724, Rust 1.100.0"
+  },
+  "evidence_sha": "ed612d72429f87cb869eca74f9b25bea0c45f9dc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 342,
+  "scenario_id": "atip.readwrites.07",
+  "schema": 3,
+  "staging_id": "2d3576f4",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,28 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-028",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-028-1"
+  },
+  "at": "2026-10-23T13:10:00.003801985Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-28",
+  "code_tree": "d4c959e50ef49b38b33e9d5cbdb51c73edc4d663",
+  "digest": "sha256:5f263a89273690ac6ebb1c597a11e3e3f2eda20280c7424ab185c09b782ee524",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/src/review.rs:420-425",
+  "kind": "finding",
+  "reviewed_sha": "addf4e86537b6482ea8be249c265f2fe2f65f9ae",
+  "reviewer": "canon-reviewer-028",
+  "round": 1,
+  "scenario_ids": [
+    "review.add.81",
+    "evidence.add.83"
+  ],
+  "schema": 3,
+  "seq": 7,
+  "severity": "should_fix",
+  "summary": "Standards pass: the mid-batch rollback Then of review.add.81 (second review write fails, first review and blobs removed) and evidence.add.83 (second stage/promotion fails, nothing left) live only in lib tests the bound `--test evidence_batch` commands never run. Mutation confirmed: deleting the remove_file in review.rs:423 and the rollback() call in evidence.rs:1500 leaves both bound tests green",
+  "worktree_dirty": false
+}

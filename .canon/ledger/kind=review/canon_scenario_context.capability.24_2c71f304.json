@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-36-audit",
+    "role": "reviewer",
+    "session_id": "s-0-36-audit-rev"
+  },
+  "at": "2026-11-04T18:21:44.460681Z",
+  "authority": "unrecorded",
+  "code_tree": "6351a9f6f2b8bafcf85cd509563cd7109f30e7af",
+  "digest": "sha256:69cc288070f1abdcd72dc40c7a3995f2325109364edecdc6023768c1d74d0d82",
+  "kind": "review",
+  "pin": "4b1732a54c54fc3b84f257210a1c362255dd004f",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:commands_that_run_without_a_canon_yaml_still_do",
+          "junit:every_command_that_needs_canon_state_refuses_without_a_canon_yaml"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "c4036c6ce5bbef11f99c9f8b855f0f40afc957fd7f2b810189ccdef0889e2cdb",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-36-evidence-audit/brief.md"
+  },
+  "review_id": "01M6KWQA4CY535HAS4V541J49D",
+  "reviewer": "rev-0-36-audit",
+  "scenario_id": "context.capability.24",
+  "schema": 3,
+  "worktree_dirty": false
+}

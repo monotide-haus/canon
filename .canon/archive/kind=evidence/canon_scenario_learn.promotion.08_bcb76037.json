@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-44",
+    "role": "implementer",
+    "session_id": "s-0-44-impl"
+  },
+  "at": "2026-11-18T16:48:43.420794993Z",
+  "authority": "unrecorded",
+  "code_tree": "6bf35c37d653755b05ba9bf271ec9d13ff6bf414",
+  "digest": "sha256:208600fc96075e55531e40a8a90a9d78d15fcb6b6c252faa5beba3a53123864d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-learn --lib config::tests::explicit_promotion_entries_parse_mode_and_occurrence_fields"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-learn --lib config::tests::explicit_promotion_entries_parse_mode_and_occurrence_fields: passes in the workspace nextest run at 21c235635 on Rust 1.100.0 (workspace nextest)"
+  },
+  "evidence_sha": "21c2356352085c53c5e70cf6766b214460713bfa",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 307,
+  "scenario_id": "learn.promotion.08",
+  "schema": 3,
+  "staging_id": "71d455ab",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

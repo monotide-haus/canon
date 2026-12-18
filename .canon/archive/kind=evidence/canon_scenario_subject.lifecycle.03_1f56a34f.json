@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:29:21.085835395Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:a05adea3ba93b7d71df6767f8b1d8753fc154cf055c070828800ba63814aca1d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test subject the_forward_status_chain_advances_and_folds_to_one_row"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 131,
+  "scenario_id": "subject.lifecycle.03",
+  "schema": 3,
+  "staging_id": "25390223",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

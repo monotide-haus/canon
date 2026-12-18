@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.685764Z",
+  "authority": "unrecorded",
+  "digest": "sha256:1458b65fdac8f367c85fbbd079f5c67a3a9566f8f009653e2b0f1c99ffe9ac26",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test plans_ingest one_shot_override_requires_both_flags_dialect_alone_fails"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "ingest.plans.05",
+  "schema": 3,
+  "staging_id": "6f39a6036873",
+  "verification": "faithful"
+}

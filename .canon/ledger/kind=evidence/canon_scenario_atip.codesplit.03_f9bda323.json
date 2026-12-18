@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T13:36:44.076604Z",
+  "attachments": [
+    {
+      "case": "atip_codesplit_03_ending_a_run_twice_is_a_conflict_with_the_reason_already_ended",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "46eee9ad06c8e10974300896866db54439f0b888037d817f3afbb8c787df2334"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "bf96022293ba6e87fd98ae6927c18d4426a7c2a7",
+  "digest": "sha256:a6535c165b1b0a7224c45fcb26485ed6f874d1dace40c785f03466957d11fb75",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-model -p canon-store -p canon-gate -p canon-cli"
+  },
+  "evidence_sha": "73583703a780a2009e91757e4e668f074884c035",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 438,
+  "scenario_id": "atip.codesplit.03",
+  "schema": 3,
+  "staging_id": "f8ff3f5d",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

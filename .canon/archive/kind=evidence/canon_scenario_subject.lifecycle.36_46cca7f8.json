@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-refusals",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-refusals"
+  },
+  "at": "2026-11-04T05:45:10.226680Z",
+  "attachments": [
+    {
+      "case": "subject_lifecycle_36_unadopt_removes_the_link_on_both_sides",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "0b313248c0dd2e6b2df348cb4f40cb99cb529c301a6eec19b71cc73e84655d9c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d47d368cb18e577373ce8dfb015ee523c30f3cba",
+  "digest": "sha256:becdcc581d4fc9d752da4d23e21cfec9e60540cba138cd061c404a8641bd759a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "c0e7c7b891827aa1f2ae9533e407569b815bef1a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 671,
+  "scenario_id": "subject.lifecycle.36",
+  "schema": 3,
+  "staging_id": "8cb5976f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

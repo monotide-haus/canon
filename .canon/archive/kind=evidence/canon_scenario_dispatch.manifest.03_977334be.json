@@ -1,0 +1,27 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "stale222",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T08:17:34.627987635Z",
+  "authority": "unrecorded",
+  "code_tree": "ed7168b1a9d7c7f68e477899f31d56ca40ac2c7e",
+  "digest": "sha256:909d0a013ea79888c59be23110c53966b7e684cab9ebc7a7f3031b3302e6b56c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib dispatch::begin_tests::a_dispatch_with_both_flags_round_trips_both_fields"
+  },
+  "evidence_note": {
+    "summary": "passes in the workspace nextest run at 044629912 on Rust 1.100.0 (3878 tests, 0 failed)"
+  },
+  "evidence_sha": "0446299120d1303ab0ac369eb698779b9615ad12",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1603,
+  "scenario_id": "dispatch.manifest.03",
+  "schema": 3,
+  "staging_id": "09a060c2",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

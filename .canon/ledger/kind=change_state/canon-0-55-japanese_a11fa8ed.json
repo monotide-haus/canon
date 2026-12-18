@@ -1,0 +1,21 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "journey",
+    "role": "human"
+  },
+  "approver": "journey",
+  "at": "2026-12-15T03:51:29Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:04038fd744b6ace2403f59e6c1ae06c4866737459daeb7145883547182061beb",
+  "change_id": "canon-0-55-japanese",
+  "code_tree": "18e7be072f6db9996d316d51874a81a577dfdc6a",
+  "digest": "sha256:522fc60c76ebc0615cb6c5216dc3a076aed0ee28de2feb32ffc1dcae1fd2c1b2",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-15T03:51:29Z — \"clean plan review: round 2 approve, no open blocker (review 01M9VWVM09TVEP5T4KXED9AY9R)\" (delegated to orchestrator secretariat-SEN under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01M9VWVM09TVEP5T4KXED9AY9R) (code tree 18e7be072f6db9996d316d51874a81a577dfdc6a) (brief sha256:04038fd744b6ace2403f59e6c1ae06c4866737459daeb7145883547182061beb)",
+  "meaning": "approval",
+  "reason": "clean plan review: round 2 approve, no open blocker (review 01M9VWVM09TVEP5T4KXED9AY9R)",
+  "schema": 3,
+  "state": "approved",
+  "words": "clean plan review: round 2 approve, no open blocker (review 01M9VWVM09TVEP5T4KXED9AY9R)"
+}

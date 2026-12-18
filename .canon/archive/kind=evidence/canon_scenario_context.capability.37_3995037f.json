@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-42",
+    "role": "implementer",
+    "session_id": "s-0-42-impl"
+  },
+  "at": "2026-11-16T12:48:55.923933641Z",
+  "attachments": [
+    {
+      "case": "context_capability_37_a_bare_group_is_exit_two_with_the_leaf_to_run",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e572c2d5778721bb6cf3039dd7160ac9ff2ab96ee2db2da6404feb2820a89614"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "7368ebf477da839ae134cccfc86b83aece897005",
+  "digest": "sha256:19746011e42120e3cdebd122f46614beedfec77a9b9f3333432cbc37e1d24506",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (4162 passed, 2 skipped) from the clean tree at dc26292cd, --rev dc26292cd"
+  },
+  "evidence_sha": "dc26292cd2dab9113966d0b992ead0fdd2922484",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1695,
+  "scenario_id": "context.capability.37",
+  "schema": 3,
+  "staging_id": "7322d0e6",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

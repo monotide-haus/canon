@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-claim-1-4",
+    "role": "implementer",
+    "session_id": "s-0-36-claim-1-4"
+  },
+  "at": "2026-11-04T16:32:16.161730Z",
+  "attachments": [
+    {
+      "case": "finding_add_09_a_finding_is_a_recorded_observation_never_checked_against_the_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "f257ea64d67ac9e696d56031c66e90a6dc065e6b030fa221b23552c59c905ae6"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "1a7e5489a2fa6ba2c22e4911438181e75f895c06",
+  "digest": "sha256:a3a46558b8ffd8c9f58947831559382f6a6958f0923efc8c2ea74d667180a9bb",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "examples/platformer/reports/junit.xml"
+  },
+  "evidence_sha": "5d9c3a6a70c16b3251dcddbc196a2de3a0ff0c41",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 419,
+  "scenario_id": "finding.add.09",
+  "schema": 3,
+  "staging_id": "ab0e8135",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

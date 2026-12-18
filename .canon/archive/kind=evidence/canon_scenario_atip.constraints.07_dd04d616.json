@@ -1,0 +1,104 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-constraints",
+    "role": "implementer",
+    "session_id": "s-0-34-constraints-r2"
+  },
+  "at": "2026-11-01T14:59:21.288043Z",
+  "attachments": [
+    {
+      "case": "atip_constraints_07_every_validator_refuses_every_call_it_rejects",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "22eae6a8b7a3ebbdaaf300eb260b13b06ad045dfc3c0f5983091342b0664b3b8"
+    },
+    {
+      "case": "atip_constraints_07_every_time_option_declares_the_calendar_validator_and_refuses_an_impossible_date",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "22eae6a8b7a3ebbdaaf300eb260b13b06ad045dfc3c0f5983091342b0664b3b8"
+    },
+    {
+      "case": "atip_constraints_07_brief_approve_one_change_with_two_digests_is_refused_before_any_state_is_read",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "22eae6a8b7a3ebbdaaf300eb260b13b06ad045dfc3c0f5983091342b0664b3b8"
+    },
+    {
+      "case": "atip_constraints_07_evidence_add_class_audit_is_refused_before_any_state_is_read",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "22eae6a8b7a3ebbdaaf300eb260b13b06ad045dfc3c0f5983091342b0664b3b8"
+    },
+    {
+      "case": "atip_constraints_07_evidence_add_an_artifact_scope_is_refused_before_any_state_is_read",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "22eae6a8b7a3ebbdaaf300eb260b13b06ad045dfc3c0f5983091342b0664b3b8"
+    },
+    {
+      "case": "atip_constraints_07_brief_approve_a_relayed_approval_without_its_digest_is_refused_before_any_state_is_read",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "22eae6a8b7a3ebbdaaf300eb260b13b06ad045dfc3c0f5983091342b0664b3b8"
+    },
+    {
+      "case": "atip_constraints_07_evidence_audit_an_artifact_scope_is_refused_before_any_state_is_read",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "22eae6a8b7a3ebbdaaf300eb260b13b06ad045dfc3c0f5983091342b0664b3b8"
+    },
+    {
+      "case": "atip_constraints_07_finding_add_a_defect_without_its_origin_is_refused_before_any_state_is_read",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "22eae6a8b7a3ebbdaaf300eb260b13b06ad045dfc3c0f5983091342b0664b3b8"
+    },
+    {
+      "case": "atip_constraints_07_export_an_empty_window_is_refused_before_any_state_is_read",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "22eae6a8b7a3ebbdaaf300eb260b13b06ad045dfc3c0f5983091342b0664b3b8"
+    },
+    {
+      "case": "atip_constraints_07_query_a_status_foreign_to_the_kind_is_refused_before_any_state_is_read",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "22eae6a8b7a3ebbdaaf300eb260b13b06ad045dfc3c0f5983091342b0664b3b8"
+    },
+    {
+      "case": "atip_constraints_07_policy_approve_a_blank_note_under_relay_is_refused_before_any_state_is_read",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "22eae6a8b7a3ebbdaaf300eb260b13b06ad045dfc3c0f5983091342b0664b3b8"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "01aa559313c2a5b88a2a4d834a6417f4969a3b90",
+  "digest": "sha256:e513f5a1cc0ddf778555b62f9ae26fab942851497f043bbe8c0aa8c702fb4223",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/junit-constraints.xml"
+  },
+  "evidence_sha": "27a5faa8a0ba4465842a431d9d7f1cb383bf1886",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 33,
+  "scenario_id": "atip.constraints.07",
+  "schema": 3,
+  "staging_id": "07d410eb",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

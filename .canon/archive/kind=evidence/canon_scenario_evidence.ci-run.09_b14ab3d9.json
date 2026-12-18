@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-41",
+    "role": "implementer",
+    "session_id": "s-0-41-impl"
+  },
+  "at": "2026-11-13T21:06:05.152606Z",
+  "attachments": [
+    {
+      "case": "evidence_ci_run_09_from_ci_refuses_rev_and_verdict",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "b55ed149132d4f5935462066502a713c28792823904c4965b7d0b61d63ed311a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b51d73bd211797e885d14b7ac177f917e41368d4",
+  "digest": "sha256:a21fc3138774971ffbd948c9ebc2c7807bd2c2e1e4a6911ff98c7d2e7f0d9a97",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "/Volumes/External/wt/canon/next-0.41-atip/target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "01ec9a138ca47bd69880b47c5d0f6c9ec2352ad2",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 31,
+  "scenario_id": "evidence.ci-run.09",
+  "schema": 3,
+  "staging_id": "361783bd",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

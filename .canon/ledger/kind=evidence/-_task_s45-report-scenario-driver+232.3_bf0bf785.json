@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T08:39:00.484629Z",
+  "authority": "unrecorded",
+  "digest": "sha256:96095488849cfd6386f729f3cbf2220bbd477ada526a74cf21692e1d3485c052",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-report --test snapshot"
+  },
+  "evidence_note": {
+    "summary": "the snapshot column contract matches; spec_project_id removed, scenario_verdict added"
+  },
+  "kind": "evidence",
+  "run_seq": 11,
+  "schema": 3,
+  "staging_id": "e51ae4256070",
+  "task_id": "s45-report-scenario-driver#2.3",
+  "verification": "faithful"
+}

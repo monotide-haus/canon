@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-49",
+    "role": "implementer",
+    "session_id": "s-0-49-impl"
+  },
+  "at": "2026-12-04T12:25:49.861168Z",
+  "attachments": [
+    {
+      "case": "atip_codeexit_06_a_check_command_that_answers_no_is_exit_1_with_its_failed_code_and_the_result_in_data",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon/artifacts/sha256/caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e",
+      "sha256": "caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b193fe8aaf578f8e3f5e30057ef3faad7e3a0e0a",
+  "digest": "sha256:db920cdeea6b8ead2260566f86c52518d9c164b76d7a18c2bf99d4dae912b006",
+  "evidence": {
+    "kind": "test-run",
+    "ref": ".canon/artifacts/sha256/caf9d7b762b197ce943fe21d1ef0f6045f596271ac9e193a8874ac595225db5e"
+  },
+  "evidence_sha": "9a625d6765965257c5f96a0b055fb2d7f8ec076a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 431,
+  "scenario_id": "atip.codeexit.06",
+  "schema": 3,
+  "staging_id": "07543ab7",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "search_index_08_records_in_postgres_or_an_object_store_and_staged_records_are_not_read_and_the_unread_stores_are_named",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:abe764cb580666eed8ef314f0e1115792b3e0c31e1bade1a460e8b89dd69cd02",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 338,
+  "scenario_id": "search.index.08",
+  "schema": 3,
+  "staging_id": "6bc7f55c",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

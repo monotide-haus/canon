@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl052",
+    "role": "implementer",
+    "session_id": "s-0-52-impl"
+  },
+  "at": "2026-12-07T13:02:42.186531289Z",
+  "attachments": [
+    {
+      "path": "ev-ci-offline-d6022a186.txt",
+      "sha256": "6b9451035d7b51304fe9161995ba5f52b3f736143286c04e1749497c1dfdf782"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "4f203b69791939d57ff82dc72532b8aaab608b4b",
+  "digest": "sha256:2a30fca84e482a545cdb9473b7209a668183596e38043f479451d05d69321d72",
+  "evidence": {
+    "kind": "command-run",
+    "ref": "https://github.com/journeyWorker/canon/actions/runs/47810625655 (Test, PR #184 at d6022a186)"
+  },
+  "evidence_note": {
+    "command_result": "cargo test --workspace (offline): success 11:29:50Z → 12:00:47Z\ndev 377,272,151 / 500,000,000; release 191,598,675 / 250,000,000",
+    "summary": "the offline job finished in 30 min 57 s (no-network step 18 min 14 s) and both callgrind checks passed on GitHub's runner"
+  },
+  "evidence_sha": "d6022a186e34c66b018ab5727443c86dd63e7f11",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "perf.release052.05",
+  "schema": 3,
+  "staging_id": "2df03f3f",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

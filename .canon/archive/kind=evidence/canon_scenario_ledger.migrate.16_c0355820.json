@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-47",
+    "role": "implementer",
+    "session_id": "s-0-47-impl"
+  },
+  "at": "2026-12-01T15:50:28.309332388Z",
+  "attachments": [
+    {
+      "case": "ledger_migrate_16_one_run_renames_the_ledger_and_rewrites_the_briefs",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "6d17319b57113af54d5377265858884fb83af8586ec318baecf4ed1216ed493f"
+    },
+    {
+      "case": "ledger_migrate_16_a_review_keeps_its_review_id_through_canon_migrate",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "6d17319b57113af54d5377265858884fb83af8586ec318baecf4ed1216ed493f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "081eaade04ffab3125ebee617d3d9518e1b7d584",
+  "digest": "sha256:d175f7c6d7d88f467f726782363f461127f7faae4fa9280869c7762a5e424441",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3789 passed, 1 skipped) from the clean tree at ca866d961, --rev ca866d961, Rust 1.100.0"
+  },
+  "evidence_sha": "ca866d96193287f37d401e05162711a32b224558",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 760,
+  "scenario_id": "ledger.migrate.16",
+  "schema": 3,
+  "staging_id": "68743485",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

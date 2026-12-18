@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "planner-oco",
+    "role": "planner"
+  },
+  "approver": "journey",
+  "at": "2026-11-16T05:49:14Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:18c5fa204184d318915735309c101d31e7d7164c77464c1022268b044304b17a",
+  "change_id": "canon-0-42-release-portability",
+  "code_tree": "f41bb88d9c43e1d43b2e67ad37c1cc46ab96a8e3",
+  "digest": "sha256:4d5fe974426a3d69a7ad5525efca18a9a584b9ceae1404e24eb219bd18da94ae",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-11-16T05:49:14Z — \"오너가 채팅에서 오케스트레이터에게 승인을 위임함 (2026-11-16, '일단 한번에 가자 기본안대로'). 독립 계획 리뷰 2라운드 approve(1라운드 P1 3건 수정 확인, P2 2_1 반영). 오너는 브리프 본문을 읽지 않음. NPM_TOKEN 교체는 태그 전 오너 몫.\" (relayed by planner planner-oco via chat) (code tree f41bb88d9c43e1d43b2e67ad37c1cc46ab96a8e3) (brief sha256:18c5fa204184d318915735309c101d31e7d7164c77464c1022268b044304b17a)",
+  "meaning": "approval",
+  "reason": "오너가 채팅에서 오케스트레이터에게 승인을 위임함 (2026-11-16, '일단 한번에 가자 기본안대로'). 독립 계획 리뷰 2라운드 approve(1라운드 P1 3건 수정 확인, P2 2_1 반영). 오너는 브리프 본문을 읽지 않음. NPM_TOKEN 교체는 태그 전 오너 몫.",
+  "relay": {
+    "actor": "planner-oco",
+    "role": "planner",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "오너가 채팅에서 오케스트레이터에게 승인을 위임함 (2026-11-16, '일단 한번에 가자 기본안대로'). 독립 계획 리뷰 2라운드 approve(1라운드 P1 3건 수정 확인, P2 2_1 반영). 오너는 브리프 본문을 읽지 않음. NPM_TOKEN 교체는 태그 전 오너 몫."
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:27:46.376988367Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:b25a4c6db577b8dd3a54657d46c5f48546f4664957a6575a311305f7f550b265",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test commits an_explicit_short_sha_branch_and_head_tilde_one_record_the_full_sha"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 167,
+  "scenario_id": "review.add.97",
+  "schema": 3,
+  "staging_id": "1b6b9259",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,58 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T13:56:48.241738190Z",
+  "attachments": [
+    {
+      "case": "git::tests::gate_git_boundary_09_a_limit_applies_to_each_stream_and_exactly_the_limit_is_allowed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "8f646babe61b37e60d46916c2c88e85fb68d2980c4b5d3159ee7e1b31a9c73d5"
+    },
+    {
+      "case": "git::tests::gate_git_boundary_09_nine_mib_is_past_the_default_limit_and_inside_the_tree_listing_limit",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "8f646babe61b37e60d46916c2c88e85fb68d2980c4b5d3159ee7e1b31a9c73d5"
+    },
+    {
+      "case": "git::tests::gate_git_boundary_09_a_call_past_its_deadline_is_stopped_and_names_the_subcommand_and_the_deadline",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "8f646babe61b37e60d46916c2c88e85fb68d2980c4b5d3159ee7e1b31a9c73d5"
+    },
+    {
+      "case": "git::tests::gate_git_boundary_09_a_grandchild_that_holds_the_pipes_is_not_waited_for",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "8f646babe61b37e60d46916c2c88e85fb68d2980c4b5d3159ee7e1b31a9c73d5"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c3f3f7c271120eb5372352773b42a933a34c569e",
+  "digest": "sha256:aa142e248ac51d6cdd07238840344eafb776983bb0a829a7a4e1e0a725186514",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3980 passed, 1 skipped) from the clean tree at 11acda0de, --rev 11acda0de, Rust 1.100.0"
+  },
+  "evidence_sha": "11acda0de760a28d1930db96b60826c66cee66a8",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 122,
+  "scenario_id": "gate.git-boundary.09",
+  "schema": 3,
+  "staging_id": "c15bcd49",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

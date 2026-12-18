@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.995761Z",
+  "authority": "unrecorded",
+  "digest": "sha256:34ac7f71eca4fe70cb69fb60ab438db594b758d8672702f9cbd1dfe7c9eefef5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-store --lib registry::tests::query_fans_out_and_merges_when_a_kind_is_split_across_two_tiers"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "tier.storage.05",
+  "schema": 3,
+  "staging_id": "99ce748be7e5",
+  "verification": "faithful"
+}

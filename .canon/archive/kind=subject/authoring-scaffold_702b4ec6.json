@@ -1,0 +1,22 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-26T21:10:48.568927705Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-ledger-naming",
+    "canon-0-30-spec-backfill"
+  ],
+  "digest": "sha256:aca8c8fecf83f5fb5d32b231a1ee0cbb0bfecbdd433e139a6e8858bf313130c1",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "subject_id": "authoring-scaffold",
+  "summary": "",
+  "title": "Authoring: feature and scenario scaffolding"
+}

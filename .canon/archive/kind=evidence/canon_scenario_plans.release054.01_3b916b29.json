@@ -1,0 +1,62 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl054",
+    "role": "implementer",
+    "session_id": "impl054-s1"
+  },
+  "at": "2026-12-10T21:31:22.125227024Z",
+  "attachments": [
+    {
+      "case": "plans_release054_01_a_second_entry_naming_the_removed_dialect_is_refused_the_same",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e04f06a3653faa61d12180f7185529adb6feae83b10612823415fa45442005da"
+    },
+    {
+      "case": "plans_release054_01_init_check_fails_and_the_readers_go_on_with_references_unchecked",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e04f06a3653faa61d12180f7185529adb6feae83b10612823415fa45442005da"
+    },
+    {
+      "case": "plans_release054_01_a_superpowers_only_plans_section_answers_as_before",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e04f06a3653faa61d12180f7185529adb6feae83b10612823415fa45442005da"
+    },
+    {
+      "case": "plans_release054_01_commands_that_never_read_plans_go_on",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e04f06a3653faa61d12180f7185529adb6feae83b10612823415fa45442005da"
+    },
+    {
+      "case": "plans_release054_01_the_commands_that_read_plans_refuse_the_removed_dialect",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e04f06a3653faa61d12180f7185529adb6feae83b10612823415fa45442005da"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d4040ca437ac4e7cd2d3bedc10037cddd24a48b6",
+  "digest": "sha256:aa21b43a6d5db0514024a910f30cb35eb13c39a668dc77f8522044cdacc24721",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --no-fail-fast --locked (3867 tests, 0 failed)"
+  },
+  "evidence_sha": "91a83e5b7792f0b61fd4eeb4264c9ef0e75df351",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1,
+  "scenario_id": "plans.release054.01",
+  "schema": 3,
+  "staging_id": "adcf867c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

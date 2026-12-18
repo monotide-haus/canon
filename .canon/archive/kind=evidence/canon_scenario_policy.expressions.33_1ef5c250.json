@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-47",
+    "role": "implementer",
+    "session_id": "s-0-47-impl"
+  },
+  "at": "2026-12-01T15:50:28.309332388Z",
+  "attachments": [
+    {
+      "case": "policy_expressions_33_policy_show_reports_the_policy_digest_and_whether_its_approval_holds_no_longer_holds_or_is_absent",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "6d17319b57113af54d5377265858884fb83af8586ec318baecf4ed1216ed493f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "081eaade04ffab3125ebee617d3d9518e1b7d584",
+  "digest": "sha256:53dff2b3c9e1336e6d600a39014b6ed6a852ce34d5028dfcd51efd648082949a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3789 passed, 1 skipped) from the clean tree at ca866d961, --rev ca866d961, Rust 1.100.0"
+  },
+  "evidence_sha": "ca866d96193287f37d401e05162711a32b224558",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 230,
+  "scenario_id": "policy.expressions.33",
+  "schema": 3,
+  "staging_id": "be1d64e8",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

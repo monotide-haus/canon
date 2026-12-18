@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-repin",
+    "role": "reviewer",
+    "session_id": "s-0-32-repin"
+  },
+  "at": "2026-10-30T14:35:40.278856Z",
+  "authority": "unrecorded",
+  "code_tree": "dc8a8ee496e0f17aced60b646abf641bbc659a8c",
+  "digest": "sha256:0404a56b6b065f914e8b5d0b3d80877de43e03e6566df00de80cb55048c365f9",
+  "kind": "review",
+  "pin": "d5d25d10fb07c83798ba760daffacf5a8165ba73",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:authoring_migrate_05_an_external_approval_moves_into_a_pointer_brief"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "9138804c81eea177285d3718d85460e3ad3d06199f226762d786f7b9dfa0a92a",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-32-changelog-just/brief.md"
+  },
+  "review_id": "01M66KSRVP9ST9GPMRDX5E00GC",
+  "reviewer": "rev-repin",
+  "scenario_id": "authoring.migrate.05",
+  "schema": 3,
+  "worktree_dirty": true
+}

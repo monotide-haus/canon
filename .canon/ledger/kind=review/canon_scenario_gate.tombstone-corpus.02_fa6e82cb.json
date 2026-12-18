@@ -1,0 +1,40 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-40-followups",
+    "role": "reviewer",
+    "session_id": "s-0-40-followups-rev"
+  },
+  "at": "2026-11-09T16:07:26.273623Z",
+  "authority": "unrecorded",
+  "code_tree": "b9fe5e9bd8ef5436b3e8990ed06245172b3a003c",
+  "digest": "sha256:2f597a798b37cdffe23ba46ba6af20e9ec2fe6664bb35613c38a2df55f37afe5",
+  "kind": "review",
+  "pin": "2baff789908b455870da1958568228ac9cf28d6f",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_tombstone_corpus_02_a_corpus_that_is_not_read_still_judges_the_evidence",
+          "junit:staleness::tests::gate_tombstone_corpus_02_an_empty_corpus_with_an_empty_tombstone_set_does_not_make_a_scenario_undeclared"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "73f5fe583a5f17a9b36ad30e10b8e571e1bff69c5aa01bd3628be05d93fdcbcf",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-40-retire-followups/brief.md"
+  },
+  "review_id": "01M70H0ZT1Q0QV9YE44V7VY5EV",
+  "reviewer": "rev-0-40-followups",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-5",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "gate.tombstone-corpus.02",
+  "schema": 3,
+  "worktree_dirty": false
+}

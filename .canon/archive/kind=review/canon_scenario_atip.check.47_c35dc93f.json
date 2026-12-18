@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-check-1-1",
+    "role": "reviewer",
+    "session_id": "s-0-34-check-1-1-rev"
+  },
+  "at": "2026-11-01T09:08:17.642921Z",
+  "authority": "unrecorded",
+  "code_tree": "81184a90005a086af4843d254279265b69b69782",
+  "digest": "sha256:bde60ddc02d21af5209599336c327b94843a429dd1611212956fd705f138b997",
+  "kind": "review",
+  "pin": "ab0485c55e75ef9618f73094c5fabdc9842589ff",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_check_47_stderr_output_is_a_recommendation_and_an_error_or_result_on_stderr_fails_its_check"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "e1d8182b3d1ffc97c4541df5b1653863a4ebe9ccd13c54e03f59d884818b352e",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-34-atip-check-1-1/brief.md"
+  },
+  "review_id": "01M6B5VRKAT7K2QCWEPCR65QNG",
+  "reviewer": "rev-check-1-1",
+  "scenario_id": "atip.check.47",
+  "schema": 3,
+  "worktree_dirty": false
+}

@@ -1,0 +1,331 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "release-033",
+    "role": "implementer",
+    "session_id": "s-0-33-release"
+  },
+  "at": "2026-10-31T17:07:28.096263Z",
+  "attachments": [
+    {
+      "case": "spec_coverage::tests::a_blocker_on_a_shared_change_gates_every_subject_it_belongs_to",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_corpus_kind_routed_off_the_read_rung_refuses_rather_than_passing_empty",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_dangling_subject_link_is_reported_rather_than_skipped",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_distinct_review_passes_and_an_excluded_lane_needs_none",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_divergent_latest_verdict_is_mismatched_work",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_new_blocker_after_an_unreviewed_only_waiver_is_a_violation",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_new_unreviewed_scenario_after_a_waiver_is_a_violation",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_poisoned_policy_section_refuses_instead_of_passing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_pinned_review_counts_only_while_its_spec_and_evidence_are_current",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_resolved_divergence_is_not_mismatched_work",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_resynced_scenario_is_judged_once_on_its_latest_generation",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_review_by_the_evidence_actor_counts_only_without_distinct_actor",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_review_from_an_evidence_session_does_not_count_and_a_missing_session_never_matches",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_review_kind_routed_off_the_read_rung_refuses",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_scenario_with_no_evidence_is_reported",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_review_pinned_before_0_23_does_not_count_until_migrated",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_review_pinned_before_any_evidence_turns_stale_when_evidence_arrives",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_surface_with_only_happy_scenarios_is_reported_for_the_missing_case",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_spec_pin_is_compared_like_for_like",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::a_waived_subjects_recorded_gaps_are_advisories_not_violations",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::absent_require_review_reads_neither_reviews_nor_findings",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::an_absent_policy_section_derives_nothing_even_with_an_unevidenced_corpus",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::absent_exclude_lanes_preserves_existing_coverage_behavior",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::an_evidenced_scenario_is_clean",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::an_excluded_failure_scenario_does_not_satisfy_its_surface",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::an_excluded_lane_is_out_of_scope_after_subject_scope",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::an_in_scope_scenario_without_a_review_is_unreviewed_promotion",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::an_open_divergence_on_an_evidenced_scenario_is_mismatched_work",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::an_unreadable_finding_blocks_as_malformed_evidence_naming_its_file",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::an_unlisted_lane_remains_in_scope",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::an_unlinked_scenario_is_out_of_scope_only_when_a_scope_is_configured",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::evidence_without_a_project_id_does_not_cover_a_scenario",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::invalidating_a_context_makes_the_next_read_see_a_changed_corpus",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::only_a_latest_open_blocker_on_an_in_scope_subjects_change_is_open_blocker",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::one_scenario_is_never_double_counted",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::require_evidence_false_is_also_silent",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::scope_narrows_to_subjects_in_the_named_statuses",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::subject_scenarios_follow_the_latest_tag_generation",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::only_a_signed_latest_review_per_reviewer_qualifies",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::the_indexed_joins_match_a_scan_of_the_latest_generations",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::unreadable_kinds_are_ignored_when_the_section_is_absent",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::the_latest_scenario_generation_decides_its_case",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    },
+    {
+      "case": "spec_coverage::tests::untagged_scenarios_satisfy_no_required_case",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "2616408e752dd411da5f323b89a338187e1be450",
+  "digest": "sha256:08c5d696f2de13fa62b61b1ecdbf76646a08081484e93e584138c1c638a484bc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib spec_coverage::tests"
+  },
+  "evidence_note": {
+    "summary": "0.33 release: nextest workspace run re-attested"
+  },
+  "evidence_sha": "5ad830fb6be196dce5a0df1ef54d9c304f858d81",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 314,
+  "scenario_id": "gate.check.14",
+  "schema": 3,
+  "staging_id": "038d4899",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

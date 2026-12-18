@@ -1,0 +1,54 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix0522",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T20:09:07.813322334Z",
+  "attachments": [
+    {
+      "case": "atip_codenames_01_a_task_of_a_plan_dialect_that_cannot_be_flipped_is_task_unsupported",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full-minus4.xml",
+      "sha256": "cf35b1fb90f27e7034cf33ef9e77b352b19c021af485a5cd1558cbaada1ecd5e"
+    },
+    {
+      "case": "atip_codenames_01_skills_check_that_finds_drift_is_skills_check_failed_with_the_reason_drift",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full-minus4.xml",
+      "sha256": "cf35b1fb90f27e7034cf33ef9e77b352b19c021af485a5cd1558cbaada1ecd5e"
+    },
+    {
+      "case": "atip_codenames_01_retrieve_with_a_domain_that_makes_no_regime_key_is_retrieve_invalid",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full-minus4.xml",
+      "sha256": "cf35b1fb90f27e7034cf33ef9e77b352b19c021af485a5cd1558cbaada1ecd5e"
+    },
+    {
+      "case": "atip_codenames_01_a_call_that_raised_an_old_name_raises_the_new_one_with_the_same_exit_field_and_reason",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/ev/full-minus4.xml",
+      "sha256": "cf35b1fb90f27e7034cf33ef9e77b352b19c021af485a5cd1558cbaada1ecd5e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "23f240fc95bf972b0bd2ac4ce1bf0f3e4f71a6d8",
+  "digest": "sha256:175c20191b46e1202c9c03e40c64f944edc79c9b295cccaf59e9d22d8e189809",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace (sandbox, tree 1bda95961; four tests re-run alone)"
+  },
+  "evidence_sha": "f5bd04441ea46eb0f27bf62590b957484564a6bf",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 306,
+  "scenario_id": "atip.codenames.01",
+  "schema": 3,
+  "staging_id": "a905df97",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

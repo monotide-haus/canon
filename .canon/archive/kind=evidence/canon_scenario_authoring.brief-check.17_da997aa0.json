@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-l0",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-l0"
+  },
+  "at": "2026-10-31T16:05:27.028206Z",
+  "attachments": [
+    {
+      "case": "authoring_brief_check_17_english_headings_without_comments_pass_and_every_reader_finds_the_same_sections",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-l0-r1-junit.xml",
+      "sha256": "d66bd66d924b834fca528bafc10412959803df45e02be9cfe6beddc467502f6c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "cf1be55f5f03a322cda3aa717af16242a9e3fc95",
+  "digest": "sha256:13636ef5c40942dfd2750e2d56b71b4642511a204191d1ab6f39c65cc4ca4877",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-33-atip-l0-r1-junit.xml"
+  },
+  "evidence_sha": "9342db524690e0b9002844541b8bb69b528373e5",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 232,
+  "scenario_id": "authoring.brief-check.17",
+  "schema": 3,
+  "staging_id": "d04690f7",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

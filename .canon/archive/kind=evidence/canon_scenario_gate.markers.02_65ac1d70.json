@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "018-n3-impl",
+    "role": "implementer",
+    "session_id": "018-n3-impl"
+  },
+  "at": "2026-10-12T13:50:19.847368Z",
+  "authority": "unrecorded",
+  "digest": "sha256:544cc7ea1a6cbc74ae1c343e7b8a8cdb1245cb2cd641a48030f37228d8b2b5dc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib markers::tests::a_standalone_marker_beside_a_path_holding_its_letters_is_still_a_finding_and_blocks_the_flip"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2,
+  "scenario_id": "gate.markers.02",
+  "schema": 3,
+  "staging_id": "3352fcdc707b",
+  "verification": "faithful"
+}

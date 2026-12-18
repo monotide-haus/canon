@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:36:02.888449180Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:3bcd8082969b360a03bac751f82b4611d9aa1430463165b63d94614178805943",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test commits outside_git_and_with_no_commit_every_leaf_refuses_no_commit_and_writes_nothing"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 126,
+  "scenario_id": "review.add.99",
+  "schema": 3,
+  "staging_id": "5b3e8f46",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

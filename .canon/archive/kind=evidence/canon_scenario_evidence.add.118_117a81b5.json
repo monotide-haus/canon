@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-incomplete",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-incomplete"
+  },
+  "at": "2026-11-04T11:26:25.561613Z",
+  "attachments": [
+    {
+      "case": "evidence_add_118_artifacts_move_previews_its_plan_then_moves_the_blobs_when_the_plan_digest_is_given",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "c45e769084bec2f134c1fb7a6cb9941749500d86619202dbc04290892e8f412e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "69f874b97c5fe2773072f357faa2a411970ba5f2",
+  "digest": "sha256:6260163bead025eb0fe49e51dd34dc5073ebde0b04b0f09c3dba9b5d3743e70f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "e78850731e858b7cae70a3e4244a0670b081c25a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1142,
+  "scenario_id": "evidence.add.118",
+  "schema": 3,
+  "staging_id": "c70df045",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

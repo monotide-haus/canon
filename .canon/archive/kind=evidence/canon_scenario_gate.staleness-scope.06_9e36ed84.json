@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T09:00:47.786294966Z",
+  "attachments": [
+    {
+      "case": "gate_staleness_scope_06_a_shallow_clone_is_counted_as_base_missing_with_the_unshallow_instruction",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "9e44719778cd1e292add74766d3eadc447408a5c99f621cde55cfa15290c3b81"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "5bee37c1d83e8fb88625900c9cd3ff7262cf5769",
+  "digest": "sha256:1a4a8fa910c2bef1ed2ef93ef42356bf8abc713b1e2e0bf30d6fb711157fbc79",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "6e3370a54b234fe2e115c585abe618204e79f23f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 214,
+  "scenario_id": "gate.staleness-scope.06",
+  "schema": 3,
+  "staging_id": "1548ce75",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

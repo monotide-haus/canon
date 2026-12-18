@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-47",
+    "role": "implementer",
+    "session_id": "s-0-47-impl"
+  },
+  "at": "2026-12-01T15:50:28.309332388Z",
+  "attachments": [
+    {
+      "case": "context_capability_33_exit_zero_is_ok_one_is_a_finding_and_two_is_a_refusal",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "6d17319b57113af54d5377265858884fb83af8586ec318baecf4ed1216ed493f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "081eaade04ffab3125ebee617d3d9518e1b7d584",
+  "digest": "sha256:29139360a1a2dd6309c404547ab2d5fd3cfb53c58bac91d38377c56a00b6a37a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3789 passed, 1 skipped) from the clean tree at ca866d961, --rev ca866d961, Rust 1.100.0"
+  },
+  "evidence_sha": "ca866d96193287f37d401e05162711a32b224558",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2081,
+  "scenario_id": "context.capability.33",
+  "schema": 3,
+  "staging_id": "239a1e43",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

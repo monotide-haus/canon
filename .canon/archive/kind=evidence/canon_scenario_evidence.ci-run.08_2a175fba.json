@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl051",
+    "role": "implementer",
+    "session_id": "s-0-51-impl"
+  },
+  "at": "2026-12-06T12:54:17.074161620Z",
+  "attachments": [
+    {
+      "case": "evidence_ci_run_08_a_gitignored_report_passes_and_a_plain_batch_still_records_a_dirty_tree",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "17c1541472cbf93711478c4f7cfaf6412012de91b9e630dedbe4eef4124b51e8"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "adc3a604041ced13eae296f9f1bf9318b24a883b",
+  "digest": "sha256:cbea38b2909665a27155d2fc8c42cfb56f66dc12fddbb4890d70e994fe1283dc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 7cb3742375bca250876f07633ec91ee2fc78d2d1 on forca-canon-e77bf8d8 (full.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "7cb3742375bca250876f07633ec91ee2fc78d2d1",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 195,
+  "scenario_id": "evidence.ci-run.08",
+  "schema": 3,
+  "staging_id": "b4f59891",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-057",
+    "role": "implementer"
+  },
+  "at": "2026-12-16T11:07:33.636048Z",
+  "attachments": [
+    {
+      "case": "ledger_compact_01_compaction_keeps_both_findings_of_one_id",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f66745c8e948df7beddd0983d2b7e1272beda47b41a16bd7caaaf231ec782def"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ce1d8778d373cf12df9fdb72e1bde31cfb07c67a",
+  "digest": "sha256:ca4a9e812a70a04f0b78ef7eaf93491e526231f201f089b634ad92fc576d9107",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-model -p canon-store -p canon-gate -p canon-cli"
+  },
+  "evidence_sha": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 2,
+  "scenario_id": "ledger.compact.01",
+  "schema": 3,
+  "staging_id": "89dfd54e",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

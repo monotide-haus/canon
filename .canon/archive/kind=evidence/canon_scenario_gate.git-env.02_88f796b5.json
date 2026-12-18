@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Plan050",
+    "role": "implementer",
+    "session_id": "s-0-50-impl"
+  },
+  "at": "2026-12-05T09:07:20.469055Z",
+  "attachments": [
+    {
+      "case": "git::tests::gate_git_env_02_the_allow_list_keeps_its_names_and_the_command_sets_canons_own_variables",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "46f37e7911ee6e0a42c29cb43ba76bc53bdf0a02e67e9bf118eb7848897da810"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "0f1ef0e869b00f7ad78d92dccebe524e468d3e53",
+  "digest": "sha256:924cd54e50b2acf2d64018c39bb74bd770704c04fb50add596f7529038b71662",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "eceb7a8011cb2d05c08f0b02a3c97046fdb329d0",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 124,
+  "scenario_id": "gate.git-env.02",
+  "schema": 3,
+  "staging_id": "3777ef52",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

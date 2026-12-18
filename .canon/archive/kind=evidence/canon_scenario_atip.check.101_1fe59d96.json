@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-0-35",
+    "role": "implementer",
+    "session_id": "s-0-35-check"
+  },
+  "at": "2026-11-02T11:26:49.924979Z",
+  "attachments": [
+    {
+      "case": "atip_check_101_a_1_2_claim_whose_plain_answer_says_1_1_fails_l0_contract_version",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-check-1-2-junit.xml",
+      "sha256": "1db837335213196e97a6c88fbce73d37ab57600e261394d4c97991b564f84403"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "0107e2fe355820f1bd0b24ed8959ecd0792fc74f",
+  "digest": "sha256:40ca5e52c4c61ff5922e0d17f6d3edfde5dec282729cbab0740b5433c45521d1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-check-1-2-junit.xml"
+  },
+  "evidence_sha": "f338a072f3a73ebaa76d86b53d8f3b2fcb36b32e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 523,
+  "scenario_id": "atip.check.101",
+  "schema": 3,
+  "staging_id": "b39ff154",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

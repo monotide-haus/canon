@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-code-reasons",
+    "role": "implementer",
+    "session_id": "s-0-36-code-reasons"
+  },
+  "at": "2026-11-04T15:01:10.889469Z",
+  "attachments": [
+    {
+      "case": "search_query_07_scenario_bodies_evidence_companions_and_brief_sections_are_searchable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "84caad86dbf6c51addec0c419e42dd308a1298f315d598ddf92ce4b616eb9d82"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "63d0921888897cc1c79c79ef3df27b5222696534",
+  "digest": "sha256:67a3c5673a0e14e6e1b427d498f7e3949e2118c4694557c3f80bde03a64f7784",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "ea5fd38860a0f88b85fdf2974f4918d060c54740",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 187,
+  "scenario_id": "search.query.07",
+  "schema": 3,
+  "staging_id": "f7febf7c",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

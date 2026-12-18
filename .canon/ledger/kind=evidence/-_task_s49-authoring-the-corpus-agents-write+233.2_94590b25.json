@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-09-16T11:06:43.768312Z",
+  "authority": "unrecorded",
+  "digest": "sha256:cf5b18b73c1462e8ba38bfbdd13277c1308afea6d042fa6827fd4e2125455a1e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-model --lib scenario"
+  },
+  "evidence_note": {
+    "summary": "lane additive, absent key when unset, malformed slug rejected on deserialize; scenario.schema.json updated"
+  },
+  "kind": "evidence",
+  "run_seq": 7,
+  "schema": 3,
+  "staging_id": "988d4f42c8ee",
+  "task_id": "s49-authoring-the-corpus-agents-write#3.2",
+  "verification": "faithful"
+}

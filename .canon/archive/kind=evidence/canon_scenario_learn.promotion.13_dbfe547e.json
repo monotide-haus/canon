@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Plan050",
+    "role": "implementer",
+    "session_id": "s-0-50-impl"
+  },
+  "at": "2026-12-05T09:07:20.469055Z",
+  "attachments": [
+    {
+      "case": "learn_promotion_13_a_verifier_that_ends_before_it_reads_the_payload_still_refuses_with_exit_2",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "46f37e7911ee6e0a42c29cb43ba76bc53bdf0a02e67e9bf118eb7848897da810"
+    },
+    {
+      "case": "learn_promotion_13_a_rollback_with_an_unreadable_or_invalid_signature_or_a_malformed_timestamp_is_refused_and_writes_nothing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "46f37e7911ee6e0a42c29cb43ba76bc53bdf0a02e67e9bf118eb7848897da810"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "0f1ef0e869b00f7ad78d92dccebe524e468d3e53",
+  "digest": "sha256:15cf06999199d687832006f6456df5b4f5374a6697a79c6207eba7e54debcc04",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "eceb7a8011cb2d05c08f0b02a3c97046fdb329d0",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 374,
+  "scenario_id": "learn.promotion.13",
+  "schema": 3,
+  "staging_id": "061f14b6",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

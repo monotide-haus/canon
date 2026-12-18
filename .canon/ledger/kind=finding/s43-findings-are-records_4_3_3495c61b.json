@@ -1,0 +1,23 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-01T18:28:29.584716Z",
+  "authority": "unrecorded",
+  "change_id": "s43-findings-are-records",
+  "digest": "sha256:491475fbb3f22c11ff7b19e8dd01c82a1a7a0fb68c3aed60d03d7e2aa894e4ec",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/finding.rs:571-580",
+  "introduced_by": "e3c0860172352d284bb28bc6220edf8e7bad71e5",
+  "kind": "finding",
+  "resolution_sha": "ed946e958d85b1552008e2df9b930f72eeddbff6",
+  "reviewed_sha": "e3c0860172352d284bb28bc6220edf8e7bad71e5",
+  "reviewer": "R4Final",
+  "round": 4,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "The same window logic rejects honest prose: `The finding count excludes round 3.` and `Round 3 review findings are recorded here.` both match, though a number after a singular noun is an index"
+}

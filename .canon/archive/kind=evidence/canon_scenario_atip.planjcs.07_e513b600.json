@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-incomplete",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-incomplete"
+  },
+  "at": "2026-11-04T12:18:47.822581Z",
+  "attachments": [
+    {
+      "case": "atip_planjcs_07_a_wait_that_runs_out_refuses_and_a_killed_holder_releases_the_lock",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "62113960762c5a53e495a6ff98e444c27873ba2bd9dc96695edec70742097c75"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "84454e6621e493af02ddc9c1cd5b2158249ee38a",
+  "digest": "sha256:6aad482d20724ce1c89ad1c125a26fa0ffd997daaa461411c8f34c2fd0e5832e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "91a47e478825254994473672e759b11ec606c931",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 232,
+  "scenario_id": "atip.planjcs.07",
+  "schema": 3,
+  "staging_id": "f4725939",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

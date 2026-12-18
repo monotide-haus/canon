@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Fix053",
+    "role": "implementer",
+    "session_id": "Fix053-s1"
+  },
+  "at": "2026-12-10T05:06:12.582467474Z",
+  "attachments": [
+    {
+      "case": "cli_error::incomplete_probe::atip_crate12_16_canons_code_table_gives_a_probe_row_every_refusal_row_as_a_reason",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "31f6726e9df2dce038bbc46e43a84212a5bceaecf33c538e9fef843530ade307"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "3aebea74666a3f0c55e143cd39c5cf1c159be5e5",
+  "digest": "sha256:f26f6a7f3531c7c5b944e4b45267e5ccf8c7d48e1be406d4d439e27a07c6359f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "da2b3784195069500e9d3b447d7e9f44c29b6f1a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 225,
+  "scenario_id": "atip.crate12.16",
+  "schema": 3,
+  "staging_id": "577e93bf",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

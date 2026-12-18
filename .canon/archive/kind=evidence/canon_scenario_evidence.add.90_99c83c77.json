@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-code-reasons",
+    "role": "implementer",
+    "session_id": "s-0-36-code-reasons"
+  },
+  "at": "2026-11-04T15:01:10.889469Z",
+  "attachments": [
+    {
+      "case": "evidence_add_90_a_batch_binds_only_what_it_names",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "84caad86dbf6c51addec0c419e42dd308a1298f315d598ddf92ce4b616eb9d82"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "63d0921888897cc1c79c79ef3df27b5222696534",
+  "digest": "sha256:4d14f974a0d005cd92379fd434bd8c2dfa36f3372c0072caa1e5e93cdad421f0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "ea5fd38860a0f88b85fdf2974f4918d060c54740",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1308,
+  "scenario_id": "evidence.add.90",
+  "schema": 3,
+  "staging_id": "17095e3b",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

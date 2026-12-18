@@ -1,0 +1,58 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-split",
+    "role": "implementer",
+    "session_id": "s-0-35-split-fix"
+  },
+  "at": "2026-11-03T14:27:04.951678Z",
+  "attachments": [
+    {
+      "case": "atip_checkl2input_13_a_framing_refusal_naming_the_value_is_not_a_value_read_as_a_value",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/atip/junit.xml",
+      "sha256": "b78874de9bab593bda95e679e64e905470c127e4616a73d8cee3327f2bac270a"
+    },
+    {
+      "case": "atip_checkl2input_13_a_value_that_starts_with_a_dash_a_brace_or_a_bracket_is_a_value",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/atip/junit.xml",
+      "sha256": "b78874de9bab593bda95e679e64e905470c127e4616a73d8cee3327f2bac270a"
+    },
+    {
+      "case": "atip_checkl2input_13_a_pointer_into_operands_names_an_operand_candidate_only",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/atip/junit.xml",
+      "sha256": "b78874de9bab593bda95e679e64e905470c127e4616a73d8cee3327f2bac270a"
+    },
+    {
+      "case": "atip_checkl2input_13_a_candidate_refused_by_a_precondition_cannot_tell_and_the_next_is_tried_and_a_refusal_naming_the_value_is_a_pass",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/atip/junit.xml",
+      "sha256": "b78874de9bab593bda95e679e64e905470c127e4616a73d8cee3327f2bac270a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "8fa758de852cbe6f3744b7b1073879eb02b2430a",
+  "digest": "sha256:21bb4e180f74c9bf4fda08511b765f76e19a34d3c49d4a6d7a35e54ef3c61acd",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml,target/nextest/atip/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "canon-0-35-split-atip-check after review 1_1-1_5: cargo nextest run --workspace (default profile, 3732 passed) and just test-atip = cargo nextest run -p atip-check --profile atip (369 passed), from the clean worktree at the fix commit, under the load of parallel agents"
+  },
+  "evidence_sha": "70cf7b30fbb3c0367850aefa7bdd051325458a83",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 147,
+  "scenario_id": "atip.checkl2input.13",
+  "schema": 3,
+  "staging_id": "e9398ed5",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

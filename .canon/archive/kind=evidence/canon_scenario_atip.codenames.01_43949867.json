@@ -1,0 +1,56 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-designrefs",
+    "role": "implementer",
+    "session_id": "01a278c1-8c2e-753a-8698-992e4ef240d0"
+  },
+  "at": "2026-12-15T09:17:51.111569Z",
+  "attachments": [
+    {
+      "case": "atip_codenames_01_a_task_of_a_plan_dialect_that_cannot_be_flipped_is_task_unsupported",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    },
+    {
+      "case": "atip_codenames_01_retrieve_with_a_domain_that_makes_no_regime_key_is_retrieve_invalid",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    },
+    {
+      "case": "atip_codenames_01_skills_check_that_finds_drift_is_skills_check_failed_with_the_reason_drift",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    },
+    {
+      "case": "atip_codenames_01_a_call_that_raised_an_old_name_raises_the_new_one_with_the_same_exit_field_and_reason",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "85eae2be5b6f1f5eb3c6188c920a106e4356d670",
+  "digest": "sha256:54a4065abf8b10b1d38c5861535d260cf98fa61716ba08cb7836d0364cee682b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "66e427a5fdfa524d7bccde49e7e2a6d9c7b2b3d6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 315,
+  "scenario_id": "atip.codenames.01",
+  "schema": 3,
+  "staging_id": "3a24f79e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,53 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-11-05T17:35:42.425930Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-33-atip-crate",
+    "canon-0-33-atip-l0",
+    "canon-0-34-atip-paging-fields",
+    "canon-0-34-atip-1-1",
+    "canon-0-35-crate-shell",
+    "canon-0-35-crate-1-2",
+    "canon-0-35-crate-validate",
+    "canon-0-35-crate-cursor",
+    "canon-0-35-crate-plan",
+    "canon-0-35-release-rc",
+    "canon-0-35-canon-cursor-1-2",
+    "canon-0-35-canon-check-order",
+    "canon-0-35-canon-stopped-midway",
+    "canon-0-35-claim-l2",
+    "canon-0-35-read-writes",
+    "canon-0-36-codes-rename",
+    "canon-0-36-codes-exit",
+    "canon-0-36-codes-refusals",
+    "canon-0-36-codes-stored",
+    "canon-0-36-codes-incomplete",
+    "canon-0-36-code-reasons",
+    "canon-0-36-codes-table",
+    "canon-0-36-claim-1-4",
+    "canon-0-36-atip-dep",
+    "canon-0-37-atip-dep",
+    "canon-0-37-claim-1-5"
+  ],
+  "digest": "sha256:a52093cd0a625663dd6c638a126f3d2e04bb1aa42472b20e5849397d5add6ef0",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "status_reason": {
+    "actor": {
+      "agent_id": "orchestrator-main",
+      "role": "orchestrator",
+      "session_id": "s-0-37-orch"
+    },
+    "reason": "0.37 atip/1 1.5 + option rules + approval evidence: every change reviewed, gate clean"
+  },
+  "subject_id": "atip-contract",
+  "summary": "Output selection, envelope, errors, registry and exit codes of canon follow atip/1 L0",
+  "title": "ATIP: canon's atip/1 L0 output contract"
+}

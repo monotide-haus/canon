@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-stored",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-stored"
+  },
+  "at": "2026-11-04T07:00:38.411025Z",
+  "attachments": [
+    {
+      "case": "finding_add_43_an_introducing_commit_together_with_the_unknown_mark_is_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "7cd272aee8f1094478a1812fe4d322ca0be7995b5d9a2c8f7ac605e0d2342548"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c5e3806744e604803aeea8898d8fd1f44abfee76",
+  "digest": "sha256:78905e2396ce77b5a2a60957c132aac40e7a2f1fb297e7ccd03f41df2aa5d6cc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "d190c746c425a734d9a14ad505a43eba1bbeb16b",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 318,
+  "scenario_id": "finding.add.43",
+  "schema": 3,
+  "staging_id": "ea3ab4dc",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

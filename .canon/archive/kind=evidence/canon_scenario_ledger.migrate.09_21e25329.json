@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-refusals-fix",
+    "role": "implementer",
+    "session_id": "s-0-36-refusals-fix"
+  },
+  "at": "2026-11-04T10:08:48.851756Z",
+  "attachments": [
+    {
+      "case": "ledger_migrate_09_revert_restores_the_tree_the_sqlite_file_and_the_index",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "e9cb74c023ab9b2ae65cb7f9ea743b4078c5bd03c50a8db9c8ada1e084db1f12"
+    },
+    {
+      "case": "ledger_migrate_09_postgres_rows_are_rekeyed_and_the_revert_restores_their_old_keys",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "e9cb74c023ab9b2ae65cb7f9ea743b4078c5bd03c50a8db9c8ada1e084db1f12"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c9a5819061188acb352b7288b65c62ad458fcd38",
+  "digest": "sha256:0a2ebe9a90ec851c7a16c7c1dea8f5f2016847a300c83dbce0e7fa9872976cd3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "56499ba18041cda113a7cf2dcff93d6b13026848",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 305,
+  "scenario_id": "ledger.migrate.09",
+  "schema": 3,
+  "staging_id": "5ce27549",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

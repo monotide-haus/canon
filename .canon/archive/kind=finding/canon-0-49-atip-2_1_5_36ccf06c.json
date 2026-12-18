@@ -1,0 +1,28 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-0-49",
+    "role": "reviewer",
+    "session_id": "ses_8527aca8ab015191d671feb8"
+  },
+  "at": "2026-12-04T11:11:24.619441Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-49-atip-2",
+  "code_tree": "b9f1f5772eb2f15835fed1add60dedbe152d9138",
+  "digest": "sha256:dc98f0d1ec60efc78bc1c0675e7af3bab7ceea189bef07e5bba6e4f4f5697dc6",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/src/spec.rs:270-360",
+  "introduced_by": "ffb36e01e454caf7a136444abbabdd8ec828b367",
+  "kind": "finding",
+  "reviewed_sha": "9ed97955b3967ed42ca3a35a4e3230e5a4ceb358",
+  "reviewer": "rev-0-49",
+  "round": 1,
+  "scenario_ids": [
+    "atip.claim20.13"
+  ],
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "summary": "P2 [spec-fidelity]: canon schema --json and docs/cli/canon.cli.json hoist only ['as'] into tree.arguments instead of the 33 shared arguments described in brief.md:114-116, duplicating shared argument definitions inline across 84 operations because spec.rs never calls atip::Table::share. Fix: register the 33 shared arguments via Table::share in spec.rs and regenerate canon.cli.json. Blast radius: catalog consumers reading tree.arguments and spec file size across all 84 operations.",
+  "worktree_dirty": false
+}

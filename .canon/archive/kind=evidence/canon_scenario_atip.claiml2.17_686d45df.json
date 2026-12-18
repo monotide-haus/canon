@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-claim-l2",
+    "role": "implementer",
+    "session_id": "s-0-35-claim-l2-fix"
+  },
+  "at": "2026-11-03T10:21:54.048091Z",
+  "attachments": [
+    {
+      "case": "atip_claiml2_17_a_known_secret_of_the_environment_reaches_no_output_and_no_file",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "fd2e17a51b29d71052d5b6aa824242c8d86a1c1936bcc47e67af8888a831618a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c03db2eeabac0b9259d93c8f3ab857416360668c",
+  "digest": "sha256:dc8e9b65bab474edf781007477ed5f345c779b0a0a218d2acfc7dbad85e0f924",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "fd55f5a569f7d2791414f56b606da713cf06f028",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 33,
+  "scenario_id": "atip.claiml2.17",
+  "schema": 3,
+  "staging_id": "ede5dc41",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

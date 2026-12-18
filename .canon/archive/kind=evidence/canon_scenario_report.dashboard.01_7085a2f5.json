@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-crate",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-crate"
+  },
+  "at": "2026-10-31T11:23:13.892752Z",
+  "attachments": [
+    {
+      "case": "dashboard::tests::report_dashboard_01_an_embedded_app_is_served_gzip_to_a_browser_that_accepts_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-crate-junit.xml",
+      "sha256": "e04569c05853e7bb1cdc7aca76148a32532e02c37f3954818756e9c407e5d0fa"
+    },
+    {
+      "case": "dashboard::tests::report_dashboard_01_an_embedded_app_is_served_decompressed_to_a_browser_that_does_not_accept_gzip",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-crate-junit.xml",
+      "sha256": "e04569c05853e7bb1cdc7aca76148a32532e02c37f3954818756e9c407e5d0fa"
+    },
+    {
+      "case": "dashboard::tests::report_dashboard_01_resolve_app_serves_the_checkout_build_only_for_canons_own_dashboard_package",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-crate-junit.xml",
+      "sha256": "e04569c05853e7bb1cdc7aca76148a32532e02c37f3954818756e9c407e5d0fa"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "2616c5f76f0225e15c6fd4a6e267a4cbab925413",
+  "digest": "sha256:16fd28959303ecf69ab356b6b5998c813c558d5cad38965aa82f3424a40dfe71",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-33-atip-crate-junit.xml"
+  },
+  "evidence_sha": "48824ebef2c708ffedff3e293f91d60cecb522e9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 87,
+  "scenario_id": "report.dashboard.01",
+  "schema": 3,
+  "staging_id": "6a28991e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

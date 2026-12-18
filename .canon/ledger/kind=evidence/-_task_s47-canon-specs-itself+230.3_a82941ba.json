@@ -1,0 +1,20 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T06:33:38.311082Z",
+  "authority": "unrecorded",
+  "digest": "sha256:d7e6e32c992ff3927b124dd770dfebf2d48ca5f6bb03392f9df9a9a04378d5f9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "canon report"
+  },
+  "kind": "evidence",
+  "run_seq": 3,
+  "schema": 3,
+  "staging_id": "514e06105186",
+  "task_id": "s47-canon-specs-itself#0.3",
+  "verification": "faithful"
+}

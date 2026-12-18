@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-ci-speed",
+    "role": "implementer"
+  },
+  "at": "2026-12-15T17:54:33.066120Z",
+  "attachments": [
+    {
+      "case": "review_release053_05_status_names_each_role_for_the_briefs_of_its_own_entry_only",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "8d0720e933182bbc4655943c0614f0fcd911c1180d64115f3bad2f0c822df2d5"
+    },
+    {
+      "case": "review_release053_05_briefs_get_and_status_judge_each_entry_on_its_own_scope",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "8d0720e933182bbc4655943c0614f0fcd911c1180d64115f3bad2f0c822df2d5"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "aee18c5907e1c7994d1c19db83120f0fb35090ea",
+  "digest": "sha256:4b71a1ced05ff5ecef3ec4bd8c6c882bc565aeba01b80a4c6c76e5a2ffd40af8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "nextest --workspace on adb1f4d16: 3947 run, 3947 passed, 26 ignored; CI run 49590504782 green"
+  },
+  "evidence_sha": "adb1f4d164ff643a5e3654d661a34c8877befacc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 41,
+  "scenario_id": "review.release053.05",
+  "schema": 3,
+  "staging_id": "453d6fdb",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

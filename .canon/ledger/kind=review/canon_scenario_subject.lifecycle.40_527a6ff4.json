@@ -1,0 +1,33 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-030-sb",
+    "role": "reviewer",
+    "session_id": "rev-030-sb-2026-10-26"
+  },
+  "at": "2026-10-26T13:08:34.094851175Z",
+  "authority": "unrecorded",
+  "code_tree": "f7ba8b5614b4f63b960ebc2269b5c555b5debc6d",
+  "digest": "sha256:7ccf0e893b18fc8a44ca443f7f74d8da7348659f5271099ac157f38624ce561b",
+  "kind": "review",
+  "pin": "7f9f15df9b2287e3743828cd184d6cdc3e83d05c",
+  "pins": {
+    "checks": [
+      {
+        "checks": [],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "1e7f0c5324195cc769786a266fedb5ba04e3c9bfa3aad937dd2aa65cea4512a2",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": ".canon/changes/canon-0-30-spec-backfill/brief.md"
+  },
+  "reviewer": "rev-030-sb",
+  "scenario_id": "subject.lifecycle.40",
+  "schema": 3,
+  "worktree_dirty": false
+}

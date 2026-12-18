@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-claim-1-4",
+    "role": "implementer",
+    "session_id": "s-0-36-claim-1-4"
+  },
+  "at": "2026-11-04T17:31:09.598911Z",
+  "attachments": [
+    {
+      "case": "atip_checkorder_03_a_missing_required_argument_is_answered_after_a_failure_to_parse_and_before_the_rest",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "37225a801748ea73e0265161ca465c554ba6850d9d56e7ff4a20f68ef36b00d3"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6351a9f6f2b8bafcf85cd509563cd7109f30e7af",
+  "digest": "sha256:40be7174c053fbebbb8fcc2afac639029324778ba143e2b08c67bc378e3f26e5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "examples/platformer/reports/junit.xml"
+  },
+  "evidence_sha": "22d30144d79b96472c3b32a0eacc58fe66453ffa",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 346,
+  "scenario_id": "atip.checkorder.03",
+  "schema": 3,
+  "staging_id": "f21f997f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

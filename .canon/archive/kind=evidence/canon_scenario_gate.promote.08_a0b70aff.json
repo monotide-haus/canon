@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:30:57.039870669Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:9d878090d9e358f8ce64d9dd514afb46c4cdabfd9bfec9f2997c6dbadbf9baca",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib promote::tests::two_staged_bodies_at_one_natural_key_commit_exactly_one_and_refuse_the_other"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 16,
+  "scenario_id": "gate.promote.08",
+  "schema": 3,
+  "staging_id": "2e958c94",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

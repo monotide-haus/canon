@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:00.764264Z",
+  "authority": "unrecorded",
+  "digest": "sha256:fa98fe3022755d1d30465307f67e7bcb3803a95c1368b9520533d3bfc821d412",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib resolve_and_defer_commit_directly_without_touching_staging"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "divergence.lifecycle.03",
+  "schema": 3,
+  "staging_id": "cb60f2c878ec",
+  "verification": "faithful"
+}

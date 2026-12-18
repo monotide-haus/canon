@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-47",
+    "role": "implementer",
+    "session_id": "s-0-47-impl"
+  },
+  "at": "2026-12-01T17:17:25.069675834Z",
+  "attachments": [
+    {
+      "case": "dispatch_manifest_13_adapter_validate_on_a_missing_response_file_is_refused_as_a_fixable_invocation",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "b8c5a7070af7ad26773c3f22e497ada28e4f6426cd1bc36a90a521575a8dd736"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "65090dbdab91e40aa6ee9cce113f5ac99b0e68c9",
+  "digest": "sha256:13559e47315cbfe52deef21c317f874691b43153977d63c98f41343738a2557d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "the dispatch.manifest scenarios and atip.codeexit.01 bound to the workspace nextest run (3791 passed, 1 skipped) from the clean tree at acfd80e43, --rev acfd80e43, Rust 1.100.0, after the close-lock tests moved their holder to a child process"
+  },
+  "evidence_sha": "acfd80e4308e675e98b80e7c397d9cac85978619",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1254,
+  "scenario_id": "dispatch.manifest.13",
+  "schema": 3,
+  "staging_id": "f71b7677",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

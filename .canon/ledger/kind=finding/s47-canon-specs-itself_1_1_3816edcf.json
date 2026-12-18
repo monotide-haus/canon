@@ -1,0 +1,21 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-06T06:34:30.967053Z",
+  "authority": "unrecorded",
+  "change_id": "s47-canon-specs-itself",
+  "digest": "sha256:3b0b679d05498afd44b06b16f00e231399c67120cf22c612f153960cc169de25",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/src/main.rs:1",
+  "kind": "finding",
+  "resolution_sha": "247c23ed3c6b3585aa7a390cb657d37460b19828",
+  "reviewer": "release-voice",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "canon format spec names a POSITIONAL root and this repo has no spec/ directory, so every release verification reporting 0 file(s) checked was checking nothing"
+}

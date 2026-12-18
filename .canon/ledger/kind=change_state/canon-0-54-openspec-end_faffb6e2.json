@@ -1,0 +1,27 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-09T03:40:44Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:b3b61711b020db0f91c88cda1dcfc1f028d13f942bf88d3499e0564b24a09b59",
+  "change_id": "canon-0-54-openspec-end",
+  "code_tree": "0ad214bcf5de4fff3fdbb1b957b34764ced8f78f",
+  "digest": "sha256:72fbe0975353726fdf116458a6f72dcc20518c90ef359db9a7bdbcc3dc1ff983",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-09T03:40:44Z — \"journey approved in guillotine #568: option 승인. \"nyang-quest와 tactus 는 그.. dogfood 프로젝트다. canon 의 작동 테스트용이므로 신경쓰지 않아도 된다.\"\" (relayed by orchestrator canon-PER via guillotine) (code tree 0ad214bcf5de4fff3fdbb1b957b34764ced8f78f) (brief sha256:b3b61711b020db0f91c88cda1dcfc1f028d13f942bf88d3499e0564b24a09b59)",
+  "legacy_relay_ref": "guillotine:568",
+  "meaning": "approval",
+  "reason": "journey approved in guillotine #568: option 승인. \"nyang-quest와 tactus 는 그.. dogfood 프로젝트다. canon 의 작동 테스트용이므로 신경쓰지 않아도 된다.\"",
+  "relay": {
+    "actor": "canon-PER",
+    "role": "orchestrator",
+    "tool": "guillotine"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "journey approved in guillotine #568: option 승인. \"nyang-quest와 tactus 는 그.. dogfood 프로젝트다. canon 의 작동 테스트용이므로 신경쓰지 않아도 된다.\""
+}

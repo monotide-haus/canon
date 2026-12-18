@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:25:04.872894493Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:f677bfda2557fe5c1f6c861337ac46e66a63e64b7132022ad00709e554fba11c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test ledger_naming ledger_naming_09_an_archive_with_other_bytes_refuses_the_ledger_write"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 80,
+  "scenario_id": "ledger.naming.09",
+  "schema": 3,
+  "staging_id": "6074de3b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T09:00:47.786294966Z",
+  "attachments": [
+    {
+      "case": "atip_planjcs_17_the_commit_call_of_a_preview_carries_a_document_as_argv_options_and_a_dash_value_with_its_option",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "9e44719778cd1e292add74766d3eadc447408a5c99f621cde55cfa15290c3b81"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "5bee37c1d83e8fb88625900c9cd3ff7262cf5769",
+  "digest": "sha256:10e0a058434b9aebc04b518bb232cfd305d7723965cb3fa977fa955b9bcfd171",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "6e3370a54b234fe2e115c585abe618204e79f23f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 758,
+  "scenario_id": "atip.planjcs.17",
+  "schema": 3,
+  "staging_id": "c7da219d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

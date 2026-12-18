@@ -1,0 +1,31 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-015-l3",
+    "role": "reviewer",
+    "session_id": "review-015-l3"
+  },
+  "at": "2026-10-10T19:55:32.161370Z",
+  "authority": "unrecorded",
+  "digest": "sha256:71d1ecfe5ca71e92fe80c5eb21ee90400cba6df3c69ac6455ed87c2419c9271c",
+  "kind": "review",
+  "pin": "539d7384fd54858b1cf5b837adf8c84faca3234c",
+  "pins": {
+    "checks": [
+      {
+        "checks": [],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "736a3f688830354e209984843f1dfc11b1a3c55a80251cfea0746ca660e4705b",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "docs/superpowers/plans/2026-10-11-canon-0.15.0-evidence-holds.md#L3"
+  },
+  "reviewer": "canon-reviewer-015-l3",
+  "scenario_id": "policy.expressions.32",
+  "schema": 3
+}

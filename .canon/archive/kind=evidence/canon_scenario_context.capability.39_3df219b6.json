@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl052",
+    "role": "implementer",
+    "session_id": "s-0-52-impl"
+  },
+  "at": "2026-12-07T12:59:43.787983641Z",
+  "attachments": [
+    {
+      "case": "context_capability_39_every_kind_option_value_is_a_context_kind_and_purge_takes_two_of_them",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "e8b7c06f99efc6337eba76e5b7e35892cdd73717e734f8c71ada418f1c9aae90"
+    },
+    {
+      "case": "context_capability_39_families_are_every_family_kind_in_order",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "e8b7c06f99efc6337eba76e5b7e35892cdd73717e734f8c71ada418f1c9aae90"
+    },
+    {
+      "case": "context_capability_39_kinds_are_every_record_kind_under_its_user_facing_name",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "e8b7c06f99efc6337eba76e5b7e35892cdd73717e734f8c71ada418f1c9aae90"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b6f859a4032ba0c1cdce6f1fd1eee8261b04f7d5",
+  "digest": "sha256:ef1e4aee91b649f006598c2f8ec86c3db8b616535fc6568647130117f7e5497a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at d6022a186e34c66b018ab5727443c86dd63e7f11 on forca-canon-e77bf8d8 (full052.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "d6022a186e34c66b018ab5727443c86dd63e7f11",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2382,
+  "scenario_id": "context.capability.39",
+  "schema": 3,
+  "staging_id": "224b5f08",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

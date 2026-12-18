@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T09:46:56.475568Z",
+  "authority": "unrecorded",
+  "digest": "sha256:ae4a776ae8fbd1a836cd8d3d7180dfb6ffa4d8b3df460ecb4dd438ad0e6d8a44",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "specced",
+  "subject_id": "learn-promotion",
+  "summary": "",
+  "title": "Learn: strategy promotion and demotion gates"
+}

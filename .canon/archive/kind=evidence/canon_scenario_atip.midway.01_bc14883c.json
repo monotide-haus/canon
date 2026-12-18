@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-dep",
+    "role": "implementer",
+    "session_id": "s-0-36-atip-dep"
+  },
+  "at": "2026-11-04T00:36:43.716263Z",
+  "attachments": [
+    {
+      "case": "atip_midway_01_stopped_midway_is_registered_with_its_reasons_and_both_schema_views_agree",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "af76b5570c3d26b937698c15089f547a44cdc5e505c284e7b1113913b064c71b"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "96bc5485cc3a5d17b0c978ad311586937c0823c3",
+  "digest": "sha256:6b4564c3a7f9297e5fb13ba60e5a4e53f1220214206bf62bcf7931ac87b2d6fa",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked (canon-0-36-atip-dep; the JUnit report of the whole workspace after the move of atip, atip-check and atip-probe to the atip repository)"
+  },
+  "evidence_sha": "deaed16e8a5511dd3e9659999563adadd307d11e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 54,
+  "scenario_id": "atip.midway.01",
+  "schema": 3,
+  "staging_id": "4ec55310",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

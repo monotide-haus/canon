@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-incomplete",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-incomplete"
+  },
+  "at": "2026-11-04T12:18:47.822581Z",
+  "attachments": [
+    {
+      "case": "atip_midway_11_the_check_catches_a_moved_code_that_comes_back",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "62113960762c5a53e495a6ff98e444c27873ba2bd9dc96695edec70742097c75"
+    },
+    {
+      "case": "atip_midway_11_no_consumer_spells_a_code_that_moved_or_was_replaced_by_an_incomplete_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "62113960762c5a53e495a6ff98e444c27873ba2bd9dc96695edec70742097c75"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "84454e6621e493af02ddc9c1cd5b2158249ee38a",
+  "digest": "sha256:0a32f1280ff717e4dc27a93f3d1f7f49ed802426161351996fcb2915006d91ee",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "91a47e478825254994473672e759b11ec606c931",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 190,
+  "scenario_id": "atip.midway.11",
+  "schema": 3,
+  "staging_id": "21bc4eba",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

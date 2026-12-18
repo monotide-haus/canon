@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-028",
+    "role": "implementer",
+    "session_id": "canon-impl-028-1"
+  },
+  "at": "2026-10-23T12:26:22.985450290Z",
+  "authority": "unrecorded",
+  "code_tree": "d4c959e50ef49b38b33e9d5cbdb51c73edc4d663",
+  "digest": "sha256:d27c6d637b9dd1e3b79fd99159d986c0305828b13cf9f0b60861edc72c1698aa",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec028_a evidence_add_113_an_explicit_faithful_verdict_over_a_skipped_or_failed_case_is_refused"
+  },
+  "evidence_note": {
+    "summary": "spec028_a evidence_add_113_an_explicit_faithful_verdict_over_a_skipped_or_failed: 1 passed, 0 failed, 13 filtered out @ 2c0fb497"
+  },
+  "evidence_sha": "2c0fb4972782486f9ee8a638db56be81405f3bda",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 111,
+  "scenario_id": "evidence.add.113",
+  "schema": 3,
+  "staging_id": "7f95925b4444",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

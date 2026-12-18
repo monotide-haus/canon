@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48",
+    "role": "implementer",
+    "session_id": "s-0-48-impl"
+  },
+  "at": "2026-12-02T18:33:33.943882423Z",
+  "attachments": [
+    {
+      "case": "ingest_removal_07_a_broken_canon_yaml_is_still_a_config_error",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "74ada8cff39985d27c2fe694ca2d455a9face60cd48d955a8f19a0466bfa9a5d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6f3b83d101b68012f0192401301f112890300f66",
+  "digest": "sha256:bb08446247d432b26804f196293b41842bccda19ec93910cf7bc0485ed7ee806",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3797 passed, 1 skipped) from the clean tree at b74498ec3, --rev b74498ec3, Rust 1.100.0"
+  },
+  "evidence_sha": "b74498ec372af5347688a9031aaebbd669050111",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 219,
+  "scenario_id": "ingest.removal.07",
+  "schema": 3,
+  "staging_id": "1231abac",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

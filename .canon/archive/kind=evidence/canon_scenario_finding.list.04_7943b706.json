@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-39",
+    "role": "implementer",
+    "session_id": "s-0-39-impl"
+  },
+  "at": "2026-11-08T09:39:40.672638Z",
+  "authority": "unrecorded",
+  "code_tree": "b9562dad12a2f04f09b8e3fca72e098f3876cef0",
+  "digest": "sha256:405f7fbfe68937aa73b077b8bbe9dec484cf5b0b069d9586fab9d6ca3b1c4bf6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test finding finding_list_refuses && cargo test -p canon-cli --test conformance (finding-list-open-json)"
+  },
+  "evidence_note": {
+    "summary": "0.39 gate clean: command re-run on the current tree: cargo nextest run --workspace (default profile, 4001 tests; the test of this record passed), from the clean worktree"
+  },
+  "evidence_sha": "d440295197b624ae2be1315fdfb170dbb9e61959",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 61,
+  "scenario_id": "finding.list.04",
+  "schema": 3,
+  "staging_id": "4bb4d876",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

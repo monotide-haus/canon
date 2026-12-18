@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-incomplete",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-incomplete"
+  },
+  "at": "2026-11-04T11:26:25.561613Z",
+  "attachments": [
+    {
+      "case": "atip_constraints_10_the_edge_of_the_safe_range_is_accepted_and_no_domain_goes_beyond_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "c45e769084bec2f134c1fb7a6cb9941749500d86619202dbc04290892e8f412e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "69f874b97c5fe2773072f357faa2a411970ba5f2",
+  "digest": "sha256:e4b4ebe271d16dd5e63e5b63f5a4ee0e8cd04fb8c3544bea8ff2b95db2608c52",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "e78850731e858b7cae70a3e4244a0670b081c25a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 412,
+  "scenario_id": "atip.constraints.10",
+  "schema": 3,
+  "staging_id": "84e69644",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

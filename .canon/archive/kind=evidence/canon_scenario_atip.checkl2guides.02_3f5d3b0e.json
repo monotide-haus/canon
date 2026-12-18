@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l2b",
+    "role": "implementer",
+    "session_id": "s-0-35-check-l2b"
+  },
+  "at": "2026-11-03T00:27:13.951240Z",
+  "attachments": [
+    {
+      "case": "atip_checkl2guides_02_a_guide_name_left_out_of_the_list_and_a_skills_show_that_needs_state_or_writes_fail_only_l2_skills",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit-0-35-check-l2d.xml",
+      "sha256": "e35c314ae418414bb4cf4db908204d9b8acba00e444b873d490f5f08995634d6"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "09cd2b60211f3f5f90144f8da7575ba6ae52f1a0",
+  "digest": "sha256:6a345312855a9693157ac914962a9278db32d831fd713c0b091cc317b7a18dea",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit-0-35-check-l2d.xml"
+  },
+  "evidence_sha": "7508143a2ff26f33539c6da3c94fd1a9f683c0e9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 58,
+  "scenario_id": "atip.checkl2guides.02",
+  "schema": 3,
+  "staging_id": "442abc4f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

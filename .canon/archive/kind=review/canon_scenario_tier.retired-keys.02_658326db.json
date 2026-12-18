@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-40-followups",
+    "role": "reviewer",
+    "session_id": "s-0-40-followups-rev"
+  },
+  "at": "2026-11-09T12:47:18.251135Z",
+  "authority": "unrecorded",
+  "code_tree": "e617e7a4cc544dc36881af95127c3ae6ef13906a",
+  "digest": "sha256:bd7826696e1151379d49730cc2ff91e21f8b466185cc5aed0c10684e504e6c9a",
+  "kind": "review",
+  "pin": "7fd0e5f0f8ecbb7e709a4c2d50ba691886156e06",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:tier_retired_keys_02_only_the_keys_that_cannot_be_deleted_are_named"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "99d34368d39b190dffb3732da3a6246d3e3e76a46a164261c3f84024e3790ae8",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-40-retire-followups/brief.md"
+  },
+  "review_id": "01M705JH7BM0Z3SYY46RZ2JT15",
+  "reviewer": "rev-0-40-followups",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-5",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "tier.retired-keys.02",
+  "schema": 3,
+  "worktree_dirty": false
+}

@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.571959Z",
+  "authority": "unrecorded",
+  "digest": "sha256:0650ef4631f4a1aa6b74f00a82978691166eb014a3d438ae5bf31873a60fabdd",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test retrieve retrieve_respects_a_k_cap_over_the_real_binary"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2,
+  "scenario_id": "retrieve.guidance.02",
+  "schema": 3,
+  "staging_id": "04e3663ca9e1",
+  "verification": "faithful"
+}

@@ -1,0 +1,31 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-028",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-028-2"
+  },
+  "at": "2026-10-23T15:08:14.510205917Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-28",
+  "code_tree": "d4c959e50ef49b38b33e9d5cbdb51c73edc4d663",
+  "digest": "sha256:8cf99897ad6c3113d219a1ffd1a0ed467e5afdf6cf76e3e8bf92d873923c25b1",
+  "disposition": "deferred",
+  "kind": "finding",
+  "reason": "minor partial assertions on signed scenarios; tightening left to a later corpus pass",
+  "reviewed_sha": "addf4e86537b6482ea8be249c265f2fe2f65f9ae",
+  "reviewer": "canon-reviewer-028",
+  "round": 1,
+  "scenario_ids": [
+    "ingest.artifacts.08",
+    "inventory.sync.42",
+    "learn.promotion.03",
+    "skills.install.44",
+    "tier.storage.11"
+  ],
+  "schema": 3,
+  "seq": 28,
+  "severity": "note",
+  "summary": "Standards pass, signed anyway: partial assertions: ingest.artifacts.08 ('before any read' only as no .canon/learn), inventory.sync.42 (only .canon/ledger absent), learn.promotion.03 (dry-run output only '[dry-run]'), skills.install.44 (nothing attested not counted), tier.storage.11 (only exit 2; USAGE and hint unchecked)",
+  "worktree_dirty": false
+}

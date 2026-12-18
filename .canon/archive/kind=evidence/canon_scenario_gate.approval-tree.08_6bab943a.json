@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T06:59:05.557667Z",
+  "attachments": [
+    {
+      "case": "gate_approval_tree_08_an_approval_with_no_recorded_tree_is_judged_as_in_0_36",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:7d2e72475f7dee215c4b0fc1b2ed751003dab5527784b7cd154d9ff4c5deddbe",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 91,
+  "scenario_id": "gate.approval-tree.08",
+  "schema": 3,
+  "staging_id": "c8f68092",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

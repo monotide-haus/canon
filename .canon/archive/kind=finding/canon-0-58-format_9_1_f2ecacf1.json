@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-058a-s6",
+    "role": "reviewer",
+    "session_id": "01a281fe-7a23-7be1-969f-ead8d1494fd9"
+  },
+  "at": "2026-12-17T03:15:01.593987Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:eba70462e7d82d8597c38a588ffdff2741562e95863cac111c4f2a5757680c05",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:264",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "b9288b1c85f2d7ccd6c79f999779370824c4a8f8",
+  "reviewer": "canon-reviewer-058a-s6",
+  "round": 9,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "F6 calls the relay audit scope “the five F2 commands,” while F2 lists seven invocations across five command families, including migrate --commit. Refer to all relayed F2 invocations explicitly so the audit covers defer, drop, reopen and the layout/rebind commit.",
+  "worktree_dirty": false
+}

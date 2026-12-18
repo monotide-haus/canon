@@ -1,0 +1,32 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "test-voice",
+    "role": "test"
+  },
+  "at": "2026-07-14T21:37:10.299259Z",
+  "authority": "unrecorded",
+  "digest": "sha256:2ec74e1d51cfd78f47a6933af8e494aa0b4da0b9b27996e712e927fe6e0af48b",
+  "kind": "review",
+  "pin": "505a668efedaed6dfb5e125a0d927f118b2dfad1",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:platformer.levels.02: Best acorns and time persist per level across reloads"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "0f2ab1eebd97f53fc6100531d2cb52d57bff822f69486e4227b77ec4508b20cb",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "platformer",
+  "provenance_ref": {
+    "original_spec_ref": "examples/platformer/specs/features/kind=feature/area=platformer/levels.feature"
+  },
+  "reviewer": "test-voice",
+  "scenario_id": "platformer.levels.02",
+  "schema": 3
+}

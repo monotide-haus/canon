@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl054",
+    "role": "implementer",
+    "session_id": "impl054-s1"
+  },
+  "at": "2026-12-10T21:31:22.125227024Z",
+  "attachments": [
+    {
+      "case": "skills_install_55_a_missing_skills_source_is_refused_with_exit_two",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e04f06a3653faa61d12180f7185529adb6feae83b10612823415fa45442005da"
+    },
+    {
+      "case": "skills_install_55_an_unknown_provider_on_the_flag_is_an_invalid_argument",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e04f06a3653faa61d12180f7185529adb6feae83b10612823415fa45442005da"
+    },
+    {
+      "case": "skills_install_55_a_malformed_skills_section_fails_loud",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e04f06a3653faa61d12180f7185529adb6feae83b10612823415fa45442005da"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d4040ca437ac4e7cd2d3bedc10037cddd24a48b6",
+  "digest": "sha256:870f27b4f92e7e499e040d16ca8090bc15529e647483925e916c434eafc194cf",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --no-fail-fast --locked (3867 tests, 0 failed)"
+  },
+  "evidence_sha": "91a83e5b7792f0b61fd4eeb4264c9ef0e75df351",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1925,
+  "scenario_id": "skills.install.55",
+  "schema": 3,
+  "staging_id": "01bb5c7a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

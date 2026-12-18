@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T07:51:56.886888Z",
+  "authority": "unrecorded",
+  "digest": "sha256:6762958371dd1229ba3451183a50c76e0ab7758c5f90389fc4dc3cbb5d4ae889",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "python3 - <<'PY' (scenario/subject_id/evidence/scenario-keyed counts over .canon/ledger)"
+  },
+  "evidence_note": {
+    "summary": "baseline measured: scenarios=16 with_subject_id=0 scenario_keyed_evidence=0"
+  },
+  "kind": "evidence",
+  "run_seq": 1,
+  "schema": 3,
+  "staging_id": "d069bdfe0339",
+  "task_id": "s44-spec-derived-worklist#0.1",
+  "verification": "faithful"
+}

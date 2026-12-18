@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:22:21.811714046Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:603e1086824ec7daa0ec6e1b5f85b1972e18db50df948333a3d58acb46a828ad",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test migrate_pins migrate_pins_07_a_moved_root_is_searched_at_its_former_path_and_only_for_its_own_project"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 212,
+  "scenario_id": "gate.check.96",
+  "schema": 3,
+  "staging_id": "67c19ef0",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

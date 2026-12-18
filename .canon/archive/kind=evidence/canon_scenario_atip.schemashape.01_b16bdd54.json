@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-schema-shape",
+    "role": "implementer",
+    "session_id": "s-0-38-schema-shape"
+  },
+  "at": "2026-11-06T16:39:46.547641Z",
+  "attachments": [
+    {
+      "case": "atip_schemashape_01_the_trace_operand_is_named_for_what_it_takes",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "5eb23e1710f7501a76dd72fee82895cf6c7b3548a8d2a987e80e340185dc463e"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "639c82a391de1dd0b94e927f8b17260d0b1fe9d6",
+  "digest": "sha256:8eb4759cd32b5ffdea5944121192cf65d6764b7fcc0c36eff77f2b42f673901f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "41d01f1943f98a5e79e7722c376062163bee63f7",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1,
+  "scenario_id": "atip.schemashape.01",
+  "schema": 3,
+  "staging_id": "49560755",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-46",
+    "role": "implementer",
+    "session_id": "s-0-46-impl"
+  },
+  "at": "2026-11-30T21:27:10.090477543Z",
+  "attachments": [
+    {
+      "case": "skills_install_61_a_subset_install_keeps_the_lock_entries_of_unselected_providers",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    },
+    {
+      "case": "skills_install_61_install_prunes_only_selected_providers_and_only_what_the_lock_listed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "13805ea78645fce21fb38c5f7d00c6535c9fd6a2",
+  "digest": "sha256:791a827eddad78067f7e3d077f71316bf0c5fb2de3ee0412f37d26c9d7e48cf2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3993 passed, 1 skipped) from the clean tree at 3b0f628a3, --rev 3b0f628a3, Rust 1.100.0"
+  },
+  "evidence_sha": "3b0f628a356f5ed2d0f84ecc1125c74ac3e5a558",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1538,
+  "scenario_id": "skills.install.61",
+  "schema": 3,
+  "staging_id": "fe3576f7",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

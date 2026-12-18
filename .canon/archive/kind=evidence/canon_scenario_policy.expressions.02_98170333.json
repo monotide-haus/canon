@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.232973Z",
+  "authority": "unrecorded",
+  "digest": "sha256:b2b4ffa34979f94ff83c97463c6c2d6efc40e91b94509d8a2b81f1f9638e1416",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-policy --lib rejects_unknown_function"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2,
+  "scenario_id": "policy.expressions.02",
+  "schema": 3,
+  "staging_id": "e90efb9948fa",
+  "verification": "faithful"
+}

@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "code-reviewer-052",
+    "role": "reviewer",
+    "session_id": "s-0-52-review"
+  },
+  "at": "2026-12-07T16:11:12.034234241Z",
+  "authority": "unrecorded",
+  "code_tree": "a5a18471b84821f8a6309a0672f845e3de6d9c7b",
+  "digest": "sha256:59b9a1459004a0828793bf8b422270490cfe73000e5fef5e3f732b466d22ede7",
+  "kind": "review",
+  "pin": "f8186102bb6ac4fb97548d457158f3523366ec99",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:perf_release052_02_the_structure_stage_is_the_whole_catalog_but_the_report_schemas"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "a494c2eaa0ef1a3684cd17e50dbcf2e267998f4710b8b5ef14da597ba1a1f016",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-52/brief.md"
+  },
+  "review_id": "01M98MC092J4BH0T65SVCM6GM5",
+  "reviewer": "code-reviewer-052",
+  "scenario_id": "perf.release052.02",
+  "schema": 3,
+  "worktree_dirty": false
+}

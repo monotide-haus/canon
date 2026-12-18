@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-gateclean",
+    "role": "implementer",
+    "session_id": "s-0-35-gateclean"
+  },
+  "at": "2026-11-03T13:42:01.369193Z",
+  "authority": "unrecorded",
+  "code_tree": "5fa34d9990fac810dff64b76d91ad772e6cd06b9",
+  "digest": "sha256:b2d347a20c49594e4990255a770cb20bcee218fe214fad52ed7cefee8f8436f5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib resolve_spec_root_refuses_an_ambiguous_multi_root_config_and_names_the_flag_that_fixes_it"
+  },
+  "evidence_note": {
+    "summary": "canon-0-35 gate clean: command re-run on the current tree: cargo nextest run --workspace (default profile, 3732 tests; the test of this record passed), from the clean worktree"
+  },
+  "evidence_sha": "af11ec7eff43d33029b50ee4c5c5d2a23fb31450",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 109,
+  "scenario_id": "authoring.scaffold.07",
+  "schema": 3,
+  "staging_id": "13d95a5a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

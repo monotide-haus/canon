@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-0-47",
+    "role": "reviewer",
+    "session_id": "s-0-47-rev-fix"
+  },
+  "at": "2026-12-01T17:24:41.621714035Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-47-storage-local-mode",
+  "code_tree": "65090dbdab91e40aa6ee9cce113f5ac99b0e68c9",
+  "digest": "sha256:92dbd8c35fb776e91657f941a841701cdbdc446a0b9ec49184dda9b4bfad5c5b",
+  "disposition": "deferred",
+  "file_ref": "crates/canon-cli/src/dispatch.rs:2834",
+  "introduced_by": "acfd80e4308e675e98b80e7c397d9cac85978619",
+  "kind": "finding",
+  "reason": "deferred: the leak needs a failing assertion between the spawn and the kill, tests/dispatch_lock.rs has the same shape, and the fix is test-only; a Drop guard for the three holders is the follow-up",
+  "reviewed_sha": "acfd80e4308e675e98b80e7c397d9cac85978619",
+  "reviewer": "rev-0-47",
+  "round": 3,
+  "scenario_ids": [
+    "atip.codeexit.01"
+  ],
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "P2, the child-process holder of the close-lock tests (spawn_close_lock_holder in dispatch.rs, spawn_holder in atip_codeexit_01.rs) is a bare Child whose helper sleeps forever: an assertion that fails between the spawn and the kill leaves the holder running with the inherited stderr open. Fix: a Drop guard that kills and reaps it. Blast radius: a failing run of the two tests only; tests/dispatch_lock.rs has the same shape and no product code is involved.",
+  "worktree_dirty": false
+}

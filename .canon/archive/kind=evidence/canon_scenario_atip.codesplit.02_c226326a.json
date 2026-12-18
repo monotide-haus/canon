@@ -1,0 +1,48 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl054",
+    "role": "implementer",
+    "session_id": "impl054-s1"
+  },
+  "at": "2026-12-10T21:31:22.125227024Z",
+  "attachments": [
+    {
+      "case": "artifacts::tests::atip_codesplit_02_a_bound_file_that_changed_is_evidence_binding_stale",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e04f06a3653faa61d12180f7185529adb6feae83b10612823415fa45442005da"
+    },
+    {
+      "case": "review::tests::atip_codesplit_02_a_bound_file_that_changed_is_review_artifact_stale",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e04f06a3653faa61d12180f7185529adb6feae83b10612823415fa45442005da"
+    },
+    {
+      "case": "atip_codesplit_02_a_file_to_bind_is_refused_by_its_condition_and_nothing_is_written",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e04f06a3653faa61d12180f7185529adb6feae83b10612823415fa45442005da"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d4040ca437ac4e7cd2d3bedc10037cddd24a48b6",
+  "digest": "sha256:e390495a75914634911af453520325212bd1032fdc6f99883d6dc155f094048f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --no-fail-fast --locked (3867 tests, 0 failed)"
+  },
+  "evidence_sha": "91a83e5b7792f0b61fd4eeb4264c9ef0e75df351",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 401,
+  "scenario_id": "atip.codesplit.02",
+  "schema": 3,
+  "staging_id": "ae3d915a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

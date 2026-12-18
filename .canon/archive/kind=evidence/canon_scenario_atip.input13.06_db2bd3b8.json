@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl051",
+    "role": "implementer",
+    "session_id": "s-0-51-impl"
+  },
+  "at": "2026-12-06T12:54:17.074161620Z",
+  "attachments": [
+    {
+      "case": "atip_input13_06_every_item_is_one_entry_of_the_report_in_the_order_submitted",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "17c1541472cbf93711478c4f7cfaf6412012de91b9e630dedbe4eef4124b51e8"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "adc3a604041ced13eae296f9f1bf9318b24a883b",
+  "digest": "sha256:60b27bb29ec48d85fb24680f9047cddfb2b2ae67ad77b00c5b698c03073c814c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 7cb3742375bca250876f07633ec91ee2fc78d2d1 on forca-canon-e77bf8d8 (full.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "7cb3742375bca250876f07633ec91ee2fc78d2d1",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 526,
+  "scenario_id": "atip.input13.06",
+  "schema": 3,
+  "staging_id": "03b1162d",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

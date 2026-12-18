@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-36-claim14",
+    "role": "reviewer",
+    "session_id": "s-0-36-claim14-rev"
+  },
+  "at": "2026-11-04T17:05:10.075456Z",
+  "authority": "unrecorded",
+  "code_tree": "1a7e5489a2fa6ba2c22e4911438181e75f895c06",
+  "digest": "sha256:ef8b40799542b88aea49808c2991a79d441864e36ea42a2523a80086444a54cd",
+  "kind": "review",
+  "pin": "cf01da6edd99f22251bc6d2048723523428f9bed",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_claim14_12_the_consumer_scan_finds_a_declaration_below_1_4_and_a_stated_old_form_member"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "b9f5e440663876a74ec5695673a4e8c4c8a9aa43da54765237488327bfd8855d",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-36-claim-1-4/brief.md"
+  },
+  "review_id": "01M6KRB3DV65JNZT55WED6HSG9",
+  "reviewer": "rev-0-36-claim14",
+  "scenario_id": "atip.claim14.12",
+  "schema": 3,
+  "worktree_dirty": false
+}

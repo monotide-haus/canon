@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T08:39:04.387981Z",
+  "authority": "unrecorded",
+  "digest": "sha256:a37f2ef937d71ed33217445637ef98dce81625486f7cba33d86aab9ed55cb8eb",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "canon gate check --repo ."
+  },
+  "evidence_note": {
+    "summary": "gate verdicts unchanged: clean before and after, canon-gate reads nothing canon-report produces"
+  },
+  "kind": "evidence",
+  "run_seq": 22,
+  "schema": 3,
+  "staging_id": "824a4847e6bc",
+  "task_id": "s45-report-scenario-driver#5.5",
+  "verification": "faithful"
+}

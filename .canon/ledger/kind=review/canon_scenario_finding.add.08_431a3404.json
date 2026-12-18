@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-057-s1",
+    "role": "reviewer",
+    "session_id": "01a27ec2-b6d1-754c-ada8-5e9d417d4910"
+  },
+  "at": "2026-12-16T12:32:58.577592Z",
+  "authority": "unrecorded",
+  "code_tree": "ce1d8778d373cf12df9fdb72e1bde31cfb07c67a",
+  "digest": "sha256:69820adbc3f62441915507b37c1a1cfa8e9685ed1411c19b1a7a3324cc14ce0e",
+  "kind": "review",
+  "pin": "71e786eeda096932d8945fb655b3d3e21eeca884",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:validators::tests::every_row_line_break_in_every_free_text_field_is_refused"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "53a4969ebaca03f8a654fc4f9867c7bd2ba33fb44ac3380398e8bbed5ff90e02",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-57-fixes/brief.md"
+  },
+  "review_id": "01M9ZDEWPHVPZJ9XSSMYWEPH9E",
+  "reviewer": "canon-reviewer-057-s1",
+  "scenario_id": "finding.add.08",
+  "schema": 3,
+  "worktree_dirty": true
+}

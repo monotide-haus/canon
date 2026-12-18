@@ -1,0 +1,20 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-g5",
+    "role": "reviewer"
+  },
+  "at": "2026-10-09T05:55:55.343439Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-13-review",
+  "digest": "sha256:d03416a9df748d3453e478ea14b407662f74ac57a1e7eb8527d899f1ae5c4dad",
+  "disposition": "open",
+  "kind": "finding",
+  "reviewed_sha": "b556ab7529a332aa0b28d0a0f98bdd62fcbb9a63",
+  "reviewer": "canon-reviewer-g5",
+  "round": 1,
+  "schema": 3,
+  "seq": 7,
+  "severity": "should_fix",
+  "summary": "Resolved-invalid proof does not cover the claim that reading never rewrites the persisted resolution."
+}

@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T09:00:47.786294966Z",
+  "attachments": [
+    {
+      "case": "atip_optionvalues_09_a_key_of_three_parts_or_with_a_space_is_refused_by_dispatch_begin_as_retrieve_refuses_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "9e44719778cd1e292add74766d3eadc447408a5c99f621cde55cfa15290c3b81"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "5bee37c1d83e8fb88625900c9cd3ff7262cf5769",
+  "digest": "sha256:faea50e34f82e48b4c801a3be10f380716b44d38e863d428c5a018a828eff9fc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "6e3370a54b234fe2e115c585abe618204e79f23f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 313,
+  "scenario_id": "atip.optionvalues.09",
+  "schema": 3,
+  "staging_id": "a0a277c0",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

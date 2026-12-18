@@ -1,0 +1,22 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-26T21:11:25.356760156Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-ledger-naming",
+    "canon-0-30-record-links"
+  ],
+  "digest": "sha256:97ba13dd41a5a878bdbf766e2ebdd31f1d2eb5b7ab173a6b63f31ee10436cdfb",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "subject_id": "query-reads",
+  "summary": "",
+  "title": "Query: record reads, folds, and scope filters"
+}

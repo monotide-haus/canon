@@ -1,0 +1,28 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-028",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-028-1"
+  },
+  "at": "2026-10-23T13:10:07.359972383Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-28",
+  "code_tree": "d4c959e50ef49b38b33e9d5cbdb51c73edc4d663",
+  "digest": "sha256:6023110fe7f2574d5d619772680944c75144ffc3f32a70ca9a8c13cfcac558b9",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/tests/finding.rs:290-299",
+  "kind": "finding",
+  "reviewed_sha": "addf4e86537b6482ea8be249c265f2fe2f65f9ae",
+  "reviewer": "canon-reviewer-028",
+  "round": 1,
+  "scenario_ids": [
+    "finding.add.04",
+    "finding.close.04"
+  ],
+  "schema": 3,
+  "seq": 12,
+  "severity": "should_fix",
+  "summary": "Standards pass: finding.add.04 'a fixed finding always does [carry a resolution]' and finding.close.04 'already fixed, closed to fixed again' are not what the bound tests exercise (the close test does rejected->rejected). Mutations confirmed green: finding.rs:1240 fixed with no rev -> no resolution; finding.rs:863 unchanged check skipped for Fixed",
+  "worktree_dirty": false
+}

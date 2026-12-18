@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-rename",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-rename"
+  },
+  "at": "2026-11-04T01:45:59.386142Z",
+  "attachments": [
+    {
+      "case": "search_query_03_kind_keeps_only_seeds_of_those_kinds_limit_caps_the_hits_and_expand_sets_the_hops",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "ba5a010ebe1bc917e181afdc3b128ff59397df4b19bf2fde7787fb1ec4695966"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "fd5ff77d390f83b70a1ae4e08b732597b761c000",
+  "digest": "sha256:acb3f848763a638a36ee35c1c9ecb9aeebb470014ae269208f7c2ebb022b8bee",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "1c1d3e3d2a416e22a802e077da04c6e8915e6d23",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 93,
+  "scenario_id": "search.query.03",
+  "schema": 3,
+  "staging_id": "f9a5bf2f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

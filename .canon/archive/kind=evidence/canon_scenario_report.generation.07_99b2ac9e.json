@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-09T05:23:34.970393Z",
+  "authority": "unrecorded",
+  "digest": "sha256:b72ebf1d38e114247ba170aa5077d97aff92a0e5abc4c05eb6d0f1530585512c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test report snapshot_writes_ten_parquet_files_and_a_manifest_under_the_given_dir"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 10,
+  "scenario_id": "report.generation.07",
+  "schema": 3,
+  "staging_id": "50d2dfe6f414",
+  "verification": "faithful"
+}

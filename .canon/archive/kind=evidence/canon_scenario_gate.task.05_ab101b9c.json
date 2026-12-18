@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.449274Z",
+  "authority": "unrecorded",
+  "digest": "sha256:1b65561b1d2f9c05e8a4334e930fc4b3eccc132b1bc1bf345feb96e314e9d982",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib checkbox::tests::blocks_on_a_fabricated_evidence_note"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "gate.task.05",
+  "schema": 3,
+  "staging_id": "da1320452557",
+  "verification": "faithful"
+}

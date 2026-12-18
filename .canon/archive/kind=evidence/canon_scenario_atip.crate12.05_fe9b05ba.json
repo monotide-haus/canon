@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-split",
+    "role": "implementer",
+    "session_id": "s-0-35-split"
+  },
+  "at": "2026-11-03T11:54:25.283065Z",
+  "attachments": [
+    {
+      "case": "reserved::tests::atip_crate12_05_a_stopped_midway_registered_with_exit_2_fails_in_a_1_2_document_and_not_in_a_1_1_one",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "68d8ba446fdae8bdeda1fb136b77e13d9ee8ff79a58d99af596ee7412f1a9e33"
+    },
+    {
+      "case": "atip_crate12_05_stopped_midway_with_exit_2_is_found_in_a_1_2_registry_and_not_in_a_1_1_one",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/atip/junit.xml",
+      "sha256": "de93a6c37f9b0d663b9ed1759c40c7cea790950e0653e098da7739b8415d4fc3"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "61fdc209489e4c29a74bcdc19c9989b641e68b00",
+  "digest": "sha256:82bc1b58625b9fa4df573d134aa22e047a02d1c1186ddf28bd0432faa115bed5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml,target/nextest/atip/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "canon-0-35-split-atip-check: cargo nextest run --workspace (default profile, atip-check left out by default-filter, 3732 passed) and --profile atip (the checker crate's own 369 passed), from the clean worktree at the commit of the change"
+  },
+  "evidence_sha": "087e2e68bac6c7465e31d18e565834872a367586",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 33,
+  "scenario_id": "atip.crate12.05",
+  "schema": 3,
+  "staging_id": "305abedc",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

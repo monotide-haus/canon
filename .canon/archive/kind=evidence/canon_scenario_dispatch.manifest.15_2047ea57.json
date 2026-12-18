@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-ci-speed",
+    "role": "implementer"
+  },
+  "at": "2026-12-15T17:54:33.066120Z",
+  "attachments": [
+    {
+      "case": "dispatch_manifest_15_context_pack_add_refuses_a_manifest_that_names_a_missing_input_and_stores_nothing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "8d0720e933182bbc4655943c0614f0fcd911c1180d64115f3bad2f0c822df2d5"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "aee18c5907e1c7994d1c19db83120f0fb35090ea",
+  "digest": "sha256:950b79d6d00f1458f95ff5bf88b538533c4e03d85cf34520274ac34f17f75bad",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "nextest --workspace on adb1f4d16: 3947 run, 3947 passed, 26 ignored; CI run 49590504782 green"
+  },
+  "evidence_sha": "adb1f4d164ff643a5e3654d661a34c8877befacc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1668,
+  "scenario_id": "dispatch.manifest.15",
+  "schema": 3,
+  "staging_id": "faffa616",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "re-attest-222b",
+    "role": "implementer",
+    "session_id": "re-attest-222b-s1"
+  },
+  "at": "2026-12-10T01:52:28.175584053Z",
+  "attachments": [
+    {
+      "case": "atip_schemadoc_12_help_of_the_built_binary_is_conformant_in_every_command",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "87c87a5d8a476eb9e853c79b3cf70e176bdbb5b22e249a8b1c4898851d10dd41"
+    },
+    {
+      "case": "atip_schemadoc_12_help_without_the_pointer_is_found_and_only_that_help",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "87c87a5d8a476eb9e853c79b3cf70e176bdbb5b22e249a8b1c4898851d10dd41"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "157f64cbf1c8ffdc2cf3977ce7f1524121dabab5",
+  "digest": "sha256:140a5ab8b207f2725d6f4fb0b1b192e5b6e33946c13cc3458665f1b013e05e83",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace"
+  },
+  "evidence_sha": "03ab734dce05f8a3620a5af3675bff797fc83842",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 721,
+  "scenario_id": "atip.schemadoc.12",
+  "schema": 3,
+  "staging_id": "b0d995fb",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

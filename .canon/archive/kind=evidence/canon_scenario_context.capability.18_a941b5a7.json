@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-crate-0-35",
+    "role": "implementer",
+    "session_id": "s-0-35-crate"
+  },
+  "at": "2026-11-02T09:51:14.303129Z",
+  "attachments": [
+    {
+      "case": "context_capability_18_help_and_schema_show_only_the_one_name",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-crate-validate-junit.xml",
+      "sha256": "27048186e59d7eeda463139e1605ebf913ab6edd352c99bec5c8fb159248827d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "4da947c38830e13a481447a3106a8a55f60dde50",
+  "digest": "sha256:db7fdb06b49d16bcf057f6bef35c44c59e5b99af753c934d38bcc81e153f8de3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-crate-validate-junit.xml"
+  },
+  "evidence_sha": "91d497ab42c64922473498f3c94e98a0d77e742e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 466,
+  "scenario_id": "context.capability.18",
+  "schema": 3,
+  "staging_id": "0522928e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

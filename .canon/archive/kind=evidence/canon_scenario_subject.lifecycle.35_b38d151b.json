@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-claim-1-5",
+    "role": "implementer",
+    "session_id": "s-0-37-claim-1-5"
+  },
+  "at": "2026-11-05T13:19:51.429682Z",
+  "attachments": [
+    {
+      "case": "subject_lifecycle_35_adopting_an_unapproved_change_into_a_shipped_subject_warns",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "7857d675c3ba2766585862cb633ea6383274ad8df7d27eeb1477b6c8348d76ae"
+    },
+    {
+      "case": "subject_lifecycle_35_adopting_an_unapproved_change_warns_only_where_it_matters",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "7857d675c3ba2766585862cb633ea6383274ad8df7d27eeb1477b6c8348d76ae"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a50d9de6eec3d1bdba2244a9908f12a31be06ade",
+  "digest": "sha256:414ea44aa5254c581fec79408022c6a775947e64cbc9063f8e5adc8f36c9dbb2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "cargo nextest run --workspace --locked --no-fail-fast (canon-0-37-claim-1-5; 3848 tests passed at 95d68d37f, the atip crate at atip-crate-v0.2.0, canon declares 1.5); just atip, just atip-deep (L2 met: 74 MUST passed, L1.patterns passes), lint, visibility and the docs and conformance bless (no diff) are attached to atip.claim15.01, .10 and .12; the patterns of 0.36.0 against 1.5 to .03 and .04"
+  },
+  "evidence_sha": "95d68d37f5b636526d663887a395ccfe68a2df35",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1153,
+  "scenario_id": "subject.lifecycle.35",
+  "schema": 3,
+  "staging_id": "9519c443",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

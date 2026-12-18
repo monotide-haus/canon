@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:35:35.045197730Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:82e7f762c000dfcda6b7d9892ebaf480cc4bd1de74f64ed59f139e4a2f9faa54",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test subject an_unsigned_review_is_a_gap_at_the_gate_and_the_status_guard"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 104,
+  "scenario_id": "review.add.24",
+  "schema": 3,
+  "staging_id": "d7a69b61",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

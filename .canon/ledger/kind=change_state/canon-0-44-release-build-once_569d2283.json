@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "planner-oco",
+    "role": "planner"
+  },
+  "approver": "journey",
+  "at": "2026-11-18T07:53:29Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:b5b91edf89e4f932aff510db5fa5926a9ea974fc375181749f250ae4b5c81a69",
+  "change_id": "canon-0-44-release-build-once",
+  "code_tree": "93bd33395620d15d38198ac8e92c5749c2369b57",
+  "digest": "sha256:266a5248f0cd041595c5ec4424315c0da578772d317338b2bf05103c60ab03a2",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-11-18T07:53:29Z — \"오너가 채팅에서 '통합하자.. 최적화좀 하자 CI 좀'으로 이 변경을 요청하고 질문 4개를 ask로 답함(2026-11-18). 승인은 0.42/0.43처럼 오케스트레이터에게 위임. 독립 계획 리뷰 1라운드 approve(P0/P1 없음), P2/P3 반영. 오너는 브리프 본문을 읽지 않음.\" (relayed by planner planner-oco via chat) (code tree 93bd33395620d15d38198ac8e92c5749c2369b57) (brief sha256:b5b91edf89e4f932aff510db5fa5926a9ea974fc375181749f250ae4b5c81a69)",
+  "meaning": "approval",
+  "reason": "오너가 채팅에서 '통합하자.. 최적화좀 하자 CI 좀'으로 이 변경을 요청하고 질문 4개를 ask로 답함(2026-11-18). 승인은 0.42/0.43처럼 오케스트레이터에게 위임. 독립 계획 리뷰 1라운드 approve(P0/P1 없음), P2/P3 반영. 오너는 브리프 본문을 읽지 않음.",
+  "relay": {
+    "actor": "planner-oco",
+    "role": "planner",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "오너가 채팅에서 '통합하자.. 최적화좀 하자 CI 좀'으로 이 변경을 요청하고 질문 4개를 ask로 답함(2026-11-18). 승인은 0.42/0.43처럼 오케스트레이터에게 위임. 독립 계획 리뷰 1라운드 approve(P0/P1 없음), P2/P3 반영. 오너는 브리프 본문을 읽지 않음."
+}

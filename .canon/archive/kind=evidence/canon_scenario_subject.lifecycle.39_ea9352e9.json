@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-dep",
+    "role": "implementer",
+    "session_id": "s-0-36-atip-dep"
+  },
+  "at": "2026-11-04T00:36:43.716263Z",
+  "attachments": [
+    {
+      "case": "subject_lifecycle_39_a_tagged_draft_under_a_newer_untagged_draft_still_blocks",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "af76b5570c3d26b937698c15089f547a44cdc5e505c284e7b1113913b064c71b"
+    },
+    {
+      "case": "subject_lifecycle_39_ship_names_the_tagged_draft_and_every_change_set_aside",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "af76b5570c3d26b937698c15089f547a44cdc5e505c284e7b1113913b064c71b"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "96bc5485cc3a5d17b0c978ad311586937c0823c3",
+  "digest": "sha256:4d81a8cf892dfb70d2ec652867da1deddc0d530d0ac9e1a38ea781c9803afed6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked (canon-0-36-atip-dep; the JUnit report of the whole workspace after the move of atip, atip-check and atip-probe to the atip repository)"
+  },
+  "evidence_sha": "deaed16e8a5511dd3e9659999563adadd307d11e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 526,
+  "scenario_id": "subject.lifecycle.39",
+  "schema": 3,
+  "staging_id": "dd956cc7",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

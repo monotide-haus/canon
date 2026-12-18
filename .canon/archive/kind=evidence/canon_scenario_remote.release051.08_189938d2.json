@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl052",
+    "role": "implementer",
+    "session_id": "s-0-52-impl"
+  },
+  "at": "2026-12-07T16:04:53.825358250Z",
+  "attachments": [
+    {
+      "case": "remote_release051_08_enable_refuses_a_dirty_tree_a_stale_plan_and_a_repository_with_records",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-remote.xml",
+      "sha256": "8b60009e682d0eb6b0be09ceeca613906581263dbd8cdc8e7e9bc89bf3c7d3b7"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a521a660fa760ea9bd4dd9109fba066474fa9436",
+  "digest": "sha256:99e8205c41802ae69c898965658c9a63e382b60d816d2fb19564d9be5c29b7f1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 4d763be4fc188657e4008a33a3428112ee2280a6 on forca-canon-e77bf8d8 (full052.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "4d763be4fc188657e4008a33a3428112ee2280a6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 113,
+  "scenario_id": "remote.release051.08",
+  "schema": 3,
+  "staging_id": "79f551d7",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

@@ -1,0 +1,21 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-05T14:17:12.168623Z",
+  "authority": "unrecorded",
+  "change_id": "s44-spec-derived-worklist",
+  "digest": "sha256:92c8e63925c012dea506ace2cf21b03fdf4e14e63b9959ceb46ba34e2d5db496",
+  "disposition": "fixed",
+  "file_ref": "openspec/changes/s44-spec-derived-worklist/proposal.md:32-33",
+  "kind": "finding",
+  "resolution_sha": "3ffc59b81051fe242fed9819af613e742eae3690",
+  "reviewer": "CitationAuditor",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "Fabricated quotation: 'every zero-evidence task disappears' attributed to the trust matrix appears nowhere in the repo"
+}

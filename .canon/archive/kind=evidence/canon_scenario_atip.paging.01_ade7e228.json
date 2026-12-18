@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-42",
+    "role": "implementer",
+    "session_id": "s-0-42-impl"
+  },
+  "at": "2026-11-16T12:48:55.923933641Z",
+  "attachments": [
+    {
+      "case": "atip_paging_01_a_paged_listing_reports_its_page_and_the_next_call_reads_the_next_page",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e572c2d5778721bb6cf3039dd7160ac9ff2ab96ee2db2da6404feb2820a89614"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "7368ebf477da839ae134cccfc86b83aece897005",
+  "digest": "sha256:e3c384cf34188b4b8b6c5708e1b31db4401e9b14393ab4a974db1e2a2789b9dd",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (4162 passed, 2 skipped) from the clean tree at dc26292cd, --rev dc26292cd"
+  },
+  "evidence_sha": "dc26292cd2dab9113966d0b992ead0fdd2922484",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 560,
+  "scenario_id": "atip.paging.01",
+  "schema": 3,
+  "staging_id": "2294787c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

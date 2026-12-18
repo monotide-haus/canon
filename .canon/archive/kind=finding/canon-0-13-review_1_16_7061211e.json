@@ -1,0 +1,20 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-g6",
+    "role": "reviewer"
+  },
+  "at": "2026-10-09T05:55:55.936860Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-13-review",
+  "digest": "sha256:0917daa8156fb57d79bdf1066921ad562599344b308a739406d7db79d731fc3b",
+  "disposition": "open",
+  "kind": "finding",
+  "reviewed_sha": "b556ab7529a332aa0b28d0a0f98bdd62fcbb9a63",
+  "reviewer": "canon-reviewer-g6",
+  "round": 1,
+  "schema": 3,
+  "seq": 16,
+  "severity": "should_fix",
+  "summary": "Assert that the invalid-provider diagnostic names the provider"
+}

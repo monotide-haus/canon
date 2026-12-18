@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-canon-cursor",
+    "role": "implementer",
+    "session_id": "s-0-35-canon-cursor"
+  },
+  "at": "2026-11-02T16:19:32.672982Z",
+  "attachments": [
+    {
+      "case": "atip_canoncursor_12_a_cursor_of_0_34_is_foreign",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit.xml",
+      "sha256": "6491b1e104c43f756fe960ce168095da15e059a3fea63c73e168a3e2d90aefaf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "335ca32cf2c490039f8e648062f97c8e6189393a",
+  "digest": "sha256:9a9bd6f33a37d1e2cc20701c6f522d6e62077cf79385f51e4dcb1307ef0c48e7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit.xml"
+  },
+  "evidence_sha": "8687b8d8a1d4172c62627fad18d16b7e271e1b1b",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 12,
+  "scenario_id": "atip.canoncursor.12",
+  "schema": 3,
+  "staging_id": "118b22c5",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

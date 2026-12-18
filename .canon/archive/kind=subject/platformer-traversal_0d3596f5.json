@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "s44-phase0",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T06:57:02.974907Z",
+  "authority": "unrecorded",
+  "digest": "sha256:15b0198adfed0af8b8c3d5d61d20bff2bd60df9404e1d595a95d9af863024fee",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "platformer-traversal",
+  "summary": "Red panda locomotion, collision, and moving-platform carry for the platformer example corpus",
+  "title": "Platformer traversal: movement and moving platforms"
+}

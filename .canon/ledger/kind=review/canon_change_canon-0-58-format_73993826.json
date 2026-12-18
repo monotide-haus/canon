@@ -1,0 +1,29 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-058-r1",
+    "role": "reviewer",
+    "session_id": "ac9337d2-454c-40ba-b7d0-0733e7279719"
+  },
+  "at": "2026-12-16T14:15:09.977770Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "digest": "sha256:87a48acbc78e8d30ee599c80253ac84d450e0b88a92abeb43e409dd5ee1504be",
+  "kind": "review",
+  "pin": "6f9adc894b836ee92ac602aaa1061655ff822ed3",
+  "plan": {
+    "digest": "sha256:3f25074845619b668ea75c1cdff7fc51f5593529517ce0c7583cfd281cdade18",
+    "round": 1,
+    "verdict": "revise"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-58-format/brief.md"
+  },
+  "review_id": "01M9ZKA0CSW94G1715P0RBSNQP",
+  "reviewer": "canon-reviewer-058-r1",
+  "reviewer_harness": "codex",
+  "reviewer_model": "gpt-6",
+  "reviewer_provider": "openai",
+  "schema": 3
+}

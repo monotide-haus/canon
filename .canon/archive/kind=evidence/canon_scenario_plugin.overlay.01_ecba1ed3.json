@@ -1,0 +1,27 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "stale222",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T08:55:38.854444280Z",
+  "authority": "unrecorded",
+  "code_tree": "ed7168b1a9d7c7f68e477899f31d56ca40ac2c7e",
+  "digest": "sha256:3762ea18dfdb2ec9f2badbdef2d90f7a3e74b993873eeb6b1bea0739aca9b75e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-plugin --lib well_formed_body_passes_validation"
+  },
+  "evidence_note": {
+    "summary": "passes in the workspace nextest run at 044629912 on Rust 1.100.0 (3878 tests, 0 failed)"
+  },
+  "evidence_sha": "0446299120d1303ab0ac369eb698779b9615ad12",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 149,
+  "scenario_id": "plugin.overlay.01",
+  "schema": 3,
+  "staging_id": "ce196924",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

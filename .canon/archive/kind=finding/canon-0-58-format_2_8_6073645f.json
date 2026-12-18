@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-058-r2",
+    "role": "reviewer",
+    "session_id": "a734b738-51ca-4df8-a818-bc27afaab5ea"
+  },
+  "at": "2026-12-16T15:04:28.829715Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:2de366408761f1999a3d21857f0340cb020e31f5edf6bdceb04485f19a313dc6",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:248",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZMVW4GFQ6ZACY3Y7NRQV5M",
+  "reviewed_sha": "36246d1e56b1069f6d94c891eadc6e5e956e26de",
+  "reviewer": "canon-reviewer-058-r2",
+  "round": 2,
+  "schema": 3,
+  "seq": 8,
+  "severity": "blocker",
+  "summary": "P1: Remote publish has no migration-specific exception to the old-generation command gate or distinction between migration outputs and unrelated drafts; empty or mixed stores also need an explicit durable format marker",
+  "worktree_dirty": false
+}

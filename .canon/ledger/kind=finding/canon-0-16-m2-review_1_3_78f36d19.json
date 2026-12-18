@@ -1,0 +1,22 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-016-m2",
+    "role": "reviewer",
+    "session_id": "review-016-m2"
+  },
+  "at": "2026-10-11T16:13:46.547478Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-16-m2-review",
+  "digest": "sha256:04ec6d522150f912c3fa24c2c55f677dcf62f4cd49aa6bb0f922812fedae2d80",
+  "disposition": "fixed",
+  "kind": "finding",
+  "resolution_sha": "61c08031b5baa246e00009a2fef6101b83696d93",
+  "reviewed_sha": "79ae41a2941ab5e5fe456ad0d159fae6e3013318",
+  "reviewer": "canon-reviewer-016-m2",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "the stale-index refresh could race inventory sync and append duplicate scenario records"
+}

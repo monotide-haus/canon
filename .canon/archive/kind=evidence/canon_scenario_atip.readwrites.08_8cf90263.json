@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-stored",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-stored"
+  },
+  "at": "2026-11-04T07:00:38.411025Z",
+  "attachments": [
+    {
+      "case": "atip_readwrites_08_subject_show_of_a_missing_subject_is_refused_quietly_and_writes_nothing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "7cd272aee8f1094478a1812fe4d322ca0be7995b5d9a2c8f7ac605e0d2342548"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "c5e3806744e604803aeea8898d8fd1f44abfee76",
+  "digest": "sha256:e3d148b2e5512d3527ea27ba110e5e4e86636cdba71266def666a62b5cde5b5c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "d190c746c425a734d9a14ad505a43eba1bbeb16b",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 96,
+  "scenario_id": "atip.readwrites.08",
+  "schema": 3,
+  "staging_id": "495e1f59",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

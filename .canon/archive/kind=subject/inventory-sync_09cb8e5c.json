@@ -1,0 +1,21 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-26T10:04:13.708551866Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-record-links"
+  ],
+  "digest": "sha256:1eade80bf13d28d940e4e309614e7a8505e5daf96c7850f798e8d97f386bd280",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "verifying",
+  "subject_id": "inventory-sync",
+  "summary": "",
+  "title": "Inventory: validated spec corpus into the scenario ledger"
+}

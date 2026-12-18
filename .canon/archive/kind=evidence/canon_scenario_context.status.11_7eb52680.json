@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-crate",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-crate"
+  },
+  "at": "2026-10-31T11:30:23.782883Z",
+  "authority": "unrecorded",
+  "code_tree": "2616c5f76f0225e15c6fd4a6e267a4cbab925413",
+  "digest": "sha256:a256798a8776e12dda5d44dc889734230b62d4885163bef619ec698ebd14fa55",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test status status_treats_an_invalid_coverage_policy_as_a_blocking_gap"
+  },
+  "evidence_note": {
+    "summary": "status: 1 passed, 0 failed, 28 filtered out @ 48824ebe"
+  },
+  "evidence_sha": "48824ebef2c708ffedff3e293f91d60cecb522e9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 245,
+  "scenario_id": "context.status.11",
+  "schema": 3,
+  "staging_id": "a3a2bd48",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

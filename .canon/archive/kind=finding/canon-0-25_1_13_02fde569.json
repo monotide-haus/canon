@@ -1,0 +1,23 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-025",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-025-1"
+  },
+  "at": "2026-10-21T12:31:06.316343923Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-25",
+  "digest": "sha256:5825c392ebeff4ac6e33badbcd86d9f620a8bcbd9747ccf6e5631e0c12f3040f",
+  "disposition": "open",
+  "kind": "finding",
+  "reviewer": "canon-reviewer-025",
+  "round": 1,
+  "scenario_ids": [
+    "report.dashboard.09"
+  ],
+  "schema": 3,
+  "seq": 13,
+  "severity": "should_fix",
+  "summary": "report_dashboard_09's 'too large' case sends Content-Length 65537 with a ~150-byte body: with the MAX_BODY check removed the server times out reading (READ_TIMEOUT 10s) and answers the same 400 DASHBOARD_BAD_REQUEST, so the 64 KiB guard is unproven; no case shows the refusal comes before the body is read (no headers-only request), and foreign Host is tried on 2 of the /api routes. By hand a 70123-byte body is refused at once with 'the body is 70123 bytes; the limit is 65536'. Standards pass."
+}

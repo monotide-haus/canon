@@ -1,0 +1,23 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-01T18:28:29.694549Z",
+  "authority": "unrecorded",
+  "change_id": "s43-findings-are-records",
+  "digest": "sha256:22ca8c6659633f3dd3b8700c903d1e8864e1b67ee6797749a1f9b8679657bec0",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/finding.rs",
+  "introduced_by": "e3c0860172352d284bb28bc6220edf8e7bad71e5",
+  "kind": "finding",
+  "resolution_sha": "ed946e958d85b1552008e2df9b930f72eeddbff6",
+  "reviewed_sha": "e3c0860172352d284bb28bc6220edf8e7bad71e5",
+  "reviewer": "Main",
+  "round": 4,
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "summary": "The round-3 commit message says its seven findings are `four defects round 2 introduced; three wrong facts I typed`, which omits seq1 and counts three wrong FIELDS as three findings - the fourth hand-typed miscount on this line, written while fixing the third"
+}

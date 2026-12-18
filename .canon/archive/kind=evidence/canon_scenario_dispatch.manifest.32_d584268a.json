@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-refusals",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-refusals"
+  },
+  "at": "2026-11-04T05:45:10.226680Z",
+  "attachments": [
+    {
+      "case": "dispatch_manifest_32_schema_error_adapter_file_invalid_states_the_exit_of_each_adapter_call",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "0b313248c0dd2e6b2df348cb4f40cb99cb529c301a6eec19b71cc73e84655d9c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d47d368cb18e577373ce8dfb015ee523c30f3cba",
+  "digest": "sha256:883671953d4276566fc42e715728ae59ddfad75153595ce3a1288c2ac4f92e43",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "c0e7c7b891827aa1f2ae9533e407569b815bef1a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 423,
+  "scenario_id": "dispatch.manifest.32",
+  "schema": 3,
+  "staging_id": "e8c8d374",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

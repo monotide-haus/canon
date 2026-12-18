@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "orchestrator-main",
+    "role": "orchestrator"
+  },
+  "approver": "Journey",
+  "at": "2026-11-06T17:37:41Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:1fd02667463476aec2bee35439a8f7341f5aa7d9981ff42d4d5ae85eed0a3d45",
+  "change_id": "canon-0-38-date-refusals",
+  "code_tree": "ca57826d766b036bf5441d11c4f7f646f7454fb5",
+  "digest": "sha256:5585c2df8caa6bb1f018d0b785447f1472440b8b37749e052c9e2c69722c1a95",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-06T17:37:41Z — \"승인 위임(2026-11-01 대화) 하의 사실 정정: 윤초 안내는 직전 초의 다음 초\" (relayed by orchestrator orchestrator-main via chat) (code tree ca57826d766b036bf5441d11c4f7f646f7454fb5) (brief sha256:1fd02667463476aec2bee35439a8f7341f5aa7d9981ff42d4d5ae85eed0a3d45)",
+  "meaning": "approval",
+  "reason": "승인 위임(2026-11-01 대화) 하의 사실 정정: 윤초 안내는 직전 초의 다음 초",
+  "relay": {
+    "actor": "orchestrator-main",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "승인 위임(2026-11-01 대화) 하의 사실 정정: 윤초 안내는 직전 초의 다음 초"
+}

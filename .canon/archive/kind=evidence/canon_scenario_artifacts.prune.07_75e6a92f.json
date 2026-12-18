@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-artifacts-prune",
+    "role": "implementer",
+    "session_id": "s-0-38-artifacts-prune"
+  },
+  "at": "2026-11-06T10:00:11.040208Z",
+  "attachments": [
+    {
+      "case": "artifacts_prune_07_a_delete_that_stops_part_way_says_what_was_deleted_and_the_rest_finishes",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "060b80809b11513726471b839e7ae355d83f3c00c97894f0c42510ed8d9f7d81"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b1b13a6bfb598c90bbfdac7343e28faab213ac6c",
+  "digest": "sha256:107d38cfc386facdf8e3b641655b8308a1ba094762d1b7a6acd8319a3a208291",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "3328e7aeccdb4880a3f069c6df67b72a86237961",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 21,
+  "scenario_id": "artifacts.prune.07",
+  "schema": 3,
+  "staging_id": "af00a35f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

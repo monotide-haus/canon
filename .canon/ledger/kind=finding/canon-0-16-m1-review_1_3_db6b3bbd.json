@@ -1,0 +1,22 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-016-m1",
+    "role": "reviewer",
+    "session_id": "review-016-m1"
+  },
+  "at": "2026-10-11T16:13:41.793240Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-16-m1-review",
+  "digest": "sha256:d6a570d8bb3388b59c6cd8d18befe17970301839b35bbd99a7bf0b85eb4b29f5",
+  "disposition": "fixed",
+  "kind": "finding",
+  "resolution_sha": "5585b77fca86016bf434a3df365b1865ffd07593",
+  "reviewed_sha": "7294350dfc02a61cfff619cd534568922e25df79",
+  "reviewer": "canon-reviewer-016-m1",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "context.status.63 never checked the human step for each refused approval case because the report was capped"
+}

@@ -1,0 +1,23 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-050",
+    "role": "reviewer"
+  },
+  "at": "2026-12-05T05:36:28.068152Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-50-atip-0-7",
+  "code_tree": "b1618f87ba3790620b7088ef82e3ae01be6fd615",
+  "digest": "sha256:3d1cbd64694d011568833056e26ea0fa7cf3bd1120b1259ee706f53c61572fe4",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "92a5fafe69a46ddc0f87e47b1fe0af2b10ef70e8",
+  "reviewer": "plan-reviewer-050",
+  "round": 6,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "F6 acceptance lacks the same-ref repeat (data.unchanged true); a relay carrying ref breaks matching_approval equality against the ref-less policy record",
+  "worktree_dirty": false
+}

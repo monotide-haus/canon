@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-42",
+    "role": "implementer",
+    "session_id": "s-0-42-impl"
+  },
+  "at": "2026-11-16T12:54:42.679050419Z",
+  "attachments": [
+    {
+      "case": "context_outline_opens_with_a_status_pointer_and_leaves_json_unchanged",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e572c2d5778721bb6cf3039dd7160ac9ff2ab96ee2db2da6404feb2820a89614"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "7368ebf477da839ae134cccfc86b83aece897005",
+  "digest": "sha256:578745a780986fce7888e12e6d8c31d18fd5d6d8e27340142054d49bc6dc0b35",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "the scenario cases re-bound to the workspace nextest run (4162 passed, 2 skipped) from the clean tree at dc26292cd; they carry no scenario id in their names, so bound by --report-case, the same cases as the record before"
+  },
+  "evidence_sha": "dc26292cd2dab9113966d0b992ead0fdd2922484",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1724,
+  "scenario_id": "context.capability.12",
+  "schema": 3,
+  "staging_id": "5eb05704",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

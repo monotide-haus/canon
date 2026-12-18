@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26"
+  },
+  "at": "2026-10-26T19:41:01.484891119Z",
+  "attachments": [
+    {
+      "case": "evidence_attach::tests::evidence_add_84_all_cases_binds_every_case",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/030-junit-canon.xml",
+      "sha256": "3311b701b05709376c4e9249c8ab4219c5603d65062d022a77fe5f84d07e8e47"
+    },
+    {
+      "case": "evidence_add_84_a_task_report_without_a_scenario_binds_every_case",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/030-junit-canon.xml",
+      "sha256": "3311b701b05709376c4e9249c8ab4219c5603d65062d022a77fe5f84d07e8e47"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "86779563bdaf9bb2a2dfff7f4bc7cd6f8f2b60a7",
+  "digest": "sha256:4483271bc31fc9de8d1a707a9e63c938b84db16c1457b90c5d700cd85f71da4b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/030-junit-canon.xml"
+  },
+  "evidence_sha": "bdf0ac42680d33c7a44b528115190303445447ab",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 194,
+  "scenario_id": "evidence.add.84",
+  "schema": 3,
+  "staging_id": "b784a3a2",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

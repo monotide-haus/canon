@@ -1,0 +1,20 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:22:04.606482Z",
+  "authority": "unrecorded",
+  "digest": "sha256:dc8be785945b55db65d77a40c965af90b076849dbc4160800abc256f028b260b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "canon gate check"
+  },
+  "kind": "evidence",
+  "run_seq": 17,
+  "schema": 3,
+  "staging_id": "7587eab05c03",
+  "task_id": "s48-the-whole-surface-specced#4.3",
+  "verification": "faithful"
+}

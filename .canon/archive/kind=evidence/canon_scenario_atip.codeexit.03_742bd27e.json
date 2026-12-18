@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl052",
+    "role": "implementer",
+    "session_id": "s-0-52-impl"
+  },
+  "at": "2026-12-07T12:59:43.787983641Z",
+  "attachments": [
+    {
+      "case": "atip_codeexit_03_gate_promote_with_two_refused_records_is_exit_2_with_two_details_and_no_data",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "e8b7c06f99efc6337eba76e5b7e35892cdd73717e734f8c71ada418f1c9aae90"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b6f859a4032ba0c1cdce6f1fd1eee8261b04f7d5",
+  "digest": "sha256:73bbadb92026f8aede1b204f1f0cae0fc5d08b8af24feeafef1e0d4e2e3b768d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at d6022a186e34c66b018ab5727443c86dd63e7f11 on forca-canon-e77bf8d8 (full052.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "d6022a186e34c66b018ab5727443c86dd63e7f11",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 468,
+  "scenario_id": "atip.codeexit.03",
+  "schema": 3,
+  "staging_id": "191034ff",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

@@ -1,0 +1,21 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-26T21:11:31.324029896Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-spec-backfill"
+  ],
+  "digest": "sha256:17f7f93fb2fb83518efb1742e9935a012491d4792c697e0a3c97e87be75cf468",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "subject_id": "retrieve-guidance",
+  "summary": "",
+  "title": "Retrieve: role and regime scoped strategy memory"
+}

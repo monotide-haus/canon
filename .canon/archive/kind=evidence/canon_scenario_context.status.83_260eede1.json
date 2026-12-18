@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-crate",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-crate"
+  },
+  "at": "2026-10-31T11:23:13.892752Z",
+  "attachments": [
+    {
+      "case": "context_status_83_no_advisories_keeps_the_human_stop_and_approve_ignores_advisories",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-crate-junit.xml",
+      "sha256": "e04569c05853e7bb1cdc7aca76148a32532e02c37f3954818756e9c407e5d0fa"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "2616c5f76f0225e15c6fd4a6e267a4cbab925413",
+  "digest": "sha256:69cc3eda4d1877fc74d8c37e97b563b1881689a3740d4e9165477308d564ece5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-33-atip-crate-junit.xml"
+  },
+  "evidence_sha": "48824ebef2c708ffedff3e293f91d60cecb522e9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 218,
+  "scenario_id": "context.status.83",
+  "schema": 3,
+  "staging_id": "70ab5de9",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

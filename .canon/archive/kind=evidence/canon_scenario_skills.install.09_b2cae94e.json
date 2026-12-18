@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-10T14:10:04.364980Z",
+  "authority": "unrecorded",
+  "digest": "sha256:e778ff4b4d84df8b92455b27c475ad313f0d251dd02bc9ad55797fa74d3a648e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test skills_install canonical_legacy_codex_migration_"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 12,
+  "scenario_id": "skills.install.09",
+  "schema": 3,
+  "staging_id": "ed4bbfcfb9a9",
+  "verification": "faithful"
+}

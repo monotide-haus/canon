@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-wf",
+    "role": "implementer",
+    "session_id": "wf058-impl"
+  },
+  "at": "2026-12-16T20:13:01.412178Z",
+  "attachments": [
+    {
+      "case": "workflow_compose_01_a_three_layer_chain_resolves_to_its_effective_steps",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "4467f4e6f4de09b813e5b590d4ff42e2a512711fa847e65c3919a5a90c1b89f4"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "15e731e627ee393287db265542db1c5b546cce5d",
+  "digest": "sha256:2e1fb122b5f0f1410a765d5b1ef051e7e9301a247f2b11eeb8b27497b8a9ef19",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli --test workflows"
+  },
+  "evidence_sha": "30f64d4cb572f5a64b07b05f249b465bb655f25b",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1,
+  "scenario_id": "workflow.compose.01",
+  "schema": 3,
+  "staging_id": "e3378b2e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

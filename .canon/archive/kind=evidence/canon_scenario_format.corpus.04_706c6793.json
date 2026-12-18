@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-028",
+    "role": "implementer",
+    "session_id": "canon-impl-028-2"
+  },
+  "at": "2026-10-23T14:24:38.988435198Z",
+  "authority": "unrecorded",
+  "code_tree": "54e8398434596ae2a031bdb2368efe1b8b19aff3",
+  "digest": "sha256:a3272474940a40eca01a74799a9c2bdc3b47592b2b4ef0600f4e6aa525c2d9c8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-fmt --test fixtures_check fmt_check_flags_the_flat_feature_partition_as_layout_violation"
+  },
+  "evidence_note": {
+    "summary": "fixtures_check fmt_check_flags_the_flat_feature_partition_as_layout_violation: 1 passed, 0 failed, 2 filtered out @ 271f2054"
+  },
+  "evidence_sha": "271f205407c281f5b00a7f62309c3f24a7fdb5bc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 21,
+  "scenario_id": "format.corpus.04",
+  "schema": 3,
+  "staging_id": "8cfe58605484",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

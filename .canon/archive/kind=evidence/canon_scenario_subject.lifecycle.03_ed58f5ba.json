@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-39",
+    "role": "implementer",
+    "session_id": "s-0-39-impl"
+  },
+  "at": "2026-11-08T09:45:47.698309Z",
+  "attachments": [
+    {
+      "case": "the_forward_status_chain_advances_and_folds_to_one_row",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "c2cb3ff70e95b829e5cabaadac268a7cfa2c98aa6946a3716c6d319f0986afc6"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b9562dad12a2f04f09b8e3fca72e098f3876cef0",
+  "digest": "sha256:484e5e4aa328d0ca8d5d562b82125bb7464cb34a9a5da8a256ee8761118baf03",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "0.39 gate clean: the same cases re-run on the current tree: cargo nextest run --workspace (default profile, 4001 tests)"
+  },
+  "evidence_sha": "d440295197b624ae2be1315fdfb170dbb9e61959",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1403,
+  "scenario_id": "subject.lifecycle.03",
+  "schema": 3,
+  "staging_id": "3834d829",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

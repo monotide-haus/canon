@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "canon-BEA",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-02T17:01:06Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:aaebfcdbe7a43702d27f8f3fd22861b31023bf1462ef361c6e2aa4ecdaeb0592",
+  "change_id": "canon-0-48-batch-evidence-stale-brief",
+  "code_tree": "65090dbdab91e40aa6ee9cce113f5ac99b0e68c9",
+  "digest": "sha256:826b81128c36c07ab5cf4b2a00e0bc11321c9c542f6d201f25dabaaf28bd4dbc",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-02T17:01:06Z — \"Owner's sleep delegation (2026-12-03: 데이터 삭제·핵심 아키텍처·stable 계약 파기만 아침 보고, 나머지는 자율) and standing rule (2026-12-01: P0/P1은 고쳐서 없어지면 위임 통과). Not breaking. Independent plan review r2 approve, no P0/P1. The owner did not read the brief.\" (relayed by orchestrator canon-BEA via chat) (code tree 65090dbdab91e40aa6ee9cce113f5ac99b0e68c9) (brief sha256:aaebfcdbe7a43702d27f8f3fd22861b31023bf1462ef361c6e2aa4ecdaeb0592)",
+  "meaning": "approval",
+  "reason": "Owner's sleep delegation (2026-12-03: 데이터 삭제·핵심 아키텍처·stable 계약 파기만 아침 보고, 나머지는 자율) and standing rule (2026-12-01: P0/P1은 고쳐서 없어지면 위임 통과). Not breaking. Independent plan review r2 approve, no P0/P1. The owner did not read the brief.",
+  "relay": {
+    "actor": "canon-BEA",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "Owner's sleep delegation (2026-12-03: 데이터 삭제·핵심 아키텍처·stable 계약 파기만 아침 보고, 나머지는 자율) and standing rule (2026-12-01: P0/P1은 고쳐서 없어지면 위임 통과). Not breaking. Independent plan review r2 approve, no P0/P1. The owner did not read the brief."
+}

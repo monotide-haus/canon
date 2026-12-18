@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26"
+  },
+  "at": "2026-10-26T19:41:01.484891119Z",
+  "attachments": [
+    {
+      "case": "evidence_add_94_a_cucumber_embedding_is_stored_by_digest",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/030-junit-canon.xml",
+      "sha256": "3311b701b05709376c4e9249c8ab4219c5603d65062d022a77fe5f84d07e8e47"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "86779563bdaf9bb2a2dfff7f4bc7cd6f8f2b60a7",
+  "digest": "sha256:d3720b5a9011b3e42a80f148e7c96af4e0b1b509c99c991624846eebbf01a4af",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/030-junit-canon.xml"
+  },
+  "evidence_sha": "bdf0ac42680d33c7a44b528115190303445447ab",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 200,
+  "scenario_id": "evidence.add.94",
+  "schema": 3,
+  "staging_id": "4299bb19",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

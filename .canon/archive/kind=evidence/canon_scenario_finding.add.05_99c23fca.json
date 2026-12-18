@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.019842Z",
+  "authority": "unrecorded",
+  "digest": "sha256:13c5159b40346f10d68616a8b25d97f912ef91512f69b8f5cc5c0393469c4315",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib a_well_formed_sha_that_names_no_commit_is_refused_by_flag_name"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "finding.add.05",
+  "schema": 3,
+  "staging_id": "3bfce8dfa2d0",
+  "verification": "faithful"
+}

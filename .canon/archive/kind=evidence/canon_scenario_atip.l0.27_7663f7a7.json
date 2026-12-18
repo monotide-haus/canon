@@ -1,0 +1,51 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-split",
+    "role": "implementer",
+    "session_id": "s-0-35-split"
+  },
+  "at": "2026-11-03T11:54:25.283065Z",
+  "attachments": [
+    {
+      "case": "atip_l0_27_the_check_catches_an_old_name_that_comes_back",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "68d8ba446fdae8bdeda1fb136b77e13d9ee8ff79a58d99af596ee7412f1a9e33"
+    },
+    {
+      "case": "atip_l0_27_the_check_catches_an_old_shape_that_comes_back",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "68d8ba446fdae8bdeda1fb136b77e13d9ee8ff79a58d99af596ee7412f1a9e33"
+    },
+    {
+      "case": "atip_l0_27_no_guide_page_dashboard_or_eval_script_spells_an_old_name",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "68d8ba446fdae8bdeda1fb136b77e13d9ee8ff79a58d99af596ee7412f1a9e33"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "61fdc209489e4c29a74bcdc19c9989b641e68b00",
+  "digest": "sha256:88bd14d36bb9fabd56fd142b4a74333d837c5bcfac54b2aa8cf2ebf694d38acf",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml,target/nextest/atip/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "canon-0-35-split-atip-check: cargo nextest run --workspace (default profile, atip-check left out by default-filter, 3732 passed) and --profile atip (the checker crate's own 369 passed), from the clean worktree at the commit of the change"
+  },
+  "evidence_sha": "087e2e68bac6c7465e31d18e565834872a367586",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 215,
+  "scenario_id": "atip.l0.27",
+  "schema": 3,
+  "staging_id": "7320878b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

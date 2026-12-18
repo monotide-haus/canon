@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "017-p2-impl",
+    "role": "implementer",
+    "session_id": "017-p2-impl"
+  },
+  "at": "2026-10-12T10:41:17.312208Z",
+  "authority": "unrecorded",
+  "digest": "sha256:37e20dda66c5bfcacdc016c31e578c9a7b4e195c16d0f0a4d3159fc0a294dd3a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test subject evidence_add_72_an_external_change_is_answered_in_a_canon_brief_and_its_rows_still_flip"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 52,
+  "scenario_id": "evidence.add.72",
+  "schema": 3,
+  "staging_id": "82247dac3ca7",
+  "verification": "faithful"
+}

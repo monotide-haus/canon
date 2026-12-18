@@ -1,0 +1,20 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "Journey",
+    "role": "human"
+  },
+  "approver": "Journey",
+  "at": "2026-10-26T12:59:30Z",
+  "authority": "decision:direct",
+  "brief_digest": "sha256:46727e0da7a479bdd158357366a9ebe3ccad1ce759d05c367d06f7f2bf0336b3",
+  "change_id": "canon-0-30-ledger-naming",
+  "digest": "sha256:8e0ab445cc293c5fd3c2a7623990bcfedbc061ade11d12999684c8cf55e31ca6",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-10-26T12:59:30Z — \"레츠고\" (brief sha256:46727e0da7a479bdd158357366a9ebe3ccad1ce759d05c367d06f7f2bf0336b3)",
+  "meaning": "approval",
+  "reason": "레츠고",
+  "schema": 3,
+  "state": "approved",
+  "words": "레츠고"
+}

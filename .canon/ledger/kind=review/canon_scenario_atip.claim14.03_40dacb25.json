@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-47",
+    "role": "reviewer",
+    "session_id": "s-0-47-rev"
+  },
+  "at": "2026-12-01T15:57:58.760037243Z",
+  "authority": "unrecorded",
+  "code_tree": "081eaade04ffab3125ebee617d3d9518e1b7d584",
+  "digest": "sha256:7c6981e131f903303617ac8ab01867d72cd518b92ea8d10804b560cd1e9f2143",
+  "kind": "review",
+  "pin": "aac742f18d94326b45e77d57d584cd0727c62e25",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_claim14_03_a_command_document_carries_the_call_surface_only"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "222c13111a4e1a48b6e7e5983e22521dc02323f5441f76980d477e4b0312eee5",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-47-storage-local-mode/brief.md"
+  },
+  "review_id": "01M8S57FK8VTKNEH6VD1CDF3PF",
+  "reviewer": "rev-0-47",
+  "reviewer_harness": "omp",
+  "scenario_id": "atip.claim14.03",
+  "schema": 3,
+  "worktree_dirty": false
+}

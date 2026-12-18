@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-rename",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-rename"
+  },
+  "at": "2026-11-04T03:11:40.070866Z",
+  "attachments": [
+    {
+      "case": "atip_planjcs_10_a_purge_preview_and_a_refused_commit_leave_the_tree_as_it_was",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "77681cdc9de998571ea22e5795a6ef27aaaed9993cae4e9db6e908807aa91831"
+    },
+    {
+      "case": "atip_planjcs_10_a_refused_commit_without_the_lock_file_leaves_the_tree_byte_identical",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "77681cdc9de998571ea22e5795a6ef27aaaed9993cae4e9db6e908807aa91831"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "fd1e8c18fb20f8275319def81b07c9b0bc728663",
+  "digest": "sha256:cac544edf0eeddbc9f823a8ca52c0945f983a2e4ab33ebcc81f98e804e90d0d1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "030701e96eebda8cd3585529b39bc4e5cc704e35",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 123,
+  "scenario_id": "atip.planjcs.10",
+  "schema": 3,
+  "staging_id": "3344e923",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-09T05:30:19.747521Z",
+  "authority": "unrecorded",
+  "digest": "sha256:7dd0d5d3f4e6625153ae383098187e074e3bd2b872839fd8729d931b2c1bc3ff",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test gate evidence_add_with_an_artifact_binds_path_and_digest_and_refuses_an_outside_file"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 15,
+  "scenario_id": "evidence.add.12",
+  "schema": 3,
+  "staging_id": "ef82c7095950",
+  "verification": "faithful"
+}

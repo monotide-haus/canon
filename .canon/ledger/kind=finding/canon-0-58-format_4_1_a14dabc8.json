@@ -1,0 +1,30 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-058a-s3",
+    "role": "reviewer",
+    "session_id": "a8b86ef3-db26-4ec5-aa9f-e246768f2088"
+  },
+  "at": "2026-12-16T17:07:18.136611Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:2538ece13545f44a0d2fddbe76a715de0450af48ce3294dcead3d82686a8d0a4",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:99",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "Brief lines 99–104 and 309 specify per-kind dispatch and hybrid refusal",
+  "resolution_code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "resolution_sha": "f05b65c931c89eb035fd4fad79d4edff5aef018f",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9ZT0M7FQ94JBVA2P2FGE79R",
+  "reviewed_sha": "608d5de3001ce635430ba0ede6e81859332dd31c",
+  "reviewer": "canon-reviewer-058a-s1",
+  "round": 4,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "P1: The brief promises backward compatibility without defining generation-specific dispatch and validation across all readers. Conditional fields alone permit old/new hybrids.",
+  "worktree_dirty": false
+}

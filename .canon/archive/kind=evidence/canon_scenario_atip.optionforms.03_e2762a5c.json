@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48",
+    "role": "implementer",
+    "session_id": "s-0-48-impl"
+  },
+  "at": "2026-12-02T18:33:33.943882423Z",
+  "attachments": [
+    {
+      "case": "atip_optionforms_03_evidence_add_records_the_approval_signed_over_the_time_written_in_any_rfc_3339_spelling",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "74ada8cff39985d27c2fe694ca2d455a9face60cd48d955a8f19a0466bfa9a5d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6f3b83d101b68012f0192401301f112890300f66",
+  "digest": "sha256:09708685a890613eca3a0a741b574b141573f2af9793a4ddd0d2f84e8b9cb7a8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3797 passed, 1 skipped) from the clean tree at b74498ec3, --rev b74498ec3, Rust 1.100.0"
+  },
+  "evidence_sha": "b74498ec372af5347688a9031aaebbd669050111",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 268,
+  "scenario_id": "atip.optionforms.03",
+  "schema": 3,
+  "staging_id": "e54f9f5b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

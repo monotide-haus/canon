@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:00.460754Z",
+  "authority": "unrecorded",
+  "digest": "sha256:cefd519932fee703f528c266f932a1eccf3c853d1f4ba9dcacc24bf679d3f9eb",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib feature_new_still_writes_under_the_lone_configured_root_with_no_project_flag"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 4,
+  "scenario_id": "authoring.scaffold.04",
+  "schema": 3,
+  "staging_id": "3f5160736d77",
+  "verification": "faithful"
+}

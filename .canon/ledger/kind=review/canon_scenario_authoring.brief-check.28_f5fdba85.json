@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "reviewer",
+    "session_id": "ses_d215f81f4e5952b8f0c47c49"
+  },
+  "at": "2026-12-15T04:17:55.517213Z",
+  "authority": "unrecorded",
+  "code_tree": "4c175dd99856487dab1ef863f3d1c00b7bef7606",
+  "digest": "sha256:4dfe567e8b4b0e14ff88c378619c9ec1ea411c3d006bf233bbf0ae5004affab3",
+  "kind": "review",
+  "pin": "38c93f9473de3f510e9efabb03e315441a06be3a",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:authoring_brief_check_28_a_weak_or_redundant_phrase_is_reported_outside_code_spans"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "099d93703212eb7301d3e971ee063bc1b773208b99ebdfd2cf18769bc1507e41",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-55-japanese/brief.md"
+  },
+  "review_id": "01M9VYQPSXWS8ESXFG6MVGYPTS",
+  "reviewer": "canon-owner",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-opus-5-5",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "authoring.brief-check.28",
+  "schema": 3,
+  "worktree_dirty": false
+}

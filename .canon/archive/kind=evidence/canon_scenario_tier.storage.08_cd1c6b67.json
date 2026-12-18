@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T14:16:33.531392379Z",
+  "authority": "unrecorded",
+  "code_tree": "c3f3f7c271120eb5372352773b42a933a34c569e",
+  "digest": "sha256:856bfa1d9251e2db8494576002937b4c47a1aad869900dcb6d04fdb58de02ed5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-store --lib fold::tests::latest_at_wins_per_key"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-store --lib fold::tests::latest_at_wins_per_key: passes in the workspace nextest run at 11acda0de (3980 passed, 1 skipped, Rust 1.100.0)"
+  },
+  "evidence_sha": "11acda0de760a28d1930db96b60826c66cee66a8",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 328,
+  "scenario_id": "tier.storage.08",
+  "schema": 3,
+  "staging_id": "a9e89963",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

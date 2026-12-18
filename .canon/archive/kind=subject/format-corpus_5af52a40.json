@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T09:46:55.805840Z",
+  "authority": "unrecorded",
+  "digest": "sha256:d3285c156e52c0b12c4c2fd0f2b7c18b545ea71b66463403bb805f73b52e380a",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "verifying",
+  "subject_id": "format-corpus",
+  "summary": "",
+  "title": "Format: corpus validation against canon's format"
+}

@@ -1,0 +1,27 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-028",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-028-2"
+  },
+  "at": "2026-10-23T15:08:43.620692031Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-28",
+  "code_tree": "7c7d06847373654dafedac3630eedcda014eea0e",
+  "digest": "sha256:7bea446a678c62a6fa3522782c31e492876431c98fe2abb96717e9684a391319",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/tests/ingest.rs:177-195",
+  "kind": "finding",
+  "reviewed_sha": "7e95cd1df901a7bcf04861ca597da3414ed794ad",
+  "reviewer": "canon-reviewer-028",
+  "round": 2,
+  "scenario_ids": [
+    "ingest.sessions.14"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "Standards pass: ingest.sessions.14 'ingest fails with a config error' is asserted only as !status.success(). Mutation confirmed: panicking on a zero bound (ingest.rs before the max==0 check) keeps both tests green; assert exit 2 and the config error",
+  "worktree_dirty": false
+}

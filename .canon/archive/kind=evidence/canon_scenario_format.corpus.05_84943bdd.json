@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:21:15.891902972Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:95248fbcd6607e919ab2b0e95d105ba04323ead8ab1d3c4f69d41ec119deeb08",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-fmt --test fixtures_check fmt_check_flags_assets_lock_as_a_fourth_ad_hoc_format"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 40,
+  "scenario_id": "format.corpus.05",
+  "schema": 3,
+  "staging_id": "6698bb17",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-refusals",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-refusals"
+  },
+  "at": "2026-11-04T05:45:10.226680Z",
+  "attachments": [
+    {
+      "case": "skills_install_72_a_write_failure_keeps_earlier_ids_and_skips_the_rest",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "0b313248c0dd2e6b2df348cb4f40cb99cb529c301a6eec19b71cc73e84655d9c"
+    },
+    {
+      "case": "skills_install_72_repeated_ids_count_once_and_one_id_prints_as_before",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "0b313248c0dd2e6b2df348cb4f40cb99cb529c301a6eec19b71cc73e84655d9c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d47d368cb18e577373ce8dfb015ee523c30f3cba",
+  "digest": "sha256:3851e0eee63e954cd25fb6c7180ab33861d85de718c642e83861dd308d8affba",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "c0e7c7b891827aa1f2ae9533e407569b815bef1a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 579,
+  "scenario_id": "skills.install.72",
+  "schema": 3,
+  "staging_id": "164d2940",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

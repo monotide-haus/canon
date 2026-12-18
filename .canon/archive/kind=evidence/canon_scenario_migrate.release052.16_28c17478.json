@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl052",
+    "role": "implementer",
+    "session_id": "s-0-52-impl"
+  },
+  "at": "2026-12-07T16:04:53.825358250Z",
+  "attachments": [
+    {
+      "case": "migrate_release052_16_init_writes_the_current_line_of_every_row",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "04de3d7a45add3999ed3db5c5864d61b44569fec7df651f439a839425cdecf75"
+    },
+    {
+      "case": "migrate_release052_16_a_line_changed_by_hand_or_split_by_another_stays",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "04de3d7a45add3999ed3db5c5864d61b44569fec7df651f439a839425cdecf75"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a521a660fa760ea9bd4dd9109fba066474fa9436",
+  "digest": "sha256:0f18e3b977896801128c3e423fae7b3c1cfd10ce88730f8a500ef409644d8a98",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 4d763be4fc188657e4008a33a3428112ee2280a6 on forca-canon-e77bf8d8 (full052.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "4d763be4fc188657e4008a33a3428112ee2280a6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 4,
+  "scenario_id": "migrate.release052.16",
+  "schema": 3,
+  "staging_id": "00367eb3",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

@@ -1,0 +1,21 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-r2",
+    "role": "reviewer"
+  },
+  "at": "2026-10-09T05:55:56.875821Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-13-review",
+  "digest": "sha256:4f747ac701eeb9fc3fdf0383df6cfdf947eacbb63e58fc9e916dc3020322ac43",
+  "disposition": "fixed",
+  "kind": "finding",
+  "resolution_sha": "2a6e4e020a6b2e8a9bd220fb2640b34d33f817c8",
+  "reviewed_sha": "b556ab7529a332aa0b28d0a0f98bdd62fcbb9a63",
+  "reviewer": "canon-reviewer-g5",
+  "round": 1,
+  "schema": 3,
+  "seq": 11,
+  "severity": "should_fix",
+  "summary": "Surface-partition evidence omits the optional-segment acceptance half of its scenario."
+}

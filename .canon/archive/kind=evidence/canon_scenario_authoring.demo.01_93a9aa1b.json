@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-designrefs",
+    "role": "implementer",
+    "session_id": "01a278c1-8c2e-753a-8698-992e4ef240d0"
+  },
+  "at": "2026-12-15T09:17:51.111569Z",
+  "attachments": [
+    {
+      "case": "authoring_demo_01_demo_init_scaffolds_a_demo_repo_whose_gate_starts_red",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "85eae2be5b6f1f5eb3c6188c920a106e4356d670",
+  "digest": "sha256:a35c35f25189f9b90eb517af728a42e1dd72e5d853601fd1cd66c8f2b0e21e6f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "66e427a5fdfa524d7bccde49e7e2a6d9c7b2b3d6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 246,
+  "scenario_id": "authoring.demo.01",
+  "schema": 3,
+  "staging_id": "8dabd22b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

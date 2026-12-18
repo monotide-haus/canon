@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-08T14:06:59.641926Z",
+  "authority": "unrecorded",
+  "digest": "sha256:e7004bc805428b364d167000c3dd4e4959427fe7274c8099673a2322e33c8d13",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib a_malformed_spec_coverage_surfaces_as_invalid_and_a_valid_one_names_its_cases"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 11,
+  "scenario_id": "context.capability.11",
+  "schema": 3,
+  "staging_id": "d5e1a7410126",
+  "verification": "faithful"
+}

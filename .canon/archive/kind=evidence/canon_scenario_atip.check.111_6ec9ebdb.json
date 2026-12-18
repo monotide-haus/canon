@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-0-35",
+    "role": "implementer",
+    "session_id": "s-0-35-check"
+  },
+  "at": "2026-11-02T11:29:43.622524Z",
+  "attachments": [
+    {
+      "case": "atip_check_111_the_vendored_schema_doc_is_the_published_v1_2_0_and_one_changed_character_breaks_the_pin",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-check-1-2-junit.xml",
+      "sha256": "1db837335213196e97a6c88fbce73d37ab57600e261394d4c97991b564f84403"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "0107e2fe355820f1bd0b24ed8959ecd0792fc74f",
+  "digest": "sha256:3b309deeda97be1eade6d918dd9674ba4e659747e2615e55c67687954c664875",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-check-1-2-junit.xml"
+  },
+  "evidence_sha": "f338a072f3a73ebaa76d86b53d8f3b2fcb36b32e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 533,
+  "scenario_id": "atip.check.111",
+  "schema": 3,
+  "staging_id": "f734f534",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-09T05:22:35.684450Z",
+  "authority": "unrecorded",
+  "digest": "sha256:270c362f0f8dc91cf53b2e67c640a71685970ce51279fb18d5e2e65ef675affc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test query_tier_degradation pg_routed_kind_query_fails_naming_pg_and_the_no_live_dsn_reason"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 11,
+  "scenario_id": "query.read.08",
+  "schema": 3,
+  "staging_id": "b8a4e3d838eb",
+  "verification": "faithful"
+}

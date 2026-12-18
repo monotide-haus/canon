@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-36-refusals",
+    "role": "reviewer",
+    "session_id": "s-0-36-refusals-rev-b"
+  },
+  "at": "2026-11-04T10:42:42.063502Z",
+  "authority": "unrecorded",
+  "code_tree": "c9a5819061188acb352b7288b65c62ad458fcd38",
+  "digest": "sha256:eb322abb4330e055e87b94edcb26f952e3df52a2f816023a5a5d03e4317d314f",
+  "kind": "review",
+  "pin": "401ecbcad1607f3d3352b54c9f12e88a52b63fe1",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:report_dashboard_14_a_selected_brief_edited_after_the_page_read_it_refuses_all_of_them"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "2b7eb7144eb3f097ced784a91d123934ef65ded961560fd1deaa37c5c4bda35e",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-36-codes-refusals/brief.md"
+  },
+  "review_id": "01M6K2ES8FXF5VMVE0MA02T1GE",
+  "reviewer": "rev-0-36-refusals",
+  "scenario_id": "report.dashboard.14",
+  "schema": 3,
+  "worktree_dirty": false
+}

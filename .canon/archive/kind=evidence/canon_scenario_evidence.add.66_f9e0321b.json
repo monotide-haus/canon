@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "final-fix-016"
+  },
+  "at": "2026-10-11T17:33:14.806826Z",
+  "authority": "unrecorded",
+  "digest": "sha256:1ae5ffbb925e9577ed74c1a843f41fe6471aab4926415c4c9046ce9ce21b59b9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib artifact_store::tests::evidence_add_66"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 40,
+  "scenario_id": "evidence.add.66",
+  "schema": 3,
+  "staging_id": "1c5dad030d62",
+  "verification": "faithful"
+}

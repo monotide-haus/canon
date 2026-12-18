@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl051",
+    "role": "implementer",
+    "session_id": "s-0-51-impl"
+  },
+  "at": "2026-12-06T12:54:17.074161620Z",
+  "attachments": [
+    {
+      "case": "atip_release050_10_a_subject_with_no_junit_evidence_has_no_evidence_member",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "17c1541472cbf93711478c4f7cfaf6412012de91b9e630dedbe4eef4124b51e8"
+    },
+    {
+      "case": "atip_release050_10_an_unreadable_report_leaves_the_total_out_and_warns_once",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-workspace.xml",
+      "sha256": "17c1541472cbf93711478c4f7cfaf6412012de91b9e630dedbe4eef4124b51e8"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "adc3a604041ced13eae296f9f1bf9318b24a883b",
+  "digest": "sha256:c0fbb6b543381b52c018a9b0dec2554154b9a01bdf080e4f893e711dbfcc12bf",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 7cb3742375bca250876f07633ec91ee2fc78d2d1 on forca-canon-e77bf8d8 (full.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "7cb3742375bca250876f07633ec91ee2fc78d2d1",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 32,
+  "scenario_id": "atip.release050.10",
+  "schema": 3,
+  "staging_id": "a8359b4b",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

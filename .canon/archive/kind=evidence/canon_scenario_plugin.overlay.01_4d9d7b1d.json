@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.105026Z",
+  "authority": "unrecorded",
+  "digest": "sha256:0b4e467f4e916aef05ff7dedd04468798071a6f3cadfcd832d490cdc3e563fbc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-plugin --lib well_formed_body_passes_validation"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1,
+  "scenario_id": "plugin.overlay.01",
+  "schema": 3,
+  "staging_id": "7cfa3a337a12",
+  "verification": "faithful"
+}

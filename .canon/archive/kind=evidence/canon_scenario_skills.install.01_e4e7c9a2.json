@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.725989Z",
+  "authority": "unrecorded",
+  "digest": "sha256:0ea5bc4e937eafe059292ae31651e2f0b516b645f088c8619ca860834175265f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test skills_install install_materializes_claude_and_codex_and_lock"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1,
+  "scenario_id": "skills.install.01",
+  "schema": 3,
+  "staging_id": "f6c770d48cc2",
+  "verification": "faithful"
+}

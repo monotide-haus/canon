@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "m2-impl"
+  },
+  "at": "2026-10-11T15:45:38.593399Z",
+  "authority": "unrecorded",
+  "digest": "sha256:c370d68e47e4edff9b2dc6dabdcd754ce6c086d694d4cb71c2062ff6bb0ac733",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test write_path a_deleted_scenario_is_removed_the_same_way_by_a_refresh_and_by_a_full_sync"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 16,
+  "scenario_id": "inventory.sync.43",
+  "schema": 3,
+  "staging_id": "6a5d534bd031",
+  "verification": "faithful"
+}

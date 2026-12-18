@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "017-p2-impl",
+    "role": "implementer",
+    "session_id": "017-p2-impl"
+  },
+  "at": "2026-10-12T10:41:18.357848Z",
+  "authority": "unrecorded",
+  "digest": "sha256:6bc73e9a0feb4ed96796a58e1e3bf2162796aa469425d00b2fddf1e1f468f7eb",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test subject subject_lifecycle_25_an_approved_line_in_a_comment_or_fence_does_not_ship"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 28,
+  "scenario_id": "subject.lifecycle.25",
+  "schema": 3,
+  "staging_id": "66dcce0aa65f",
+  "verification": "faithful"
+}

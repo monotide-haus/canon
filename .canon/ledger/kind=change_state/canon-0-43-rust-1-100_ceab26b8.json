@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "planner-oco",
+    "role": "planner"
+  },
+  "approver": "journey",
+  "at": "2026-11-17T09:53:19Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:2d1d80a1a24533a93bfff1f7d9c9c4a0f0d29c552b9aec2428a37e5090647071",
+  "change_id": "canon-0-43-rust-1-100",
+  "code_tree": "0c6fb013d928439f3157a3b1ad6c0ef35fe8d5eb",
+  "digest": "sha256:2db4c7386ecb9eb20a17ae6fb9b7e5bb05d7e6c0d9c362dbbdeb393e7d864159",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-11-17T09:53:19Z — \"오너가 채팅에서 오케스트레이터에게 0.43 승인을 위임함 (2026-11-17 ask: '응'). 툴체인 1.100 상향은 오너 요청(Senna 경유 Buzz f274eaa0). 독립 계획 리뷰 1라운드 approve(P0/P1 없음), P2/P3 반영. 오너는 브리프 본문을 읽지 않음.\" (relayed by planner planner-oco via chat) (code tree 0c6fb013d928439f3157a3b1ad6c0ef35fe8d5eb) (brief sha256:2d1d80a1a24533a93bfff1f7d9c9c4a0f0d29c552b9aec2428a37e5090647071)",
+  "meaning": "approval",
+  "reason": "오너가 채팅에서 오케스트레이터에게 0.43 승인을 위임함 (2026-11-17 ask: '응'). 툴체인 1.100 상향은 오너 요청(Senna 경유 Buzz f274eaa0). 독립 계획 리뷰 1라운드 approve(P0/P1 없음), P2/P3 반영. 오너는 브리프 본문을 읽지 않음.",
+  "relay": {
+    "actor": "planner-oco",
+    "role": "planner",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "오너가 채팅에서 오케스트레이터에게 0.43 승인을 위임함 (2026-11-17 ask: '응'). 툴체인 1.100 상향은 오너 요청(Senna 경유 Buzz f274eaa0). 독립 계획 리뷰 1라운드 approve(P0/P1 없음), P2/P3 반영. 오너는 브리프 본문을 읽지 않음."
+}

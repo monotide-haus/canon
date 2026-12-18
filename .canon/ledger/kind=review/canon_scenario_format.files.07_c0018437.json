@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-code-reviewer-237",
+    "role": "reviewer",
+    "session_id": "ses_c73bd1a3d189f837ca7249cb"
+  },
+  "at": "2026-12-16T10:39:33.247045Z",
+  "authority": "unrecorded",
+  "code_tree": "aa9961b54c115cc86918420bae66141b3cc8eb59",
+  "digest": "sha256:64ec9bfe5f4bac2284b7eb3350ddd0bd8c5dce14ca8d81dff0dc0a35abb70eb7",
+  "kind": "review",
+  "pin": "85aea95b650d58bf34736317614ea539870198ca",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:format_files_07_a_value_the_schema_does_not_allow_is_refused_at_entry_naming_its_location"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "7d9c443b02459cdda39dface756b8c560bfe50564eeb64ae5e262cb24d7167b7",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-57-artifact-schemas/brief.md"
+  },
+  "review_id": "01M9Z6Z6VZFF647S5TAK9CC97E",
+  "reviewer": "canon-code-reviewer-237",
+  "scenario_id": "format.files.07",
+  "schema": 3,
+  "worktree_dirty": false
+}

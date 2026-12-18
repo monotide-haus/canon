@@ -1,0 +1,28 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-0-41-atip",
+    "role": "reviewer",
+    "session_id": "s-0-41-atip-rev"
+  },
+  "at": "2026-11-13T21:50:14.784279Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-41-atip-1-6",
+  "code_tree": "b51d73bd211797e885d14b7ac177f917e41368d4",
+  "digest": "sha256:515984580c5a77e7630e9b2d5a964a9b81ed65bcd12aca53e1578fea015b097f",
+  "disposition": "open",
+  "file_ref": ".canon/specs/kind=feature/area=atip/claim16.feature:21",
+  "introduced_by": "bdd6806b3f32cbb3c91fa5a67e3d6203906f62f9",
+  "kind": "finding",
+  "reviewed_sha": "01ec9a138ca47bd69880b47c5d0f6c9ec2352ad2",
+  "reviewer": "rev-0-41-atip",
+  "round": 1,
+  "scenario_ids": [
+    "atip.claim16.02"
+  ],
+  "schema": 3,
+  "seq": 6,
+  "severity": "note",
+  "summary": "[spec-fidelity] The title of atip.claim16.02 says 'an envelope, a schema answer or a constant that says 1.5 is found and named' but Given/Then and the test seed an envelope, a schema answer, a command document and a missing declaration; the constant is checked in claim16.01 (assert_eq on DECLARED_MINOR) and never seeded here. The Given/Then are met. Blast radius: none; title wording only.",
+  "worktree_dirty": false
+}

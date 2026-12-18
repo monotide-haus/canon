@@ -1,0 +1,24 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-07-31T15:16:00.634584Z",
+  "authority": "unrecorded",
+  "digest": "sha256:657855f0e522652863f11fc47769ad557a6b9a4f3b0e32b461b96b25fafc2e86",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test --workspace"
+  },
+  "evidence_note": {
+    "command_result": "86 test result lines | 1715 passed | 0 failed",
+    "summary": "the workspace suite passes with zero failures"
+  },
+  "kind": "evidence",
+  "run_seq": 18,
+  "schema": 3,
+  "staging_id": "86d605319050",
+  "task_id": "s42-close-the-open-loops#5.1",
+  "verification": "faithful"
+}

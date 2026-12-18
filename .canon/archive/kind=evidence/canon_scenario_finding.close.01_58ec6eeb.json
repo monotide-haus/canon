@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:28:54.449296305Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:3d0a9d07c13321e68fc5919d3f21a82d0834d1cf3efdd9f145b8fa630b8843f9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib a_disposition_transition_commits_alongside_the_record_it_supersedes"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 40,
+  "scenario_id": "finding.close.01",
+  "schema": 3,
+  "staging_id": "82a7e67a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

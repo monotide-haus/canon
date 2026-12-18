@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "code-reviewer-052",
+    "role": "reviewer",
+    "session_id": "s-0-52-review"
+  },
+  "at": "2026-12-07T16:11:12.034234241Z",
+  "authority": "unrecorded",
+  "code_tree": "a5a18471b84821f8a6309a0672f845e3de6d9c7b",
+  "digest": "sha256:2a43387c94fa98501dc03726008b96a6da1ee65dfed7ed9661506c2970e14f9a",
+  "kind": "review",
+  "pin": "f8186102bb6ac4fb97548d457158f3523366ec99",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:skills_release052_13_a_link_replaced_by_a_directory_keeps_what_was_written_through_it",
+          "junit:skills_release052_13_an_install_through_a_provider_link_writes_one_copy_and_records_the_link",
+          "junit:skills_release052_13_both_providers_of_one_directory_init_and_migrate_go_through_the_link"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "624d0b340abaadcb4f3b59d4be5542680de708fe4a7ade65c1eacafe219b4a98",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-52/brief.md"
+  },
+  "review_id": "01M98MC092J4BH0T65SVCM6GM5",
+  "reviewer": "code-reviewer-052",
+  "scenario_id": "skills.release052.13",
+  "schema": 3,
+  "worktree_dirty": false
+}

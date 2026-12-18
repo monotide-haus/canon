@@ -1,0 +1,36 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "stale222",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T10:35:39.613795956Z",
+  "attachments": [
+    {
+      "case": "skills_install_66_skills_get_refuses_a_name_that_is_not_a_built_in_guide",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "8e200fa4147f9461f2d2af53c688d720e1e87e14b3528bd4ad57d0badd14e28a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "452e932670b8d5457816b758279f0c6059274e43",
+  "digest": "sha256:7fee0b7209f8e8b5aa552477e79b985b8428839cb7641434899fb1ff335bdef7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli --test skills_install skills_install_66"
+  },
+  "evidence_note": {
+    "summary": "passes in the nextest run of the touched tests at 5ba335c90 on Rust 1.100.0 (43 run, 43 passed)"
+  },
+  "evidence_sha": "455b745ef11bfa96b1f48d5e3125d44865aa35a1",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1910,
+  "scenario_id": "skills.install.66",
+  "schema": 3,
+  "staging_id": "33ea2bca",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

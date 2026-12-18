@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-49",
+    "role": "reviewer",
+    "session_id": "rev-0-49-r2"
+  },
+  "at": "2026-12-04T13:14:19.380003Z",
+  "authority": "unrecorded",
+  "code_tree": "b193fe8aaf578f8e3f5e30057ef3faad7e3a0e0a",
+  "digest": "sha256:d9ce3264b88e05b9d3e5ffc26cb6529ea13c32c22ea229581461d88378308559",
+  "kind": "review",
+  "pin": "0ad90c5ab0feb02429f7bf01b05c93f35e4fe7fe",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:skills_install_55_a_malformed_skills_section_fails_loud",
+          "junit:skills_install_55_a_missing_skills_source_is_refused_with_exit_two",
+          "junit:skills_install_55_an_unknown_provider_on_the_flag_is_an_invalid_argument"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "33c4340e55717dc3f07b476158d812afd5b39e8a5ea0779c58909e49b9a5fd5f",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-49-atip-2/brief.md"
+  },
+  "review_id": "01M90K1ZBMA06SXZ77MRF6TPYM",
+  "reviewer": "rev-0-49",
+  "reviewer_harness": "omp",
+  "scenario_id": "skills.install.55",
+  "schema": 3,
+  "worktree_dirty": false
+}

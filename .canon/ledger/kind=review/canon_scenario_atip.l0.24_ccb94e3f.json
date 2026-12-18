@@ -1,0 +1,61 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-36-stored",
+    "role": "reviewer",
+    "session_id": "s-0-36-stored-rev"
+  },
+  "at": "2026-11-04T07:26:23.349826Z",
+  "authority": "unrecorded",
+  "code_tree": "c5e3806744e604803aeea8898d8fd1f44abfee76",
+  "digest": "sha256:a11048d6c8f3affef99fb9a4a093e8239d50f0e2c1a62c2e67260137f6165382",
+  "kind": "review",
+  "pin": "45346c28466b84f5fdd43d9131e5f13c5d4d58d7",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_l0_24_a_directory_that_cannot_be_written_refuses_with_exit_2_and_changes_nothing",
+          "junit:atip_l0_24_a_write_that_fails_after_the_first_record_is_exit_1_write_failed",
+          "junit:atip_l0_24_artifacts_store_into_a_read_only_blob_directory_is_refused",
+          "junit:atip_l0_24_change_new_refuses_a_read_only_change_store_before_creating_the_change",
+          "junit:atip_l0_24_context_pack_add_into_a_read_only_canon_directory_is_refused",
+          "junit:atip_l0_24_dispatch_begin_into_a_read_only_canon_directory_is_refused",
+          "junit:atip_l0_24_dispatch_end_into_a_read_only_manifest_directory_is_refused",
+          "junit:atip_l0_24_divergence_resolve_and_defer_into_a_read_only_ledger_are_refused",
+          "junit:atip_l0_24_export_into_a_read_only_canon_directory_is_refused",
+          "junit:atip_l0_24_gate_promote_into_a_read_only_ledger_is_refused",
+          "junit:atip_l0_24_ingest_plans_into_a_read_only_change_store_is_refused",
+          "junit:atip_l0_24_ingest_records_into_a_read_only_trajectory_store_is_refused",
+          "junit:atip_l0_24_ingest_sessions_into_a_read_only_hot_store_is_refused",
+          "junit:atip_l0_24_inventory_sync_into_a_read_only_ledger_is_refused",
+          "junit:atip_l0_24_ledger_compact_refuses_a_read_only_ledger_before_moving_a_version",
+          "junit:atip_l0_24_plugin_sync_into_a_read_only_ledger_is_refused",
+          "junit:atip_l0_24_prompt_add_into_a_read_only_canon_directory_is_refused",
+          "junit:atip_l0_24_report_build_into_a_read_only_canon_directory_is_refused",
+          "junit:atip_l0_24_report_snapshot_into_a_read_only_directory_is_refused",
+          "junit:atip_l0_24_skills_install_into_a_read_only_repo_is_refused",
+          "junit:atip_l0_24_subject_adopt_and_unadopt_into_a_read_only_ledger_are_refused",
+          "junit:atip_l0_24_subject_move_into_a_read_only_ledger_is_refused",
+          "junit:atip_l0_24_subject_new_into_a_read_only_ledger_is_refused",
+          "junit:atip_l0_24_tier_age_and_purge_refuse_a_read_only_store_before_moving_or_removing_a_record",
+          "junit:strategy::atip_l0_24_strategy_promote_into_a_read_only_strategy_store_is_refused",
+          "junit:strategy::atip_l0_24_strategy_rollback_into_a_read_only_strategy_store_is_refused"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "a7cf9e06cf053a9f03dd52d55e1125c4d3c1d32275b49e45868923e6543e6583",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-36-codes-stored/brief.md"
+  },
+  "review_id": "01M6JQ7AKNAVX0T9EABPFXA4RM",
+  "reviewer": "rev-0-36-stored",
+  "scenario_id": "atip.l0.24",
+  "schema": 3,
+  "worktree_dirty": false
+}

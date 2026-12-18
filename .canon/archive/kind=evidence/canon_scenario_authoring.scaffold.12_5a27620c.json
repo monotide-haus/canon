@@ -1,0 +1,27 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T07:26:55.770603Z",
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:b5bf0d1d2705528bd96c575d4b23cb5fce3607b7746786ffb971a45d4a386225",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib axis_tags_are_written_subject_lane_case_flow_above_the_id_tag"
+  },
+  "evidence_note": {
+    "summary": "canon-0-38 test-determinism: command re-run on the merged tree: cargo nextest run --workspace (3887 tests, none failed; the tests of this record passed)"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 174,
+  "scenario_id": "authoring.scaffold.12",
+  "schema": 3,
+  "staging_id": "7b569520",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-flowfix-036",
+    "role": "implementer",
+    "session_id": "s-0-36-flowfix-2"
+  },
+  "at": "2026-11-04T18:56:55.967392Z",
+  "attachments": [
+    {
+      "case": "atip_helpjson_10_a_guide_that_recommends_help_with_json_or_a_text_help_that_lost_its_pointer_is_found",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "b6fa131d3e015cd88863077f5efa14444535729dbc8faaed58b537a52c7fed4d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "757c3cd8d917388538b53346e20947471a8b0603",
+  "digest": "sha256:be018e8e89511a0f60ff0b41352edec906db389d3ec0011976e51dde2ea39b50",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "workspace nextest run, 3801 passed, from the clean worktree at 266c67b94"
+  },
+  "evidence_sha": "266c67b94538a6df9c63bef8958c821e9374c040",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 145,
+  "scenario_id": "atip.helpjson.10",
+  "schema": 3,
+  "staging_id": "97141140",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

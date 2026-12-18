@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-claim-l2",
+    "role": "implementer",
+    "session_id": "s-0-35-claim-l2"
+  },
+  "at": "2026-11-03T04:11:40.549451Z",
+  "attachments": [
+    {
+      "case": "atip_checkl1_31_canon_passes_every_applicable_l1_check_and_its_tree_says_l2_which_a_run_at_l1_accepts",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "1493b1d6c075d470757a84b52e6b9f0645c92e1bb56a282c880ca27e3630681f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "3c11756326eee1b6c0bed06135b1804a1ceda3ab",
+  "digest": "sha256:4136716e5f26ba2902b3b790d160374fe98a5732f844ec14ec8470947f155ef2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "cfec1a052e8f272e2e54793177195b8d5d83d94c",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 134,
+  "scenario_id": "atip.checkl1.31",
+  "schema": 3,
+  "staging_id": "883435ba",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

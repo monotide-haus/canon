@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.111084Z",
+  "authority": "unrecorded",
+  "digest": "sha256:4c336b043e18ed514e57530838e62c18ed6163841cabfc5bfa3d714222320ea9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-fmt --test fixtures_check fmt_check_detects_every_audited_gap_category_on_fixtures"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "format.corpus.03",
+  "schema": 3,
+  "staging_id": "08bf7bc97058",
+  "verification": "faithful"
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:23:20.374311932Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:941aebde49480b04c2d118b171c4dea344b8dd93cdfcb63c8007e8d900bf8261",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-ingest --lib registry::tests::every_shipped_adapters_parse_generation_matches_its_declared_value"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 43,
+  "scenario_id": "ingest.sessions.01",
+  "schema": 3,
+  "staging_id": "ab6a3fa1",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

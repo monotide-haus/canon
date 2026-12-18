@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-crate-0-35",
+    "role": "implementer",
+    "session_id": "s-0-35-crate"
+  },
+  "at": "2026-11-02T16:50:17.702883Z",
+  "attachments": [
+    {
+      "case": "cursor::tests::atip_cratecursor_10_a_value_starting_with_a_dash_is_joined_and_an_earlier_cursor_is_replaced",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/fix-sub-junit.xml",
+      "sha256": "ca8170bfdbc97153a705d475ace41f420c2c1f417a12fb9436d896fc63a7f3ad"
+    },
+    {
+      "case": "given::tests::atip_cratecursor_10_a_value_that_is_empty_or_starts_with_a_dash_is_written_joined_like_every_other",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/fix-sub-junit.xml",
+      "sha256": "ca8170bfdbc97153a705d475ace41f420c2c1f417a12fb9436d896fc63a7f3ad"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ca63c482407ec7d931beba874e366be6f5cb0dba",
+  "digest": "sha256:1f968dafe3955c0d8dc44bd9f316fdf66361cd7be763ca019742bc9aa0950838",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/fix-sub-junit.xml"
+  },
+  "evidence_sha": "27c46c4990384c656563529d61653bf62408c4d3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 22,
+  "scenario_id": "atip.cratecursor.10",
+  "schema": 3,
+  "staging_id": "2678c58d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

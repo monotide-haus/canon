@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T08:39:04.186304Z",
+  "authority": "unrecorded",
+  "digest": "sha256:8db3a25261cc228ffd43cff46e2daaa59a58f3d9c5dd99cdacae09349be69c4e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test --workspace"
+  },
+  "evidence_note": {
+    "summary": "90 test suites pass, zero failures"
+  },
+  "kind": "evidence",
+  "run_seq": 21,
+  "schema": 3,
+  "staging_id": "160d417bd966",
+  "task_id": "s45-report-scenario-driver#5.4",
+  "verification": "faithful"
+}

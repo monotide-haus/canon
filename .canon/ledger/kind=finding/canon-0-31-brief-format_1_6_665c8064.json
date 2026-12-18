@@ -1,0 +1,28 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-031-b",
+    "role": "reviewer",
+    "session_id": "rev-031-w3s-2026-10-27"
+  },
+  "at": "2026-10-27T15:35:44.093041499Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-31-brief-format",
+  "code_tree": "5e9f62f7c965204e3652570a2c0cd5b519263c6e",
+  "digest": "sha256:1c773bf095bb84f87059ea2ee674644a37993577d32f8d83e0b9cd32940675d7",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/src/migrate_briefs.rs:693-702",
+  "introduced_by": "ab68062142c59ff1be4a9b0bf9c5406df33eda9e",
+  "kind": "finding",
+  "resolution_code_tree": "289a66d87709265c1f5ea6e4fbfe76a4ca896a09",
+  "resolution_sha": "86317ddd27d60358a7b3f1b8287c3a6554b4e6d7",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "008e5eb34d6d920782ab69721486f43aec6994ed",
+  "reviewer": "rev-031-b",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "note",
+  "summary": "[standards] An interrupted review re-pin cannot be resumed (read from the code, not run). If the run stops after tier.write_unarchived wrote the new version but before remove_file(from), the next plan finds the same old-pin review at from and apply takes the old_file.is_file() branch again; plan_write refuses with DuplicatePath because to exists, so every rerun is MIGRATE_STOPPED although the message says rerunning finishes it. Fix: when to already holds the expected bytes, skip the write and go on to archive and remove.",
+  "worktree_dirty": false
+}

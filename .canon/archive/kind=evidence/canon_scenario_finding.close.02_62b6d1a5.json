@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-025",
+    "role": "implementer",
+    "session_id": "canon-impl-025-1"
+  },
+  "at": "2026-10-21T12:18:40.709088365Z",
+  "authority": "unrecorded",
+  "digest": "sha256:2d6ad3a2d6e8f82c576d35cf957923cd52f40fb5eef0196faed63a54d687662d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib close_stages_a_transition_that_preserves_every_content_field"
+  },
+  "evidence_note": {
+    "summary": "canon_cli lib finding::tests::close_stages_a_transition_that_preserves_every_content_field: 1 passed, 425 filtered out, 0 failed (no finding_close_02 integration test exists)"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 12,
+  "scenario_id": "finding.close.02",
+  "schema": 3,
+  "staging_id": "b92f43f6f8cf",
+  "verification": "faithful"
+}

@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "planner"
+  },
+  "at": "2026-12-17T05:07:55.657625Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "digest": "sha256:5f3fc3b34b61f3aced1641561361bbaff35bbaaa7b7475cffa43f2287d3d669e",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58b-migrate-dsse/brief.md:134",
+  "introduced_by": "a137d100db615c11ac373956db0b8c0ea2b89ef3",
+  "kind": "finding",
+  "reason": "F2/F4 match 0.58a format-2 relay entries by (digest, approved_at) refusing missing/malformed provenance with QUOTE_MISSING, keep 0.57 source-only entries as legacy_relay_ref, and remove the migration QUOTE_MISSING exemption",
+  "resolution_code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "resolution_sha": "efcb5d1575f55911229b29980a5da8c06f8cf26d",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MA15CZD9XDAEJTGE4DRTBY2D",
+  "reviewed_sha": "3f751b70b1e77b504576113c390c77795de804c3",
+  "reviewer": "canon-reviewer-058b-s2",
+  "round": 2,
+  "schema": 3,
+  "seq": 8,
+  "severity": "blocker",
+  "summary": "P1: Fold relay sidecars by the 0.58a digest and approved_at pair, distinguish source-only 0.57 entries from exact format-2 quotes, and specify refusal for a format-2 relayed line with a missing or malformed sidecar instead of silently granting the migrated provenance exception.",
+  "worktree_dirty": false
+}

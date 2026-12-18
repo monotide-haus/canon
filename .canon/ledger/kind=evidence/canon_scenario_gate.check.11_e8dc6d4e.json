@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "implementer"
+  },
+  "at": "2026-12-17T03:54:06.150498556Z",
+  "attachments": [
+    {
+      "case": "policy::tests::an_invalid_exclude_lane_poisons_the_section",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "eafd9efa679ec32520804b6e9cfe92251839142733dffc3fa3a3cb6af79b1937"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "digest": "sha256:a49dd68e2d907ae3a47774ac4141c70d9c34cba02694b54a61dc9dac26f66487",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "re-verified against sandbox nextest JUnit (1350/1350 passed, 0 failed) after brief-review blocker fixes"
+  },
+  "evidence_sha": "071dd4040f68a7f2fc3886045df44eba77382463",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1415,
+  "scenario_id": "gate.check.11",
+  "schema": 3,
+  "staging_id": "c6e82b05",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

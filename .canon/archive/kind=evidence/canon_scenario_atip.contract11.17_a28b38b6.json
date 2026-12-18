@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-flowfix-036",
+    "role": "implementer",
+    "session_id": "s-0-36-flowfix-2"
+  },
+  "at": "2026-11-04T18:56:40.137723Z",
+  "attachments": [
+    {
+      "case": "atip_contract11_17_an_envelope_without_the_contract_or_with_version_1_0_or_another_contract_fails_the_envelope_schema",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "b6fa131d3e015cd88863077f5efa14444535729dbc8faaed58b537a52c7fed4d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "757c3cd8d917388538b53346e20947471a8b0603",
+  "digest": "sha256:9f33d959321637737685b1b2e17f4c88a73964d573963e411842033de05c8e8f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "workspace nextest run, 3801 passed, from the clean worktree at 266c67b94"
+  },
+  "evidence_sha": "266c67b94538a6df9c63bef8958c821e9374c040",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 323,
+  "scenario_id": "atip.contract11.17",
+  "schema": 3,
+  "staging_id": "ab38b43b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

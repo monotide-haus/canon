@@ -1,0 +1,43 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-02T06:55:37.941431Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-spec-backfill",
+    "canon-0-31-loop",
+    "canon-0-32-relay-approval",
+    "canon-0-33-atip-l0",
+    "canon-0-35-read-writes",
+    "canon-0-35-canon-stopped-midway"
+  ],
+  "digest": "sha256:2a85ff46a23880028414dd8e7c73ee240d6fa8ff1fa33639a4249a554b6003db",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "reopen": {
+    "actor": {
+      "agent_id": "orchestrator-main",
+      "role": "orchestrator",
+      "session_id": "s-0-35-orch"
+    },
+    "change": "canon-0-35-canon-stopped-midway",
+    "reason": "0.35 wave C approved"
+  },
+  "schema": 2,
+  "status": "verifying",
+  "status_reason": {
+    "actor": {
+      "agent_id": "orchestrator-main",
+      "role": "orchestrator",
+      "session_id": "s-0-35-orch"
+    },
+    "reason": "0.35 wave C approved"
+  },
+  "subject_id": "subject-lifecycle",
+  "summary": "",
+  "title": "Subject: the durable product unit and its status ladder"
+}

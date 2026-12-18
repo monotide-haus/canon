@@ -1,0 +1,40 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-40-followups",
+    "role": "reviewer",
+    "session_id": "s-0-40-followups-rev"
+  },
+  "at": "2026-11-09T16:07:26.273623Z",
+  "authority": "unrecorded",
+  "code_tree": "b9fe5e9bd8ef5436b3e8990ed06245172b3a003c",
+  "digest": "sha256:81c485214bd397349384541581a3e4b32df0f5695756037547721fbad8abbcc0",
+  "kind": "review",
+  "pin": "2baff789908b455870da1958568228ac9cf28d6f",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:artifact_store::tests::tier_durability_release_01_a_debug_build_traces_two_renames_then_one_directory_sync",
+          "junit:atomic::tests::tier_durability_release_01_a_debug_build_traces_file_sync_then_rename_then_directory_sync"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "b232ad2530d6dc70bb2c2f83264d82cc4548532e5e580ceb1709e1781ab41105",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-40-retire-followups/brief.md"
+  },
+  "review_id": "01M70H0ZT1Q0QV9YE44V7VY5EV",
+  "reviewer": "rev-0-40-followups",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-5",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "tier.durability-release.01",
+  "schema": 3,
+  "worktree_dirty": false
+}

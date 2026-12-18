@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-l0",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-l0"
+  },
+  "at": "2026-10-31T14:14:38.863943Z",
+  "authority": "unrecorded",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:89be270c1f85dbe7ee8c730d638767aa08bbdc0617663fcca6bd9b8c1875ec5b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-fmt --lib a_features_trailing_comment_never_doubles_as_the_next_scenarios_leading_one"
+  },
+  "evidence_sha": "25d198e7ce6132363a4ce307b7002121e526474e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 58,
+  "scenario_id": "format.corpus.09",
+  "schema": 3,
+  "staging_id": "f03ed029",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

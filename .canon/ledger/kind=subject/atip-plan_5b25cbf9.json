@@ -1,0 +1,29 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-11-03T18:15:22.369778Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-35-plan-jcs",
+    "canon-0-35-claim-l2"
+  ],
+  "digest": "sha256:fec7e9e6b35370fd896a60755e19af9ba2184c322bb47475afc2a5d6738d445e",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "retired",
+  "status_reason": {
+    "actor": {
+      "agent_id": "impl-shipfix",
+      "role": "orchestrator",
+      "session_id": "s-0-35-shipfix"
+    },
+    "reason": "planning container: plan-jcs is adopted by tier-storage (shipped) and claim-l2 by atip-check, atip-contract, atip-schema and atip-input; all 34 atip.planjcs.* and atip.claiml2.* scenarios are tagged atip-contract (shipped), so no 0.35 scope is lost"
+  },
+  "subject_id": "atip-plan",
+  "summary": "Plan digest over effects and inputs, preview next entries and the PLAN_STALE gate of atip/1 L2",
+  "title": "ATIP: canon's destructive plan, preview and commit (L2)"
+}

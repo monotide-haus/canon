@@ -1,0 +1,26 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "Plan050",
+    "role": "planner"
+  },
+  "at": "2026-12-05T05:16:37.017723Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-50-atip-0-7",
+  "code_tree": "b1618f87ba3790620b7088ef82e3ae01be6fd615",
+  "digest": "sha256:dd5676506def2546d686b9e7a8e67b65ae721a67d3da67787d9ec3de30097837",
+  "disposition": "fixed",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "b1618f87ba3790620b7088ef82e3ae01be6fd615",
+  "resolution_sha": "1a950c70b94eb2e60fba4f4b6a01a8963f94f3da",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "4b38d1808ec682758f8f5e6e7f4bdf19eea6d3d3",
+  "reviewer": "plan-reviewer-050",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "F4/Q5 falsely claim cargo xtask and check-generated are absent; plan for #171 generator must use or address the existing canon-model xtask",
+  "worktree_dirty": false
+}

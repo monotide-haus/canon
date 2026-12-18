@@ -1,0 +1,21 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-r2",
+    "role": "reviewer"
+  },
+  "at": "2026-10-09T05:55:56.757629Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-13-review",
+  "digest": "sha256:7618b11fb3b68fe1bc753e1f2f896e7f5fbf82db7bbcf9eb2ffef1e26143e3ef",
+  "disposition": "fixed",
+  "kind": "finding",
+  "resolution_sha": "83f395ae78c8407947e4e7ee45da2cf8b6a03902",
+  "reviewed_sha": "b556ab7529a332aa0b28d0a0f98bdd62fcbb9a63",
+  "reviewer": "canon-reviewer-g5",
+  "round": 1,
+  "schema": 3,
+  "seq": 9,
+  "severity": "blocker",
+  "summary": "Unbound-dispatch evidence names a removed test, leaving the exact-manifest claim without its cited proof."
+}

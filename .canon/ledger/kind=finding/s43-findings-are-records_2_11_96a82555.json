@@ -1,0 +1,23 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-01T17:36:19.273024Z",
+  "authority": "unrecorded",
+  "change_id": "s43-findings-are-records",
+  "digest": "sha256:2c9a33da66466fc139bdae26cc8e3197e02efa29126f855f52634a14f8b6bf4d",
+  "disposition": "fixed",
+  "file_ref": ".gitignore:26-27",
+  "introduced_by": "aa9a4552c069bee5db982abe399e4a1341007e78",
+  "kind": "finding",
+  "resolution_sha": "c8c67469f7cb2ffd5eaed16a4499f28feaaee286",
+  "reviewed_sha": "aa9a4552c069bee5db982abe399e4a1341007e78",
+  "reviewer": "Main",
+  "round": 2,
+  "schema": 3,
+  "seq": 11,
+  "severity": "blocker",
+  "summary": "The whole finding corpus s43 exists to produce was written, promoted and silently NOT committed: .gitignore re-included only kind=evidence_record, the one kind s42 happened to need, so `git commit` reported a clean tree while 43 authored records sat untracked"
+}

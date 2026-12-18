@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-10T15:37:07.489719Z",
+  "authority": "unrecorded",
+  "digest": "sha256:f0609b52465412791e92a80f23c3b20eb40cde74d24275343eba34f8cba2a2a1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test init init_rerun_with_no_agents_md_refuses_to_overwrite_an_existing_canon_yaml"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "authoring.init.05",
+  "schema": 3,
+  "staging_id": "a998c148d87c",
+  "verification": "faithful"
+}

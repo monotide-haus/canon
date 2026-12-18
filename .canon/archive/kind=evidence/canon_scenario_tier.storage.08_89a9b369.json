@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:03.030875Z",
+  "authority": "unrecorded",
+  "digest": "sha256:737487a296d4eceba82cb0d096f11d587778be89baada76a8ad0b43e558325a7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-store --lib fold::tests::latest_at_wins_per_key"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 8,
+  "scenario_id": "tier.storage.08",
+  "schema": 3,
+  "staging_id": "6b9df5e45aec",
+  "verification": "faithful"
+}

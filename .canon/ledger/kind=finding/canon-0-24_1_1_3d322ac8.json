@@ -1,0 +1,23 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-impl-024",
+    "role": "implementer",
+    "session_id": "canon-impl-024-1"
+  },
+  "at": "2026-10-19T08:54:33.705771Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-24",
+  "digest": "sha256:eb2b64508d79dfd1f3fccf6896941766b2cfd96a1c75294f69a335827e30abd0",
+  "disposition": "fixed",
+  "file_ref": ".canon/ledger/kind=evidence_record/context.capability.14__fc02448a1a34.json:1-8",
+  "introduced_by": "da01883300d41f897bdad328c5cb07ba3033db1f",
+  "kind": "finding",
+  "resolution_sha": "da01883300d41f897bdad328c5cb07ba3033db1f",
+  "reviewer": "canon-reviewer-024",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "Correct the evidence summaries: records claim 9 or 10 tests passed even though each ref filters to one scenario test, so the attested result does not match the command run."
+}

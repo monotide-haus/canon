@@ -1,0 +1,20 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-04T06:45:29.253887Z",
+  "authority": "unrecorded",
+  "change_id": "s44-spec-derived-worklist",
+  "digest": "sha256:49acffa560dd7b5b9dfd5b94ad91a04eff4562cbcc50f955eadc850b6156bbb0",
+  "disposition": "open",
+  "file_ref": "crates/canon-gate/src/context.rs:144",
+  "kind": "finding",
+  "reviewer": "SpecCritic",
+  "round": 1,
+  "schema": 3,
+  "seq": 11,
+  "severity": "should_fix",
+  "summary": "Task 1.1 hardcodes GitTier while routing is per-repo configurable, so a consumer routing these kinds off local gets a silently inert check"
+}

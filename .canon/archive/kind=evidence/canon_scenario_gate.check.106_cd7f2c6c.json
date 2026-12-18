@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-sb-f2",
+    "role": "implementer",
+    "session_id": "sb-f2-2026-10-26"
+  },
+  "at": "2026-10-26T13:01:05.105097477Z",
+  "authority": "unrecorded",
+  "code_tree": "f7ba8b5614b4f63b960ebc2269b5c555b5debc6d",
+  "digest": "sha256:796ab6213f2e665bd73d65850d1ef93d74c35ee814eaacf7e2f9a369bd79c244",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_storage_gate gate_check_106_gate_install_hooks_with_dry_run_reports_what_it_would_install_and_writes_nothing"
+  },
+  "evidence_sha": "b5bb0837c492eabacbbdfeb303af3aa97bbbcc58",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 96,
+  "scenario_id": "gate.check.106",
+  "schema": 3,
+  "staging_id": "24d1b200fc4d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

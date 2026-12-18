@@ -1,0 +1,30 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-058a-s2",
+    "role": "reviewer",
+    "session_id": "57de7199-8031-466f-86bb-64d1d6585699"
+  },
+  "at": "2026-12-16T16:32:57.395387Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:e6ecf269b1fe495b6ea4c095c522039cc88f2df936ab6fbabfe68b84d22ca927",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:236",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "Brief lines 103 and 287 name RECORD_MALFORMED/DIGEST_MISSING and require no write.",
+  "resolution_code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "resolution_sha": "a182a0ac405761a6310a886068850333c8236ef5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9ZQARMA1WVRWN4K2VFE345B",
+  "reviewed_sha": "6bd48459db15ba418d1f4b86d571ea5a626f983e",
+  "reviewer": "canon-reviewer-058-r3",
+  "round": 3,
+  "schema": 3,
+  "seq": 12,
+  "severity": "should_fix",
+  "summary": "P2: Specify the code and reason for a missing digest and verify that it writes nothing.",
+  "worktree_dirty": false
+}

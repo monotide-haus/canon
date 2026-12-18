@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "m5-impl"
+  },
+  "at": "2026-10-11T16:35:34.336816Z",
+  "authority": "unrecorded",
+  "digest": "sha256:9bf2aeffc3b834c89ae8e0f440008ea0cd1ec879cdb48d5f03ec307a03a4392b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test legacy_pins a_legacy_review_older_than_its_scenarios_evidence_is_stale; cargo test -p canon-gate a_legacy_review_is_current_stale_or_undecidable"
+  },
+  "evidence_note": {
+    "summary": "evidence newer than the legacy review: stale"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 39,
+  "scenario_id": "gate.check.92",
+  "schema": 3,
+  "staging_id": "6d90d35b6212",
+  "verification": "faithful"
+}

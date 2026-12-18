@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "017-p3-impl"
+  },
+  "at": "2026-10-12T10:41:16.103693Z",
+  "authority": "unrecorded",
+  "digest": "sha256:b01844d25f9358af7604619c62ebd5eec52dc66255a64303f5fc4b4c41c09ec1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test skills_install skills_install_54 && cargo test -p canon-cli --test conformance (skills-doctor-stray-projection)"
+  },
+  "evidence_note": {
+    "summary": "doctor names stray .agents/skills/canon with rm -r and select command; check exit 0"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 26,
+  "scenario_id": "skills.install.54",
+  "schema": 3,
+  "staging_id": "ea722da03939",
+  "verification": "faithful"
+}

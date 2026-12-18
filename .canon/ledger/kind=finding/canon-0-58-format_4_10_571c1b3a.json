@@ -1,0 +1,30 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-058a-s3",
+    "role": "reviewer",
+    "session_id": "a8b86ef3-db26-4ec5-aa9f-e246768f2088"
+  },
+  "at": "2026-12-16T17:10:34.340495Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:2def9f046fb71f94b70f745eac1c37b2d0db43ba3389f26832fa2eb09a706a19",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:300",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "Brief lines 203 and 352–369 specify legacy sources and ask the owner about citations",
+  "resolution_code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "resolution_sha": "f05b65c931c89eb035fd4fad79d4edff5aef018f",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9ZT0M7FQ94JBVA2P2FGE79R",
+  "reviewed_sha": "608d5de3001ce635430ba0ede6e81859332dd31c",
+  "reviewer": "canon-reviewer-058a-s1",
+  "round": 4,
+  "schema": 3,
+  "seq": 10,
+  "severity": "should_fix",
+  "summary": "P2: Design §5.2 calls for evidence citations; the exclusion is disclosed but #936 only moves migration, approvals and DSSE. The ALCOA+ source binding is also unclear for legacy unbound records.",
+  "worktree_dirty": false
+}

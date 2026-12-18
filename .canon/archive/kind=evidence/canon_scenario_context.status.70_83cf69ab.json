@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-codes-rename",
+    "role": "implementer",
+    "session_id": "s-0-36-codes-rename"
+  },
+  "at": "2026-11-04T03:11:40.070866Z",
+  "attachments": [
+    {
+      "case": "context_status_70_the_red_flag_follows_the_ship_guard_audits_in_blockers_only_when_they_block",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "77681cdc9de998571ea22e5795a6ef27aaaed9993cae4e9db6e908807aa91831"
+    },
+    {
+      "case": "context_status_70_a_shipped_subject_whose_gate_is_red_is_flagged_and_its_step_is_the_reopen",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "77681cdc9de998571ea22e5795a6ef27aaaed9993cae4e9db6e908807aa91831"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "fd1e8c18fb20f8275319def81b07c9b0bc728663",
+  "digest": "sha256:79f331d3013ab741c8b1b354d801c35132037df8c157b8c899b91be5748f3f59",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "030701e96eebda8cd3585529b39bc4e5cc704e35",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 410,
+  "scenario_id": "context.status.70",
+  "schema": 3,
+  "staging_id": "02854c56",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

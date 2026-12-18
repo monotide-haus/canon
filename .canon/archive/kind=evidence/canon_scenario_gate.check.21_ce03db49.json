@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "release-033",
+    "role": "implementer",
+    "session_id": "s-0-33-release"
+  },
+  "at": "2026-10-31T17:07:41.808352Z",
+  "attachments": [
+    {
+      "case": "gate_check_is_silent_about_coverage_with_the_section_or_without_scenarios",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "2616408e752dd411da5f323b89a338187e1be450",
+  "digest": "sha256:8258f2c26a2b55882f607abbbf09235228ad31a0837dbe69ec180602d46f2d92",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test gate gate_check_is_silent_about_coverage_with_the_section_or_without_scenarios"
+  },
+  "evidence_note": {
+    "summary": "0.33 release: nextest workspace run re-attested"
+  },
+  "evidence_sha": "5ad830fb6be196dce5a0df1ef54d9c304f858d81",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 321,
+  "scenario_id": "gate.check.21",
+  "schema": 3,
+  "staging_id": "ddac2d32",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

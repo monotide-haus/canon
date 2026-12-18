@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "code-reviewer-050",
+    "role": "reviewer",
+    "session_id": "code-reviewer-050-r3"
+  },
+  "at": "2026-12-05T09:40:27.965463Z",
+  "authority": "unrecorded",
+  "code_tree": "a501549655206e905cf3d07d076bb6ff503e5f54",
+  "digest": "sha256:951a8ee307c4914c3d0f28f3a53f8356043c1b1fb0482e132f099131a56fa37d",
+  "kind": "review",
+  "pin": "80324f9ac3cecac7acb0446e693d5219a6a6d1c0",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "sha256:831b0811103809aa2bf527815618ef0815baa4d0922131d2d53a1be5acf0323d"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "7116f26cb17c1ab868d58cf3606ff36d5f48cb28e5cbc4bab05f4791c0a05764",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-50-atip-0-7/brief.md"
+  },
+  "review_id": "01M92S73NX3P1SANZE01KK2BVF",
+  "reviewer": "code-reviewer-050",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-opus-5-5",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "atip.release050.03",
+  "schema": 3,
+  "worktree_dirty": false
+}

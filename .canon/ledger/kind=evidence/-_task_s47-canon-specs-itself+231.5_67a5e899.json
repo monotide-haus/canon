@@ -1,0 +1,20 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T06:33:38.489037Z",
+  "authority": "unrecorded",
+  "digest": "sha256:7be7a6a3c9cd81f6e952757566099f830ad2f0fd95531d08f4783b56170db3e0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "canon inventory sync"
+  },
+  "kind": "evidence",
+  "run_seq": 8,
+  "schema": 3,
+  "staging_id": "b890dce8323d",
+  "task_id": "s47-canon-specs-itself#1.5",
+  "verification": "faithful"
+}

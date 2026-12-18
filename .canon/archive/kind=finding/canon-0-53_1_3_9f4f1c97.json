@@ -1,0 +1,28 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "review-053a",
+    "role": "reviewer",
+    "session_id": "ses_36425cd847e7346972974ed8"
+  },
+  "at": "2026-12-09T06:48:11.063196164Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-53",
+  "code_tree": "e3b0990897cdeeebbad3b4d1c2e0918afbc1f180",
+  "digest": "sha256:ccfeefa73651418d92edfc22eb128b113d2cbf8735c26683a514e15602ce60ff",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/src/delegation.rs:465",
+  "introduced_by": "32efea2da7c049422ec9041894fd924f5f180f74",
+  "kind": "finding",
+  "reviewed_sha": "dcd0fcfa73bde1a2ba5b3dd4dd6f7ff66302d1bc",
+  "reviewer": "review-053a",
+  "round": 1,
+  "scenario_ids": [
+    "review.release053.06"
+  ],
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "summary": "[P3 standards] The order SCOPE_* before POLICY_UNAPPROVED (brief F2, stated so a human does not take a wasted trip) is unpinned: moving out_of_scope after the in_force check in delegation::check keeps 26/26 delegation tests green. Blast radius: the reason a human reads on an out-of-scope brief under an edited policy.",
+  "worktree_dirty": false
+}

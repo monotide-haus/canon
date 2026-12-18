@@ -1,0 +1,28 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-030-chore",
+    "role": "reviewer",
+    "session_id": "rev-030-chore-2026-10-26"
+  },
+  "at": "2026-10-26T21:10:01.829915742Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-30-rust-sweep",
+  "code_tree": "b121948f5c80ce540c71b72d1870da2d387702b1",
+  "digest": "sha256:a65d8433c8e2e74564744ecbd936738b8d2c5987058e8e02790b7f075563a4aa",
+  "disposition": "fixed",
+  "file_ref": "docs/design/rust-coding-rules.md:141",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "2ef08199d2a75e59681658106d5d6e0f2759b463",
+  "resolution_sha": "63e53828b3b7368d61b529c7283e2ee1954e1e32",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "f422bbbcf878916f2a88762880cf6d84bc80e53a",
+  "reviewer": "rev-030-chore",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "summary": "Checks item 'leave a before/after table' is not met: lint counts are 0 at HEAD (scripts/lint-counts.sh: 'total 0 warnings' over the all/live/prod passes, 1.99.1), but no after column or table is committed. rust-coding-rules.md §1 'Measured cost' still lists only the 0.29.0 counts (1,113 src + 96 tests + 14 unwrap), and step 1's figure of 894 remaining appears only in a commit message. Fix: add the after (0) column or a short before/after table to §1 or §9.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:38:04.234078593Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:f9b40569e17b7a2af01479b3ba10b3d4777df3bb66e07b0e78b74865dd6661df",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_storage_gate tier_storage_14_export_prints_a_redacted_retention_manifest_and_writes_it_to_a_private_file_on_request"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 43,
+  "scenario_id": "tier.storage.14",
+  "schema": 3,
+  "staging_id": "cdb48bc7",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

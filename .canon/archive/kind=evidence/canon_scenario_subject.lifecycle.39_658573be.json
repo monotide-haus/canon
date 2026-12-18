@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-42",
+    "role": "implementer",
+    "session_id": "s-0-42-impl"
+  },
+  "at": "2026-11-16T12:48:55.923933641Z",
+  "attachments": [
+    {
+      "case": "subject_lifecycle_39_a_tagged_draft_under_a_newer_untagged_draft_still_blocks",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e572c2d5778721bb6cf3039dd7160ac9ff2ab96ee2db2da6404feb2820a89614"
+    },
+    {
+      "case": "subject_lifecycle_39_ship_names_the_tagged_draft_and_every_change_set_aside",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "e572c2d5778721bb6cf3039dd7160ac9ff2ab96ee2db2da6404feb2820a89614"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "7368ebf477da839ae134cccfc86b83aece897005",
+  "digest": "sha256:d47f49408619e7b5bd31ec19ba7b2244a246fef8a71f9537fa7c9ae9c9544a90",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (4162 passed, 2 skipped) from the clean tree at dc26292cd, --rev dc26292cd"
+  },
+  "evidence_sha": "dc26292cd2dab9113966d0b992ead0fdd2922484",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1586,
+  "scenario_id": "subject.lifecycle.39",
+  "schema": 3,
+  "staging_id": "cbee252b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

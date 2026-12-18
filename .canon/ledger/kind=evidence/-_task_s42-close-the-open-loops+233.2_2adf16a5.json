@@ -1,0 +1,24 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-07-31T15:10:49.271268Z",
+  "authority": "unrecorded",
+  "digest": "sha256:022cd5fdd618fdd63000d90cb8bfce4143f1caf580a7d4e828c98b17feeaec62",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib artifact_ingest::"
+  },
+  "evidence_note": {
+    "command_result": "test result: ok. 59 passed; 0 failed; 0 ignored; 0 measured; 209 filtered out; finished in 0.03s",
+    "summary": "canon ingest artifacts --run stamps only rows a pass writes, after typed manifest validation"
+  },
+  "kind": "evidence",
+  "run_seq": 9,
+  "schema": 3,
+  "staging_id": "f62d027f7278",
+  "task_id": "s42-close-the-open-loops#3.2",
+  "verification": "faithful"
+}

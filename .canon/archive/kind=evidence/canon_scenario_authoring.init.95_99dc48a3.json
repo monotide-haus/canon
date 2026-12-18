@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "017-p3-impl"
+  },
+  "at": "2026-10-12T10:41:18.841910Z",
+  "authority": "unrecorded",
+  "digest": "sha256:1032791066d6cedb524796fb1f949a9f0f0ead769802f6ecb85ebcf865eea286",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test init authoring_init_95"
+  },
+  "evidence_note": {
+    "summary": "missing skill source: providers: [pi] recorded, exit 2 naming canon skills install; retry projects pi"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 22,
+  "scenario_id": "authoring.init.95",
+  "schema": 3,
+  "staging_id": "bf0beb2884fe",
+  "verification": "faithful"
+}

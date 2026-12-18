@@ -1,0 +1,25 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "orchestrator-main",
+    "role": "orchestrator"
+  },
+  "approver": "Journey",
+  "at": "2026-11-01T11:53:57Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:ef07ccb9ba778dbbe086c1b4c0ebf69a3a885263682c8e52a76838357e84b4bf",
+  "change_id": "canon-0-34-atip-paging-fields",
+  "digest": "sha256:d5cf64bdac3f9789f9b3b67d3691038d19735ee531b52b4dd95e9a1637ac04b3",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-01T11:53:57Z — \"승인\" (relayed by orchestrator orchestrator-main via ask) (brief sha256:ef07ccb9ba778dbbe086c1b4c0ebf69a3a885263682c8e52a76838357e84b4bf)",
+  "meaning": "approval",
+  "reason": "승인",
+  "relay": {
+    "actor": "orchestrator-main",
+    "role": "orchestrator",
+    "tool": "ask"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "승인"
+}

@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-36-incomplete",
+    "role": "reviewer",
+    "session_id": "s-0-36-incomplete-rev"
+  },
+  "at": "2026-11-04T11:39:07.368361Z",
+  "authority": "unrecorded",
+  "code_tree": "69f874b97c5fe2773072f357faa2a411970ba5f2",
+  "digest": "sha256:c12e62dda965cf27b2a95d1585fb31e7f708f736a29b825ba093f6a2e90f1430",
+  "kind": "review",
+  "pin": "27962f49b807f24d807b4e74b22746a9edb0225c",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_midway_03_init_is_incomplete_when_the_skill_install_meets_a_refusal_after_the_writes"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "3c053dc440a2d1471a6759cf62eef928d54e2dda8868d1d06bfbb61c6ba12ad3",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-36-codes-incomplete/brief.md"
+  },
+  "review_id": "01M6K5P378NS9Y2CZSPM6JSR1X",
+  "reviewer": "rev-0-36-incomplete",
+  "scenario_id": "atip.midway.03",
+  "schema": 3,
+  "worktree_dirty": false
+}

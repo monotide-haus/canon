@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:16:50.427293792Z",
+  "attachments": [
+    {
+      "case": "context_capability_55_an_unknown_project_root_and_an_unknown_finding_review_are_refused_naming_the_new_options",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/031-junit.xml",
+      "sha256": "e2c65d3ec247ce0564231ebb1330128f9a2d475abe0e394aab840c0d51bff6e9"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:9f0763ea158c087bd80c396f536226bdc5a3080d002edf17f4dc99256b101fb3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/031-junit.xml"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 251,
+  "scenario_id": "context.capability.55",
+  "schema": 3,
+  "staging_id": "dc610087",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

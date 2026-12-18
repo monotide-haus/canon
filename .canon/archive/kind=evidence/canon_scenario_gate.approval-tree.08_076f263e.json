@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "implementer"
+  },
+  "at": "2026-12-17T03:47:33.862474346Z",
+  "attachments": [
+    {
+      "case": "gate_approval_tree_08_an_approval_with_no_recorded_tree_is_judged_as_in_0_36",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "eafd9efa679ec32520804b6e9cfe92251839142733dffc3fa3a3cb6af79b1937"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "digest": "sha256:475941505fedafd3a9e02b56295107a6a23e5129209dc34afb7dfb0d89ec06f8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "re-verified against sandbox nextest JUnit (1350/1350 passed, 0 failed) after brief-review blocker fixes"
+  },
+  "evidence_sha": "071dd4040f68a7f2fc3886045df44eba77382463",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 499,
+  "scenario_id": "gate.approval-tree.08",
+  "schema": 3,
+  "staging_id": "88009b9f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

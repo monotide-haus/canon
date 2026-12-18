@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "canon-BEA",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-04T08:08:51Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:7b7f5ab86dfb29d93136ce59ba2020e18a21f032612ea4c63a1a0b8614592f16",
+  "change_id": "canon-0-49-atip-2",
+  "code_tree": "1b0d83af59439c45b37f06232307e0abdc9eaf27",
+  "digest": "sha256:59ce4c76e4272c8a57918f40095a078ed7db836cada4c3604bc36daa4150b9ef",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-04T08:08:51Z — \"단두대 #187: journey chose '4판을 이 digest로 승인' (https://lots.k8s.intranet.moelive.tech/guillotine/187/); full body at forca-storage/projects/canon/2026-12-03-0.49-atip2/brief-body-ed4.md\" (relayed by orchestrator canon-BEA via guillotine) (code tree 1b0d83af59439c45b37f06232307e0abdc9eaf27) (brief sha256:7b7f5ab86dfb29d93136ce59ba2020e18a21f032612ea4c63a1a0b8614592f16)",
+  "meaning": "approval",
+  "reason": "단두대 #187: journey chose '4판을 이 digest로 승인' (https://lots.k8s.intranet.moelive.tech/guillotine/187/); full body at forca-storage/projects/canon/2026-12-03-0.49-atip2/brief-body-ed4.md",
+  "relay": {
+    "actor": "canon-BEA",
+    "role": "orchestrator",
+    "tool": "guillotine"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "단두대 #187: journey chose '4판을 이 digest로 승인' (https://lots.k8s.intranet.moelive.tech/guillotine/187/); full body at forca-storage/projects/canon/2026-12-03-0.49-atip2/brief-body-ed4.md"
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "017-p3-impl"
+  },
+  "at": "2026-10-12T10:41:26.398943Z",
+  "authority": "unrecorded",
+  "digest": "sha256:80e642e6e70e5e679be0d889dc7f30c862705816a47b34fd4951b52b7cd86f6e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test init authoring_init_93"
+  },
+  "evidence_note": {
+    "summary": "providers none and an empty providers value record providers: []; check exit 0"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 25,
+  "scenario_id": "authoring.init.93",
+  "schema": 3,
+  "staging_id": "2d0e1a2bbd84",
+  "verification": "faithful"
+}

@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-sb-f4",
+    "role": "implementer",
+    "session_id": "sb-f4-2026-10-26"
+  },
+  "at": "2026-10-26T13:01:05.397020952Z",
+  "authority": "unrecorded",
+  "code_tree": "f7ba8b5614b4f63b960ebc2269b5c555b5debc6d",
+  "digest": "sha256:450a7e219d86c232762d0a0ed215e9a06b1eec4c050a96dcb6783773acc25a6d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_reads learn_promotion_13_a_rollback_with_an_unreadable_signature_an_unknown_strategy_or_a_malformed_timestamp_is_refused_and_writes_nothing"
+  },
+  "evidence_sha": "b5bb0837c492eabacbbdfeb303af3aa97bbbcc58",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 24,
+  "scenario_id": "learn.promotion.13",
+  "schema": 3,
+  "staging_id": "68d97634de18",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

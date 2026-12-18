@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "018-n4-impl"
+  },
+  "at": "2026-10-12T13:56:52.341795Z",
+  "authority": "unrecorded",
+  "digest": "sha256:64527ddff549f209641a401c6e38f2783fda204dde5c2f6cb7be85d2d7f2cee2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test finding finding_list_prints_each && cargo test -p canon-cli --test conformance (finding-list-open-json)"
+  },
+  "evidence_note": {
+    "summary": "rows at latest fold ordered by round, seq; staged named on stderr"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1,
+  "scenario_id": "finding.list.01",
+  "schema": 3,
+  "staging_id": "0f0317e80613",
+  "verification": "faithful"
+}

@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "implementer"
+  },
+  "at": "2026-12-17T03:52:52.140974745Z",
+  "attachments": [
+    {
+      "case": "gate_code_scopes_09_evidence_whose_tree_cannot_be_had_is_asked_for",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "eafd9efa679ec32520804b6e9cfe92251839142733dffc3fa3a3cb6af79b1937"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "digest": "sha256:9dbad64f24ee3df2e0401849ab7ff376624166b8a9a6a17fb1a818b380c0fa0f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "071dd4040f68a7f2fc3886045df44eba77382463",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 518,
+  "scenario_id": "gate.code-scopes.09",
+  "schema": 3,
+  "staging_id": "7866de2a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

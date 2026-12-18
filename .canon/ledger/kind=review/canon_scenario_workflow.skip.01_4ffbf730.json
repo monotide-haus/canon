@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-wf-impl",
+    "role": "reviewer",
+    "session_id": "wf058-review-264"
+  },
+  "at": "2026-12-16T20:24:39.024455Z",
+  "authority": "unrecorded",
+  "code_tree": "15e731e627ee393287db265542db1c5b546cce5d",
+  "digest": "sha256:200b77eb367ed6d9369ae6874c4f0694fc297dddfc2c68171132606e08e8b6c6",
+  "kind": "review",
+  "pin": "009925b4d9ca9bdefe6350eb2d2c2c18bae8a819",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:workflow_skip_01_a_skippable_step_is_skipped_with_its_rationale"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "88076e9401b3a331fe1f3d8e7078d7192cd9f66e1c841a4fafd6a126056c814d",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-58-workflow-step/brief.md"
+  },
+  "review_id": "01MA08EHVGBEKBYZXG00JMEPR5",
+  "reviewer": "canon-reviewer-wf-impl",
+  "scenario_id": "workflow.skip.01",
+  "schema": 3,
+  "worktree_dirty": false
+}

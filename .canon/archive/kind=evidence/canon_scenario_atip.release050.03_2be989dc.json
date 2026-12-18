@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Plan050",
+    "role": "implementer",
+    "session_id": "s-0-50-impl"
+  },
+  "at": "2026-12-05T09:11:41.013254Z",
+  "attachments": [
+    {
+      "path": "evid-tmp/atip-deep.json",
+      "sha256": "831b0811103809aa2bf527815618ef0815baa4d0922131d2d53a1be5acf0323d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "0f1ef0e869b00f7ad78d92dccebe524e468d3e53",
+  "digest": "sha256:e4290a61389c8c0f3570d92dc8a23641d717aefc117a44448aa8c2206f7c0338",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "atip check --level L2 --deep (atip-check 0.7.0, DuckDB 1.5.6) against the canon binary at eceb7a801"
+  },
+  "evidence_note": {
+    "summary": "atip-check 0.7.0 L2 deep passes: passed=true"
+  },
+  "evidence_sha": "eceb7a8011cb2d05c08f0b02a3c97046fdb329d0",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 10,
+  "scenario_id": "atip.release050.03",
+  "schema": 3,
+  "staging_id": "82b8eb54",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

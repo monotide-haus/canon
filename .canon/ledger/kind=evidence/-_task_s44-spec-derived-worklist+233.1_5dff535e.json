@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T07:51:57.355103Z",
+  "authority": "unrecorded",
+  "digest": "sha256:c48cbf8b78e1e06d64a540b49a0e304f3c88286ed2a8655410711d7316c9151b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate spec_coverage::tests"
+  },
+  "evidence_note": {
+    "summary": "a scenario with no evidence is reported; a half key without project_id does not cover it"
+  },
+  "kind": "evidence",
+  "run_seq": 14,
+  "schema": 3,
+  "staging_id": "1449eef5a91f",
+  "task_id": "s44-spec-derived-worklist#3.1",
+  "verification": "faithful"
+}

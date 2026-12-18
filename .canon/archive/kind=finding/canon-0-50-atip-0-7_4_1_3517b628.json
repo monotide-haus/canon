@@ -1,0 +1,23 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-050",
+    "role": "reviewer"
+  },
+  "at": "2026-12-05T05:21:15.021585Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-50-atip-0-7",
+  "code_tree": "b1618f87ba3790620b7088ef82e3ae01be6fd615",
+  "digest": "sha256:834cec56874ecb01f5cf73e1d1da337a9cea6e65c0993cfac5242ab5df91eb6d",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "92a5fafe69a46ddc0f87e47b1fe0af2b10ef70e8",
+  "reviewer": "plan-reviewer-050",
+  "round": 4,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "approval-relay.json keyed by digest alone yields stale relay.ref when the same digest is re-approved",
+  "worktree_dirty": false
+}

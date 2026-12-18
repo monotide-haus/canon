@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:03.018085Z",
+  "authority": "unrecorded",
+  "digest": "sha256:f7ea41b10f2893e849638b4bcd0bb2754486827c6d57bc770b08e461ad29a706",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test query_tier_degradation git_routed_kind_query_succeeds_when_pg_and_r2_are_both_unreachable"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 7,
+  "scenario_id": "tier.storage.07",
+  "schema": 3,
+  "staging_id": "48cc8f0eff60",
+  "verification": "faithful"
+}

@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-wf",
+    "role": "implementer",
+    "session_id": "wf058-impl"
+  },
+  "at": "2026-12-16T20:13:01.412178Z",
+  "attachments": [
+    {
+      "case": "workflow_skip_01_a_skippable_step_is_skipped_with_its_rationale",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "4467f4e6f4de09b813e5b590d4ff42e2a512711fa847e65c3919a5a90c1b89f4"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "15e731e627ee393287db265542db1c5b546cce5d",
+  "digest": "sha256:7a028d0cfec3e4a0a5939e235d6b7788d5ff4df9ee61842b7a380687fa8f5cd1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli --test workflows"
+  },
+  "evidence_sha": "30f64d4cb572f5a64b07b05f249b465bb655f25b",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1,
+  "scenario_id": "workflow.skip.01",
+  "schema": 3,
+  "staging_id": "f2b61e61",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

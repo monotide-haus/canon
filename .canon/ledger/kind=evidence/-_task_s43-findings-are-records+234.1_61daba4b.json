@@ -1,0 +1,24 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-01T16:14:17.004519Z",
+  "authority": "unrecorded",
+  "digest": "sha256:50cc89bb681fed73688064dd0f91bdcec86c2fb759385335f1f43c52c7514c60",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "./target/release/canon query --kind finding --repo . --json | python3 /tmp/s43_probe.py backfill"
+  },
+  "evidence_note": {
+    "command_result": "backfilled findings=30; rounds=[8, 9, 10, 11]; introduced_by unsourced=11; rounds reviewing an uncommitted worktree=10",
+    "summary": "v0.4.0's rounds are backfilled from the review artifacts, with introduced_by left unset where no commit could be sourced and reviewed_sha absent for the round that reviewed an uncommitted worktree"
+  },
+  "kind": "evidence",
+  "run_seq": 12,
+  "schema": 3,
+  "staging_id": "68d1cb9c6c4b",
+  "task_id": "s43-findings-are-records#4.1",
+  "verification": "faithful"
+}

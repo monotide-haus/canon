@@ -1,0 +1,58 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-46",
+    "role": "implementer",
+    "session_id": "s-0-46-impl"
+  },
+  "at": "2026-11-30T21:27:10.090477543Z",
+  "attachments": [
+    {
+      "case": "atip_contract11_14_a_search_of_an_empty_text_is_refused_and_writes_no_index",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    },
+    {
+      "case": "atip_contract11_14_a_trace_of_an_operand_with_no_shape_is_refused_and_writes_no_index",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    },
+    {
+      "case": "atip_contract11_14_a_trace_of_an_id_no_record_says_is_refused_and_writes_no_index",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    },
+    {
+      "case": "atip_contract11_14_a_refused_trace_leaves_a_fresh_index_as_it_was_and_a_trace_that_answers_still_writes_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "13805ea78645fce21fb38c5f7d00c6535c9fd6a2",
+  "digest": "sha256:3cd5cd747c5294329e0a7b4e82a45fdcc2d9a58eda6975c32b930c8384e94f7e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3993 passed, 1 skipped) from the clean tree at 3b0f628a3, --rev 3b0f628a3, Rust 1.100.0"
+  },
+  "evidence_sha": "3b0f628a356f5ed2d0f84ecc1125c74ac3e5a558",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 607,
+  "scenario_id": "atip.contract11.14",
+  "schema": 3,
+  "staging_id": "e2a6c82f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

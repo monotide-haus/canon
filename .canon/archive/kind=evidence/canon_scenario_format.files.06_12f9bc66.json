@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-237",
+    "role": "implementer",
+    "session_id": "01a27de3-8ba7-7057-a994-efb512b4fe3d"
+  },
+  "at": "2026-12-16T10:59:04.913965Z",
+  "attachments": [
+    {
+      "case": "policy_approval::tests::format_files_06_an_approval_breaking_its_schema_is_unreadable_not_changed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-format-subject.xml",
+      "sha256": "969086845aad0d795f8e3ce038459c24d1ebab5dd0b823fc3ae272725f52b352"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "aa9961b54c115cc86918420bae66141b3cc8eb59",
+  "digest": "sha256:74ce812d2edd52d7a492d2bc519ff19dad0454c0928394d32d5d6a6e4410a1c5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/junit-format-subject.xml"
+  },
+  "evidence_sha": "85aea95b650d58bf34736317614ea539870198ca",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 18,
+  "scenario_id": "format.files.06",
+  "schema": 3,
+  "staging_id": "80e6aeae",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

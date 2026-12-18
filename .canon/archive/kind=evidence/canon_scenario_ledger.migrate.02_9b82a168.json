@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-ln",
+    "role": "implementer",
+    "session_id": "ln-2026-10-26"
+  },
+  "at": "2026-10-26T18:09:53.822884264Z",
+  "authority": "unrecorded",
+  "code_tree": "a63296920ba393b2da8dc7715fead8017ec5435e",
+  "digest": "sha256:114194f9dd74f3be17a70822bac14bc4a4876de1a54a06d0737a29b72492904b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test ledger_migrate ledger_migrate_02_evidence_add_is_refused_and_writes_nothing"
+  },
+  "evidence_sha": "b42cf3d7aa61f1636780eb859e9a20a1c6420194",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2,
+  "scenario_id": "ledger.migrate.02",
+  "schema": 3,
+  "staging_id": "85c1df4f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

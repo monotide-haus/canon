@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-36-codes",
+    "role": "reviewer",
+    "session_id": "s-0-36-codes-rev"
+  },
+  "at": "2026-11-04T02:14:33.743738Z",
+  "authority": "unrecorded",
+  "code_tree": "4f723b17ff85c8d50a57882448c2bdb2e375b5de",
+  "digest": "sha256:ac9a4b4b7c98239755f3ee1fc82dd26fb004729a5138a917e79569852dc446a2",
+  "kind": "review",
+  "pin": "e47a669f838ed90d7cc79a72c7b35a10931464d8",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:finding_add_33_refuses_a_scenario_id_the_index_does_not_know"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "05bab1739d1897745b4315d93923b114e341580464775f2629f90b7c788dd20a",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-36-codes-rename/brief.md"
+  },
+  "review_id": "01M6J5CBGF5PFK6CA4QN14NQRP",
+  "reviewer": "rev-0-36-codes",
+  "scenario_id": "finding.add.33",
+  "schema": 3,
+  "worktree_dirty": false
+}

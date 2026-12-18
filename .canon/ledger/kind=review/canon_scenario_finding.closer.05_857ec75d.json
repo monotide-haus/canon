@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-38-finding-closer",
+    "role": "reviewer",
+    "session_id": "s-0-38-closer-rev"
+  },
+  "at": "2026-11-06T09:24:14.744681Z",
+  "authority": "unrecorded",
+  "code_tree": "c4ef23f7b5b96fc70b34813f62a80c9d50be26c2",
+  "digest": "sha256:ca74634251f244d0f93f274df0abc98895077c18b63643ea06e6df65c081167d",
+  "kind": "review",
+  "pin": "0c7b545787be08b98d24c28f0b990bf38139dc3d",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:finding_closer_05_a_reviewer_closes_with_any_disposition_and_the_record_says_reviewer"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "4aea25eee41a406fca337d316fb4c4d8ceee879de8ef017a129220292b99af8f",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-38-finding-closer/brief.md"
+  },
+  "review_id": "01M6R2RJ8RJHJ73A6JT5VRK8JC",
+  "reviewer": "rev-0-38-finding-closer",
+  "scenario_id": "finding.closer.05",
+  "schema": 3,
+  "worktree_dirty": false
+}

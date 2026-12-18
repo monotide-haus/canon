@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-09T05:21:36.558507Z",
+  "authority": "unrecorded",
+  "digest": "sha256:0aa260b648f43ad199eaa844135d8c8008ad4f5ef85f3ad76f541da9214470f8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-store --test git_tier_all_kinds reviews_of_one_scenario_at_two_pins_are_two_stored_records"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 8,
+  "scenario_id": "review.add.04",
+  "schema": 3,
+  "staging_id": "fba160c55f4c",
+  "verification": "faithful"
+}

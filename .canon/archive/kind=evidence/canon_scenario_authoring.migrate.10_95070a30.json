@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-028",
+    "role": "implementer",
+    "session_id": "canon-impl-028-1"
+  },
+  "at": "2026-10-23T12:29:18.768161038Z",
+  "authority": "unrecorded",
+  "code_tree": "d4c959e50ef49b38b33e9d5cbdb51c73edc4d663",
+  "digest": "sha256:c4be63b2b6fe9681c0fc9c6725ebd6442b8fd35c0b2966e8eb67746e6626a7e2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test migrate authoring_migrate_10"
+  },
+  "evidence_note": {
+    "summary": "migrate authoring_migrate_10: 1 passed, 0 failed, 14 filtered out @ 2c0fb497"
+  },
+  "evidence_sha": "2c0fb4972782486f9ee8a638db56be81405f3bda",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 26,
+  "scenario_id": "authoring.migrate.10",
+  "schema": 3,
+  "staging_id": "658d39648c15",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

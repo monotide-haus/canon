@@ -1,0 +1,25 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "plan-reviewer-050",
+    "role": "reviewer"
+  },
+  "at": "2026-12-05T05:35:32.426295Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-50-atip-0-7",
+  "digest": "sha256:24b767b1ed9a68d247059bbca23c042bdfbcb81542eb7fd15f9658480de23e60",
+  "kind": "review",
+  "pin": "92a5fafe69a46ddc0f87e47b1fe0af2b10ef70e8",
+  "plan": {
+    "digest": "sha256:60468f875b8cb1b3124d7ab0ccbfd2e274887ead09fd67e7f0938d432745e655",
+    "round": 6,
+    "verdict": "approve"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-50-atip-0-7/brief.md"
+  },
+  "review_id": "01M92B6MJADF1MBNFGB612726H",
+  "reviewer": "plan-reviewer-050",
+  "schema": 3
+}

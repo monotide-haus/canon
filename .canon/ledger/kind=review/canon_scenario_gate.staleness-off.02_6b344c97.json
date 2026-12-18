@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "review-staleness-off-code-r1",
+    "role": "reviewer",
+    "session_id": "ses_d215f81f4e5952b8f0c47c49"
+  },
+  "at": "2026-12-14T14:27:08.209598Z",
+  "authority": "unrecorded",
+  "code_tree": "ae02fd7e272e031924f8c32ab379b0f6d79cbff6",
+  "digest": "sha256:c63a2525f724258fed73fd36b4f820aa4896e23a273f97d39a7e5696d032853b",
+  "kind": "review",
+  "pin": "7ca5b5cc4f18e1d3bdec601a977269b3ed5262d3",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_staleness_off_02_the_same_repository_with_mode_absent_or_require_reports_stale_evidence"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "7885c07c456879443aae322e1b84f4ee21254432d6bfabf3786efe8a81eff452",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-staleness-off/brief.md"
+  },
+  "review_id": "01M9TF6FSH04ENQY81FAGW6JS2",
+  "reviewer": "review-staleness-off-code-r1",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-5",
+  "scenario_id": "gate.staleness-off.02",
+  "schema": 3,
+  "worktree_dirty": false
+}

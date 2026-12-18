@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-39",
+    "role": "implementer",
+    "session_id": "s-0-39-impl"
+  },
+  "at": "2026-11-08T09:44:23.665602Z",
+  "attachments": [
+    {
+      "case": "a_review_from_the_evidence_session_does_not_count_under_distinct_actor",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "c2cb3ff70e95b829e5cabaadac268a7cfa2c98aa6946a3716c6d319f0986afc6"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b9562dad12a2f04f09b8e3fca72e098f3876cef0",
+  "digest": "sha256:9726497f73fa64922b22f0d044b659823f5c6ecb8c287405bbdffdd47b453247",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "0.39 gate clean: the same cases re-run on the current tree: cargo nextest run --workspace (default profile, 4001 tests)"
+  },
+  "evidence_sha": "d440295197b624ae2be1315fdfb170dbb9e61959",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 459,
+  "scenario_id": "review.add.09",
+  "schema": 3,
+  "staging_id": "14d6593f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

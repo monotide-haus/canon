@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-canon-input",
+    "role": "implementer",
+    "session_id": "s-0-35-canon-input"
+  },
+  "at": "2026-11-02T11:59:02.641386Z",
+  "attachments": [
+    {
+      "case": "atip_batchpointers_07_a_failed_item_has_its_error_and_no_data_and_a_skipped_item_has_neither",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-batch-pointers-junit.xml",
+      "sha256": "4ef313b8fa4b54516f27d2d67915a56bfa5ee2f71e48d5eece7d3bb0b54cc844"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a7273e9d613129dd3526455fb7f9eb9fc98a9e82",
+  "digest": "sha256:2551737f7f9f1494264a1f0e3a155f6939aec9faa960ff60c9178fd4ceabb931",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-batch-pointers-junit.xml"
+  },
+  "evidence_sha": "fb40075881281c9bfc62fc53e3db0635fcbee8f1",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 13,
+  "scenario_id": "atip.batchpointers.07",
+  "schema": 3,
+  "staging_id": "99d78ded",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,31 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "018-n5-impl",
+    "role": "implementer",
+    "session_id": "018-n5-impl"
+  },
+  "at": "2026-10-12T14:58:04.113425Z",
+  "attachments": [
+    {
+      "case": "platformer.movement.02: Ceiling contact cancels upward motion without sticking",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "981cb37d2b968c12d5308bb69acef389f7bfa365740b969ba6075e1de0edef61"
+    }
+  ],
+  "authority": "unrecorded",
+  "digest": "sha256:09ea8e29265d989e8eb0b083134822a337d4362990d9dc8f6e96a99cc3b55f8d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cd examples/platformer && bun run test:junit"
+  },
+  "kind": "evidence",
+  "project_id": "platformer",
+  "run_seq": 4,
+  "scenario_id": "platformer.movement.02",
+  "schema": 3,
+  "staging_id": "90a1c7238253",
+  "verification": "faithful"
+}

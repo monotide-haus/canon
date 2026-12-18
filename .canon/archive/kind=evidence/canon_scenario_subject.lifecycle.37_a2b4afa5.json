@@ -1,0 +1,44 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-46",
+    "role": "implementer",
+    "session_id": "s-0-46-impl"
+  },
+  "at": "2026-11-30T21:27:10.090477543Z",
+  "attachments": [
+    {
+      "case": "subject_lifecycle_37_unadopt_refuses_an_approved_change",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    },
+    {
+      "case": "subject_lifecycle_37_unadopt_refuses_a_change_a_scenario_is_tagged_for",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "43efe8d498f5a8d8a88a5e230ea2c8e43861c8dddb062559c4ac0a23dcdcf0fa"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "13805ea78645fce21fb38c5f7d00c6535c9fd6a2",
+  "digest": "sha256:5e6a67618e0c4995761c926e6f189f26053f30496ea8d83f7b76d4e155684c92",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "every scenario bound to the workspace nextest run (3993 passed, 1 skipped) from the clean tree at 3b0f628a3, --rev 3b0f628a3, Rust 1.100.0"
+  },
+  "evidence_sha": "3b0f628a356f5ed2d0f84ecc1125c74ac3e5a558",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1925,
+  "scenario_id": "subject.lifecycle.37",
+  "schema": 3,
+  "staging_id": "472a3630",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

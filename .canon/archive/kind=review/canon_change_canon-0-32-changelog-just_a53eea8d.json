@@ -1,0 +1,29 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-changelog",
+    "role": "reviewer",
+    "session_id": "s-0-32-changelog-rev"
+  },
+  "at": "2026-10-30T16:31:22.366771Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-32-changelog-just",
+  "code_tree": "31c05f0a84077d4671b27f24b63e1c6d7b56337a",
+  "digest": "sha256:60f7ca7eee3a9eea75cc39a2f635f1cb1ebc8365691ff27b43ca1b06cee0c582",
+  "kind": "review",
+  "outcome": "indeterminate",
+  "pin": "d5d25d10fb07c83798ba760daffacf5a8165ba73",
+  "pins": {
+    "checks": [],
+    "scenario_digest": "7b9c9b14c7e81252dfba644bb3bca6f37937cd50828b02d1fa308bb6394b7ece",
+    "scenario_digest_scope": "brief"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-32-changelog-just/brief.md"
+  },
+  "review_id": "01M66TDM7Y0618J1S4VN2P2NXG",
+  "reviewer": "rev-changelog",
+  "schema": 3,
+  "worktree_dirty": false
+}

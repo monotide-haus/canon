@@ -1,0 +1,30 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-10-31T17:28:56.316967Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-33-atip-crate",
+    "canon-0-33-atip-l0",
+    "canon-0-34-atip-atip-1-1"
+  ],
+  "digest": "sha256:77ba9abcad069546cc45c56b49b173ac72ca90c1a80156884c955e8bba7058aa",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "status_reason": {
+    "actor": {
+      "agent_id": "orchestrator-main",
+      "role": "orchestrator",
+      "session_id": "s-0-33-orch"
+    },
+    "reason": "0.33 ATIP L0: changes reviewed, gate clean"
+  },
+  "subject_id": "atip-contract",
+  "summary": "Output selection, envelope, errors, registry and exit codes of canon follow atip/1 L0",
+  "title": "ATIP: canon's atip/1 L0 output contract"
+}

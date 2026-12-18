@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-l0",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-l0"
+  },
+  "at": "2026-10-31T13:58:43.044590Z",
+  "attachments": [
+    {
+      "case": "a_lost_review_blob_with_a_matching_working_tree_is_a_vault_advisory",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-l0-junit.xml",
+      "sha256": "16adea9a8e529a1dfb6e9a898f5d5f0a11ef4bc9515c7b3fa5f60db531e88d7a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:9c2c0dc0d76da05359f8792a27a71fc541ae84afb912890ec5a36bad8ed7249a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-33-atip-l0-junit.xml"
+  },
+  "evidence_sha": "25d198e7ce6132363a4ce307b7002121e526474e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 217,
+  "scenario_id": "review.add.90",
+  "schema": 3,
+  "staging_id": "8cf921c3",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

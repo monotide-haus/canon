@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.098027Z",
+  "authority": "unrecorded",
+  "digest": "sha256:ecf90274d788627228973b89604dfb05ec0b977ed6aa7105f0fd75ec1e765d07",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test fmt_check fmt_check_with_repo_flag_resolves_identically_to_the_bare_positional_form"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2,
+  "scenario_id": "format.corpus.02",
+  "schema": 3,
+  "staging_id": "323ad0b297d2",
+  "verification": "faithful"
+}

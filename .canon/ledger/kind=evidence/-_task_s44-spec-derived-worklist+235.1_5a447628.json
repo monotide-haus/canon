@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T07:51:57.844561Z",
+  "authority": "unrecorded",
+  "digest": "sha256:c3d2113ecf4447ead6e6c380bf032ca0266e5e0c40b979da9488184ae608b2dc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "canon skills install --repo ."
+  },
+  "evidence_note": {
+    "summary": "canon-gate skill documents the check, the policy section and both refusals; regenerated as v4"
+  },
+  "kind": "evidence",
+  "run_seq": 26,
+  "schema": 3,
+  "staging_id": "c36a77ef7705",
+  "task_id": "s44-spec-derived-worklist#5.1",
+  "verification": "faithful"
+}

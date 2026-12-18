@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-check-1-1",
+    "role": "implementer",
+    "session_id": "s-0-34-check-1-1"
+  },
+  "at": "2026-11-01T10:10:19.490776Z",
+  "attachments": [
+    {
+      "case": "atip_check_68_l0_no_prompt_fails_when_a_missing_value_makes_the_tool_wait_on_a_terminal",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-34-check-1-1-r4-junit.xml",
+      "sha256": "fde7ec621232c7a4240e1c8b1e26d0c3f7c2a48c8e0c908dc0e603bf2e367fc4"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "f6d881e64a3b62128f5fee3b06d75f9d371ef128",
+  "digest": "sha256:6a322b08e53de9a99c8702540828664e76203c6a2767c898ed7114bb12af633b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-34-check-1-1-r4-junit.xml"
+  },
+  "evidence_sha": "e328721b1ac7c1ff1a8710a59a3b84b2c4860a4c",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 491,
+  "scenario_id": "atip.check.68",
+  "schema": 3,
+  "staging_id": "115cfadf",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

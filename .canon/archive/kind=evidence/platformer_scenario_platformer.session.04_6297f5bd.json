@@ -1,0 +1,31 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "018-n5-impl",
+    "role": "implementer",
+    "session_id": "018-n5-impl"
+  },
+  "at": "2026-10-12T14:58:04.113425Z",
+  "attachments": [
+    {
+      "case": "platformer.session.04: Idle and resize sessions stay error-free",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "981cb37d2b968c12d5308bb69acef389f7bfa365740b969ba6075e1de0edef61"
+    }
+  ],
+  "authority": "unrecorded",
+  "digest": "sha256:1df5cb690df7ad3b27ffd2cf50ebde70f106f0d75aff6cf357848a32e5931e37",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cd examples/platformer && bun run test:junit"
+  },
+  "kind": "evidence",
+  "project_id": "platformer",
+  "run_seq": 5,
+  "scenario_id": "platformer.session.04",
+  "schema": 3,
+  "staging_id": "cacfe91e93f4",
+  "verification": "faithful"
+}

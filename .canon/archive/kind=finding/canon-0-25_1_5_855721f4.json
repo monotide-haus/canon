@@ -1,0 +1,23 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-025",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-025-1"
+  },
+  "at": "2026-10-21T12:31:03.628149355Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-25",
+  "digest": "sha256:39777be1dd64a4fc39461f57b8b3aeb6c62ea8654de3ac4f3d9fb69b2e434f84",
+  "disposition": "open",
+  "kind": "finding",
+  "reviewer": "canon-reviewer-025",
+  "round": 1,
+  "scenario_ids": [
+    "finding.close.02"
+  ],
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "summary": "finding.close.02's evidence is the lib test close_stages_a_transition_that_preserves_every_content_field, which closes fixed without --reason and never sets or asserts reason, so the changed Then step 'the disposition, the resolution sha and the optional --reason are all a close adds' is unproven (dropping the reason copy in finding.rs close leaves it green); it compares fields one by one, not the whole body minus disposition/resolution_sha/reason/actor/at. Spec-fidelity pass."
+}

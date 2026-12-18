@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:03.108285Z",
+  "authority": "unrecorded",
+  "digest": "sha256:fab5f50a78d55760c7fc6c39ea77edf733ba33c99e5cfd6ff5aa056eb8cf897f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-vocab --lib bad_enum_value_carries_the_verbatim_expected_one_of_message"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "vocab.typed.05",
+  "schema": 3,
+  "staging_id": "aded167fed25",
+  "verification": "faithful"
+}

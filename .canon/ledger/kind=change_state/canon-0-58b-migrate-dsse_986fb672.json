@@ -1,0 +1,21 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "journey",
+    "role": "human"
+  },
+  "approver": "journey",
+  "at": "2026-12-17T09:50:27Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:090f7e265bc835366ef5518f4114120ad24a026b0841b2bbd5ef364bcdfc844a",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "digest": "sha256:92d0c477d8445c2bf87c46a238f03d6520c842cc18547b8fa06a9f9ebc426fc2",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-17T09:50:27Z — \"clean plan review: round 5 approve, no open blocker (review 01MA1PDCA8SZCVT51KZFSXEB7N)\" (delegated to orchestrator secretariat-CRAB under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MA1PDCA8SZCVT51KZFSXEB7N) (code tree d1f95cf197f2f3a245b8669f09a6c386894c8d9e) (brief sha256:090f7e265bc835366ef5518f4114120ad24a026b0841b2bbd5ef364bcdfc844a)",
+  "meaning": "approval",
+  "reason": "clean plan review: round 5 approve, no open blocker (review 01MA1PDCA8SZCVT51KZFSXEB7N)",
+  "schema": 3,
+  "state": "approved",
+  "words": "clean plan review: round 5 approve, no open blocker (review 01MA1PDCA8SZCVT51KZFSXEB7N)"
+}

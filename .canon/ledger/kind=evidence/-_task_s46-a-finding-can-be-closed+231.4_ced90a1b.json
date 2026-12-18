@@ -1,0 +1,20 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T14:21:24.785519Z",
+  "authority": "unrecorded",
+  "digest": "sha256:1ff7c851dbbbab1875f946b1bdffdb19d9db0611accc3a95a88aa9e68fe53218",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-model"
+  },
+  "kind": "evidence",
+  "run_seq": 6,
+  "schema": 3,
+  "staging_id": "9237d8db0f8e",
+  "task_id": "s46-a-finding-can-be-closed#1.4",
+  "verification": "faithful"
+}

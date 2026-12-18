@@ -1,0 +1,23 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-01T20:20:09.937568Z",
+  "authority": "unrecorded",
+  "change_id": "s43-findings-are-records",
+  "digest": "sha256:4dd478cf1ebfcc1219e3788965022bff54b94ee9f2ef384b7e9524bb470ae5ba",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/finding.rs:700-705",
+  "introduced_by": "2cff0129ece133863ad4322a7ec60bd17626759b",
+  "kind": "finding",
+  "resolution_sha": "4130878ca2de04b6293f325bc2b35aa079afd637",
+  "reviewed_sha": "c4591fde71328dc1fa565db23db227faa1067b91",
+  "reviewer": "R6Gate",
+  "round": 6,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "Shape 2's label_separator scans only i..j, excluding punctuation attached to the value token, so `Findings =3` and `Findings :3` pass where round 4 rejected them"
+}

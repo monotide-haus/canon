@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "m3-impl"
+  },
+  "at": "2026-10-11T14:58:46.439183Z",
+  "authority": "unrecorded",
+  "digest": "sha256:b11003fbfaab77d4aec049f6b6c2fa5b128ee656331acff2659c51f0e74763a8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test init authoring_init_32"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 15,
+  "scenario_id": "authoring.init.32",
+  "schema": 3,
+  "staging_id": "728807e4e13a",
+  "verification": "faithful"
+}

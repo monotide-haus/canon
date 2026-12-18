@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T07:51:57.200998Z",
+  "authority": "unrecorded",
+  "digest": "sha256:28848880d17f4eddc9946c7e229f3f3296e0896c186a06622754c124e4c77793",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate a_well_formed_section_resolves_its_scope_to_typed_statuses"
+  },
+  "evidence_note": {
+    "summary": "spec_coverage resolves to typed SubjectStatus values; absent resolves to None"
+  },
+  "kind": "evidence",
+  "run_seq": 10,
+  "schema": 3,
+  "staging_id": "c0dcde66f793",
+  "task_id": "s44-spec-derived-worklist#2.1",
+  "verification": "faithful"
+}

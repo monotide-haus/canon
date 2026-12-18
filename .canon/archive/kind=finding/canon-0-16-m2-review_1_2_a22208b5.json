@@ -1,0 +1,21 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-016-m2",
+    "role": "reviewer",
+    "session_id": "review-016-m2"
+  },
+  "at": "2026-10-11T16:13:46.213908Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-16-m2-review",
+  "digest": "sha256:c913dc219861f03af760b672dc1efc64af9350e41f2e66f04d2b38336109b654",
+  "disposition": "open",
+  "kind": "finding",
+  "reviewed_sha": "79ae41a2941ab5e5fe456ad0d159fae6e3013318",
+  "reviewer": "canon-reviewer-016-m2",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "the stale-index refresh (and full sync) never retired scenarios deleted from every feature file, so the gate kept grading them"
+}

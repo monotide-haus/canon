@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-artifacts-prune",
+    "role": "implementer",
+    "session_id": "s-0-38-artifacts-prune"
+  },
+  "at": "2026-11-06T07:54:09.609175Z",
+  "attachments": [
+    {
+      "case": "artifacts_prune_08_keep_days_keeps_the_blobs_of_recent_records",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "0721107e5053fc9cf36f36e47bccb000ddc405f3c810dcccc7f0adabd83b6556"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a58a3c2b88cf1b42d407a8368a012ce999ec7491",
+  "digest": "sha256:93ae2b28cc57d4f56c861cbe8c7e3cf205307737f4f6ca2e3a72474dba0e1ab6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "62bfc312ee2f6f34d843e4f17bd8345231247f2f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 8,
+  "scenario_id": "artifacts.prune.08",
+  "schema": 3,
+  "staging_id": "b67a3619",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,32 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-028",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-028-2"
+  },
+  "at": "2026-10-23T15:08:05.921985914Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-28",
+  "code_tree": "d4c959e50ef49b38b33e9d5cbdb51c73edc4d663",
+  "digest": "sha256:cb003ee35172ef69ea43c1232920a665e92bc32dcc503a0ce50b36fa25b9e8b9",
+  "disposition": "deferred",
+  "kind": "finding",
+  "reason": "minor partial assertions on signed scenarios; the scenarios hold, tightening left to a later corpus pass",
+  "reviewed_sha": "addf4e86537b6482ea8be249c265f2fe2f65f9ae",
+  "reviewer": "canon-reviewer-028",
+  "round": 1,
+  "scenario_ids": [
+    "authoring.brief-check.01",
+    "authoring.brief-check.16",
+    "authoring.init.97",
+    "authoring.migrate.13",
+    "authoring.migrate.15",
+    "authoring.migrate.17"
+  ],
+  "schema": 3,
+  "seq": 25,
+  "severity": "note",
+  "summary": "Standards pass, signed anyway: Then steps only partly asserted: brief-check.01 (brief show only greps 'polish'), brief-check.16 (no advisory in the clean brief), init.97 (no-op rerun not re-read), migrate.13 ('under their comments'), migrate.15 (only a move effect; usage code), migrate.17 (only the review file set compared)",
+  "worktree_dirty": false
+}

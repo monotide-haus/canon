@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "review-054a",
+    "role": "reviewer",
+    "session_id": "review054-s1"
+  },
+  "at": "2026-12-10T22:10:55.444396899Z",
+  "authority": "unrecorded",
+  "code_tree": "d4040ca437ac4e7cd2d3bedc10037cddd24a48b6",
+  "digest": "sha256:5340f25363fd536c8e9880a0ba8b19cc49af9a24de0de1c588007ea6315a350e",
+  "kind": "review",
+  "pin": "0873142af6b78449129557039d6fdc5be2fb229b",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_release054_06_a_retired_scenario_leaves_the_gate_clean_and_its_evidence_in_the_ledger",
+          "junit:gate_release054_06_retiring_the_last_failure_scenario_of_a_surface_fails_the_gate"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "bb9176dc9e9baf3b0259e40e0acc6bde88cec8db2698319da7a4e268420e0b99",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-54-openspec-end/brief.md"
+  },
+  "review_id": "01M9H04TTM8X3JQGP8D1S8DM21",
+  "reviewer": "review-054a",
+  "scenario_id": "gate.release054.06",
+  "schema": 3,
+  "worktree_dirty": false
+}

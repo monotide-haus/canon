@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "018-n4-impl"
+  },
+  "at": "2026-10-12T13:56:55.173174Z",
+  "authority": "unrecorded",
+  "digest": "sha256:cd91d630f9e6a527324aa2657b41bbaf0e84d06d75d1e917db1d2b6c9ef97327",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test finding finding_list_refuses && cargo test -p canon-cli --test conformance (finding-list-open-json)"
+  },
+  "evidence_note": {
+    "summary": "malformed change id refused exit 2"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2,
+  "scenario_id": "finding.list.04",
+  "schema": 3,
+  "staging_id": "56f38c0c77dc",
+  "verification": "faithful"
+}

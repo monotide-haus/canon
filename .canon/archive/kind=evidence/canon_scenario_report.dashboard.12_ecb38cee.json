@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-39",
+    "role": "implementer",
+    "session_id": "s-0-39-impl"
+  },
+  "at": "2026-11-08T09:43:35.319967Z",
+  "attachments": [
+    {
+      "case": "report.dashboard.12: the page total counts advisories across briefs and says when there are none",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/gateclean/dashboard-junit.xml",
+      "sha256": "be8ce1d5dd86a5c69e13101eb3dd21edb384cc15edcdf7cee207692d89443f60"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b9562dad12a2f04f09b8e3fca72e098f3876cef0",
+  "digest": "sha256:557f37f0d2aa0f10bfbd399b468913a31e24760f5ce12ff13c1bfa507f93d58d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/gateclean/dashboard-junit.xml"
+  },
+  "evidence_note": {
+    "summary": "0.39 gate clean: bun test packages/dashboard/test/briefs-render.test.ts re-run on the current tree (26 passed)"
+  },
+  "evidence_sha": "d440295197b624ae2be1315fdfb170dbb9e61959",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 539,
+  "scenario_id": "report.dashboard.12",
+  "schema": 3,
+  "staging_id": "2343f552",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

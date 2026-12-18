@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "018-n4-impl"
+  },
+  "at": "2026-10-12T14:11:29.522623Z",
+  "authority": "unrecorded",
+  "digest": "sha256:b09a8b34b05ac6f52f23877a7b3eb537a378eb5cecbbb32f1a2509c17c3eabdc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test skills_install skills_install_57 && cargo test -p canon-cli --lib formatter_rewrites"
+  },
+  "evidence_note": {
+    "summary": "CRLF, trailing whitespace, blank-line runs read as formatter-rewritten with ignore entry; check exits 1"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 34,
+  "scenario_id": "skills.install.57",
+  "schema": 3,
+  "staging_id": "e24ec50a3679",
+  "verification": "faithful"
+}

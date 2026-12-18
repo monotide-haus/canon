@@ -1,0 +1,20 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:22:04.720360Z",
+  "authority": "unrecorded",
+  "digest": "sha256:317d9b558e5a1fd690f4def88ecb294475c6f1749c52a2e736b08b58f5290385",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test --workspace"
+  },
+  "kind": "evidence",
+  "run_seq": 18,
+  "schema": 3,
+  "staging_id": "b8e73bed5975",
+  "task_id": "s48-the-whole-surface-specced#5.1",
+  "verification": "faithful"
+}

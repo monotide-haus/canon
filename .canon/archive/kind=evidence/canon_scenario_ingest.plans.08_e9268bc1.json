@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:23:13.093953539Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:bd5a7429203b6bd3a6da1d1751c2aae853dd35b08685ec6da6c48c0426b66278",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test plans_ingest cross_source_change_id_collision_first_configured_source_wins"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 39,
+  "scenario_id": "ingest.plans.08",
+  "schema": 3,
+  "staging_id": "6a0c79e9",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

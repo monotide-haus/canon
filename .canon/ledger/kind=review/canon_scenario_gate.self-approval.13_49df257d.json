@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-273-s3",
+    "role": "reviewer",
+    "session_id": "01a2822c-e070-7e31-b871-0be578b0e19c"
+  },
+  "at": "2026-12-17T04:07:15.170160Z",
+  "authority": "unrecorded",
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "digest": "sha256:aed6a98a6bb124bc810dfba6f5a86af3fca44d02ccae1b55b283e33d52000bc6",
+  "kind": "review",
+  "pin": "fd2e7c0c7f8bd38f6ff68b3e8cf3322220181c71",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_self_approval_13_briefs_check_blocks_unattributed_edit_in_delegated_repo"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "c295ec22a27cf95b36cc88b12c9c0b25f38cbd617872366f4133277c9bee29ad",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/specs/kind=feature/area=gate/self-approval.feature"
+  },
+  "review_id": "01MA12XKF2M26CG1DEMXD4CKNP",
+  "reviewer": "canon-reviewer-273-s3",
+  "reviewer_harness": "codex",
+  "reviewer_model": "gpt-6.2-sol",
+  "reviewer_provider": "openai",
+  "scenario_id": "gate.self-approval.13",
+  "schema": 3,
+  "worktree_dirty": false
+}

@@ -1,0 +1,27 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "stale222",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T08:20:59.931232392Z",
+  "authority": "unrecorded",
+  "code_tree": "ed7168b1a9d7c7f68e477899f31d56ca40ac2c7e",
+  "digest": "sha256:9a1a5cec792c3e7a59c8579215a76ec71adbafc91534d28fe43cf1222ded39f3",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-model --lib round_is_a_tiebreak_only_among_equal_run_seq_values"
+  },
+  "evidence_note": {
+    "summary": "passes in the workspace nextest run at 044629912 on Rust 1.100.0 (3878 tests, 0 failed)"
+  },
+  "evidence_sha": "0446299120d1303ab0ac369eb698779b9615ad12",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 360,
+  "scenario_id": "divergence.lifecycle.06",
+  "schema": 3,
+  "staging_id": "5fc9ba87",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

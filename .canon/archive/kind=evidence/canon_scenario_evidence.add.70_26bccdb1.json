@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "m7-impl"
+  },
+  "at": "2026-10-12T07:40:50.051023Z",
+  "authority": "unrecorded",
+  "digest": "sha256:78991e49b22830c3abcbb994c0f2d174fd8cdb18b5e477bc087420d748205967",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test subject evidence_add_70 && cargo test -p canon-cli --test conformance (evidence-add-refused-unapproved-brief, evidence-add-brief-override)"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 47,
+  "scenario_id": "evidence.add.70",
+  "schema": 3,
+  "staging_id": "4e8332746b74",
+  "verification": "faithful"
+}

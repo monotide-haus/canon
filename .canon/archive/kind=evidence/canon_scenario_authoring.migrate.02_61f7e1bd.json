@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "017-p4-impl",
+    "role": "implementer",
+    "session_id": "017-p4-impl"
+  },
+  "at": "2026-10-12T12:07:13.307334Z",
+  "authority": "unrecorded",
+  "digest": "sha256:97e7a79baaf70d976d7240459f0eeedefba637868afeeefffbb478b0252e3d86",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test migrate authoring_migrate_02_another_root_only_drops_its_features_level"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 10,
+  "scenario_id": "authoring.migrate.02",
+  "schema": 3,
+  "staging_id": "a493d8ba05c7",
+  "verification": "faithful"
+}

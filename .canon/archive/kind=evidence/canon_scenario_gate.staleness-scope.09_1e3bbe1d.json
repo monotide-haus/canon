@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T08:28:21.711493810Z",
+  "attachments": [
+    {
+      "case": "gate_staleness_scope_09_a_ledger_moved_from_another_branch_is_counted_as_base_not_ancestor_and_judged_from_the_range",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "2a1dc57d71b9f63c4268e93c31080f51545e62072a904a545336a38b7b0b6a02"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "042201c268e14b2ec26f176de804fd913a53e9b4",
+  "digest": "sha256:9a9674f35071bfca1e5a55a61ea40290c8fc497c1e1b50f9b4fdf33a596fcf34",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "7caf6fa5865128763250ebb3f26031517066de94",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 205,
+  "scenario_id": "gate.staleness-scope.09",
+  "schema": 3,
+  "staging_id": "809421b8",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.999558Z",
+  "authority": "unrecorded",
+  "digest": "sha256:02787f178d08b6f45e63b6d88c8ea2ed75add04e6d1ffd35be0795392412ec4d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-learn --lib promotion::promote::tests::promote_writes_a_role_scoped_git_tier_file_with_active_front_matter"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2,
+  "scenario_id": "learn.promotion.02",
+  "schema": 3,
+  "staging_id": "c8f84d953df9",
+  "verification": "faithful"
+}

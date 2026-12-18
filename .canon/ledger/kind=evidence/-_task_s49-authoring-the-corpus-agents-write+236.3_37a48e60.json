@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-09-16T11:08:21.990805Z",
+  "authority": "unrecorded",
+  "digest": "sha256:484da7e26a4aa305d64373bf2b1ebe14425e6c4a1d722f1c2d4aa9c9773684ed",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test --workspace"
+  },
+  "evidence_note": {
+    "summary": "1907 passed, 0 failed"
+  },
+  "kind": "evidence",
+  "run_seq": 19,
+  "schema": 3,
+  "staging_id": "33d7bf93ce50",
+  "task_id": "s49-authoring-the-corpus-agents-write#6.3",
+  "verification": "faithful"
+}

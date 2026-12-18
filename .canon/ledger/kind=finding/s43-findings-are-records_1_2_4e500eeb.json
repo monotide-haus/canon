@@ -1,0 +1,21 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-01T17:23:22.626957Z",
+  "authority": "unrecorded",
+  "change_id": "s43-findings-are-records",
+  "digest": "sha256:8c6f87c586eea376184c987eb52689c5f2c2da16e67a4c33e2a366886f3c1bd6",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-store/sql/views.sql",
+  "kind": "finding",
+  "resolution_sha": "aa9a4552c069bee5db982abe399e4a1341007e78",
+  "reviewer": "Main",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "summary": "A review round that finds nothing writes no Finding, so mart_review_rounds cannot report the number of rounds RUN - s42's round 12 returned MERGEABLE with zero findings and is absent from the table"
+}

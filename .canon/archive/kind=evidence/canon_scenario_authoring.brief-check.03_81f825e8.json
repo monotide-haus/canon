@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-026",
+    "role": "implementer",
+    "session_id": "canon-impl-026-1"
+  },
+  "at": "2026-10-21T17:01:24.362130325Z",
+  "authority": "unrecorded",
+  "digest": "sha256:902d85a4a78ce67013bc0dc60ed7d435b1976efc19d8e87a9b1bca242945cc8a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test brief_prose authoring_brief_check_03"
+  },
+  "evidence_note": {
+    "summary": "brief_prose: 1 passed, 13 filtered out, 0 failed @ 5df188d"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "authoring.brief-check.03",
+  "schema": 3,
+  "staging_id": "a00a692a26d1",
+  "verification": "faithful"
+}

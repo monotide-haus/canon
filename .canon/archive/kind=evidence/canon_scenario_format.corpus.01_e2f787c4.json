@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:30:46.698084420Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:0aef43fb843b066b4351001ca80f7b3c03718e7c9d6cdcd20fd665e2f51f1d0c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test fmt_check format_exits_nonzero_and_lists_the_audited_failure_classes"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 36,
+  "scenario_id": "format.corpus.01",
+  "schema": 3,
+  "staging_id": "7c758cff",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

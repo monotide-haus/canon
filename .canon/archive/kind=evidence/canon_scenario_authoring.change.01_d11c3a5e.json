@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-45",
+    "role": "implementer",
+    "session_id": "s-0-45-impl"
+  },
+  "at": "2026-11-19T15:50:42.478181378Z",
+  "authority": "unrecorded",
+  "code_tree": "1d7c8052ff22700a37fcc0e7962bf4eac6436406",
+  "digest": "sha256:155fbb46c8c2ef484a6bbc02934f7246a6f197f80cef8ea28b836ad462ea5728",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test change -- change_new_scaffolds_imports_and_adopts_with_no_config_edit a_task_flip_keeps_the_changes_adopted_subject"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-cli --test change -- change_new_scaffolds_imports_and_adopts_with_no_config_edit a_task_flip_keeps_the_changes_adopted_subject: passes in the workspace nextest run at ed612d724 on Rust 1.100.0 (workspace nextest)"
+  },
+  "evidence_sha": "ed612d72429f87cb869eca74f9b25bea0c45f9dc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 119,
+  "scenario_id": "authoring.change.01",
+  "schema": 3,
+  "staging_id": "e2d46dfe",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

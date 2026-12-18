@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-47",
+    "role": "implementer",
+    "session_id": "s-0-47-impl"
+  },
+  "at": "2026-12-01T17:18:19.691834852Z",
+  "attachments": [
+    {
+      "case": "dispatch_manifest_34_a_held_lock_refuses_the_close_and_two_closes_together_close_once",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "b8c5a7070af7ad26773c3f22e497ada28e4f6426cd1bc36a90a521575a8dd736"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "65090dbdab91e40aa6ee9cce113f5ac99b0e68c9",
+  "digest": "sha256:9d54cb89264fcbb4b7003286b4815ed1d85cebd6e87813310607b8841607eaae",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "the dispatch.manifest scenarios and atip.codeexit.01 bound to the workspace nextest run (3791 passed, 1 skipped) from the clean tree at acfd80e43, --rev acfd80e43, Rust 1.100.0, after the close-lock tests moved their holder to a child process"
+  },
+  "evidence_sha": "acfd80e4308e675e98b80e7c397d9cac85978619",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1275,
+  "scenario_id": "dispatch.manifest.34",
+  "schema": 3,
+  "staging_id": "e51e043c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

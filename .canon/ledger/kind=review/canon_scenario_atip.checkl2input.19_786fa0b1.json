@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-check-0-35b",
+    "role": "reviewer",
+    "session_id": "s-0-35-check-rev-b"
+  },
+  "at": "2026-11-02T19:31:15.044016Z",
+  "authority": "unrecorded",
+  "code_tree": "6a387a08328d3a648b18d3f324f0bc55c41725ac",
+  "digest": "sha256:f6c8adb32bf99ea5a7d6d6979013d28c9abb73d98cdb5a12fa7d7b09a1fdf744",
+  "kind": "review",
+  "pin": "383fc2a0486aafaffc8be3517984f17db5663bd9",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_checkl2input_19_a_malformed_batch_fails_at_or_first_is_fixture_invalid_with_exit_2"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "aea650c1766e88023ab7b22c56798ede2ea0526fef9465370115a27c1e9efb79",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-35-check-l2-input/brief.md"
+  },
+  "review_id": "01M6EVX4Z40Q7SY8PS2KSJJSAS",
+  "reviewer": "rev-check-0-35b",
+  "scenario_id": "atip.checkl2input.19",
+  "schema": 3,
+  "worktree_dirty": true
+}

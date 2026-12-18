@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T17:54:07.322355998Z",
+  "attachments": [
+    {
+      "case": "atip_codesplit_07_a_file_or_lock_the_system_refuses_is_told_by_the_code_of_its_own_subject",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "c07c0e39a4ed8772d929292b522524b6bf581517e89a4ce56807526e07c24ab0"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b3ce6e4fb3da2da7c6c8d4963f72bdec1a06743d",
+  "digest": "sha256:e87ff59ceb12dc08a7b33015d1b7f937b2a999089a2b810aca4fd5dbb0027367",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "round-3 fix: scenario text and test names follow what the test checks, bound to the nextest run of the touched test binaries at 7068ea73b, Rust 1.100.0"
+  },
+  "evidence_sha": "7068ea73b57c4d6ce5f53cf0a89d2f7aa308b61c",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 255,
+  "scenario_id": "atip.codesplit.07",
+  "schema": 3,
+  "staging_id": "8489ba4c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

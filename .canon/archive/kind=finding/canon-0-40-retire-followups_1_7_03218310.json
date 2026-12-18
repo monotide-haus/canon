@@ -1,0 +1,28 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-0-40-followups",
+    "role": "reviewer",
+    "session_id": "s-0-40-followups-rev"
+  },
+  "at": "2026-11-09T12:45:59.780657Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-40-retire-followups",
+  "code_tree": "e617e7a4cc544dc36881af95127c3ae6ef13906a",
+  "digest": "sha256:01a2bfabfc5cab5d7bd186057bf652b7d01a8216572de511067985e620ee5358",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/tests/session_kinds_removal.rs:767-781",
+  "introduced_by": "d9683d4071cc1bf6978d9f0f3e85a741d3859842",
+  "kind": "finding",
+  "reviewed_sha": "0f8df88e9e86de8e927e6551017d65ee84742ecb",
+  "reviewer": "rev-0-40-followups",
+  "round": 1,
+  "scenario_ids": [
+    "tier.purge-preview.03"
+  ],
+  "schema": 3,
+  "seq": 7,
+  "severity": "note",
+  "summary": "Standards: tier_purge_preview_03 does not build the scenario's Given ('the same repository with the bucket variable set to a bucket the tier can attach'): it never declares the cold tier, so it proves 'a repository with no unattached tier offers the commit' (0.39 behavior) and not the blocked-to-attachable transition. The debug seam CANON_R2_LOCAL_ROOT (+ CANON_R2_BUCKET set) attaches a cold s3 tier in a test. I ran the real binary with a declared cold tier: unset -> unavailable names cold and no --commit step; with CANON_R2_BUCKET and CANON_R2_LOCAL_ROOT set -> unavailable [] and meta.next[0] is the --commit command, and that commit deleted the old git-tier session row (kept the new one). So the behavior holds; the test is the weak part. Blast radius: a regression that blocked previews for every repo declaring a cold tier would not fail this test.",
+  "worktree_dirty": false
+}

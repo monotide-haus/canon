@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-48-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-03T09:00:47.786294966Z",
+  "attachments": [
+    {
+      "case": "gate_git_env_07_core_autocrlf_is_not_pinned_and_a_crlf_file_is_no_change_where_it_is_set",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "9e44719778cd1e292add74766d3eadc447408a5c99f621cde55cfa15290c3b81"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "5bee37c1d83e8fb88625900c9cd3ff7262cf5769",
+  "digest": "sha256:06feb602ea91c71dd0ef2a2e8cca3a4ac68c8223f18f8c15d1e49e526b1abc55",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "6e3370a54b234fe2e115c585abe618204e79f23f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 115,
+  "scenario_id": "gate.git-env.07",
+  "schema": 3,
+  "staging_id": "b501c981",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

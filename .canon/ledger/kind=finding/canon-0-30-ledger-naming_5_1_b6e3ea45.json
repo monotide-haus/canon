@@ -1,0 +1,31 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-impl-031-r",
+    "role": "implementer",
+    "session_id": "canon-impl-031-r-2026-10-28"
+  },
+  "at": "2026-10-28T10:26:05.547714Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-30-ledger-naming",
+  "code_tree": "e112b44230888ff258f38731c15fc6adf8c938ad",
+  "digest": "sha256:f8b9fea3437aec256bba82ab5830db3f480eb72f4175dbc371cd5f70acff40c7",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/ledger_migrate.rs:189",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "de016efbe9c3455f006369945acb6c977c0f156e",
+  "resolution_sha": "b002d525109cd3d18d89ad641438b716c04627cb",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "51d3138ea2d7bb34b584c8fcb97f34817f2d4837",
+  "reviewer": "rev-031-c",
+  "round": 5,
+  "scenario_ids": [
+    "ledger.migrate.10"
+  ],
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "[standards] The bound ledger_migrate_10b_a_row_holding_a_planned_key_with_other_json_refuses_the_run failed in the review suite and in 3 of 5 explicitly requested isolated reruns (2 passed): Repo::snapshot panics at ledger_migrate.rs:189:60 on fs::read(...).unwrap(), Os code 2 NotFound, \"No such file or directory\". This prevents reliable evidence that a colliding sqlite key leaves the tree unchanged. The helper enumerates then reads every file; disappearing sqlite sidecars are a likely race, not established by the current error. Fix: snapshot the relevant stable files deterministically, excluding known transient sqlite sidecars before reading for the non-strict snapshot, while retaining a strict dedicated preview-sidecar assertion and reporting the failing path for other IO errors. Blast radius: this snapshot helper is shared by migration refusal and rollback tests. Leave this scenario unsigned until the bound check runs reliably.",
+  "worktree_dirty": false
+}

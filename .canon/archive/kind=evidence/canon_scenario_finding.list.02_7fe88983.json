@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "018-n4-impl"
+  },
+  "at": "2026-10-12T14:11:34.656652Z",
+  "authority": "unrecorded",
+  "digest": "sha256:2b5b80d1dc433f9690bf13fe8d3052d84b8c6103186522b8015ac59bec9725bf",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test finding finding_list_open && cargo test -p canon-cli --test conformance (finding-list-open-json)"
+  },
+  "evidence_note": {
+    "summary": "open flag keeps currently open only; a change whose only finding is closed prints no open findings"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "finding.list.02",
+  "schema": 3,
+  "staging_id": "dae061473763",
+  "verification": "faithful"
+}

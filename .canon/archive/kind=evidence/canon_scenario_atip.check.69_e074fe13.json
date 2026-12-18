@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-check-1-1",
+    "role": "implementer",
+    "session_id": "s-0-34-check-1-1"
+  },
+  "at": "2026-11-01T08:18:50.991207Z",
+  "attachments": [
+    {
+      "case": "atip_check_69_l0_registry_fails_when_the_tools_registries_or_what_it_emitted_disagree_with_the_contract_and_the_fixture",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-34-check-1-1-junit.xml",
+      "sha256": "d4f6ca53d67f3ae4cf200afe3e93c086c002ff3dee5b31ea373a3260039de28a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b12cb85d9282067369eed6fa51553491cd82a0ee",
+  "digest": "sha256:2d0a0c3422f246fca186946632da93d74b2963b5a28143de9a59e2c9a5b8e8bf",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-34-check-1-1-junit.xml"
+  },
+  "evidence_sha": "254cd6f4b0785b890131cd0a8f44857a6aab0b16",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 267,
+  "scenario_id": "atip.check.69",
+  "schema": 3,
+  "staging_id": "d9c4422b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

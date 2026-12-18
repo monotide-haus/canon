@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-approval-evidence-037",
+    "role": "implementer",
+    "session_id": "s-0-37-approval-evidence"
+  },
+  "at": "2026-11-05T12:00:27.907849Z",
+  "attachments": [
+    {
+      "case": "gate_approval_tree_03_the_page_the_command_and_a_relay_record_the_tree_alike",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "9cf640b63c2913562fd45bac1dde3f2223b0316bbbe76995a883b02fcb908fa0"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "51492c3cde315611b434fcb960e8b2a61be95724",
+  "digest": "sha256:0d86ed01d4aca9a246957454face24608e0d2593990158c936c4ea7df316468a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "d3f8ba70e099970aefb390bd23a45c3ab26c6c7b",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "gate.approval-tree.03",
+  "schema": 3,
+  "staging_id": "39f049a5",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

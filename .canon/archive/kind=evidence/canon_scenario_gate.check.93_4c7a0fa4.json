@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:22:19.422789979Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:af23b7ce68cdfbce5f6d0889073b5604bc8916255e79370fb2ebe49bb3dce9ba",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test migrate_pins migrate_pins_04_an_unreadable_pin_is_pinned_as_the_scenario_stands"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 210,
+  "scenario_id": "gate.check.93",
+  "schema": 3,
+  "staging_id": "1b17a436",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

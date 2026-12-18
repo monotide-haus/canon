@@ -1,0 +1,21 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-backfill",
+    "role": "reviewer"
+  },
+  "at": "2026-08-01T15:38:38.354587Z",
+  "authority": "unrecorded",
+  "change_id": "s42-close-the-open-loops",
+  "digest": "sha256:6d28c249377822aae50f44c02fa4f18654eaf53d86825e45f4897b2ac49fa36c",
+  "disposition": "fixed",
+  "file_ref": ".canon/ledger/kind=evidence_record",
+  "kind": "finding",
+  "resolution_sha": "f438c6103c5f513902173a06b777efbdc4712e13",
+  "reviewer": "ReviewEvidence",
+  "round": 8,
+  "schema": 3,
+  "seq": 9,
+  "severity": "should_fix",
+  "summary": "Evidence record 5.1's captured result shows `0 passed` while its summary claims the workspace suite green"
+}

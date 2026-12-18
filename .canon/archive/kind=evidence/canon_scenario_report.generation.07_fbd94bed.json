@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:26:39.474098109Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:d71672880008113085261ddf858609322bf83e54926071f7f5b06ed212c4b74f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test report snapshot_writes_ten_parquet_files_and_a_manifest_under_the_given_dir"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 53,
+  "scenario_id": "report.generation.07",
+  "schema": 3,
+  "staging_id": "cd9ffe64",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

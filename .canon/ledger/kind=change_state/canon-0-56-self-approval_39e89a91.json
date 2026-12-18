@@ -1,0 +1,21 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "journey",
+    "role": "human"
+  },
+  "approver": "journey",
+  "at": "2026-12-15T13:16:05Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:729e8763112da21ce766339fb79b8456c5a0c3b0b3483d33ec9fc01b8ed3b8e8",
+  "change_id": "canon-0-56-self-approval",
+  "code_tree": "a3106e2b7180c467319da2c1c5148a059358c763",
+  "digest": "sha256:dea120adff54b4be92bf00adc5bca24d40bd1752819a5b59983c4e7a0ab8cb78",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-15T13:16:05Z — \"clean plan review: round 3 approve, no open blocker (review 01M9WX3JHFNH39FYTZ6PP6TFKY)\" (delegated to orchestrator secretariat-SEN under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01M9WX3JHFNH39FYTZ6PP6TFKY) (code tree a3106e2b7180c467319da2c1c5148a059358c763) (brief sha256:729e8763112da21ce766339fb79b8456c5a0c3b0b3483d33ec9fc01b8ed3b8e8)",
+  "meaning": "approval",
+  "reason": "clean plan review: round 3 approve, no open blocker (review 01M9WX3JHFNH39FYTZ6PP6TFKY)",
+  "schema": 3,
+  "state": "approved",
+  "words": "clean plan review: round 3 approve, no open blocker (review 01M9WX3JHFNH39FYTZ6PP6TFKY)"
+}

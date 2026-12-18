@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-check-1-1",
+    "role": "implementer",
+    "session_id": "s-0-34-check-1-1"
+  },
+  "at": "2026-11-01T10:10:19.490776Z",
+  "attachments": [
+    {
+      "case": "atip_check_09_l0_unknown_command_fails_on_each_part_of_the_unknown_command_envelope",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-34-check-1-1-r4-junit.xml",
+      "sha256": "fde7ec621232c7a4240e1c8b1e26d0c3f7c2a48c8e0c908dc0e603bf2e367fc4"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "f6d881e64a3b62128f5fee3b06d75f9d371ef128",
+  "digest": "sha256:c11cbe19d5a991bd6fb0503ec4115a9b7bf3f71948a9e232a26fa7099b3ece4e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-34-check-1-1-r4-junit.xml"
+  },
+  "evidence_sha": "e328721b1ac7c1ff1a8710a59a3b84b2c4860a4c",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 432,
+  "scenario_id": "atip.check.09",
+  "schema": 3,
+  "staging_id": "71281858",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

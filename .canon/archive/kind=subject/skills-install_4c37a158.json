@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T09:46:56.832283Z",
+  "authority": "unrecorded",
+  "digest": "sha256:b031d9ed13b8cff3118e2dc3b0b258e0caccdf95d0fe1154cf6d9c0bf8bbfe48",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "specced",
+  "subject_id": "skills-install",
+  "summary": "",
+  "title": "Skills: materializing canon's agent guides"
+}

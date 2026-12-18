@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.273183Z",
+  "authority": "unrecorded",
+  "digest": "sha256:88c2fa0a47fd85c793ebae58f8a81ba0293e8b7b7fc45a0b590bb0f0f4bd307e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib flat_and_cel_trust_required_agree_on_the_resolved_required_cell_set"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "policy.expressions.05",
+  "schema": 3,
+  "staging_id": "59aa31861b91",
+  "verification": "faithful"
+}

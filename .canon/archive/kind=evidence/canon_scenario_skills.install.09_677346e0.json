@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T14:16:16.556357114Z",
+  "authority": "unrecorded",
+  "code_tree": "c3f3f7c271120eb5372352773b42a933a34c569e",
+  "digest": "sha256:d755187ec37ba62f044355829be97e75a506de1ee56bbf6f3f5dca61d4a5e8c7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test skills_install canonical_legacy_codex_migration_"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-cli --test skills_install canonical_legacy_codex_migration_: passes in the workspace nextest run at 11acda0de (3980 passed, 1 skipped, Rust 1.100.0)"
+  },
+  "evidence_sha": "11acda0de760a28d1930db96b60826c66cee66a8",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1358,
+  "scenario_id": "skills.install.09",
+  "schema": 3,
+  "staging_id": "bce44d85",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

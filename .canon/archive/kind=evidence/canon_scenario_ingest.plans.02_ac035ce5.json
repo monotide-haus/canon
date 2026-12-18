@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.646371Z",
+  "authority": "unrecorded",
+  "digest": "sha256:3b0e5dc1093b73c5ec65bdfc9e4e6e7bc5c5a59110b77787ddff9e26d719a8b6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test plans_ingest one_shot_override_bypasses_config_and_imports_the_given_source"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 2,
+  "scenario_id": "ingest.plans.02",
+  "schema": 3,
+  "staging_id": "d70e03d79780",
+  "verification": "faithful"
+}

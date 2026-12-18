@@ -1,0 +1,23 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-025",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-025-1"
+  },
+  "at": "2026-10-21T12:31:02.863327476Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-25",
+  "digest": "sha256:956fe5eda7a1fc4351fb2582507cd551547ad385fcccfaeafe02f1bf08d304d1",
+  "disposition": "open",
+  "kind": "finding",
+  "reviewer": "canon-reviewer-025",
+  "round": 1,
+  "scenario_ids": [
+    "subject.lifecycle.35"
+  ],
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "summary": "subject.lifecycle.35's Then names building, verifying or shipped, but brief_scope.rs subject_lifecycle_35 exercises only building (change new) and verifying (subject adopt); the shipped arm of adoption_warning's matches! is never run. Spec-fidelity pass."
+}

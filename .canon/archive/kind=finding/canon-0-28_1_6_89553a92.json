@@ -1,0 +1,27 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-028",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-028-1"
+  },
+  "at": "2026-10-23T13:09:58.337708307Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-28",
+  "code_tree": "d4c959e50ef49b38b33e9d5cbdb51c73edc4d663",
+  "digest": "sha256:3284c3ead77ecff5f236c0b8f99d9e9c97cdc36609158fbbc2239a0bfdf14c18",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/tests/reverify.rs:455-500",
+  "kind": "finding",
+  "reviewed_sha": "addf4e86537b6482ea8be249c265f2fe2f65f9ae",
+  "reviewer": "canon-reviewer-028",
+  "round": 1,
+  "scenario_ids": [
+    "gate.check.97"
+  ],
+  "schema": 3,
+  "seq": 6,
+  "severity": "should_fix",
+  "summary": "Standards pass: gate.check.97's Then 'evidence for B recorded after the close does not clear it' is only in gate_check_97_evidence_for_another_scenario_does_not_reverify_a_scoped_finding, which the bound filter (the full first test name) does not run; filter `gate_check_97` would run both",
+  "worktree_dirty": false
+}

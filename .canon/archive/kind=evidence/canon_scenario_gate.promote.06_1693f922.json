@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "release-033",
+    "role": "implementer",
+    "session_id": "s-0-33-release"
+  },
+  "at": "2026-10-31T17:08:28.536601Z",
+  "attachments": [
+    {
+      "case": "promote::tests::a_retried_promote_after_an_interrupted_one_recovers_instead_of_duplicating",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-release-junit.xml",
+      "sha256": "1d6a26bb3ac1b19e3abbc63ff86b3d5f14f42e230e9ccb6347a3884625617a01"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "2616408e752dd411da5f323b89a338187e1be450",
+  "digest": "sha256:15c2cb0f24f133e8e3a11b09b061f9aeae2e7c9b7cce6262db5f001f9328285e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib promote::tests::a_retried_promote_after_an_interrupted_one_recovers_instead_of_duplicating"
+  },
+  "evidence_note": {
+    "summary": "0.33 release: nextest workspace run re-attested"
+  },
+  "evidence_sha": "5ad830fb6be196dce5a0df1ef54d9c304f858d81",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 38,
+  "scenario_id": "gate.promote.06",
+  "schema": 3,
+  "staging_id": "915f0c2c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

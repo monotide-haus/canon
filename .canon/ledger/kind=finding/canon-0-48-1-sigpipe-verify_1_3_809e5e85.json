@@ -1,0 +1,26 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-0-48-1",
+    "role": "reviewer",
+    "session_id": "Rev0481"
+  },
+  "at": "2026-12-03T09:07:35.233347886Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-48-1-sigpipe-verify",
+  "code_tree": "e2e98007a2ff23fafcb3fbb004a2cadbedcf5a2e",
+  "digest": "sha256:de454f0d38ddd2b28c1b4633041a4a78303a8d656bc6ee0668d45af3fd3e5dc0",
+  "disposition": "rejected",
+  "file_ref": "crates/canon-store/src/git.rs:308-311",
+  "introduced_by": "7caf6fa5865128763250ebb3f26031517066de94",
+  "kind": "finding",
+  "reason": "Accepted as is: verify_ssh_signature already needed a writable temporary directory for the signature file, a missing one fails with a clear GitError::Stdin, and the CHANGELOG now names the requirement.",
+  "reviewed_sha": "6e3370a54b234fe2e115c585abe618204e79f23f",
+  "reviewer": "rev-0-48-1",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "summary": "P3 F3: a GitCall with stdin now needs a writable temporary directory (canon migrate's pathspec calls needed none before).",
+  "worktree_dirty": true
+}

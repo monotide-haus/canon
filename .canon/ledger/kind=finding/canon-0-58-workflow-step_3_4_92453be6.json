@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-wf-r1",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-wf-r1-s1"
+  },
+  "at": "2026-12-16T17:53:29.572566Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-workflow-step",
+  "code_tree": "c663750675e202eb59801d0672272107e01fd729",
+  "digest": "sha256:10d23a00734e8ba2cfe9a03470dc9885be825fe662cb87f656d16c76666cdc61",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZZN98KG7C8RR2WP9J5VPK8",
+  "reviewed_sha": "85f6111a73e2b2b008b1776eb87170602e03ce4e",
+  "reviewer": "canon-reviewer-wf-r1",
+  "round": 3,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "summary": "F9/F4: a `fail` verify reopens only that step; say whether steps settled after it reopen (as for a revise loop). \"Reopens every step reachable along next that was settled after it\" is ambiguous (after which event); `independent: true` is a constant, state whether false is allowed.",
+  "worktree_dirty": false
+}

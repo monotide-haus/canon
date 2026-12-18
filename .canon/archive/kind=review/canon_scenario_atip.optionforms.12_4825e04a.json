@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-38-date-refusals",
+    "role": "reviewer",
+    "session_id": "s-0-38-date-rev"
+  },
+  "at": "2026-11-06T17:34:00.353507Z",
+  "authority": "unrecorded",
+  "code_tree": "ca57826d766b036bf5441d11c4f7f646f7454fb5",
+  "digest": "sha256:b67e7a7428374dbba8f8fcf1fde66fc29fba1f68714bfe366951a8f1bf20f3f9",
+  "kind": "review",
+  "pin": "66d909b855034a340270a82ee40a2527a50ccc56",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_optionforms_12_the_table_of_values_inside_and_outside_each_domain_agrees_with_the_real_parser"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "0de110a1a8b4cb940878f615767236f97549de3c5b251a91c719635cb1261bce",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-38-date-refusals/brief.md"
+  },
+  "review_id": "01M6RYSB51D8S4VH283Y7N29SA",
+  "reviewer": "rev-0-38-date-refusals",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-5",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "atip.optionforms.12",
+  "schema": 3,
+  "worktree_dirty": false
+}

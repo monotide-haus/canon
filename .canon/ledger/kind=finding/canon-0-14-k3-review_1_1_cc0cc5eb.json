@@ -1,0 +1,21 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-k3",
+    "role": "reviewer"
+  },
+  "at": "2026-10-10T16:15:03.554443Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-14-k3-review",
+  "digest": "sha256:f1a501c7cbd358ab24f454df46b057bd820988e8ce0873c803f62571d23e1e24",
+  "disposition": "fixed",
+  "kind": "finding",
+  "resolution_sha": "09c2ac6bb36e70a54bab96b8c53a887b2ab3a0d8",
+  "reviewed_sha": "96df870d18ee2352372bcd32addc0d84d54c5b8e",
+  "reviewer": "canon-reviewer-k3",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "coverage, risk and staleness keyed records by CellSubject::of (task first), so a task+scenario record never had its scenario cell checked while ship and status credited it"
+}

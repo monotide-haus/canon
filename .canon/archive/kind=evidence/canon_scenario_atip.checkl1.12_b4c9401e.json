@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l1",
+    "role": "implementer",
+    "session_id": "s-0-34-check-l1"
+  },
+  "at": "2026-11-01T15:26:45.921663Z",
+  "attachments": [
+    {
+      "case": "atip_checkl1_12_a_unicode_version_difference_between_the_two_engines_passes_and_the_report_names_both_versions_and_the_code_point",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit.xml",
+      "sha256": "b2bfe15cff94db14a3a73f3d5b367dd40d5989b98f7fc68679a6fb409700322f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ae1e194965cb291c4f215a2c30901f83a9df16e7",
+  "digest": "sha256:0f4eb7be06c5dd72aac37fb6c6b260ad22b1a2fe350b5cab76ba0bac7cf12d35",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit.xml"
+  },
+  "evidence_sha": "6d5c24d1f55c8a67d4ae34b751cf36e72a9e6099",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 12,
+  "scenario_id": "atip.checkl1.12",
+  "schema": 3,
+  "staging_id": "e069d876",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

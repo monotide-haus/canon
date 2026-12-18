@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.085894Z",
+  "authority": "unrecorded",
+  "digest": "sha256:07f47f77b0130dad2697ee20fb5c98ed9dfe4f65faf96498b0100d4f6b9aa272",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test fmt_check format_without_check_flag_exits_nonzero_and_lists_the_same_failure_classes"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1,
+  "scenario_id": "format.corpus.01",
+  "schema": 3,
+  "staging_id": "5589fe272e77",
+  "verification": "faithful"
+}

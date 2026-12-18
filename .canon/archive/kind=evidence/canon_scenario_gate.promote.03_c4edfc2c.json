@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.318550Z",
+  "authority": "unrecorded",
+  "digest": "sha256:05038b363e290a882dedae52ea65e7d721c05cb3518fb09ce9c1412c747a6437",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib promote::tests::promote_refuses_a_malformed_candidate_without_consuming_a_run_seq"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "gate.promote.03",
+  "schema": 3,
+  "staging_id": "ec002272b95a",
+  "verification": "faithful"
+}

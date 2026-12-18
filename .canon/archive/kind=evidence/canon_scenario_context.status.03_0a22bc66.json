@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-10T15:36:20.071690Z",
+  "authority": "unrecorded",
+  "digest": "sha256:eaa8cae7b7b2fde56ddd1357d8af5ffe37d6bc21b8003055f41d19c43fe047b7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test status status_suggests_shipping_only_what_the_ship_gate_accepts"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "context.status.03",
+  "schema": 3,
+  "staging_id": "aa025daf0cf2",
+  "verification": "faithful"
+}

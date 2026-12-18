@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-43",
+    "role": "implementer",
+    "session_id": "s-0-43-impl"
+  },
+  "at": "2026-11-17T15:44:16.733145925Z",
+  "authority": "unrecorded",
+  "code_tree": "8c1e601081554d3e7a14ea27d040658c18ed8f9e",
+  "digest": "sha256:56e0d4594cc4069aa0c96db828e521f49a756cffe14a3936792e3576642282b4",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-store --lib registry::tests::query_fans_out_and_merges_when_a_kind_is_split_across_two_tiers"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-store --lib registry::tests::query_fans_out_and_merges_when_a_kind_is_split_across_two_tiers: passes in the workspace nextest run at 2c5ea809f on Rust 1.100.0 (workspace nextest 3980 passed, 1 skipped)"
+  },
+  "evidence_sha": "2c5ea809f9baceebd42d7a33804afcda6379223e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 340,
+  "scenario_id": "tier.storage.05",
+  "schema": 3,
+  "staging_id": "3c9df108",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

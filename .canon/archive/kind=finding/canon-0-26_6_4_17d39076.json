@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-026",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-026-1"
+  },
+  "at": "2026-10-21T19:27:27.908056341Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-26",
+  "digest": "sha256:38e419bd2457b8b66d90ea1c174aaea115df5bcc6a346517cc55b9de6b165df0",
+  "disposition": "open",
+  "file_ref": "canon/skills/reference/brief-polish.md",
+  "kind": "finding",
+  "reviewed_sha": "8e2e0d677a3bf269d49ebd9065baf24b0737fc40",
+  "reviewer": "canon-reviewer-026",
+  "round": 6,
+  "scenario_ids": [
+    "authoring.brief-check.10"
+  ],
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "summary": "[probe] Open-syllable nouns beyond the pinned 보라/카메라/오페라 are reported as imperative ~라, notably loanwords common in tech briefs: '- 이번 변경의 대상은 인프라.' draws prose.ko-ending; 울트라, 엑스트라, 마스카라 fall in the same class. brief-polish could name the class (a noun-final 라 loanword) rather than three words."
+}

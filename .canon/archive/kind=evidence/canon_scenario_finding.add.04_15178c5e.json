@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.006512Z",
+  "authority": "unrecorded",
+  "digest": "sha256:2ffd456b4e86bcaff7daf0440aba718a53aa80dee1ed26c16a44c4bd319cdd53",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test finding finding_add_refuses_a_resolution_sha_on_every_non_fixed_disposition"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 4,
+  "scenario_id": "finding.add.04",
+  "schema": 3,
+  "staging_id": "6ede7cb3ef05",
+  "verification": "faithful"
+}

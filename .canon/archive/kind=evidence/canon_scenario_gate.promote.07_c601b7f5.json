@@ -1,0 +1,38 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-designrefs",
+    "role": "implementer",
+    "session_id": "01a278c1-8c2e-753a-8698-992e4ef240d0"
+  },
+  "at": "2026-12-15T09:47:08.931747Z",
+  "attachments": [
+    {
+      "case": "promote::tests::the_committed_record_carries_the_staging_identity_it_was_promoted_under",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "48370292f755bfac6b94eaa0224c0e7ebf5343b5df21e419bd5a15774c03515d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "85eae2be5b6f1f5eb3c6188c920a106e4356d670",
+  "digest": "sha256:fce711c3acd4cc1f577666078cf22f92cbe843ef3eb25a0ca6b28bee649b70e1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "bound to the cases of its previous record in the workspace nextest run at 66e427a5f (3933 passed, 0 failed)"
+  },
+  "evidence_sha": "66e427a5fdfa524d7bccde49e7e2a6d9c7b2b3d6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 119,
+  "scenario_id": "gate.promote.07",
+  "schema": 3,
+  "staging_id": "68923be9",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,36 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T07:19:53.048348Z",
+  "attachments": [
+    {
+      "case": "migrate_previews_by_default_and_commits_only_the_previewed_plan",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:83a3ff6d008f638ed4ae713114027bb329e79a4d24082650d662c293b6788dda",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "canon-0-38 test-determinism: the same cases re-run on the merged tree (cargo nextest run --workspace, 3887 tests, no role or actor declared)"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 750,
+  "scenario_id": "authoring.migrate.15",
+  "schema": 3,
+  "staging_id": "9eaa4092",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

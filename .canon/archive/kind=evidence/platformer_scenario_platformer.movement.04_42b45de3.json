@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-sb-f4",
+    "role": "implementer",
+    "session_id": "sb-f4-2026-10-26"
+  },
+  "at": "2026-10-26T13:01:16.815797077Z",
+  "attachments": [
+    {
+      "case": "platformer.movement.04: Falling into a pit respawns without touching score",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "d42cd6e273148dfb96c2b1417f765a39a12b732f3d0e7067423ed3ed4face5d3"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "f7ba8b5614b4f63b960ebc2269b5c555b5debc6d",
+  "digest": "sha256:868ed1cf6960152f05283f418e8976a92e1645cc46a5ba19f713a05e333ddfa8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "examples/platformer/reports/junit.xml"
+  },
+  "evidence_sha": "b5bb0837c492eabacbbdfeb303af3aa97bbbcc58",
+  "kind": "evidence",
+  "project_id": "platformer",
+  "run_seq": 14,
+  "scenario_id": "platformer.movement.04",
+  "schema": 3,
+  "staging_id": "cd5f83d6ac06",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

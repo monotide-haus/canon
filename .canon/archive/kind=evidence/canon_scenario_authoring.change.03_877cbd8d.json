@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-10T15:51:55.428858Z",
+  "authority": "unrecorded",
+  "digest": "sha256:3ebf26985219280e0bdfd7d6759df78fbd434c7666c42a85f5a6c97fc54918e7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test change change_new_refuses_an_existing_slug_and_leaves_it_untouched"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "authoring.change.03",
+  "schema": 3,
+  "staging_id": "61df83cfbbdb",
+  "verification": "faithful"
+}

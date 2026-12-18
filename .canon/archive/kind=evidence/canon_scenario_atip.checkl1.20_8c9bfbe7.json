@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l1",
+    "role": "implementer",
+    "session_id": "s-0-34-check-l1"
+  },
+  "at": "2026-11-01T15:27:01.844763Z",
+  "attachments": [
+    {
+      "case": "atip_checkl1_20_a_tool_whose_documents_declare_neither_fields_nor_cursor_has_no_paging_and_no_fields_to_check",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit.xml",
+      "sha256": "b2bfe15cff94db14a3a73f3d5b367dd40d5989b98f7fc68679a6fb409700322f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ae1e194965cb291c4f215a2c30901f83a9df16e7",
+  "digest": "sha256:dd75e1d1ec438acc87bb338e8b3ed633a5ece463ea9966267c204176aaffea00",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit.xml"
+  },
+  "evidence_sha": "6d5c24d1f55c8a67d4ae34b751cf36e72a9e6099",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 20,
+  "scenario_id": "atip.checkl1.20",
+  "schema": 3,
+  "staging_id": "f08d11b2",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

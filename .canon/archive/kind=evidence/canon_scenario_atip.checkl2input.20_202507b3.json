@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l2b",
+    "role": "implementer",
+    "session_id": "s-0-35-check-l2b"
+  },
+  "at": "2026-11-02T20:59:02.269671Z",
+  "attachments": [
+    {
+      "case": "atip_checkl2input_20_a_write_the_fixture_does_not_list_is_named_unlisted_and_never_run_by_an_input_row",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit-0-35-check-l2b.xml",
+      "sha256": "0474b61edd76c1a02fe258e23714470da9fa4aff0e4cf4633e6002e9dfc175bf"
+    },
+    {
+      "case": "atip_checkl2input_20_an_unlisted_write_never_decides_unsupported_and_leaves_the_batch_rows_unprovided",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit-0-35-check-l2b.xml",
+      "sha256": "0474b61edd76c1a02fe258e23714470da9fa4aff0e4cf4633e6002e9dfc175bf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "20fe1f32037994a8b834db07968a075fb306f935",
+  "digest": "sha256:72496cbcaacb0b429787ffd05c4d9ebe7e5d3a2ac98a9d440e76b5123afc9135",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit-0-35-check-l2b.xml"
+  },
+  "evidence_sha": "aa6ca67b67d6b4d1795fb533fc25d1c7993a3ba7",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 64,
+  "scenario_id": "atip.checkl2input.20",
+  "schema": 3,
+  "staging_id": "7c692d9d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-l0",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-l0"
+  },
+  "at": "2026-10-31T13:46:51.727200Z",
+  "attachments": [
+    {
+      "case": "a_stored_blob_keeps_a_rewritten_report_provable_and_a_lost_one_is_stale_evidence",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-33-atip-l0-junit.xml",
+      "sha256": "16adea9a8e529a1dfb6e9a898f5d5f0a11ef4bc9515c7b3fa5f60db531e88d7a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:987a2c3ab7872e9c82a32765d7d1480c1037f462cb1127788db83a2aeb66afe5",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-33-atip-l0-junit.xml"
+  },
+  "evidence_sha": "25d198e7ce6132363a4ce307b7002121e526474e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 540,
+  "scenario_id": "evidence.add.13",
+  "schema": 3,
+  "staging_id": "4e4158ce",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

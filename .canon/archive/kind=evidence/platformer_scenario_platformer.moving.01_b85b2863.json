@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T07:48:45.725709Z",
+  "authority": "unrecorded",
+  "digest": "sha256:7891f902585c29884bd324a6c5b5ad6e781468ca58548436a9fd7c35ecbc8901",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate spec_coverage"
+  },
+  "kind": "evidence",
+  "project_id": "platformer",
+  "run_seq": 1,
+  "scenario_id": "platformer.moving.01",
+  "schema": 3,
+  "staging_id": "863ae2568fc3",
+  "verification": "faithful"
+}

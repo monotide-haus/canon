@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "planner-oco",
+    "role": "planner"
+  },
+  "approver": "journey",
+  "at": "2026-11-17T09:49:36Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:6656f57ca4af5dab32cbe4d4ef8c0529be29027b792dafb8045b695afe356b7a",
+  "change_id": "canon-0-43-release-hardening",
+  "code_tree": "0c6fb013d928439f3157a3b1ad6c0ef35fe8d5eb",
+  "digest": "sha256:c31a7d19bb109ac1c203c9c078f085e93e67668173d62dec9f5a5db549856160",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-11-17T09:49:36Z — \"오너가 채팅에서 오케스트레이터에게 0.43 승인을 위임함 (2026-11-17 ask: '응'). 독립 계획 리뷰 1라운드 approve(P0/P1 없음), P2/P3 반영. 오너는 브리프 본문을 읽지 않음.\" (relayed by planner planner-oco via chat) (code tree 0c6fb013d928439f3157a3b1ad6c0ef35fe8d5eb) (brief sha256:6656f57ca4af5dab32cbe4d4ef8c0529be29027b792dafb8045b695afe356b7a)",
+  "meaning": "approval",
+  "reason": "오너가 채팅에서 오케스트레이터에게 0.43 승인을 위임함 (2026-11-17 ask: '응'). 독립 계획 리뷰 1라운드 approve(P0/P1 없음), P2/P3 반영. 오너는 브리프 본문을 읽지 않음.",
+  "relay": {
+    "actor": "planner-oco",
+    "role": "planner",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "오너가 채팅에서 오케스트레이터에게 0.43 승인을 위임함 (2026-11-17 ask: '응'). 독립 계획 리뷰 1라운드 approve(P0/P1 없음), P2/P3 반영. 오너는 브리프 본문을 읽지 않음."
+}

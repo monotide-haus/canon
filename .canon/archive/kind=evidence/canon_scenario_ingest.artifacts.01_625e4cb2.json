@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-l0",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-l0"
+  },
+  "at": "2026-10-31T14:14:43.066586Z",
+  "authority": "unrecorded",
+  "code_tree": "14496d4cf94ae55fe94724ba13739c865b346b02",
+  "digest": "sha256:7107fb7cc5e6573d52308d7438285e0a911d3f1aee3d4526f2a7d9d711cf57d1",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-ingest --lib artifact_registry::tests::handoff_is_tagged_records_and_every_other_s4_adapter_is_tagged_path"
+  },
+  "evidence_sha": "25d198e7ce6132363a4ce307b7002121e526474e",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 36,
+  "scenario_id": "ingest.artifacts.01",
+  "schema": 3,
+  "staging_id": "1d976429",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,21 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-05T14:17:12.573961Z",
+  "authority": "unrecorded",
+  "change_id": "s44-spec-derived-worklist",
+  "digest": "sha256:223fdf4cc276d448d5320466c4baf4de6c818ab108fa2b56367f260041ab1093",
+  "disposition": "fixed",
+  "file_ref": "openspec/changes/s44-spec-derived-worklist/tasks.md:79-82",
+  "kind": "finding",
+  "resolution_sha": "3ffc59b81051fe242fed9819af613e742eae3690",
+  "reviewer": "SpecCritic",
+  "round": 1,
+  "schema": 3,
+  "seq": 12,
+  "severity": "should_fix",
+  "summary": "Task 4.1's before-and-after byte-identity is not expressible in-tree; the s17 precedent is a within-run A/B at one commit"
+}

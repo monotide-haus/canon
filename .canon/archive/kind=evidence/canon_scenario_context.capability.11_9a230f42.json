@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:15:58.761738543Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:6156f7d264425c866a4e6480ee814a9676a0173a996a10d24cb7d47e8ed55b70",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib a_malformed_spec_coverage_surfaces_as_invalid_and_a_valid_one_names_its_cases"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 207,
+  "scenario_id": "context.capability.11",
+  "schema": 3,
+  "staging_id": "465d64dd",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

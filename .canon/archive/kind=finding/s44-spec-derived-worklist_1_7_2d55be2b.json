@@ -1,0 +1,20 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-04T06:45:29.191219Z",
+  "authority": "unrecorded",
+  "change_id": "s44-spec-derived-worklist",
+  "digest": "sha256:f1abf8f6de71d84d8a85716be73a2ce437297159a75c369715c0798415ec23de",
+  "disposition": "open",
+  "file_ref": "crates/canon-gate/src/coverage.rs:85-91",
+  "kind": "finding",
+  "reviewer": "SpecCritic",
+  "round": 1,
+  "schema": 3,
+  "seq": 7,
+  "severity": "blocker",
+  "summary": "The join key is unpopulated: 0 of 35 evidence records carry scenario_id and 0 of 16 scenarios carry subject_id, so the check is all-red or inert"
+}

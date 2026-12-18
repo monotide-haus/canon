@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-44",
+    "role": "implementer",
+    "session_id": "s-0-44-impl"
+  },
+  "at": "2026-11-18T16:53:18.945944273Z",
+  "authority": "unrecorded",
+  "code_tree": "6bf35c37d653755b05ba9bf271ec9d13ff6bf414",
+  "digest": "sha256:4d6ba4072ff93aa8e36288abaceb4b84c481acb47104992a95115b523ace2c2d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-vocab --lib trust_required_keys_become_the_evidence_kind_domain"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-vocab --lib trust_required_keys_become_the_evidence_kind_domain: passes in the workspace nextest run at 21c235635 on Rust 1.100.0 (workspace nextest)"
+  },
+  "evidence_sha": "21c2356352085c53c5e70cf6766b214460713bfa",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 75,
+  "scenario_id": "vocab.typed.02",
+  "schema": 3,
+  "staging_id": "11439abd",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

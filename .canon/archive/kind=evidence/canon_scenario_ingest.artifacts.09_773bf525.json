@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:31:24.946562399Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:164ee6a908eb10e52b31c4f1728f6a77f89ac96da488eea6e728d3393f05c69f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test artifact_ingest an_unrouted_handoff_source_degrades_to_unavailable_without_aborting_the_rest_of_the_pass"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 26,
+  "scenario_id": "ingest.artifacts.09",
+  "schema": 3,
+  "staging_id": "8d98053b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

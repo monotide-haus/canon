@@ -1,0 +1,24 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-07-31T15:10:48.145377Z",
+  "authority": "unrecorded",
+  "digest": "sha256:5ba39341d166a1010000d9f1fcd8d0bb7dfceb8aad3ee97aa8cea266f36799d0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-learn --lib store::parquet_trajectory::"
+  },
+  "evidence_note": {
+    "command_result": "test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 183 filtered out; finished in 0.02s",
+    "summary": "TrajectoryStore::delete_by_id removes the named row and fails loud on an unknown one"
+  },
+  "kind": "evidence",
+  "run_seq": 5,
+  "schema": 3,
+  "staging_id": "e5405a8d212f",
+  "task_id": "s42-close-the-open-loops#2.1",
+  "verification": "faithful"
+}

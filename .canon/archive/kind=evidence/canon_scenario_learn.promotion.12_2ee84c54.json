@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Rel0521",
+    "role": "implementer"
+  },
+  "at": "2026-12-08T03:44:38.427912100Z",
+  "attachments": [
+    {
+      "case": "learn_promotion_12_a_rollback_of_a_promoted_strategy_signed_by_the_pinned_approver_disables_it_and_prints_the_rollback_record",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "5c9fbadedbe43fa2e0173ef132038fc164525f754a0942f66bf3f2f94f216baf"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "815a02c44e0c32d04325c2ce0eb816c606180e20",
+  "digest": "sha256:11666bf7056c3ab61f7137b05067221248a7975c741fa1284ecadc82ae29fd7b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "8218b426e30348e07da623a6b3a943d813e2639a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 398,
+  "scenario_id": "learn.promotion.12",
+  "schema": 3,
+  "staging_id": "7cd6f663",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

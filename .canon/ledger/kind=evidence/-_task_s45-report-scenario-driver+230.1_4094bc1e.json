@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T08:38:56.575499Z",
+  "authority": "unrecorded",
+  "digest": "sha256:ec5b85c9cd4b1a59e360caa725d0f1a227be93c0f4495d794750c9c36433ab74",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "python3 - <<'PY' over .canon/ledger (scenario/evidence/task counts)"
+  },
+  "evidence_note": {
+    "summary": "baseline: 16 scenarios, kind=task absent, scope-status panel rendered _No rows._"
+  },
+  "kind": "evidence",
+  "run_seq": 1,
+  "schema": 3,
+  "staging_id": "4ab5ddbe6969",
+  "task_id": "s45-report-scenario-driver#0.1",
+  "verification": "faithful"
+}

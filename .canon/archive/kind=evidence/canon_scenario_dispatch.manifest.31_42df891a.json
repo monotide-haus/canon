@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-47",
+    "role": "implementer",
+    "session_id": "s-0-47-impl"
+  },
+  "at": "2026-12-01T17:18:10.768230138Z",
+  "attachments": [
+    {
+      "case": "dispatch_manifest_31_adapter_authorize_on_a_response_whose_envelope_breaks_a_rule_is_refused_as_a_fixable_invocation",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "b8c5a7070af7ad26773c3f22e497ada28e4f6426cd1bc36a90a521575a8dd736"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "65090dbdab91e40aa6ee9cce113f5ac99b0e68c9",
+  "digest": "sha256:c3284b1ac0fa0be9bf90fcc2674ce9c0b64fabcc64d7a2942625587bcf7ca337",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "the dispatch.manifest scenarios and atip.codeexit.01 bound to the workspace nextest run (3791 passed, 1 skipped) from the clean tree at acfd80e43, --rev acfd80e43, Rust 1.100.0, after the close-lock tests moved their holder to a child process"
+  },
+  "evidence_sha": "acfd80e4308e675e98b80e7c397d9cac85978619",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1272,
+  "scenario_id": "dispatch.manifest.31",
+  "schema": 3,
+  "staging_id": "4b197057",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

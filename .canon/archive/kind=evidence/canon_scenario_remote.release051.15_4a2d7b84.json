@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "Impl051",
+    "role": "implementer",
+    "session_id": "s-0-51-impl"
+  },
+  "at": "2026-12-06T15:49:15.779618892Z",
+  "attachments": [
+    {
+      "case": "remote_release051_15_reserved_branches_are_refused_and_a_draft_stops_the_update_that_would_overwrite_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-remote.xml",
+      "sha256": "338d20fd3601549cb93b50e394240a1b1b601dbddf231513110b343cea5ec9dd"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "28cc1540e66486fe9dd838b271765311139cbc75",
+  "digest": "sha256:1c129a452005b2ad4ef9f19a6c789a006409abdc0ad47d40645954ff1ee77358",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run at 3a55848f474c89bd1e0b8d3f5f3f2684a166991d on forca-canon-e77bf8d8 (full.sh: the workspace in a network namespace with only loopback, no_network, the DuckDB tests, the Forgejo and 0.50.0 tests)"
+  },
+  "evidence_sha": "3a55848f474c89bd1e0b8d3f5f3f2684a166991d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 50,
+  "scenario_id": "remote.release051.15",
+  "schema": 3,
+  "staging_id": "607609b0",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

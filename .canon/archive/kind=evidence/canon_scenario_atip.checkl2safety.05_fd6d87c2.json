@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l2",
+    "role": "implementer",
+    "session_id": "s-0-35-check-l2"
+  },
+  "at": "2026-11-02T18:45:20.984215Z",
+  "attachments": [
+    {
+      "case": "atip_checkl2safety_05_the_three_idempotency_values_pass_and_a_second_run_with_a_new_effect_or_an_accepted_once_fails",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-check-l2-junit.xml",
+      "sha256": "cfa1c0512f4a9e7b44b2bbf66f442f31e0ecedae35e32b2b97a88ee8a2121211"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6459f47806fae8ed34497094860ec43489d0b6a0",
+  "digest": "sha256:d530cddbfe0adada3cc6e3dc3fbfd64cc3e9b795fe6d37e7f58a9be9f9137983",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-check-l2-junit.xml"
+  },
+  "evidence_sha": "c774a98f0d3b0a647ed4771aacfb55450907c0e2",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 19,
+  "scenario_id": "atip.checkl2safety.05",
+  "schema": 3,
+  "staging_id": "115771a4",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

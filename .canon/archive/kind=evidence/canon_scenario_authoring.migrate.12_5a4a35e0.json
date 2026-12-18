@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "017-fix-impl",
+    "role": "implementer",
+    "session_id": "017-fix-impl"
+  },
+  "at": "2026-10-12T12:49:39.817201Z",
+  "authority": "unrecorded",
+  "digest": "sha256:bb1f47a3f39a7bdf837d8f80d5434f7fe02d01549992d08a52e4b6077c89dee8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test migrate authoring_migrate_12_unread_openspec_material_keeps_the_source"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 14,
+  "scenario_id": "authoring.migrate.12",
+  "schema": 3,
+  "staging_id": "5a686e6792f3",
+  "verification": "faithful"
+}

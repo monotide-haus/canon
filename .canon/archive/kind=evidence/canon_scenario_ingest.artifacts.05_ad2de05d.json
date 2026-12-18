@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.568803Z",
+  "authority": "unrecorded",
+  "digest": "sha256:a857c69ee4e0d55d1ec98566b20f16b447cf6500e588e77e81e371ace5afc0dc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-ingest --lib verdict::tests::native_divergence_role_is_always_the_actor_role_never_a_fixed_dev_constant"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "ingest.artifacts.05",
+  "schema": 3,
+  "staging_id": "dbe6cc15b6b6",
+  "verification": "faithful"
+}

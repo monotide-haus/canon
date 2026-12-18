@@ -1,0 +1,36 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T07:16:56.801398Z",
+  "attachments": [
+    {
+      "case": "init_keeps_an_existing_policy_yaml_byte_identical",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "72552074692944d2c2edbd482bd725a9b9381fec7df88322ed2f403f3d96b157"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:5ba634761af2e2f9ca19fa3653a853116b7fb762c98d37a93d02afd10ba644a6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_note": {
+    "summary": "canon-0-38 test-determinism: the same cases re-run on the merged tree (cargo nextest run --workspace, 3887 tests, no role or actor declared)"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 808,
+  "scenario_id": "authoring.init.08",
+  "schema": 3,
+  "staging_id": "0fca570f",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

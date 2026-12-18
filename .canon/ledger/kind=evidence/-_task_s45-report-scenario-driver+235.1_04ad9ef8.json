@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T08:39:03.513886Z",
+  "authority": "unrecorded",
+  "digest": "sha256:9b5855a02a0a7c54416a810faf316f3dd1589d200cfeb87dcf17f588303ecac0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "canon report --repo . on canon's own corpus"
+  },
+  "evidence_note": {
+    "summary": "the panel lists all 16 scenarios with zero Task records in the ledger - kind=task does not exist here"
+  },
+  "kind": "evidence",
+  "run_seq": 18,
+  "schema": 3,
+  "staging_id": "2305f2e216cd",
+  "task_id": "s45-report-scenario-driver#5.1",
+  "verification": "faithful"
+}

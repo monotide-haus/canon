@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-09T05:25:15.154545Z",
+  "authority": "unrecorded",
+  "digest": "sha256:5a600507163e17f85e17051f32b0b46eed75c4560b0aefb6ca3b8cd0da5c32de",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-fmt --test schema_and_surface_checks inventory_file_with_a_surface_segment_disagreeing_with_content_is_rejected"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 11,
+  "scenario_id": "format.corpus.06",
+  "schema": 3,
+  "staging_id": "8359d798e45c",
+  "verification": "faithful"
+}

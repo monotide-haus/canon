@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-artifacts-prune",
+    "role": "implementer",
+    "session_id": "s-0-38-artifacts-prune"
+  },
+  "at": "2026-11-06T07:53:37.651899Z",
+  "attachments": [
+    {
+      "case": "artifacts_prune_04_committing_the_plan_deletes_the_unbound_blobs_and_verify_and_the_gate_answer_as_before",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit.xml",
+      "sha256": "0721107e5053fc9cf36f36e47bccb000ddc405f3c810dcccc7f0adabd83b6556"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a58a3c2b88cf1b42d407a8368a012ce999ec7491",
+  "digest": "sha256:83f24d3f7a7b7a221484431d21ef3d229a85250c0ad82f484bbcb91690dbea2f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "junit.xml"
+  },
+  "evidence_sha": "62bfc312ee2f6f34d843e4f17bd8345231247f2f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 4,
+  "scenario_id": "artifacts.prune.04",
+  "schema": 3,
+  "staging_id": "50d7252c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

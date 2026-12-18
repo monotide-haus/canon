@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "planner-oco",
+    "role": "planner"
+  },
+  "approver": "Journey",
+  "at": "2026-11-09T14:24:16Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:14eb201bfed6f0188f5fa17458602dac2fc8d2be43e2bba9801fcb5698b6eca6",
+  "change_id": "canon-0-40-git-env-allowlist",
+  "code_tree": "b9fe5e9bd8ef5436b3e8990ed06245172b3a003c",
+  "digest": "sha256:21a555f5334ba572eacbdabfae9668c4ece4cf1c05e714d02d034545993a69ca",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-09T14:24:16Z — \"재승인: 리뷰 지적에 따라 고친 브리프 3개\" (relayed by planner planner-oco via ask) (code tree b9fe5e9bd8ef5436b3e8990ed06245172b3a003c) (brief sha256:14eb201bfed6f0188f5fa17458602dac2fc8d2be43e2bba9801fcb5698b6eca6)",
+  "meaning": "approval",
+  "reason": "재승인: 리뷰 지적에 따라 고친 브리프 3개",
+  "relay": {
+    "actor": "planner-oco",
+    "role": "planner",
+    "tool": "ask"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "재승인: 리뷰 지적에 따라 고친 브리프 3개"
+}

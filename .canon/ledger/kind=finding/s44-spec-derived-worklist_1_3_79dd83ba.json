@@ -1,0 +1,21 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "reviewer"
+  },
+  "at": "2026-08-05T14:17:12.236859Z",
+  "authority": "unrecorded",
+  "change_id": "s44-spec-derived-worklist",
+  "digest": "sha256:6ef5e0b8b801a5dcc1c2d32a4523144527640dc08f09137552ec2a0df59383eb",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-gate/src/policy.rs:41-50",
+  "kind": "finding",
+  "resolution_sha": "3ffc59b81051fe242fed9819af613e742eae3690",
+  "reviewer": "SpecCritic",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "blocker",
+  "summary": "Task 2.2 is impossible: PolicyResolution::resolve has a frozen infallible signature and cannot fail loud"
+}

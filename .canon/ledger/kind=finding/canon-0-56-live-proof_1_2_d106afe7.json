@@ -1,0 +1,30 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-agy-proof",
+    "role": "reviewer",
+    "session_id": "10d61f65-4b12-4ff5-9fc4-1088258bd3d5"
+  },
+  "at": "2026-12-15T06:45:55.981525Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-56-live-proof",
+  "code_tree": "a887fde3c5c0f76c7297a67fe0ed817d3cf707e7",
+  "digest": "sha256:a541dbcb2d753c38a1dd3f5a78883f7093e489a61c8ccade30bd405ad20d3ba1",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-56-live-proof/brief.md:32",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "F-02 fixed in 8a3229ee1: ship guard, zero-evidence, exclude_lanes/audit, require_ci_run interaction added",
+  "resolution_code_tree": "a887fde3c5c0f76c7297a67fe0ed817d3cf707e7",
+  "resolution_sha": "8a3229ee1dbc0a03452d5ebc6354bcdc2640f4be",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9W6W1P3PDK3FDXTAT22G144",
+  "reviewed_sha": "0be5e68caabba1f6697bac396cdc3a969865737a",
+  "reviewer": "canon-reviewer-agy-proof",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "blocker",
+  "summary": "P1: require_proof omits ship guard, zero-evidence handling, exclude_lanes/audit scope, and require_ci_run interaction",
+  "worktree_dirty": false
+}

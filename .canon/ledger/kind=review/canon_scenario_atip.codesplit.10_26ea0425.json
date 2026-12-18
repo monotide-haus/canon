@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-36-flowfix",
+    "role": "reviewer",
+    "session_id": "s-0-36-flowfix-rev-4"
+  },
+  "at": "2026-11-04T20:16:43.714951Z",
+  "authority": "unrecorded",
+  "code_tree": "60e72b3a26b60e8d5889a3148613d94a6218d1e4",
+  "digest": "sha256:98bf474653c5b1023bf8cfebb59e4737c4347a5cf9e4b7e0275b3753aa5c4f23",
+  "kind": "review",
+  "pin": "bafd9bcce1bf3ce02726fb13b529394934535bb0",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_codesplit_10_the_changelog_rows_say_what_each_split_code_became_and_the_old_names_are_gone"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "cefdc2669e4dff2358cc615a7233feec85245d785f2cb732d1966e43fbfccc75",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-36-codes-refusals/brief.md"
+  },
+  "review_id": "01M6M39VP28DWH4X7NV63JW7PP",
+  "reviewer": "rev-0-36-flowfix",
+  "scenario_id": "atip.codesplit.10",
+  "schema": 3,
+  "worktree_dirty": false
+}

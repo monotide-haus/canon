@@ -1,0 +1,27 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "stale222",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T08:00:13.471713356Z",
+  "authority": "unrecorded",
+  "code_tree": "ed7168b1a9d7c7f68e477899f31d56ca40ac2c7e",
+  "digest": "sha256:119a1e8966b2de67cdfc8fd96e9284dd1e9b2c62cdd70ac99a670479b0b877b0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib feature_new_writes_under_the_project_named_root_when_several_are_configured"
+  },
+  "evidence_note": {
+    "summary": "passes in the workspace nextest run at 044629912 on Rust 1.100.0 (3878 tests, 0 failed)"
+  },
+  "evidence_sha": "0446299120d1303ab0ac369eb698779b9615ad12",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 291,
+  "scenario_id": "authoring.scaffold.05",
+  "schema": 3,
+  "staging_id": "c85a3e64",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,23 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-025",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-025-1"
+  },
+  "at": "2026-10-21T12:31:05.981480621Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-25",
+  "digest": "sha256:e3ce6b850fdd31cd2238638c999eeffdbe98abf54e3017248e75efd9c40f878d",
+  "disposition": "open",
+  "kind": "finding",
+  "reviewer": "canon-reviewer-025",
+  "round": 1,
+  "scenario_ids": [
+    "report.dashboard.05"
+  ],
+  "schema": 3,
+  "seq": 12,
+  "severity": "should_fix",
+  "summary": "report_dashboard_05 asserts only that sha256 has 64 characters, never that it is the sha256 of the brief file's bytes (06/07 reuse the list's value through the same sha256_hex, so a consistently wrong digest passes). By hand on the release build the digest equals sha256 of the file. Standards pass."
+}

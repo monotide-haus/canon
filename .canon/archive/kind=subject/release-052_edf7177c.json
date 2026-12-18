@@ -1,0 +1,18 @@
+{
+  "actor": {
+    "agent_id": "Impl052",
+    "role": "implementer",
+    "session_id": "s-0-52-impl"
+  },
+  "at": "2026-12-07T08:45:14.552420Z",
+  "authority": "unrecorded",
+  "digest": "sha256:703e772cbc07c7ac36aa33e75f897239891d2e04c14e575f79557fdf5cf71114",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "release-052",
+  "summary": "호출의 시동 비용, 입력을 되풀이하지 않는 거절, 암묵 openspec 소스의 제거, skills 디렉터리 링크, scaffold 주석의 migrate",
+  "title": "canon 0.52"
+}

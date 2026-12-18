@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T09:46:56.635884Z",
+  "authority": "unrecorded",
+  "digest": "sha256:7d89c3a72914df0f9d16540cca98b2281cf31bc900454fe36a818aaa252028ae",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "plugin-overlay",
+  "summary": "",
+  "title": "Plugin: ledger overlays projected onto a core read"
+}

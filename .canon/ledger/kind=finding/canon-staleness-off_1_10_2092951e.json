@@ -1,0 +1,32 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "review-staleness-off-code-r1",
+    "role": "reviewer",
+    "session_id": "ses_d215f81f4e5952b8f0c47c49"
+  },
+  "at": "2026-12-14T14:45:48.133642Z",
+  "authority": "unrecorded",
+  "change_id": "canon-staleness-off",
+  "code_tree": "ae02fd7e272e031924f8c32ab379b0f6d79cbff6",
+  "digest": "sha256:52e5d358ba2a76971550527ae5a18ce4d56d4351d8fa3b2c0e50845007921d10",
+  "disposition": "fixed",
+  "file_ref": "conformance/cases/context-json-policy-summary/expected/1.out",
+  "introduced_by": "2d6afba8c5bbde215bdecd17b3eea86a36aef64b",
+  "kind": "finding",
+  "resolution_code_tree": "1540e3d8440c575596383d07015e50002c6c1625",
+  "resolution_sha": "6bb300f0ec5d0402d8690173a7654ee708b656a6",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9TF6FSH04ENQY81FAGW6JS2",
+  "reviewed_sha": "7ca5b5cc4f18e1d3bdec601a977269b3ed5262d3",
+  "reviewer": "review-staleness-off-code-r1",
+  "round": 1,
+  "scenario_ids": [
+    "gate.staleness-off.10"
+  ],
+  "schema": 3,
+  "seq": 10,
+  "severity": "blocker",
+  "summary": "P1 (found by running the checks) The conformance corpus was not re-blessed: policy.staleness.mode is a new required field of canon context --json (crates/canon-cli/src/context.rs:186-189, 2d6afba8c), but conformance/cases/context-json-policy-summary/expected/1.out still has staleness with only max_commits_behind and surface_scoped. On the sandbox at 7ca5b5cc4 the full canon-cli run is 2476 tests, 2474 passed, 2 failed: conformance::conformance_corpus_replays (case context-json-policy-summary, step 1, stdout differs) and conformance_schema_validation::every_json_expectation_of_the_corpus_validates_against_its_leafs_schema (ContextReport: \"mode\" is a required property). cargo test --workspace and CI are red. The implementer's evidence run covered only the staleness_mode and gate test binaries. Fix: run conformance/regenerate.sh and commit conformance/cases/context-json-policy-summary/expected/1.out; the bless changes that one line only, inserting \"mode\":\"require\" before max_commits_behind, and the CHANGELOG entry already names policy.staleness.mode in --json. Then record evidence again on gate.staleness-off.10. Blast radius: the other 2474 canon-cli tests and the 265 canon-gate tests pass, so nothing else moved.",
+  "worktree_dirty": false
+}

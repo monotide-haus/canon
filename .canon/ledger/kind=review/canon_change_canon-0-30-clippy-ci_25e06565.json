@@ -1,0 +1,28 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-030-chore",
+    "role": "reviewer",
+    "session_id": "rev-030-chore-2026-10-26"
+  },
+  "at": "2026-10-26T20:59:30.999391785Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-30-clippy-ci",
+  "code_tree": "3c71dd4ac12ff9af6c0e758e6af3ac71e106fa28",
+  "digest": "sha256:6ff02ee0b392bca2d1bf36894c4a352bb7156062cefe74272dce0537035d0ea0",
+  "kind": "review",
+  "pin": "6f438b9acf4594e03de81fc742e11eb20a01c563",
+  "pins": {
+    "checks": [],
+    "scenario_digest": "8fe6fee939a2072845f75939bf22c5b2d35f966ab0758e40c778add3f52efd69",
+    "scenario_digest_scope": "brief"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-30-clippy-ci/brief.md"
+  },
+  "review_id": "01M5X05QSQP0HGMB4JHVN7MP6E",
+  "reviewer": "rev-030-chore",
+  "schema": 3,
+  "worktree_dirty": false
+}

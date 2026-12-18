@@ -1,0 +1,31 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-1-1",
+    "role": "implementer",
+    "session_id": "s-0-34-atip-1-1"
+  },
+  "at": "2026-11-01T08:23:14.425311Z",
+  "attachments": [
+    {
+      "path": "target/0-34-atip-1-1-consumers.txt",
+      "sha256": "f004a22da2a498c57d2beded6e6d770481cefe27514d4c978cf005c961d3182b"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "b12cb85d9282067369eed6fa51553491cd82a0ee",
+  "digest": "sha256:c94a768b482915b5e297518074bea30d5a94292ed963d548c9ef3602c55b4a3a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "bun test packages/dashboard/test/envelope-tolerance.test.ts; bun test packages/cli/test/launcher.test.ts; python3 -m unittest evals.dogfood.test_trace_check"
+  },
+  "evidence_sha": "abd60f05214f66315925ac4a490822bd02a6ebec",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 24,
+  "scenario_id": "atip.contract11.12",
+  "schema": 3,
+  "staging_id": "6157a7ba",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

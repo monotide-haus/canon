@@ -1,0 +1,29 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-0-49",
+    "role": "reviewer",
+    "session_id": "ses_8527aca8ab015191d671feb8"
+  },
+  "at": "2026-12-04T11:11:42.791789Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-49-atip-2",
+  "code_tree": "b9f1f5772eb2f15835fed1add60dedbe152d9138",
+  "digest": "sha256:5467a290447d20de1ca6c4bd0fe6f3cc6f6f189242de41dacb6dcf3b9826b73d",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/tests/atip_l0.rs:116-125",
+  "introduced_by": "915b3d58f6c3793bdce232eeb8dffed8100c4f24",
+  "kind": "finding",
+  "reviewed_sha": "9ed97955b3967ed42ca3a35a4e3230e5a4ceb358",
+  "reviewer": "rev-0-49",
+  "round": 1,
+  "scenario_ids": [
+    "atip.l0.03",
+    "atip.claim20.11"
+  ],
+  "schema": 3,
+  "seq": 6,
+  "severity": "should_fix",
+  "summary": "P2 [standards]: Tautological check in atip_l0_03 (tests/atip_l0.rs:119) asserts top['meta'].get('command').is_none() instead of get('operation').is_none(); verified via 1-line sandbox mutation in run/entry.rs:80 making canon nosuch emit meta.operation='query' while atip_l0_03 still passed (1 passed). Fix: assert top['meta'].get('operation').is_none() and error.code == OPERATION_NOT_FOUND. Blast radius: regressions emitting meta.operation on top-level OPERATION_NOT_FOUND go uncaught by atip_l0_03.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-agy-selfapp",
+    "role": "reviewer",
+    "session_id": "fef2cd51-b219-4027-834f-099e236fcdfb"
+  },
+  "at": "2026-12-15T06:59:34.491857Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-56-self-approval",
+  "code_tree": "a887fde3c5c0f76c7297a67fe0ed817d3cf707e7",
+  "digest": "sha256:5c971c1d1801dbc4a22c2f7ad4ba9d931ec43a656b1544b89f07dc3c29f30dec",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-56-self-approval/brief.md:31",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9W7WNS43B8JNPNH308KC4M1",
+  "reviewed_sha": "fffd090fd8b2444e8e923a79fdabc7027624d9fa",
+  "reviewer": "canon-reviewer-agy-selfapp",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "blocker",
+  "summary": "no harness session env var exists in canon (spec.rs ENV_VARS, SessionArgs); optional --session leaves the #242 actor-rename bypass open",
+  "worktree_dirty": false
+}

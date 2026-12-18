@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:22:56.264521541Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:cb56ca2518ac29071d4592f23a4f942b0975a0ee8877698f4f3491433660d801",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib artifact_ingest::tests::a_regime_groups_every_verdict_and_keeps_the_newest_timestamp"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 29,
+  "scenario_id": "ingest.artifacts.03",
+  "schema": 3,
+  "staging_id": "0e0a8490",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:00.672653Z",
+  "authority": "unrecorded",
+  "digest": "sha256:10e660145b9d4864fbc24d053d98443c8c76089a297ceec0f60a59b7f4334dfc",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib dispatch::begin_tests::a_dispatch_with_both_flags_round_trips_both_fields"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "dispatch.manifest.03",
+  "schema": 3,
+  "staging_id": "48f9a2af9c27",
+  "verification": "faithful"
+}

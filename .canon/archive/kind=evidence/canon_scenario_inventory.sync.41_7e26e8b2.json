@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "m2-impl"
+  },
+  "at": "2026-10-11T15:02:30.023623Z",
+  "authority": "unrecorded",
+  "digest": "sha256:0d35fe5b6cd2778b42bd3d37b4dd3d83d8efe6249f8f562c6d6dfb5faf28cdbb",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test write_path review_add_and_subject_status_need_no_sync_step"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 14,
+  "scenario_id": "inventory.sync.41",
+  "schema": 3,
+  "staging_id": "b0f665aeb1a6",
+  "verification": "faithful"
+}

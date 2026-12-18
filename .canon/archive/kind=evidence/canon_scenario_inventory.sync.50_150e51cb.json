@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-45",
+    "role": "implementer",
+    "session_id": "s-0-45-impl"
+  },
+  "at": "2026-11-19T16:00:39.233202404Z",
+  "authority": "unrecorded",
+  "code_tree": "1d7c8052ff22700a37fcc0e7962bf4eac6436406",
+  "digest": "sha256:500334c5f7b7ac776142c8dd3a6e80a439a3587fa0c8c2b4b1787c89661a0fb2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test read_effects stale_index"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-cli --test read_effects stale_index: passes in the workspace nextest run at ed612d724 on Rust 1.100.0 (workspace nextest)"
+  },
+  "evidence_sha": "ed612d72429f87cb869eca74f9b25bea0c45f9dc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 516,
+  "scenario_id": "inventory.sync.50",
+  "schema": 3,
+  "staging_id": "79303c2b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

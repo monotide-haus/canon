@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:21:52.576053687Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:090706c43b52e7bc935fcd07a9c58e164a598aee321737fa4d349c3e845482f2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test evidence_binding require_mode_holds_a_scenario_to_a_passing_report_and_warn_never_fails"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 189,
+  "scenario_id": "gate.check.15",
+  "schema": 3,
+  "staging_id": "04a73830",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

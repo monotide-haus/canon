@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-0-42-ship",
+    "role": "reviewer",
+    "session_id": "s-0-42-ship-rev"
+  },
+  "at": "2026-11-16T11:31:10.789367872Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-42-release-portability",
+  "code_tree": "8e260a40a05df5371d4977ae015b3e95c25aaafd",
+  "digest": "sha256:08d91f00cb1900f339c417de6fbccd20009e8da07340168aabdfaca6b5d20b5e",
+  "disposition": "open",
+  "file_ref": "scripts/release-smoke.sh:108",
+  "introduced_by": "7c25b54fe339146bdddbeb8dedddafe02817fd63",
+  "kind": "finding",
+  "reviewed_sha": "24b8194a65d9b1bb5eb1ca5d04f6212bd9b4e0ea",
+  "reviewer": "rev-0-42-ship",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "summary": "(spec fidelity pass) The brief's smoke check reads the glibc of the glibc image (2.36) from the log; the smoke prints only the image digest and /etc/os-release PRETTY_NAME, never the libc version. Fix: in setup.sh print `ldd --version 2>&1 | head -n 1` (or `getconf GNU_LIBC_VERSION`) when the image is not alpine.",
+  "worktree_dirty": false
+}

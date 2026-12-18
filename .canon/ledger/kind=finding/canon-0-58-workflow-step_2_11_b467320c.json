@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-wf-r1",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-wf-r1-s1"
+  },
+  "at": "2026-12-16T17:46:10.551911Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-workflow-step",
+  "code_tree": "c663750675e202eb59801d0672272107e01fd729",
+  "digest": "sha256:f743bf765d1a64f6b036ad3b8836eadbe2ba6bc30ba7a5d3d9a93a91465cfa64",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZX8XEHACBX4TRNT2Z5GJWG",
+  "reviewed_sha": "795c90c4e1a7e761665c0b840db0c80596156a8c",
+  "reviewer": "canon-reviewer-wf-r1",
+  "round": 2,
+  "schema": 3,
+  "seq": 11,
+  "severity": "should_fix",
+  "summary": "F6/F8 interplay: with several workflows selected by a level, a record names one workflow; whether a record naming an unselected workflow is refused, and the order of WORKFLOW_REQUIRED vs SCALE_REQUIRED, are undefined. `findings close` (new finding version), `evidence add-all` and `divergences *` are not in the F3 list, so required mode either refuses them or leaves holes; `workflows judge/skip/verify` need role grants in the role guides.",
+  "worktree_dirty": false
+}

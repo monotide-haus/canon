@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-058-r1",
+    "role": "reviewer",
+    "session_id": "ac9337d2-454c-40ba-b7d0-0733e7279719"
+  },
+  "at": "2026-12-16T14:21:37.785107Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:e05ee2b40e0419e92340ab39a4e905d2258e6c74eacd8af44c50af812c125701",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:145",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01M9ZKA0CSW94G1715P0RBSNQP",
+  "reviewed_sha": "6f9adc894b836ee92ac602aaa1061655ff822ed3",
+  "reviewer": "canon-reviewer-058-r1",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "blocker",
+  "summary": "P1: The rule leaves role selection, ordering, ties, absent judgments, not-applicable, audit and divergence expiry/pinning unspecified. It changes gate policy without asking the owner. Line 144 requires exactly one explicit flag while line 243 also relies on implicit report derivation, and add-all currently takes reports to supply its scenario set.",
+  "worktree_dirty": false
+}

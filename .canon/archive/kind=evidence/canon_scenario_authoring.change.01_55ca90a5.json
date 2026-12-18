@@ -1,0 +1,27 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-11-06T07:11:37.873817Z",
+  "authority": "unrecorded",
+  "code_tree": "343ae09e077298bd79ea2fccffff72977da2da07",
+  "digest": "sha256:e364b0e464dbbb114bc0e344daeca07763894c6e3b82fc649e0c08ead7d3515a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test change -- change_new_scaffolds_imports_and_adopts_with_no_config_edit a_task_flip_keeps_the_changes_adopted_subject"
+  },
+  "evidence_note": {
+    "summary": "canon-0-38 test-determinism: command re-run on the merged tree: cargo nextest run --workspace (3887 tests, none failed; the tests of this record passed)"
+  },
+  "evidence_sha": "5b4b203bc0f8c5745f15e055fcbc054cc649d085",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 82,
+  "scenario_id": "authoring.change.01",
+  "schema": 3,
+  "staging_id": "d4c88ab6",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

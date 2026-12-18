@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T09:46:56.430623Z",
+  "authority": "unrecorded",
+  "digest": "sha256:fffd6e6c7a25991e8d324bd6e67723907efb7f31cafd85dbf771f69eefa25cae",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "building",
+  "subject_id": "retrieve-guidance",
+  "summary": "",
+  "title": "Retrieve: role and regime scoped strategy memory"
+}

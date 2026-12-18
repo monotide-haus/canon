@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-crate-0-35",
+    "role": "implementer",
+    "session_id": "s-0-35-crate"
+  },
+  "at": "2026-11-02T07:04:12.912278Z",
+  "attachments": [
+    {
+      "case": "shell::tests::atip_crateshell_05_quote_writes_the_strings_canon_already_prints",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-crate-shell-junit.xml",
+      "sha256": "4b7838d957f321dfdb7818e167333b168bd63bfe23f460191f96b2e82bbe190b"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "e479df6564e33c1d6abbf03a2b7d29994ab997b6",
+  "digest": "sha256:ffd8fb70302e08ef045705e1587ada49043ff5db84a96ef887f33e96ceda6ee6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-crate-shell-junit.xml"
+  },
+  "evidence_sha": "38bf830f4a77eb3f088eb8418c4c0f602256dfa7",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 9,
+  "scenario_id": "atip.crateshell.05",
+  "schema": 3,
+  "staging_id": "9fbc177d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

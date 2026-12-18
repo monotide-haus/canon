@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:22:04.130971178Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:b4bb672805e7f46bc046d816b4f9cf5f15b5f5eddf225d6ea8ec6e53ba49ce95",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate a_corrupt_blob_is_stale_even_when_the_working_tree_still_matches; conformance case gate-check-artifact-tampered-blob"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 198,
+  "scenario_id": "gate.check.24",
+  "schema": 3,
+  "staging_id": "017a8190",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

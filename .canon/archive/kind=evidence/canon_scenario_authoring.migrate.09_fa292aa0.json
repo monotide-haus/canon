@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "017-fix-impl",
+    "role": "implementer",
+    "session_id": "017-fix-impl"
+  },
+  "at": "2026-10-12T12:49:37.541532Z",
+  "authority": "unrecorded",
+  "digest": "sha256:1a95a1ae3083b85111b451b0756dc1f6d520d9c6a9177873e093cb9ca1f77f87",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test migrate authoring_migrate_09_a_run_stopped_before_its_canon_yaml_write_is_finished_by_the_next"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 11,
+  "scenario_id": "authoring.migrate.09",
+  "schema": 3,
+  "staging_id": "7302c46b084f",
+  "verification": "faithful"
+}

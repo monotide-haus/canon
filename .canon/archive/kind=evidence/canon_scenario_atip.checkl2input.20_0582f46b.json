@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l2",
+    "role": "implementer",
+    "session_id": "s-0-35-check-l2"
+  },
+  "at": "2026-11-02T18:44:47.023026Z",
+  "attachments": [
+    {
+      "case": "atip_checkl2input_20_a_write_the_fixture_does_not_list_is_named_unlisted_and_never_run_by_an_input_row",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-check-l2-junit.xml",
+      "sha256": "cfa1c0512f4a9e7b44b2bbf66f442f31e0ecedae35e32b2b97a88ee8a2121211"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6459f47806fae8ed34497094860ec43489d0b6a0",
+  "digest": "sha256:f59641b41bce14676c1ef6df43d60ad1d79d18eb67d19f40010320aff3876b58",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-check-l2-junit.xml"
+  },
+  "evidence_sha": "c774a98f0d3b0a647ed4771aacfb55450907c0e2",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 42,
+  "scenario_id": "atip.checkl2input.20",
+  "schema": 3,
+  "staging_id": "8e31f7a6",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

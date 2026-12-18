@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "017-p3-impl"
+  },
+  "at": "2026-10-12T10:41:17.198212Z",
+  "authority": "unrecorded",
+  "digest": "sha256:c31ffdbf7eee510dbb4d226dcaaab010a399335e2577e01975cc6dcff28f437e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test init authoring_init_90 && cargo test -p canon-cli --test conformance (init-providers-detected)"
+  },
+  "evidence_note": {
+    "summary": "non-TTY init with .omp and .agents installs omp only and records providers: [omp]"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 19,
+  "scenario_id": "authoring.init.90",
+  "schema": 3,
+  "staging_id": "f63867204b3d",
+  "verification": "faithful"
+}

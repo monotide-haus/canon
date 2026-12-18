@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:19:55.864149519Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:78781885f89d86dcb1909ee9d99a644af6b78b1ce32fda98d02d003de4d3be9c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test evidence_batch evidence_add_81_a_faithful_claim_over_a_failed_case_refuses_the_batch"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 367,
+  "scenario_id": "evidence.add.81",
+  "schema": 3,
+  "staging_id": "fc95eb02",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

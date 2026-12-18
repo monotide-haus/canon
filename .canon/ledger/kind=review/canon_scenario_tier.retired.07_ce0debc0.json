@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-39-ingest",
+    "role": "reviewer",
+    "session_id": "s-0-39-ingest-rev"
+  },
+  "at": "2026-11-08T07:46:28.602739Z",
+  "authority": "unrecorded",
+  "code_tree": "084fb79d31fa4eb89922ff92cd18931af69634b0",
+  "digest": "sha256:81a220c58c38bddc200cadc18e44b7b9ca7367496fbb57a3dd4e78bf025520bf",
+  "kind": "review",
+  "pin": "d682e18ddf5cbdce5eba95735b10def5e5ae2e4f",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:registry::tests::tier_retired_07_a_retired_kind_is_purged_from_every_configured_tier_by_its_body_at_and_nothing_else",
+          "junit:registry::tests::tier_retired_07_a_retired_purge_needs_no_routing_and_names_only_configured_tiers",
+          "junit:tier_retired_07_purge_session_deletes_the_stored_rows_of_every_tier",
+          "junit:tier_retired_07_purge_session_finds_the_rows_after_the_routing_keys_were_migrated_away"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "4e8d5f86be33fdaff3bc150c353af574e12c46d289e86f31cfbd40281b9641d1",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-39-session-kinds-removal/brief.md"
+  },
+  "review_id": "01M6X1YZKTZVA3V93A6CMHCC9Z",
+  "reviewer": "rev-0-39-ingest",
+  "scenario_id": "tier.retired.07",
+  "schema": 3,
+  "worktree_dirty": false
+}

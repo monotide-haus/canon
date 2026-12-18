@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:25:33.787065447Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:02c89cc9c8d1b722ae8c44e51dc7e2a376399d2d8fbf30e18b8879ca392e66d7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test query_plugin no_plugin_flag_is_byte_identical_to_the_pre_s16_output_even_with_overlay_data_on_disk"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 28,
+  "scenario_id": "plugin.overlay.07",
+  "schema": 3,
+  "staging_id": "baa0419a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

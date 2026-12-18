@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-ln",
+    "role": "implementer",
+    "session_id": "ln-2026-10-26"
+  },
+  "at": "2026-10-26T18:09:27.469504952Z",
+  "authority": "unrecorded",
+  "code_tree": "a63296920ba393b2da8dc7715fead8017ec5435e",
+  "digest": "sha256:483b1bbe29b39d76fecd92ca817457908d1a635ea78cc5dc39aaa26a9118a7e7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test ledger_naming ledger_naming_04_escaping_is_only_in_the_name_and_git_and_r2_agree"
+  },
+  "evidence_sha": "b42cf3d7aa61f1636780eb859e9a20a1c6420194",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 4,
+  "scenario_id": "ledger.naming.04",
+  "schema": 3,
+  "staging_id": "3ff94ad1",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

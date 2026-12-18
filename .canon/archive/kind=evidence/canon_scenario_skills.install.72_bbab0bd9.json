@@ -1,0 +1,29 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-loop",
+    "role": "implementer",
+    "session_id": "loop-2026-10-27-r1"
+  },
+  "at": "2026-10-27T13:05:16.515720633Z",
+  "authority": "unrecorded",
+  "code_tree": "5e9f62f7c965204e3652570a2c0cd5b519263c6e",
+  "digest": "sha256:d72e392a2eec6c41fd07faeac07e4c8f15777c26e417f0eeb096e3012c7c23a8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test brief_multi_approve skills_install_72"
+  },
+  "evidence_note": {
+    "command_result": "ok",
+    "summary": "r1 fix, cargo nextest workspace 3208 passed"
+  },
+  "evidence_sha": "552059516bcf1bee0abc4407bde588cfcf08be56",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 165,
+  "scenario_id": "skills.install.72",
+  "schema": 3,
+  "staging_id": "0d96fd4b",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

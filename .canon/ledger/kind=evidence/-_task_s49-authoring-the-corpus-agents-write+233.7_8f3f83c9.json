@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-09-16T11:06:44.186671Z",
+  "authority": "unrecorded",
+  "digest": "sha256:b2603f38b9712a77add0da200d8ffc9c4d01e2051052c0a6479afadf41b6b3a0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib unknown_namespace_is_counted_once_per_scenario_and_namespace"
+  },
+  "evidence_note": {
+    "summary": "smoke: [tag] shop.cart.04 carries an unrecognized @foo: namespace; sync exit 0"
+  },
+  "kind": "evidence",
+  "run_seq": 12,
+  "schema": 3,
+  "staging_id": "af7ab8fbad31",
+  "task_id": "s49-authoring-the-corpus-agents-write#3.7",
+  "verification": "faithful"
+}

@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-237",
+    "role": "implementer",
+    "session_id": "01a27de3-8ba7-7057-a994-efb512b4fe3d"
+  },
+  "at": "2026-12-16T10:33:38.514884Z",
+  "attachments": [
+    {
+      "case": "format_files_04_a_broken_relay_file_refuses_briefs_approve_and_is_left_as_it_was",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-format-files.xml",
+      "sha256": "585ecef053d3565e45b28a532144059e7e705cc69354e1d59c39a4d610c1eb27"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "aa9961b54c115cc86918420bae66141b3cc8eb59",
+  "digest": "sha256:2d4150e2a96551df5a8bc647cb18d1c9f0e197d02355d268f59f908adfac4ef4",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/junit-format-files.xml"
+  },
+  "evidence_sha": "2b827bb333a31d8e339295307bfc4f95dbcd6d6d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 4,
+  "scenario_id": "format.files.04",
+  "schema": 3,
+  "staging_id": "247265bd",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

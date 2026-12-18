@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "l1-impl"
+  },
+  "at": "2026-10-10T19:42:19.842411Z",
+  "authority": "unrecorded",
+  "digest": "sha256:64d5b7aef5319d21c3ca0a4b825509eefdd78e409a5439c9200c92137929e30e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test subject an_unavailable_review_is_a_gap_at_the_gate_and_the_status_guard && cargo test -p canon-gate --lib spec_coverage::tests::only_a_signed_latest_review_per_reviewer_qualifies && cargo test -p canon-cli --test conformance (review-outcome-indeterminate-gap)"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 21,
+  "scenario_id": "review.add.24",
+  "schema": 3,
+  "staging_id": "2ed67e626ae2",
+  "verification": "faithful"
+}

@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-check-0-35b",
+    "role": "reviewer",
+    "session_id": "s-0-35-check-rev-b"
+  },
+  "at": "2026-11-03T01:05:41.284521Z",
+  "authority": "unrecorded",
+  "code_tree": "09cd2b60211f3f5f90144f8da7575ba6ae52f1a0",
+  "digest": "sha256:0654d996087aae6f0d6a6e328cae2f6a8d6bcd5fe5354cbc5e83ee9fa02f966c",
+  "kind": "review",
+  "pin": "dc4c93c7d181e184cc5d1cc03eef12b1ccfb2e33",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_checkl1_03_a_tree_above_the_checked_level_says_the_higher_claim_was_not_checked",
+          "junit:atip_checkl1_03_a_tree_that_declares_a_higher_level_than_the_claim_meets_it",
+          "junit:atip_checkl1_03_a_tree_whose_level_is_not_the_claim_and_a_tool_without_schema_fail_l1_tree"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "e65419c5dbda8b72bc1b9b872895d6e253a1cff931bada287bff2831c2728fa4",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-35-check-l2-input/brief.md"
+  },
+  "review_id": "01M6FF1GX4YH5GBCTA3FHW4WCG",
+  "reviewer": "rev-check-0-35b",
+  "scenario_id": "atip.checkl1.03",
+  "schema": 3,
+  "worktree_dirty": false
+}

@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-check-l2b",
+    "role": "implementer",
+    "session_id": "s-0-35-check-l2b"
+  },
+  "at": "2026-11-02T22:35:38.764312Z",
+  "attachments": [
+    {
+      "case": "atip_check_45_l0_page_fails_on_a_malformed_page_or_a_next_cursor_with_no_cursor_step",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/ci/junit-0-35-check-l2c.xml",
+      "sha256": "0159331bde324bb6ab2b1f3eb422ec1b0e4b77a675aff032b070bcc422d96405"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "073129b7cd60e72fb9c39cc469e2621d8c8cc4df",
+  "digest": "sha256:c10761aff85474958d37ef2a2d8b86514e36a4e274508db2438bebc89ef8cdce",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/ci/junit-0-35-check-l2c.xml"
+  },
+  "evidence_sha": "44b242705daf17dd8a56656eef0f24b5109f5501",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 626,
+  "scenario_id": "atip.check.45",
+  "schema": 3,
+  "staging_id": "c6b07c15",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

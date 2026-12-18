@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-provider-option",
+    "role": "implementer",
+    "session_id": "s-0-38-provider-option"
+  },
+  "at": "2026-11-06T15:46:10.639837Z",
+  "attachments": [
+    {
+      "case": "atip_midway_06_a_refusal_with_no_effect_is_exit_2_with_the_refusals_own_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "ca3fd617961e15ed20451c359c630308e4357f13b8be1685ff33349b195923ac"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "8a252e1cbceee75036a06bcb5a4d605274152096",
+  "digest": "sha256:72797505af028d1422aadf4d7419faa02b715c2b1fff7993d9cc97f972aab45d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "a82e2ed3bda0f3c460f91cf4dbffb650a1f2ec68",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 362,
+  "scenario_id": "atip.midway.06",
+  "schema": 3,
+  "staging_id": "190aeb6e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

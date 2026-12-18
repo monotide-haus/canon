@@ -1,0 +1,30 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-058a-s4",
+    "role": "reviewer",
+    "session_id": "49814d1a-1aa5-4160-b299-726e8e5767c0"
+  },
+  "at": "2026-12-17T00:37:28.100153Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:4b3a13503dd5c564d57cd41d02bcf987e0918a688a6c633fad7f31770d739c91",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:204",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "205 and 340 retain informational Complete output with coverage off and require unchanged gate behavior.",
+  "resolution_code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "resolution_sha": "8801e471359ac1b69fafc1284988bb85f5fc4f04",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9ZWC6D33G76TZJP7WBGN6VQ",
+  "reviewed_sha": "f05b65c931c89eb035fd4fad79d4edff5aef018f",
+  "reviewer": "canon-reviewer-058a-s3",
+  "round": 6,
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "summary": "P2: The current gate has a coverage-off path. The brief does not say whether the new Complete count remains available when the current coverage report is disabled.",
+  "worktree_dirty": false
+}

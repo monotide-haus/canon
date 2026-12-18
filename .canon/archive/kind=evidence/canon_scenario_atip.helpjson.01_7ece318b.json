@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-help-json",
+    "role": "implementer",
+    "session_id": "s-0-36-help-json"
+  },
+  "at": "2026-11-04T01:29:01.086652Z",
+  "attachments": [
+    {
+      "case": "atip_helpjson_01_help_with_json_on_a_command_is_refused_and_points_at_its_schema_call",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "1dbbccd7b7f1cb6c6f57783b8461f817089fad47bfc520e4d09938b7f683ae47"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "a051996d33b1d66fe93a6b5a766d868b8310b9c4",
+  "digest": "sha256:9fd03484ed668a8056ca99144f3d3655827d3c22c248a1048c9dfcbcb2022b7b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "e227038356dd6286733ab14f9deea1905e47ee38",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1,
+  "scenario_id": "atip.helpjson.01",
+  "schema": 3,
+  "staging_id": "25500b40",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

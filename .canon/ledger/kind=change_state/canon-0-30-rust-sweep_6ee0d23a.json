@@ -1,0 +1,20 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "Journey",
+    "role": "human"
+  },
+  "approver": "Journey",
+  "at": "2026-10-26T12:59:28Z",
+  "authority": "decision:direct",
+  "brief_digest": "sha256:6365ae61dd28f489302e94fbaa29213b737c5ac64826c3c715a6b1f89e75bf6c",
+  "change_id": "canon-0-30-rust-sweep",
+  "digest": "sha256:97df215dc31259c3d92ea64405ecff364b683707bc2d21ed58ab062db77ff478",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-10-26T12:59:28Z — \"레츠고\" (brief sha256:6365ae61dd28f489302e94fbaa29213b737c5ac64826c3c715a6b1f89e75bf6c)",
+  "meaning": "approval",
+  "reason": "레츠고",
+  "schema": 3,
+  "state": "approved",
+  "words": "레츠고"
+}

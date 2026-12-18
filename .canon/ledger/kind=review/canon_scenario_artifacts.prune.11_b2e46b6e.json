@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-0-38-prune",
+    "role": "reviewer",
+    "session_id": "s-0-38-prune-rev"
+  },
+  "at": "2026-11-06T08:26:51.152521Z",
+  "authority": "unrecorded",
+  "code_tree": "a58a3c2b88cf1b42d407a8368a012ce999ec7491",
+  "digest": "sha256:5b575c3a327b72f171a0bea67fd8bb53825ed90d568e084a44c67cfb4fa99beb",
+  "kind": "review",
+  "pin": "a7028e82f8f25640b5a639c81a0208d622ce1ea8",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:artifacts_prune_11_a_tier_that_refuses_the_delete_or_cannot_be_listed_stops_the_run"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "efb4f0634c1aac278dbd6f56dc2d8369443f93d2c27a06e654895748bed19bad",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-38-artifacts-prune/brief.md"
+  },
+  "review_id": "01M6QZFFCGVYBC63J2N402VBHP",
+  "reviewer": "rev-0-38-prune",
+  "scenario_id": "artifacts.prune.11",
+  "schema": 3,
+  "worktree_dirty": false
+}

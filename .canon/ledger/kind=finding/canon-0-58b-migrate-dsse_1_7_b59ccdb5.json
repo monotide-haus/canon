@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "planner"
+  },
+  "at": "2026-12-17T04:41:52.267935Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:797756333638fb90033acaf3e55bd9a0ff8c6cec49042814bc5c1fa3dae4aeeb",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-58b-migrate-dsse/brief.md:113",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "F2 inventories SSH approvals across evidence, strategy promotions and digest-only rollbacks (bytes_unavailable), and tests closed gate credit loss on retirement",
+  "resolution_code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "resolution_sha": "a137d100db615c11ac373956db0b8c0ea2b89ef3",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9ZS7WQ527GWEX9KDT4TDCSF",
+  "reviewed_sha": "30352c00ad327409ab34fb522fc8bb592bd6e2c1",
+  "reviewer": "canon-reviewer-058b-s1",
+  "round": 1,
+  "schema": 3,
+  "seq": 7,
+  "severity": "blocker",
+  "summary": "P1: Inventory strategy signatures and preserve or account for originals",
+  "worktree_dirty": false
+}

@@ -1,0 +1,24 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-07-31T16:45:03.504116Z",
+  "authority": "unrecorded",
+  "digest": "sha256:c0cd7745f8d58c796ea5febb4c081d46415f91021465eb58d5231f8274cc1d0d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "./target/release/canon query --kind run --repo . --json | python3 -c \"import json,sys,glob; rs=json.load(sys.stdin)['records']; b=[r for r in rs if r.get('task_id') or r.get('injected_guidance')]; u=[r for r in rs if not (r.get('task_id') or r.get('injected_guidance'))]; print(f'runs={len(rs)}; carrying a dispatch binding={len(b)}; transient manifests on disk={len(glob.glob(\\\".canon/dispatch/*.json\\\"))}; unbound={len(u)}, of which carry a session_id={sum(1 for r in u if r.get(\\\"session_id\\\"))}')\""
+  },
+  "evidence_note": {
+    "command_result": "runs=5147; carrying a dispatch binding=2; transient manifests on disk=0; unbound=5145, of which carry a session_id=5145",
+    "summary": "a dispatched run is readable through `canon query --kind run` from the RECORD STORE, not from its manifest: both runs carrying a dispatch binding survive with zero manifests left on disk, which is the durability s42 added. What the command does not establish, and this record does not claim, is the producer of the unbound runs"
+  },
+  "kind": "evidence",
+  "run_seq": 24,
+  "schema": 3,
+  "staging_id": "b6b387fb6a5a",
+  "task_id": "s42-close-the-open-loops#1.4",
+  "verification": "faithful"
+}

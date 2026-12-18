@@ -1,0 +1,31 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "018-n5-impl",
+    "role": "implementer",
+    "session_id": "018-n5-impl"
+  },
+  "at": "2026-10-12T15:17:01.345708Z",
+  "attachments": [
+    {
+      "case": "platformer.hud.02: HUD reflects hearts acorns and level in real time",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "examples/platformer/reports/junit.xml",
+      "sha256": "3f886e89e2a5cb13336e4cd7ed8ed7039525507e232a8768dbd27b4c7d31caea"
+    }
+  ],
+  "authority": "unrecorded",
+  "digest": "sha256:2e1c1ab36eb856f959a13ba0ae1ebc806ce5b8259feb29758f3a9b9a2e6de590",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cd examples/platformer && bun run test:junit"
+  },
+  "kind": "evidence",
+  "project_id": "platformer",
+  "run_seq": 4,
+  "scenario_id": "platformer.hud.02",
+  "schema": 3,
+  "staging_id": "5dc66b775377",
+  "verification": "faithful"
+}

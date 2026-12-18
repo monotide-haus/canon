@@ -1,0 +1,20 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-k2",
+    "role": "reviewer"
+  },
+  "at": "2026-10-10T16:11:39.562255Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-14-k2-review",
+  "digest": "sha256:8b9d68964bb8e825318dff8d114b75068e78e87e9d66bef6072080d4d4598616",
+  "disposition": "open",
+  "kind": "finding",
+  "reviewed_sha": "37d8affdfc0dd6b26620850db5737a6fc1d1f496",
+  "reviewer": "canon-reviewer-k2",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "init accepted a duplicate canon:begin marker in AGENTS.md instead of refusing before writing"
+}

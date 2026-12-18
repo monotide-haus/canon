@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "orchestrator-main",
+    "role": "orchestrator"
+  },
+  "approver": "Journey",
+  "at": "2026-11-06T04:51:45Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:d021c4bb75aa7efc07a7582c187920cad2fd600c7f93479a0a57fd1e43a1efe6",
+  "change_id": "canon-0-38-code-scopes",
+  "code_tree": "fc6a5ee63429937a17458f2885681fedad7f19f8",
+  "digest": "sha256:b63e6fcfeafbfbbb023806db4813dcdce80ad1d5cdaf09001f57d7934ef4804a",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-06T04:51:45Z — \"승인 (--no-provider 스위치, rejected/deferred만 리뷰어 전용, roles는 예약어 all, 나머지 플래너 기본안)\" (relayed by orchestrator orchestrator-main via ask) (code tree fc6a5ee63429937a17458f2885681fedad7f19f8) (brief sha256:d021c4bb75aa7efc07a7582c187920cad2fd600c7f93479a0a57fd1e43a1efe6)",
+  "meaning": "approval",
+  "reason": "승인 (--no-provider 스위치, rejected/deferred만 리뷰어 전용, roles는 예약어 all, 나머지 플래너 기본안)",
+  "relay": {
+    "actor": "orchestrator-main",
+    "role": "orchestrator",
+    "tool": "ask"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "승인 (--no-provider 스위치, rejected/deferred만 리뷰어 전용, roles는 예약어 all, 나머지 플래너 기본안)"
+}

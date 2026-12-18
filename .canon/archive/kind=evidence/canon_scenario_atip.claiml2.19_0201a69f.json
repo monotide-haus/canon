@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-flowfix-036",
+    "role": "implementer",
+    "session_id": "s-0-36-flowfix"
+  },
+  "at": "2026-11-04T18:35:28.970406Z",
+  "attachments": [
+    {
+      "case": "atip_claiml2_19_a_fixture_missing_a_required_item_is_refused_by_the_fixture_test",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "7eadc87ea27bd205d08cd8ad95272d5bc5a9d9ecf6710aab54a574956335589a"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "1a4b9e6c3c6d893d3ee046015816857f27417fa0",
+  "digest": "sha256:fa0307e6f1c1f95f282db70dcf1261075fea8399d75ff90db690586573ab4899",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "/Volumes/External/tmp/flowfix/wt/target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "0087d142aa539bd7dda9687996ea533a9953d9f2",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 304,
+  "scenario_id": "atip.claiml2.19",
+  "schema": 3,
+  "staging_id": "2832da2a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

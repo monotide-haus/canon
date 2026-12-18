@@ -1,0 +1,36 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "stale222",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T08:00:58.460370263Z",
+  "attachments": [
+    {
+      "case": "feature_new_prints_a_next_step_hint_and_fmt_check_reports_the_wip_stub_wording",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "a5fdba8104a39da7dd1e4ebf082678693d9ef24bfa60dcda7953ed0006832c0d"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ed7168b1a9d7c7f68e477899f31d56ca40ac2c7e",
+  "digest": "sha256:acc3fe844635d12bbb323abcf164e8a4f9d9848fd2e456248fdf96e4d3353d28",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace"
+  },
+  "evidence_note": {
+    "summary": "passes in the workspace nextest run at 044629912 on Rust 1.100.0 (3878 tests, 0 failed)"
+  },
+  "evidence_sha": "0446299120d1303ab0ac369eb698779b9615ad12",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 293,
+  "scenario_id": "authoring.scaffold.08",
+  "schema": 3,
+  "staging_id": "68f46fe6",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

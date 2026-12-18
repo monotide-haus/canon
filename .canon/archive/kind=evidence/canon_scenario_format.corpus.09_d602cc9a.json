@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-09-16T11:05:56.907965Z",
+  "authority": "unrecorded",
+  "digest": "sha256:7a124ff1083729ebe08fb475433632590562d92362a3696b9c0487fb3d9edb34",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-fmt --lib a_features_trailing_comment_never_doubles_as_the_next_scenarios_leading_one"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 9,
+  "scenario_id": "format.corpus.09",
+  "schema": 3,
+  "staging_id": "208c2bba8162",
+  "verification": "faithful"
+}

@@ -1,0 +1,30 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-codexfix",
+    "role": "reviewer"
+  },
+  "at": "2026-10-10T14:29:42.367271Z",
+  "authority": "unrecorded",
+  "digest": "sha256:b5a59e59601f4fb41f355c95f2591bc5c22d8d6f2a3941b299e513c5c9b94d4e",
+  "kind": "review",
+  "pin": "36fd025a7f98239aed8930374b9f231e13874f35",
+  "pins": {
+    "checks": [
+      {
+        "checks": [],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "82a463d9a30cb7bd61fbc7acd0385527449b230c5191d5d886f3f6b61ef02883",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "dogfood-eval-1 codex projection fix review"
+  },
+  "reviewer": "canon-reviewer-codexfix",
+  "scenario_id": "skills.install.09",
+  "schema": 3
+}

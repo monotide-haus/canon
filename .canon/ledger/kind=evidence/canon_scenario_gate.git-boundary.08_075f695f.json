@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "implementer"
+  },
+  "at": "2026-12-17T03:52:52.140974745Z",
+  "attachments": [
+    {
+      "case": "gate_git_boundary_08_gate_check_ends_within_seconds_when_the_staleness_queries_stop_answering",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "eafd9efa679ec32520804b6e9cfe92251839142733dffc3fa3a3cb6af79b1937"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "digest": "sha256:7d0a6c320404d394a223421ab837c2cb808016d52cf1cec25270aed7d4a224c9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "071dd4040f68a7f2fc3886045df44eba77382463",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 433,
+  "scenario_id": "gate.git-boundary.08",
+  "schema": 3,
+  "staging_id": "aed97457",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

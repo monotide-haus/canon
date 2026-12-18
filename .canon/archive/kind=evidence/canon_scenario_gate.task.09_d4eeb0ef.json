@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-10T15:49:32.329532Z",
+  "authority": "unrecorded",
+  "digest": "sha256:5557eebbaee4b5729e1bf8f87308f4488b081ddf7128b39d5403c30dbf89cde0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test evidence_store a_flipped_row_aggregates_every_record_and_the_task_store_agrees"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 9,
+  "scenario_id": "gate.task.09",
+  "schema": 3,
+  "staging_id": "754f5f93dfab",
+  "verification": "faithful"
+}

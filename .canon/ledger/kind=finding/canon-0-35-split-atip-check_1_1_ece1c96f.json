@@ -1,0 +1,28 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-split",
+    "role": "reviewer",
+    "session_id": "s-0-35-split-rev"
+  },
+  "at": "2026-11-03T15:13:18.942211Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-35-split-atip-check",
+  "code_tree": "61fdc209489e4c29a74bcdc19c9989b641e68b00",
+  "digest": "sha256:6da7b79d62195789dc1b3948bc558b9d24aa6b9eae82093f3dd558942d85656e",
+  "disposition": "fixed",
+  "file_ref": "justfile:25; .github/workflows/test.yml:137; CHANGELOG.md:239",
+  "introduced_by": "087e2e68bac6c7465e31d18e565834872a367586",
+  "kind": "finding",
+  "resolution_code_tree": "8fa758de852cbe6f3744b7b1073879eb02b2430a",
+  "resolution_sha": "c2339aee115d1d67f547e4a903063c82f0cf01a8",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "54c771cbde112f1c31197c33b6077bab7e6ff93f",
+  "reviewer": "rev-split",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "[spec fidelity] Invariant 1 names plain `cargo test --workspace` among the default runs that must not hold the checker crate's tests. It still does: `cargo test --workspace --no-run` builds all 8 atip-check test binaries (4101 tests = 3732 + 369); only `--exclude atip-check` (just test, CI offline) and the nextest default-filter leave them out, and the change says so openly in README and CHANGELOG. This cannot be met inside cargo without moving atip-check out of the workspace or switching its targets to test=false with explicit --test flags, so it is the human's call: amend the invariant to the three runs that are now clean (and re-approve the brief), or order a structural change. Also, CHANGELOG, test.yml and the justfile say `--workspace` ignores `default-members`, but the root Cargo.toml has no default-members: nothing is ignored, and a bare `cargo test` at the root runs atip-check too. Blast radius: scripts/check-witness.sh runs `cargo test --workspace --no-fail-fast` and still includes the checker crate; the offline job name still says `cargo test --workspace`.",
+  "worktree_dirty": false
+}

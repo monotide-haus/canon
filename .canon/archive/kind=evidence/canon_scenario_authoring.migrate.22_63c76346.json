@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-bf",
+    "role": "implementer",
+    "session_id": "bf-2026-10-27-r1"
+  },
+  "at": "2026-10-27T13:55:37.364282092Z",
+  "authority": "unrecorded",
+  "code_tree": "289a66d87709265c1f5ea6e4fbfe76a4ca896a09",
+  "digest": "sha256:11a5464268aa64aa075f8f460c13a2eb6c518a18347e92a985ef4de2cd97a39f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli --test brief_format authoring_migrate_22"
+  },
+  "evidence_note": {
+    "summary": "authoring_migrate_22* passed with the current binary (full workspace nextest green apart from the unrelated -id rename work in progress)"
+  },
+  "evidence_sha": "008e5eb34d6d920782ab69721486f43aec6994ed",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 131,
+  "scenario_id": "authoring.migrate.22",
+  "schema": 3,
+  "staging_id": "e6ab5b9c",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

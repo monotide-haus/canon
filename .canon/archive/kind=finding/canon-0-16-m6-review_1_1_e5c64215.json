@@ -1,0 +1,22 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-016-m6",
+    "role": "reviewer",
+    "session_id": "review-016-m6"
+  },
+  "at": "2026-10-12T04:23:31.380590Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-16-m6-review",
+  "digest": "sha256:5eba67fdc9910af34fcfe69722b28c1e564572af81511228c469372f9584c4f8",
+  "disposition": "open",
+  "file_ref": ".agents/skills/canon/SKILL.md:57-60",
+  "kind": "finding",
+  "reviewed_sha": "8ea4d33ceffe4a88a7728a2789b12ee00c39193c",
+  "reviewer": "canon-reviewer-016-m6",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "A refused automatic index refresh left gate check grading the old index and status offering advance steps"
+}

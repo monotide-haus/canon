@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-claim-l2",
+    "role": "implementer",
+    "session_id": "s-0-35-claim-l2"
+  },
+  "at": "2026-11-03T04:12:53.120556Z",
+  "attachments": [
+    {
+      "case": "atip_l0_01_status_json_names_the_tool_its_version_and_the_contract",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "1493b1d6c075d470757a84b52e6b9f0645c92e1bb56a282c880ca27e3630681f"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "3c11756326eee1b6c0bed06135b1804a1ceda3ab",
+  "digest": "sha256:192441847739bc231d3dc06e97c040790c7af7e9a019c86eb7754de360d28b64",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "cfec1a052e8f272e2e54793177195b8d5d83d94c",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 187,
+  "scenario_id": "atip.l0.01",
+  "schema": 3,
+  "staging_id": "2e6b693d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

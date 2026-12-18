@@ -1,0 +1,26 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "Plan050",
+    "role": "planner"
+  },
+  "at": "2026-12-05T05:38:15.327852Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-50-atip-0-7",
+  "code_tree": "b1618f87ba3790620b7088ef82e3ae01be6fd615",
+  "digest": "sha256:58283f87f4a6e5bd1abbd8310506184c99a8636207ef711c864e4636c56eb632",
+  "disposition": "fixed",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "b1618f87ba3790620b7088ef82e3ae01be6fd615",
+  "resolution_sha": "a798bea393f7bf49f8189401f0b5a8b00e8cf585",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "92a5fafe69a46ddc0f87e47b1fe0af2b10ef70e8",
+  "reviewer": "plan-reviewer-050",
+  "round": 5,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "F6: a re-approval that differs only in --relay-ref (or drops it) takes the 'already approved' path, so approval-relay.json keeps the old ref; the unchanged test must compare the stored ref",
+  "worktree_dirty": false
+}

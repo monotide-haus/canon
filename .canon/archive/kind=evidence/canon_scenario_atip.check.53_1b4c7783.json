@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-check",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-check"
+  },
+  "at": "2026-10-31T16:24:54.163723Z",
+  "attachments": [
+    {
+      "case": "atip_check_53_a_completed_run_leaves_the_working_directory_home_and_the_scratch_space_as_it_found_them",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/atip-check-junit.xml",
+      "sha256": "4ed638aec13991451c543e8d0888bded0f66e0bf8079f21ee79fc7ac70cc8872"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "cf1be55f5f03a322cda3aa717af16242a9e3fc95",
+  "digest": "sha256:8a730bc5478d142ffb784a47408e5b68761a604150a8eb2b7b4ce34cb92bb70d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p atip-check; cargo nextest run -p canon-cli --test atip_check"
+  },
+  "evidence_sha": "1f88c4c6c5ceef0bdb8fbe080716207345d49373",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 195,
+  "scenario_id": "atip.check.53",
+  "schema": 3,
+  "staging_id": "d665faf7",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

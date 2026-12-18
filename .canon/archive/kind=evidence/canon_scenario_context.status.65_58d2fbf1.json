@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "017-p2-impl",
+    "role": "implementer",
+    "session_id": "017-p2-impl"
+  },
+  "at": "2026-10-12T10:41:14.110067Z",
+  "authority": "unrecorded",
+  "digest": "sha256:6722c077184e7ea9e296ccc20d02003ae45ce98d3602351a4c9d653469ab6567",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test status context_status_65_an_older_changes_approval_does_not_cover_a_newer_change"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 45,
+  "scenario_id": "context.status.65",
+  "schema": 3,
+  "staging_id": "bca82d2e243f",
+  "verification": "faithful"
+}

@@ -1,0 +1,23 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-backfill",
+    "role": "reviewer"
+  },
+  "at": "2026-08-01T15:38:38.552300Z",
+  "authority": "unrecorded",
+  "change_id": "s42-close-the-open-loops",
+  "digest": "sha256:7d20aa92d7568e4fe200b5a9861593ed9a13e4b011600359da6e5c5159e082c7",
+  "disposition": "fixed",
+  "file_ref": ".canon/ledger/kind=evidence_record",
+  "introduced_by": "49d3eb4fdc09b70339273a55051a49b92a303d68",
+  "kind": "finding",
+  "resolution_sha": "b22fe8f51f66c679162d4c89b861e44d665c5af9",
+  "reviewed_sha": "49d3eb4fdc09b70339273a55051a49b92a303d68",
+  "reviewer": "GateSurface",
+  "round": 10,
+  "schema": 3,
+  "seq": 7,
+  "severity": "should_fix",
+  "summary": "Evidence 1.4 asserts a historical baseline its command never queried"
+}

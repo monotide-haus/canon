@@ -1,0 +1,52 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-03T13:14:38.872507Z",
+  "authority": "unrecorded",
+  "change_ids": [
+    "canon-0-34-atip-schema-doc",
+    "canon-0-34-atip-constraints",
+    "canon-0-35-canon-cursor-1-2",
+    "canon-0-35-canon-check-order",
+    "canon-0-35-claim-l2",
+    "canon-0-36-claim-1-4",
+    "canon-0-36-help-json",
+    "canon-0-37-claim-1-5",
+    "canon-0-37-option-values",
+    "canon-0-37-option-forms",
+    "canon-0-38-provider-option",
+    "canon-0-38-schema-shape",
+    "canon-0-38-date-refusals",
+    "canon-0-43-test-cleanup",
+    "canon-0-45-test-cleanup-2",
+    "canon-0-47-storage-local-mode"
+  ],
+  "digest": "sha256:bdbd2a3d897b29338b99082cdd03edc2acad5b47ad9ad4ba0cb3991e60336dea",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "reopen": {
+    "actor": {
+      "agent_id": "impl-0-49",
+      "role": "implementer",
+      "session_id": "s-0-49-impl"
+    },
+    "change": "canon-0-47-storage-local-mode",
+    "reason": "canon-0-49-atip-2: its scenarios move to the atip/2 codes, error.field pointers and registry members in the crate bump (brief approved via 단두대 #135)"
+  },
+  "schema": 2,
+  "status": "verifying",
+  "status_reason": {
+    "actor": {
+      "agent_id": "impl-0-49",
+      "role": "implementer",
+      "session_id": "s-0-49-impl"
+    },
+    "reason": "canon-0-49-atip-2: its scenarios move to the atip/2 codes, error.field pointers and registry members in the crate bump (brief approved via 단두대 #135)"
+  },
+  "subject_id": "atip-schema",
+  "summary": "schema tree, group and command documents with value types, typed defaults, constraints, domains, validators and output schemas",
+  "title": "ATIP: canon's atip/1 L1 self-description (schema)"
+}

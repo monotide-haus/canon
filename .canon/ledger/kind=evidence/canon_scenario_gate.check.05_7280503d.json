@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "implementer"
+  },
+  "at": "2026-12-17T03:49:19.405828595Z",
+  "attachments": [
+    {
+      "case": "gate_check_release_flag_engages_release_trust_check_but_ordinary_run_stays_silent_on_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "eafd9efa679ec32520804b6e9cfe92251839142733dffc3fa3a3cb6af79b1937"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "d1f95cf197f2f3a245b8669f09a6c386894c8d9e",
+  "digest": "sha256:680171896c2aa3028ae8fa13c78bd2ad78ef2ae1df9cd2d4618d3075a52860c4",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "re-verified against sandbox nextest JUnit (1350/1350 passed, 0 failed) after brief-review blocker fixes"
+  },
+  "evidence_sha": "071dd4040f68a7f2fc3886045df44eba77382463",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1386,
+  "scenario_id": "gate.check.05",
+  "schema": 3,
+  "staging_id": "f55fc51d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-44",
+    "role": "implementer",
+    "session_id": "s-0-44-impl"
+  },
+  "at": "2026-11-18T16:44:06.089568893Z",
+  "authority": "unrecorded",
+  "code_tree": "6bf35c37d653755b05ba9bf271ec9d13ff6bf414",
+  "digest": "sha256:57bb57878a46ca16bc571d19777f898c5321a865944ae36c19a0f4c9a3b20ba2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib a_disposition_transition_commits_alongside_the_record_it_supersedes"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-gate --lib a_disposition_transition_commits_alongside_the_record_it_supersedes: passes in the workspace nextest run at 21c235635 on Rust 1.100.0 (workspace nextest)"
+  },
+  "evidence_sha": "21c2356352085c53c5e70cf6766b214460713bfa",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 573,
+  "scenario_id": "finding.close.01",
+  "schema": 3,
+  "staging_id": "0e6e3f9d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

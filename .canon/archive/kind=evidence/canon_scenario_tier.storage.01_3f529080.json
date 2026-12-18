@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:02.945013Z",
+  "authority": "unrecorded",
+  "digest": "sha256:b392c517f2027e885387ec1dddf634e399147970f5f436ab8ba03479eff3ceda",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-store --lib policy::tests::each_class_correct_rung_backend_pairing_parses"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1,
+  "scenario_id": "tier.storage.01",
+  "schema": 3,
+  "staging_id": "e0e34ded3544",
+  "verification": "faithful"
+}

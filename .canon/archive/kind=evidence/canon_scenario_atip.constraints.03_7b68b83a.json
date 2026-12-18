@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-constraints",
+    "role": "implementer",
+    "session_id": "s-0-34-constraints"
+  },
+  "at": "2026-11-01T14:07:05.815020Z",
+  "attachments": [
+    {
+      "case": "atip_constraints_03_every_declared_rule_is_refused_when_broken_and_not_when_met",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "d566270745857f6bc0054b044ad85311dcb33ce700f12b180c80932e7a917439"
+    },
+    {
+      "case": "atip_constraints_03_handler_relations_are_constraints_with_their_codes",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "d566270745857f6bc0054b044ad85311dcb33ce700f12b180c80932e7a917439"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "15887b748a2ba3c6847ff8bde2e6b5fda61e7f4a",
+  "digest": "sha256:458f7f0736492584aeb923992063b9ac2a4512c9da48bde73f38dbb14f89d42f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/junit-constraints.xml"
+  },
+  "evidence_sha": "8715cf266211dd2fa25b868ee6f2dc686a95a5a4",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 16,
+  "scenario_id": "atip.constraints.03",
+  "schema": 3,
+  "staging_id": "3de9a743",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

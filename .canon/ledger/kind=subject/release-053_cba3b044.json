@@ -1,0 +1,18 @@
+{
+  "actor": {
+    "agent_id": "Plan053",
+    "role": "planner",
+    "session_id": "plan053"
+  },
+  "at": "2026-12-08T15:50:03.479632422Z",
+  "authority": "unrecorded",
+  "digest": "sha256:7dea67abfbb2ed8713a0e815ff92ecea040b2f7d5e386154ec073f35b05c9bcb",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "release-053",
+  "summary": "Delegation scoped by brief kind and declared reach, the skills scaffold comment spelled out, the JUnit double-decode fixture",
+  "title": "canon 0.53"
+}

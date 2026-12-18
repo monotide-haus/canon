@@ -1,0 +1,32 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "rev-0-47",
+    "role": "reviewer",
+    "session_id": "s-0-47-rev"
+  },
+  "at": "2026-12-01T16:00:20.014921463Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-47-storage-local-mode",
+  "code_tree": "43087813d68b4a224232f1a996c8e3d9a7b04a99",
+  "digest": "sha256:3aaf9e62bfb9307b6daeab25669fbbb11cae67d031a52fc498515b58335b02c7",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/tier_local_lfs.rs",
+  "introduced_by": "32ecbe6180bc9ba33ff1dab3cb4dcf65b6c67a8d",
+  "kind": "finding",
+  "reason": "fixed in ca866d961",
+  "resolution_code_tree": "081eaade04ffab3125ebee617d3d9518e1b7d584",
+  "resolution_sha": "ca866d96193287f37d401e05162711a32b224558",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "ec4f55735361593cc14594ca5e66a4043e87abca",
+  "reviewer": "rev-0-47",
+  "round": 2,
+  "scenario_ids": [
+    "tier.local.10"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "P2, the git-lfs-hidden test tier_local_10 runs three of the five attachment writers the brief names (evidence add, review scenario, artifacts store) and misses evidence add --class audit --artifact and review change --artifact. The code shares one path (store_files_held), so the shipped behaviour looks right, but the acceptance asks for all five. Fix: add both to the attempts with the same exit 2, ARTIFACTS_STORE_REQUIRED and artifacts-tree-unchanged assertions. Blast radius: the test only; no product code.",
+  "worktree_dirty": false
+}

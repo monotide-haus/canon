@@ -1,0 +1,23 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-05T08:39:03.117617Z",
+  "authority": "unrecorded",
+  "digest": "sha256:a0a0762c0c5943a87636f883fcd4e4e8f1453f0648a50a60ca06f96d66e91541",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "canon report --repo . --check"
+  },
+  "evidence_note": {
+    "summary": "REPORT.md regenerated and committed; --check reports no drift"
+  },
+  "kind": "evidence",
+  "run_seq": 17,
+  "schema": 3,
+  "staging_id": "9a4040e714dd",
+  "task_id": "s45-report-scenario-driver#4.2",
+  "verification": "faithful"
+}

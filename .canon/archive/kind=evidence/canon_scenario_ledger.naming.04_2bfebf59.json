@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:33:24.975088855Z",
+  "attachments": [
+    {
+      "case": "ledger_naming_04_escaping_is_only_in_the_name_and_git_and_r2_agree",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/030-junit-canon.xml",
+      "sha256": "325366efa06b97a55594e69cb9ae92e432994ce07687e3a2ed997da4ad010bdc"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:52441d7b211ea387fa23385cb7ffe0f4d814c6a630b70e33023cb1367a685b1e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/030-junit-canon.xml"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 50,
+  "scenario_id": "ledger.naming.04",
+  "schema": 3,
+  "staging_id": "baeb905a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

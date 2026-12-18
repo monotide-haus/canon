@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-028",
+    "role": "implementer",
+    "session_id": "canon-impl-028-1"
+  },
+  "at": "2026-10-23T12:31:37.843349749Z",
+  "authority": "unrecorded",
+  "code_tree": "d4c959e50ef49b38b33e9d5cbdb51c73edc4d663",
+  "digest": "sha256:fe4d0caa9e61e32cb52699539fff98d28f9d67007379acaef95aa68804778c38",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test strategy_promote an_unproven_strategy_is_blocked_by_the_promotion_gate"
+  },
+  "evidence_note": {
+    "summary": "strategy_promote an_unproven_strategy_is_blocked_by_the_promotion_gate: 1 passed, 0 failed, 9 filtered out @ 2c0fb497"
+  },
+  "evidence_sha": "2c0fb4972782486f9ee8a638db56be81405f3bda",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 13,
+  "scenario_id": "learn.promotion.04",
+  "schema": 3,
+  "staging_id": "b3dfbf50b6dc",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

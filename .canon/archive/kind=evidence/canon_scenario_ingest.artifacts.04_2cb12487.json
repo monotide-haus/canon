@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-08-06T11:13:01.556283Z",
+  "authority": "unrecorded",
+  "digest": "sha256:0795ba95650e62f7db6a82eeeb29139c6f31d15bd0faf149cce53e501df9d70c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-ingest --lib verdict::tests::code_review_finding_becomes_dev_guardrail_candidate"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 4,
+  "scenario_id": "ingest.artifacts.04",
+  "schema": 3,
+  "staging_id": "7e1cd09f777a",
+  "verification": "faithful"
+}

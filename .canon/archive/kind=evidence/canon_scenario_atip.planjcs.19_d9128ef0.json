@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-flowfix-036",
+    "role": "implementer",
+    "session_id": "s-0-36-flowfix-4"
+  },
+  "at": "2026-11-04T20:13:17.085055Z",
+  "attachments": [
+    {
+      "case": "atip_planjcs_19_a_digest_covers_every_input_and_only_the_order_and_spelling_of_the_options_leave_it_alone",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "fcd63e5123da74c606490fcf61da6adfeb8d7d44ca86dd2ee5e796b1448c144c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "60e72b3a26b60e8d5889a3148613d94a6218d1e4",
+  "digest": "sha256:a595597b0a094038044b0c7a52d7903fb6f182b28f9658b27c107bad15bd5375",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_note": {
+    "summary": "workspace nextest run, 3817 passed, from the clean worktree at bafd9bcce"
+  },
+  "evidence_sha": "bafd9bcce1bf3ce02726fb13b529394934535bb0",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 342,
+  "scenario_id": "atip.planjcs.19",
+  "schema": 3,
+  "staging_id": "5d5e5609",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

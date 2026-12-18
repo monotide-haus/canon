@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "orchestrator-main",
+    "role": "orchestrator"
+  },
+  "approver": "Journey",
+  "at": "2026-11-06T15:06:03Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:11da6c673b903aec23926a02e567be9f7caef1fec3307a84a828a950d159eae1",
+  "change_id": "canon-0-38-provider-option",
+  "code_tree": "9c64b4a2f7d31d0c55aa4ea9c83e6773ba07694c",
+  "digest": "sha256:794267f889748b48943c5dc1752bacf4bd5bdb2e0bef09732b777c5b42254180",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-06T15:06:03Z — \"1번으로 해 (--harness / --no-harness, dispatch begin --provider 유지)\" (relayed by orchestrator orchestrator-main via chat) (code tree 9c64b4a2f7d31d0c55aa4ea9c83e6773ba07694c) (brief sha256:11da6c673b903aec23926a02e567be9f7caef1fec3307a84a828a950d159eae1)",
+  "meaning": "approval",
+  "reason": "1번으로 해 (--harness / --no-harness, dispatch begin --provider 유지)",
+  "relay": {
+    "actor": "orchestrator-main",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "1번으로 해 (--harness / --no-harness, dispatch begin --provider 유지)"
+}

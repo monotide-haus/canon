@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:17:53.355022466Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:69e214d680a87c83dd8261d7c049407854a83958e3bcfbec05aef1846c41b457",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_dispatch_demo dispatch_manifest_13_adapter_validate_on_a_missing_response_file_is_refused_as_a_fixable_invocation"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 97,
+  "scenario_id": "dispatch.manifest.13",
+  "schema": 3,
+  "staging_id": "41dc787c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,27 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rev-031-c",
+    "role": "reviewer",
+    "session_id": "rev-031-w3-2026-10-27"
+  },
+  "at": "2026-10-27T15:33:04.326502767Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-31-cli-ids",
+  "code_tree": "289a66d87709265c1f5ea6e4fbfe76a4ca896a09",
+  "digest": "sha256:c1732eeba4efe2865482f196f60af787a501f6f92134ff4af36f384e7010fc7a",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/tests/cli_ids.rs:296",
+  "kind": "finding",
+  "reviewed_sha": "86317ddd27d60358a7b3f1b8287c3a6554b4e6d7",
+  "reviewer": "rev-031-c",
+  "round": 1,
+  "scenario_ids": [
+    "context.capability.50"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "summary": "(standards pass) context_capability_50 claims `dispatch begin --task add-login#1` runs again, but the line it runs has no --role, so it exits 2 USAGE (`--role <ROLE>` not provided) and the test only asserts the stdout lacks `was removed`. The comment says the line reaches the command, which it does not. Adding `--role implementer` makes it reach TASK_NOT_FOUND (checked by hand), which actually shows --task is accepted. Blast radius: none beyond the test.",
+  "worktree_dirty": false
+}

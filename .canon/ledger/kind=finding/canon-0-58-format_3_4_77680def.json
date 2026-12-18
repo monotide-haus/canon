@@ -1,0 +1,27 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-058a-s1",
+    "role": "reviewer",
+    "session_id": "638cc54e-7708-4e99-b3b5-fb393590cf7d"
+  },
+  "at": "2026-12-16T16:03:12.050502Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-58-format",
+  "code_tree": "fb0ad37d940a25fe0bbadc81cb790ab4b540efd4",
+  "digest": "sha256:26c11099e3c8f127f43e9fb35e23e76de2406854d262da9043ddb404ed1a1d8f",
+  "disposition": "deferred",
+  "file_ref": ".canon/changes/canon-0-58-format/brief.md:256",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "moved to canon-0-58b-migrate-dsse in the 0.58a/0.58b split",
+  "review_id": "01M9ZQARMA1WVRWN4K2VFE345B",
+  "reviewed_sha": "6bd48459db15ba418d1f4b86d571ea5a626f983e",
+  "reviewer": "canon-reviewer-058-r3",
+  "round": 3,
+  "schema": 3,
+  "seq": 4,
+  "severity": "blocker",
+  "summary": "P1: Encode the 0.57 parser's effective decision and precedence deterministically so all valid legacy states migrate, including equal timestamps, and test that they succeed.",
+  "worktree_dirty": false
+}

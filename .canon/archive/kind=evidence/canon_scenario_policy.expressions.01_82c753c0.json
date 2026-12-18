@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-44",
+    "role": "implementer",
+    "session_id": "s-0-44-impl"
+  },
+  "at": "2026-11-18T16:49:06.731048527Z",
+  "authority": "unrecorded",
+  "code_tree": "6bf35c37d653755b05ba9bf271ec9d13ff6bf414",
+  "digest": "sha256:fc213239c6e00758466f4b5d00c561183d7c08b29efabf85380812fd5002355e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-policy --lib rejects_undeclared_field_with_expected_list"
+  },
+  "evidence_note": {
+    "summary": "cargo test -p canon-policy --lib rejects_undeclared_field_with_expected_list: passes in the workspace nextest run at 21c235635 on Rust 1.100.0 (workspace nextest)"
+  },
+  "evidence_sha": "21c2356352085c53c5e70cf6766b214460713bfa",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 200,
+  "scenario_id": "policy.expressions.01",
+  "schema": 3,
+  "staging_id": "62a9f5e6",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

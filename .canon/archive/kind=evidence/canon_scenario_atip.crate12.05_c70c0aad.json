@@ -1,0 +1,41 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-crate-0-35",
+    "role": "implementer",
+    "session_id": "s-0-35-crate"
+  },
+  "at": "2026-11-02T08:17:28.149892Z",
+  "attachments": [
+    {
+      "case": "reserved::tests::atip_crate12_05_a_stopped_midway_registered_with_exit_2_fails_in_a_1_2_document_and_not_in_a_1_1_one",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-crate-1-2-junit.xml",
+      "sha256": "91377b7a664444adb05ce2f42a272a37ce30d2dcb676acad005ec4675026d068"
+    },
+    {
+      "case": "atip_crate12_05_stopped_midway_with_exit_2_is_found_in_a_1_2_registry_and_not_in_a_1_1_one",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-35-crate-1-2-junit.xml",
+      "sha256": "91377b7a664444adb05ce2f42a272a37ce30d2dcb676acad005ec4675026d068"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "f64b9176e07eda1b87097b51662cc4bd8a7059db",
+  "digest": "sha256:efaf0bdf35aa62d30dadf575b929764e3953b15a46a4d9466a7d09626feb7b66",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-35-crate-1-2-junit.xml"
+  },
+  "evidence_sha": "6e50ee5f81818f8e44320231928fa5e5f1fa64d1",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 5,
+  "scenario_id": "atip.crate12.05",
+  "schema": 3,
+  "staging_id": "900302be",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

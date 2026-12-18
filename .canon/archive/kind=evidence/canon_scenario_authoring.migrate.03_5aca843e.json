@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "017-p4-impl",
+    "role": "implementer",
+    "session_id": "017-p4-impl"
+  },
+  "at": "2026-10-12T11:49:45.272354Z",
+  "authority": "unrecorded",
+  "digest": "sha256:4c77aebc42f8ae657472f8bcfeb1f9e0b29914dd5c5e626384207869182b96b9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test migrate authoring_migrate_03_a_dirty_path_it_moves_is_refused"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 3,
+  "scenario_id": "authoring.migrate.03",
+  "schema": 3,
+  "staging_id": "101308c5588d",
+  "verification": "faithful"
+}

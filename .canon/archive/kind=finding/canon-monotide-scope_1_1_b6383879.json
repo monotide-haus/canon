@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-reviewer-scope-r1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-16T12:39:19.851124Z",
+  "authority": "unrecorded",
+  "change_id": "canon-monotide-scope",
+  "code_tree": "aaf5e141bc05e12317d35ef79c3a116cca6dbc2f",
+  "digest": "sha256:a09f12349780383cc8d887c5157ec6aa315b8a64db3bb8ac57d2085a32ae8c20",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-monotide-scope/brief.md:15",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "c9034c4ba194763222ae716a2e737f80ac9a06b0",
+  "reviewer": "canon-reviewer-scope-r1",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "Brief category is 'release', which is not a valid chore category (brief.chore-category, brief.md line 15); must be exactly one of refactor, dependency, build, ci, infra (likely 'build' or 'ci'). briefs check fails with 1 blocker, so briefs approve is refused.",
+  "worktree_dirty": false
+}

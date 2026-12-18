@@ -1,0 +1,27 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-impl-026",
+    "role": "implementer",
+    "session_id": "canon-impl-026-1"
+  },
+  "at": "2026-10-21T18:06:57.542171556Z",
+  "authority": "unrecorded",
+  "change_id": "canon-0-26",
+  "digest": "sha256:7461270e9fd107784bd9868c592c8a2ec2eea3b261581e75fb17bec6ccf916d8",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/brief_prose.rs",
+  "kind": "finding",
+  "reason": "fixed in the round 2 fixes commit",
+  "resolution_sha": "dbb4b80236b089471ab70951f1e7de361d8c8d5e",
+  "reviewed_sha": "ec056dfc826c47ff0171bb62ae6c7e57ccdf72d5",
+  "reviewer": "canon-reviewer-026",
+  "round": 2,
+  "scenario_ids": [
+    "authoring.brief-check.15"
+  ],
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "summary": "[spec fidelity] Test 15 never checks its second Then, 'prose.length still counts the table's characters'; it asserts only that no rule fires on a short table. By hand it holds: 39 table rows put detail at 3174 characters (budget 2500) and draw prose.length."
+}

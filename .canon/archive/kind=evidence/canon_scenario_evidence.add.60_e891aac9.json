@@ -1,0 +1,22 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "m2-impl"
+  },
+  "at": "2026-10-11T15:02:26.867964Z",
+  "authority": "unrecorded",
+  "digest": "sha256:8ea7f2609bed45aaa98e246b78e1b31afaa5bd03de3969f73e9eaa3defede703",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test write_path promote_flag_commits_in_the_same_run_and_a_later_gate_promote_is_a_no_op"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 32,
+  "scenario_id": "evidence.add.60",
+  "schema": 3,
+  "staging_id": "dd925f0f0f3a",
+  "verification": "faithful"
+}

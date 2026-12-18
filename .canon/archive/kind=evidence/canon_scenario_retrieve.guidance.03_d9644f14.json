@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-26-b"
+  },
+  "at": "2026-10-26T20:35:09.084621856Z",
+  "authority": "unrecorded",
+  "code_tree": "626a465dc0f0df465e27d63f98089e3bc62938d7",
+  "digest": "sha256:a3c724903a9631d2892d8c69069d1683e2f5e7daa15fd4d17dcb52bde3d520c2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-model --lib regime_key_grammar"
+  },
+  "evidence_sha": "dcaaa4ce1cf55195fc02ad0a94e47c2ee0ac24a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 11,
+  "scenario_id": "retrieve.guidance.03",
+  "schema": 3,
+  "staging_id": "8101c800",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

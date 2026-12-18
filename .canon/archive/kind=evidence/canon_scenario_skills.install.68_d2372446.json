@@ -1,0 +1,27 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "stale222",
+    "role": "implementer"
+  },
+  "at": "2026-12-09T09:09:58.060421767Z",
+  "authority": "unrecorded",
+  "code_tree": "ed7168b1a9d7c7f68e477899f31d56ca40ac2c7e",
+  "digest": "sha256:af21972e3369382874d341046ea490882fc5f15d5b0d24076473fd615d4f9b3a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test human_only"
+  },
+  "evidence_note": {
+    "summary": "passes in the workspace nextest run at 044629912 on Rust 1.100.0 (3878 tests, 0 failed)"
+  },
+  "evidence_sha": "0446299120d1303ab0ac369eb698779b9615ad12",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 1908,
+  "scenario_id": "skills.install.68",
+  "schema": 3,
+  "staging_id": "7d6d18f9",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

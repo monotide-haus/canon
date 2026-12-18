@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-bf",
+    "role": "implementer",
+    "session_id": "bf-2026-10-27-r1"
+  },
+  "at": "2026-10-27T13:55:22.290738500Z",
+  "authority": "unrecorded",
+  "code_tree": "289a66d87709265c1f5ea6e4fbfe76a4ca896a09",
+  "digest": "sha256:93ef85af75da9221a5ca432410ae2381f5fcac338fa8f4477b0587b0960c4f3b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli --test dashboard_briefs report_dashboard_16"
+  },
+  "evidence_note": {
+    "summary": "report_dashboard_16* passed with the current binary (full workspace nextest green apart from the unrelated -id rename work in progress)"
+  },
+  "evidence_sha": "008e5eb34d6d920782ab69721486f43aec6994ed",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 55,
+  "scenario_id": "report.dashboard.16",
+  "schema": 3,
+  "staging_id": "559af677",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

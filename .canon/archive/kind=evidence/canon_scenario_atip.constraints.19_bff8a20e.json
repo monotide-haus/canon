@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-constraints",
+    "role": "implementer",
+    "session_id": "s-0-34-constraints-r3"
+  },
+  "at": "2026-11-01T16:52:21.997188Z",
+  "attachments": [
+    {
+      "case": "atip_constraints_19_every_combination_of_the_arguments_of_the_rules_is_answered_by_the_rules",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/junit-constraints.xml",
+      "sha256": "5f0451c473a0f2ebd9d734f14f3b867d4bae6cdc04108adbed8bea45ec723069"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "250d51f8d81a18bbe3498b0c5eb40f89b1d3f1ab",
+  "digest": "sha256:a3e6e390b7ea7f7aca76ee9b7c96040d315338f32a6cbbb5fad7558e92eb5d9e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/junit-constraints.xml"
+  },
+  "evidence_sha": "2843b7c309266dc4f75e256262a8f73ab029b218",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 62,
+  "scenario_id": "atip.constraints.19",
+  "schema": 3,
+  "staging_id": "2090bbea",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

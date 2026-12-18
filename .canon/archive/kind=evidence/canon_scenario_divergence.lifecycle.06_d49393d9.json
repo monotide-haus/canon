@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-031-final",
+    "role": "implementer",
+    "session_id": "final-2026-10-27"
+  },
+  "at": "2026-10-27T16:18:24.285868011Z",
+  "authority": "unrecorded",
+  "code_tree": "49ce3e80a26918732e55c838d61561d3998a95f7",
+  "digest": "sha256:29ef2c4bb7d0d5a3378a5d50b07e22f556bb3d99dd7dac1e3fa8a0bec9b64f98",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-model --lib round_is_a_tiebreak_only_among_equal_run_seq_values"
+  },
+  "evidence_sha": "aadde3a3b72978e1a7cf3673420e042316515b3d",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 45,
+  "scenario_id": "divergence.lifecycle.06",
+  "schema": 3,
+  "staging_id": "6c2e65af",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

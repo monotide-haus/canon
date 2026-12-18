@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-10T15:49:32.174947Z",
+  "authority": "unrecorded",
+  "digest": "sha256:c810403143ab4faebe7d905a020d7efef48b2b720bc602e5acc9521044ca450c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test evidence_store an_unstored_binding_is_an_advisory_until_canon_evidence_vault_stores_it"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 20,
+  "scenario_id": "evidence.add.17",
+  "schema": 3,
+  "staging_id": "bab42dd798e2",
+  "verification": "faithful"
+}

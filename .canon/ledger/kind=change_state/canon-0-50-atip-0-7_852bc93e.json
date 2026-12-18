@@ -1,0 +1,26 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "canon-BEA",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-05T05:42:47Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:f27f48323e62b9e799d0e49690c8d33216c2405cc1e956b1fd3d3a440e0a9665",
+  "change_id": "canon-0-50-atip-0-7",
+  "code_tree": "b1618f87ba3790620b7088ef82e3ae01be6fd615",
+  "digest": "sha256:b8465e44aad357db9223165d25a2d0627caa13abef55ea0b2168958b05f314d5",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-05T05:42:47Z — \"Delegated: journey's standing delegation (2026-12-01: clean plan review -> agents approve) and his 2026-12-05 order to proceed alone except data deletion, core architecture and stable-contract breaks. journey did not read this brief. Its one break, NOT_OBJECT field /<index> (#170), is journey's own ruling in 단두대 #210. Plan review round 7 approve, plan-reviewer-050, no open P0/P1.\" (relayed by orchestrator canon-BEA via chat) (code tree b1618f87ba3790620b7088ef82e3ae01be6fd615) (brief sha256:f27f48323e62b9e799d0e49690c8d33216c2405cc1e956b1fd3d3a440e0a9665)",
+  "meaning": "approval",
+  "reason": "Delegated: journey's standing delegation (2026-12-01: clean plan review -> agents approve) and his 2026-12-05 order to proceed alone except data deletion, core architecture and stable-contract breaks. journey did not read this brief. Its one break, NOT_OBJECT field /<index> (#170), is journey's own ruling in 단두대 #210. Plan review round 7 approve, plan-reviewer-050, no open P0/P1.",
+  "relay": {
+    "actor": "canon-BEA",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "Delegated: journey's standing delegation (2026-12-01: clean plan review -> agents approve) and his 2026-12-05 order to proceed alone except data deletion, core architecture and stable-contract breaks. journey did not read this brief. Its one break, NOT_OBJECT field /<index> (#170), is journey's own ruling in 단두대 #210. Plan review round 7 approve, plan-reviewer-050, no open P0/P1."
+}

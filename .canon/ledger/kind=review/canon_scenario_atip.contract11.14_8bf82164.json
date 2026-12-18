@@ -1,0 +1,40 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "rev-atip-1-1",
+    "role": "reviewer",
+    "session_id": "s-0-34-atip-1-1-rev"
+  },
+  "at": "2026-11-01T11:24:48.708578Z",
+  "authority": "unrecorded",
+  "code_tree": "14252c179b364f5514c4465a829c02c3c0afa47b",
+  "digest": "sha256:92a5e59698d78cb1c81f3117b3e559fc4a8aa6569725bbafdfcb0fb2a9cb0bc8",
+  "kind": "review",
+  "pin": "f771881d7a3d0d4728355989c3a846acfa7c5400",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_contract11_14_a_refused_trace_leaves_a_fresh_index_as_it_was_and_a_trace_that_answers_still_writes_it",
+          "junit:atip_contract11_14_a_search_of_an_empty_text_is_refused_and_writes_no_index",
+          "junit:atip_contract11_14_a_trace_of_an_id_no_record_says_is_refused_and_writes_no_index",
+          "junit:atip_contract11_14_a_trace_of_an_operand_with_no_shape_is_refused_and_writes_no_index"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "c69e1ff5c032953259dfa1d235cb45af7066dde98a9eb64d5f651d0abfeb66a5",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-34-atip-1-1/brief.md"
+  },
+  "review_id": "01M6BDNQP456WM8GYDW91038B7",
+  "reviewer": "rev-atip-1-1",
+  "reviewer_harness": "omp",
+  "scenario_id": "atip.contract11.14",
+  "schema": 3,
+  "worktree_dirty": false
+}

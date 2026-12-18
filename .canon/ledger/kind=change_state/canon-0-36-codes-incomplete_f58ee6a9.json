@@ -1,0 +1,25 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "orchestrator-main",
+    "role": "orchestrator"
+  },
+  "approver": "Journey",
+  "at": "2026-11-04T03:23:07Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:ccff51575167510762829e0875d3fc7358a802f947da7a2b0f90d39424e4b4e8",
+  "change_id": "canon-0-36-codes-incomplete",
+  "digest": "sha256:d60c4471a1e22cd4d80d4fcc8a7f71833febef15d8f2ab155e86de2a6888aabf",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-04T03:23:07Z — \"휴가 중 승인 위임(2026-11-01 대화): STOPPED_MIDWAY 대체 범위를 실제 emitter 전부로 넓힘(리뷰 codes-exit 4)\" (relayed by orchestrator orchestrator-main via chat) (brief sha256:ccff51575167510762829e0875d3fc7358a802f947da7a2b0f90d39424e4b4e8)",
+  "meaning": "approval",
+  "reason": "휴가 중 승인 위임(2026-11-01 대화): STOPPED_MIDWAY 대체 범위를 실제 emitter 전부로 넓힘(리뷰 codes-exit 4)",
+  "relay": {
+    "actor": "orchestrator-main",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "휴가 중 승인 위임(2026-11-01 대화): STOPPED_MIDWAY 대체 범위를 실제 emitter 전부로 넓힘(리뷰 codes-exit 4)"
+}

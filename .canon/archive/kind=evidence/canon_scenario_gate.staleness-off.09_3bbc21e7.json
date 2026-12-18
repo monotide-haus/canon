@@ -1,0 +1,33 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-14T13:53:49.878267Z",
+  "attachments": [
+    {
+      "case": "gate_staleness_off_09_a_wrong_mode_and_an_unknown_key_fail_the_gate_as_uncovered_cell",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "7f93893c84a9aaf839f12fc42d0505a0b9bbf5a5230b7cbc0818be96c55a866c"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "ae02fd7e272e031924f8c32ab379b0f6d79cbff6",
+  "digest": "sha256:28fb1fba9ee997c7246eabd85db01c3f797a51cd16c960bf71cb428c870b7be8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli -E 'test(gate_staleness_off)' (10 tests, 0 failed)"
+  },
+  "evidence_sha": "19418d5992319e363564a3b6f6e213b9b2a75240",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 9,
+  "scenario_id": "gate.staleness-off.09",
+  "schema": 3,
+  "staging_id": "87e2fdad",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

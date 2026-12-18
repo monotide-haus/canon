@@ -1,0 +1,34 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-49",
+    "role": "implementer",
+    "session_id": "s-0-49-impl"
+  },
+  "at": "2026-12-04T13:27:49.065871Z",
+  "attachments": [
+    {
+      "case": "tier_local_08_a_corrupt_hot_database_only_stops_queries_that_need_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon/artifacts/sha256/e29d662d27559a925f2ceee8c4a51804f3af0bd9acd4145d173057bf96d658a5",
+      "sha256": "e29d662d27559a925f2ceee8c4a51804f3af0bd9acd4145d173057bf96d658a5"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "6ccd3591edac9dc92c6d807e12e5128872fd0a8a",
+  "digest": "sha256:1b2e1f0c27c54efdc0e440f74fb1f69846f478dc181041d0ba73c5665a8a9384",
+  "evidence": {
+    "kind": "test-run",
+    "ref": ".canon/artifacts/sha256/e29d662d27559a925f2ceee8c4a51804f3af0bd9acd4145d173057bf96d658a5"
+  },
+  "evidence_sha": "a83965f7c7cd554afbba0f937cb2f0a4b179e7bc",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 62,
+  "scenario_id": "tier.local.08",
+  "schema": 3,
+  "staging_id": "3089da0c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,42 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "implementer",
+    "session_id": "01a282c9-b30e-7797-b7fa-7ee75de4da82"
+  },
+  "at": "2026-12-17T10:20:28.195815752Z",
+  "attachments": [
+    {
+      "case": "format_envelope_02_overlay_optional_digest_and_tamper_failure",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "4a41e1146375facb78918dd1d4f6438465b0be306c30fd40613486c0e5aa4c86"
+    },
+    {
+      "case": "format_envelope_02_legacy_generations_pass_and_malformed_fail_closed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "4a41e1146375facb78918dd1d4f6438465b0be306c30fd40613486c0e5aa4c86"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "5918bc9afe52d9994f2a8b94ef86042f29398a98",
+  "digest": "sha256:b67f45a5a4f5446dca9e9e94569c9d8b757024e1dc009938d1ca0059c5452b28",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli --test record_format_058a"
+  },
+  "evidence_sha": "3007d5791c4cd57401df956ca781d0f398f29803",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 2,
+  "scenario_id": "format.envelope.02",
+  "schema": 3,
+  "staging_id": "02c5440b",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

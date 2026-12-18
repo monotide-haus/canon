@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-10T15:36:20.395038Z",
+  "authority": "unrecorded",
+  "digest": "sha256:c94653269528c6ef6283b4a8ffe23f485b0afb53f0758c8690cb96fd5f4bf3b6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test context context_header_warns_when_no_policy_enforces_coverage"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 13,
+  "scenario_id": "context.capability.13",
+  "schema": 3,
+  "staging_id": "61e9f21152d6",
+  "verification": "faithful"
+}

@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-05T07:46:52.230644Z",
+  "authority": "unrecorded",
+  "digest": "sha256:6b02fe9654f36aa04d11b89f388e4cf431a5c12bb0e44714a08c75d98ad1b9a2",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "remote-mode",
+  "summary": "기록을 사본이 아니라 서버의 Forgejo 저장소에 두는 opt-in 저장 방식",
+  "title": "canon 원격 모드"
+}

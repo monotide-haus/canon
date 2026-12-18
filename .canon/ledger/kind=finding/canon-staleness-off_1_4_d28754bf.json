@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-PER",
+    "role": "planner"
+  },
+  "at": "2026-12-14T11:20:20.549796Z",
+  "authority": "unrecorded",
+  "change_id": "canon-staleness-off",
+  "code_tree": "dd05cef356723be69ec08b9c2266eb82d22cc8c5",
+  "digest": "sha256:2ec7b379ceca4d529688e4bd7129ca86142de7db0ddc0a7e1ab95c1914f120a2",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-gate/src/policy.rs:342-348",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "brief revised to sha256:793bfd99",
+  "resolution_code_tree": "dd05cef356723be69ec08b9c2266eb82d22cc8c5",
+  "resolution_sha": "7e8d3dcb53ca521a74f2f7b83aaa03b43f8e40c2",
+  "resolution_worktree_dirty": false,
+  "review_id": "01M9T44NB450CZ60K3Y23A5RFE",
+  "reviewed_sha": "7e8d3dcb53ca521a74f2f7b83aaa03b43f8e40c2",
+  "reviewer": "review-staleness-off-r1",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "summary": "P2 F3 says an unknown mode is a diagnostic and the field falls back to require, as every malformed field does. That holds only for a bad CEL predicate (InvalidPredicate). The mode precedent, experimental.evidence_binding, parses mode as a string and poisons the section (policy.rs:1062-1110), and policy-keys and evidence_binding turn it into an uncovered-cell violation because a broken opt-in is never silently ignored (policy_keys.rs:1-9). A diagnostic alone shows only in canon context, so an owner who mistypes mode sees the check still on and nothing in gate check. A typed enum in RawStaleness would instead fail the whole RawPolicy deserialize and drop trust_required and risk_routing (policy.rs:383-390). RawStaleness also has no deny_unknown_fields, so staleness: { enabled: false }, the alternative the brief rejects, is silently ignored. Fix: say mode is read as a string, an invalid value is an InvalidSection and a gate violation naming off, warn, require, an unknown key under staleness is refused, and the acceptance names where each shows.",
+  "worktree_dirty": false
+}

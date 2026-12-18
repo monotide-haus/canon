@@ -1,0 +1,28 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-atip-crate",
+    "role": "implementer",
+    "session_id": "s-0-33-atip-crate"
+  },
+  "at": "2026-10-31T11:29:46.884273Z",
+  "authority": "unrecorded",
+  "code_tree": "2616c5f76f0225e15c6fd4a6e267a4cbab925413",
+  "digest": "sha256:a13db07aa832570b52dfc35ad88dac825463a9361770b13307f98bbe016cc075",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --lib vocab_surface_matches_a_fresh_independent_resolve_snapshot_call"
+  },
+  "evidence_note": {
+    "summary": "lib: 1 passed, 0 failed, 497 filtered out @ 48824ebe"
+  },
+  "evidence_sha": "48824ebef2c708ffedff3e293f91d60cecb522e9",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 371,
+  "scenario_id": "context.capability.08",
+  "schema": 3,
+  "staging_id": "21a2c1c1",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

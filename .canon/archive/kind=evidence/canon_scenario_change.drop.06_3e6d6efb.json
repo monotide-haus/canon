@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-0-42",
+    "role": "implementer",
+    "session_id": "s-0-42-impl"
+  },
+  "at": "2026-11-16T11:58:08.149159481Z",
+  "attachments": [
+    {
+      "case": "change_drop_06_a_shipped_change_is_refused_and_one_that_never_shipped_is_closed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/0-42-drop-r1-green-junit.xml",
+      "sha256": "c14c0537110b32f8c1e0e515803c47d870aacf384080807c2877252db16051f0"
+    }
+  ],
+  "authority": "unrecorded",
+  "code_tree": "7a8f9d3a4f70c7ad7e85c8a4a675e0bd4275d444",
+  "digest": "sha256:50b4b82cfa9a13054383359d81a08f1a48a3351bb684f51f04479570c1559f32",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/0-42-drop-r1-green-junit.xml"
+  },
+  "evidence_note": {
+    "summary": "green after the round 1 fixes (1_1, 1_2): change_drop_06_a_shipped_change_is_refused_and_one_that_never_shipped_is_closed passes on 3acd64106; red run was divergent on 646416348"
+  },
+  "evidence_sha": "3acd64106be41d898075e83986c7d145eeb1a655",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 32,
+  "scenario_id": "change.drop.06",
+  "schema": 3,
+  "staging_id": "57b44276",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "reviewer",
+    "session_id": "ses_d215f81f4e5952b8f0c47c49"
+  },
+  "at": "2026-12-15T12:22:22.358691Z",
+  "authority": "unrecorded",
+  "code_tree": "bd6929cda766ec9c70e06469d8919d8e6868d1c8",
+  "digest": "sha256:0174464779bcb4471ad2ee9d7c880c176dd43bcb4140478e564949fefe66a7a0",
+  "kind": "review",
+  "pin": "1695b6bffab8bbcab8f38fbbefcb94e06220fee9",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_self_approval_06_an_edit_without_attribute_is_unattributed_and_briefs_get_says_so"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "75154fd6e927633dea55b5f5042b4f72e1095db48bf2d4a6856c7a31af502150",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-56-self-approval/brief.md"
+  },
+  "review_id": "01M9WTERCP00Z6TDH4KDRGAK66",
+  "reviewer": "canon-owner",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-opus-5-5",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "gate.self-approval.06",
+  "schema": 3,
+  "worktree_dirty": false
+}

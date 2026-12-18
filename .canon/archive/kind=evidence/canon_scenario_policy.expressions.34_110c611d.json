@@ -1,0 +1,25 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-030-sb-f2",
+    "role": "implementer",
+    "session_id": "sb-f2-2026-10-26"
+  },
+  "at": "2026-10-26T13:01:08.276275332Z",
+  "authority": "unrecorded",
+  "code_tree": "f7ba8b5614b4f63b960ebc2269b5c555b5debc6d",
+  "digest": "sha256:157243714c4a3c3c864136c0a5d80dc9ce34fb6f02c3a5b41e25db2cc12709be",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test spec030_storage_gate policy_expressions_34_policy_show_outside_a_configured_repo_is_refused_with_config_missing"
+  },
+  "evidence_sha": "b5bb0837c492eabacbbdfeb303af3aa97bbbcc58",
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 24,
+  "scenario_id": "policy.expressions.34",
+  "schema": 3,
+  "staging_id": "b903aa18f068",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

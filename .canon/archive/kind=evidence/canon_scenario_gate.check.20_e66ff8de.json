@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-10T15:37:07.838999Z",
+  "authority": "unrecorded",
+  "digest": "sha256:fc9fc2b3c72813bbc9389b2490aca6f5d725097b46b95dd2168a8171b23ef51c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-cli --test gate gate_check_advises_when_spec_coverage_is_off_without_changing_the_exit_code"
+  },
+  "kind": "evidence",
+  "project_id": "canon",
+  "run_seq": 21,
+  "scenario_id": "gate.check.20",
+  "schema": 3,
+  "staging_id": "6d2b689f978e",
+  "verification": "faithful"
+}
