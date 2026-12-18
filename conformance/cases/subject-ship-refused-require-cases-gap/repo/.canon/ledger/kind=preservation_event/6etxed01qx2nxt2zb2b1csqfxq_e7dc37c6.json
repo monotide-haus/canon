@@ -1,0 +1,50 @@
+{
+  "actor": {
+    "agent_id": "canon-migrate",
+    "role": "system"
+  },
+  "at": "2026-01-01T02:03:43Z",
+  "authority": "decision:direct",
+  "detail": "pre-migration fixity check passed across 8 record file(s)",
+  "digest": "sha256:4d845ffa8ae4725b07d22a3f26939eb50575957950c0ec00f69d255bb4445551",
+  "event_type": "fixity check",
+  "idempotency_key": "fixity:sha256:db2593ff0ce362fd92a76890de118bf0412a6327e4914b1c880e6e5f44d1127d",
+  "kind": "preservation_event",
+  "objects": [
+    {
+      "digest": "sha256:17785a8e5e8dda6eade292cbc19be1cb52f70753e7ba9a551f0204b98d6d5cd3",
+      "ref": ".canon/ledger/kind=evidence/root_scenario_checkout.pay.01_d34f7bc0.json"
+    },
+    {
+      "digest": "sha256:3674171ac7740bc7e4e1a1e188d488040a8da9bdf7db3b1c6d3466607d129265",
+      "ref": ".canon/ledger/kind=evidence/root_scenario_checkout.pay.02_9796cee6.json"
+    },
+    {
+      "digest": "sha256:4dfe8b77bb4549427ce4238db2eb07d7ad45195b6833ecf5dac39a5a4249c53f",
+      "ref": ".canon/ledger/kind=scenario/root_checkout.pay.01_3a338243.json"
+    },
+    {
+      "digest": "sha256:d80773be1dd33f90e65e075cdff401c1ed91349194af3973fb1e6cd3e61629b2",
+      "ref": ".canon/ledger/kind=scenario/root_checkout.pay.02_b4e9f3f4.json"
+    },
+    {
+      "digest": "sha256:0b6809530bdf3ee3a97947ee80be51c935f072211a4b89a26ab5361ea585c4b2",
+      "ref": ".canon/ledger/kind=subject/checkout_3dea2bfe.json"
+    },
+    {
+      "digest": "sha256:97558ad3429ae63ea6ca2d9709e7e289ddb10b9f1760945acb29a14b4f1175d3",
+      "ref": ".canon/ledger/kind=subject/checkout_578b7f4b.json"
+    },
+    {
+      "digest": "sha256:4331a71043f3f942d75562a132a2cf64249354cc7d4e115af62b99f1b31761a2",
+      "ref": ".canon/ledger/kind=subject/checkout_7ca69e8f.json"
+    },
+    {
+      "digest": "sha256:71f73bb7e9a29f73599087396f8b7ad045c49216853acd62dcddc48bb5c6573f",
+      "ref": ".canon/ledger/kind=subject/checkout_8bc3b6d5.json"
+    }
+  ],
+  "operation_id": "6ETXED01QX2NXT2ZB2B1CSQFXQ",
+  "outcome": "success",
+  "schema": 1
+}

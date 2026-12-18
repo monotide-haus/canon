@@ -1,0 +1,2 @@
+canon: MIGRATION_REQUIRED: this repository holds pre-0.58b state (.canon/ledger/kind=change/c-cart_<digest8>.json) and `.canon/format` is not `0.58`; run `canon migrate` to preview and `canon migrate --commit --plan-digest <digest>` to migrate
+  hint: run `canon migrate` to inspect the 0.58b migration plan, then commit it with `--commit --plan-digest <digest>`

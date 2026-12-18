@@ -171,6 +171,9 @@ const LOCAL_TIER: &str = "storage:\n  mode: local\n  attachments: git\n";
 fn repo_with(canon_yaml: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("canon.yaml"), canon_yaml).unwrap();
+    let canon_dir = dir.path().join(".canon");
+    std::fs::create_dir_all(&canon_dir).unwrap();
+    std::fs::write(canon_dir.join("format"), "0.58\n").unwrap();
     dir
 }
 
@@ -375,8 +378,7 @@ fn records_repo() -> tempfile::TempDir {
     )
     .unwrap();
 
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Handoff,
         "2026-07-01T09:00:00Z".parse().unwrap(),
         Actor::new("fixture", RoleId::parse("implementer").unwrap()),
@@ -491,8 +493,7 @@ fn ingest_plans_dry_run_refuses_like_the_real_run() {
 
 fn export_repo() -> tempfile::TempDir {
     let dir = repo_with(LOCAL_TIER);
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Change,
         chrono::Utc::now(),
         Actor::new("importer", RoleId::parse("planner").unwrap()),
@@ -576,8 +577,7 @@ fn subject_repo(listing: &[&str]) -> tempfile::TempDir {
     let dir = repo_with(LOCAL_TIER);
     let ledger = GitTier::new(dir.path().join(".canon/ledger"));
     let change = Change::new(
-        Envelope::new(
-            1,
+        Envelope::current(
             RecordKind::Change,
             chrono::Utc::now(),
             Actor::new("importer", RoleId::parse("planner").unwrap()),
@@ -589,8 +589,7 @@ fn subject_repo(listing: &[&str]) -> tempfile::TempDir {
     );
     ledger.write(&change).unwrap();
     let subject = Subject::new(
-        Envelope::new(
-            1,
+        Envelope::current(
             RecordKind::Subject,
             chrono::Utc::now(),
             Actor::new("canon", RoleId::parse("implementer").unwrap()),

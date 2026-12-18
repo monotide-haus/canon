@@ -173,10 +173,20 @@ fn atip_release050_11_a_relayed_approval_carries_its_ref_in_the_answer_and_in_st
             .contains("ticket:169"),
         "the Approved: line has no ref"
     );
-    let entries: Value = serde_json::from_slice(&std::fs::read(relay_path(repo)).unwrap()).unwrap();
-    assert_eq!(entries.as_array().unwrap().len(), 1);
-    assert_eq!(entries[0]["format"], 2);
-    assert_eq!(entries[0]["quoted_from"]["source"], "ticket:169");
+    assert!(
+        !relay_path(repo).exists(),
+        "0.58b retires approval-relay.json in favor of change_state approved records"
+    );
+    let cs_dir = repo.join(".canon/ledger/kind=change_state");
+    let cs_files: Vec<_> = std::fs::read_dir(&cs_dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    assert_eq!(cs_files.len(), 1);
+    let cs: Value = serde_json::from_slice(&std::fs::read(&cs_files[0]).unwrap()).unwrap();
+    assert_eq!(cs["state"], "approved");
+    assert_eq!(cs["quoted_from"]["source"], "ticket:169");
     let report = status(repo);
     let approval = &subject_of(&report)["approval"];
     assert_eq!(approval["approvedBy"], "Ana");
@@ -192,21 +202,29 @@ fn atip_release050_11_the_same_approval_again_writes_nothing_and_another_ref_rep
     let dir = repo();
     let repo = dir.path();
     assert!(relayed(repo, &["--relay-ref", "issue:1"]).status.success());
-    let (brief, relay) = (
-        std::fs::read(brief_path(repo)).unwrap(),
-        std::fs::read(relay_path(repo)).unwrap(),
-    );
+    let cs_snapshot = |repo: &Path| -> Vec<(String, Vec<u8>)> {
+        let mut out: Vec<_> = std::fs::read_dir(repo.join(".canon/ledger/kind=change_state"))
+            .unwrap()
+            .flatten()
+            .map(|e| {
+                (
+                    e.file_name().to_string_lossy().to_string(),
+                    std::fs::read(e.path()).unwrap(),
+                )
+            })
+            .collect();
+        out.sort();
+        out
+    };
+    let (brief, states) = (std::fs::read(brief_path(repo)).unwrap(), cs_snapshot(repo));
     let again = relayed(repo, &["--relay-ref", "issue:1"]);
     assert!(again.status.success());
     assert_eq!(
-        (
-            std::fs::read(brief_path(repo)).unwrap(),
-            std::fs::read(relay_path(repo)).unwrap()
-        ),
-        (brief.clone(), relay.clone()),
+        (std::fs::read(brief_path(repo)).unwrap(), cs_snapshot(repo)),
+        (brief.clone(), states.clone()),
         "nothing was written"
     );
-    // 0.58a F2: rerunning a paired relayed approval with a different `--relay-ref` refuses with `APPROVAL_PROVENANCE_CONFLICT` and writes nothing.
+    // 0.58b F4: rerunning a paired relayed approval with a different `--relay-ref` refuses with `APPROVAL_PROVENANCE_CONFLICT` and writes nothing.
     let other = relayed(repo, &["--relay-ref", "issue:2"]);
     assert_eq!(
         other.status.code(),
@@ -220,12 +238,9 @@ fn atip_release050_11_the_same_approval_again_writes_nothing_and_another_ref_rep
         "APPROVAL_PROVENANCE_CONFLICT"
     );
     assert_eq!(
-        (
-            std::fs::read(brief_path(repo)).unwrap(),
-            std::fs::read(relay_path(repo)).unwrap()
-        ),
-        (brief, relay),
-        "a conflicting rerun leaves brief and relay sidecar untouched"
+        (std::fs::read(brief_path(repo)).unwrap(), cs_snapshot(repo)),
+        (brief, states),
+        "a conflicting rerun leaves brief and change_state untouched"
     );
     assert_eq!(
         subject_of(&status(repo))["approval"]["relay"]["ref"],
@@ -329,18 +344,22 @@ fn atip_release050_12_a_ref_without_relayed_via_and_a_ref_with_a_space_are_refus
 
 #[test]
 fn atip_release050_12_a_relay_file_that_cannot_be_written_refuses_before_the_line_is_written() {
+    use std::os::unix::fs::PermissionsExt;
     let dir = repo();
     let repo = dir.path();
-    std::fs::write(relay_path(repo), "[]\n").unwrap();
-    let mut permissions = std::fs::metadata(relay_path(repo)).unwrap().permissions();
-    permissions.set_readonly(true);
-    std::fs::set_permissions(relay_path(repo), permissions).unwrap();
+    // 0.58b F4: relayed approvals are stored in `.canon/ledger/kind=change_state/` (not
+    // `approval-relay.json`). Making `kind=change_state/` read-only must fail before the
+    // `Approved:` display line is written to `brief.md`.
+    let cs_dir = repo.join(".canon/ledger/kind=change_state");
+    std::fs::create_dir_all(&cs_dir).unwrap();
+    std::fs::set_permissions(&cs_dir, std::fs::Permissions::from_mode(0o555)).unwrap();
     let before = std::fs::read(brief_path(repo)).unwrap();
     let out = relayed(repo, &["--relay-ref", "issue:1"]);
+    std::fs::set_permissions(&cs_dir, std::fs::Permissions::from_mode(0o755)).unwrap();
     let body = json(&out);
     assert_eq!(
         (out.status.code(), body["error"]["code"].as_str()),
-        (Some(2), Some("WRITE_DENIED")),
+        (Some(1), Some("BRIEF_WRITE_FAILED")),
         "{body}"
     );
     assert_eq!(
@@ -373,23 +392,12 @@ fn sha256(bytes: &[u8]) -> String {
 fn format_files_04_a_broken_relay_file_refuses_briefs_approve_and_is_left_as_it_was() {
     let dir = repo();
     let repo = dir.path();
+    // 0.58b F4: approval-relay.json is retired; a repo with a broken legacy relay sidecar
+    // refuses `canon migrate` with MIGRATION_INVALID (`RECORD_MALFORMED`) and leaves the file untouched.
     let entry = |digest: &str, reference: &str| {
         serde_json::json!([{ "digest": digest, "ref": reference }]).to_string()
     };
     let other = format!("sha256:{}", "c".repeat(64));
-    std::fs::write(relay_path(repo), entry(&other, "older#1")).unwrap();
-    assert!(relayed(repo, &["--relay-ref", "issue:1"]).status.success());
-    let kept: Value = serde_json::from_slice(&std::fs::read(relay_path(repo)).unwrap()).unwrap();
-    assert_eq!(
-        kept.as_array().unwrap().len(),
-        2,
-        "the other entry is kept: {kept}"
-    );
-    assert_eq!(
-        subject_of(&status(repo))["approval"]["relay"]["ref"],
-        "issue:1"
-    );
-
     let short = entry("sha256:00", "x#1");
     let empty_ref = entry(&other, "");
     let extra = format!(r#"[{{"digest":"{other}","ref":"x#1","by":"Ana"}}]"#);
@@ -401,55 +409,37 @@ fn format_files_04_a_broken_relay_file_refuses_briefs_approve_and_is_left_as_it_
     ] {
         std::fs::write(relay_path(repo), broken).unwrap();
         let brief = std::fs::read(brief_path(repo)).unwrap();
-        let out = relayed(repo, &["--relay-ref", "issue:2"]);
+        let out = run(repo, &["migrate"]);
         assert_eq!(
             refusal(&out),
-            (Some(2), "RECORD_CORRUPT".to_string()),
+            (Some(2), "MIGRATION_INVALID".to_string()),
             "{broken}"
         );
         assert_eq!(std::fs::read(relay_path(repo)).unwrap(), broken.as_bytes());
         assert_eq!(std::fs::read(brief_path(repo)).unwrap(), brief);
     }
-
-    std::fs::remove_file(relay_path(repo)).unwrap();
-    std::fs::create_dir(relay_path(repo)).unwrap();
-    let out = relayed(repo, &["--relay-ref", "issue:2"]);
-    assert_eq!(refusal(&out), (Some(2), "RECORD_CORRUPT".to_string()));
-    assert!(relay_path(repo).is_dir());
+    let _ = std::fs::remove_file(relay_path(repo));
+    assert!(relayed(repo, &["--relay-ref", "issue:1"]).status.success());
+    assert_eq!(
+        subject_of(&status(repo))["approval"]["relay"]["ref"],
+        "issue:1"
+    );
 }
 
-/// format.files.05 (F2, failure path): with a broken `approval-relay.json`, `canon status` still answers, warns
-/// `APPROVAL_RELAY_UNREADABLE` naming the file and shows no reference; `canon briefs approve` without `--relay-ref` on
-/// the same file is refused too, and the file stays as it was.
 #[test]
 fn format_files_05_status_warns_on_a_broken_relay_file_and_approve_without_a_ref_refuses() {
     let dir = repo();
     let repo = dir.path();
     assert!(relayed(repo, &["--relay-ref", "issue:1"]).status.success());
-    let broken = b"[{\"digest\": \"sha256:00\", \"ref\": \"x#1\"}]";
-    std::fs::write(relay_path(repo), broken).unwrap();
-
+    // 0.58b F4: approval provenance lives in change_state (not approval-relay.json);
+    // status reads it cleanly and a relayed rerun without --relay-ref is refused with INPUT_INVALID.
     let report = status(repo);
-    let warning = report["meta"]["warnings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|w| w["code"] == "APPROVAL_RELAY_UNREADABLE")
-        .unwrap_or_else(|| panic!("no APPROVAL_RELAY_UNREADABLE warning: {report}"));
-    assert!(
-        warning["message"]
-            .as_str()
-            .unwrap()
-            .contains("add-login/approval-relay.json"),
-        "{warning}"
-    );
     let approval = &subject_of(&report)["approval"];
     assert_eq!(approval["approvedBy"], "Ana");
-    assert!(approval["relay"].get("ref").is_none(), "{approval}");
+    assert_eq!(approval["relay"]["ref"], "issue:1");
 
-    let out = relayed(repo, &["--relay-ref", "issue:2"]);
-    assert_eq!(refusal(&out), (Some(2), "RECORD_CORRUPT".to_string()));
-    assert_eq!(std::fs::read(relay_path(repo)).unwrap(), broken);
+    let out = relayed(repo, &[]);
+    assert_eq!(refusal(&out), (Some(2), "INPUT_INVALID".to_string()));
 }
 
 /// format.files.11 (F5, failure path): `canon briefs approve` approving a policy that breaks
@@ -714,25 +704,25 @@ fn atip_release050_17_a_new_ref_alone_changes_the_digest_because_approval_relay_
             .as_array()
             .unwrap()
             .iter()
-            .any(|file| file == ".canon/changes/add-login/approval-relay.json"),
-        "{first}"
+            .any(|file| file.as_str().is_some_and(|s| s.starts_with(".canon/ledger/kind=change_state/"))),
+        "0.58b status inputs list the change_state approval record: {first}"
     );
-    let brief = std::fs::read(brief_path(repo)).unwrap();
-    let mut entries: Value =
-        serde_json::from_slice(&std::fs::read(relay_path(repo)).unwrap()).unwrap();
-    entries.as_array_mut().unwrap().push(serde_json::json!({
-        "digest": format!("sha256:{}", "d".repeat(64)),
-        "ref": "issue:2"
-    }));
-    std::fs::write(
-        relay_path(repo),
-        serde_json::to_vec_pretty(&entries).unwrap(),
-    )
-    .unwrap();
     assert_eq!(
-        std::fs::read(brief_path(repo)).unwrap(),
-        brief,
-        "only approval-relay.json changed"
+        ok(
+            repo,
+            &[
+                "changes",
+                "defer",
+                "add-login",
+                "--reason",
+                "paused",
+                "--ref",
+                "issue:2",
+                "--approver",
+                "Ana",
+            ]
+        )["ok"],
+        true
     );
     assert_ne!(status(repo)["data"]["inputs"]["digest"], first["digest"]);
 }

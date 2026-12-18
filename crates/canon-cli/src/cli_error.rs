@@ -331,6 +331,7 @@ const STRATEGY_SIGNATURE_INVALID_REASONS: &[ReasonInfo] = &[
 
 const MIGRATION_CONFLICT_REASONS: &[ReasonInfo] = &[
     ReasonInfo { reason: "BACKUP_MISSING", meaning: "no pre-migration progress backup exists at `.canon/migrate/progress.db.before` (or its manifest is missing)", fix: "Nothing to restore: `.canon/migrate/progress.db.before` was never created or was already pruned." },
+    ReasonInfo { reason: "JOURNAL_MISMATCH", meaning: "an unfinished operation journal under `.canon/migrate/ops/` found bytes matching neither its recorded before-state nor its recorded after-state; nothing was written", fix: "Inspect the unexpected modification under `.canon/` named in the error before retrying." },
     ReasonInfo { reason: "MIGRATION_IN_PROGRESS", meaning: "an unfinished migration journal exists at `.canon/migrate/journal.json` (or an unpublished remote migration commit is pending)", fix: "Resume with `canon migrate --commit --plan-digest <digest>`, publish with `canon remote publish`, or roll back with `canon migrate --abort`." },
     ReasonInfo { reason: "NO_ACTIVE_MIGRATION", meaning: "no active migration journal exists at `.canon/migrate/journal.json` to abort", fix: "Nothing to abort: no migration is currently in progress." },
     ReasonInfo { reason: "REMOTE_ALREADY_PUBLISHED", meaning: "the pinned migration commit has already landed on the remote records branch, so `--abort` cannot roll it back", fix: "Finish local acknowledgement with `canon remote publish`, then revert the commit in git and run `canon migrate --restore-progress`." },
@@ -446,6 +447,11 @@ const BRIEF_APPROVAL_INCOMPLETE_REASONS: &[ReasonInfo] = &[
         reason: "POLICY_APPROVAL_FAILED",
         meaning: "the policy approval could not be recorded",
         fix: "Fix the policy write failure before retrying the approval.",
+    },
+    ReasonInfo {
+        reason: "WRITE_FAILED",
+        meaning: "an approval record or operation journal step could not be written",
+        fix: "Check that `.canon/` is writable and retry the approval.",
     },
 ];
 
@@ -753,6 +759,7 @@ const CODES: &[CodeInfo] = &[
     CodeInfo::of("HOOKS_FILE_UNAVAILABLE", Condition::Unavailable, "a hook file under `.claude` or `.codex` exists but the system failed the read in a way a repeat can pass (an I/O error, an interrupted or timed-out call); nothing was written", "Wait a moment, then run the install again.", &[]),
     CodeInfo::of("HOOKS_INSTALL_INCOMPLETE", Condition::Incomplete, "`gate install-hooks` wrote a hook file and then could not write the next file or the pre-commit script; what it wrote stays", "Read what was written first (the first `meta.next` step), check that the path the message names is writable, then run `canon gate install-hooks` again.", HOOKS_INSTALL_INCOMPLETE_REASONS),
     CodeInfo::of("HOOKS_REPO_INVALID", Condition::Invalid, "--repo of `gate install-hooks` is not an existing directory; nothing was written", "Pass --repo naming an existing directory.", &[]),
+    CodeInfo::core("IDEMPOTENCY_KEY_CONFLICT", "the `--idempotency-key` was already recorded for a different payload; nothing was written", "Reuse the key only for the identical request, or choose a fresh `--idempotency-key` for a different payload.", &[]),
     CodeInfo::of("INGEST_FAILED", Condition::Failed, "an ingest command failed", "Read the error message, fix the named source or input, then run the ingest again.", &[]),
     CodeInfo::of("INGEST_SOURCE_INVALID", Condition::Invalid, "an `ingest-plans` source was malformed and persisted nothing; check its root", "Fix the malformed plan source under its configured root, then run `canon ingest-plans` again.", &[]),
     CodeInfo::of("INIT_AGENTS_MD_CONFLICT", Condition::Conflict, "AGENTS.md cannot take the canon block without overwriting content", "Move or merge the conflicting AGENTS.md content by hand, then run `canon init` again.", &[]),

@@ -5,4 +5,4 @@ advisory: policy not approved: .canon/policy.yaml has no approval record (.canon
 evidence artifacts: 1 bound file(s) not in the artifact store — not failing the gate; run `canon artifacts store` to store them before the working tree changes:
   unstored cart.add.01 reports/junit.xml (sha256 b7cbf09d38648bf6cab5ccf5a647f737a3b49fda43b5679209f84ded60ed1e9f) is verified against the working tree only
 
-alcoa+: original(report-bound=1, artifact-only=0, no-bound-source=0, no-digest=1) complete(verified=2/2, unverified=0)
+alcoa+: original(report-bound=1, artifact-only=0, no-bound-source=1, no-digest=0) complete(verified=2/2, unverified=0)

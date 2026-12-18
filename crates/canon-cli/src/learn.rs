@@ -592,12 +592,20 @@ impl From<&canon_learn::RollbackRecord> for StrategyRollbackReport {
     }
 }
 
+/// Typed DSSE statement embedded in `canon strategies approval-payload --json`.
+#[derive(Debug, serde::Serialize, schemars::JsonSchema)]
+#[serde(untagged)]
+pub enum StrategyApprovalStatement {
+    Promotion(StrategyPromotionStatement),
+    Rollback(StrategyRollbackStatement),
+}
+
 /// `canon strategies approval-payload --json`: the DSSE 1.0.2 statement and PAE bytes an external signer signs.
 #[derive(Debug, serde::Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StrategyApprovalPayloadReport {
     pub payload_type: String,
-    pub statement: serde_json::Value,
+    pub statement: StrategyApprovalStatement,
     pub pae_base64: String,
     /// The exact DSSE PAE bytes to sign, hex-encoded.
     pub payload_hex: String,
@@ -732,12 +740,16 @@ pub fn run_approval_payload_with_options(req: &StrategyApprovalPayloadRequest<'_
                 );
             }
         };
-        let val = serde_json::to_value(&stmt).unwrap_or(serde_json::Value::Null);
         let next = format!(
             "canon strategies rollback {} --reason \"{reason}\" --actor {} --approval-at {signed_at} --signature-file sig.bin",
             req.strategy_id, req.approver
         );
-        (STRATEGY_ROLLBACK_PAYLOAD_TYPE, val, jcs, next)
+        (
+            STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+            StrategyApprovalStatement::Rollback(stmt),
+            jcs,
+            next,
+        )
     } else {
         let Some(evaluation_path) = req.evaluation_path else {
             return ExitCode::from(
@@ -779,13 +791,17 @@ pub fn run_approval_payload_with_options(req: &StrategyApprovalPayloadRequest<'_
                 );
             }
         };
-        let val = serde_json::to_value(&stmt).unwrap_or(serde_json::Value::Null);
         let next = format!(
             "canon strategies promote {} --evaluation {} --approval approval.json",
             req.strategy_id,
             evaluation_path.display()
         );
-        (STRATEGY_PROMOTION_PAYLOAD_TYPE, val, jcs, next)
+        (
+            STRATEGY_PROMOTION_PAYLOAD_TYPE,
+            StrategyApprovalStatement::Promotion(stmt),
+            jcs,
+            next,
+        )
     };
     let pae = dsse_pae(payload_type, &jcs_bytes);
     let subject = format!("strategy:{}", req.strategy_id);

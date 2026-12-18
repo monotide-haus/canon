@@ -1,4 +1,5 @@
 canon init: wrote ./canon.yaml
+canon init: wrote ./.canon/format
 canon init: wrote ./.canon/policy.yaml — a human reviews it and approves it with `canon policy approve --approver <who>`: the gate grades the work against it, and `canon status` and `canon gate check` say so until it is approved
 canon init: wrote the canon block in ./AGENTS.md
 canon init: no harness detected (no .claude, .codex, .omp or .pi directory), so no canon skill is installed; choose with `canon skills-install --harness claude` (once for each of claude, codex, omp, pi) or `canon skills-install --no-harness`

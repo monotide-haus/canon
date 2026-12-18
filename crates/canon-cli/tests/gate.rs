@@ -569,6 +569,7 @@ impl RiskRepo {
         }
     }
 
+    #[expect(clippy::unused_self, reason = "test fixture helper method")]
     fn approval(
         &self,
         signer: &str,

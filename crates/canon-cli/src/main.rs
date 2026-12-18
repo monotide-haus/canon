@@ -175,10 +175,10 @@ fn run() -> ExitCode {
     if let Some(code) = refuse_without_config(&command, &parsed) {
         return code;
     }
-    if let Some(code) = canon_cli::migrate_058b::refuse_if_unmigrated(&command, &parsed) {
+    if let Some(code) = canon_cli::old_layout::refuse_write(&command, &parsed) {
         return code;
     }
-    if let Some(code) = canon_cli::old_layout::refuse_write(&command, &parsed) {
+    if let Some(code) = canon_cli::migrate_058b::refuse_if_unmigrated(&command, &parsed) {
         return code;
     }
     // The repository write lock (atip/1 12.7): a committed destructive command holds it from before it recomputes its plan to its

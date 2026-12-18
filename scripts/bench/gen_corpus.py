@@ -87,6 +87,7 @@ GITIGNORE = """\
 .canon/scenario-index.lock
 .canon/artifact-store.lock
 .canon/dashboard-snapshot/
+.canon/migrate/
 .canon/index/
 """
 
@@ -111,8 +112,18 @@ def escape(component):
     return "".join(chr(b) if b in safe else f"+{b:02x}" for b in str(component).encode())
 
 
+def seal_record(record):
+    """Seal RFC 8785 JCS `digest` onto a 0.58b record dict (all values are ASCII strings/ints/bools)."""
+    without_digest = {k: v for k, v in record.items() if k != "digest"}
+    body = json.dumps(without_digest, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    sealed = dict(without_digest)
+    sealed["digest"] = f"sha256:{sha256(body.encode())}"
+    return sealed
+
+
 def write_record(root, kind, components, record, archive=False):
     """One file named by the 0.30 rule: `kind=<kind>/<components joined by _>_<digest8>.json`."""
+    record = seal_record(record)
     name = "_".join([*(escape(c) for c in components), digest8(record)]) + ".json"
     directory = root / ".canon" / ("archive" if archive else "ledger") / f"kind={kind}"
     directory.mkdir(parents=True, exist_ok=True)
@@ -201,8 +212,10 @@ def scenario_digest(s, n, per_subject):
 
 def evidence_body(clock, sid, run_seq, sha, tree, verdict, session):
     return {
+        "activity": "verification",
         "actor": {"agent_id": "bench-impl", "role": "implementer", "session_id": session},
         "at": stamp(clock),
+        "authority": "unapproved-policy",
         "code_tree": tree,
         "evidence": {"kind": "test-run", "ref": "bench"},
         "evidence_sha": sha,
@@ -210,23 +223,25 @@ def evidence_body(clock, sid, run_seq, sha, tree, verdict, session):
         "project_id": PROJECT,
         "run_seq": run_seq,
         "scenario_id": sid,
-        "schema": 1,
+        "schema": 3,
         "staging_id": sha256(f"{sid}/{run_seq}".encode())[:12],
         "surface_ref": [SURFACE_FILE],
-        "verdict": verdict,
+        "verification": verdict,
         "worktree_dirty": False,
     }
 
 
 def review_body(clock, sid, reviewer, pin, tree, digest, verdict):
     return {
+        "activity": "scenario-review",
         "actor": {"agent_id": reviewer, "role": "reviewer", "session_id": f"{reviewer}-session"},
         "at": stamp(clock),
+        "authority": "unapproved-policy",
         "code_tree": tree,
         "kind": "review",
         "pin": pin,
         "pins": {
-            "checks": [{"checks": [], "role": "implementer", "verdict": verdict}],
+            "checks": [{"checks": [], "role": "implementer", "verification": verdict}],
             "scenario_digest": digest,
             "scenario_digest_scope": "scenario",
         },
@@ -234,7 +249,7 @@ def review_body(clock, sid, reviewer, pin, tree, digest, verdict):
         "provenance_ref": {"upstream_ref": "bench"},
         "reviewer": reviewer,
         "scenario_id": sid,
-        "schema": 1,
+        "schema": 3,
         "worktree_dirty": False,
     }
 
@@ -276,7 +291,10 @@ def approved_chore_brief(s):
     """The brief with the `Approved:` line `canon briefs approve` writes, bound to the text above it."""
     text = CHORE_BRIEF.format(sid=subject_id(s)) + "\n"
     digest = sha256(text.encode())
-    return text + f'Approved: bench-human {stamp(CHORE_APPROVED_AT)} \u2014 "go" (brief sha256:{digest})\n'
+    return (
+        text + f'Approved: bench-human {stamp(CHORE_APPROVED_AT)} \u2014 "go" (brief sha256:{digest})\n',
+        f"sha256:{digest}",
+    )
 
 
 def junit(scenarios):
@@ -297,6 +315,7 @@ def generate(out, subjects, per_subject, evidence_n, reviews_n, batches, uncover
     (out / "canon.yaml").write_text(CANON_YAML)
     (out / ".gitignore").write_text(GITIGNORE)
     (out / ".canon").mkdir(exist_ok=True)
+    (out / ".canon" / "format").write_text("0.58\n")
     (out / ".canon" / "policy.yaml").write_text(POLICY_YAML)
     (out / "src").mkdir()
     (out / SURFACE_FILE).write_text("core v1\n")
@@ -316,7 +335,8 @@ def generate(out, subjects, per_subject, evidence_n, reviews_n, batches, uncover
         if chored:
             brief = out / ".canon" / "changes" / chore_id(s) / "brief.md"
             brief.parent.mkdir(parents=True, exist_ok=True)
-            brief.write_text(approved_chore_brief(s), encoding="utf-8")
+            brief_body, brief_dig = approved_chore_brief(s)
+            brief.write_text(brief_body, encoding="utf-8")
             write_record(
                 out,
                 "change",
@@ -324,13 +344,34 @@ def generate(out, subjects, per_subject, evidence_n, reviews_n, batches, uncover
                 {
                     "actor": {"agent_id": "bench-gen"},
                     "at": stamp(clock),
+                    "authority": "unapproved-policy",
                     "change_id": chore_id(s),
                     "kind": "change",
-                    "schema": 2,
+                    "schema": 3,
                     "status": "proposed",
                     "subject_ids": [subject_id(s)],
                     "summary": f"Chore for {subject_id(s)}",
                     "title": chore_id(s),
+                },
+            )
+            write_record(
+                out,
+                "change_state",
+                [chore_id(s)],
+                {
+                    "activity": "approval",
+                    "actor": {"agent_id": "bench-human", "role": "human"},
+                    "approver": "bench-human",
+                    "at": stamp(CHORE_APPROVED_AT),
+                    "authority": "decision:direct",
+                    "brief_digest": brief_dig,
+                    "change_id": chore_id(s),
+                    "kind": "change_state",
+                    "meaning": "approval",
+                    "reason": "go",
+                    "schema": 3,
+                    "state": "approved",
+                    "words": "go",
                 },
             )
         write_record(
@@ -340,11 +381,12 @@ def generate(out, subjects, per_subject, evidence_n, reviews_n, batches, uncover
             {
                 "actor": {"agent_id": "bench-gen", "role": "implementer"},
                 "at": stamp(clock),
+                "authority": "unapproved-policy",
                 **({"change_ids": [chore_id(s)]} if chored else {}),
                 "domain": "bench",
                 "kind": "subject",
                 "owner_role": "implementer",
-                "schema": 1,
+                "schema": 2,
                 "status": "verifying" if s % 2 == 0 else "building",
                 "subject_id": subject_id(s),
                 "summary": "",
@@ -374,11 +416,12 @@ def generate(out, subjects, per_subject, evidence_n, reviews_n, batches, uncover
         index_record = {
             "actor": {"agent_id": "canon-inventory-sync"},
             "at": stamp(clock),
+            "authority": "unapproved-policy",
             "kind": "scenario",
             "project_id": PROJECT,
             "scenario_digest": digest,
             "scenario_id": sid,
-            "schema": 1,
+            "schema": 2,
             "source_digest": sources[s],
             "subject_id": subject_id(s),
             "title": title.removeprefix("Scenario: "),

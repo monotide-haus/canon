@@ -1,0 +1,53 @@
+{
+  "actor": {
+    "agent_id": "canon-migrate",
+    "role": "operator"
+  },
+  "at": "2026-01-01T10:27:10Z",
+  "authority": "decision:direct",
+  "detail": "migrated repository to format 0.58: 15 record(s), 0 brief approval(s), 0 SSH retirement(s), 0 SQLite row(s)",
+  "digest": "sha256:c68d46d1e5555bfcae8c3a8a0a7fe38c25da7a8fae42d97dddc4aa38810feb3f",
+  "event_type": "migration",
+  "idempotency_key": "migration:sha256:88b9b27e2cd5abf30fb1966454d390d309f57f8fef52dec5ed46f5d3e17bea7a",
+  "kind": "preservation_event",
+  "migration_summary": {
+    "input_sha256s": [
+      ".canon/ledger/kind=change/c-cart_0a04f4f3.json=sha256:d4a80924a66f93956119c9c3588ee490575eb0c48cb25f73420603359a296dd6",
+      ".canon/ledger/kind=change/c-cart_de904648.json=sha256:f00d1195f618b0b7ac5436132489a8779253929bfe638b7af5cc3fa6eb17d98f",
+      ".canon/ledger/kind=evidence/root_scenario_cart.add.01_0e43c5c1.json=sha256:d5bd4035e313f205b1c8c6e53918f8c63c71d2217be519aa57a4dafc4f59b611",
+      ".canon/ledger/kind=evidence/root_scenario_wishlist.save.01_a8df0c43.json=sha256:c2230c0285377b2158c20ed497c44d4fcd8a79ced31eb667761f7cc13ca31225",
+      ".canon/ledger/kind=scenario/root_cart.add.01_d48e9316.json=sha256:e3288907669c9135a633dcbe4c2f42f2246dbeeebf95c451e0af9ee28f0a746d",
+      ".canon/ledger/kind=scenario/root_wishlist.save.01_11265ec7.json=sha256:f63bc8149ca496b05a1a3b7f92325bc661d66d2fb55297be7e6ff788de530933",
+      ".canon/ledger/kind=subject/cart_55a8e6fb.json=sha256:3ce29ff0b51f63a69f03fab6b1d7f59440566475473b4c255d3834ce96b35a12",
+      ".canon/ledger/kind=subject/cart_6163eb58.json=sha256:7c25a5813464742c97c801c40d7b4e5e41ae19ed78a1a868b66f70510ad436c2",
+      ".canon/ledger/kind=subject/cart_87fa47ac.json=sha256:cdb356c0c0d1876793a03c98173c17c537297af87809bcb5bf079e176f2754ce",
+      ".canon/ledger/kind=subject/cart_9582c134.json=sha256:f7028f14858de3926f77bcc93d4b82ba302efa42393f278a6c7cca35b225da65",
+      ".canon/ledger/kind=subject/cart_fb0e6259.json=sha256:8a1bafb4342d77b8a1f9c1e59bec8999adf40307bf0bbc40442bbf851bc631ab",
+      ".canon/ledger/kind=subject/wishlist_2238fa94.json=sha256:760527b2ae9cd2f8e5b2c4cc3727bd9e2d51d29c8b13b106d880e614d247459b",
+      ".canon/ledger/kind=subject/wishlist_4251dcb0.json=sha256:6f7d1b734893d809542b939fcd42abfddd06ad22a504f54d1ba65df6d9cf99ca",
+      ".canon/ledger/kind=subject/wishlist_d15c011e.json=sha256:b3c7658bfced6a76c3e4bdb7c6cceed46e201835f217f699dd01d4b70604c9ef",
+      ".canon/ledger/kind=task/c-cart+231.1_cc26cbf0.json=sha256:ecf032db774f09d31e0c54f5e2bdd1b5b6c934e5954fe7dfc46771630df18b9f"
+    ],
+    "output_digests": [
+      ".canon/ledger/kind=change/c-cart_9e6042f2.json=sha256:b5835de520fcb02614c2f0beace7504cb5ee3334de421c3642fb5e4365597a09",
+      ".canon/ledger/kind=change/c-cart_fe021f6e.json=sha256:5d0db32e856a25fb51867ad3708a80071eb85ba4851d092b7de90a5281231477",
+      ".canon/ledger/kind=evidence/root_scenario_cart.add.01_9f2ca22d.json=sha256:812b98bc4de71dfe8bca6fed6e510089d1961cf1b86886efac8b2eddf499c43e",
+      ".canon/ledger/kind=evidence/root_scenario_wishlist.save.01_a44256e7.json=sha256:203cd93a0639270d17af26f9d37d27943fc8eca7e80f15edca80e8ae4e4207e6",
+      ".canon/ledger/kind=scenario/root_cart.add.01_ec656496.json=sha256:894335ff0fa3fd53d7686d71db05ecb79406972fd3589c65e0cb3b7411996356",
+      ".canon/ledger/kind=scenario/root_wishlist.save.01_0243ebb0.json=sha256:bacc65d90c8975d70ebac9fa10931036c0ef00e7f53165a5757733e06f545c47",
+      ".canon/ledger/kind=subject/cart_004158a0.json=sha256:afe571532cfc147649f896d404a9c8240ef8f0acf086d2c2233cdfc67cb09aec",
+      ".canon/ledger/kind=subject/cart_1e17aed1.json=sha256:ab84acf4d4c3ab69de7b369587726e1a7cbe9d3988eb79b21234001b1068af9d",
+      ".canon/ledger/kind=subject/cart_89a88e0f.json=sha256:9302b1711b43dad41c6c81230ff20258191fb720e4ad68d9ec5c7babc74cef9c",
+      ".canon/ledger/kind=subject/cart_976ab140.json=sha256:a4bd65012ca3c439276e15a273c145110124bcff5a4356137c0f934c4a65d901",
+      ".canon/ledger/kind=subject/cart_eb7851fe.json=sha256:82df555e79a733774844e8694b92956e66b677c35388e05a4c2467e6c7bc086e",
+      ".canon/ledger/kind=subject/wishlist_99e6cdd4.json=sha256:734612888f533f129870518a56d14b00767d8776217651388eb21b126b34018c",
+      ".canon/ledger/kind=subject/wishlist_9ba132ec.json=sha256:494b8ccc4c0ff6cd9f2cafa172383c884ee7c1bbbc935120800755c2a1da92bb",
+      ".canon/ledger/kind=subject/wishlist_cf4c43b2.json=sha256:9af99d8def11c822e03d14c825bc18cfa77c7a6a4c594e8138e05ecb42ef1f1c",
+      ".canon/ledger/kind=task/c-cart+231.1_b326961c.json=sha256:0c7c17df7e2b1c4b686f38ce3e830ab5397f3ac6362191ee4871f67657377fc6"
+    ]
+  },
+  "objects": [],
+  "operation_id": "01NKTPPWB0GP6EEQTXBB84MCY8",
+  "outcome": "success",
+  "schema": 1
+}

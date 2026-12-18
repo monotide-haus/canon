@@ -243,7 +243,7 @@ fn seed_legacy_057_repo() -> TempDir {
 
     // Brief with legacy Approved: line + format-1 approval-relay.json
     let brief_base = complete_brief();
-    let digest = canon_cli::brief::brief_digest(&brief_base);
+    let digest = canon_cli::brief::brief_digest(brief_base);
     let brief_text = format!(
         "{brief_base}Approved: alice 2026-10-09T01:00:00Z — \"ship it\" (relayed by planner bob via ask) (brief {digest})\n"
     );
@@ -1363,9 +1363,7 @@ fn format_premis_01_four_premis_events_emit_query_reconcile_and_deduplicate_idem
     ok(r, &["gate", "promote", "--json"]);
     let q2 = json_of(&ok(r, &["query", "--kind", "preservation_event", "--json"]));
     assert_eq!(q2["data"]["records"].as_array().unwrap().len(), 2, "{q2}");
-    let ops_after = std::fs::read_dir(r.join(".canon/migrate/ops"))
-        .map(|rd| rd.count())
-        .unwrap_or(0);
+    let ops_after = std::fs::read_dir(r.join(".canon/migrate/ops")).map_or(0, Iterator::count);
     assert_eq!(ops_after, 0, "op-journal cleaned idempotently");
 
     // 3. `canon context --json` publishes `preservation_event` with its PREMIS mapping
@@ -1408,7 +1406,7 @@ fn format_premis_02_refused_run_lock_contention_corrupt_partial_invalid_type_and
     let mismatch = canon(r, &["gate", "promote", "--json"]);
     assert_eq!(mismatch.status.code(), Some(2));
     let md = json_of(&mismatch);
-    assert_eq!(md["error"]["code"], "PLAN_STALE", "{md}");
+    assert_eq!(md["error"]["code"], "MIGRATION_CONFLICT", "{md}");
     assert_eq!(md["error"]["reason"], "JOURNAL_MISMATCH", "{md}");
     // Remove tampered op-journal for next sub-check
     std::fs::remove_dir_all(r.join(".canon/migrate/ops")).unwrap();

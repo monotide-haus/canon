@@ -127,17 +127,21 @@ fn attest(repo: &Path, id: &str) {
 /// `outcome`, only the commit it reviewed. Written now, so after every
 /// evidence record already in the ledger.
 fn plant_legacy_review(repo: &Path, id: &str, pin: &str) {
-    let legacy = serde_json::json!({
-        "schema": 1,
+    let mut legacy = serde_json::json!({
+        "schema": 3,
         "kind": "review",
         "at": chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Micros, true),
         "actor": {"agent_id": "reviewer-2", "role": "reviewer"},
+        "authority": "unapproved-policy",
+        "activity": "scenario-review",
         "project_id": "root",
         "scenario_id": id,
         "reviewer": "reviewer-2",
         "pin": pin,
         "provenance_ref": {"upstream_ref": "docs/plan.md#review"},
     });
+    let digest = canon_model::jcs::record_jcs_digest(&legacy).unwrap();
+    legacy["digest"] = serde_json::json!(digest);
     let relative =
         canon_store::partition::expected_relative_path(RecordKind::Review, &legacy).unwrap();
     let path = repo.join(".canon/ledger").join(relative);
@@ -226,7 +230,7 @@ fn migrate_pins_01_a_current_legacy_review_counts_only_after_migrate() {
         let review = &reviews_of(repo, id)[0];
         assert!(review["pins"]["checks"].is_array(), "{review}");
         assert_eq!(
-            review["pins"]["checks"][0]["verdict"], "faithful",
+            review["pins"]["checks"][0]["verification"], "faithful",
             "{review}"
         );
         assert_eq!(
@@ -420,11 +424,13 @@ fn migrate_pins_06_a_record_pinned_review_converts_when_its_evidence_is_still_th
         serde_json::json!({"key": canon_cli::migrate_names::v029::evidence_key(&body), "digest": canon_cli::migrate_names::v029::typed_digest12(&record)})
     };
     for id in ["cart.add.01", "cart.add.02"] {
-        let review = serde_json::json!({
-            "schema": 1,
+        let mut review = serde_json::json!({
+            "schema": 3,
             "kind": "review",
             "at": chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Micros, true),
             "actor": {"agent_id": "reviewer-2", "role": "reviewer", "session_id": "sess-review"},
+            "authority": "unapproved-policy",
+            "activity": "scenario-review",
             "project_id": "root",
             "scenario_id": id,
             "reviewer": "reviewer-2",
@@ -432,6 +438,8 @@ fn migrate_pins_06_a_record_pinned_review_converts_when_its_evidence_is_still_th
             "provenance_ref": {"upstream_ref": "docs/plan.md#review"},
             "pins": {"scenario_digest": scenario_digest(id), "scenario_digest_scope": "scenario", "evidence": [evidence_pin(id)]},
         });
+        let digest = canon_model::jcs::record_jcs_digest(&review).unwrap();
+        review["digest"] = serde_json::json!(digest);
         let path = repo.join(".canon/ledger").join(
             canon_store::partition::expected_relative_path(RecordKind::Review, &review).unwrap(),
         );
@@ -449,7 +457,7 @@ fn migrate_pins_06_a_record_pinned_review_converts_when_its_evidence_is_still_th
         "{converted}"
     );
     assert_eq!(
-        converted["pins"]["checks"][0]["verdict"], "faithful",
+        converted["pins"]["checks"][0]["verification"], "faithful",
         "{converted}"
     );
     assert!(converted["pins"].get("evidence").is_none(), "{converted}");
@@ -526,17 +534,21 @@ fn migrate_pins_07_a_moved_root_is_searched_at_its_former_path_and_only_for_its_
                 "impl-agent",
             ],
         );
-        let legacy = serde_json::json!({
-            "schema": 1,
+        let mut legacy = serde_json::json!({
+            "schema": 3,
             "kind": "review",
             "at": chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Micros, true),
             "actor": {"agent_id": "reviewer-2", "role": "reviewer"},
+            "authority": "unapproved-policy",
+            "activity": "scenario-review",
             "project_id": project,
             "scenario_id": "cart.add.01",
             "reviewer": "reviewer-2",
             "pin": pin,
             "provenance_ref": {"upstream_ref": "docs/plan.md#review"},
         });
+        let digest = canon_model::jcs::record_jcs_digest(&legacy).unwrap();
+        legacy["digest"] = serde_json::json!(digest);
         let path = repo.join(".canon/ledger").join(
             canon_store::partition::expected_relative_path(RecordKind::Review, &legacy).unwrap(),
         );

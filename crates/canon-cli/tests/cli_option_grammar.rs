@@ -63,6 +63,8 @@ const PLACEHOLDERS: &[&str] = &[
     "HASH",
     "ID",
     "LIMIT",
+    "MEANING",
+    "SHA256",
     "JSON|FILE|-",
     "FORMAT:PATH", // used by table rows
     "COLLECTION",

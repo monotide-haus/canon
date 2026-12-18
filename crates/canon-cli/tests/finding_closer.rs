@@ -46,6 +46,12 @@ fn git(repo: &Path, args: &[&str]) {
 fn repo() -> TempDir {
     let dir = TempDir::new().expect("a temp dir");
     std::fs::write(dir.path().join("canon.yaml"), CANON_YAML).expect("canon.yaml");
+    std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
+    std::fs::write(
+        dir.path().join(canon_model::paths::FORMAT_FILE),
+        format!("{}\n", canon_model::paths::FORMAT_VERSION),
+    )
+    .unwrap();
     git(dir.path(), &["init", "-q", "-b", "main"]);
     git(dir.path(), &["add", "-A"]);
     git(dir.path(), &["commit", "-q", "-m", "initial"]);
@@ -321,8 +327,7 @@ fn finding_closer_04_after_the_refusal_the_finding_is_open_and_its_blocker_still
         "spec_coverage:\n  require_evidence: true\n  require_review: {}\n",
     )
     .unwrap();
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Subject,
         Utc::now(),
         Actor::new("canon", RoleId::parse("implementer").unwrap()),

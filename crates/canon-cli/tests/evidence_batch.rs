@@ -298,8 +298,7 @@ fn evidence_add_82_unindexed_ids_are_named_and_skipped() {
 fn evidence_add_83_a_batch_with_nothing_to_record_or_a_marker_is_refused() {
     let dir = shop_repo("  @subject:demo\n");
     let repo = dir.path();
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Subject,
         Utc::now(),
         Actor::new("canon", RoleId::parse("implementer").unwrap()),

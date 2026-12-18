@@ -1,0 +1,14 @@
+{
+  "actor": {
+    "agent_id": "canon-inventory-sync"
+  },
+  "at": "2026-10-08T17:16:47.859042Z",
+  "authority": "unrecorded",
+  "digest": "sha256:4587079ea33ce51130591de4b729b8808b0b7776fac2d85a2aac3de5dfbe0c6d",
+  "kind": "scenario",
+  "project_id": "root",
+  "scenario_id": "cart.add.02",
+  "schema": 2,
+  "source_digest": "91b6f9336e069cc1990968d1a8e9a8e232f8b735e8249ce01baf8980d1a22a9e",
+  "title": "Adding an item twice raises its quantity"
+}

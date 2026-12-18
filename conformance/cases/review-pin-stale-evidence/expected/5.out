@@ -5,4 +5,4 @@ unreviewed-promotion (1):
 
 advisory: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
 
-alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=1, no-digest=1) complete(verified=1/1, unverified=0)
+alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=2, no-digest=0) complete(verified=1/1, unverified=0)

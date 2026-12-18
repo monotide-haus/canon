@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon-plan-import-canon"
+  },
+  "at": "2026-10-21T11:55:37.524464016Z",
+  "authority": "unrecorded",
+  "change_id": "a",
+  "digest": "sha256:984670a5848c588315f296f8963c48aa7dd943f6663f4dbddc24367a568caaa7",
+  "kind": "change",
+  "schema": 3,
+  "status": "proposed",
+  "subject_ids": [
+    "s"
+  ],
+  "summary": "A",
+  "title": "a"
+}

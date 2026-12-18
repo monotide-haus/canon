@@ -36,9 +36,9 @@ impl SigningFixture {
         fs::create_dir_all(&canon_dir)?;
         let rng = SystemRandom::new();
         let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng)
-            .map_err(|_| "Ed25519 key generation failed")?;
+            .map_err(|err| format!("Ed25519 key generation failed: {err}"))?;
         let keypair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref())
-            .map_err(|_| "Ed25519 key decode failed")?;
+            .map_err(|err| format!("Ed25519 key decode failed: {err}"))?;
         let raw: [u8; 32] = keypair.public_key().as_ref().try_into()?;
         let spki_der = ed25519_spki_der(&raw);
         let fingerprint = ed25519_spki_fingerprint(&spki_der)?;

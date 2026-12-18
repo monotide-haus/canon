@@ -11,6 +11,7 @@ use std::time::Duration;
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+mod support;
 
 use canon_model::{
     Actor, Change, ChangeId, ChangeStatus, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId,
@@ -158,7 +159,7 @@ fn repo_custom(policy: &str, approved: bool, late: impl FnOnce(&Path)) -> TempDi
     let ledger = GitTier::new(r.join(".canon/ledger"));
     let at = Utc::now() - Span::seconds(600);
     for change in ["add-engine", "bump-client"] {
-        let envelope = Envelope::new(1, RecordKind::Change, at, actor("importer", "planner"));
+        let envelope = Envelope::current(RecordKind::Change, at, actor("importer", "planner"));
         ledger
             .write(&Change::new(
                 envelope,
@@ -169,7 +170,7 @@ fn repo_custom(policy: &str, approved: bool, late: impl FnOnce(&Path)) -> TempDi
             ))
             .unwrap();
     }
-    let envelope = Envelope::new(1, RecordKind::Subject, at, actor("canon", "implementer"));
+    let envelope = Envelope::current(RecordKind::Subject, at, actor("canon", "implementer"));
     let subject = Subject::new(
         envelope,
         SubjectId::parse("demo").unwrap(),
@@ -186,11 +187,9 @@ fn repo_custom(policy: &str, approved: bool, late: impl FnOnce(&Path)) -> TempDi
             .collect(),
     );
     ledger.write(&subject).unwrap();
-    write(
-        r,
-        ".canon/changes/add-engine/brief.md",
-        "## Why\n\nSeeded.\n\nApproved: Journey 2026-10-12 — \"go\"\n",
-    );
+    let seeded_brief = "## Why\n\nSeeded.\n\nApproved: Journey 2026-10-12 — \"go\"\n";
+    write(r, ".canon/changes/add-engine/brief.md", seeded_brief);
+    support::seed_approved_change_state(r, "add-engine", seeded_brief);
     write(r, CHORE_BRIEF, CHORE);
     commit_all(r, "setup");
     if approved {

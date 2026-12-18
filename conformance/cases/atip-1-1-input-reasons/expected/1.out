@@ -1,3 +1,4 @@
 canon init: wrote ./canon.yaml
+canon init: wrote ./.canon/format
 canon init: no harness detected (no .claude, .codex, .omp or .pi directory), so no canon skill is installed; choose with `canon skills-install --harness claude` (once for each of claude, codex, omp, pi) or `canon skills-install --no-harness`
 next: canon subjects create --id <id> --domain <domain> --title "<title>" --actor <unit> --session <session> — no subject exists yet; a subject is the unit status, review and shipping track

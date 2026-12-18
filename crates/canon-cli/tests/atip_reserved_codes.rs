@@ -57,9 +57,8 @@ fn atip_crate12_14_the_core_codes_canon_registers_have_the_refused_and_retryable
             None => left_out.push(core.code),
         }
     }
-    assert_eq!(
-        left_out,
-        ["IDEMPOTENCY_KEY_CONFLICT"],
-        "canon takes no idempotency key"
+    assert!(
+        left_out.is_empty(),
+        "canon registers every core code including IDEMPOTENCY_KEY_CONFLICT: {left_out:?}"
     );
 }

@@ -239,8 +239,7 @@ fn write_approved_change_state(
     let ledger = GitTier::new(repo.join(".canon/ledger"));
     let existing = ledger
         .read(&canon_store::tier::TierQuery::kind(RecordKind::ChangeState))
-        .map(|r| r.records)
-        .unwrap_or_default();
+        .map_or_default(|r| r.records);
     let supersedes = existing
         .iter()
         .filter_map(|raw| serde_json::from_value::<canon_model::ChangeState>(raw.0.clone()).ok())
@@ -912,7 +911,7 @@ fn gate_approval_tree_09_a_line_from_before_0_37_is_read_with_no_error_and_no_ne
             r,
             "bump-client",
             &approved,
-            dt + Span::seconds(idx as i64),
+            dt + Span::seconds(i64::try_from(idx).unwrap()),
             relay.as_ref(),
         );
         assert!(!approval_line(&approved).contains("code tree"));

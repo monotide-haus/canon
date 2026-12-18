@@ -1,0 +1,15 @@
+{
+  "actor": {
+    "agent_id": "canon-inventory-sync"
+  },
+  "at": "2026-10-08T17:13:52.225801Z",
+  "authority": "unrecorded",
+  "case": "golden",
+  "digest": "sha256:7b1d087dbd79240138be5c2e3bea59c34fa3f3b91247b66b0ee9741989499757",
+  "kind": "scenario",
+  "project_id": "root",
+  "scenario_id": "cart.remove.01",
+  "schema": 2,
+  "source_digest": "a6cffac277375d829eb190063a308a5b3ec0f15419552ed1de4d4b77427b4c72",
+  "title": "Removing an item empties its line"
+}

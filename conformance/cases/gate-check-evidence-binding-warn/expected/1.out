@@ -8,4 +8,4 @@ experimental evidence binding (warn, requires artifact): report 1, artifact 0, a
   1 advisory(ies) — not failing the gate:
   warn cart.add.02 — latest evidence is attested but experimental evidence binding requires artifact — bind it with `canon evidence add --artifact <path>` or `--report <junit|cucumber>:<path>`
 
-alcoa+: original(report-bound=1, artifact-only=0, no-bound-source=0, no-digest=1) complete(verified=2/2, unverified=0)
+alcoa+: original(report-bound=1, artifact-only=0, no-bound-source=1, no-digest=0) complete(verified=2/2, unverified=0)

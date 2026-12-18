@@ -78,6 +78,7 @@ fn repo() -> TempDir {
     git(dir.path(), &["init", "-q", "-b", "main"], None);
     std::fs::write(dir.path().join("canon.yaml"), CANON_YAML).unwrap();
     std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
+    std::fs::write(dir.path().join(".canon/format"), "0.58\n").unwrap();
     std::fs::write(dir.path().join(".canon/policy.yaml"), POLICY).unwrap();
     dir
 }
@@ -109,8 +110,7 @@ fn actor(id: &str, role: &str) -> Actor {
 }
 
 fn seed_subject(repo: &Path, status: SubjectStatus, changes: &[&str]) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Subject,
         at("2026-01-01T00:00:00Z"),
         actor("canon", "implementer"),
@@ -132,8 +132,7 @@ fn seed_subject(repo: &Path, status: SubjectStatus, changes: &[&str]) {
     );
     ledger(repo).write(&subject).unwrap();
     for change in changes {
-        let envelope = Envelope::new(
-            1,
+        let envelope = Envelope::current(
             RecordKind::Change,
             at("2026-01-01T00:00:00Z"),
             actor("importer", "planner"),
@@ -154,6 +153,10 @@ fn write_brief(repo: &Path, change: &str, text: &str) {
     let dir = repo.join(".canon/changes").join(change);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("brief.md"), text).unwrap();
+    if let Some(line) = canon_ingest::markdown::field(text, "Approved:") {
+        let when = canon_cli::brief::approved_at(line).unwrap_or_else(|| at("2026-01-20T00:00:00Z"));
+        support::seed_approved_change_state_at(repo, change, text, when);
+    }
 }
 
 fn feature_brief(repo: &Path, change: &str) {
@@ -194,8 +197,7 @@ fn write_scenario(repo: &Path, id: &str, flows: &[&str], provenance: &str) {
 }
 
 fn evidence(repo: &Path, scenario: &str, verdict: EvidenceVerdict, sha: Option<&str>) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Evidence,
         at("2026-02-03T00:00:00Z"),
         actor("impl-agent", "implementer"),
@@ -235,8 +237,7 @@ fn review(repo: &Path, scenario: &str) {
 }
 
 fn blocker(repo: &Path, change: &str) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Finding,
         at("2026-02-04T00:00:00Z"),
         actor("reviewer-2", "reviewer"),
@@ -256,21 +257,36 @@ fn blocker(repo: &Path, change: &str) {
 
 /// A `change_state` record as `canon change defer|drop|reopen` writes it, at an explicit time.
 fn seed_state(repo: &Path, change: &str, state: ChangeDecision, when: &str) {
+    let existing = ledger(repo)
+        .read(&canon_store::tier::TierQuery::kind(RecordKind::ChangeState))
+        .map_or_default(|r| {
+            r.records
+                .into_iter()
+                .filter_map(|raw| serde_json::from_value::<ChangeState>(raw.0).ok())
+                .filter(|cs| cs.change_id.as_str() == change)
+                .collect::<Vec<_>>()
+        });
+    let group: Vec<&ChangeState> = existing.iter().collect();
+    let cid = ChangeId::parse(change).unwrap();
+    let prev = canon_gate::set_aside::resolve_chain_head(&cid, &group)
+        .ok()
+        .flatten()
+        .and_then(|h| h.envelope.digest.clone());
     let envelope = Envelope::current(
         RecordKind::ChangeState,
         at(when),
         actor("someone", "planner"),
     );
-    ledger(repo)
-        .write(&ChangeState::new(
-            envelope,
-            ChangeId::parse(change).unwrap(),
-            state,
-            "measured: the job is slower",
-            vec!["https://example.com/pr/147".to_string()],
-            "journey",
-        ))
-        .unwrap();
+    let mut record = ChangeState::new(
+        envelope,
+        cid,
+        state,
+        "measured: the job is slower",
+        vec!["https://example.com/pr/147".to_string()],
+        "journey",
+    );
+    record.supersedes = prev;
+    ledger(repo).write(&record).unwrap();
 }
 
 fn json_of(o: &Output) -> Value {
@@ -900,13 +916,22 @@ fn change_drop_23_a_tree_without_the_change_and_an_agent_without_the_humans_answ
         "journey",
         "--json",
     ];
+    let cs_before: Vec<_> = std::fs::read_dir(r.join(".canon/ledger/kind=change_state"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
     let out = run(r, &args);
     assert_eq!(out.status.code(), Some(2), "{}", stdout(&out));
     assert_eq!(json_of(&out)["error"]["code"], "CHANGE_NOT_FOUND");
-    assert!(
-        !r.join(".canon/ledger/kind=change_state").exists(),
-        "nothing was written"
-    );
+    let cs_after: Vec<_> = std::fs::read_dir(r.join(".canon/ledger/kind=change_state"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
+    assert_eq!(cs_after, cs_before, "nothing was written");
 
     let out = hermetic::canon()
         .args([
@@ -928,9 +953,12 @@ fn change_drop_23_a_tree_without_the_change_and_an_agent_without_the_humans_answ
         .unwrap();
     assert_eq!(out.status.code(), Some(2), "{}", stdout(&out));
     assert_eq!(json_of(&out)["error"]["code"], "ACTOR_DENIED");
-    assert!(
-        !r.join(".canon/ledger/kind=change_state").exists(),
-        "nothing was written"
-    );
+    let cs_after2: Vec<_> = std::fs::read_dir(r.join(".canon/ledger/kind=change_state"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
+    assert_eq!(cs_after2, cs_before, "nothing was written");
     let _ = Duration::seconds(0);
 }

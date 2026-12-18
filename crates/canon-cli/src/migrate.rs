@@ -329,13 +329,15 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
             return crate::cli_error::refused("CONFIG_REQUIRED", format!("`{}` does not exist; run it in a repo canon manages (`canon init` sets one up)", canon_yaml.display())).hint(atip::Hint::text("run `canon init` in the repository root first")).emit("canon migrate", json);
         }
     };
-    // 0.58b F1/F2/F3: format cutover migration, approval fold, SSH retirement, SQLite upgrade, crash-safe journal.
-    if let Some(code) = crate::migrate_058b::maybe_run(&repo, mode, &relay_args, json) {
+    // 0.58b F3: an unfinished 0.58b migration journal always resumes first.
+    if let Some(code) =
+        crate::migrate_058b::maybe_resume_active_journal(&repo, mode, &relay_args, json)
+    {
         return code;
     }
     let git = in_git_work_tree(&repo);
-    // 0.51 F9: the progress database's move is planned first. In remote mode it is the only step, and without the old file
-    // there is nothing `canon migrate` does there.
+    // 0.51 F9: the progress database's move is planned first. In remote mode, once the progress
+    // database has its 0.51 name, check whether 0.58b format migration is needed.
     let remote = canon_store::storage::StorageConfig::from_yaml(&text)
         .is_ok_and(|config| config.is_remote());
     let progress = match migrate_progress::plan(&repo, remote) {
@@ -343,6 +345,11 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
         Err(e) => return e.emit("canon migrate", json),
     };
     if remote {
+        if progress.is_empty() {
+            if let Some(code) = crate::migrate_058b::maybe_run(&repo, mode, &relay_args, json) {
+                return code;
+            }
+        }
         return run_remote(&repo, &progress, mode, log, json);
     }
     // 0.46 `storage-local-mode`: the removed placement keys go and `storage:` is written; every later step reads that text.
@@ -437,6 +444,26 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
             .emit("canon migrate", json)
         }
     };
+    // 0.58b F1/F2/F3: once earlier structural migrations (progress, storage, ledger naming,
+    // roots, brief format, retired kinds, legacy hooks) have no work, run 0.58b format cutover.
+    let has_pre_058b_work = !progress.is_empty()
+        || names.renames()
+        || !names.gitignore_lines.is_empty()
+        || !step.is_empty()
+        || !retired.is_empty()
+        || !briefs.is_empty()
+        || migrate_briefs::resume_backup(&repo).is_some()
+        || !plan.roots.is_empty()
+        || !plan.comments.is_empty()
+        || plan.providers.is_some()
+        || plan.lfs_attributes
+        || !plan.legacy.is_empty()
+        || config != text;
+    if !has_pre_058b_work {
+        if let Some(code) = crate::migrate_058b::maybe_run(&repo, mode, &relay_args, json) {
+            return code;
+        }
+    }
     let index_changes = index_changes(&repo, &plan, &names);
     print_plan(
         &repo,

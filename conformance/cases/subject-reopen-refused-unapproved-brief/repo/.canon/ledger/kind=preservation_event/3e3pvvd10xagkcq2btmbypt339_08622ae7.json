@@ -1,0 +1,54 @@
+{
+  "actor": {
+    "agent_id": "canon-migrate",
+    "role": "system"
+  },
+  "at": "2026-01-01T05:58:07Z",
+  "authority": "decision:direct",
+  "detail": "pre-migration fixity check passed across 9 record file(s)",
+  "digest": "sha256:984a4813ec6099d42a925ba0a0e4325c9dfa955a2b173fdb4b561a3b25a58eb9",
+  "event_type": "fixity check",
+  "idempotency_key": "fixity:sha256:14231cefbc8811a5060da5dc93aa8b58803b8a569beab6269198b66a6dbbab12",
+  "kind": "preservation_event",
+  "objects": [
+    {
+      "digest": "sha256:984e8ea34425ffb422e46dafe23598e1431bcdcd3206895e2045d4ed4812f26b",
+      "ref": ".canon/ledger/kind=evidence/root_scenario_checkout.pay.01_a0e26f3e.json"
+    },
+    {
+      "digest": "sha256:07fafe7989f4a13f4ad0a1615b9af1077cbe00d0d724dd7fa6e38a81c0d9891d",
+      "ref": ".canon/ledger/kind=evidence/root_scenario_checkout.pay.02_9eb8987a.json"
+    },
+    {
+      "digest": "sha256:b9533db136ccf162c588fce6ab1e97f51ee37c7389c642c1b6d03c56950d2ff2",
+      "ref": ".canon/ledger/kind=scenario/root_checkout.pay.01_6c3e2289.json"
+    },
+    {
+      "digest": "sha256:366d155d2dcc820b9ff1dbde9fd9c5fba2726318aa84ee494d155746f9864af3",
+      "ref": ".canon/ledger/kind=scenario/root_checkout.pay.02_29979df9.json"
+    },
+    {
+      "digest": "sha256:35efede88a6d18f3459c9208764f20e7f3532fe38020fc07053c1300f6aaee3a",
+      "ref": ".canon/ledger/kind=subject/checkout_3e895bb5.json"
+    },
+    {
+      "digest": "sha256:2fc807c88175da144b45e28fd6ee9db5dd2e58235dde0e8a2ae52302d800f650",
+      "ref": ".canon/ledger/kind=subject/checkout_87cac522.json"
+    },
+    {
+      "digest": "sha256:6e4a7590f479d355537ac6e285a30b6ba9a69fbe7a0c219f58a361fbf8b09a34",
+      "ref": ".canon/ledger/kind=subject/checkout_a940516f.json"
+    },
+    {
+      "digest": "sha256:7deb9e61e7d17e28161b2169f3c8c87e0fdb62f01d9d0d5679eefce71d376834",
+      "ref": ".canon/ledger/kind=subject/checkout_e57a4c4d.json"
+    },
+    {
+      "digest": "sha256:62cc9a6f1f8c93fe8b555212e4ba50c9539716ca6b0002d91288a3e15ba8f2e1",
+      "ref": ".canon/ledger/kind=subject/checkout_fd573dda.json"
+    }
+  ],
+  "operation_id": "3E3PVVD10XAGKCQ2BTMBYPT339",
+  "outcome": "success",
+  "schema": 1
+}

@@ -2602,7 +2602,6 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
-          "PLAN_STALE",
           "POLICY_APPROVAL_FAILED",
           "POLICY_INVALID",
           "RECORD_CORRUPT",
@@ -12706,7 +12705,6 @@
           "PLAN_CORPUS_INVALID",
           "PLAN_CORPUS_UNAVAILABLE",
           "PLAN_SOURCES_REQUIRED",
-          "PLAN_STALE",
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
           "RECORD_CORRUPT",
@@ -14937,6 +14935,24 @@
           ]
         ],
         "schemas": {
+          "ApprovalKey": {
+            "description": "Signing key descriptor embedded in every DSSE approval statement (D3).",
+            "properties": {
+              "algorithm": {
+                "description": "Must be `\"ed25519\"`.",
+                "type": "string"
+              },
+              "fingerprint": {
+                "description": "`sha256:<64-lower-hex>` over the signer's Ed25519 SPKI DER bytes.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "algorithm",
+              "fingerprint"
+            ],
+            "type": "object"
+          },
           "EvidenceApprovalPayloadReport": {
             "description": "`canon evidence approval-payload --json`: the DSSE 1.0.2 statement and PAE bytes an external signer signs.",
             "properties": {
@@ -14968,7 +14984,9 @@
                 "description": "Example external signing command (Canon never reads private keys).",
                 "type": "string"
               },
-              "statement": true,
+              "statement": {
+                "$ref": "#/schemas/RiskApprovalStatement"
+              },
               "surface": {
                 "items": {
                   "type": "string"
@@ -15062,6 +15080,68 @@
             "required": [
               "approver",
               "approvalAt"
+            ],
+            "type": "object"
+          },
+          "RiskApprovalStatement": {
+            "description": "Risk-approval DSSE statement (`application/vnd.canon.risk-approval+json`).",
+            "properties": {
+              "artifact_sha": {
+                "type": "string"
+              },
+              "effects": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "key": {
+                "$ref": "#/schemas/ApprovalKey"
+              },
+              "meaning": {
+                "type": "string"
+              },
+              "project": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "role": {
+                "type": "string"
+              },
+              "run": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "signed_at": {
+                "type": "string"
+              },
+              "signer": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "surface": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "signer",
+              "signed_at",
+              "meaning",
+              "key",
+              "subject",
+              "artifact_sha",
+              "surface",
+              "effects",
+              "role"
             ],
             "type": "object"
           }
@@ -18820,8 +18900,6 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "FORMAT_CHECK_FAILED",
-          "MIGRATION_CONFLICT",
-          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -19584,8 +19662,8 @@
           "CONFIG_UNAVAILABLE",
           "EVIDENCE_STALE",
           "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
           "OWNER_DENIED",
-          "PLAN_STALE",
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
           "RECORD_CORRUPT",
@@ -23661,7 +23739,6 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
-          "PLAN_STALE",
           "POLICY_APPROVAL_FAILED",
           "POLICY_DENIED",
           "POLICY_INVALID",
@@ -28141,7 +28218,6 @@
           "MIGRATION_INVALID",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
-          "PLAN_STALE",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -35933,6 +36009,24 @@
           ]
         ],
         "schemas": {
+          "ApprovalKey": {
+            "description": "Signing key descriptor embedded in every DSSE approval statement (D3).",
+            "properties": {
+              "algorithm": {
+                "description": "Must be `\"ed25519\"`.",
+                "type": "string"
+              },
+              "fingerprint": {
+                "description": "`sha256:<64-lower-hex>` over the signer's Ed25519 SPKI DER bytes.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "algorithm",
+              "fingerprint"
+            ],
+            "type": "object"
+          },
           "Input": {
             "additionalProperties": false,
             "properties": {
@@ -36022,7 +36116,9 @@
               "signingCommand": {
                 "type": "string"
               },
-              "statement": true,
+              "statement": {
+                "$ref": "#/schemas/StrategyApprovalStatement"
+              },
               "subject": {
                 "description": "The signed subject, `strategy:<id>`.",
                 "type": "string"
@@ -36040,6 +36136,85 @@
               "instructions"
             ],
             "title": "StrategyApprovalPayloadReport",
+            "type": "object"
+          },
+          "StrategyApprovalStatement": {
+            "anyOf": [
+              {
+                "$ref": "#/schemas/StrategyPromotionStatement"
+              },
+              {
+                "$ref": "#/schemas/StrategyRollbackStatement"
+              }
+            ],
+            "description": "Typed DSSE statement embedded in `canon strategies approval-payload --json`."
+          },
+          "StrategyPromotionStatement": {
+            "description": "Strategy-promotion DSSE statement (`application/vnd.canon.strategy-promotion+json`).",
+            "properties": {
+              "approver_role": {
+                "type": "string"
+              },
+              "evaluation_digest": {
+                "type": "string"
+              },
+              "key": {
+                "$ref": "#/schemas/ApprovalKey"
+              },
+              "meaning": {
+                "type": "string"
+              },
+              "signed_at": {
+                "type": "string"
+              },
+              "signer": {
+                "type": "string"
+              },
+              "strategy": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "signer",
+              "signed_at",
+              "meaning",
+              "key",
+              "strategy",
+              "evaluation_digest",
+              "approver_role"
+            ],
+            "type": "object"
+          },
+          "StrategyRollbackStatement": {
+            "description": "Strategy-rollback DSSE statement (`application/vnd.canon.strategy-rollback+json`).",
+            "properties": {
+              "key": {
+                "$ref": "#/schemas/ApprovalKey"
+              },
+              "meaning": {
+                "type": "string"
+              },
+              "reason_digest": {
+                "type": "string"
+              },
+              "signed_at": {
+                "type": "string"
+              },
+              "signer": {
+                "type": "string"
+              },
+              "strategy": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "signer",
+              "signed_at",
+              "meaning",
+              "key",
+              "strategy",
+              "reason_digest"
+            ],
             "type": "object"
           }
         }
@@ -36143,7 +36318,6 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
-          "PLAN_STALE",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -36529,7 +36703,6 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
-          "PLAN_STALE",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -46732,6 +46905,11 @@
                 "fix": "Fix the policy write failure before retrying the approval.",
                 "meaning": "the policy approval could not be recorded",
                 "reason": "POLICY_APPROVAL_FAILED"
+              },
+              {
+                "fix": "Check that `.canon/` is writable and retry the approval.",
+                "meaning": "an approval record or operation journal step could not be written",
+                "reason": "WRITE_FAILED"
               }
             ],
             "refused": false,
@@ -47694,6 +47872,13 @@
             "retryable": false
           },
           {
+            "code": "IDEMPOTENCY_KEY_CONFLICT",
+            "fix": "Reuse the key only for the identical request, or choose a fresh `--idempotency-key` for a different payload.",
+            "meaning": "the `--idempotency-key` was already recorded for a different payload; nothing was written",
+            "refused": true,
+            "retryable": false
+          },
+          {
             "code": "INGEST_FAILED",
             "fix": "Read the error message, fix the named source or input, then run the ingest again.",
             "meaning": "an ingest command failed",
@@ -47979,6 +48164,11 @@
                 "fix": "Nothing to restore: `.canon/migrate/progress.db.before` was never created or was already pruned.",
                 "meaning": "no pre-migration progress backup exists at `.canon/migrate/progress.db.before` (or its manifest is missing)",
                 "reason": "BACKUP_MISSING"
+              },
+              {
+                "fix": "Inspect the unexpected modification under `.canon/` named in the error before retrying.",
+                "meaning": "an unfinished operation journal under `.canon/migrate/ops/` found bytes matching neither its recorded before-state nor its recorded after-state; nothing was written",
+                "reason": "JOURNAL_MISMATCH"
               },
               {
                 "fix": "Resume with `canon migrate --commit --plan-digest <digest>`, publish with `canon remote publish`, or roll back with `canon migrate --abort`.",

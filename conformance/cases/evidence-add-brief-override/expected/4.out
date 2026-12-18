@@ -5,4 +5,4 @@ advisory: policy not approved: .canon/policy.yaml has no approval record (.canon
 brief overrides: 1 evidence record(s) attested before their brief was approved — not failing the gate:
   evidence for checkout.pay.01 was attested by `lead` at <ts> while the brief of checkout was not approved (override: the human approved in chat; the line follows)
 
-alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=1, no-digest=1) complete(verified=2/2, unverified=0)
+alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=2, no-digest=0) complete(verified=2/2, unverified=0)

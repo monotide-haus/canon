@@ -8,20 +8,21 @@ Arguments:
   [CHANGE_ID]...  The changes to approve, one answer for all, none written unless every one is approvable (default: the repo's only live change)
 
 Options:
-      --approver <NAME>       Who approved (the human, not the agent). Required unless --delegated
-      --as <ROLE>             The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given [possible values: planner, implementer, reviewer, orchestrator]
-      --json                  Output JSON instead of the human-readable form
-      --note <TEXT>           The human's own words. Required unless --delegated
-      --input <JSON|FILE|->   The arguments as JSON: an object (one run) or an array / NDJSON file or `-` (a batch); keys are the argument names in camelCase
-      --relayed-via <NAME>    Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may run the call only with it
-      --relay-ref <REF>       With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed approvals, recorded in format-2 `approval-relay.json` beside the brief
-      --actor <ACTOR_ID>      With --relayed-via or --delegated, the agent's actor id (default: the CANON_ACTOR environment variable) [env: CANON_ACTOR=canon]
-      --digest <DIGEST>       With --relayed-via, the digest `canon briefs get --body` showed the human, as `<change>=<sha256:digest>`, once per change; a brief whose digest differs is refused
-      --delegated             Approve under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a human's answer: the declared role (--as or CANON_ROLE) must hold a `brief-approve` entry, and the latest plan review of each brief (`canon reviews brief`) must be an `approve` by another actor with no open blocker finding. Takes no --approver, --note, --relayed-via or --digest; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written
-      --session <SESSION_ID>  With --delegated, the approving session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief [env: CANON_SESSION=]
-      --repo <DIR>            The repo to act on (default: the nearest ancestor directory holding a canon.yaml)
-  -h, --help                  Print help
-  -V, --version               Print version
+      --approver <NAME>        Who approved (the human, not the agent). Required unless --delegated
+      --as <ROLE>              The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given [possible values: planner, implementer, reviewer, orchestrator]
+      --json                   Output JSON instead of the human-readable form
+      --note <TEXT>            The human's own words. Required unless --delegated
+      --input <JSON|FILE|->    The arguments as JSON: an object (one run) or an array / NDJSON file or `-` (a batch); keys are the argument names in camelCase
+      --relayed-via <NAME>     Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may run the call only with it
+      --relay-ref <REF>        With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed approvals, recorded in format-2 `approval-relay.json` beside the brief
+      --actor <ACTOR_ID>       With --relayed-via or --delegated, the agent's actor id (default: the CANON_ACTOR environment variable) [env: CANON_ACTOR=canon]
+      --digest <DIGEST>        With --relayed-via, the digest `canon briefs get --body` showed the human, as `<change>=<sha256:digest>`, once per change; a brief whose digest differs is refused
+      --delegated              Approve under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a human's answer: the declared role (--as or CANON_ROLE) must hold a `brief-approve` entry, and the latest plan review of each brief (`canon reviews brief`) must be an `approve` by another actor with no open blocker finding. Takes no --approver, --note, --relayed-via or --digest; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written
+      --session <SESSION_ID>   With --delegated, the approving session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief [env: CANON_SESSION=]
+      --idempotency-key <KEY>  Optional idempotency key for the co-approved `policy assignment` preservation event
+      --repo <DIR>             The repo to act on (default: the nearest ancestor directory holding a canon.yaml)
+  -h, --help                   Print help
+  -V, --version                Print version
 
 Examples:
   canon briefs approve add-login --approver Ana --note 'Go. Ship the failure flow too.'

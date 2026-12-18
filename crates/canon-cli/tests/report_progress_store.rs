@@ -6,6 +6,7 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+mod support;
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -101,7 +102,8 @@ fn fresh_repo_with_tasks() -> tempfile::TempDir {
     let brief = repo.join(".canon/changes/add-login/brief.md");
     let mut text = fs::read_to_string(&brief).unwrap();
     text.push_str("\nApproved: journey 2026-10-12 — \"go\"\n");
-    fs::write(&brief, text).unwrap();
+    fs::write(&brief, &text).unwrap();
+    support::seed_approved_change_state(repo, "add-login", &text);
     ok(run_canon(&["ingest-plans"], repo), "ingest-plans");
     dir
 }

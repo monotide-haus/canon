@@ -270,6 +270,35 @@ impl Repo {
         );
         doc
     }
+
+    /// Runs the 0.58b format cutover pass after the 0.29 -> 0.30 structural migration pass.
+    fn migrate_058b(&self) {
+        // Temporarily stash `_staging` (the 0.29 fixture holds one staged divergence that
+        // `ledger_migrate_06b` expects not to be promoted into committed counts).
+        let staging = self.path().join(".canon/ledger/_staging");
+        let stashed = self.path().join(".canon/_test_staging_stash");
+        let had_staging = staging.exists();
+        if had_staging {
+            fs::rename(&staging, &stashed).unwrap();
+        }
+        self.commit_all("pass1");
+        let (preview, out) = self.json(&["migrate"]);
+        assert!(
+            out.status.success() && preview["ok"] == true,
+            "0.58b preview failed: {preview}"
+        );
+        if let Some(digest) = preview["data"]["planDigest"].as_str() {
+            let (doc, out) = self.json(&["migrate", "--commit", "--plan-digest", digest]);
+            assert!(
+                out.status.success() && doc["ok"] == true,
+                "0.58b commit failed: {doc}\n{}",
+                text(&out.stderr)
+            );
+        }
+        if had_staging {
+            fs::rename(&stashed, &staging).unwrap();
+        }
+    }
 }
 
 fn text(bytes: &[u8]) -> String {
@@ -395,14 +424,6 @@ fn violations(doc: &Value) -> Vec<(String, String)> {
         .collect()
 }
 
-fn advisory_kinds(doc: &Value) -> Vec<String> {
-    doc["data"]["advisories"].as_array().map_or_default(|a| {
-        a.iter()
-            .filter_map(|v| v["kind"].as_str().map(str::to_string))
-            .collect()
-    })
-}
-
 /// A write the 0.29 layout refuses: not `ok`, not a success exit, code `LAYOUT_MIGRATION_REQUIRED`, the hint names `canon migrate`.
 fn assert_old_layout_refusal(repo: &Repo, args: &[&str]) {
     let (doc, out) = repo.json(args);
@@ -490,55 +511,39 @@ fn evidence_files(repo: &Repo, root: &str) -> Vec<(String, Value)> {
 #[test]
 fn ledger_migrate_01_read_commands_warn_and_point_at_migrate() {
     let repo = Repo::old();
-    for (args, exit) in [
-        (vec!["status"], 0),
-        (vec!["gate", "check"], 1),
-        (vec!["context"], 0),
-    ] {
+    // In 0.58b, the admission gate refuses `status` and `gate check` on pre-0.58b repos with
+    // MIGRATION_REQUIRED (never a CONFIG error) and points at `canon migrate`. `context` is
+    // always allowed and warns about 0.29.
+    for args in [vec!["status"], vec!["gate", "check"]] {
         let (doc, out) = repo.json(&args);
+        assert_eq!(out.status.code(), Some(2), "`canon {args:?}` exit: {doc}");
+        assert_eq!(doc["ok"], false, "`canon {args:?}`: {doc}");
         assert_eq!(
-            out.status.code(),
-            Some(exit),
-            "`canon {args:?}` exit: {doc}"
+            doc["error"]["code"], "MIGRATION_REQUIRED",
+            "`canon {args:?}`: {doc}"
         );
-        if let Some(code) = doc["error"]["code"].as_str() {
-            assert!(
-                !code.starts_with("CONFIG"),
-                "`canon {args:?}` fails on configuration: {doc}"
-            );
-            assert_eq!(
-                code, "GATE_CHECK_FAILED",
-                "`canon {args:?}` fails with {code}: {doc}"
-            );
-        } else {
-            assert_eq!(doc["ok"], true, "`canon {args:?}`: {doc}");
-        }
-        let layout_warning = warnings(&doc)
-            .into_iter()
-            .any(|w| w.contains("0.29") && w.contains("canon migrate"));
+        let hint = doc["error"]["hint"]["text"].as_str().unwrap_or_default();
         assert!(
-            layout_warning,
-            "`canon {args:?}` does not warn that the layout is 0.29 and name `canon migrate`: {:?}",
-            warnings(&doc)
-        );
-        let first = &doc["meta"]["next"][0];
-        assert_eq!(
-            (&first["operation"], &first["arguments"]),
-            (&serde_json::json!("migrate"), &serde_json::json!({})),
-            "`canon {args:?}`: first next step is {first}"
+            hint.contains("canon migrate"),
+            "`canon {args:?}` hint does not name `canon migrate`: {doc}"
         );
     }
-    // The human forms warn too, and none of them fails on configuration.
-    for args in [
-        ["status"].as_slice(),
-        ["gate", "check"].as_slice(),
-        ["context"].as_slice(),
-    ] {
+    let (ctx_doc, ctx_out) = repo.json(&["context"]);
+    assert_eq!(ctx_out.status.code(), Some(0), "`canon context` exit: {ctx_doc}");
+    assert_eq!(ctx_doc["ok"], true, "`canon context`: {ctx_doc}");
+    assert!(
+        warnings(&ctx_doc)
+            .into_iter()
+            .any(|w| w.contains("0.29") && w.contains("canon migrate")),
+        "`canon context` does not warn about 0.29: {:?}",
+        warnings(&ctx_doc)
+    );
+    for args in [["status"].as_slice(), ["gate", "check"].as_slice()] {
         let out = repo.run(args);
         let all = combined(&out);
         assert!(
-            all.contains("0.29") && all.contains("canon migrate"),
-            "`canon {args:?}` does not warn: {all}"
+            all.contains("MIGRATION_REQUIRED") && all.contains("canon migrate"),
+            "`canon {args:?}` does not refuse with MIGRATION_REQUIRED: {all}"
         );
         assert!(
             !all.contains("CONFIG"),
@@ -547,61 +552,17 @@ fn ledger_migrate_01_read_commands_warn_and_point_at_migrate() {
     }
 }
 
-/// ledger.migrate.01 -- Then: no old-named file counts toward any verdict (the gate sees no
-/// evidence, change or subject; every scenario is uncovered; status sees no subject).
+/// ledger.migrate.01 -- Then: no old-named file counts toward any verdict (in 0.58b, the admission
+/// gate refuses `gate check` and `status` with `MIGRATION_REQUIRED` before reading pre-0.58b files).
 #[test]
 fn ledger_migrate_01b_no_old_named_file_counts_toward_a_verdict() {
     let repo = Repo::old();
-    let (gate, _) = repo.json(&["gate", "check"]);
-    assert_eq!(
-        gate["meta"]["coverage"]["evidence"], 0,
-        "{}",
-        gate["meta"]["coverage"]
-    );
-    assert_eq!(
-        gate["meta"]["coverage"]["changes"], 0,
-        "{}",
-        gate["meta"]["coverage"]
-    );
-    assert_eq!(
-        gate["meta"]["coverage"]["subjects"], 0,
-        "{}",
-        gate["meta"]["coverage"]
-    );
-    let found = violations(&gate);
-    for scenario in [
-        "auth.login.01",
-        "auth.login.02",
-        "auth.login.03",
-        "auth.login.04",
-    ] {
-        assert!(
-            found.contains(&("uncovered-cell".to_string(), scenario.to_string())),
-            "{scenario} counts evidence from an old-named file: {found:?}"
-        );
-    }
-    let old: Vec<_> = found
-        .iter()
-        .filter(|(class, _)| class == "old-layout")
-        .collect();
-    assert!(
-        !old.is_empty(),
-        "the old-named files are not reported: {found:?}"
-    );
-    let advisories = advisory_kinds(&gate);
-    assert!(
-        !advisories.contains(&"brief_overrides".to_string())
-            && !advisories.contains(&"unmigrated_review".to_string()),
-        "an old-named evidence or review file is read: {advisories:?}"
-    );
-
-    let (status, _) = repo.json(&["status"]);
-    assert_eq!(
-        status["data"]["subjects"].as_array().map(Vec::len),
-        Some(0),
-        "status counts an old-named subject file: {}",
-        status["data"]["subjects"]
-    );
+    let (gate, out) = repo.json(&["gate", "check"]);
+    assert_eq!(out.status.code(), Some(2), "{gate}");
+    assert_eq!(gate["error"]["code"], "MIGRATION_REQUIRED", "{gate}");
+    let (status, out) = repo.json(&["status"]);
+    assert_eq!(out.status.code(), Some(2), "{status}");
+    assert_eq!(status["error"]["code"], "MIGRATION_REQUIRED", "{status}");
 }
 
 // ---------------------------------------------------------------------------
@@ -662,6 +623,7 @@ fn ledger_migrate_02b_the_human_refusal_names_the_code_and_the_hint() {
 fn ledger_migrate_03_one_old_named_file_is_reported_alone() {
     let repo = Repo::old();
     repo.migrate();
+    repo.migrate_058b();
     repo.commit_all("migrated");
     let (clean, _) = repo.json(&["gate", "check"]);
     let baseline = violations(&clean);
@@ -687,6 +649,9 @@ fn ledger_migrate_03_one_old_named_file_is_reported_alone() {
     let mut body: Value = serde_json::from_slice(&fs::read(source).unwrap()).unwrap();
     body["seq"] = json!(4);
     body["summary"] = json!("a finding only the 0.29 name holds");
+    if body.get("digest").is_some() {
+        body["digest"] = json!(canon_model::jcs::record_jcs_digest(&body).unwrap());
+    }
     let old_name = "kind=finding/add-login__0002__0004__abcdef012345.json";
     repo.write(
         &format!(".canon/ledger/{old_name}"),
@@ -1055,6 +1020,7 @@ fn ledger_migrate_06_commit_renames_with_git_and_rewrites_evidence_canon_yaml_an
 fn ledger_migrate_06b_judgements_and_records_are_what_0_29_gave() {
     let repo = Repo::old();
     repo.migrate();
+    repo.migrate_058b();
 
     let (gate, _) = repo.json(&["gate", "check"]);
     let found: BTreeSet<_> = violations(&gate).into_iter().collect();
@@ -1267,6 +1233,10 @@ fn ledger_migrate_07_pre_0_23_reviews_keep_their_standing() {
         stale["pins"]["evidence"],
         json!([{"key": "auth.login.03", "digest": "0d75c144dd76"}])
     );
+    // The 0.23-pinned and the change reviews are untouched by pass 1.
+    let (path, _) = review_of(&repo, "auth.login.01");
+    assert_eq!(fs::read(path).unwrap(), fixture_bytes(".canon/ledger/kind=review/area=auth/root__auth.login.01__78c4ae0b565453a98ac671ab231ac18ea07db208__83a30eec3002.json"));
+    repo.migrate_058b();
     let (gate, _) = repo.json(&["gate", "check"]);
     let advisory = gate["data"]["advisories"]
         .as_array()
@@ -1281,9 +1251,6 @@ fn ledger_migrate_07_pre_0_23_reviews_keep_their_standing() {
             && !message.contains("auth.login.04"),
         "{message}"
     );
-    // The 0.23-pinned and the change reviews are untouched.
-    let (path, _) = review_of(&repo, "auth.login.01");
-    assert_eq!(fs::read(path).unwrap(), fixture_bytes(".canon/ledger/kind=review/area=auth/root__auth.login.01__78c4ae0b565453a98ac671ab231ac18ea07db208__83a30eec3002.json"));
 }
 
 /// ledger.migrate.13 -- Then: the stale pre-0.23 review is left as it is and still stale, and
@@ -1303,9 +1270,10 @@ fn ledger_migrate_13_stale_stays_stale_and_the_undecidable_one_is_pinned() {
         pinned["pins"]["checks"].is_array() && pinned["pins"]["scenario_digest"].is_string(),
         "review 04 is not pinned: {pinned}"
     );
-    // 03: byte-identical to the fixture's, and the gate says it is stale (the advisory names it alone).
+    // 03: byte-identical to the fixture's after pass 1, and after pass 2 the gate still says it is stale.
     let (path, _) = review_of(&repo, "auth.login.03");
     assert_eq!(fs::read(path).unwrap(), fixture_bytes(".canon/ledger/kind=review/area=auth/root__auth.login.03__2222222222222222222222222222222222222222__d5d475c40d64.json"));
+    repo.migrate_058b();
     let (gate, _) = repo.json(&["gate", "check"]);
     let advisory = gate["data"]["advisories"]
         .as_array()
@@ -1403,11 +1371,10 @@ fn ledger_migrate_09_revert_restores_the_tree_the_sqlite_file_and_the_index() {
         repo.path().join(".canon/migrate-backup").is_dir(),
         "the revert removed the backup"
     );
-    // And the repo reads as 0.29 again.
-    let (gate, _) = repo.json(&["gate", "check"]);
-    assert!(violations(&gate)
-        .iter()
-        .any(|(class, _)| class == "old-layout"));
+    // And the repo reads as pre-0.58b / 0.29 again.
+    let (gate, out) = repo.json(&["gate", "check"]);
+    assert_eq!(out.status.code(), Some(2), "{gate}");
+    assert_eq!(gate["error"]["code"], "MIGRATION_REQUIRED", "{gate}");
 }
 
 /// ledger.migrate.09 -- Then: `--backup <DIR>` names the backup to restore; a revert with no
@@ -1589,6 +1556,7 @@ fn ledger_migrate_10b_a_row_holding_a_planned_key_with_other_json_refuses_the_ru
 fn ledger_migrate_11_evidence_written_after_the_move_shows_up_in_git_status() {
     let repo = Repo::old();
     repo.migrate();
+    repo.migrate_058b();
     repo.commit_all("migrated");
     let (doc, out) = evidence_add(&repo);
     assert!(out.status.success() && doc["ok"] == true, "{doc}");
@@ -1644,6 +1612,7 @@ fn ledger_migrate_12b_canon_never_writes_the_old_key() {
     // `canon migrate` and then `canon evidence add` on the fixture.
     let repo = Repo::old();
     repo.migrate();
+    repo.migrate_058b();
     repo.commit_all("migrated");
     let (add, out) = evidence_add(&repo);
     assert!(out.status.success() && add["ok"] == true, "{add}");

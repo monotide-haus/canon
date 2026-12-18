@@ -11,7 +11,7 @@ use std::process::Output;
 
 use canon_model::{
     Actor, Envelope, EvidenceRecord, EvidenceVerdict, Finding, FindingSeverity, ProjectId,
-    RecordKind, RoleId, ScenarioId, SessionId, Subject, SubjectId, SubjectStatus,
+    RecordActivity, RecordKind, RoleId, ScenarioId, SessionId, Subject, SubjectId, SubjectStatus,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
@@ -84,9 +84,14 @@ fn repo() -> TempDir {
     let dir = TempDir::new().unwrap();
     std::fs::write(dir.path().join("canon.yaml"), CANON_YAML).unwrap();
     let repo = dir.path();
+    std::fs::create_dir_all(repo.join(".canon")).unwrap();
+    std::fs::write(
+        repo.join(canon_model::paths::FORMAT_FILE),
+        format!("{}\n", canon_model::paths::FORMAT_VERSION),
+    )
+    .unwrap();
     let subject = Subject::new(
-        Envelope::new(
-            1,
+        Envelope::current(
             RecordKind::Subject,
             Utc::now(),
             Actor::new("canon", role("implementer")),
@@ -112,12 +117,12 @@ fn attest(repo: &Path, agent: &str, agent_role: &str, offset: i64, verdict: Evid
     let actor = Actor::new(agent, role(agent_role))
         .with_session(SessionId::parse(format!("{agent}-session")).unwrap());
     let record = EvidenceRecord::new(
-        Envelope::new(
-            1,
+        Envelope::current(
             RecordKind::Evidence,
             Utc::now() + Duration::seconds(offset),
             actor,
-        ),
+        )
+        .with_activity(RecordActivity::Verification),
         None,
         Some(ScenarioId::parse(SCENARIO).unwrap()),
         None,

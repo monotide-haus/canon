@@ -29,7 +29,7 @@ use canon_model::envelope::{Actor, Envelope, RecordActivity, RecordKind};
 use canon_model::files::approval::ApprovalRelayEntry;
 use canon_model::jcs::{canonicalize_value, record_jcs_digest};
 use canon_model::paths;
-use canon_model::provenance::UNRECORDED_AUTHORITY;
+use canon_model::provenance::{is_valid_authority, UNRECORDED_AUTHORITY};
 use canon_model::records::{
     ChangeDecision, ChangeState, MigrationEventSummary, PreservationEvent, PreservationEventType,
     PreservationObject, PreservationOutcome,
@@ -96,6 +96,7 @@ const ALWAYS_ALLOWED_COMMANDS: &[&str] = &[
     "init-check",
     "demo-init",
     "context",
+    "format",
     "selftest",
     "schema",
     "skills",
@@ -613,7 +614,7 @@ pub fn read_journal(repo: &Path) -> Result<Option<MigrateJournal>, CliError> {
     };
     let journal: MigrateJournal = serde_json::from_str(&text).map_err(|e| {
         refused(
-            "PLAN_STALE",
+            "MIGRATION_CONFLICT",
             format!("migration journal `{}` is malformed: {e}", path.display()),
         )
         .reason("JOURNAL_MISMATCH")
@@ -1145,7 +1146,7 @@ pub fn publish_pending_remote_migration(
         .unwrap_or_else(|_| "main".to_string());
     let mig_sha = journal.migration_commit_sha.clone().ok_or_else(|| {
         refused(
-            "PLAN_STALE",
+            "MIGRATION_CONFLICT",
             "migration journal is `publish_pending` without `migration_commit_sha`",
         )
         .reason("JOURNAL_MISMATCH")
@@ -1275,24 +1276,38 @@ impl Plan058b {
 /// Entry point wired from `migrate::run` when running 0.58b cutover migration.
 /// Returns `Some(exit_code)` when 0.58b migration handled the call (including preview/commit/resume),
 /// or `None` when the repo is already on `0.58` with zero unmigrated items and no active journal.
+/// If an unfinished 0.58b migration journal exists on disk, resume/preview it immediately
+/// before any earlier pre-0.58b migration step runs.
+pub fn maybe_resume_active_journal(
+    repo: &Path,
+    mode: &Mode,
+    relay_args: &RelayArgs,
+    json: bool,
+) -> Option<u8> {
+    if let Ok(Some(journal)) = read_journal(repo) {
+        if journal.state != JournalState::Complete {
+            return Some(run_with_058b(repo, mode, relay_args, Some(journal), json));
+        }
+    }
+    None
+}
+
+/// Entry point from `canon migrate` (after pre-0.58b structural steps have no work): if
+/// `.canon/format` is missing/stale or any unmigrated item exists, run the 0.58b migration
+/// flow and return `Some(exit_code)`. Otherwise return `None`.
 pub fn maybe_run(
     repo: &Path,
     mode: &Mode,
     relay_args: &RelayArgs,
     json: bool,
 ) -> Option<u8> {
-    // Active unfinished journal -> resume/preview path
-    if let Ok(Some(journal)) = read_journal(repo) {
-        if journal.state != JournalState::Complete {
-            return Some(run_with_058b(repo, mode, relay_args, Some(journal), json));
-        }
+    if let Some(code) = maybe_resume_active_journal(repo, mode, relay_args, json) {
+        return Some(code);
     }
 
-    // Check if `.canon/format` is missing/stale OR any unmigrated item exists
-    let marker_ok = read_format_marker(repo).as_deref() == Some(paths::FORMAT_VERSION);
-    if marker_ok && find_unmigrated_item(repo).is_none() {
-        return None;
-    }
+    // A clean repo lacking only `.canon/format` needs no migration (F1): the next
+    // writing command creates `.canon/format`, and `canon migrate` stays a no-op.
+    find_unmigrated_item(repo)?;
 
     Some(run_with_058b(repo, mode, relay_args, None, json))
 }
@@ -2416,8 +2431,7 @@ fn execute_plan(
         })?;
         let current_fps = tier
             .all_rows()
-            .map(|rows| fingerprint_sqlite_rows(&rows))
-            .unwrap_or_default();
+            .map_or_default(|rows| fingerprint_sqlite_rows(&rows));
         if current_fps != journal.sqlite_after_rows {
             tier.rekey(&plan.sqlite_rekeys).map_err(|e| {
                 refused("WRITE_FAILED", format!("failed to migrate progress.db rows: {e}"))
@@ -2674,11 +2688,15 @@ fn parse_record_kind(s: &str) -> Option<RecordKind> {
 
 fn upgrade_record_value(kind: RecordKind, val: &Value) -> Value {
     let mut obj = val.as_object().cloned().unwrap_or_default();
-    let old_schema = obj.get("schema").and_then(Value::as_u64).unwrap_or(0);
     obj.insert("schema".to_string(), Value::from(kind.schema_version()));
 
-    // Pre-0.58a records receive `authority: "unrecorded"`; 0.58a records keep theirs!
-    if old_schema < 3 || !obj.contains_key("authority") {
+    // Pre-0.58a records (or any without a valid authority) receive `authority: "unrecorded"`;
+    // 0.58a records that already carry a valid authority keep theirs.
+    let has_valid_authority = obj
+        .get("authority")
+        .and_then(Value::as_str)
+        .is_some_and(is_valid_authority);
+    if !has_valid_authority {
         obj.insert(
             "authority".to_string(),
             Value::String(UNRECORDED_AUTHORITY.to_string()),
@@ -2690,11 +2708,49 @@ fn upgrade_record_value(kind: RecordKind, val: &Value) -> Value {
         }
     }
 
-    // Rename `verdict` -> `verification` on Evidence
-    if kind == RecordKind::Evidence {
-        if let Some(v) = obj.remove("verdict") {
-            obj.entry("verification".to_string()).or_insert(v);
+    // Rename legacy `verdict` -> `verification` on Evidence and nested check pins
+    // (`review.pins.checks[*]`, `divergence.status.accepted.checks[*]`).
+    match kind {
+        RecordKind::Evidence => {
+            if let Some(v) = obj.remove("verdict") {
+                obj.entry("verification".to_string()).or_insert(v);
+            }
         }
+        RecordKind::Review => {
+            if let Some(checks) = obj
+                .get_mut("pins")
+                .and_then(Value::as_object_mut)
+                .and_then(|p| p.get_mut("checks"))
+                .and_then(Value::as_array_mut)
+            {
+                for pin in checks {
+                    if let Some(pobj) = pin.as_object_mut() {
+                        if let Some(v) = pobj.remove("verdict") {
+                            pobj.entry("verification".to_string()).or_insert(v);
+                        }
+                    }
+                }
+            }
+        }
+        RecordKind::Divergence => {
+            if let Some(checks) = obj
+                .get_mut("status")
+                .and_then(Value::as_object_mut)
+                .and_then(|s| s.get_mut("accepted"))
+                .and_then(Value::as_object_mut)
+                .and_then(|a| a.get_mut("checks"))
+                .and_then(Value::as_array_mut)
+            {
+                for pin in checks {
+                    if let Some(pobj) = pin.as_object_mut() {
+                        if let Some(v) = pobj.remove("verdict") {
+                            pobj.entry("verification".to_string()).or_insert(v);
+                        }
+                    }
+                }
+            }
+        }
+        _ => {}
     }
 
     Value::Object(obj)
@@ -2977,8 +3033,8 @@ fn parse_legacy_approved_line(
                         }
                         _ => ("orchestrator".to_string(), who.trim().to_string()),
                     };
-                    actor_role = role_str.clone();
-                    actor_id = act_str.clone();
+                    actor_role.clone_from(&role_str);
+                    actor_id.clone_from(&act_str);
                     relay_info = Some(canon_model::ApprovalRelay {
                         role: role_str,
                         actor: act_str,

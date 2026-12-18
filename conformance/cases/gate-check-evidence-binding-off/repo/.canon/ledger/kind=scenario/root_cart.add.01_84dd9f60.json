@@ -1,0 +1,14 @@
+{
+  "actor": {
+    "agent_id": "canon-inventory-sync"
+  },
+  "at": "2026-10-08T17:16:47.297450Z",
+  "authority": "unrecorded",
+  "digest": "sha256:4f895a37854885133d1d655bc1bc62050a10744e14a4ebb374c7b95067625dba",
+  "kind": "scenario",
+  "project_id": "root",
+  "scenario_id": "cart.add.01",
+  "schema": 2,
+  "source_digest": "91b6f9336e069cc1990968d1a8e9a8e232f8b735e8249ce01baf8980d1a22a9e",
+  "title": "Adding an item puts it in the cart"
+}

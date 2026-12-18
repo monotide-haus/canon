@@ -1,0 +1,34 @@
+{
+  "actor": {
+    "agent_id": "canon-migrate",
+    "role": "system"
+  },
+  "at": "2026-01-01T11:30:32Z",
+  "authority": "decision:direct",
+  "detail": "pre-migration fixity check passed across 4 record file(s)",
+  "digest": "sha256:e21d91bc0084df5460f1d2f4d18ccae55b9635d43f0711cacedc5fc4d2a7a438",
+  "event_type": "fixity check",
+  "idempotency_key": "fixity:sha256:d07680582681df1d200255a6f925bbafcfee1f92bf02541ff22699f9274c36a3",
+  "kind": "preservation_event",
+  "objects": [
+    {
+      "digest": "sha256:16c0cbdf0b521dcc49ffd7cc8107c2b009436788cf2308dda403054e865ce56a",
+      "ref": ".canon/ledger/kind=subject/checkout_899bdf84.json"
+    },
+    {
+      "digest": "sha256:d41f4eda504624870258c9772161c4df6824467ca3575f38d55c11a14a15e66a",
+      "ref": ".canon/ledger/kind=subject/checkout_aa2dd51c.json"
+    },
+    {
+      "digest": "sha256:0ab66552bb569b000be791b7a8b5dfdecc4a963b9c1a4b439c9eb3fceb401585",
+      "ref": ".canon/ledger/kind=subject/checkout_bdd76b6a.json"
+    },
+    {
+      "digest": "sha256:2f4070c885940ff5a1b68166f8f16caf457f60c6cf51f63c2051a70908461b38",
+      "ref": ".canon/ledger/kind=subject/search_abdcf7b4.json"
+    }
+  ],
+  "operation_id": "TR77480EK6A6VJ4Z0Q2M7GFDA0",
+  "outcome": "success",
+  "schema": 1
+}

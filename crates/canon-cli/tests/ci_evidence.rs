@@ -7,6 +7,7 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+mod support;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -885,11 +886,9 @@ fn approve_brief(repo: &Path) {
             "The brief",
         ],
     );
-    write(
-        repo,
-        ".canon/changes/c-run/brief.md",
-        "# The brief\n\n## Why\n\nThe brief.\n\nApproved: Journey 2026-10-12 — \"승인\"\n",
-    );
+    let brief = "# The brief\n\n## Why\n\nThe brief.\n\nApproved: Journey 2026-10-12 — \"승인\"\n";
+    write(repo, ".canon/changes/c-run/brief.md", brief);
+    support::seed_approved_change_state(repo, "c-run", brief);
 }
 
 fn ship(repo: &Path, extra: &[&str]) -> Output {

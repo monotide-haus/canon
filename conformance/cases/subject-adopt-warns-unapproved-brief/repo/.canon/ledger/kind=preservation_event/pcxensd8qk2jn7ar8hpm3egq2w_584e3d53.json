@@ -1,0 +1,34 @@
+{
+  "actor": {
+    "agent_id": "canon-migrate",
+    "role": "operator"
+  },
+  "at": "2026-01-01T21:46:49Z",
+  "authority": "decision:direct",
+  "detail": "migrated repository to format 0.58: 5 record(s), 1 brief approval(s), 0 SSH retirement(s), 0 SQLite row(s)",
+  "digest": "sha256:5dce6d511e58addd630239a35684a287b4f80352e323cb8b809f7340827b3b69",
+  "event_type": "migration",
+  "idempotency_key": "migration:sha256:ab4f1a493dfd5c7e2b857c1138e87dcecc9b0c3315ea8c1a9fc7462f0450b5e5",
+  "kind": "preservation_event",
+  "migration_summary": {
+    "input_sha256s": [
+      ".canon/archive/kind=subject/s_2f4e78f6.json=sha256:4b537097b54ea4fe16c66c0ddfb5c0a9cccc73499861e7ff5a4cab7b1ee1b7ac",
+      ".canon/archive/kind=subject/s_c05a9f24.json=sha256:e3d1e222d455a6d542f106ab1a8852dcf298335bfb01e2ce400bf15cda888334",
+      ".canon/archive/kind=subject/s_c72d0ae0.json=sha256:1c469a8cec37f3688111fe210d46e7fa08587257c8ada0327c2506a887865fdd",
+      ".canon/ledger/kind=change/a_27471cf8.json=sha256:43750bdcd6468b9f0d3b54fc3b5f1379aa849f6f90496edb3c8b1685015c3d36",
+      ".canon/ledger/kind=subject/s_e8347b06.json=sha256:c7dad50a2f97a86d5ccc9188cd2a6b93f942db6b6b164b8c11b9e6463925133c"
+    ],
+    "output_digests": [
+      ".canon/archive/kind=subject/s_2f1e63ef.json=sha256:7678cb0d755ac3483c18afb44b1b4b2ad7478ee42dfe328ca645e4d767f75952",
+      ".canon/archive/kind=subject/s_493f5127.json=sha256:67200575cd8d55e91a95809462180f27b7dfba81e3a9016505de3f11bb6dc24e",
+      ".canon/archive/kind=subject/s_f316cd60.json=sha256:8a087459bb1ac7501c0f89feb7544a6951aeed334736d7104565aeb2e6f4abd4",
+      ".canon/ledger/kind=change/a_637f8bf2.json=sha256:984670a5848c588315f296f8963c48aa7dd943f6663f4dbddc24367a568caaa7",
+      ".canon/ledger/kind=change_state/a_86ab82c4.json=sha256:5a1283f58e9497f2743dc1d949d8e935a32a69036a2442810ad990fecf506c73",
+      ".canon/ledger/kind=subject/s_f31b8337.json=sha256:fa201b39f1a966c9f55d9735a356c9684e375602cb65bfb702745f35a418bb2d"
+    ]
+  },
+  "objects": [],
+  "operation_id": "PCXENSD8QK2JN7AR8HPM3EGQ2W",
+  "outcome": "success",
+  "schema": 1
+}

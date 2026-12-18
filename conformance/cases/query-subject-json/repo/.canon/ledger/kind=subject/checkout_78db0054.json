@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-08T17:18:24.654169Z",
+  "authority": "unrecorded",
+  "digest": "sha256:437e2f1b1ccb076d35e9a4735806aecaec2d58b70c90e0b832402808d3472b08",
+  "domain": "commerce",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "building",
+  "subject_id": "checkout",
+  "summary": "Pay for a cart",
+  "title": "Checkout"
+}

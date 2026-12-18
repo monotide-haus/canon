@@ -8,6 +8,7 @@
 mod hermetic;
 #[path = "support/step.rs"]
 mod step;
+mod support;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -112,7 +113,7 @@ fn repo() -> TempDir {
     let ledger = GitTier::new(r.join(".canon/ledger"));
     let at = Utc::now() - Duration::seconds(600);
     for change in ["add-cart", "bump-client"] {
-        let envelope = Envelope::new(1, RecordKind::Change, at, actor("importer", "planner"));
+        let envelope = Envelope::current(RecordKind::Change, at, actor("importer", "planner"));
         ledger
             .write(&Change::new(
                 envelope,
@@ -123,7 +124,7 @@ fn repo() -> TempDir {
             ))
             .unwrap();
     }
-    let envelope = Envelope::new(1, RecordKind::Subject, at, actor("canon", "implementer"));
+    let envelope = Envelope::current(RecordKind::Subject, at, actor("canon", "implementer"));
     let subject = Subject::new(
         envelope,
         SubjectId::parse("demo").unwrap(),
@@ -140,11 +141,9 @@ fn repo() -> TempDir {
             .collect(),
     );
     ledger.write(&subject).unwrap();
-    write(
-        r,
-        ".canon/changes/add-cart/brief.md",
-        "## Why\n\nSeeded.\n\nApproved: Journey 2026-10-12 — \"go\"\n",
-    );
+    let seeded_brief = "## Why\n\nSeeded.\n\nApproved: Journey 2026-10-12 — \"go\"\n";
+    write(r, ".canon/changes/add-cart/brief.md", seeded_brief);
+    support::seed_approved_change_state_at(r, "add-cart", seeded_brief, at);
     commit_all(r, "setup");
 
     ok(
@@ -182,11 +181,10 @@ fn repo() -> TempDir {
 
 /// The chore is approved a little after the evidence.
 fn approve_chore(repo: &Path) {
-    write(
-        repo,
-        ".canon/changes/bump-client/brief.md",
-        &chore_brief(Utc::now() + Duration::seconds(3)),
-    );
+    let at = Utc::now() + Duration::seconds(3);
+    let text = chore_brief(at);
+    write(repo, ".canon/changes/bump-client/brief.md", &text);
+    support::seed_approved_change_state_at(repo, "bump-client", &text, at);
 }
 
 fn ship(repo: &Path) -> Output {

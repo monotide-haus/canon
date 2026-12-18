@@ -702,8 +702,10 @@ fn write_one(
         pres_event.as_ref(),
     )
     .map_err(super::op_journal::OpJournalError::into_cli_error)?;
-    crate::op_journal::execute_op(repo, &journal)
-        .map_err(super::op_journal::OpJournalError::into_cli_error)?;
+    crate::op_journal::execute_op(repo, &journal).map_err(|e| match e {
+        crate::op_journal::OpJournalError::JournalMismatch { .. } => e.into_cli_error(),
+        other => refuse("BRIEF_WRITE_FAILED", &other.to_string()),
+    })?;
 
     let digest = brief_digest(line.as_deref().unwrap_or(&checked.text));
     Ok(Approved {

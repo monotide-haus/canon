@@ -11,8 +11,8 @@ use std::path::Path;
 use std::process::Output;
 
 use canon_model::{
-    Actor, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId, RecordKind, RoleId, ScenarioId,
-    SessionId, Subject, SubjectId, SubjectStatus,
+    Actor, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId, RecordActivity, RecordKind,
+    RoleId, ScenarioId, SessionId, Subject, SubjectId, SubjectStatus,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
@@ -57,9 +57,14 @@ fn repo() -> TempDir {
     let dir = TempDir::new().unwrap();
     std::fs::write(dir.path().join("canon.yaml"), CANON_YAML).unwrap();
     let repo = dir.path();
+    std::fs::create_dir_all(repo.join(".canon")).unwrap();
+    std::fs::write(
+        repo.join(canon_model::paths::FORMAT_FILE),
+        format!("{}\n", canon_model::paths::FORMAT_VERSION),
+    )
+    .unwrap();
     let subject = Subject::new(
-        Envelope::new(
-            1,
+        Envelope::current(
             RecordKind::Subject,
             Utc::now(),
             Actor::new("canon", role("implementer")),
@@ -86,7 +91,8 @@ fn attest_binding(repo: &Path, verdict: EvidenceVerdict, binding: Option<&str>) 
     let actor = Actor::new("impl-agent", role("implementer"))
         .with_session(SessionId::parse("impl-session").unwrap());
     let mut record = EvidenceRecord::new(
-        Envelope::new(1, RecordKind::Evidence, Utc::now(), actor),
+        Envelope::current(RecordKind::Evidence, Utc::now(), actor)
+            .with_activity(RecordActivity::Verification),
         None,
         Some(ScenarioId::parse(SCENARIO).unwrap()),
         None,

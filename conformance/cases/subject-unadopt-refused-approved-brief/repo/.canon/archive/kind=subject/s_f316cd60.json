@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-10-21T11:55:37.399513590Z",
+  "authority": "unrecorded",
+  "digest": "sha256:8a087459bb1ac7501c0f89feb7544a6951aeed334736d7104565aeb2e6f4abd4",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "building",
+  "subject_id": "s",
+  "summary": "",
+  "title": "S"
+}

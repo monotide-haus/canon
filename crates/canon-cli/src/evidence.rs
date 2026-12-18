@@ -958,7 +958,7 @@ fn approval_binding(
 #[serde(rename_all = "camelCase")]
 pub struct EvidenceApprovalPayloadReport {
     pub payload_type: String,
-    pub statement: serde_json::Value,
+    pub statement: canon_model::approval::RiskApprovalStatement,
     /// The DSSE PAE bytes, standard base64-encoded.
     pub pae_base64: String,
     /// The DSSE PAE bytes, hex-encoded.
@@ -1073,13 +1073,11 @@ pub fn run_approval_payload(repo: &Path, args: &ApprovalPayloadArgs) -> u8 {
                 .iter()
                 .map(|byte| format!("{byte:02x}"))
                 .collect();
-            let stmt_val = serde_json::to_value(&binding.statement)
-                .unwrap_or(serde_json::Value::Null);
             crate::json_out::data(
                 "evidence approval-payload",
                 &EvidenceApprovalPayloadReport {
                     payload_type: RISK_APPROVAL_PAYLOAD_TYPE.to_string(),
-                    statement: stmt_val,
+                    statement: binding.statement,
                     pae_base64: BASE64_STANDARD.encode(&binding.pae_bytes),
                     payload_hex: hex,
                     payload: String::from_utf8(binding.jcs_bytes).ok(),

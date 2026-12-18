@@ -6,4 +6,4 @@ malformed-evidence (2):
 
 advisory: spec_coverage is off — 2 scenario(s) are not checked for evidence; see .canon/policy.yaml
 
-alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=0, no-digest=1) complete(verified=1/2, unverified=1)
+alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=1, no-digest=0) complete(verified=1/2, unverified=1)

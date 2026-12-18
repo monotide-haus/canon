@@ -193,7 +193,7 @@ impl OpJournalError {
                 operation_id,
                 detail,
             } => crate::cli_error::refused(
-                "PLAN_STALE",
+                "MIGRATION_CONFLICT",
                 format!(
                     "unfinished operation journal `{operation_id}` does not match disk state: {detail}"
                 ),

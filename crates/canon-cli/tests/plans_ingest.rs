@@ -58,6 +58,9 @@ fn stderr(output: &Output) -> String {
 
 fn write_canon_yaml(root: &Path, body: &str) {
     std::fs::write(root.join("canon.yaml"), body).unwrap();
+    let canon_dir = root.join(".canon");
+    std::fs::create_dir_all(&canon_dir).unwrap();
+    std::fs::write(canon_dir.join("format"), "0.58\n").unwrap();
 }
 
 /// canon's own changes directory of `repo`, the plan source every plan reader reads first.
@@ -302,12 +305,12 @@ fn one_shot_override_bypasses_config_and_imports_the_given_source() {
 // ── design R1: plan import is never an authority ──
 
 fn write_evidence(ledger_root: &Path, task_id: &str) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Evidence,
         chrono::Utc::now(),
         Actor::new("it-agent", RoleId::parse("implementer").unwrap()),
-    );
+    )
+    .with_activity(canon_model::RecordActivity::Verification);
     let record = EvidenceRecord::new(
         envelope,
         Some(TaskId::parse(task_id).unwrap()),

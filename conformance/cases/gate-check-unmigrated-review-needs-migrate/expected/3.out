@@ -1,10 +1,10 @@
 canon migrate: plan: rename 10 record file(s) to the 0.30 rule (`kind=<kind>/<components>_<digest8>.json`; evidence is `kind=evidence`, its body's kind value and digest change), before any other step
 canon migrate: plan: record the 0.29 key, 12-hex digest and body of each of the 1 evidence file(s) first; the pre-0.23 review pins are judged against that record
 canon migrate: plan:
-  .gitignore: add .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/index/
+  .gitignore: add .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/migrate/, .canon/index/
   rebuild the scenario index (full sync)
   change           would move 1 of 2 file(s) (0.2 KiB); 1 stay
   subject          would move 3 of 4 file(s) (0.8 KiB); 1 stay
 canon ledger compact: 4 superseded version(s) would move to .canon/archive; nothing written
 canon migrate: would pin 1 review(s) to what their evidence says (the verdict and the checks of its latest record): 0 were pinned to evidence records, 1 to a commit before 0.15; 1 of those could not be checked because their commit, or the scenario at it, is not in this clone, so they are pinned as the scenario stands (check out full history, `fetch-depth: 0` in CI, to check them)
-planDigest sha256:126430c48526080b4cd0268230834efb7ef598b8c106ec1ef27ccbb798fd6d3a; nothing written. To act: canon migrate --commit --plan-digest=sha256:126430c48526080b4cd0268230834efb7ef598b8c106ec1ef27ccbb798fd6d3a
+planDigest sha256:0abcaa9660b27fcd2b2bd5a5bdbb7423e071b11fc22412260b906068b2c4c441; nothing written. To act: canon migrate --commit --plan-digest=sha256:0abcaa9660b27fcd2b2bd5a5bdbb7423e071b11fc22412260b906068b2c4c441

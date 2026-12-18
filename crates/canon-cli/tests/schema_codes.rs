@@ -306,7 +306,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     ("learn.rs", &["strategies"]),
     ("ledger.rs", &["ledger compact"]),
-    ("migrate_058b.rs", &["migrate", "remote publish"]),
+    ("migrate_058b.rs", &["migrate"]),
     (
         "op_journal.rs",
         &[

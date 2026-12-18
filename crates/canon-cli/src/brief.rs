@@ -247,6 +247,7 @@ pub fn approval_in(repo: &Path, change: &ChangeId, text: &str) -> Approval {
                     recorded: recorded.to_string(),
                     current,
                 },
+                None if head.legacy_line.is_some() => Approval::Unbound { line: display_line },
                 None => Approval::Missing,
             }
         }

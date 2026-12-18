@@ -255,10 +255,10 @@ fn evidence_add_121_an_approval_payload_prints_the_exact_bytes_to_sign_and_write
     let human = repo.canon(&args);
     assert_eq!(human.status.code(), Some(0), "{}", text(&human));
     let payload = String::from_utf8(human.stdout).unwrap();
-    let stmt_json = payload
-        .split_once('{')
-        .map(|(_, rest)| format!("{{{rest}"))
-        .unwrap_or_else(|| panic!("expected DSSE PAE carrying JSON statement: {payload}"));
+    let stmt_json = payload.split_once('{').map_or_else(
+        || panic!("expected DSSE PAE carrying JSON statement: {payload}"),
+        |(_, rest)| format!("{{{rest}"),
+    );
     let doc: Value = serde_json::from_str(&stmt_json)
         .unwrap_or_else(|e| panic!("the DSSE statement is one JSON document ({e}): {payload}"));
     assert!(
@@ -377,10 +377,10 @@ fn evidence_add_130_an_approval_payload_for_a_scenario_the_index_does_not_hold_i
     ]);
     assert_eq!(indexed.status.code(), Some(0), "{}", text(&indexed));
     let indexed_payload = String::from_utf8(indexed.stdout.clone()).unwrap();
-    let indexed_stmt = indexed_payload
-        .split_once('{')
-        .map(|(_, rest)| format!("{{{rest}"))
-        .unwrap_or_else(|| panic!("expected DSSE PAE carrying JSON statement: {indexed_payload}"));
+    let indexed_stmt = indexed_payload.split_once('{').map_or_else(
+        || panic!("expected DSSE PAE carrying JSON statement: {indexed_payload}"),
+        |(_, rest)| format!("{{{rest}"),
+    );
     let doc: Value = serde_json::from_str(&indexed_stmt)
         .unwrap_or_else(|e| panic!("the DSSE statement is one JSON document ({e}): {}", text(&indexed)));
     assert!(

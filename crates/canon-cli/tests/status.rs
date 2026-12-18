@@ -11,8 +11,8 @@ use std::process::{Command, Output};
 
 use canon_model::{
     Actor, AuditResult, ChangeId, Envelope, EvidenceAudit, EvidenceRecord, EvidenceVerdict,
-    Finding, FindingSeverity, ProjectId, ProvenanceRef, RecordKind, Review, RoleId, Scenario,
-    ScenarioId, SpecDigest, Subject, SubjectId, SubjectStatus,
+    Finding, FindingSeverity, ProjectId, ProvenanceRef, RecordActivity, RecordKind, Review, RoleId,
+    Scenario, ScenarioId, SpecDigest, Subject, SubjectId, SubjectStatus,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
@@ -54,6 +54,12 @@ fn repo() -> TempDir {
     let dir = TempDir::new().unwrap();
     git_seed(dir.path());
     std::fs::write(dir.path().join("canon.yaml"), CANON_YAML).unwrap();
+    std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
+    std::fs::write(
+        dir.path().join(canon_model::paths::FORMAT_FILE),
+        format!("{}\n", canon_model::paths::FORMAT_VERSION),
+    )
+    .unwrap();
     dir
 }
 
@@ -87,8 +93,7 @@ fn actor(id: &str, role: &str) -> Actor {
 }
 
 fn seed_subject(repo: &Path, id: &str, status: SubjectStatus, changes: &[&str]) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Subject,
         Utc::now(),
         actor("canon", "implementer"),
@@ -113,8 +118,7 @@ fn seed_subject(repo: &Path, id: &str, status: SubjectStatus, changes: &[&str]) 
 
 /// One scenario as `canon inventory sync` writes it from its tags.
 fn seed_scenario(repo: &Path, id: &str, subject: Option<&str>, case: Option<&str>) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Scenario,
         Utc::now(),
         actor("canon", "implementer"),
@@ -133,12 +137,12 @@ fn seed_scenario(repo: &Path, id: &str, subject: Option<&str>, case: Option<&str
 }
 
 fn seed_evidence(repo: &Path, scenario: &str, verdict: EvidenceVerdict) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Evidence,
         Utc::now(),
         actor("impl-agent", "implementer"),
-    );
+    )
+    .with_activity(RecordActivity::Verification);
     let record = EvidenceRecord::new(
         envelope,
         None,
@@ -190,12 +194,12 @@ fn seed_review(repo: &Path, scenario: &str, reviewer: &str) {
 }
 
 fn seed_blocker(repo: &Path, change: &str) {
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Finding,
         Utc::now(),
         actor("reviewer-2", "reviewer"),
-    );
+    )
+    .with_activity(RecordActivity::FindingRaised);
     let finding = Finding::new(
         envelope,
         ChangeId::parse(change).unwrap(),
@@ -217,11 +221,12 @@ const APPROVED: &str = "Approved: Journey 2026-10-11 — \"승인. 네 가정대
 fn write_brief(repo: &Path, change: &str, extra: &str) {
     let dir = repo.join(".canon/changes").join(change);
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(
-        dir.join("brief.md"),
-        format!("# {change}\n\n## Why\n\nSeeded.\n\n{extra}"),
-    )
-    .unwrap();
+    let full = format!("# {change}\n\n## Why\n\nSeeded.\n\n{extra}");
+    std::fs::write(dir.join("brief.md"), &full).unwrap();
+    if let Some(line) = canon_ingest::markdown::field(&full, "Approved:") {
+        let at = canon_cli::brief::approved_at(line).unwrap_or_else(Utc::now);
+        support::seed_approved_change_state_at(repo, change, &full, at);
+    }
 }
 
 /// A subject adopting `c-<id>`, whose brief.md carries an approval.
@@ -1024,12 +1029,12 @@ fn context_status_70_the_red_flag_follows_the_ship_guard_audits_in_blockers_only
         "status still counts it"
     );
 
-    let envelope = Envelope::new(
-        1,
+    let envelope = Envelope::current(
         RecordKind::Evidence,
         Utc::now(),
         actor("auditor-1", "auditor"),
-    );
+    )
+    .with_activity(RecordActivity::Audit);
     let audit = EvidenceRecord::new(
         envelope,
         None,
@@ -1175,7 +1180,7 @@ fn context_status_60_status_reads_the_approval_from_the_changes_brief() {
     let words = APPROVED.strip_prefix("Approved: ").unwrap();
     assert_eq!(
         subject(&report, "demo-subject")["briefs"],
-        serde_json::json!([{"status": "approved", "reason": "approved", "enforced": false, "change": "c-second", "brief": ".canon/changes/c-second/brief.md", "briefExists": true, "approval": words, "legacyApproval": true}]),
+        serde_json::json!([{"status": "approved", "reason": "approved", "enforced": false, "change": "c-second", "brief": ".canon/changes/c-second/brief.md", "briefExists": true, "approval": words}]),
         "the change with an approval line is the one the subject answers for; the never-approved one is a pending draft"
     );
     assert_eq!(
@@ -1185,7 +1190,7 @@ fn context_status_60_status_reads_the_approval_from_the_changes_brief() {
     );
     assert_eq!(
         subject(&report, "done-subject")["briefs"],
-        serde_json::json!([{"status": "approved", "reason": "approved", "enforced": false, "change": "c-done-subject", "brief": ".canon/changes/c-done-subject/brief.md", "briefExists": true, "approval": words, "legacyApproval": true}]),
+        serde_json::json!([{"status": "approved", "reason": "approved", "enforced": false, "change": "c-done-subject", "brief": ".canon/changes/c-done-subject/brief.md", "briefExists": true, "approval": words}]),
         "a shipped subject shows its brief in full"
     );
     assert!(
@@ -1331,7 +1336,7 @@ fn context_status_65_an_older_changes_approval_does_not_cover_a_newer_change() {
     let report = status_json(dir.path());
     assert_eq!(
         subject(&report, "demo-subject")["briefs"],
-        serde_json::json!([{"status": "approved", "reason": "approved", "enforced": false, "change": "c-demo-subject", "brief": ".canon/changes/c-demo-subject/brief.md", "briefExists": true, "approval": APPROVED.strip_prefix("Approved: ").unwrap(), "legacyApproval": true}]),
+        serde_json::json!([{"status": "approved", "reason": "approved", "enforced": false, "change": "c-demo-subject", "brief": ".canon/changes/c-demo-subject/brief.md", "briefExists": true, "approval": APPROVED.strip_prefix("Approved: ").unwrap()}]),
         "the older change's approval is the subject's whole answered scope"
     );
     assert_eq!(
@@ -1425,7 +1430,7 @@ fn context_status_64_an_external_change_is_answered_in_a_canon_brief_that_points
     let words = APPROVED.strip_prefix("Approved: ").unwrap();
     assert_eq!(
         subject(&report, "old-subject")["briefs"],
-        serde_json::json!([{"status": "approved", "reason": "approved", "enforced": false, "change": "c-old", "brief": ".canon/changes/c-old/brief.md", "briefExists": true, "source": "docs/plans/c-old.md", "approval": words, "legacyApproval": true}]),
+        serde_json::json!([{"status": "approved", "reason": "approved", "enforced": false, "change": "c-old", "brief": ".canon/changes/c-old/brief.md", "briefExists": true, "source": "docs/plans/c-old.md", "approval": words}]),
         "{report}"
     );
     assert!(

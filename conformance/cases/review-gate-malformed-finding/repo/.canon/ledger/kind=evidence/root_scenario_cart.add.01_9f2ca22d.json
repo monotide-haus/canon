@@ -1,0 +1,21 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "impl-agent",
+    "role": "implementer"
+  },
+  "at": "2026-10-08T17:55:59.425241Z",
+  "authority": "unrecorded",
+  "digest": "sha256:812b98bc4de71dfe8bca6fed6e510089d1961cf1b86886efac8b2eddf499c43e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test cart_add"
+  },
+  "kind": "evidence",
+  "project_id": "root",
+  "run_seq": 1,
+  "scenario_id": "cart.add.01",
+  "schema": 3,
+  "staging_id": "1b89f55265da",
+  "verification": "faithful"
+}

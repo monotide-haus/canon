@@ -343,12 +343,20 @@ fn a_digestless_approval_stays_approved_with_a_reapprove_advisory() {
         en_brief("Approved: Ana 2026-10-12 — \"go\"\n"),
     )
     .unwrap();
+    // 0.58b F4: a hand-added `Approved:` line without a backing `change_state` record
+    // counts as unapproved and prompts `canon briefs approve`.
     let status = status_text(repo);
     assert!(
         status.contains("canon briefs approve add-login"),
         "{status}"
     );
-    ok(repo, &ATTEST);
+    let refused = run(repo, &ATTEST);
+    assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains("BRIEF_APPROVAL_REQUIRED"),
+        "{}",
+        stderr(&refused)
+    );
 }
 
 #[test]

@@ -249,6 +249,7 @@ pub fn run_in(
             ));
         }
         pinned.pins = Some(pins);
+        pinned.envelope.digest = None;
         report.rewrites.push(rewrite(
             &prefix,
             &on_disk,
@@ -322,6 +323,7 @@ pub fn run_in(
             on_behalf_of: on_behalf_of.clone(),
             quoted_from: quoted_from.clone(),
         };
+        pinned.envelope.digest = None;
         report.rewrites.push(rewrite(
             &prefix,
             &on_disk,
@@ -483,10 +485,21 @@ fn rewrite<T: canon_model::CanonRecord + PartialEq + serde::Serialize>(
     new: &T,
     kind: RecordKind,
 ) -> Result<Rewrite, MigratePinsError> {
-    let body = serde_json::to_value(new).map_err(|source| MigratePinsError::Serialize {
+    let mut body = serde_json::to_value(new).map_err(|source| MigratePinsError::Serialize {
         kind: kind.as_str(),
         source,
     })?;
+    if body
+        .get("schema")
+        .and_then(serde_json::Value::as_u64)
+        .is_some_and(|s| s >= u64::from(kind.schema_version()))
+    {
+        if let Ok(digest) = canon_model::jcs::record_jcs_digest(&body) {
+            if let Some(obj) = body.as_object_mut() {
+                obj.insert("digest".to_string(), serde_json::Value::String(digest));
+            }
+        }
+    }
     let to = expected_relative_path(kind, &body).map_err(|source| MigratePinsError::Place {
         kind: kind.as_str(),
         source,

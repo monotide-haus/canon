@@ -862,13 +862,18 @@ fn fold_resolves_to_the_newer_version_for_a_superseded_handoff() {
 fn a_resynced_scenario_reads_as_one_current_record() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("canon.yaml"), "storage:\n  mode: local\n").unwrap();
+    std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
+    std::fs::write(
+        dir.path().join(canon_model::paths::FORMAT_FILE),
+        format!("{}\n", canon_model::paths::FORMAT_VERSION),
+    )
+    .unwrap();
     let ledger = dir.path().join(".canon/ledger");
     let tier = canon_store::git_tier::GitTier::new(&ledger);
 
     let scenario = |at: chrono::DateTime<chrono::Utc>, title: &str| {
         canon_model::Scenario::new(
-            canon_model::Envelope::new(
-                1,
+            canon_model::Envelope::current(
                 canon_model::RecordKind::Scenario,
                 at,
                 canon_model::Actor::new(

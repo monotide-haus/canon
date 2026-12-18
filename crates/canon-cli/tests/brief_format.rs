@@ -6,6 +6,7 @@
 mod hermetic;
 #[path = "support/step.rs"]
 mod step;
+mod support;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -1268,7 +1269,8 @@ fn context_status_87_the_readers_warn_and_lead_with_canon_migrate() {
             "{args:?}: {doc}"
         );
     }
-    // An approved old brief whose digest matches still reads approved.
+    // An approved old brief whose digest matches still reads approved (in 0.58b, backed by change_state).
+    support::seed_approved_change_state(r, "a", &read_brief(r, "a"));
     let status = json(&ok(r, &["status", "--json"]));
     let subjects = status["data"]["subjects"].as_array().unwrap();
     let briefs: Vec<&Value> = subjects
@@ -1388,15 +1390,14 @@ fn ship_check_after(brief: &str) -> (Value, bool) {
     );
     // The approval's time has whole seconds: one second later it is after the evidence.
     std::thread::sleep(std::time::Duration::from_millis(1100));
-    let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-    write_brief(
-        r,
-        "k",
-        &format!(
-            "{brief}Approved: Ana Kim {now} — \"ship it\" (brief {})\n",
-            canon_cli::brief::brief_digest(brief)
-        ),
+    let now = chrono::Utc::now();
+    let now_str = now.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let approved_k = format!(
+        "{brief}Approved: Ana Kim {now_str} — \"ship it\" (brief {})\n",
+        canon_cli::brief::brief_digest(brief)
     );
+    write_brief(r, "k", &approved_k);
+    support::seed_approved_change_state_at(r, "k", &approved_k, now);
     write_text(r, "src/lib.rs", "pub fn changed() {}\n");
     let out = canon(
         r,
@@ -1488,7 +1489,9 @@ fn evidence_add_131_every_governing_change_of_the_subject_is_checked() {
             "B",
         ],
     );
-    write_brief(r, "b", &approved(&old_brief("B", false, "")));
+    let b_text = approved(&old_brief("B", false, ""));
+    write_brief(r, "b", &b_text);
+    support::seed_approved_change_state(r, "b", &b_text);
     let feature = ".canon/specs/kind=feature/area=cart/add.feature";
     let text = fs::read_to_string(r.join(feature)).unwrap();
     write_text(
@@ -1663,8 +1666,10 @@ fn subject_lifecycle_47_ship_and_reopen_refuse_an_old_brief_the_subject_answers_
         "{}",
         out_text(&out)
     );
-    // Once the old brief carries an Approved line the subject answers for it: the ship is refused naming it, nothing moves.
-    write_brief(r, "draft", &approved(&old_brief("D", false, "")));
+    // Once the old brief is approved the subject answers for it: the ship is refused naming it, nothing moves.
+    let draft_text = approved(&old_brief("D", false, ""));
+    write_brief(r, "draft", &draft_text);
+    support::seed_approved_change_state(r, "draft", &draft_text);
     let before = tree(r);
     let out = canon(
         r,
@@ -1833,7 +1838,9 @@ fn subject_lifecycle_47_ship_and_reopen_refuse_an_old_brief_the_subject_answers_
     }
     assert_eq!(status_of("plain"), "shipped");
     // A shipped subject that answers for an old-format brief is not reopened: the same guard, nothing moves.
-    write_brief(r, "pl", &approved(&old_brief("P", false, "")));
+    let pl_text = approved(&old_brief("P", false, ""));
+    write_brief(r, "pl", &pl_text);
+    support::seed_approved_change_state(r, "pl", &pl_text);
     let before = tree(r);
     let out = canon(
         r,
@@ -2448,7 +2455,15 @@ fn authoring_migrate_22_commit_rewrites_every_brief_keeps_approvals_and_a_second
         };
         assert_eq!(prose(&body), prose(&before[change]), "{change}");
     }
-    // A second run has nothing to do.
+    // Pass 2 folds the 4 hand-planted legacy Approved: lines into 0.58b change_state records;
+    // after that, another run has nothing to do.
+    commit_all(r);
+    let pass2 = json(&ok(r, &["migrate", "--json"]));
+    if !pass2["data"]["effects"].as_array().unwrap().is_empty() {
+        let d2 = pass2["data"]["planDigest"].as_str().unwrap().to_string();
+        let out2 = commit(r, None, &d2);
+        assert!(out2.status.success(), "{}", out_text(&out2));
+    }
     let again = json(&ok(r, &["migrate", "--json"]));
     assert!(
         again["data"]["effects"].as_array().unwrap().is_empty(),
@@ -2856,7 +2871,6 @@ fn authoring_migrate_25_revert_restores_byte_for_byte_refuses_a_changed_file_and
     git(r, &["checkout", "--", ".canon/changes/z"]);
     // `brief approve` recorded the policy approval too; the one the migrate left is put back after the check.
     let policy = r.join(".canon/policy.approval.json");
-    let approval = migrated[".canon/policy.approval.json"].clone();
     fs::remove_file(&policy).unwrap();
     ok(r, &["policy", "approve", "--approver", "Bo"]);
     let refused = canon(r, &["migrate-revert", "--json"]);
@@ -2866,7 +2880,7 @@ fn authoring_migrate_25_revert_restores_byte_for_byte_refuses_a_changed_file_and
         "{}",
         out_text(&refused)
     );
-    fs::write(&policy, approval).unwrap();
+    restore(r, &migrated);
 
     // The revert puts back an Approved: digest, so committing it is the human's.
     let out = ok(r, &["migrate-revert", "--json"]);

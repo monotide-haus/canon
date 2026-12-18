@@ -109,7 +109,7 @@ fn plant_malformed_overlay(fixture: &support::Fixture, project_id: &str, scenari
 /// used to exercise the `--kind`/`--plugin` `core_kind` mismatch pin.
 fn plant_handoff(fixture: &support::Fixture) -> HandoffId {
     let id = HandoffId::parse("20260712-0900-s16-p3-fixture-a1b2").unwrap();
-    let envelope = Envelope::new(1, RecordKind::Handoff, Utc::now(), actor());
+    let envelope = Envelope::current(RecordKind::Handoff, Utc::now(), actor());
     let body = HandoffBody {
         domain: DomainId::parse("development").unwrap(),
         template_version: 1,
