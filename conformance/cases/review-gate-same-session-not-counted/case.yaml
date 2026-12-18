@@ -5,7 +5,7 @@ steps:
   - args: [gate, promote]
     exit: 0
   - args: [reviews, scenario, cart.add.01, --project, root, --original-spec-ref, specs/kind=feature/area=cart/add.feature, --actor, reviewer-2, --role, reviewer, --session, sess-impl]
-    exit: 0
+    exit: 2
   - args: [subjects, move, cart, --to, verifying]
     exit: 2
   - args: [reviews, scenario, cart.add.01, --project, root, --original-spec-ref, specs/kind=feature/area=cart/add.feature, --actor, reviewer-2, --role, reviewer, --session, sess-review]

@@ -440,6 +440,8 @@ fn change_drop_03_records_of_the_change_are_kept_and_counted_in_a_warning() {
             "reviewer-3",
             "--role",
             "reviewer",
+            "--session",
+            "sess-review",
             "--original-spec-ref",
             ".canon/changes/add-login/brief.md",
         ],

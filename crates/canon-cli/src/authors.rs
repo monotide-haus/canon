@@ -274,6 +274,25 @@ impl SessionUse {
     }
 }
 
+/// Resolves an optional session (0.58): `explicit` (`--session`, else `CANON_SESSION`), else the session the harness names
+/// ([`HARNESS_SESSION_ENV`]). An explicit session that differs from the harness's is refused (`INPUT_INVALID` / `VALIDATOR`);
+/// when neither is set, returns `Ok(None)`.
+pub(crate) fn resolve_optional_session(
+    explicit: Option<&canon_model::SessionId>,
+) -> Result<Option<canon_model::SessionId>, CliError> {
+    let harness = harness_session();
+    match (explicit, harness) {
+        (Some(given), Some((name, value))) if given.as_str() != value => Err(crate::cli_error::refused("INPUT_INVALID", format!("--session (or {SESSION_ENV}) names another session than {name}, the session this harness runs under")).reason("VALIDATOR").field("/session")
+            .hint(atip::Hint::text(format!("drop --session and {SESSION_ENV} and let {name} fill it, or unset {name} when this really is another session")))),
+        (Some(given), _) => Ok(Some(given.clone())),
+        (None, Some((name, value))) => canon_model::SessionId::parse(value).map(Some).map_err(|_unparsed| {
+            crate::cli_error::refused("INPUT_INVALID", format!("{name} is not a session id canon accepts")).reason("VALIDATOR").field("/session")
+                .hint(atip::Hint::text(format!("pass --session <your session id>, or fix {name}")))
+        }),
+        (None, None) => Ok(None),
+    }
+}
+
 /// The session a call records or approves as (0.56): `explicit` (`--session`, else `CANON_SESSION`), else the session the harness names
 /// ([`HARNESS_SESSION_ENV`]). An explicit session that differs from the harness's is refused, so a session cannot record under another
 /// session's id by mistake; with neither the call is refused too.
@@ -281,16 +300,9 @@ pub(crate) fn resolve_session(
     explicit: Option<&canon_model::SessionId>,
     purpose: SessionUse,
 ) -> Result<canon_model::SessionId, CliError> {
-    let harness = harness_session();
-    match (explicit, harness) {
-        (Some(given), Some((name, value))) if given.as_str() != value => Err(crate::cli_error::refused("INPUT_INVALID", format!("--session (or {SESSION_ENV}) names another session than {name}, the session this harness runs under")).reason("VALIDATOR").field("/session")
-            .hint(atip::Hint::text(format!("drop --session and {SESSION_ENV} and let {name} fill it, or unset {name} when this really is another session")))),
-        (Some(given), _) => Ok(given.clone()),
-        (None, Some((name, value))) => canon_model::SessionId::parse(value).map_err(|_unparsed| {
-            crate::cli_error::refused("INPUT_INVALID", format!("{name} is not a session id canon accepts")).reason("VALIDATOR").field("/session")
-                .hint(atip::Hint::text(format!("pass --session <your session id>, or fix {name}")))
-        }),
-        (None, None) => Err(crate::cli_error::refused("INPUT_INVALID", format!("a session is required: pass --session <your session id>, set {SESSION_ENV}, or run under a harness that sets {}", HARNESS_SESSION_ENV.join(", "))).reason("VALIDATOR").field("/session")
+    match resolve_optional_session(explicit)? {
+        Some(session) => Ok(session),
+        None => Err(crate::cli_error::refused("INPUT_INVALID", format!("a session is required: pass --session <your session id>, set {SESSION_ENV}, or run under a harness that sets {}", HARNESS_SESSION_ENV.join(", "))).reason("VALIDATOR").field("/session")
             .hint(atip::Hint::text(purpose.hint()))),
     }
 }

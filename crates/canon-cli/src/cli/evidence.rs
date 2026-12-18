@@ -106,8 +106,8 @@ pub struct EvidenceAddArgs {
     /// The attesting role; `canon gate promote` derives its run_seq partition key from it. Default: the declared role (--as / CANON_ROLE); required when none is declared
     #[arg(long, value_parser = crate::retrieve::parse_role, value_name = "ROLE")]
     pub role: Option<RoleId>,
-    /// The attesting session (recorded as actor.session_id). Under require_review.distinct_actor a review from this session does not count
-    #[arg(long = "session", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
+    /// The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused. Under require_review.distinct_actor a review from this session does not count
+    #[arg(long = "session", env = "CANON_SESSION", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
     pub session_id: Option<canon_model::SessionId>,
     /// Human approval identity; authentication comes only from the detached signature.
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
@@ -202,8 +202,8 @@ pub struct EvidenceAddAllArgs {
     /// The attesting role; `canon gate promote` derives its run_seq partition key from it. Default: the declared role (--as / CANON_ROLE); required when none is declared
     #[arg(long, value_parser = crate::retrieve::parse_role, value_name = "ROLE")]
     pub role: Option<RoleId>,
-    /// The attesting session (recorded as actor.session_id)
-    #[arg(long = "session", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
+    /// The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused
+    #[arg(long = "session", env = "CANON_SESSION", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
     pub session_id: Option<canon_model::SessionId>,
     #[command(flatten)]
     pub rev: crate::cli::RevArgs,
@@ -308,8 +308,8 @@ pub struct EvidenceAuditArgs {
     /// The attesting role; `canon gate promote` derives its run_seq partition key from it. Default: the declared role (--as / CANON_ROLE); required when none is declared
     #[arg(long, value_parser = crate::retrieve::parse_role, value_name = "ROLE")]
     pub role: Option<RoleId>,
-    /// The attesting session (recorded as actor.session_id)
-    #[arg(long = "session", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
+    /// The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused
+    #[arg(long = "session", env = "CANON_SESSION", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
     pub session_id: Option<canon_model::SessionId>,
     #[command(flatten)]
     pub rev: crate::cli::RevArgs,

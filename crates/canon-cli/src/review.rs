@@ -193,6 +193,96 @@ impl ReviewAddArgs {
     }
 }
 
+/// Collects all non-empty session ids from the latest evidence of `target_scenarios`
+/// and (when `change` is `Some`) from `change`'s `authors.jsonl`, scenarios bound via
+/// `@flow:<change>.*`, and latest task evidence for `change`.
+fn collect_authoring_sessions(
+    repo: &Path,
+    ctx: &GateContext,
+    change: Option<&ChangeId>,
+    target_scenarios: &[&canon_model::Scenario],
+    indexed: &[&canon_model::Scenario],
+) -> std::collections::BTreeSet<String> {
+    let mut sessions = std::collections::BTreeSet::new();
+    let insert_latest_for_scenario =
+        |sessions: &mut std::collections::BTreeSet<String>, scenario: &canon_model::Scenario| {
+            let mut latest_by_slot: std::collections::BTreeMap<
+                (Option<&str>, bool),
+                &canon_model::EvidenceRecord,
+            > = std::collections::BTreeMap::new();
+            for ev in canon_gate::freshness::scenario_evidence(ctx, scenario) {
+                let slot = (
+                    ev.envelope.actor.role.as_ref().map(RoleId::as_str),
+                    ev.validation_verdict().is_some(),
+                );
+                let replace = latest_by_slot.get(&slot).is_none_or(|cur| {
+                    (ev.envelope.at, ev.run_seq) >= (cur.envelope.at, cur.run_seq)
+                });
+                if replace {
+                    latest_by_slot.insert(slot, ev);
+                }
+            }
+            for ev in latest_by_slot.into_values() {
+                if let Some(session) = &ev.envelope.actor.session_id {
+                    if !session.as_str().is_empty() {
+                        sessions.insert(session.as_str().to_string());
+                    }
+                }
+            }
+        };
+    for scenario in target_scenarios {
+        insert_latest_for_scenario(&mut sessions, scenario);
+    }
+    if let Some(change) = change {
+        for author in crate::authors::read(repo, change).list {
+            if !author.session.trim().is_empty() {
+                sessions.insert(author.session);
+            }
+        }
+        let flows = crate::brief_check::FlowChangesIndex::lazy();
+        for scenario in indexed {
+            if flows
+                .changes_of(repo, &scenario.project_id, &scenario.scenario_id)
+                .iter()
+                .any(|c| c == change)
+            {
+                insert_latest_for_scenario(&mut sessions, scenario);
+            }
+        }
+        let mut latest_by_task_slot: std::collections::BTreeMap<
+            (String, Option<&str>, bool),
+            &canon_model::EvidenceRecord,
+        > = std::collections::BTreeMap::new();
+        for ev in &ctx.evidence {
+            let Some(task_id) = &ev.task_id else {
+                continue;
+            };
+            if task_id.change_id() != *change {
+                continue;
+            }
+            let slot = (
+                task_id.to_string(),
+                ev.envelope.actor.role.as_ref().map(RoleId::as_str),
+                ev.validation_verdict().is_some(),
+            );
+            let replace = latest_by_task_slot.get(&slot).is_none_or(|cur| {
+                (ev.envelope.at, ev.run_seq) >= (cur.envelope.at, cur.run_seq)
+            });
+            if replace {
+                latest_by_task_slot.insert(slot, ev);
+            }
+        }
+        for ev in latest_by_task_slot.into_values() {
+            if let Some(session) = &ev.envelope.actor.session_id {
+                if !session.as_str().is_empty() {
+                    sessions.insert(session.as_str().to_string());
+                }
+            }
+        }
+    }
+    sessions
+}
+
 /// Every scenario id the invocation names, in order and each once.
 fn requested_scenarios(args: &ReviewAddArgs) -> Vec<ScenarioId> {
     let mut unique: Vec<ScenarioId> = Vec::with_capacity(args.scenario_ids.len());
@@ -255,6 +345,11 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         (Some(_), Some(_)) => {
             return crate::cli_error::refused("REVIEW_ARGUMENT_INVALID", "--upstream-ref and --original-spec-ref are mutually exclusive; exactly one provenance ref is required").hint(atip::Hint::text("pass exactly one of --upstream-ref <ref> or --original-spec-ref <ref>")).emit(&args.full(), args.json);
         }
+    };
+    let resolved_session = match crate::authors::resolve_optional_session(args.session_id.as_ref())
+    {
+        Ok(session) => session,
+        Err(error) => return error.emit(&cmd, args.json),
     };
     let scenario_ids = if args.change.is_some() {
         Vec::new()
@@ -392,8 +487,53 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
             Err(error) => return error.emit(&cmd, args.json),
         }
     };
+    if args.outcome.is_signed() {
+        let Some(reviewer_session) = &resolved_session else {
+            return crate::cli_error::refused(
+                "REVIEW_DENIED",
+                format!(
+                    "a signed review requires a reviewer session: pass --session <your session id>, set {}, or run under a harness that sets {}",
+                    crate::authors::SESSION_ENV,
+                    crate::authors::HARNESS_SESSION_ENV.join(", ")
+                ),
+            )
+            .reason("SESSION_REQUIRED")
+            .hint(atip::Hint::text(format!(
+                "run `{cmd}` from an independent session with --session <your session id> (or set {} / its harness session variable); clear inherited parent harness variables (`env -u {} -u {}`) if starting a separate session",
+                crate::authors::SESSION_ENV,
+                crate::authors::HARNESS_SESSION_ENV.join(" -u "),
+                crate::authors::SESSION_ENV
+            )))
+            .emit(&cmd, args.json);
+        };
+        let target_scenarios: Vec<&canon_model::Scenario> =
+            found.iter().filter_map(|(_, s)| s.copied()).collect();
+        let blocked_sessions = collect_authoring_sessions(
+            &repo,
+            &gate_context,
+            args.change.as_ref(),
+            &target_scenarios,
+            &indexed,
+        );
+        if blocked_sessions.contains(reviewer_session.as_str()) {
+            return crate::cli_error::refused(
+                "REVIEW_DENIED",
+                format!(
+                    "session `{}` attested evidence or authored the brief for this review target; a signed review must come from an independent session",
+                    reviewer_session.as_str()
+                ),
+            )
+            .reason("SELF_REVIEW")
+            .hint(atip::Hint::text(format!(
+                "have an independent reviewer in a separate session run `{cmd}`; clear inherited parent harness variables (`env -u {} -u {}`) if starting a separate session",
+                crate::authors::HARNESS_SESSION_ENV.join(" -u "),
+                crate::authors::SESSION_ENV
+            )))
+            .emit(&cmd, args.json);
+        }
+    }
     let mut actor = Actor::new(&args.actor_id, args.role.clone());
-    if let Some(session_id) = &args.session_id {
+    if let Some(session_id) = &resolved_session {
         actor = actor.with_session(session_id.clone());
     }
     let at = Utc::now();
@@ -1153,7 +1293,7 @@ mod tests {
             original_spec_ref: None,
             actor_id: "agent-x".into(),
             role: RoleId::parse("reviewer").unwrap(),
-            session_id: None,
+            session_id: Some(SessionId::parse("unit-test-reviewer-session").unwrap()),
             outcome: ReviewOutcome::Signed,
             reviewer_provider: None,
             reviewer_model: None,

@@ -113,7 +113,9 @@ pub use promote::{
     StagedAssignment, StagedKind, STAGED_KINDS,
 };
 pub use report::{GateFailureClass, GateReport, GateViolation};
-pub use review_gate::{review_advisories, ReviewAdvisory};
+pub use review_gate::{
+    duplicate_finding_ids, review_advisories, FindingIdConflictCheck, ReviewAdvisory,
+};
 pub use risk::{
     artifact_changed_paths, collect_advisories, ArtifactPathsError, DsseEnvelopeCheck,
     GateAdvisory, RiskApprovalCheck,

@@ -202,7 +202,7 @@ fn finding_doc(seq: u32, severity: &str) -> Value {
 }
 
 fn review_doc(scenarios: &[&str]) -> Value {
-    json!({"scenarios": scenarios, "actor": "reviewer-2", "role": "reviewer", "originalSpecRef": "docs/prd.md"})
+    json!({"scenarios": scenarios, "actor": "reviewer-2", "session": "sess-reviewer-2", "role": "reviewer", "originalSpecRef": "docs/prd.md"})
 }
 
 fn statuses(body: &Value) -> Vec<String> {
@@ -769,7 +769,7 @@ fn review_scenario_93_an_object_is_one_report_and_an_array_is_a_batch() {
     );
 
     // An array is a batch of such documents: one item per element, in order, each written.
-    let doc = |scenarios: &[&str], reviewer: &str| json!({"scenarios": scenarios, "actor": reviewer, "role": "reviewer", "originalSpecRef": "docs/prd.md"});
+    let doc = |scenarios: &[&str], reviewer: &str| json!({"scenarios": scenarios, "actor": reviewer, "session": format!("sess-{reviewer}"), "role": "reviewer", "originalSpecRef": "docs/prd.md"});
     let two = f.ok(&[
         "reviews",
         "scenario",

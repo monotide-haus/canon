@@ -274,6 +274,8 @@ const AUDIT: &[Row] = &[
     ("REMOTE_PUSH_INCOMPLETE", "UNCONFIRMED", "read the server's state, then run the same command again"),
     ("REPORT_CHECK_FAILED", "STALE", "build the report again"),
     ("RETENTION_PURGE_INCOMPLETE", "WRITE_FAILED", "find why the purge stopped, then purge again"),
+    ("REVIEW_DENIED", "SELF_REVIEW", "have an independent reviewer in another session record the review"),
+    ("REVIEW_DENIED", "SESSION_REQUIRED", "run the signed review from an independent session with --session or a harness session variable"),
     ("SKILLS_CHECK_FAILED", "DRIFT", "install the skills again"),
     ("SKILLS_TARGET_INVALID", "SYMLINK_LEAF", "replace the linked file with the file it stands for"),
     ("SKILLS_TARGET_INVALID", "SYMLINK_OUTSIDE", "point the link inside the repository or replace it with a directory"),
@@ -405,6 +407,12 @@ const GATE_AUDIT: &[(&str, &str, &str, &str)] = &[
         "SUBJECT_INVALID",
         "MALFORMED_EVIDENCE",
         "re-sign the approval with an authorized Ed25519 key for this operation",
+    ),
+    (
+        "finding-id-conflict",
+        "SUBJECT_INVALID",
+        "MALFORMED_EVIDENCE",
+        "re-record one of the colliding findings under the next free seq and remove its colliding file",
     ),
     (
         "open-blocker",

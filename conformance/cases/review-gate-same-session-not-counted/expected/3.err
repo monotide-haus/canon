@@ -1,0 +1,2 @@
+canon: REVIEW_DENIED: session `sess-impl` attested evidence or authored the brief for this review target; a signed review must come from an independent session
+  hint: have an independent reviewer in a separate session run `canon reviews scenario`; clear inherited parent harness variables (`env -u PI_SESSION_ID -u CLAUDE_SESSION_ID -u ANTIGRAVITY_CONVERSATION_ID -u CANON_SESSION`) if starting a separate session

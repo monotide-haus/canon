@@ -119,13 +119,16 @@ pub enum FailureClass {
     /// A stored DSSE approval envelope fails Ed25519 signature, signer, key, meaning,
     /// or operation-binding verification (0.58b F5, `approval-signature-invalid`).
     ApprovalSignatureInvalid,
+    /// Two or more distinct findings (different `Finding::identity_key()`) share the
+    /// same `(change_id, round, seq)` id in the active ledger (`finding-id-conflict`).
+    FindingIdConflict,
 }
 
 impl FailureClass {
-    /// All thirteen classes, in [`FAILURE_CLASSES`]'s own order — the one
+    /// All seventeen classes, in [`FAILURE_CLASSES`]'s own order — the one
     /// iteration point [`FAILURE_CLASSES`] and
     /// [`FailureClass::from_str_exact`] both walk.
-    pub const ALL: [FailureClass; 16] = [
+    pub const ALL: [FailureClass; 17] = [
         FailureClass::UncoveredCell,
         FailureClass::UnreviewedPromotion,
         FailureClass::TrustBelowRequired,
@@ -142,6 +145,7 @@ impl FailureClass {
         FailureClass::ChangeStateFork,
         FailureClass::ApprovalEnvelopeMalformed,
         FailureClass::ApprovalSignatureInvalid,
+        FailureClass::FindingIdConflict,
     ];
 
     /// The stable, grep-able wire string. Matches
@@ -166,6 +170,7 @@ impl FailureClass {
             FailureClass::ChangeStateFork => "change-state-fork",
             FailureClass::ApprovalEnvelopeMalformed => "approval-envelope-malformed",
             FailureClass::ApprovalSignatureInvalid => "approval-signature-invalid",
+            FailureClass::FindingIdConflict => "finding-id-conflict",
         }
     }
 
@@ -183,7 +188,7 @@ impl FailureClass {
 /// enum, is what a shell hook or a fixture's `expected_failures.txt`
 /// greps against (static-gate.md §3.1's rationale for a plain string
 /// list over an `Enum`).
-pub const FAILURE_CLASSES: [&str; 16] = [
+pub const FAILURE_CLASSES: [&str; 17] = [
     "uncovered-cell",
     "unreviewed-promotion",
     "trust-below-required",
@@ -200,6 +205,7 @@ pub const FAILURE_CLASSES: [&str; 16] = [
     "change-state-fork",
     "approval-envelope-malformed",
     "approval-signature-invalid",
+    "finding-id-conflict",
 ];
 /// subject, detail)` + its `.line()` wire-format renderer exactly
 /// (static-gate.md §3.1).
@@ -302,7 +308,7 @@ mod tests {
     }
 
     #[test]
-    fn all_has_exactly_sixteen_classes_no_duplicates() {
+    fn all_has_exactly_seventeen_classes_no_duplicates() {
         let mut seen = std::collections::HashSet::new();
         for class in FailureClass::ALL {
             assert!(
@@ -311,6 +317,6 @@ mod tests {
                 class.as_str()
             );
         }
-        assert_eq!(seen.len(), 16);
+        assert_eq!(seen.len(), 17);
     }
 }

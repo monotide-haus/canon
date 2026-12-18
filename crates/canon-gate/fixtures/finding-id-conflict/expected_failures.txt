@@ -1,0 +1,2 @@
+# Two distinct findings (different identity_key) share the same (change_id, round, seq).
+finding-id-conflict selftest-finding-conflict#1.1

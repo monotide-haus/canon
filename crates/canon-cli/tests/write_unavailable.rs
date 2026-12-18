@@ -757,6 +757,8 @@ fn atip_l0_24_artifacts_store_into_a_read_only_blob_directory_is_refused() {
             "rev",
             "--role",
             "reviewer",
+            "--session",
+            "sess-review",
             "--artifact",
             "shot.png",
         ],

@@ -232,6 +232,8 @@ fn review(repo: &Path, scenario: &str) {
             "reviewer-2",
             "--role",
             "reviewer",
+            "--session",
+            "sess-review",
         ],
     );
     assert!(out.status.success(), "review add: {}", stderr(&out));

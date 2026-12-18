@@ -195,14 +195,14 @@ canon reviews brief add-login --actor alice --round 1 --verdict approve --digest
 usage: canon reviews change <CHANGE_ID> --actor <ACTOR_ID> (--upstream-ref <TEXT> | --original-spec-ref <TEXT>) [--project <PROJECT_ID>] [--rev <REV>] [--role <ROLE>] [--session <SESSION_ID>] [--review-outcome <signed|indeterminate|unavailable>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--artifact <PATH>]* [--max-artifact-mib <N>] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
 ```
 ```bash
-canon reviews change add-login --actor alice --original-spec-ref docs/prd.md --role reviewer --json
+canon reviews change add-login --actor alice --original-spec-ref docs/prd.md --role reviewer --session reviewer-session --json
 ```
 ```text
 # Write one attributed Review record per scenario directly to the ledger, nothing to promote (exactly one provenance ref required)
 usage: canon reviews scenario <SCENARIO_ID>+ --actor <ACTOR_ID> (--upstream-ref <TEXT> | --original-spec-ref <TEXT>) [--project <PROJECT_ID>] [--rev <REV>] [--role <ROLE>] [--session <SESSION_ID>] [--review-outcome <signed|indeterminate|unavailable>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--artifact <PATH>]* [--max-artifact-mib <N>] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
 ```
 ```bash
-canon reviews scenario auth.login.01 --actor alice --original-spec-ref docs/prd.md --role reviewer --json
+canon reviews scenario auth.login.01 --actor alice --original-spec-ref docs/prd.md --role reviewer --session reviewer-session --json
 ```
 ```text
 # Describe the tool: its collections, operations, arguments, schemas and errors

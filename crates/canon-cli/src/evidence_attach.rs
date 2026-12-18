@@ -592,6 +592,7 @@ struct ParsedReport {
     given: PathBuf,
     relative: String,
     resolved: PathBuf,
+    external: bool,
     sha256: String,
     cases: Vec<ReportCase>,
 }
@@ -655,7 +656,20 @@ impl ParsedReport {
                         self.resolved.parent().unwrap_or(Path::new("")).join(given)
                     };
                     let (relative, resolved, opened) = open_in_repo(repo, &candidate, max_bytes)
-                        .map_err(|e| refusal(written, e.message().to_string()))?;
+                        .map_err(|e| {
+                            if e.kind() == BindKind::Denied {
+                                BindError::denied(
+                                    format!("case `{}` in {} names the attachment `{written}`, which cannot be bound: {}", case.name, self.given.display(), e.message()),
+                                    format!(
+                                        "an attachment path in the report is resolved against the report's directory and must stay inside the repository; keep the run's output there (or regenerate the report), raise the limit with {} <MiB>, or drop the attachment from the test",
+                                        canon_gate::MAX_ARTIFACT_FLAG
+                                    ),
+                                )
+                                .on("--report")
+                            } else {
+                                refusal(written, e.message().to_string())
+                            }
+                        })?;
                     let sha256 = canon_gate::artifact_store::sha256_reader(opened)
                         .map_err(|e| refusal(written, format!("read it: {e}")))?;
                     (relative, BoundFile::on_disk(resolved, sha256))
@@ -795,7 +809,7 @@ fn read_report_file(
     path: &Path,
     max_bytes: u64,
 ) -> Result<ParsedReport, BindError> {
-    let (relative, resolved, file) = open_in_repo(repo, path, max_bytes)?;
+    let (relative, resolved, file, external) = open_report_file(repo, path, max_bytes)?;
     let mut bytes = Vec::new();
     file.take(MAX_REPORT_BYTES + 1)
         .read_to_end(&mut bytes)
@@ -830,9 +844,43 @@ fn read_report_file(
         given: path.to_path_buf(),
         relative,
         resolved,
+        external,
         sha256,
         cases,
     })
+}
+
+fn check_external_basename_collision(
+    seen: &mut std::collections::BTreeMap<String, (PathBuf, PathBuf, String)>,
+    report: &ParsedReport,
+) -> Result<(), BindError> {
+    if !report.external {
+        return Ok(());
+    }
+    if let Some((prev_given, prev_resolved, prev_sha)) = seen.get(&report.relative) {
+        if *prev_resolved != report.resolved && *prev_sha != report.sha256 {
+            return Err(BindError::usage(
+                format!(
+                    "two distinct external --report files share the basename `{}` (`{}` and `{}`): cannot record both without host directory paths",
+                    report.relative,
+                    prev_given.display(),
+                    report.given.display()
+                ),
+                "give distinct external --report files distinct filenames, or place them inside the repository so their repository-relative paths differ",
+            )
+            .on("--report"));
+        }
+    } else {
+        seen.insert(
+            report.relative.clone(),
+            (
+                report.given.clone(),
+                report.resolved.clone(),
+                report.sha256.clone(),
+            ),
+        );
+    }
+    Ok(())
 }
 
 /// Read, hash, and (for reports) match every requested file. Writes
@@ -862,8 +910,10 @@ pub fn bind(request: &BindRequest<'_>) -> Result<Bound, BindError> {
     }
 
     let mut named_unmatched: Vec<&str> = request.report_cases.iter().map(String::as_str).collect();
+    let mut seen_external = std::collections::BTreeMap::new();
     for (format, path) in request.reports {
         let report = read_report(&repo, *format, path, request.max_bytes)?;
+        check_external_basename_collision(&mut seen_external, &report)?;
         let matched: Vec<&ReportCase> = if request.all_cases {
             report.cases.iter().collect()
         } else {
@@ -995,8 +1045,10 @@ pub fn bind_all_scenarios(request: &BatchRequest<'_>) -> Result<BatchBound, Bind
     // The same report file named twice is one report: its cases and counts are those of the file, so a run
     // given twice never reads as twice the cases (`min_cases` is the guard against a partial run).
     let mut reports: Vec<ParsedReport> = Vec::new();
+    let mut seen_external = BTreeMap::new();
     for (format, path) in request.reports {
         let report = read_report(&repo, *format, path, request.max_bytes)?;
+        check_external_basename_collision(&mut seen_external, &report)?;
         if !reports.iter().any(|seen| seen.resolved == report.resolved) {
             reports.push(report);
         }
@@ -1165,6 +1217,85 @@ fn outcome_name(outcome: ReportOutcome) -> &'static str {
 /// store's size limit, returning its repository-relative, `/`-separated
 /// path and its resolved location. A path outside the repo would record
 /// a machine-local location no reviewer can find.
+/// Open a `--report` file inside or outside the repository (0.58 F1 / #297).
+/// Inside the repository it keeps the `/`-separated repository-relative path;
+/// outside the repository it records only the file basename (never a host-local path)
+/// while still copying the report bytes into `.canon/artifacts/sha256/<sha256>`.
+fn open_report_file(
+    repo: &Path,
+    path: &Path,
+    max_bytes: u64,
+) -> Result<(String, PathBuf, std::fs::File, bool), BindError> {
+    let resolved = path.canonicalize().map_err(|e| {
+        BindError::io(
+            format!("{}: {e}", path.display()),
+            "check the path exists and is readable from the directory canon runs in; a relative path is resolved against it",
+            &e,
+        )
+    })?;
+    if !resolved.is_file() {
+        return Err(BindError::usage(
+            format!("{} is not a file", path.display()),
+            "name a file, not a directory; archive a directory first (zip or tar) and bind the archive",
+        ));
+    }
+    let (relative, external) = if let Ok(rel) = resolved.strip_prefix(repo) {
+        (
+            rel.components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/"),
+            false,
+        )
+    } else {
+        let basename = resolved
+            .file_name()
+            .and_then(|name| name.to_str())
+            .filter(|name| !name.is_empty())
+            .ok_or_else(|| {
+                BindError::usage(
+                    format!(
+                        "{} is outside the repository and has no valid UTF-8 filename",
+                        path.display()
+                    ),
+                    "give the report file a plain UTF-8 filename or place it inside the repository",
+                )
+            })?;
+        (basename.to_string(), true)
+    };
+    let file = canon_store::eio::open(&resolved).map_err(|e| {
+        BindError::io(
+            format!("open {}: {e}", path.display()),
+            "check the file is readable by this user (permissions) and not locked by another process",
+            &e,
+        )
+    })?;
+    let size = file
+        .metadata()
+        .map_err(|e| {
+            BindError::io(
+                format!("stat {}: {e}", path.display()),
+                "check the file is readable by this user (permissions) and still exists",
+                &e,
+            )
+        })?
+        .len();
+    if size > max_bytes {
+        return Err(BindError::usage(
+            format!(
+                "{} is {size} bytes, over the artifact store's limit of {max_bytes} bytes; raise it with {} <MiB> if the file belongs in git",
+                path.display(),
+                canon_gate::MAX_ARTIFACT_FLAG
+            ),
+            format!(
+                "raise the limit with {} <MiB>, or bind a smaller file (trim or compress it)",
+                canon_gate::MAX_ARTIFACT_FLAG
+            ),
+        ));
+    }
+    Ok((relative, resolved, file, external))
+}
+
 fn open_in_repo(
     repo: &Path,
     path: &Path,

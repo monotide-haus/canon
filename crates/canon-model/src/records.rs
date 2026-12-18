@@ -2645,6 +2645,16 @@ pub struct Finding {
         deserialize_with = "present_value"
     )]
     pub resolution_worktree_dirty: Option<bool>,
+    /// Preserved close timestamp when a `fixed` finding's `resolution_sha` is updated to a
+    /// squash-merged or rebased commit with the same `resolution_code_tree` (0.58 F2 / #288).
+    /// `canon_gate::review_gate::fixed_blockers` uses `fixed_at.unwrap_or(envelope.at)` so
+    /// post-fix evidence recorded before the SHA update stays valid. Absent on ordinary closes.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
+    pub fixed_at: Option<DateTime<Utc>>,
     /// The workflow version (`<id>@<version>`) the record was made in (0.58, `--workflow`): a tag that names where
     /// the record belongs and never settles the step. Absent on a record written without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2714,6 +2724,8 @@ struct FindingWire {
     #[serde(default, deserialize_with = "present_value")]
     resolution_worktree_dirty: Option<bool>,
     #[serde(default, deserialize_with = "present_value")]
+    fixed_at: Option<DateTime<Utc>>,
+    #[serde(default, deserialize_with = "present_value")]
     workflow: Option<String>,
     #[serde(default, deserialize_with = "present_value")]
     step: Option<String>,
@@ -2746,6 +2758,7 @@ impl FindingWire {
             worktree_dirty: self.worktree_dirty,
             resolution_code_tree: self.resolution_code_tree,
             resolution_worktree_dirty: self.resolution_worktree_dirty,
+            fixed_at: self.fixed_at,
             workflow: self.workflow,
             step: self.step,
         };
@@ -2822,6 +2835,7 @@ impl Finding {
             worktree_dirty: None,
             resolution_code_tree: None,
             resolution_worktree_dirty: None,
+            fixed_at: None,
             workflow: None,
             step: None,
         }
@@ -2893,6 +2907,13 @@ impl Finding {
         self
     }
 
+    /// Preserves the original `fixed` close timestamp across a squash-merge/rebase SHA update
+    /// when `resolution_code_tree` did not change (0.58 F2 / #288).
+    pub fn with_fixed_at(mut self, at: DateTime<Utc>) -> Self {
+        self.fixed_at = Some(at);
+        self
+    }
+
     /// Close it as `Rejected` — no commit closed it, so any
     /// previously-set `resolution_sha` is cleared rather than left to
     /// contradict the disposition.
@@ -2901,6 +2922,7 @@ impl Finding {
         self.resolution_sha = None;
         self.resolution_code_tree = None;
         self.resolution_worktree_dirty = None;
+        self.fixed_at = None;
         if self.envelope.schema >= RecordKind::Finding.schema_version() {
             self.envelope.activity = Some(RecordActivity::FindingClosed);
         }
@@ -2913,6 +2935,7 @@ impl Finding {
         self.resolution_sha = None;
         self.resolution_code_tree = None;
         self.resolution_worktree_dirty = None;
+        self.fixed_at = None;
         if self.envelope.schema >= RecordKind::Finding.schema_version() {
             self.envelope.activity = Some(RecordActivity::FindingClosed);
         }
@@ -3000,8 +3023,13 @@ impl Finding {
     pub fn is_disposition_transition_of(&self, earlier: &Finding) -> bool {
         // A no-op resubmission is not a transition: it carries no
         // new fact, and admitting it would let an identical body
-        // append forever at one key.
-        self.disposition != earlier.disposition && self.identity_key() == earlier.identity_key()
+        // append forever at one key. Updating `resolution_sha` on an
+        // already-`Fixed` finding (e.g. after squash-merge or rebase,
+        // 0.58 F2 / #288) is a real state transition when the SHA moves.
+        let state_moved = self.disposition != earlier.disposition
+            || (self.disposition == FindingDisposition::Fixed
+                && self.resolution_sha != earlier.resolution_sha);
+        state_moved && self.identity_key() == earlier.identity_key()
     }
 
     /// What makes records versions of ONE finding: the natural key
@@ -3074,21 +3102,36 @@ impl Finding {
             ));
         }
         match (self.disposition, &self.resolution_sha) {
-            (FindingDisposition::Fixed, None) => Err(EvidenceViolation::new(
-                FailureClass::Malformed,
-                "resolution_sha",
-                "disposition is `fixed` but no `resolution_sha` names the commit that closed it",
-            )),
-            (disposition, Some(_)) if disposition != FindingDisposition::Fixed => Err(EvidenceViolation::new(
-                FailureClass::Malformed,
-                "resolution_sha",
-                format!(
-                    "`resolution_sha` is set but disposition is `{}` — only a `fixed` finding was closed by a commit",
-                    disposition.as_str()
-                ),
-            )),
-            _ => Ok(()),
+            (FindingDisposition::Fixed, None) => {
+                return Err(EvidenceViolation::new(
+                    FailureClass::Malformed,
+                    "resolution_sha",
+                    "disposition is `fixed` but no `resolution_sha` names the commit that closed it",
+                ));
+            }
+            (disposition, Some(_)) if disposition != FindingDisposition::Fixed => {
+                return Err(EvidenceViolation::new(
+                    FailureClass::Malformed,
+                    "resolution_sha",
+                    format!(
+                        "`resolution_sha` is set but disposition is `{}` — only a `fixed` finding was closed by a commit",
+                        disposition.as_str()
+                    ),
+                ));
+            }
+            _ => {}
         }
+        if self.fixed_at.is_some() && self.disposition != FindingDisposition::Fixed {
+            return Err(EvidenceViolation::new(
+                FailureClass::Malformed,
+                "fixed_at",
+                format!(
+                    "`fixed_at` is set but disposition is `{}` — only a `fixed` finding carries `fixed_at`",
+                    self.disposition.as_str()
+                ),
+            ));
+        }
+        Ok(())
     }
 
     /// The READ path's entry point: a raw ledger body to a validated
@@ -4663,6 +4706,7 @@ mod tests {
         finding(11, 4)
             .reviewing_sha(sha('a'))
             .fixed_by(sha('b'))
+            .with_fixed_at(Utc::now())
             .with_introduced_by(sha('c'))
             .with_file_ref("crates/canon-model/src/records.rs:120-134")
             .with_scenario_ids([ScenarioId::parse("world.demo.01").unwrap()])
