@@ -1,0 +1,37 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-058b-r1",
+    "role": "reviewer",
+    "session_id": "rev-058b-r1-68ab35b8"
+  },
+  "at": "2026-12-18T05:55:54.961447610Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "473244842b61acba5e4298d324dade5ae16fafcc",
+  "digest": "sha256:83298102de753e7748e9b586e76896250c1ee7078c5a5c613c12aeb16eb24fef",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "                                targets.push(crate::op_journal::OpTarget::File {",
+    "prefix": "                              }\n",
+    "suffix": "\n                               "
+  },
+  "file_ref": "crates/canon-cli/src/learn.rs:421",
+  "introduced_by": "02f03e4ad8ae9a4dfd9a44ac9cc286ff2a65fd76",
+  "kind": "finding",
+  "resolution_code_tree": "0748d55d1629a761dfac5cc17571cba09cdb2841",
+  "resolution_sha": "878f4d4bf2039066e15666e5a0a4b5ab4f194acb",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "02f03e4ad8ae9a4dfd9a44ac9cc286ff2a65fd76",
+  "reviewer": "canon-reviewer-058b-r1",
+  "round": 5,
+  "scenario_ids": [
+    "format.premis.01",
+    "format.premis.02"
+  ],
+  "schema": 3,
+  "seq": 4,
+  "severity": "blocker",
+  "summary": "F6 unified op-journal ordering defect: strategies promote, strategies rollback, and risk-approved evidence add write their durable outputs (parquet store, strategy markdown, promoted evidence) BEFORE staging the op-journal and record before_sha256 == after_sha256 (and rollback omits the StrategyLifecycle target), so mid-write crashes cannot replay remaining targets from Step 0.",
+  "worktree_dirty": false
+}

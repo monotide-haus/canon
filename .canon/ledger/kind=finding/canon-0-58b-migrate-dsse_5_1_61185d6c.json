@@ -1,0 +1,37 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-reviewer-058b-r1",
+    "role": "reviewer",
+    "session_id": "rev-058b-r1-68ab35b8"
+  },
+  "at": "2026-12-18T05:55:50.971772890Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-58b-migrate-dsse",
+  "code_tree": "473244842b61acba5e4298d324dade5ae16fafcc",
+  "digest": "sha256:1042c522bdd25a2fa49f57202aeba0891e594bc36a3124fd72f481a3e475ecf2",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "                    let new_rel = rel_slash(repo, &tier_base.join(&tier_rel));",
+    "prefix": "ve_path(kind.as_str(), \"json\");\n",
+    "suffix": "\n                    changed_thi"
+  },
+  "file_ref": "crates/canon-cli/src/migrate_058b.rs:2013",
+  "introduced_by": "02f03e4ad8ae9a4dfd9a44ac9cc286ff2a65fd76",
+  "kind": "finding",
+  "resolution_code_tree": "0748d55d1629a761dfac5cc17571cba09cdb2841",
+  "resolution_sha": "878f4d4bf2039066e15666e5a0a4b5ab4f194acb",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "02f03e4ad8ae9a4dfd9a44ac9cc286ff2a65fd76",
+  "reviewer": "canon-reviewer-058b-r1",
+  "round": 5,
+  "scenario_ids": [
+    "format.migrate.01",
+    "format.migrate.02"
+  ],
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "F2 reference translation and fixity pre-check defects: rewrite_references_in_value only inspects top-level checks instead of Review.pins.checks, Divergence.status.accepted.checks, and legacy Review.pins.evidence (EvidencePin); unresolved/dangling references are never detected as REFERENCE_UNRESOLVED; and Step 1 fixity pre-check gates JCS digest verification on schema >= 3, skipping full JCS verification for schema-2 0.58a kinds.",
+  "worktree_dirty": false
+}

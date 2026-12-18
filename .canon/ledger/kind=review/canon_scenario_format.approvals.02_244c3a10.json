@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-058b-r1",
+    "role": "reviewer",
+    "session_id": "rev-058b-r1-68ab35b8"
+  },
+  "at": "2026-12-18T05:57:42.628833360Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "0748d55d1629a761dfac5cc17571cba09cdb2841",
+  "digest": "sha256:4075b8c028d5b124c3660faf857c318138d830ccf4b3d8ed4e04080ebc44ecd0",
+  "kind": "review",
+  "pin": "cf17a832ffd86e6a723dae650fdf39a9834ab3c8",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:format_approvals_02_hand_added_approved_line_forked_chain_and_missing_quote_fail_closed"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "8a14ddd4656b6aa36742ded112bd3e8e1ec0ddbfe0fa75ca1c00d91860fbfede",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-58b-migrate-dsse/brief.md"
+  },
+  "review_id": "01MA3VMJK5DY4DPKJCTGXSBH48",
+  "reviewer": "canon-reviewer-058b-r1",
+  "scenario_id": "format.approvals.02",
+  "schema": 3,
+  "worktree_dirty": false
+}
