@@ -188,6 +188,20 @@ fn run() -> ExitCode {
         Ok(hold) => hold,
         Err(code) => return code,
     };
+    // ATIP-0043 1 idempotency key: checked under `PLAN_LOCK` before any remote sync or write so
+    // repeats replay verbatim with zero side effects, payload mismatches refuse with
+    // `IDEMPOTENCY_KEY_CONFLICT` at `/idempotencyKey`, and concurrent calls serialize on `PLAN_LOCK`.
+    let idempotency_pending = match canon_cli::idempotency::begin(&command, &parsed) {
+        canon_cli::idempotency::Outcome::Unused => None,
+        canon_cli::idempotency::Outcome::Proceed(pending) => Some(pending),
+        canon_cli::idempotency::Outcome::Replay(code) => return code,
+        canon_cli::idempotency::Outcome::Refused(code) => {
+            if let Some(hold) = write_lock {
+                hold.leave_no_trace();
+            }
+            return code;
+        }
+    };
     // Remote mode (0.51): refuse what it does not do, make the copy ready, and open a records write, which is pushed
     // before the answer (`remote::write`); a local-mode repository is untouched.
     if let Err(code) = canon_cli::remote::write::begin_for_call(&command, &parsed) {
@@ -201,6 +215,15 @@ fn run() -> ExitCode {
         canon_cli::migrate_058b::ensure_format_marker_if_clean_for_call(&parsed);
     }
     let code = canon_cli::remote::write::end_for_call(run_code);
+    if code == ExitCode::SUCCESS {
+        if let Some(pending) = idempotency_pending {
+            if let Err(err) = pending.commit(canon_cli::json_out::take_last_success_envelope()) {
+                if !atip::json_mode() {
+                    eprintln!("warning: could not persist idempotency receipt: {err}");
+                }
+            }
+        }
+    }
     // The tests' way to keep the lock held past the last effect, to see another writer wait for it and a killed holder release it.
     #[cfg(debug_assertions)]
     if let Some(millis) = std::env::var("CANON_TEST_HOLD_AFTER_RUN_MS")
