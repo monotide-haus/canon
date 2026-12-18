@@ -265,9 +265,9 @@ fn collect_authoring_sessions(
                 ev.envelope.actor.role.as_ref().map(RoleId::as_str),
                 ev.validation_verdict().is_some(),
             );
-            let replace = latest_by_task_slot.get(&slot).is_none_or(|cur| {
-                (ev.envelope.at, ev.run_seq) >= (cur.envelope.at, cur.run_seq)
-            });
+            let replace = latest_by_task_slot
+                .get(&slot)
+                .is_none_or(|cur| (ev.envelope.at, ev.run_seq) >= (cur.envelope.at, cur.run_seq));
             if replace {
                 latest_by_task_slot.insert(slot, ev);
             }

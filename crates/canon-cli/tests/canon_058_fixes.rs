@@ -199,8 +199,7 @@ fn evidence_external_report_01_outside_report_stores_blob_and_records_basename_o
 
     let ev_files = ledger_files(r, "evidence");
     assert_eq!(ev_files.len(), 1, "expected 1 evidence record");
-    let ev_body: Value =
-        serde_json::from_slice(&std::fs::read(&ev_files[0]).unwrap()).unwrap();
+    let ev_body: Value = serde_json::from_slice(&std::fs::read(&ev_files[0]).unwrap()).unwrap();
     let attachments = ev_body["attachments"].as_array().unwrap();
     assert_eq!(attachments.len(), 1);
     let stored_path = attachments[0]["path"].as_str().unwrap();
@@ -313,8 +312,15 @@ fn evidence_external_report_01_outside_report_stores_blob_and_records_basename_o
         ],
     );
     assert!(rev.status.success(), "review failed: {}", text(&rev));
-    let mv = run(r, &["subjects", "move", "demo", "--to", "verifying", "--json"]);
-    assert!(mv.status.success(), "subjects move verifying: {}", text(&mv));
+    let mv = run(
+        r,
+        &["subjects", "move", "demo", "--to", "verifying", "--json"],
+    );
+    assert!(
+        mv.status.success(),
+        "subjects move verifying: {}",
+        text(&mv)
+    );
     let gate = run(r, &["gate", "check", "--json"]);
     assert!(gate.status.success(), "gate check failed: {}", text(&gate));
 }
@@ -534,7 +540,11 @@ fn setup_fixed_blocker_repo() -> (TempDir, String) {
             "--json",
         ],
     );
-    assert!(create.status.success(), "findings create: {}", text(&create));
+    assert!(
+        create.status.success(),
+        "findings create: {}",
+        text(&create)
+    );
 
     // Make a fix commit on the branch and close the finding as `fixed`.
     std::fs::create_dir_all(r.join("src")).unwrap();
@@ -608,8 +618,15 @@ fn setup_fixed_blocker_repo() -> (TempDir, String) {
         ],
     );
     assert!(rev.status.success(), "reviews scenario: {}", text(&rev));
-    let mv = run(r, &["subjects", "move", "demo", "--to", "verifying", "--json"]);
-    assert!(mv.status.success(), "subjects move verifying: {}", text(&mv));
+    let mv = run(
+        r,
+        &["subjects", "move", "demo", "--to", "verifying", "--json"],
+    );
+    assert!(
+        mv.status.success(),
+        "subjects move verifying: {}",
+        text(&mv)
+    );
 
     let gate = run(r, &["gate", "check", "--json"]);
     assert!(
@@ -825,7 +842,10 @@ fn finding_reclose_sha_02_same_sha_noop_different_tree_advances_boundary_and_unk
         "gate check must demand fresh evidence when code tree changed: {}",
         text(&gate)
     );
-    let violations = json(&gate)["data"]["violations"].as_array().unwrap().clone();
+    let violations = json(&gate)["data"]["violations"]
+        .as_array()
+        .unwrap()
+        .clone();
     assert!(
         violations
             .iter()
@@ -867,8 +887,7 @@ fn review_session_guard_01_harness_session_auto_resolution_and_independent_signe
     assert!(add.status.success(), "evidence add: {}", text(&add));
     let ev_files = ledger_files(r, "evidence");
     assert_eq!(ev_files.len(), 1);
-    let ev_body: Value =
-        serde_json::from_slice(&std::fs::read(&ev_files[0]).unwrap()).unwrap();
+    let ev_body: Value = serde_json::from_slice(&std::fs::read(&ev_files[0]).unwrap()).unwrap();
     assert_eq!(
         ev_body["actor"]["session_id"].as_str(),
         Some("sess-impl"),
@@ -893,12 +912,19 @@ fn review_session_guard_01_harness_session_auto_resolution_and_independent_signe
         ],
         &[("PI_SESSION_ID", "sess-impl")],
     );
-    assert!(add_all.status.success(), "evidence add-all: {}", text(&add_all));
+    assert!(
+        add_all.status.success(),
+        "evidence add-all: {}",
+        text(&add_all)
+    );
     let all_have_session = ledger_files(r, "evidence").into_iter().all(|p| {
         let v: Value = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
         v["actor"]["session_id"].as_str() == Some("sess-impl")
     });
-    assert!(all_have_session, "evidence add-all must stamp PI_SESSION_ID");
+    assert!(
+        all_have_session,
+        "evidence add-all must stamp PI_SESSION_ID"
+    );
 
     // 3. Independent reviewer with `PI_SESSION_ID=sess-rev` records signed `reviews scenario`
     // and passes `canon gate check`.
@@ -927,12 +953,18 @@ fn review_session_guard_01_harness_session_auto_resolution_and_independent_signe
     );
     let rev_files = ledger_files(r, "review");
     assert_eq!(rev_files.len(), 1);
-    let rev_body: Value =
-        serde_json::from_slice(&std::fs::read(&rev_files[0]).unwrap()).unwrap();
+    let rev_body: Value = serde_json::from_slice(&std::fs::read(&rev_files[0]).unwrap()).unwrap();
     assert_eq!(rev_body["actor"]["session_id"].as_str(), Some("sess-rev"));
 
-    let mv = run(r, &["subjects", "move", "demo", "--to", "verifying", "--json"]);
-    assert!(mv.status.success(), "subjects move verifying: {}", text(&mv));
+    let mv = run(
+        r,
+        &["subjects", "move", "demo", "--to", "verifying", "--json"],
+    );
+    assert!(
+        mv.status.success(),
+        "subjects move verifying: {}",
+        text(&mv)
+    );
     let gate = run(r, &["gate", "check", "--json"]);
     assert!(gate.status.success(), "gate check: {}", text(&gate));
 
@@ -1008,7 +1040,11 @@ fn review_session_guard_02_signed_reviews_refuse_missing_same_and_mismatched_ses
             "--json",
         ],
     );
-    assert!(ev_none.status.success(), "sessionless evidence: {}", text(&ev_none));
+    assert!(
+        ev_none.status.success(),
+        "sessionless evidence: {}",
+        text(&ev_none)
+    );
 
     // 2. Signed `reviews scenario` with NO session MUST refuse unconditionally with
     // `REVIEW_DENIED` (`SESSION_REQUIRED`) even though the backing evidence has `session_id: None`.
@@ -1029,7 +1065,12 @@ fn review_session_guard_02_signed_reviews_refuse_missing_same_and_mismatched_ses
             "--json",
         ],
     );
-    assert_eq!(no_sess_scen.status.code(), Some(2), "{}", text(&no_sess_scen));
+    assert_eq!(
+        no_sess_scen.status.code(),
+        Some(2),
+        "{}",
+        text(&no_sess_scen)
+    );
     assert_eq!(
         json(&no_sess_scen)["error"]["code"].as_str(),
         Some("REVIEW_DENIED")
@@ -1169,8 +1210,14 @@ fn review_session_guard_02_signed_reviews_refuse_missing_same_and_mismatched_ses
         &[("PI_SESSION_ID", "sess-impl")],
     );
     assert_eq!(same_env.status.code(), Some(2), "{}", text(&same_env));
-    assert_eq!(json(&same_env)["error"]["code"].as_str(), Some("REVIEW_DENIED"));
-    assert_eq!(json(&same_env)["error"]["reason"].as_str(), Some("SELF_REVIEW"));
+    assert_eq!(
+        json(&same_env)["error"]["code"].as_str(),
+        Some("REVIEW_DENIED")
+    );
+    assert_eq!(
+        json(&same_env)["error"]["reason"].as_str(),
+        Some("SELF_REVIEW")
+    );
 
     let same_flag = run(
         r,
@@ -1409,7 +1456,10 @@ fn gate_finding_conflict_01_unique_finding_ids_across_transitions_pass_gate_clea
         "unique finding ids must pass gate check cleanly: {}",
         text(&gate)
     );
-    let violations = json(&gate)["data"]["violations"].as_array().unwrap().clone();
+    let violations = json(&gate)["data"]["violations"]
+        .as_array()
+        .unwrap()
+        .clone();
     assert!(
         !violations
             .iter()
@@ -1467,7 +1517,10 @@ fn gate_finding_conflict_02_duplicate_distinct_findings_fail_gate_with_finding_i
         "duplicate finding ids must fail gate check: {}",
         text(&gate)
     );
-    let violations = json(&gate)["data"]["violations"].as_array().unwrap().clone();
+    let violations = json(&gate)["data"]["violations"]
+        .as_array()
+        .unwrap()
+        .clone();
     let conflict = violations
         .iter()
         .find(|v| v["class"].as_str() == Some("finding-id-conflict"))

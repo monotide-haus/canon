@@ -1488,11 +1488,11 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         }
     }
 
-    let resolved_session =
-        match crate::authors::resolve_optional_session(args.session_id.as_ref()) {
-            Ok(session) => session,
-            Err(error) => return error.emit(&args.full(), args.json),
-        };
+    let resolved_session = match crate::authors::resolve_optional_session(args.session_id.as_ref())
+    {
+        Ok(session) => session,
+        Err(error) => return error.emit(&args.full(), args.json),
+    };
     let at = Utc::now();
     let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
     if let Some(session_id) = resolved_session {
@@ -2769,11 +2769,11 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         }
     };
 
-    let resolved_session =
-        match crate::authors::resolve_optional_session(args.session_id.as_ref()) {
-            Ok(session) => session,
-            Err(error) => return error.emit(operation, args.json),
-        };
+    let resolved_session = match crate::authors::resolve_optional_session(args.session_id.as_ref())
+    {
+        Ok(session) => session,
+        Err(error) => return error.emit(operation, args.json),
+    };
     let at = Utc::now();
     warn_unmatched_surface_refs(repo, &args.surface_ref);
     let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
