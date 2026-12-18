@@ -57,7 +57,7 @@ pub fn file_fingerprint(path: &Path) -> std::io::Result<String> {
 }
 
 /// Self-contained replay target recorded inside `.canon/migrate/ops/<operation_id>.json`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum OpTarget {
     File {
@@ -71,6 +71,8 @@ pub enum OpTarget {
         strategy_id: String,
         before_lifecycle: String,
         after_lifecycle: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        demotion: Option<Box<canon_learn::DemotionEvidence>>,
     },
 }
 
@@ -95,11 +97,29 @@ impl OpTarget {
         before: StrategyLifecycle,
         after: StrategyLifecycle,
     ) -> Self {
+        Self::strategy_lifecycle_with_demotion(
+            strategies_root_rel,
+            strategy_id,
+            before,
+            after,
+            None,
+        )
+    }
+
+    /// Construct a `StrategyLifecycle` target that optionally marks demotion evidence atomically inside Step 2.
+    pub fn strategy_lifecycle_with_demotion(
+        strategies_root_rel: impl Into<String>,
+        strategy_id: &StrategyId,
+        before: StrategyLifecycle,
+        after: StrategyLifecycle,
+        demotion: Option<canon_learn::DemotionEvidence>,
+    ) -> Self {
         Self::StrategyLifecycle {
             strategies_root_rel: strategies_root_rel.into(),
             strategy_id: strategy_id.to_string(),
             before_lifecycle: lifecycle_to_str(before).to_string(),
             after_lifecycle: lifecycle_to_str(after).to_string(),
+            demotion: demotion.map(Box::new),
         }
     }
 }
@@ -195,7 +215,7 @@ impl OpJournalError {
                 operation_id,
                 detail,
             } => crate::cli_error::refused(
-                "MIGRATION_CONFLICT",
+                "PLAN_STALE",
                 format!(
                     "unfinished operation journal `{operation_id}` does not match disk state: {detail}"
                 ),
@@ -213,7 +233,14 @@ impl OpJournalError {
 enum TargetState {
     MatchesBefore,
     MatchesAfter,
+    MatchesBoth,
     Mismatch,
+}
+
+impl TargetState {
+    fn matches_after(self) -> bool {
+        matches!(self, Self::MatchesAfter | Self::MatchesBoth)
+    }
 }
 
 fn lifecycle_to_str(lc: StrategyLifecycle) -> &'static str {
@@ -246,10 +273,15 @@ fn inspect_target(repo: &Path, target: &OpTarget) -> Result<(TargetState, String
             ..
         } => {
             let current = file_fingerprint(&repo.join(rel_path))?;
-            if current == *after_sha256 {
-                Ok((TargetState::MatchesAfter, format!("{rel_path} == after")))
+            if current == *before_sha256 && current == *after_sha256 {
+                Ok((
+                    TargetState::MatchesBoth,
+                    format!("{rel_path} == before/after"),
+                ))
             } else if current == *before_sha256 {
                 Ok((TargetState::MatchesBefore, format!("{rel_path} == before")))
+            } else if current == *after_sha256 {
+                Ok((TargetState::MatchesAfter, format!("{rel_path} == after")))
             } else {
                 Ok((
                     TargetState::Mismatch,
@@ -264,22 +296,32 @@ fn inspect_target(repo: &Path, target: &OpTarget) -> Result<(TargetState, String
             strategy_id,
             before_lifecycle,
             after_lifecycle,
+            demotion,
         } => {
             let id =
                 StrategyId::parse(strategy_id).map_err(|e| OpJournalError::Store(e.to_string()))?;
             let store = ParquetStrategyStore::open(repo.join(strategies_root_rel));
-            let current = store
+            let found = store
                 .find_by_id(&id)
-                .map_err(|e| OpJournalError::Store(e.to_string()))?
+                .map_err(|e| OpJournalError::Store(e.to_string()))?;
+            let current = found
+                .as_ref()
                 .and_then(|item| item.lifecycle)
                 .map_or("none", lifecycle_to_str);
-            if current == after_lifecycle {
-                Ok((TargetState::MatchesAfter, format!("{strategy_id} == after")))
+            let demotion_applied =
+                demotion.is_none() || found.as_ref().is_some_and(|item| item.demotion.is_some());
+            if current == before_lifecycle && current == after_lifecycle && demotion_applied {
+                Ok((
+                    TargetState::MatchesBoth,
+                    format!("{strategy_id} == before/after"),
+                ))
             } else if current == before_lifecycle {
                 Ok((
                     TargetState::MatchesBefore,
                     format!("{strategy_id} == before"),
                 ))
+            } else if current == after_lifecycle && demotion_applied {
+                Ok((TargetState::MatchesAfter, format!("{strategy_id} == after")))
             } else {
                 Ok((
                     TargetState::Mismatch,
@@ -309,12 +351,18 @@ fn apply_target(repo: &Path, target: &OpTarget) -> Result<(), OpJournalError> {
             strategies_root_rel,
             strategy_id,
             after_lifecycle,
+            demotion,
             ..
         } => {
             let id =
                 StrategyId::parse(strategy_id).map_err(|e| OpJournalError::Store(e.to_string()))?;
             let lc = parse_lifecycle(after_lifecycle)?;
             let store = ParquetStrategyStore::open(repo.join(strategies_root_rel));
+            if let Some(evidence) = demotion {
+                store
+                    .mark_demoted(&id, (**evidence).clone())
+                    .map_err(|e| OpJournalError::Store(e.to_string()))?;
+            }
             store
                 .set_lifecycle(&id, lc)
                 .map_err(|e| OpJournalError::Store(e.to_string()))?;
@@ -406,11 +454,11 @@ pub fn reconcile_ops(repo: &Path) -> Result<ReconcileSummary, OpJournalError> {
                 states.push(state);
             }
 
-            let after_count = states
+            let strictly_after = states
                 .iter()
                 .filter(|s| **s == TargetState::MatchesAfter)
                 .count();
-            let before_count = states
+            let strictly_before = states
                 .iter()
                 .filter(|s| **s == TargetState::MatchesBefore)
                 .count();
@@ -421,7 +469,7 @@ pub fn reconcile_ops(repo: &Path) -> Result<ReconcileSummary, OpJournalError> {
                 .as_ref()
                 .map(|rel| repo.join(rel));
 
-            if after_count == states.len() && !states.is_empty() {
+            if strictly_after > 0 && strictly_before == 0 {
                 if already_promoted {
                     // Crash after promotion and before op-journal deletion: clean up without duplicating.
                     if let Some(p) = staged_path.as_deref() {
@@ -440,7 +488,7 @@ pub fn reconcile_ops(repo: &Path) -> Result<ReconcileSummary, OpJournalError> {
                     remove_if_exists_durable(&journal_path)?;
                     summary.cleaned += 1;
                 }
-            } else if after_count > 0 && before_count > 0 {
+            } else if strictly_after > 0 && strictly_before > 0 {
                 // Partial multi-output crash: replay remaining targets from self-contained payloads.
                 for (target, state) in journal.targets.iter().zip(states.iter()) {
                     if *state == TargetState::MatchesBefore {
@@ -450,7 +498,7 @@ pub fn reconcile_ops(repo: &Path) -> Result<ReconcileSummary, OpJournalError> {
                 // Re-verify all targets match `after` before promoting the event.
                 for target in &journal.targets {
                     let (state, detail) = inspect_target(repo, target)?;
-                    if state != TargetState::MatchesAfter {
+                    if !state.matches_after() {
                         return Err(OpJournalError::JournalMismatch {
                             operation_id: journal.operation_id,
                             detail: format!(

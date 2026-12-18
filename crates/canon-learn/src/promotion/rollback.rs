@@ -51,6 +51,8 @@ pub struct AuthenticatedRollback<'a> {
     pub actor: &'a str,
     pub contradicting_trajectory_id: Option<TrajectoryId>,
     pub git_tier_root: &'a Path,
+    /// Optional explicit repository root for resolving `approval.allowed_signers`.
+    pub repo_root: Option<&'a Path>,
     /// Raw 64-byte Ed25519 signature or standard base64 decoding to 64 bytes.
     pub signature: &'a [u8],
     /// Signing meaning (`"approval"` authorizes; any other value refuses with `MEANING_NOT_AUTHORIZING`).
@@ -93,6 +95,7 @@ pub fn plan_rollback_authenticated(
         actor,
         contradicting_trajectory_id,
         git_tier_root,
+        repo_root,
         signature,
         meaning,
         key_fingerprint,
@@ -101,10 +104,12 @@ pub fn plan_rollback_authenticated(
     if reason.trim().is_empty() || actor.trim().is_empty() {
         return Err(PromotionEvidenceError::RollbackReasonAndActor.into());
     }
-    let repo_root = git_tier_root
-        .parent()
-        .and_then(Path::parent)
-        .unwrap_or(git_tier_root);
+    let repo_root = repo_root.unwrap_or_else(|| {
+        git_tier_root
+            .parent()
+            .and_then(Path::parent)
+            .unwrap_or(git_tier_root)
+    });
     let allowed_signers = canon_gate::policy::allowed_signers_path(repo_root)
         .map_err(PromotionEvidenceError::AllowedSigners)?
         .ok_or(PromotionEvidenceError::NoVerifierConfigured)?;

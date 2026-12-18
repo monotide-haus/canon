@@ -239,6 +239,12 @@ pub fn verify_risk_approval_envelope(
         serde_json::from_slice(&payload_bytes).map_err(|e| ApprovalError::EnvelopeMalformed {
             detail: format!("risk approval statement JSON invalid: {e}"),
         })?;
+    if stmt.jcs_bytes().ok().as_deref() != Some(payload_bytes.as_slice()) {
+        return Err(ApprovalError::EnvelopeMalformed {
+            detail: "risk approval statement payload is not canonical RFC 8785 (JCS) JSON"
+                .to_string(),
+        });
+    }
     verify_common_statement_and_sig(
         &stmt.signer,
         &stmt.meaning,
@@ -304,6 +310,12 @@ pub fn verify_strategy_promotion_envelope(
         serde_json::from_slice(&payload_bytes).map_err(|e| ApprovalError::EnvelopeMalformed {
             detail: format!("strategy promotion statement JSON invalid: {e}"),
         })?;
+    if stmt.jcs_bytes().ok().as_deref() != Some(payload_bytes.as_slice()) {
+        return Err(ApprovalError::EnvelopeMalformed {
+            detail: "strategy promotion statement payload is not canonical RFC 8785 (JCS) JSON"
+                .to_string(),
+        });
+    }
     verify_common_statement_and_sig(
         &stmt.signer,
         &stmt.meaning,
@@ -343,6 +355,12 @@ pub fn verify_strategy_rollback_envelope(
         serde_json::from_slice(&payload_bytes).map_err(|e| ApprovalError::EnvelopeMalformed {
             detail: format!("strategy rollback statement JSON invalid: {e}"),
         })?;
+    if stmt.jcs_bytes().ok().as_deref() != Some(payload_bytes.as_slice()) {
+        return Err(ApprovalError::EnvelopeMalformed {
+            detail: "strategy rollback statement payload is not canonical RFC 8785 (JCS) JSON"
+                .to_string(),
+        });
+    }
     verify_common_statement_and_sig(
         &stmt.signer,
         &stmt.meaning,

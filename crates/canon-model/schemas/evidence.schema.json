@@ -473,6 +473,7 @@
           }
         }
       },
+      "additionalProperties": false,
       "required": [
         "payloadType",
         "payload",
@@ -492,6 +493,7 @@
           "type": "string"
         }
       },
+      "additionalProperties": false,
       "required": [
         "keyid",
         "sig"

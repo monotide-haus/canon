@@ -585,10 +585,8 @@ fn evidence_totals(
     })
 }
 
-/// [`SubjectSummary::approval`]: the newest `Approved:` line among the subject's approved briefs. The line reads
-/// `<by> <when> — "<note>" … (brief sha256:<digest>)`; the `ref` is the entry of that digest in the change's `approval-relay.json`.
+/// [`SubjectSummary::approval`]: the newest approved `change_state` record among the subject's approved briefs (0.58b F4).
 fn latest_approval(repo: &Path, briefs: &[BriefStatus]) -> Option<SubjectApproval> {
-    // `<by> <when> [(<meaning>)]` precedes ` — "`; strip optional trailing `(<meaning>)` (0.58a F2).
     let who_when = |line: &str| {
         let (head, _) = line.split_once(" — \"")?;
         let head = head.trim_end();
@@ -605,24 +603,44 @@ fn latest_approval(repo: &Path, briefs: &[BriefStatus]) -> Option<SubjectApprova
             .rsplit_once(' ')
             .map(|(by, when)| (by.to_string(), when.to_string()))
     };
-    let (brief, by, when) = briefs
+    let (brief, head, by, when) = briefs
         .iter()
         .filter(|brief| brief.approved)
         .filter_map(|brief| {
-            let (by, when) = who_when(brief.approval.as_deref()?)?;
-            Some((brief, by, when))
+            let head = brief
+                .change
+                .as_deref()
+                .and_then(|c| canon_model::ChangeId::parse(c).ok())
+                .and_then(|id| crate::change_state::approved_head(repo, &id));
+            if let Some(record) = head {
+                let by = record.approver.clone();
+                let when = record
+                    .envelope
+                    .at
+                    .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+                Some((brief, Some(record), by, when))
+            } else {
+                let (by, when) = who_when(brief.approval.as_deref()?)?;
+                Some((brief, None, by, when))
+            }
         })
-        .max_by(|a, b| a.2.cmp(&b.2))?;
-    let reference = brief.relay.as_ref().and_then(|_| {
-        // 0.58b F4: read relay provenance directly from the authoritative `change_state` `approved` head record.
-        let change_id = canon_model::ChangeId::parse(brief.change.as_deref()?).ok()?;
-        let head = crate::change_state::approved_head(repo, &change_id)?;
-        head.quoted_from.map(|q| q.source).or(head.legacy_relay_ref)
+        .max_by(|a, b| a.3.cmp(&b.3))?;
+    let relay_info = head
+        .as_ref()
+        .and_then(|h| h.relay.as_ref())
+        .or(brief.relay.as_ref());
+    let reference = relay_info.and_then(|_| {
+        head.as_ref().and_then(|h| {
+            h.quoted_from
+                .as_ref()
+                .map(|q| q.source.clone())
+                .or_else(|| h.legacy_relay_ref.clone())
+        })
     });
     Some(SubjectApproval {
         approved_by: by,
         at: when,
-        relay: brief.relay.as_ref().map(|relay| ApprovalRelayStatus {
+        relay: relay_info.map(|relay| ApprovalRelayStatus {
             tool: relay.tool.clone(),
             reference,
         }),

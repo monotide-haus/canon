@@ -1,0 +1,22 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "secretariat-SEN",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-16T20:47:18Z",
+  "authority": "delegation:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2#orchestrator",
+  "brief_digest": "sha256:7181eba192c831e731f8e8cbeea9aad719e09ef5ee0fe303fc4d64c2fa80e44c",
+  "change_id": "canon-0-58-workflow-step",
+  "code_tree": "b6fd733bc8ba29511c70d702fdea64b5714c765b",
+  "digest": "sha256:535c5d6f1de44fc13fcb913af145b5e7d153668cf1b7eae5640a7438aa2cac5f",
+  "kind": "change_state",
+  "legacy_line": "journey 2026-12-16T20:47:18Z — \"clean plan review: round 4 approve, no open blocker (review 01MA09GJ8EEF1P0XBA4ETPNAJ5)\" (delegated to orchestrator secretariat-SEN under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MA09GJ8EEF1P0XBA4ETPNAJ5) (code tree b6fd733bc8ba29511c70d702fdea64b5714c765b) (brief sha256:7181eba192c831e731f8e8cbeea9aad719e09ef5ee0fe303fc4d64c2fa80e44c)",
+  "meaning": "approval",
+  "reason": "clean plan review: round 4 approve, no open blocker (review 01MA09GJ8EEF1P0XBA4ETPNAJ5)",
+  "schema": 3,
+  "state": "approved",
+  "words": "clean plan review: round 4 approve, no open blocker (review 01MA09GJ8EEF1P0XBA4ETPNAJ5)",
+  "review_id": "01MA09GJ8EEF1P0XBA4ETPNAJ5"
+}

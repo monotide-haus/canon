@@ -1612,7 +1612,7 @@ fn format_premis_02_refused_run_lock_contention_corrupt_partial_invalid_type_and
     let mismatch = canon(r, &["gate", "promote", "--json"]);
     assert_eq!(mismatch.status.code(), Some(2));
     let md = json_of(&mismatch);
-    assert_eq!(md["error"]["code"], "MIGRATION_CONFLICT", "{md}");
+    assert_eq!(md["error"]["code"], "PLAN_STALE", "{md}");
     assert_eq!(md["error"]["reason"], "JOURNAL_MISMATCH", "{md}");
     // Remove tampered op-journal for next sub-check
     std::fs::remove_dir_all(r.join(".canon/migrate/ops")).unwrap();
@@ -1777,4 +1777,819 @@ fn format_compat_02_reusing_058a_decision_for_058b_incompatible_schema_change_fa
         !violations.is_empty(),
         "incompatible schema change must be detected when decision reference is unchanged"
     );
+}
+
+// ============================================================================
+// PR #301 Round-1 Review Regressions (P0 #1-#3, P1 #4-#11)
+// ============================================================================
+
+#[test]
+fn format_dsse_regression_envelope_transplant_onto_other_evidence_is_rejected() {
+    let dir = init_clean_repo();
+    let r = dir.path();
+    let key = EdKey::generate();
+    write_file(
+        r,
+        ".canon/allowed-signers.json",
+        &serde_json::to_string_pretty(&json!([{
+            "principal": "alice@example.com",
+            "algorithm": "ed25519",
+            "public_key": key.spki_b64
+        }]))
+        .unwrap(),
+    );
+    write_file(
+        r,
+        ".canon/policy.yaml",
+        "schema: 1\napproval:\n  allowed_signers: .canon/allowed-signers.json\n",
+    );
+    ok(
+        r,
+        &[
+            "features",
+            "create",
+            "--id",
+            "auth.login",
+            "--title",
+            "Login",
+        ],
+    );
+    ok(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "auth.login.01",
+            "--title",
+            "Login works",
+            "--feature",
+            ".canon/specs/kind=feature/area=auth/login.feature",
+        ],
+    );
+    write_file(r, "src/a.rs", "pub fn a() {}\n");
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "commit a"]);
+    ok(r, &["inventory", "sync"]);
+    let sha_a = git(r, &["rev-parse", "HEAD"]);
+
+    let approved_at = "2026-10-09T01:00:00Z";
+    let payload_out = ok(
+        r,
+        &[
+            "evidence",
+            "approval-payload",
+            "--scenario",
+            "auth.login.01",
+            "--approver",
+            "alice@example.com",
+            "--approval-at",
+            approved_at,
+            "--rev",
+            &sha_a,
+            "--surface-ref",
+            "src/a.rs",
+            "--json",
+        ],
+    );
+    let pj = json_of(&payload_out);
+    let stmt_bytes = pj["data"]["payload"].as_str().unwrap().as_bytes();
+    let sig_file = r.join("sig_a.b64");
+    std::fs::write(
+        &sig_file,
+        key.sign_pae_b64(RISK_APPROVAL_PAYLOAD_TYPE, stmt_bytes),
+    )
+    .unwrap();
+    ok(
+        r,
+        &[
+            "evidence",
+            "add",
+            "--scenario",
+            "auth.login.01",
+            "--class",
+            "test-run",
+            "--verification",
+            "faithful",
+            "--ref",
+            "cargo test",
+            "--role",
+            "implementer",
+            "--rev",
+            &sha_a,
+            "--surface-ref",
+            "src/a.rs",
+            "--approver",
+            "alice@example.com",
+            "--approval-role",
+            "human",
+            "--approval-at",
+            approved_at,
+            "--signature-file",
+            sig_file.to_str().unwrap(),
+        ],
+    );
+
+    // Commit a second file so `sha_b` has different changed paths and SHA.
+    write_file(r, "src/b.rs", "pub fn b() {}\n");
+    git(r, &["add", "src/b.rs"]);
+    git(r, &["commit", "-q", "-m", "commit b"]);
+    let sha_b = git(r, &["rev-parse", "HEAD"]);
+
+    // Extract the valid signed `approval` block from the first evidence record and transplant it
+    // verbatim onto a DIFFERENT evidence record (different scenario & evidence_sha), resealing JCS!
+    let ev_file = ledger_files(r, "evidence").into_iter().next().unwrap();
+    let orig: Value = serde_json::from_str(&std::fs::read_to_string(&ev_file).unwrap()).unwrap();
+    let mut transplanted = orig;
+    transplanted["scenario_id"] = json!("auth.other.02");
+    transplanted["evidence_sha"] = json!(sha_b);
+    transplanted.as_object_mut().unwrap().remove("digest");
+    let dig = record_jcs_digest(&transplanted).unwrap();
+    transplanted["digest"] = json!(dig);
+    let resolved =
+        canon_store::partition::resolve_name(RecordKind::Evidence, &transplanted).unwrap();
+    write_file(
+        r,
+        &format!(
+            ".canon/ledger/{}",
+            resolved
+                .relative_path(RecordKind::Evidence.as_str(), "json")
+                .display()
+        ),
+        &serde_json::to_string_pretty(&transplanted).unwrap(),
+    );
+
+    let gate = canon(r, &["gate", "check", "--json"]);
+    assert_eq!(
+        gate.status.code(),
+        Some(1),
+        "{}",
+        String::from_utf8_lossy(&gate.stdout)
+    );
+    let gj = json_of(&gate);
+    let violations = gj["data"]["violations"].as_array().unwrap();
+    assert!(
+        violations.iter().any(|v| {
+            v["class"] == "approval-signature-invalid" && v["subject"] == "auth.other.02"
+        }),
+        "transplanted approval envelope MUST trigger approval-signature-invalid: {gj}"
+    );
+}
+
+#[test]
+fn format_journal_regression_resume_preserves_plan_digest_and_batch_tmp_stays_in_migrate() {
+    // 1. Small repo: crash at `after_first_write`, resume with original planDigest -> exactly 2 preservation events (zero duplicates)
+    let dir = init_clean_repo();
+    let r = dir.path();
+    std::fs::remove_file(r.join(".canon/format")).unwrap();
+    let ev1 = json!({
+        "schema": 1,
+        "kind": "evidence",
+        "at": "2026-01-01T00:00:00Z",
+        "actor": { "agent_id": "a", "role": "implementer" },
+        "task_id": "t#1",
+        "verdict": "faithful"
+    });
+    let ev1_dig = canon_store::partition::content_digest(&ev1);
+    write_file(
+        r,
+        &format!(".canon/ledger/kind=evidence/task1_{ev1_dig}.json"),
+        &serde_json::to_string_pretty(&ev1).unwrap(),
+    );
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "legacy"]);
+
+    let preview = json_of(&ok(r, &["migrate", "--json"]));
+    let plan_digest = preview["data"]["planDigest"].as_str().unwrap().to_string();
+
+    let crashed = canon_env(
+        r,
+        &[
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            &plan_digest,
+            "--json",
+        ],
+        &[("CANON_TEST_FAIL_MIGRATE_AT", "after_first_write")],
+    );
+    assert!(!crashed.status.success());
+
+    // Resuming with the exact original plan_digest must succeed and leave exactly 2 preservation events!
+    let resumed = json_of(&ok(
+        r,
+        &[
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            &plan_digest,
+            "--json",
+        ],
+    ));
+    assert_eq!(resumed["data"]["planDigest"], json!(plan_digest));
+    let pe_files = ledger_files(r, "preservation_event");
+    assert_eq!(
+        pe_files.len(),
+        2,
+        "resumed migration must emit exactly 1 fixity check + 1 migration event, no duplicates: {pe_files:?}"
+    );
+
+    // 2. Batch mode (>256 writes): crash at `after_first_write` leaves ZERO `.tmp` files under `.canon/ledger/`
+    //    and resumes cleanly with original `plan_digest`!
+    let dir2 = init_clean_repo();
+    let r2 = dir2.path();
+    std::fs::remove_file(r2.join(".canon/format")).unwrap();
+    for i in 0..270u32 {
+        let body = json!({
+            "schema": 1,
+            "kind": "evidence",
+            "at": format!("2026-01-01T00:{:02}:{:02}Z", i / 60, i % 60),
+            "actor": { "agent_id": "a", "role": "implementer" },
+            "task_id": format!("batch#{i}"),
+            "verdict": "faithful"
+        });
+        let dig = canon_store::partition::content_digest(&body);
+        write_file(
+            r2,
+            &format!(".canon/ledger/kind=evidence/batch_{i:04}_{dig}.json"),
+            &serde_json::to_string_pretty(&body).unwrap(),
+        );
+    }
+    git(r2, &["add", "-A"]);
+    git(r2, &["commit", "-q", "-m", "batch legacy"]);
+
+    let p2 = json_of(&ok(r2, &["migrate", "--json"]));
+    let d2 = p2["data"]["planDigest"].as_str().unwrap().to_string();
+    let c2 = canon_env(
+        r2,
+        &["migrate", "--commit", "--plan-digest", &d2, "--json"],
+        &[("CANON_TEST_FAIL_MIGRATE_AT", "after_first_write")],
+    );
+    assert!(!c2.status.success());
+
+    // Verify no `.tmp` files leaked into `.canon/ledger/kind=evidence/`.
+    let leaked_tmps: Vec<_> = std::fs::read_dir(r2.join(".canon/ledger/kind=evidence"))
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().contains(".tmp"))
+        .collect();
+    assert!(
+        leaked_tmps.is_empty(),
+        "batch staging must keep temp files under .canon/migrate/tmp/, found: {leaked_tmps:?}"
+    );
+
+    // Resume must succeed cleanly!
+    let r2_out = ok(r2, &["migrate", "--commit", "--plan-digest", &d2, "--json"]);
+    assert_eq!(json_of(&r2_out)["data"]["planDigest"], json!(d2));
+    assert_eq!(ledger_files(r2, "preservation_event").len(), 2);
+}
+
+#[test]
+fn format_migrate_regression_relayed_commit_and_non_approved_chains_and_delegated_via() {
+    let dir = init_clean_repo();
+    let r = dir.path();
+    std::fs::remove_file(r.join(".canon/format")).unwrap();
+
+    // 1. Direct approval whose note contains `" via "` must NOT be misclassified as relayed,
+    //    AND delegated approval line must preserve `review_id`!
+    let brief_a = "\
+# Brief: direct-via
+
+Change: direct-via
+Subject: demo
+Intent: Test direct note containing via.
+Outcome: Passes migration cleanly.
+Approved: Journey Hwang 2026-09-01T00:00:00Z — \"approved via chat discussion\" (brief sha256:0000000000000000000000000000000000000000000000000000000000000000)
+
+## User flow
+
+- F1: Step one.
+
+## Acceptance
+
+- Works.
+";
+    let digest_a = canon_cli::brief::brief_digest(brief_a);
+    write_file(
+        r,
+        ".canon/changes/direct-via/brief.md",
+        &brief_a.replace(
+            "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            &digest_a,
+        ),
+    );
+
+    let rev_ulid = "01MA1000000000000000000099";
+    let pol_dig = "sha256:1111111111111111111111111111111111111111111111111111111111111111";
+    let brief_b = format!(
+        "\
+# Brief: delegated-rev
+
+Change: delegated-rev
+Subject: demo
+Intent: Test delegated review_id preservation.
+Outcome: Preserves review_id.
+Approved: Journey Hwang 2026-09-02T00:00:00Z — \"delegated go\" (delegated to orchestrator canon-owner under policy {pol_dig} after review {rev_ulid}) (brief sha256:0000000000000000000000000000000000000000000000000000000000000000)
+
+## User flow
+
+- F1: Step one.
+
+## Acceptance
+
+- Works.
+"
+    );
+    let digest_b = canon_cli::brief::brief_digest(&brief_b);
+    write_file(
+        r,
+        ".canon/changes/delegated-rev/brief.md",
+        &brief_b.replace(
+            "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            &digest_b,
+        ),
+    );
+
+    // 2. Archived + ledger non-Approved change_state records for a change with NO brief.md
+    let arch_cs = json!({
+        "schema": 1,
+        "kind": "change_state",
+        "at": "2026-08-01T00:00:00Z",
+        "actor": { "agent_id": "alice", "role": "human" },
+        "change_id": "no-brief",
+        "state": "deferred",
+        "reason": "later",
+        "refs": ["ref1"],
+        "approver": "alice"
+    });
+    let arch_dig = canon_store::partition::content_digest(&arch_cs);
+    write_file(
+        r,
+        &format!(".canon/archive/kind=change_state/no-brief_{arch_dig}.json"),
+        &serde_json::to_string_pretty(&arch_cs).unwrap(),
+    );
+    let led_cs = json!({
+        "schema": 1,
+        "kind": "change_state",
+        "at": "2026-08-02T00:00:00Z",
+        "actor": { "agent_id": "alice", "role": "human" },
+        "change_id": "no-brief",
+        "state": "reopened",
+        "reason": "back",
+        "refs": [],
+        "approver": "alice"
+    });
+    let led_dig = canon_store::partition::content_digest(&led_cs);
+    write_file(
+        r,
+        &format!(".canon/ledger/kind=change_state/no-brief_{led_dig}.json"),
+        &serde_json::to_string_pretty(&led_cs).unwrap(),
+    );
+
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "legacy states"]);
+
+    let preview = json_of(&ok(r, &["migrate", "--json"]));
+    let digest = preview["data"]["planDigest"].as_str().unwrap().to_string();
+
+    // Missing `--actor` on relayed migrate must fail closed (clear CANON_ACTOR so no default actor leaks).
+    let no_actor = hermetic::canon()
+        .current_dir(r)
+        .env_remove("CANON_ACTOR")
+        .args([
+            "--as",
+            "orchestrator",
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            &digest,
+            "--relayed-via",
+            "ask",
+            "--relay-ref",
+            "session:s1#1",
+            "--note",
+            "migrate now",
+            "--approver",
+            "Journey",
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(no_actor.status.code(), Some(2));
+    let no_actor_json = json_of(&no_actor);
+    assert!(
+        no_actor_json["error"]["code"] == "INPUT_INVALID"
+            || no_actor_json["error"]["code"] == "ACTOR_DENIED",
+        "missing --actor on relayed migrate must be refused: {no_actor_json}"
+    );
+
+    // Relayed migrate WITH `--actor` must succeed cleanly with `authority: "decision:session:s1#1"`.
+    ok(
+        r,
+        &[
+            "--as",
+            "orchestrator",
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            &digest,
+            "--relayed-via",
+            "ask",
+            "--relay-ref",
+            "session:s1#1",
+            "--note",
+            "migrate now",
+            "--approver",
+            "Journey",
+            "--actor",
+            "canon-owner",
+            "--json",
+        ],
+    );
+
+    // Check migration preservation_event carries valid `decision:session:s1#1` authority.
+    let mig_ev = ledger_files(r, "preservation_event")
+        .into_iter()
+        .map(|p| serde_json::from_str::<Value>(&std::fs::read_to_string(p).unwrap()).unwrap())
+        .find(|v| v["event_type"] == "migration")
+        .expect("migration preservation_event");
+    assert_eq!(mig_ev["authority"], "decision:session:s1#1", "{mig_ev}");
+
+    // Check delegated-rev change_state carries `review_id` and `approver == "Journey Hwang"`.
+    let cs_records: Vec<Value> = ledger_files(r, "change_state")
+        .into_iter()
+        .map(|p| serde_json::from_str::<Value>(&std::fs::read_to_string(p).unwrap()).unwrap())
+        .collect();
+    let del_cs = cs_records
+        .iter()
+        .find(|v| v["change_id"] == "delegated-rev")
+        .expect("delegated-rev change_state");
+    assert_eq!(del_cs["review_id"], rev_ulid, "{del_cs}");
+    assert_eq!(del_cs["approver"], "Journey Hwang", "{del_cs}");
+
+    // Check direct-via was NOT misclassified as relayed.
+    let dir_cs = cs_records
+        .iter()
+        .find(|v| v["change_id"] == "direct-via")
+        .expect("direct-via change_state");
+    assert!(dir_cs.get("relay").is_none(), "{dir_cs}");
+    assert_eq!(dir_cs["approver"], "Journey Hwang", "{dir_cs}");
+
+    // Check `no-brief` archived record was moved to ledger and chained with `supersedes` (zero forks).
+    assert!(
+        !r.join(".canon/archive/kind=change_state")
+            .read_dir()
+            .is_ok_and(|mut it| it.next().is_some()),
+        "no change_state should remain in .canon/archive"
+    );
+    let no_brief_records: Vec<&Value> = cs_records
+        .iter()
+        .filter(|v| v["change_id"] == "no-brief")
+        .collect();
+    assert_eq!(no_brief_records.len(), 2, "{no_brief_records:?}");
+    let reopened = no_brief_records
+        .iter()
+        .find(|v| v["state"] == "reopened")
+        .unwrap();
+    let deferred = no_brief_records
+        .iter()
+        .find(|v| v["state"] == "deferred")
+        .unwrap();
+    assert_eq!(
+        reopened["supersedes"].as_str(),
+        deferred["digest"].as_str(),
+        "reopened must supersede deferred"
+    );
+}
+
+#[test]
+fn format_approvals_regression_multi_brief_single_policy_event_and_display_line_removed() {
+    let dir = init_clean_repo();
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "subjects", "create", "--id", "demo", "--domain", "core", "--title", "Demo",
+        ],
+    );
+    for slug in ["multi-a", "multi-b"] {
+        ok(
+            r,
+            &[
+                "changes",
+                "create",
+                "--id",
+                slug,
+                "--subject",
+                "demo",
+                "--title",
+                slug,
+            ],
+        );
+        write_file(
+            r,
+            &format!(".canon/changes/{slug}/brief.md"),
+            &complete_brief().replace("add-login", slug),
+        );
+    }
+
+    // Approve both briefs in one call while policy is unapproved -> exactly ONE `policy assignment` event.
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "multi-a",
+            "multi-b",
+            "--approver",
+            "Alice",
+            "--note",
+            "go both",
+            "--json",
+        ],
+    );
+    let poa_events: Vec<Value> = ledger_files(r, "preservation_event")
+        .into_iter()
+        .map(|p| serde_json::from_str::<Value>(&std::fs::read_to_string(p).unwrap()).unwrap())
+        .filter(|v| v["event_type"] == "policy assignment")
+        .collect();
+    assert_eq!(
+        poa_events.len(),
+        1,
+        "multi-brief approve must emit at most one policy assignment event: {poa_events:?}"
+    );
+
+    // Removing the display-only `Approved:` line from `multi-a/brief.md` must keep it `Approved` (NOT `Changed`)!
+    let brief_path = r.join(".canon/changes/multi-a/brief.md");
+    let raw = std::fs::read_to_string(&brief_path).unwrap();
+    let stripped: String = raw
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("Approved:"))
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+    std::fs::write(&brief_path, stripped).unwrap();
+    let got = json_of(&ok(r, &["briefs", "get", "multi-a", "--json"]));
+    assert_eq!(
+        got["data"]["state"],
+        json!("approved"),
+        "removing display Approved: line must stay Approved, not Changed: {got}"
+    );
+}
+
+#[test]
+fn format_cutover_regression_write_lock_holds_destructive_migrate_modes() {
+    assert_eq!(
+        canon_cli::write_lock::holds("migrate", |f| f == "commit"),
+        Some(true)
+    );
+    assert_eq!(
+        canon_cli::write_lock::holds("migrate", |f| f == "abort"),
+        Some(true)
+    );
+    assert_eq!(
+        canon_cli::write_lock::holds("migrate", |f| f == "prune_backup"),
+        Some(true)
+    );
+    assert_eq!(
+        canon_cli::write_lock::holds("migrate", |f| f == "restore_progress"),
+        Some(true)
+    );
+    assert_eq!(
+        canon_cli::write_lock::holds("migrate", |_| false),
+        Some(false)
+    );
+}
+
+#[test]
+fn format_journal_regression_remote_mode_migration_no_path_doubling_and_abort_resets_head() {
+    let bare = TempDir::new().unwrap();
+    git(bare.path(), &["init", "--bare", "-q", "-b", "main"]);
+    let bare_url = format!("file://{}", bare.path().display());
+
+    // Seed remote bare repo with one pre-0.58b evidence record and its own `.gitignore`.
+    let seed = TempDir::new().unwrap();
+    git(seed.path(), &["init", "-q", "-b", "main"]);
+    git(seed.path(), &["config", "user.email", "t@example.com"]);
+    git(seed.path(), &["config", "user.name", "t"]);
+    write_file(seed.path(), ".gitignore", "# remote-copy-gitignore\n");
+    let rem_ev = json!({
+        "schema": 1,
+        "kind": "evidence",
+        "at": "2026-01-01T00:00:00Z",
+        "actor": { "agent_id": "a", "role": "implementer" },
+        "task_id": "rem#1",
+        "verdict": "faithful"
+    });
+    let rem_dig = canon_store::partition::content_digest(&rem_ev);
+    write_file(
+        seed.path(),
+        &format!("ledger/kind=evidence/rem1_{rem_dig}.json"),
+        &serde_json::to_string_pretty(&rem_ev).unwrap(),
+    );
+    git(seed.path(), &["add", "-A"]);
+    git(
+        seed.path(),
+        &["commit", "-q", "-m", "initial remote records"],
+    );
+    git(seed.path(), &["remote", "add", "origin", &bare_url]);
+    git(seed.path(), &["push", "-q", "origin", "main"]);
+    let base_remote_sha = git(seed.path(), &["rev-parse", "HEAD"]);
+
+    // Build product repo in remote mode with `.canon` cloned from `bare`.
+    let prod = TempDir::new().unwrap();
+    let p = prod.path();
+    git(p, &["init", "-q", "-b", "main"]);
+    git(p, &["config", "user.email", "t@example.com"]);
+    git(p, &["config", "user.name", "t"]);
+    write_file(p, ".gitignore", "# product-gitignore\n.canon/\n");
+    write_file(
+        p,
+        "canon.yaml",
+        "storage:\n  mode: remote\n  attachments: git\nremote:\n  url: http://127.0.0.1:9\nspecs:\n  roots:\n    - id: root\n      root: .canon/specs\n",
+    );
+    git(p, &["add", "-A"]);
+    git(p, &["commit", "-q", "-m", "product init"]);
+    git(
+        p,
+        &["clone", "-q", &bare_url, p.join(".canon").to_str().unwrap()],
+    );
+    git(
+        &p.join(".canon"),
+        &["config", "user.email", "t@example.com"],
+    );
+    git(&p.join(".canon"), &["config", "user.name", "t"]);
+
+    let preview = json_of(&ok(p, &["migrate", "--json"]));
+    let digest = preview["data"]["planDigest"].as_str().unwrap().to_string();
+
+    // Crash at `after_publish_pending` before push -> `--abort` must reset `.canon` HEAD to `base_remote_sha`.
+    let crashed = canon_env(
+        p,
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+        &[("CANON_TEST_FAIL_MIGRATE_AT", "after_publish_pending")],
+    );
+    let crashed_out = String::from_utf8_lossy(&crashed.stdout);
+    assert!(!crashed.status.success(), "{crashed_out}");
+    assert!(
+        crashed_out.contains("after_publish_pending"),
+        "expected injected crash at after_publish_pending, got: {crashed_out}"
+    );
+    assert!(
+        !p.join(".canon/.canon").exists(),
+        "remote migration must NEVER create doubled .canon/.canon/ paths"
+    );
+    assert_eq!(
+        std::fs::read_to_string(p.join(".canon/.gitignore")).unwrap(),
+        "# remote-copy-gitignore\n",
+        "remote migration must NEVER overwrite .canon/.gitignore with product .gitignore"
+    );
+    assert_ne!(
+        git(&p.join(".canon"), &["rev-parse", "HEAD"]),
+        base_remote_sha
+    );
+
+    ok(p, &["migrate", "--abort", "--json"]);
+    assert_eq!(
+        git(&p.join(".canon"), &["rev-parse", "HEAD"]),
+        base_remote_sha,
+        "aborting PublishPending must reset .canon HEAD back to remote_base_sha"
+    );
+
+    // Now run full remote migration to completion and verify remote received `.canon/format` cleanly.
+    ok(
+        p,
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+    );
+    assert!(!p.join(".canon/.canon").exists());
+    assert_eq!(
+        std::fs::read_to_string(p.join(".canon/.gitignore")).unwrap(),
+        "# remote-copy-gitignore\n"
+    );
+    let remote_tree = git(bare.path(), &["ls-tree", "-r", "--name-only", "main"]);
+    assert!(
+        remote_tree.lines().any(|l| l == "format"),
+        "remote records repo must contain top-level `format`: {remote_tree}"
+    );
+    assert!(
+        !remote_tree.lines().any(|l| l.starts_with(".canon/")),
+        "remote records repo must NOT contain doubled `.canon/...` paths: {remote_tree}"
+    );
+}
+
+#[test]
+fn format_migrate_regression_multiversion_evidence_pins_and_dangling_pin_refused() {
+    // 1. Multi-version evidence records with same old_key (one in archive, one in ledger) preserve distinct (old_key, old_digest8) pin targets!
+    let dir = init_clean_repo();
+    let r = dir.path();
+    std::fs::remove_file(r.join(".canon/format")).unwrap();
+
+    let ev_v1 = json!({
+        "schema": 1,
+        "kind": "evidence",
+        "at": "2026-01-01T00:00:00Z",
+        "actor": { "agent_id": "a", "role": "implementer" },
+        "task_id": "pin#1",
+        "verdict": "faithful"
+    });
+    let ev_v1_dig = canon_store::partition::content_digest(&ev_v1);
+    write_file(
+        r,
+        &format!(".canon/archive/kind=evidence/pin_key_{ev_v1_dig}.json"),
+        &serde_json::to_string_pretty(&ev_v1).unwrap(),
+    );
+
+    let ev_v2 = json!({
+        "schema": 1,
+        "kind": "evidence",
+        "at": "2026-01-02T00:00:00Z",
+        "actor": { "agent_id": "a", "role": "implementer" },
+        "task_id": "pin#1",
+        "verdict": "diverged"
+    });
+    let ev_v2_dig = canon_store::partition::content_digest(&ev_v2);
+    assert_ne!(ev_v1_dig, ev_v2_dig);
+    write_file(
+        r,
+        &format!(".canon/ledger/kind=evidence/pin_key_{ev_v2_dig}.json"),
+        &serde_json::to_string_pretty(&ev_v2).unwrap(),
+    );
+
+    let rev = json!({
+        "schema": 1,
+        "kind": "review",
+        "at": "2026-01-03T00:00:00Z",
+        "actor": { "agent_id": "rev", "role": "reviewer" },
+        "project_id": "root",
+        "review_id": "01MA1000000000000000000088",
+        "scenario_id": "pin.test.01",
+        "reviewer": "rev",
+        "pin": "a".repeat(40),
+        "provenance_ref": "cargo test",
+        "pins": {
+            "evidence": [
+                { "key": "pin_key", "digest": ev_v1_dig },
+                { "key": "pin_key", "digest": ev_v2_dig }
+            ]
+        }
+    });
+    let rev_dig = canon_store::partition::content_digest(&rev);
+    write_file(
+        r,
+        &format!(".canon/ledger/kind=review/pin.test.01_{rev_dig}.json"),
+        &serde_json::to_string_pretty(&rev).unwrap(),
+    );
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "multi-version pins"]);
+
+    let preview = json_of(&ok(r, &["migrate", "--json"]));
+    let digest = preview["data"]["planDigest"].as_str().unwrap().to_string();
+    ok(
+        r,
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+    );
+
+    let rev_file = ledger_files(r, "review").into_iter().next().unwrap();
+    let rev_after = read_json(&rev_file);
+    let pins = rev_after["pins"]["evidence"].as_array().unwrap();
+    assert_eq!(pins.len(), 2, "{rev_after}");
+    assert_ne!(
+        pins[0]["digest"], pins[1]["digest"],
+        "two versions of evidence with same old_key must NOT collapse onto the same digest: {pins:?}"
+    );
+
+    // 2. Dangling `pins.evidence` fails closed with `REFERENCE_UNRESOLVED`.
+    let dir2 = init_clean_repo();
+    let r2 = dir2.path();
+    std::fs::remove_file(r2.join(".canon/format")).unwrap();
+    let bad_rev = json!({
+        "schema": 1,
+        "kind": "review",
+        "at": "2026-01-03T00:00:00Z",
+        "actor": { "agent_id": "rev", "role": "reviewer" },
+        "project_id": "root",
+        "review_id": "01MA1000000000000000000089",
+        "scenario_id": "pin.test.02",
+        "reviewer": "rev",
+        "pin": "a".repeat(40),
+        "provenance_ref": "cargo test",
+        "pins": {
+            "evidence": [
+                { "key": "missing_ev_key", "digest": "deadbeef" }
+            ]
+        }
+    });
+    let bad_dig = canon_store::partition::content_digest(&bad_rev);
+    write_file(
+        r2,
+        &format!(".canon/ledger/kind=review/pin.test.02_{bad_dig}.json"),
+        &serde_json::to_string_pretty(&bad_rev).unwrap(),
+    );
+    git(r2, &["add", "-A"]);
+    git(r2, &["commit", "-q", "-m", "dangling pin"]);
+    let refused = canon(r2, &["migrate", "--json"]);
+    assert_eq!(refused.status.code(), Some(2));
+    let rj = json_of(&refused);
+    assert_eq!(rj["error"]["code"], "MIGRATION_INVALID", "{rj}");
+    assert_eq!(rj["error"]["reason"], "REFERENCE_UNRESOLVED", "{rj}");
 }

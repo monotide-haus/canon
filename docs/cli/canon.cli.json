@@ -2602,6 +2602,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "PLAN_STALE",
           "POLICY_APPROVAL_FAILED",
           "POLICY_INVALID",
           "RECORD_CORRUPT",
@@ -9708,6 +9709,8 @@
         ],
         "effect": "write",
         "errors": [
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "ROLE_INVALID",
           "WRITE_DENIED",
           "WRITE_FAILED",
@@ -12705,6 +12708,7 @@
           "PLAN_CORPUS_INVALID",
           "PLAN_CORPUS_UNAVAILABLE",
           "PLAN_SOURCES_REQUIRED",
+          "PLAN_STALE",
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
           "RECORD_CORRUPT",
@@ -13847,6 +13851,7 @@
           "PLAN_CORPUS_INVALID",
           "PLAN_CORPUS_UNAVAILABLE",
           "PLAN_SOURCES_REQUIRED",
+          "PLAN_STALE",
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
           "RECORD_CORRUPT",
@@ -14936,6 +14941,7 @@
         ],
         "schemas": {
           "ApprovalKey": {
+            "additionalProperties": false,
             "description": "Signing key descriptor embedded in every DSSE approval statement (D3).",
             "properties": {
               "algorithm": {
@@ -15084,6 +15090,7 @@
             "type": "object"
           },
           "RiskApprovalStatement": {
+            "additionalProperties": false,
             "description": "Risk-approval DSSE statement (`application/vnd.canon.risk-approval+json`).",
             "properties": {
               "artifact_sha": {
@@ -18900,6 +18907,8 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "FORMAT_CHECK_FAILED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "REMOTE_CREDENTIAL_EXPIRED",
           "REMOTE_CREDENTIAL_REQUIRED",
@@ -19664,6 +19673,7 @@
           "LAYOUT_MIGRATION_REQUIRED",
           "MIGRATION_CONFLICT",
           "OWNER_DENIED",
+          "PLAN_STALE",
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
           "RECORD_CORRUPT",
@@ -21363,6 +21373,8 @@
           "CONFIG_UNAVAILABLE",
           "INIT_AGENTS_MD_CONFLICT",
           "INIT_INCOMPLETE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "REPO_DENIED",
           "REPO_INVALID",
           "REPO_LOCK_UNAVAILABLE",
@@ -22984,6 +22996,7 @@
           "MIGRATION_DENIED",
           "MIGRATION_INCOMPLETE",
           "MIGRATION_INVALID",
+          "MIGRATION_REQUIRED",
           "MIGRATION_UNAVAILABLE",
           "REMOTE_OPERATION_UNSUPPORTED",
           "REPO_LOCK_UNAVAILABLE",
@@ -23739,6 +23752,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "PLAN_STALE",
           "POLICY_APPROVAL_FAILED",
           "POLICY_DENIED",
           "POLICY_INVALID",
@@ -36010,6 +36024,7 @@
         ],
         "schemas": {
           "ApprovalKey": {
+            "additionalProperties": false,
             "description": "Signing key descriptor embedded in every DSSE approval statement (D3).",
             "properties": {
               "algorithm": {
@@ -36150,6 +36165,7 @@
             "description": "Typed DSSE statement embedded in `canon strategies approval-payload --json`."
           },
           "StrategyPromotionStatement": {
+            "additionalProperties": false,
             "description": "Strategy-promotion DSSE statement (`application/vnd.canon.strategy-promotion+json`).",
             "properties": {
               "approver_role": {
@@ -36186,6 +36202,7 @@
             "type": "object"
           },
           "StrategyRollbackStatement": {
+            "additionalProperties": false,
             "description": "Strategy-rollback DSSE statement (`application/vnd.canon.strategy-rollback+json`).",
             "properties": {
               "key": {
@@ -36318,6 +36335,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "PLAN_STALE",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -36333,6 +36351,8 @@
           "REMOTE_UNAVAILABLE",
           "REMOTE_WORKTREE_CONFLICT",
           "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
           "REPO_LOCK_UNAVAILABLE",
           "REPO_UNAVAILABLE",
           "ROLE_INVALID",
@@ -36703,6 +36723,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "PLAN_STALE",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",

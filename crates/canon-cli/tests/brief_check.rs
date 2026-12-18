@@ -716,11 +716,20 @@ fn brief_show_names_the_next_steps_from_the_findings_and_never_edits() {
         .collect();
     assert_eq!(steps, vec!["clarify", "approve"], "{json}");
 
-    std::fs::write(
-        brief_path(dir.path()),
-        en_brief("Approved: Ana 2026-10-14 — \"go\"\n"),
-    )
-    .unwrap();
+    std::fs::write(brief_path(dir.path()), en_brief("")).unwrap();
+    let approve = run(
+        dir.path(),
+        &[
+            "briefs",
+            "approve",
+            "add-login",
+            "--approver",
+            "Ana",
+            "--note",
+            "go",
+        ],
+    );
+    assert!(approve.status.success(), "approve failed: {approve:?}");
     let json: Value = serde_json::from_str(&stdout(&run(
         dir.path(),
         &["briefs", "get", "add-login", "--json"],

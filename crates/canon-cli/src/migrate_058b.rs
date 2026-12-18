@@ -24,6 +24,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine as _;
 use canon_model::approval::RetiredApproval;
 use canon_model::envelope::{Actor, Envelope, RecordActivity, RecordKind};
 use canon_model::files::approval::ApprovalRelayEntry;
@@ -90,13 +92,9 @@ use crate::safety::{self, Effect, Mode};
 /// Commands permitted while a repo is unmigrated or has an unfinished migration journal.
 const ALWAYS_ALLOWED_COMMANDS: &[&str] = &[
     "migrate",
-    "migrate-revert",
     "gate promote",
-    "init",
     "init-check",
-    "demo-init",
     "context",
-    "format",
     "selftest",
     "schema",
     "skills",
@@ -134,10 +132,23 @@ pub fn write_format_marker(repo: &Path) -> Result<(), CliError> {
 }
 
 /// If a repo has no `.canon/format` yet and holds zero unmigrated items, write `.canon/format`
-/// quietly on the next writing command (F1 self-healing clean repo rule).
+/// quietly on the next writing command (F1 self-healing clean repo rule). Also cleans up a
+/// completed migration journal once HEAD has moved past `baseline_commit`.
 pub fn ensure_format_marker_if_clean(repo: &Path) {
     if !repo.join("canon.yaml").is_file() {
         return;
+    }
+    // Auto-clear a `complete` migration journal only on writing commands once HEAD moved past baseline_commit.
+    if let Ok(Some(journal)) = read_journal(repo) {
+        if journal.state == JournalState::Complete
+            && read_format_marker(repo).as_deref() == Some(paths::FORMAT_VERSION)
+        {
+            let head = git_head_sha(repo);
+            if head.is_some() && head != journal.baseline_commit {
+                let _ = fs::remove_file(repo.join(paths::MIGRATE_JOURNAL_FILE));
+                let _ = fs::remove_file(repo.join(paths::MIGRATE_DIR).join("plan.json"));
+            }
+        }
     }
     if read_format_marker(repo).as_deref() == Some(paths::FORMAT_VERSION) {
         return;
@@ -145,7 +156,7 @@ pub fn ensure_format_marker_if_clean(repo: &Path) {
     if repo.join(paths::MIGRATE_JOURNAL_FILE).is_file() {
         return;
     }
-    if find_unmigrated_item(repo).is_none() {
+    if matches!(find_unmigrated_item(repo), Ok(None)) {
         let _ = write_format_marker(repo);
     }
 }
@@ -163,7 +174,8 @@ pub fn ensure_format_marker_if_clean_for_call(matches: &clap::ArgMatches) {
     ensure_format_marker_if_clean(&repo);
 }
 
-/// Optional deterministic crash-injection hook for F3 migration resume/abort tests.
+/// Optional deterministic crash-injection hook for F3 migration resume/abort tests (debug builds only).
+#[cfg(debug_assertions)]
 fn maybe_fail_migrate_at(point: &str) -> Result<(), CliError> {
     if std::env::var("CANON_TEST_FAIL_MIGRATE_AT").ok().as_deref() == Some(point) {
         return Err(refused(
@@ -171,6 +183,11 @@ fn maybe_fail_migrate_at(point: &str) -> Result<(), CliError> {
             format!("injected migration crash stop at `{point}`"),
         ));
     }
+    Ok(())
+}
+
+#[cfg(not(debug_assertions))]
+fn maybe_fail_migrate_at(_point: &str) -> Result<(), CliError> {
     Ok(())
 }
 
@@ -247,16 +264,7 @@ pub fn check_admission(repo: &Path, command: &str) -> Result<(), CliError> {
                     "run `canon remote publish` to finish publishing the migration, or `canon migrate --abort` to roll it back",
                 )));
             }
-            JournalState::Complete => {
-                // Auto-clear journal once HEAD moved past baseline_commit and `.canon/format` is present.
-                let head = git_head_sha(repo);
-                if read_format_marker(repo).as_deref() == Some(paths::FORMAT_VERSION)
-                    && head.is_some()
-                    && head != journal.baseline_commit
-                {
-                    let _ = fs::remove_file(repo.join(paths::MIGRATE_JOURNAL_FILE));
-                }
-            }
+            JournalState::Complete => {}
             JournalState::Planned
             | JournalState::Writing
             | JournalState::SqliteMigrating
@@ -273,19 +281,21 @@ pub fn check_admission(repo: &Path, command: &str) -> Result<(), CliError> {
         }
     }
 
-    // If `.canon/format` already reads `0.58`, check remote copy marker (if remote mode) and pass.
+    // If `.canon/format` already reads `0.58` (in remote mode, `<repo>/.canon` IS the copy root
+    // whose `format` file is `<repo>/.canon/format`), pass admission.
     let local_ok = read_format_marker(repo).as_deref() == Some(paths::FORMAT_VERSION);
-    let remote_copy = remote_copy_root(repo);
-    let remote_ok = match &remote_copy {
-        Some(copy) => read_format_marker(copy).as_deref() == Some(paths::FORMAT_VERSION),
-        None => true,
-    };
-    if local_ok && remote_ok {
+    if local_ok {
         return Ok(());
     }
 
-    // Marker absent or outdated: scan all three surfaces for any unmigrated item.
-    if let Some(offender) = find_unmigrated_item(repo) {
+    // `migrate-revert` reverts a pre-0.58b structural migration (0.29 -> 0.30) from
+    // `.canon/migrate-backup/` when no 0.58b migration journal is active.
+    if command == "migrate-revert" {
+        return Ok(());
+    }
+
+    // Marker absent or outdated: scan all three surfaces (fail closed on I/O or SQLite read error).
+    if let Some(offender) = find_unmigrated_item(repo)? {
         return Err(refused(
             "MIGRATION_REQUIRED",
             format!(
@@ -297,79 +307,112 @@ pub fn check_admission(repo: &Path, command: &str) -> Result<(), CliError> {
             "run `canon migrate` to inspect the 0.58b migration plan, then commit it with `--commit --plan-digest <digest>`",
         )));
     }
-    if let Some(copy) = &remote_copy {
-        if !remote_ok {
-            if let Some(offender) = find_unmigrated_in_tree(copy) {
-                return Err(refused(
-                    "MIGRATION_REQUIRED",
-                    format!(
-                        "the remote records copy holds pre-0.58b state ({offender}) and `.canon/format` is not `{}`; run `canon migrate` to migrate",
-                        paths::FORMAT_VERSION
-                    ),
-                )
-                .hint(atip::Hint::text(
-                    "run `canon migrate` to inspect the 0.58b migration plan, then commit it",
-                )));
-            }
-        }
-    }
 
     // Clean repository with no unmigrated items and missing `.canon/format`: allowed!
     Ok(())
 }
 
-/// Return the remote records copy root if `repo` is in remote mode and its copy exists on disk.
+/// Return the remote records copy root (`<repo>/.canon`) if `repo` is in remote mode and its copy exists on disk.
 fn remote_copy_root(repo: &Path) -> Option<PathBuf> {
     let text = canon_store::eio::read_to_string(repo.join("canon.yaml")).ok()?;
     let storage = StorageConfig::from_yaml(&text).ok()?;
     if !storage.is_remote() {
         return None;
     }
+    if !crate::remote::copy::Copy::exists(repo) {
+        return None;
+    }
     let _settings = crate::remote::require(repo).ok()?;
-    let copy = crate::remote::copy::Copy::new(repo, None);
-    let root = copy.dir;
-    root.is_dir().then_some(root)
+    Some(crate::remote::copy::Copy::new(repo, None).dir)
+}
+
+/// Open the remote records copy with stored credentials (if configured) so `copy.git()` is authenticated.
+fn open_remote_copy(repo: &Path) -> Result<crate::remote::copy::Copy, CliError> {
+    let settings = crate::remote::require(repo)?;
+    let cred = crate::remote::credentials::get(&settings.url);
+    Ok(crate::remote::copy::Copy::new(repo, cred.as_ref()))
+}
+
+/// Map a repo-relative path (e.g. `.canon/ledger/...`, `.canon/format`) to its path relative to
+/// the remote records copy root (`<repo>/.canon`). Product-only files (`.gitignore`) and local
+/// runtime/migration control paths return `None` so they are never staged into the remote copy.
+fn remote_copy_rel(rel_path: &str) -> Option<&str> {
+    let inner = rel_path.strip_prefix(".canon/")?;
+    if inner.is_empty()
+        || inner == ".gitignore"
+        || inner == "migrate"
+        || inner.starts_with("migrate/")
+        || inner.starts_with("migrate-backup/")
+        || inner.starts_with("learn/")
+        || inner.starts_with("index/")
+        || inner.starts_with("audit/")
+        || inner.starts_with("dashboard-snapshot/")
+        || inner == "progress.db"
+        || inner == "progress.db-wal"
+        || inner == "progress.db-shm"
+        || inner.ends_with(".lock")
+    {
+        return None;
+    }
+    Some(inner)
 }
 
 /// Inspect all local surfaces (ledger, archive, briefs, approval-relay.json, learn strategies,
-/// and `.canon/progress.db`) for the first unmigrated item.
-pub fn find_unmigrated_item(repo: &Path) -> Option<String> {
-    if let Some(found) = find_unmigrated_in_tree(repo) {
-        return Some(found);
+/// and `.canon/progress.db`) for the first unmigrated item. Fails closed on I/O or SQLite errors.
+pub fn find_unmigrated_item(repo: &Path) -> Result<Option<String>, CliError> {
+    if let Some(found) = find_unmigrated_in_tree(repo)? {
+        return Ok(Some(found));
     }
     // Surface 2: local `.canon/progress.db`
     let db_path = repo.join(paths::PROGRESS_DB_FILE);
     if db_path.is_file() {
-        if let Ok(tier) = SqliteTier::connect_read_only(&db_path) {
-            if let Ok(rows) = tier.all_rows() {
-                for row in rows {
-                    if row_needs_upgrade(&row) {
-                        return Some(format!(
-                            "{} row ({}, {}) at legacy schema",
-                            paths::PROGRESS_DB_FILE,
-                            row.kind,
-                            row.id
-                        ));
-                    }
-                }
+        let tier = SqliteTier::connect_read_only(&db_path).map_err(|e| {
+            crate::read_cause::repo_error(format!(
+                "cannot inspect `{}` for 0.58b format migration: {e}",
+                db_path.display()
+            ))
+        })?;
+        let rows = tier.all_rows().map_err(|e| {
+            crate::read_cause::repo_error(format!(
+                "cannot read rows from `{}` for 0.58b format migration: {e}",
+                db_path.display()
+            ))
+        })?;
+        for row in rows {
+            if row_needs_upgrade(&row) {
+                return Ok(Some(format!(
+                    "{} row ({}, {}) at legacy schema",
+                    paths::PROGRESS_DB_FILE,
+                    row.kind,
+                    row.id
+                )));
             }
         }
     }
-    None
+    Ok(None)
 }
 
-/// Inspect a repository or remote-copy tree for unmigrated tracked/local-strategy files.
-fn find_unmigrated_in_tree(root: &Path) -> Option<String> {
+/// Inspect a repository tree for unmigrated tracked/local-strategy files. Fails closed on I/O errors.
+fn find_unmigrated_in_tree(root: &Path) -> Result<Option<String>, CliError> {
     // 1. Ledger + archive records
     let ledger = canon_gate::GateCtx::from_repo(root).ledger_root;
-    let mut scan_roots = vec![ledger.clone()];
+    let mut scan_roots = vec![(ledger.clone(), true)];
     if let Some(archive) = canon_store::archive::archive_root_of(&ledger) {
-        scan_roots.push(archive);
+        scan_roots.push((archive, false));
     }
-    for dir in scan_roots {
+    for (dir, is_ledger) in scan_roots {
         for path in collect_json_files(&dir) {
-            if record_file_needs_migration(&path) {
-                return Some(rel_slash(root, &path));
+            if !is_ledger
+                && path
+                    .parent()
+                    .and_then(|p| p.file_name())
+                    .and_then(|n| n.to_str())
+                    == Some("kind=change_state")
+            {
+                return Ok(Some(rel_slash(root, &path)));
+            }
+            if record_file_needs_migration(&path)? {
+                return Ok(Some(rel_slash(root, &path)));
             }
         }
     }
@@ -378,35 +421,43 @@ fn find_unmigrated_in_tree(root: &Path) -> Option<String> {
     let changes_dir = root.join(paths::CHANGES_DIR);
     if changes_dir.is_dir() {
         let states = crate::change_state::local_states(root);
-        if let Ok(entries) = fs::read_dir(&changes_dir) {
-            let mut dirs: Vec<PathBuf> = entries
-                .flatten()
-                .map(|e| e.path())
-                .filter(|p| p.is_dir())
-                .collect();
-            dirs.sort();
-            for change_dir in dirs {
-                let brief = change_dir.join("brief.md");
-                let relay = crate::approval_relay::path(&brief);
-                if relay.is_file() {
-                    return Some(rel_slash(root, &relay));
-                }
-                if brief.is_file() {
-                    if let Ok(text) = canon_store::eio::read_to_string(&brief) {
-                        if !collect_approved_lines(&text).is_empty() {
-                            let slug = change_dir
-                                .file_name()
-                                .and_then(|n| n.to_str())
-                                .unwrap_or_default();
-                            let has_backing = states.iter().any(|s| {
-                                s.change_id.as_str() == slug
-                                    && s.state == ChangeDecision::Approved
-                                    && s.envelope.schema >= RecordKind::ChangeState.schema_version()
-                            });
-                            if !has_backing {
-                                return Some(rel_slash(root, &brief));
-                            }
-                        }
+        let entries = fs::read_dir(&changes_dir).map_err(|e| {
+            crate::read_cause::repo_error(format!(
+                "cannot inspect `{}` for 0.58b format migration: {e}",
+                changes_dir.display()
+            ))
+        })?;
+        let mut dirs: Vec<PathBuf> = entries
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| p.is_dir())
+            .collect();
+        dirs.sort();
+        for change_dir in dirs {
+            let brief = change_dir.join("brief.md");
+            let relay = crate::approval_relay::path(&brief);
+            if relay.is_file() {
+                return Ok(Some(rel_slash(root, &relay)));
+            }
+            if brief.is_file() {
+                let text = canon_store::eio::read_to_string(&brief).map_err(|e| {
+                    crate::read_cause::repo_error(format!(
+                        "cannot read `{}` for 0.58b format migration: {e}",
+                        brief.display()
+                    ))
+                })?;
+                if !collect_approved_lines(&text).is_empty() {
+                    let slug = change_dir
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or_default();
+                    let has_backing = states.iter().any(|s| {
+                        s.change_id.as_str() == slug
+                            && s.state == ChangeDecision::Approved
+                            && s.envelope.schema >= RecordKind::ChangeState.schema_version()
+                    });
+                    if !has_backing {
+                        return Ok(Some(rel_slash(root, &brief)));
                     }
                 }
             }
@@ -415,20 +466,23 @@ fn find_unmigrated_in_tree(root: &Path) -> Option<String> {
 
     // 3. Learn strategy roots (legacy SSH promotion approval files)
     if let Some(strat_file) = collect_legacy_strategy_ssh_files(root).into_iter().next() {
-        return Some(rel_slash(root, &strat_file));
+        return Ok(Some(rel_slash(root, &strat_file)));
     }
 
-    None
+    Ok(None)
 }
 
-fn record_file_needs_migration(path: &Path) -> bool {
-    let Ok(text) = canon_store::eio::read_to_string(path) else {
-        return false;
-    };
+fn record_file_needs_migration(path: &Path) -> Result<bool, CliError> {
+    let text = canon_store::eio::read_to_string(path).map_err(|e| {
+        crate::read_cause::repo_error(format!(
+            "cannot read record `{}` during 0.58b format inspection: {e}",
+            path.display()
+        ))
+    })?;
     let Ok(val) = serde_json::from_str::<Value>(&text) else {
-        return true;
+        return Ok(true);
     };
-    value_needs_migration(&val)
+    Ok(value_needs_migration(&val))
 }
 
 fn value_needs_migration(val: &Value) -> bool {
@@ -718,10 +772,8 @@ fn reconcile_three_sets(repo: &Path, journal: &MigrateJournal) -> Result<(), Cli
                 refused("PLAN_STALE", format!("cannot read sqlite rows: {e}"))
                     .reason("JOURNAL_MISMATCH")
             })?);
-            let allowed: BTreeSet<(&str, &str, &str, &str)> = journal
-                .sqlite_before_rows
+            let current_set: BTreeSet<(&str, &str, &str, &str)> = current_rows
                 .iter()
-                .chain(journal.sqlite_after_rows.iter())
                 .map(|r| {
                     (
                         r.kind.as_str(),
@@ -731,25 +783,29 @@ fn reconcile_three_sets(repo: &Path, journal: &MigrateJournal) -> Result<(), Cli
                     )
                 })
                 .collect();
-            let owned_ids: BTreeSet<(&str, &str)> = journal
+            for (before, after) in journal
                 .sqlite_before_rows
                 .iter()
-                .map(|r| (r.kind.as_str(), r.id.as_str()))
-                .collect();
-            for row in &current_rows {
-                if owned_ids.contains(&(row.kind.as_str(), row.id.as_str()))
-                    && !allowed.contains(&(
-                        row.kind.as_str(),
-                        row.id.as_str(),
-                        row.digest.as_str(),
-                        row.body_sha256.as_str(),
-                    ))
-                {
+                .zip(journal.sqlite_after_rows.iter())
+            {
+                let has_before = current_set.contains(&(
+                    before.kind.as_str(),
+                    before.id.as_str(),
+                    before.digest.as_str(),
+                    before.body_sha256.as_str(),
+                ));
+                let has_after = current_set.contains(&(
+                    after.kind.as_str(),
+                    after.id.as_str(),
+                    after.digest.as_str(),
+                    after.body_sha256.as_str(),
+                ));
+                if !has_before && !has_after {
                     return Err(refused(
                         "PLAN_STALE",
                         format!(
                             "external modification detected in `.canon/progress.db` on owned row ({}, {})",
-                            row.kind, row.id
+                            before.kind, before.id
                         ),
                     )
                     .reason("JOURNAL_MISMATCH"));
@@ -838,17 +894,20 @@ pub fn run_abort(repo: &Path, json: bool) -> u8 {
         Err(e) => return e.emit("canon migrate", json),
     };
 
-    // Remote PublishPending: verify remote tip did NOT already land `migration_commit_sha`.
+    // Remote PublishPending: verify remote tip did NOT already land `migration_commit_sha` (fail closed on unreachable remote).
     if journal.state == JournalState::PublishPending {
-        if let (Some(mig_sha), Some(copy_path)) =
+        if let (Some(mig_sha), Some(_copy_path)) =
             (&journal.migration_commit_sha, remote_copy_root(repo))
         {
-            let copy = crate::remote::copy::Copy::new(repo, None);
+            let copy = match open_remote_copy(repo) {
+                Ok(c) => c,
+                Err(e) => return e.emit("canon migrate", json),
+            };
             let branch = copy
                 .text(&["symbolic-ref", "--short", "HEAD"])
                 .unwrap_or_else(|_| "main".to_string());
-            if let Some(tip) = fetch_remote_branch_tip(&copy_path, &branch) {
-                if tip == *mig_sha {
+            match fetch_remote_branch_tip(&copy, &branch) {
+                Ok(Some(tip)) if tip == *mig_sha => {
                     return refused(
                         "MIGRATION_CONFLICT",
                         format!(
@@ -858,6 +917,8 @@ pub fn run_abort(repo: &Path, json: bool) -> u8 {
                     .reason("REMOTE_ALREADY_PUBLISHED")
                     .emit("canon migrate", json);
                 }
+                Ok(_) => {}
+                Err(e) => return e.emit("canon migrate", json),
             }
         }
     }
@@ -1048,11 +1109,38 @@ fn rollback_journal(repo: &Path, journal: &MigrateJournal) -> Result<(), CliErro
         let _ = sync_dir(&dir);
     }
 
-    // 3. Remove journal and before backups.
+    // 2b. Remote PublishPending abort: reset `.canon` copy HEAD back to pinned `remote_base_sha`.
+    if journal.state == JournalState::PublishPending {
+        if let (Some(base_sha), Some(_)) = (&journal.remote_base_sha, remote_copy_root(repo)) {
+            let copy = open_remote_copy(repo)?;
+            copy.git()
+                .args(["reset", "--mixed", base_sha])
+                .run()
+                .map_err(|e| {
+                    refused(
+                        "WRITE_FAILED",
+                        format!(
+                            "failed to reset remote copy HEAD to `{base_sha}`: {}",
+                            e.stderr_text()
+                        ),
+                    )
+                })?;
+        }
+    }
+
+    // 3. Remove journal, persisted plan, batch tmp staging dir, and before backups.
     let journal_path = repo.join(paths::MIGRATE_JOURNAL_FILE);
     if journal_path.exists() {
         let _ = fs::remove_file(&journal_path);
         sync_parent_dir(&journal_path);
+    }
+    let plan_path = repo.join(paths::MIGRATE_DIR).join("plan.json");
+    if plan_path.exists() {
+        let _ = fs::remove_file(&plan_path);
+    }
+    let tmp_dir = repo.join(paths::MIGRATE_DIR).join("tmp");
+    if tmp_dir.exists() {
+        let _ = fs::remove_dir_all(&tmp_dir);
     }
     let before_dir = repo.join(paths::MIGRATE_DIR).join("before");
     if before_dir.exists() {
@@ -1091,6 +1179,23 @@ pub fn run_prune_backup(repo: &Path, json: bool) -> u8 {
             .emit("canon migrate", json);
         }
         removed.push(".canon/migrate/before".to_string());
+    }
+    let plan_path = repo.join(paths::MIGRATE_DIR).join("plan.json");
+    if plan_path.is_file() {
+        if let Ok(Some(j)) = read_journal(repo) {
+            if j.state == JournalState::Complete {
+                let _ = fs::remove_file(&plan_path);
+                removed.push(".canon/migrate/plan.json".to_string());
+            }
+        } else {
+            let _ = fs::remove_file(&plan_path);
+            removed.push(".canon/migrate/plan.json".to_string());
+        }
+    }
+    let tmp_dir = repo.join(paths::MIGRATE_DIR).join("tmp");
+    if tmp_dir.is_dir() {
+        let _ = fs::remove_dir_all(&tmp_dir);
+        removed.push(".canon/migrate/tmp".to_string());
     }
     if removed.is_empty() {
         crate::json_out::mark_unchanged();
@@ -1303,8 +1408,7 @@ pub fn publish_pending_remote_migration(
     if journal.state != JournalState::PublishPending {
         return Ok(None);
     }
-    let _settings = crate::remote::require(repo)?;
-    let copy = crate::remote::copy::Copy::new(repo, None);
+    let copy = open_remote_copy(repo)?;
     let branch = copy
         .text(&["symbolic-ref", "--short", "HEAD"])
         .unwrap_or_else(|_| "main".to_string());
@@ -1317,9 +1421,19 @@ pub fn publish_pending_remote_migration(
     })?;
     let base_sha = journal.remote_base_sha.clone().unwrap_or_default();
 
-    // Check remote tip first: if it already equals `mig_sha`, the earlier push succeeded!
-    if let Some(tip) = fetch_remote_branch_tip(&copy.dir, &branch) {
+    // Check remote tip first (fail closed if remote cannot be queried): if it already equals
+    // `mig_sha`, the earlier push succeeded — advance local tracking ref and mark complete!
+    let tip = fetch_remote_branch_tip(&copy, &branch)?;
+    if let Some(tip) = tip {
         if tip == mig_sha {
+            let _ = copy
+                .git()
+                .args([
+                    "update-ref",
+                    &format!("refs/remotes/origin/{branch}"),
+                    &mig_sha,
+                ])
+                .run();
             journal.state = JournalState::Complete;
             write_journal(repo, &journal)?;
             return Ok(Some(crate::remote::sync::RemotePublishReport {
@@ -1342,22 +1456,30 @@ pub fn publish_pending_remote_migration(
         }
     }
 
-    // Single CAS push with `--force-with-lease`
+    // Single CAS push with `--force-with-lease` via authenticated `copy.git()`.
     let lease = format!("--force-with-lease=refs/heads/{branch}:{base_sha}");
     let refspec = format!("{mig_sha}:refs/heads/{branch}");
-    if let Err(e) = GitCall::new(&copy.dir)
-        .args(["push", &lease, "origin", &refspec])
-        .run()
-    {
+    if let Err(e) = copy.git().args(["push", &lease, "origin", &refspec]).run() {
         return Err(refused(
             "MIGRATION_CONFLICT",
-            format!("remote CAS push of 0.58 migration commit failed: {}", e.stderr_text()),
+            format!(
+                "remote CAS push of 0.58 migration commit failed: {}",
+                e.stderr_text()
+            ),
         )
         .reason("REMOTE_DIVERGED")
         .hint(atip::Hint::text(
             "run `canon remote publish` again if transient, or `canon migrate --abort` if the remote branch moved",
         )));
     }
+    let _ = copy
+        .git()
+        .args([
+            "update-ref",
+            &format!("refs/remotes/origin/{branch}"),
+            &mig_sha,
+        ])
+        .run();
 
     journal.state = JournalState::Complete;
     write_journal(repo, &journal)?;
@@ -1368,16 +1490,34 @@ pub fn publish_pending_remote_migration(
     }))
 }
 
-fn fetch_remote_branch_tip(copy_path: &Path, branch: &str) -> Option<String> {
-    let out = GitCall::new(copy_path)
+fn fetch_remote_branch_tip(
+    copy: &crate::remote::copy::Copy,
+    branch: &str,
+) -> Result<Option<String>, CliError> {
+    let out = copy
+        .git()
         .args(["ls-remote", "origin", &format!("refs/heads/{branch}")])
         .run()
-        .ok()?;
-    let line = String::from_utf8_lossy(&out.stdout)
+        .map_err(|e| {
+            refused(
+                "REMOTE_UNAVAILABLE",
+                format!(
+                    "cannot query remote records branch `{branch}`: {}",
+                    e.stderr_text()
+                ),
+            )
+            .hint(atip::Hint::text(
+                "check remote connectivity and credentials, then retry",
+            ))
+        })?;
+    let Some(line) = String::from_utf8_lossy(&out.stdout)
         .lines()
-        .next()?
-        .to_string();
-    line.split_whitespace().next().map(str::to_string)
+        .next()
+        .map(str::to_string)
+    else {
+        return Ok(None);
+    };
+    Ok(line.split_whitespace().next().map(str::to_string))
 }
 
 // ============================================================================
@@ -1413,7 +1553,7 @@ pub struct Plan058b {
     pub summary_effects: Vec<Effect>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EffectiveApprovalState {
     Missing,
     Bound(String),
@@ -1421,6 +1561,181 @@ pub enum EffectiveApprovalState {
     Unbound,
     Reopened,
     Closed,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct PersistedWrite {
+    rel_path: String,
+    payload_base64: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct PersistedRowRekey {
+    from: (String, String, String),
+    to: (String, String, String),
+    body: Value,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct PersistedPlan058b {
+    schema: u32,
+    plan_digest: String,
+    needs_work: bool,
+    record_upgrades: usize,
+    brief_approvals_folded: usize,
+    ssh_retirements: usize,
+    sqlite_upgrades: usize,
+    relay_files_removed: usize,
+    references_rewritten: usize,
+    format_marker_needed: bool,
+    gitignore_needed: bool,
+    writes: Vec<PersistedWrite>,
+    removals: Vec<String>,
+    sqlite_rekeys: Vec<PersistedRowRekey>,
+    sqlite_before_rows: Vec<SqliteRowFingerprint>,
+    sqlite_after_rows: Vec<SqliteRowFingerprint>,
+    pre_approval_states: BTreeMap<String, EffectiveApprovalState>,
+}
+
+fn save_persisted_plan(repo: &Path, plan: &Plan058b) -> Result<(), CliError> {
+    let persisted = PersistedPlan058b {
+        schema: 1,
+        plan_digest: plan.plan_digest.clone(),
+        needs_work: plan.needs_work,
+        record_upgrades: plan.record_upgrades,
+        brief_approvals_folded: plan.brief_approvals_folded,
+        ssh_retirements: plan.ssh_retirements,
+        sqlite_upgrades: plan.sqlite_upgrades,
+        relay_files_removed: plan.relay_files_removed,
+        references_rewritten: plan.references_rewritten,
+        format_marker_needed: plan.format_marker_needed,
+        gitignore_needed: plan.gitignore_needed,
+        writes: plan
+            .writes
+            .iter()
+            .map(|w| PersistedWrite {
+                rel_path: w.rel_path.clone(),
+                payload_base64: BASE64_STANDARD.encode(&w.bytes),
+            })
+            .collect(),
+        removals: plan.removals.clone(),
+        sqlite_rekeys: plan
+            .sqlite_rekeys
+            .iter()
+            .map(|r| PersistedRowRekey {
+                from: r.from.clone(),
+                to: r.to.clone(),
+                body: r.body.clone(),
+            })
+            .collect(),
+        sqlite_before_rows: plan.sqlite_before_rows.clone(),
+        sqlite_after_rows: plan.sqlite_after_rows.clone(),
+        pre_approval_states: plan.pre_approval_states.clone(),
+    };
+    let bytes = serde_json::to_vec(&persisted)
+        .map_err(|e| refused("WRITE_FAILED", format!("cannot encode migration plan: {e}")))?;
+    let path = repo.join(paths::MIGRATE_DIR).join("plan.json");
+    write_atomic(&path, &bytes).map_err(|e| {
+        refused(
+            "WRITE_FAILED",
+            format!("cannot write `{}`: {e}", path.display()),
+        )
+    })
+}
+
+fn load_persisted_plan(repo: &Path, expected_digest: &str) -> Result<Plan058b, CliError> {
+    let path = repo.join(paths::MIGRATE_DIR).join("plan.json");
+    let bytes = fs::read(&path).map_err(|e| {
+        refused(
+            "PLAN_STALE",
+            format!(
+                "cannot read persisted migration plan `{}` for resume: {e}",
+                path.display()
+            ),
+        )
+        .reason("JOURNAL_MISMATCH")
+    })?;
+    let persisted: PersistedPlan058b = serde_json::from_slice(&bytes).map_err(|e| {
+        refused(
+            "PLAN_STALE",
+            format!(
+                "persisted migration plan `{}` is corrupt: {e}",
+                path.display()
+            ),
+        )
+        .reason("JOURNAL_MISMATCH")
+    })?;
+    if persisted.plan_digest != expected_digest {
+        return Err(refused(
+            "PLAN_STALE",
+            format!(
+                "persisted plan digest `{}` does not match journal plan digest `{expected_digest}`",
+                persisted.plan_digest
+            ),
+        )
+        .reason("JOURNAL_MISMATCH"));
+    }
+    let mut writes = Vec::with_capacity(persisted.writes.len());
+    for w in persisted.writes {
+        let decoded = BASE64_STANDARD.decode(&w.payload_base64).map_err(|e| {
+            refused(
+                "PLAN_STALE",
+                format!(
+                    "corrupt base64 payload for `{}` in persisted plan: {e}",
+                    w.rel_path
+                ),
+            )
+            .reason("JOURNAL_MISMATCH")
+        })?;
+        writes.push(PlannedWrite {
+            rel_path: w.rel_path,
+            bytes: decoded,
+        });
+    }
+    let mut summary_effects = Vec::new();
+    for w in &writes {
+        summary_effects.push(Effect::path("write", w.rel_path.clone()));
+    }
+    for r in &persisted.removals {
+        summary_effects.push(Effect::path("delete", r.clone()));
+    }
+    if persisted.sqlite_upgrades > 0 {
+        summary_effects.push(
+            Effect::record("rewrite", format!("sqlite:{}", paths::PROGRESS_DB_FILE)).detail(
+                format!(
+                    "{} legacy progress row(s) upgraded to 0.58b",
+                    persisted.sqlite_upgrades
+                ),
+            ),
+        );
+    }
+    Ok(Plan058b {
+        plan_digest: persisted.plan_digest,
+        needs_work: persisted.needs_work,
+        record_upgrades: persisted.record_upgrades,
+        brief_approvals_folded: persisted.brief_approvals_folded,
+        ssh_retirements: persisted.ssh_retirements,
+        sqlite_upgrades: persisted.sqlite_upgrades,
+        relay_files_removed: persisted.relay_files_removed,
+        references_rewritten: persisted.references_rewritten,
+        format_marker_needed: persisted.format_marker_needed,
+        gitignore_needed: persisted.gitignore_needed,
+        writes,
+        removals: persisted.removals,
+        sqlite_rekeys: persisted
+            .sqlite_rekeys
+            .into_iter()
+            .map(|r| RowRekey {
+                from: r.from,
+                to: r.to,
+                body: r.body,
+            })
+            .collect(),
+        sqlite_before_rows: persisted.sqlite_before_rows,
+        sqlite_after_rows: persisted.sqlite_after_rows,
+        pre_approval_states: persisted.pre_approval_states,
+        summary_effects,
+    })
 }
 
 impl Plan058b {
@@ -1458,7 +1773,11 @@ pub fn maybe_run(repo: &Path, mode: &Mode, relay_args: &RelayArgs, json: bool) -
 
     // A clean repo lacking only `.canon/format` needs no migration (F1): the next
     // writing command creates `.canon/format`, and `canon migrate` stays a no-op.
-    find_unmigrated_item(repo)?;
+    match find_unmigrated_item(repo) {
+        Ok(Some(_)) => {}
+        Ok(None) => return None,
+        Err(err) => return Some(err.emit("canon migrate", json)),
+    }
 
     Some(run_with_058b(repo, mode, relay_args, None, json))
 }
@@ -1475,8 +1794,9 @@ fn run_with_058b(
         return e.emit("canon migrate", json);
     }
 
-    // 2. If resuming an existing journal, reconcile 3 sets first!
-    if let Some(journal) = &existing_journal {
+    // 2. If resuming an existing journal, reconcile 3 sets and load the exact persisted plan
+    //    (NEVER re-run `build_plan` against a partially mutated tree!).
+    let plan = if let Some(journal) = &existing_journal {
         if let Err(e) = reconcile_three_sets(repo, journal) {
             return e.emit("canon migrate", json);
         }
@@ -1493,12 +1813,16 @@ fn run_with_058b(
                 .emit("canon migrate", json);
             }
         }
-    }
-
-    // 3. Build deterministic plan (runs fixity pre-check, approval-relay schema check, etc.)
-    let plan = match build_plan(repo, relay_args) {
-        Ok(p) => p,
-        Err(e) => return e.emit("canon migrate", json),
+        match load_persisted_plan(repo, &journal.plan_digest) {
+            Ok(p) => p,
+            Err(e) => return e.emit("canon migrate", json),
+        }
+    } else {
+        // 3. Build deterministic plan (runs fixity pre-check, approval-relay schema check, etc.)
+        match build_plan(repo, relay_args) {
+            Ok(p) => p,
+            Err(e) => return e.emit("canon migrate", json),
+        }
     };
 
     if plan.is_empty() && existing_journal.is_none() {
@@ -1644,6 +1968,14 @@ fn validate_relay_args(relay: &RelayArgs) -> Result<(), CliError> {
         .reason("MISSING_ARGUMENT")
         .field("/approver"));
     }
+    if relay.actor.as_deref().map_or("", str::trim).is_empty() {
+        return Err(refused(
+            "INPUT_INVALID",
+            "`--relayed-via` requires `--actor` naming the relaying actor",
+        )
+        .reason("MISSING_ARGUMENT")
+        .field("/actor"));
+    }
     Ok(())
 }
 
@@ -1698,16 +2030,20 @@ fn commit_prechecks(repo: &Path, resuming: bool) -> Result<(), CliError> {
         }
     }
 
-    // 3. No unpublished remote drafts in remote mode
+    // 3. No unpublished remote drafts in remote mode (excluding local control/lock/migrate paths)
     if crate::remote::require(repo).is_ok() {
         let copy = crate::remote::copy::Copy::new(repo, None);
         if let Ok(drafts) = copy.drafts() {
-            if !drafts.is_empty() {
+            let real_drafts: Vec<_> = drafts
+                .into_iter()
+                .filter(|d| !is_excluded_control_path(&format!(".canon/{}", d.path)))
+                .collect();
+            if !real_drafts.is_empty() {
                 return Err(refused(
                     "MIGRATION_CONFLICT",
                     format!(
                         "{} unpublished draft(s) exist in the remote records copy; publish or discard them before migrating",
-                        drafts.len()
+                        real_drafts.len()
                     ),
                 )
                 .reason("REMOTE_DRAFTS")
@@ -1736,10 +2072,11 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     let mut unmatched_relay_entries: Vec<String> = Vec::new();
     let mut local_only_retired_count: usize = 0;
 
-    // Track `old_rel_path -> (new_rel_path, new_digest)`, `old_key -> (new_key, new_digest)`,
+    // Track `old_rel_path -> (new_rel_path, new_digest)`,
+    // `(old_key, old_digest8) -> (new_key, new_digest)` (disambiguating multi-version records),
     // AND `old_digest -> new_digest`.
     let mut path_map: BTreeMap<String, (String, String)> = BTreeMap::new();
-    let mut key_map: BTreeMap<String, (String, String)> = BTreeMap::new();
+    let mut key_map: BTreeMap<(String, String), (String, String)> = BTreeMap::new();
     let mut digest_map: BTreeMap<String, String> = BTreeMap::new();
     // All candidate record JSON values indexed by their current (or planned) relative path
     let mut planned_records: BTreeMap<String, (RecordKind, Value, String)> = BTreeMap::new();
@@ -1767,7 +2104,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     }
     existing_files.sort_by(|a, b| a.1.cmp(&b.1));
 
-    for (tier_root, path, _is_ledger) in &existing_files {
+    for (tier_root, path, is_ledger) in &existing_files {
         let rel = rel_slash(repo, path);
         let raw_bytes = fs::read(path).map_err(|e| {
             refused("MIGRATION_INVALID", format!("cannot read `{rel}`: {e}"))
@@ -1825,7 +2162,8 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             continue;
         };
 
-        if !value_needs_migration(&val) {
+        let archived_change_state = !is_ledger && kind == RecordKind::ChangeState;
+        if !value_needs_migration(&val) && !archived_change_state {
             let dig = val
                 .get("digest")
                 .and_then(Value::as_str)
@@ -1839,7 +2177,30 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             .get("digest")
             .and_then(Value::as_str)
             .map(str::to_string);
-        let mut upgraded = upgrade_record_value(kind, &val);
+        let old_digest8 = extract_filename_digest8(path).or_else(|| {
+            old_digest.as_deref().map(|d| {
+                let hex = d.strip_prefix("sha256:").unwrap_or(d);
+                hex[..8.min(hex.len())].to_string()
+            })
+        });
+        let v029_evidence_key_digest = (kind == RecordKind::Evidence).then(|| {
+            let mut v029_val = val.clone();
+            if let Some(obj) = v029_val.as_object_mut() {
+                obj.insert(
+                    "kind".to_string(),
+                    Value::String(crate::migrate_names::v029::EVIDENCE_KIND.to_string()),
+                );
+            }
+            (
+                crate::migrate_names::v029::evidence_key(&v029_val),
+                crate::migrate_names::v029::digest12(&v029_val),
+            )
+        });
+        let mut upgraded = if value_needs_migration(&val) {
+            upgrade_record_value(kind, &val)
+        } else {
+            val
+        };
 
         // Handle SSH retirement on evidence / strategy records
         if let Some(ret_info) = retire_record_ssh(repo, &rel, &raw_bytes, &mut upgraded) {
@@ -1878,14 +2239,28 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         })?;
         let new_key = new_resolved.key.clone();
         let new_tier_rel = new_resolved.relative_path(kind.as_str(), "json");
-        let new_full = tier_root.join(&new_tier_rel);
+        // `change_state` is never archived in 0.58b: move any archived `change_state` into the ledger.
+        let dest_root = if kind == RecordKind::ChangeState {
+            &ledger
+        } else {
+            tier_root
+        };
+        let new_full = dest_root.join(&new_tier_rel);
         let new_rel = rel_slash(repo, &new_full);
 
         input_sha256s.push(format!("{rel}={raw_hash}"));
         output_digests.push(format!("{new_rel}={new_digest}"));
         path_map.insert(rel.clone(), (new_rel.clone(), new_digest.clone()));
         if let Some(ok) = old_key {
-            key_map.insert(ok, (new_key, new_digest.clone()));
+            if let Some(od8) = old_digest8 {
+                key_map.insert((ok.clone(), od8), (new_key.clone(), new_digest.clone()));
+            }
+            if let Some(ref od) = old_digest {
+                key_map.insert((ok, od.clone()), (new_key.clone(), new_digest.clone()));
+            }
+        }
+        if let Some((v029_key, v029_dig12)) = v029_evidence_key_digest {
+            key_map.insert((v029_key, v029_dig12), (new_key, new_digest.clone()));
         }
         if let Some(od) = old_digest {
             digest_map.insert(od, new_digest.clone());
@@ -1968,6 +2343,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     // Step 3: Fold legacy `Approved:` lines & `approval-relay.json` into `change_state` chain
     // ------------------------------------------------------------------------
     let mut pre_approval_states: BTreeMap<String, EffectiveApprovalState> = BTreeMap::new();
+    let mut chained_changes: BTreeSet<ChangeId> = BTreeSet::new();
     let changes_dir = repo.join(paths::CHANGES_DIR);
     if changes_dir.is_dir() {
         let mut change_dirs: Vec<PathBuf> = fs::read_dir(&changes_dir)
@@ -2140,6 +2516,70 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
                 planned_records.insert(new_rel, (RecordKind::ChangeState, val, dig.clone()));
                 prev_digest = Some(dig);
             }
+            chained_changes.insert(change_id);
+        }
+    }
+
+    // Step 3b: Chain `supersedes` for every change that has `change_state` records (e.g. deferred/
+    // dropped/reopened or moved from `.canon/archive/kind=change_state/`) even without `Approved:`
+    // lines or a `brief.md`, so 0.58b never leaves disconnected roots (`change-state-fork`).
+    let mut unchained_by_change: BTreeMap<ChangeId, Vec<(String, ChangeState)>> = BTreeMap::new();
+    for (rpath, (kind, val, _)) in &planned_records {
+        if *kind == RecordKind::ChangeState {
+            if let Ok(cs) = serde_json::from_value::<ChangeState>(val.clone()) {
+                if !chained_changes.contains(&cs.change_id) {
+                    unchained_by_change
+                        .entry(cs.change_id.clone())
+                        .or_default()
+                        .push((rpath.clone(), cs));
+                }
+            }
+        }
+    }
+    for (change_id, mut group) in unchained_by_change {
+        let refs: Vec<&ChangeState> = group.iter().map(|(_, cs)| cs).collect();
+        if canon_gate::set_aside::resolve_chain_head(&change_id, &refs).is_ok() {
+            continue;
+        }
+        group.sort_by(|(pa, a), (pb, b)| {
+            a.envelope
+                .at
+                .cmp(&b.envelope.at)
+                .then_with(|| decision_tie_rank(a.state).cmp(&decision_tie_rank(b.state)))
+                .then_with(|| pa.cmp(pb))
+        });
+        let mut prev_digest: Option<String> = None;
+        for (old_path, mut cs) in group {
+            let old_dig = cs.envelope.digest.clone();
+            cs.supersedes.clone_from(&prev_digest);
+            cs.envelope.schema = RecordKind::ChangeState.schema_version();
+            let mut val = serde_json::to_value(&cs).map_err(|e| {
+                refused(
+                    "MIGRATION_INVALID",
+                    format!("cannot serialize change_state: {e}"),
+                )
+            })?;
+            let dig = seal_value_digest(&mut val)?;
+            let tier_rel = resolve_name(RecordKind::ChangeState, &val)
+                .map_err(|e| {
+                    refused(
+                        "MIGRATION_INVALID",
+                        format!("cannot name change_state: {e}"),
+                    )
+                })?
+                .relative_path(RecordKind::ChangeState.as_str(), "json");
+            let new_rel = rel_slash(repo, &ledger.join(&tier_rel));
+            if old_path != new_rel {
+                removals_set.insert(old_path.clone());
+                planned_records.remove(&old_path);
+            }
+            path_map.insert(old_path, (new_rel.clone(), dig.clone()));
+            if let Some(od) = old_dig {
+                digest_map.insert(od, dig.clone());
+            }
+            output_digests.push(format!("{new_rel}={dig}"));
+            planned_records.insert(new_rel, (RecordKind::ChangeState, val, dig.clone()));
+            prev_digest = Some(dig);
         }
     }
 
@@ -2155,6 +2595,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
                 && val.get("checks").is_none()
                 && val.get("pins").is_none()
                 && val.get("status").is_none()
+                && val.get("supersedes").is_none()
             {
                 continue;
             }
@@ -2210,8 +2651,21 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         }
     }
 
-    // Verify every finding `pointer` in `planned_records` resolves cleanly to a planned record
-    // with matching digest (`REFERENCE_UNRESOLVED` on dangling or mismatched targets per F2).
+    // Build planned evidence `(key, digest)` lookup set for `pins.evidence` validation.
+    let mut planned_evidence_pins: BTreeSet<(String, String)> = BTreeSet::new();
+    for (kind, val, dig) in planned_records.values() {
+        if *kind == RecordKind::Evidence {
+            if let Ok(name) = resolve_name(RecordKind::Evidence, val) {
+                planned_evidence_pins.insert((name.key.clone(), dig.clone()));
+                let hex = dig.strip_prefix("sha256:").unwrap_or(dig.as_str());
+                let dig8 = &hex[..8.min(hex.len())];
+                planned_evidence_pins.insert((name.key, dig8.to_string()));
+            }
+        }
+    }
+
+    // Verify every finding `pointer` and legacy `pins.evidence` in `planned_records` resolves cleanly
+    // to a planned record with matching digest (`REFERENCE_UNRESOLVED` on dangling or mismatched targets per F2).
     for (cur_rel, (_kind, val, _cur_dig)) in &planned_records {
         if let Some(ptr) = val.get("pointer").and_then(Value::as_object) {
             if let Some(target_path) = ptr.get("path").and_then(Value::as_str) {
@@ -2233,6 +2687,36 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
                                 "MIGRATION_INVALID",
                                 format!(
                                     "finding `{cur_rel}` pointer digest `{expected_dig}` does not match `{target_path}` (`{target_dig}`)"
+                                ),
+                            )
+                            .reason("REFERENCE_UNRESOLVED"));
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(ev_pins) = val
+            .get("pins")
+            .and_then(Value::as_object)
+            .and_then(|p| p.get("evidence"))
+            .and_then(Value::as_array)
+        {
+            for item in ev_pins {
+                if let Some(eobj) = item.as_object() {
+                    if let (Some(k), Some(d)) = (
+                        eobj.get("key").and_then(Value::as_str),
+                        eobj.get("digest").and_then(Value::as_str),
+                    ) {
+                        let d_hex = d.strip_prefix("sha256:").unwrap_or(d);
+                        let d_short = &d_hex[..8.min(d_hex.len())];
+                        if !planned_evidence_pins.contains(&(k.to_string(), d.to_string()))
+                            && !planned_evidence_pins
+                                .contains(&(k.to_string(), d_short.to_string()))
+                        {
+                            return Err(refused(
+                                "MIGRATION_INVALID",
+                                format!(
+                                    "record `{cur_rel}` pins.evidence references unresolved evidence (`{k}`, `{d}`)"
                                 ),
                             )
                             .reason("REFERENCE_UNRESOLVED"));
@@ -2306,21 +2790,45 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     let sqlite_upgrades = sqlite_rekeys.len();
 
     // ------------------------------------------------------------------------
-    // Step 6: `.gitignore` entry for `.canon/migrate/` + `.canon/format`
+    // Step 6: `.gitignore` entry for `.canon/migrate/` (+ preservation_event allowlist) & `.canon/format`
     // ------------------------------------------------------------------------
     let gitignore_path = repo.join(".gitignore");
     let gitignore_existing = canon_store::eio::read_to_string(&gitignore_path).unwrap_or_default();
-    let gitignore_needed = !gitignore_existing
+    let needs_migrate_ignore = !gitignore_existing
         .lines()
         .any(|l| l.trim() == paths::MIGRATE_GITIGNORE);
+    let ignores_ledger_star = gitignore_existing
+        .lines()
+        .any(|l| l.trim() == ".canon/ledger/*");
+    let needs_preservation_reinclude = ignores_ledger_star
+        && !gitignore_existing
+            .lines()
+            .any(|l| l.trim() == "!.canon/ledger/kind=preservation_event/");
+    let gitignore_needed = needs_migrate_ignore || needs_preservation_reinclude;
     if gitignore_needed {
         let mut updated = gitignore_existing;
-        if !updated.is_empty() && !updated.ends_with('\n') {
+        if needs_preservation_reinclude {
+            if updated.contains("!.canon/ledger/kind=change_state/\n") {
+                updated = updated.replacen(
+                    "!.canon/ledger/kind=change_state/\n",
+                    "!.canon/ledger/kind=change_state/\n!.canon/ledger/kind=preservation_event/\n",
+                    1,
+                );
+            } else {
+                if !updated.is_empty() && !updated.ends_with('\n') {
+                    updated.push('\n');
+                }
+                updated.push_str("!.canon/ledger/kind=preservation_event/\n");
+            }
+        }
+        if needs_migrate_ignore {
+            if !updated.is_empty() && !updated.ends_with('\n') {
+                updated.push('\n');
+            }
+            updated.push_str("# canon's crash-safe migration journal and pre-migration backups -- local, never committed.\n");
+            updated.push_str(paths::MIGRATE_GITIGNORE);
             updated.push('\n');
         }
-        updated.push_str("# canon's crash-safe migration journal and pre-migration backups -- local, never committed.\n");
-        updated.push_str(paths::MIGRATE_GITIGNORE);
-        updated.push('\n');
         writes_map.insert(".gitignore".to_string(), updated.into_bytes());
     }
 
@@ -2421,8 +2929,10 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         let mut mig_env =
             Envelope::current(RecordKind::PreservationEvent, deterministic_at, mig_actor);
         mig_env.authority = Some(match relay_args.via.as_deref() {
-            Some(via) => format!("decision:{via}"),
-            None => "decision:direct".to_string(),
+            Some(_) => {
+                crate::authority::for_decision(relay_args.relay_ref.as_deref().map(str::trim))
+            }
+            None => crate::authority::for_decision(None),
         });
         let mut mig_event = PreservationEvent::new(
             mig_env,
@@ -2628,6 +3138,7 @@ fn execute_plan(
             sqlite_after_rows: plan.sqlite_after_rows.clone(),
             backup_map,
         };
+        save_persisted_plan(repo, plan)?;
         write_journal(repo, &j)?;
         maybe_fail_migrate_at("after_journal_planned")?;
         j
@@ -2639,6 +3150,12 @@ fn execute_plan(
         .enumerate()
         .map(|(i, f)| (f.rel_path.clone(), i))
         .collect();
+
+    // Clean any leftover batch temp files from an earlier crashed Phase 1 run.
+    let stage_tmp_dir = repo.join(paths::MIGRATE_DIR).join("tmp");
+    if stage_tmp_dir.exists() {
+        let _ = fs::remove_dir_all(&stage_tmp_dir);
+    }
 
     // Phase 1: Write all new/upgraded files (EXCEPT `.canon/format`, which goes LAST!)
     if matches!(journal.state, JournalState::Planned | JournalState::Writing) {
@@ -2658,8 +3175,8 @@ fn execute_plan(
                 sha256_file(&target)?.as_deref() == Some(sha256_prefixed(&w.bytes).as_str());
             if !already {
                 if batch_sync {
-                    let tmp =
-                        write_staged_tmp(&target, &w.bytes, &mut dirs_to_sync).map_err(|e| {
+                    let tmp = write_staged_tmp(repo, &target, idx, &w.bytes, &mut dirs_to_sync)
+                        .map_err(|e| {
                             for (t, _) in &staged_renames {
                                 let _ = fs::remove_file(t);
                             }
@@ -2709,6 +3226,7 @@ fn execute_plan(
                     ));
                 }
             }
+            let _ = fs::remove_dir_all(&stage_tmp_dir);
         }
         for dir in dirs_to_sync {
             sync_dir(&dir).map_err(|e| {
@@ -2848,42 +3366,53 @@ fn execute_plan(
 
     // Phase 6 (remote mode): commit on top of pinned `remote_base_sha`, record `publish_pending`,
     // and execute a single journal-bound CAS push.
-    if let Some(copy_dir) = remote_copy_root(repo) {
+    // Note: in remote mode `copy.dir` IS `<repo>/.canon`, so Phases 1–5 already wrote and removed
+    // every `.canon/...` path in place; stage ONLY the migrated paths inside `.canon/` (stripping
+    // the `.canon/` prefix and skipping product-only files like `.gitignore` and local control dirs).
+    if remote_copy_root(repo).is_some() {
+        let copy = open_remote_copy(repo)?;
         if journal.state != JournalState::PublishPending {
-            let base_sha = git_head_sha(&copy_dir).ok_or_else(|| {
+            let base_sha = copy.rev("HEAD").ok_or_else(|| {
                 refused(
                     "REMOTE_UNAVAILABLE",
                     "cannot determine remote copy HEAD SHA before migration commit",
                 )
             })?;
+            let mut copy_paths: Vec<String> = Vec::new();
             for w in &plan.writes {
-                let dst = copy_dir.join(&w.rel_path);
-                write_atomic(&dst, &w.bytes).map_err(|e| {
+                if let Some(inner) = remote_copy_rel(&w.rel_path) {
+                    copy_paths.push(inner.to_string());
+                }
+            }
+            for r in &plan.removals {
+                if let Some(inner) = remote_copy_rel(r) {
+                    copy_paths.push(inner.to_string());
+                }
+            }
+            copy_paths.sort();
+            copy_paths.dedup();
+            // Stage explicitly in chunks to avoid OS argv limits and never stage local/untracked paths.
+            for chunk in copy_paths.chunks(500) {
+                let mut args: Vec<&str> = Vec::with_capacity(chunk.len() + 3);
+                args.push("add");
+                args.push("-A");
+                args.push("--");
+                for p in chunk {
+                    args.push(p.as_str());
+                }
+                copy.git().args(&args).run().map_err(|e| {
                     refused(
                         "WRITE_FAILED",
-                        format!("failed to stage `{}` in remote copy: {e}", w.rel_path),
+                        format!(
+                            "failed to stage migrated files in remote copy: {}",
+                            e.stderr_text()
+                        ),
                     )
                 })?;
             }
-            for r in &plan.removals {
-                let dst = copy_dir.join(r);
-                if dst.exists() {
-                    let _ = fs::remove_file(&dst);
-                }
-            }
-            let _ = GitCall::new(&copy_dir).args(["add", "-A"]).run();
             let msg = format!("canon migrate: 0.58b ({})", plan.plan_digest);
-            GitCall::new(&copy_dir)
-                .args([
-                    "-c",
-                    "user.name=canon",
-                    "-c",
-                    "user.email=canon@local",
-                    "commit",
-                    "--allow-empty",
-                    "-m",
-                    &msg,
-                ])
+            copy.git()
+                .args(["commit", "--allow-empty", "-m", &msg])
                 .run()
                 .map_err(|e| {
                     refused(
@@ -2894,7 +3423,7 @@ fn execute_plan(
                         ),
                     )
                 })?;
-            let mig_sha = git_head_sha(&copy_dir).ok_or_else(|| {
+            let mig_sha = copy.rev("HEAD").ok_or_else(|| {
                 refused("WRITE_FAILED", "cannot read remote migration commit SHA")
             })?;
             journal.remote_base_sha = Some(base_sha);
@@ -3046,7 +3575,10 @@ fn compute_post_migration_approval_state(
         ChangeDecision::Deferred | ChangeDecision::Dropped => EffectiveApprovalState::Closed,
         ChangeDecision::Reopened => EffectiveApprovalState::Reopened,
         ChangeDecision::Approved => match head.brief_digest.as_deref() {
-            Some(recorded) if recorded == crate::brief::brief_digest(brief_text) => {
+            Some(recorded)
+                if recorded == crate::brief::brief_digest(brief_text)
+                    || recorded == crate::brief_approve::approval_digest(brief_text) =>
+            {
                 EffectiveApprovalState::Bound(recorded.to_string())
             }
             Some(recorded) => EffectiveApprovalState::Changed(recorded.to_string()),
@@ -3371,12 +3903,36 @@ fn parse_legacy_approved_line(
     let head = line
         .split_once(" — ")
         .or_else(|| line.split_once(" - "))
-        .map_or(line, |(h, _)| h);
-    let approver = head
-        .split_whitespace()
-        .next()
-        .unwrap_or("unknown")
-        .to_string();
+        .map_or(line, |(h, _)| h)
+        .trim_end();
+    let head_no_meaning = head
+        .rsplit_once(' ')
+        .and_then(|(rest, last)| {
+            last.strip_prefix('(')
+                .and_then(|s| s.strip_suffix(')'))
+                .filter(|m| canon_model::ApprovalMeaning::parse(m).is_some())
+                .map(|_| rest.trim_end())
+        })
+        .unwrap_or(head);
+    let approver = if at_token.is_empty() {
+        head_no_meaning
+            .split_whitespace()
+            .next()
+            .unwrap_or("unknown")
+            .to_string()
+    } else {
+        head_no_meaning
+            .strip_suffix(at_token)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| {
+                head_no_meaning
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or("unknown")
+            })
+            .to_string()
+    };
 
     // Extract brief digest `(brief sha256:...)`
     let brief_digest = line
@@ -3391,20 +3947,40 @@ fn parse_legacy_approved_line(
     // Extract quoted words `"..."`
     let words = extract_quoted_words(line).unwrap_or_else(|| line.to_string());
 
-    // Detect relayed marker `(relayed by <actor> via <tool>)`
-    let is_relayed = line.contains("(relayed by ") || line.contains(" via ");
+    // Detect delegation marker `(delegated to <role> <actor> under policy <digest> after review <id>)`
+    let parsed_delegation = crate::delegation::parse_marker(line);
+    // Detect relayed marker strictly via `crate::relay::parse_marker` or `(relayed by ` — never bare `" via "` in notes!
+    let parsed_relay = if parsed_delegation.is_none() {
+        crate::relay::parse_marker(line)
+    } else {
+        None
+    };
+    let is_relayed =
+        parsed_delegation.is_none() && (parsed_relay.is_some() || line.contains("(relayed by "));
 
     let mut on_behalf_of: Option<String> = None;
     let mut quoted_from: Option<QuotedFrom> = None;
     let mut legacy_relay_ref: Option<String> = None;
-    let mut relay_info: Option<canon_model::ApprovalRelay> = None;
+    let mut relay_info: Option<canon_model::ApprovalRelay> = parsed_relay;
+    let mut review_id: Option<canon_model::ReviewId> = None;
     let mut authority = UNRECORDED_AUTHORITY.to_string();
     let mut actor_id = approver.clone();
     let mut actor_role = if is_relayed { "orchestrator" } else { "human" }.to_string();
 
-    if is_relayed {
-        // Parse `(relayed by [<role>] <actor> via <tool>)`
-        if let Some(after) = line.split_once("(relayed by ").map(|(_, r)| r) {
+    if let Some(del) = parsed_delegation {
+        review_id = canon_model::ReviewId::parse(&del.review_id).ok();
+        actor_id = del.actor;
+        actor_role = del.role;
+        let candidate_auth = crate::authority::for_delegation(&del.policy_digest, &actor_role);
+        if is_valid_authority(&candidate_auth) {
+            authority = candidate_auth;
+        }
+    } else if is_relayed {
+        // Fallback parse for legacy `(relayed by [<role>] <actor> via <tool>)` when `parse_marker` returned None
+        if let Some(ref r) = relay_info {
+            actor_role.clone_from(&r.role);
+            actor_id.clone_from(&r.actor);
+        } else if let Some(after) = line.split_once("(relayed by ").map(|(_, r)| r) {
             if let Some(inner) = after.split_once(')').map(|(i, _)| i) {
                 if let Some((who, via)) = inner.split_once(" via ") {
                     let tokens: Vec<&str> = who.split_whitespace().collect();
@@ -3497,6 +4073,7 @@ fn parse_legacy_approved_line(
     cs.meaning = Some(canon_model::ApprovalMeaning::Approval);
     cs.brief_digest = brief_digest;
     cs.code_tree = code_tree;
+    cs.review_id = review_id;
     cs.relay = relay_info;
     cs.on_behalf_of = on_behalf_of;
     cs.quoted_from = quoted_from;
@@ -3522,15 +4099,31 @@ fn decision_tie_rank(d: ChangeDecision) -> u8 {
 }
 
 /// Rewrite legacy `checks` pins (`checks`, `pins.checks`, `status.accepted.checks`),
-/// legacy `pins.evidence` (`EvidencePin`), and `pointer` references in a record value.
+/// legacy `pins.evidence` (`EvidencePin`), `supersedes`, and `pointer` references in a record value.
 /// Returns `true` if any field changed.
 fn rewrite_references_in_value(
     val: &mut Value,
     path_map: &BTreeMap<String, (String, String)>,
-    key_map: &BTreeMap<String, (String, String)>,
+    key_map: &BTreeMap<(String, String), (String, String)>,
     digest_map: &BTreeMap<String, String>,
 ) -> bool {
     let mut changed = false;
+
+    // 0. `supersedes` digest reference (e.g. `change_state` chain)
+    if let Some(old_sup) = val
+        .get("supersedes")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+    {
+        if let Some(new_sup) = digest_map.get(&old_sup) {
+            if *new_sup != old_sup {
+                if let Some(obj) = val.as_object_mut() {
+                    obj.insert("supersedes".to_string(), Value::String(new_sup.clone()));
+                    changed = true;
+                }
+            }
+        }
+    }
 
     // 1. Finding `pointer` object (`path`, `digest`, `pointer` JSON pointer)
     if let Some(ptr) = val.get_mut("pointer").and_then(Value::as_object_mut) {
@@ -3586,18 +4179,25 @@ fn rewrite_references_in_value(
         if let Some(ev_pins) = pins.get_mut("evidence").and_then(Value::as_array_mut) {
             for item in ev_pins {
                 if let Some(eobj) = item.as_object_mut() {
-                    if let Some(old_key) =
-                        eobj.get("key").and_then(Value::as_str).map(str::to_string)
-                    {
-                        if let Some((new_key, new_dig)) = key_map.get(&old_key) {
+                    if let (Some(old_key), Some(cur_dig)) = (
+                        eobj.get("key").and_then(Value::as_str).map(str::to_string),
+                        eobj.get("digest")
+                            .and_then(Value::as_str)
+                            .map(str::to_string),
+                    ) {
+                        let cur_hex = cur_dig.strip_prefix("sha256:").unwrap_or(cur_dig.as_str());
+                        let cur_dig8 = &cur_hex[..8.min(cur_hex.len())];
+                        let mapped = key_map
+                            .get(&(old_key.clone(), cur_dig.clone()))
+                            .or_else(|| key_map.get(&(old_key.clone(), cur_dig8.to_string())));
+                        if let Some((new_key, new_dig)) = mapped {
                             if *new_key != old_key {
                                 eobj.insert("key".to_string(), Value::String(new_key.clone()));
                                 changed = true;
                             }
-                            let short_dig = new_dig
-                                .strip_prefix("sha256:")
-                                .map_or(new_dig.as_str(), |h| &h[..8.min(h.len())]);
-                            let cur_dig = eobj.get("digest").and_then(Value::as_str).unwrap_or("");
+                            let new_hex =
+                                new_dig.strip_prefix("sha256:").unwrap_or(new_dig.as_str());
+                            let short_dig = &new_hex[..8.min(new_hex.len())];
                             let target_dig = if cur_dig.starts_with("sha256:") {
                                 new_dig.as_str()
                             } else {
@@ -3904,8 +4504,12 @@ fn git_tree_paths_under_canon(repo: &Path, commit: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// Stage one file for two-phase batch write under `.canon/migrate/tmp/` (excluded by Set 1 so
+/// a crash before rename never leaves untracked `.tmp` files inside `.canon/ledger/` or `.canon/archive/`).
 fn write_staged_tmp(
+    repo: &Path,
     path: &Path,
+    idx: usize,
     bytes: &[u8],
     dirs_to_sync: &mut BTreeSet<PathBuf>,
 ) -> std::io::Result<PathBuf> {
@@ -3929,35 +4533,49 @@ fn write_staged_tmp(
         }
         fs::create_dir_all(dir)?;
     }
-    let tmp_name = format!(
-        "{}.tmp.{}",
-        path.file_name()
-            .and_then(|f| f.to_str())
-            .unwrap_or("canon-mig"),
-        std::process::id()
-    );
-    let tmp_path = dir.join(tmp_name);
+    let tmp_dir = repo.join(paths::MIGRATE_DIR).join("tmp");
+    fs::create_dir_all(&tmp_dir)?;
+    let tmp_path = tmp_dir.join(format!("stage-{}-{idx}.tmp", std::process::id()));
     fs::write(&tmp_path, bytes)?;
     Ok(tmp_path)
 }
 
-/// Durably flush all staged `.tmp` files before renaming them into place (two-phase batch
-/// durability for large migrations so no renamed file ever points to unsynced bytes).
+/// Durably flush every staged `.tmp` file via per-file `sync_all()` before renaming into place
+/// (two-phase batch durability — never relies on async `sync(1)`).
 fn flush_staged_data(staged: &[(PathBuf, PathBuf)]) -> std::io::Result<()> {
-    #[cfg(unix)]
-    {
-        let status = std::process::Command::new("sync").status();
-        if let Ok(st) = status {
-            if st.success() {
-                return Ok(());
+    let workers = std::thread::available_parallelism().map_or(4, |n| n.get().clamp(1, 8));
+    if staged.len() <= 64 || workers == 1 {
+        for (tmp, _) in staged {
+            let f = fs::File::open(tmp)?;
+            f.sync_all()?;
+        }
+        return Ok(());
+    }
+    let chunk_size = staged.len().div_ceil(workers);
+    std::thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for chunk in staged.chunks(chunk_size) {
+            handles.push(scope.spawn(move || -> std::io::Result<()> {
+                for (tmp, _) in chunk {
+                    let f = fs::File::open(tmp)?;
+                    f.sync_all()?;
+                }
+                Ok(())
+            }));
+        }
+        for handle in handles {
+            match handle.join() {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => return Err(e),
+                Err(_) => {
+                    return Err(std::io::Error::other(
+                        "staged file sync worker thread panicked",
+                    ));
+                }
             }
         }
-    }
-    for (tmp, _) in staged {
-        let f = fs::File::open(tmp)?;
-        f.sync_all()?;
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 fn sync_parent_dir(path: &Path) {

@@ -1,0 +1,25 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "orchestrator-main",
+    "role": "orchestrator"
+  },
+  "approver": "Journey Hwang",
+  "at": "2026-11-04T17:06:28Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:2234b418b44c1cc3d5bcda9487407c9d83697937b9f865891d87f4beec36d0b8",
+  "change_id": "canon-0-36-claim-1-4",
+  "digest": "sha256:f85168c30bbb2a7b6a75b23852cb868d7272fe419ead7fa855e94e12f662c03f",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-04T17:06:28Z — \"휴가 중 승인 위임(2026-11-01 대화): 크기 표는 v0.35.0 기준, 명령 다섯 모두 트리+명령 합을 싣고 커진 경우 이유를 적음\" (relayed by orchestrator orchestrator-main via chat) (brief sha256:2234b418b44c1cc3d5bcda9487407c9d83697937b9f865891d87f4beec36d0b8)",
+  "meaning": "approval",
+  "reason": "휴가 중 승인 위임(2026-11-01 대화): 크기 표는 v0.35.0 기준, 명령 다섯 모두 트리+명령 합을 싣고 커진 경우 이유를 적음",
+  "relay": {
+    "actor": "orchestrator-main",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "휴가 중 승인 위임(2026-11-01 대화): 크기 표는 v0.35.0 기준, 명령 다섯 모두 트리+명령 합을 싣고 커진 경우 이유를 적음"
+}

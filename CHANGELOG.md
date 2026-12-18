@@ -15,7 +15,7 @@ Record-format cutover and crash-safe migration (`0.58b`), authoritative `change_
 
 ### Added
 
-- `preservation_event` candidate record kind (`kind=preservation_event`, PREMIS 3.0 event types: `policy assignment` (`poa`), `digital signature validation` (`dig`), `migration` (`mig`), `fixity check` (`fix`)) written during migration, policy approval, signed risk approval, and strategy promotion/rollback, and published in `crates/canon-model/schemas/kinds.json` and `canon context`.
+- `preservation_event` candidate record kind (`kind=preservation_event`, PREMIS 3.0 event types: `policy assignment` (`poa`), `digital signature validation` (`dig`), `migration` (`mig`), `fixity check` (`fix`)) written during migration, policy approval, signed risk approval, and strategy promotion/rollback, and published in `crates/canon-model/schemas/kinds.json` and `canon context`. Repositories that ignore `.canon/ledger/*` with per-kind re-includes must add `!.canon/ledger/kind=preservation_event/` (handled automatically by `canon migrate`).
 - Unified `PLAN_LOCK` and `op_journal` crash-safe multi-step writes for `canon briefs approve`, `canon policy approve`, `canon evidence add`, `canon strategies promote`/`rollback`, and `canon migrate`, plus CAS publish coordination on remote ledgers.
 
 ## 0.58.0 (2026-12-18)

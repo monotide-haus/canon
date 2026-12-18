@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "StrategyItem",
-  "description": "The envelope every canon-model record carries (design D2):\n`{schema, kind, at, actor}`. Composed via `#[serde(flatten)]` into\nevery record struct, never duplicated per type.",
+  "description": "A written strategy insight (join-spine `regime_key` row: strategy\nwrite ↔ retrieval, identical at both ends). S6\n(`role-strategy-memory`) owns retrieval/promotion policy; this type\nonly carries the join key + content.",
   "type": "object",
   "properties": {
     "activity": {
@@ -160,6 +160,7 @@
           }
         }
       },
+      "additionalProperties": false,
       "required": [
         "payloadType",
         "payload",
@@ -179,6 +180,7 @@
           "type": "string"
         }
       },
+      "additionalProperties": false,
       "required": [
         "keyid",
         "sig"
@@ -277,7 +279,7 @@
       "type": "string"
     },
     "StrategyPromotionApproval": {
-      "description": "A written strategy insight (join-spine `regime_key` row: strategy\nwrite ↔ retrieval, identical at both ends). S6\n(`role-strategy-memory`) owns retrieval/promotion policy; this type\nonly carries the join key + content.\nDurable Ed25519 DSSE promotion approval stored on [`StrategyItem`] (0.58b F5).",
+      "description": "Durable Ed25519 DSSE promotion approval stored on [`StrategyItem`] (0.58b F5).",
       "type": "object",
       "properties": {
         "approver": {

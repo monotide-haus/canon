@@ -1458,6 +1458,36 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         }
     };
 
+    if approval_requested {
+        if let Err(err) = crate::op_journal::reconcile_ops(&repo) {
+            return err.into_cli_error().emit(&args.full(), args.json);
+        }
+        if let Some(key) = args.idempotency_key.as_deref() {
+            if crate::op_journal::find_by_idempotency_key(&repo, key).is_some() {
+                crate::json_out::mark_unchanged();
+                crate::say!(
+                    args.json,
+                    "canon evidence add: unchanged — idempotency key `{key}` already recorded; nothing written"
+                );
+                if args.json {
+                    crate::json_out::data(
+                        args.command(),
+                        &EvidenceAddReport {
+                            records: Vec::new(),
+                            skipped: None,
+                            brief_skipped: None,
+                            cases_without_scenario_id: None,
+                            reports: None,
+                            stale_reviews: Vec::new(),
+                            overrides: overrides_of(args, &refusals),
+                        },
+                    );
+                }
+                return 0;
+            }
+        }
+    }
+
     let at = Utc::now();
     let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
     if let Some(session_id) = &args.session_id {
@@ -1506,33 +1536,6 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     }
     let mut pending_sig_event: Option<(String, PreservationEvent)> = None;
     if approval_requested {
-        if let Err(err) = crate::op_journal::reconcile_ops(&repo) {
-            return err.into_cli_error().emit(&args.full(), args.json);
-        }
-        if let Some(key) = args.idempotency_key.as_deref() {
-            if crate::op_journal::find_by_idempotency_key(&repo, key).is_some() {
-                crate::json_out::mark_unchanged();
-                crate::say!(
-                    args.json,
-                    "canon evidence add: unchanged — idempotency key `{key}` already recorded; nothing written"
-                );
-                if args.json {
-                    crate::json_out::data(
-                        args.command(),
-                        &EvidenceAddReport {
-                            records: Vec::new(),
-                            skipped: None,
-                            brief_skipped: None,
-                            cases_without_scenario_id: None,
-                            reports: None,
-                            stale_reviews: Vec::new(),
-                            overrides: overrides_of(args, &refusals),
-                        },
-                    );
-                }
-                return 0;
-            }
-        }
         let approver = args
             .approval_by
             .as_ref()

@@ -403,7 +403,19 @@ fn check_one(
     });
 
     // 0.58b F4: authority for brief approval is the unique head `change_state` record (never `Approved:` line alone).
-    let head_approved = crate::change_state::approved_head(repo, &checked.change);
+    let current_head =
+        crate::change_state::current_state_checked(repo, &checked.change).map_err(|violation| {
+            crate::read_cause::repo_error(format!(
+                "change `{}` has a forked change_state chain: {}",
+                checked.change.as_str(),
+                violation.detail
+            ))
+            .hint(atip::Hint::text(
+                "inspect `.canon/ledger/kind=change_state/` and resolve the fork before approving",
+            ))
+        })?;
+    let head_approved =
+        current_head.filter(|head| head.state == canon_model::ChangeDecision::Approved);
     let head_matches_brief = head_approved
         .as_ref()
         .is_some_and(|head| head.brief_digest.as_deref() == Some(digest.as_str()));
@@ -575,16 +587,18 @@ fn answer(by: &str, note: &str) -> Result<(String, String), CliError> {
     Ok((by.to_string(), note.to_string()))
 }
 
-/// Writes one approved brief (and, first, the policy approval) at `when`, recording the code tree `checked` saw.
+/// Writes one approved brief (and, first, the policy approval) at `when_dt`, recording the code tree `checked` saw.
 fn write_one(
     repo: &Path,
     checked: Checked,
-    when: &str,
+    when_dt: chrono::DateTime<Utc>,
     policy_approved: bool,
+    allow_co_approve_policy: bool,
     relay: Option<&ApprovalRelay>,
     idempotency_key: Option<&str>,
-) -> Result<Approved, CliError> {
-    let effective_when = checked.reuse_approved_at.as_deref().unwrap_or(when);
+) -> Result<(Approved, bool), CliError> {
+    let when = when_dt.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let effective_when = checked.reuse_approved_at.as_deref().unwrap_or(&when);
     let answer = relay.map(|relay| RelayAnswer::new(relay, checked.want_ref.as_deref()));
     let line = if checked.write_line {
         Some(
@@ -603,8 +617,28 @@ fn write_one(
         None
     };
     let op_id = crate::op_journal::new_operation_id();
-    let at_dt = chrono::DateTime::parse_from_rfc3339(effective_when)
-        .map_or_else(|_| Utc::now(), |dt| dt.with_timezone(&Utc));
+    let prev_head =
+        crate::change_state::current_state_checked(repo, &checked.change).map_err(|violation| {
+            crate::read_cause::repo_error(format!(
+                "change `{}` has a forked change_state chain: {}",
+                checked.change.as_str(),
+                violation.detail
+            ))
+        })?;
+    let mut at_dt = if checked.reuse_approved_at.is_some() {
+        chrono::DateTime::parse_from_rfc3339(effective_when)
+            .map_or(when_dt, |dt| dt.with_timezone(&Utc))
+    } else {
+        when_dt
+    };
+    if let Some(prev) = prev_head.as_ref() {
+        if at_dt <= prev.envelope.at {
+            at_dt = prev.envelope.at + chrono::Duration::milliseconds(1);
+        }
+    }
+    if at_dt.timestamp_subsec_nanos() == 0 {
+        at_dt += chrono::Duration::microseconds(1);
+    }
     let actor = match (&checked.delegation, relay) {
         (Some(del), _) => canon_model::RoleId::parse(del.role.clone()).map_or_else(
             |_| canon_model::Actor::new_unattributed(&del.actor),
@@ -633,7 +667,13 @@ fn write_one(
         Vec::new(),
         &checked.by,
     );
-    cs.supersedes = crate::change_state::current_head_digest(repo, &checked.change);
+    cs.supersedes = prev_head.as_ref().and_then(|head| {
+        head.envelope.digest.clone().or_else(|| {
+            serde_json::to_value(head)
+                .ok()
+                .and_then(|v| canon_model::record_jcs_digest(&v).ok())
+        })
+    });
     cs.brief_digest = Some(checked.digest.clone());
     cs.words = Some(checked.note.clone());
     cs.meaning = Some(canon_model::ApprovalMeaning::Approval);
@@ -652,7 +692,8 @@ fn write_one(
     // so display-line repair never appends a second `change_state` record or advances `supersedes`),
     // (2) conditional policy.approval.json, (3) Approved: display line in brief.md,
     // (4) promote staged policy assignment event + remove op-journal.
-    let co_approve_policy = checked.write_line
+    let co_approve_policy = allow_co_approve_policy
+        && checked.write_line
         && policy_approved
         && !checked.policy_current
         && checked.delegation.is_none();
@@ -730,16 +771,19 @@ fn write_one(
     })?;
 
     let digest = brief_digest(line.as_deref().unwrap_or(&checked.text));
-    Ok(Approved {
-        change: checked.change.as_str().to_string(),
-        brief: checked.brief,
-        digest,
-        approved_by: checked.by,
-        policy_approved: co_approve_policy,
-        policy_held: None,
-        relay: answer,
-        delegation: checked.delegation,
-    })
+    Ok((
+        Approved {
+            change: checked.change.as_str().to_string(),
+            brief: checked.brief,
+            digest,
+            approved_by: checked.by,
+            policy_approved,
+            policy_held: None,
+            relay: answer,
+            delegation: checked.delegation,
+        },
+        co_approve_policy,
+    ))
 }
 
 fn already(checked: Checked, policy_approved: bool, relay: Option<&ApprovalRelay>) -> Approved {
@@ -807,9 +851,8 @@ fn approve_checked(
             true,
         ));
     }
-    let when = crate::change_state::approval_time(repo, &checked.change, Utc::now())
-        .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-    write_one(repo, checked, &when, policy_approved, None, None).map(|approved| {
+    let when_dt = crate::change_state::approval_time(repo, &checked.change, Utc::now());
+    write_one(repo, checked, when_dt, policy_approved, true, None, None).map(|(approved, _)| {
         (
             Approved {
                 policy_held: held,
@@ -923,17 +966,20 @@ pub fn approve_all_with(
         return Err(refused_many(refused));
     }
     let now = Utc::now();
-    let when = checked
+    let when_dt = checked
         .iter()
         .map(|one| crate::change_state::approval_time(repo, &one.change, now))
         .max()
-        .unwrap_or(now)
-        .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        .unwrap_or(now);
     let approved_by = checked
         .first()
         .map_or_else(|| by.clone(), |one| one.by.clone());
+    let idempotency_hit = opts
+        .idempotency_key
+        .is_some_and(|key| crate::op_journal::find_by_idempotency_key(repo, key).is_some());
     let mut entries: Vec<(ApprovalEntry, Option<Approved>)> = Vec::new();
     let mut failure: Option<CliError> = None;
+    let mut policy_co_approved_in_batch = false;
     for one in checked {
         let change = one.change.as_str().to_string();
         if failure.is_some() {
@@ -950,7 +996,7 @@ pub fn approve_all_with(
             ));
             continue;
         }
-        if one.unchanged {
+        if one.unchanged || idempotency_hit {
             let done = Approved {
                 policy_held: held.clone(),
                 ..already(one, policy_approved, opts.relay)
@@ -972,12 +1018,16 @@ pub fn approve_all_with(
         match write_one(
             repo,
             one,
-            &when,
+            when_dt,
             policy_approved,
+            !policy_co_approved_in_batch,
             opts.relay,
             opts.idempotency_key,
         ) {
-            Ok(done) => {
+            Ok((done, co_approved)) => {
+                if co_approved {
+                    policy_co_approved_in_batch = true;
+                }
                 let done = Approved {
                     policy_held: held.clone(),
                     ..done

@@ -290,9 +290,30 @@ impl GateCheck for ChangeStateChainCheck {
     }
 }
 
-/// The latest [`ChangeState`] of each change, in change order: the current state of every change that was ever decided.
+/// The latest [`ChangeState`] of each change, in change order: the unique head of each change's `supersedes` chain (falling back to latest-by-key only if forked).
 pub fn latest_states(states: &[ChangeState]) -> Vec<&ChangeState> {
-    crate::spec_coverage::latest_by_key(states, |state| state.change_id.clone())
+    let mut by_change: BTreeMap<&ChangeId, Vec<&ChangeState>> = BTreeMap::new();
+    for state in states {
+        by_change.entry(&state.change_id).or_default().push(state);
+    }
+    let mut out = Vec::with_capacity(by_change.len());
+    for (change_id, group) in by_change {
+        match resolve_chain_head(change_id, &group) {
+            Ok(Some(head)) => out.push(head),
+            Ok(None) => {}
+            Err(_) => {
+                let owned: Vec<ChangeState> = group.iter().copied().cloned().collect();
+                if let Some(winner) =
+                    crate::spec_coverage::latest_by_key(&owned, |s| s.change_id.clone()).first()
+                {
+                    if let Some(found) = group.iter().copied().find(|g| *g == *winner) {
+                        out.push(found);
+                    }
+                }
+            }
+        }
+    }
+    out
 }
 #[cfg(test)]
 mod tests {

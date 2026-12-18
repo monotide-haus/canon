@@ -1572,10 +1572,6 @@ impl CanonRecord for Trajectory {
     }
 }
 
-/// A written strategy insight (join-spine `regime_key` row: strategy
-/// write ↔ retrieval, identical at both ends). S6
-/// (`role-strategy-memory`) owns retrieval/promotion policy; this type
-/// only carries the join key + content.
 /// Durable Ed25519 DSSE promotion approval stored on [`StrategyItem`] (0.58b F5).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct StrategyPromotionApproval {
@@ -1605,6 +1601,10 @@ pub struct StrategyRollbackApproval {
     pub operation_id: Option<String>,
 }
 
+/// A written strategy insight (join-spine `regime_key` row: strategy
+/// write ↔ retrieval, identical at both ends). S6
+/// (`role-strategy-memory`) owns retrieval/promotion policy; this type
+/// only carries the join key + content.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct StrategyItem {
     #[serde(flatten)]

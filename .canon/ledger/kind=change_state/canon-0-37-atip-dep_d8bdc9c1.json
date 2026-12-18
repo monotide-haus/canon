@@ -1,0 +1,25 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "orchestrator-main",
+    "role": "orchestrator"
+  },
+  "approver": "Journey Hwang",
+  "at": "2026-11-05T10:23:55Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:abdaf538fa729cbe8d540d91357c0078bf9eeb1a7de6e4e85d93d5d9f1e5d8ab",
+  "change_id": "canon-0-37-atip-dep",
+  "digest": "sha256:0173f58b53090f6d241ec60a44c4792dcc393528d60db5c74868941289d3010d",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-05T10:23:55Z — \"승인 (재오픈 없음, 시간 옵션 전부 RFC3339, 문장도 제어 문자 전부 금지, 나머지 플래너 기본안)\" (relayed by orchestrator orchestrator-main via ask) (brief sha256:abdaf538fa729cbe8d540d91357c0078bf9eeb1a7de6e4e85d93d5d9f1e5d8ab)",
+  "meaning": "approval",
+  "reason": "승인 (재오픈 없음, 시간 옵션 전부 RFC3339, 문장도 제어 문자 전부 금지, 나머지 플래너 기본안)",
+  "relay": {
+    "actor": "orchestrator-main",
+    "role": "orchestrator",
+    "tool": "ask"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "승인 (재오픈 없음, 시간 옵션 전부 RFC3339, 문장도 제어 문자 전부 금지, 나머지 플래너 기본안)"
+}

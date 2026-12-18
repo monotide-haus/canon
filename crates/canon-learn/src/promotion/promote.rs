@@ -189,6 +189,7 @@ pub fn promote_strategy(
 /// and renders its git-tier markdown WITHOUT writing any file or mutating the strategy store.
 /// Callers that run the unified 0.58b `op_journal` stage this plan BEFORE writing durable outputs.
 pub fn plan_promotion_approved(
+    repo_root: &Path,
     strategy_store: &dyn StrategyStore,
     strategy_id: &StrategyId,
     git_tier_root: &Path,
@@ -203,10 +204,6 @@ pub fn plan_promotion_approved(
     }
     let before_lifecycle = item.lifecycle.unwrap_or(StrategyLifecycle::Quarantined);
     evaluation.validate_for(&item)?;
-    let repo_root = git_tier_root
-        .parent()
-        .and_then(Path::parent)
-        .unwrap_or(git_tier_root);
     let allowed_signers = canon_gate::policy::allowed_signers_path(repo_root)
         .map_err(PromotionEvidenceError::AllowedSigners)?
         .ok_or(PromotionEvidenceError::NoVerifierConfigured)?;
@@ -240,7 +237,12 @@ pub fn promote_strategy_approved(
     evaluation: &PromotionEvaluation,
     approval: &PromotionApproval,
 ) -> Result<Promotion, LearnError> {
+    let repo_root = git_tier_root
+        .parent()
+        .and_then(Path::parent)
+        .unwrap_or(git_tier_root);
     let (promotion, _before_lifecycle) = plan_promotion_approved(
+        repo_root,
         strategy_store,
         strategy_id,
         git_tier_root,

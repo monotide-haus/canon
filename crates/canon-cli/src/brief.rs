@@ -238,8 +238,11 @@ pub fn approval_in(repo: &Path, change: &ChangeId, text: &str) -> Approval {
     match head.state {
         canon_model::ChangeDecision::Approved => {
             let current = brief_digest(text);
+            let normalized = crate::brief_approve::approval_digest(text);
             match head.brief_digest.as_deref() {
-                Some(recorded) if recorded == current => Approval::Bound { line: display_line },
+                Some(recorded) if recorded == current || recorded == normalized => {
+                    Approval::Bound { line: display_line }
+                }
                 Some(recorded) => Approval::Changed {
                     line: display_line,
                     recorded: recorded.to_string(),
@@ -257,6 +260,42 @@ pub fn approval_in(repo: &Path, change: &ChangeId, text: &str) -> Approval {
             Approval::Missing
         }
     }
+}
+
+/// Reconstruct [`crate::delegation::ApprovalDelegation`] from an authoritative `ChangeState`
+/// record without depending on the display-only `Approved:` line in `brief.md` (0.58b F4).
+pub(crate) fn delegation_from_record(
+    head: &canon_model::ChangeState,
+    fallback_line: Option<&str>,
+) -> Option<crate::delegation::ApprovalDelegation> {
+    let review_id = head.review_id.as_ref()?;
+    let (policy_digest, auth_role) = head
+        .envelope
+        .authority
+        .as_deref()
+        .and_then(|a| a.strip_prefix("delegation:"))
+        .and_then(|rest| rest.split_once('#'))
+        .map_or_else(
+            || {
+                let parsed = fallback_line.and_then(crate::delegation::parse_marker);
+                (
+                    parsed.map_or_default(|d| d.policy_digest),
+                    head.envelope
+                        .actor
+                        .role
+                        .as_ref()
+                        .map_or_else(String::new, |r| r.as_str().to_string()),
+                )
+            },
+            |(dig, role)| (dig.to_string(), role.to_string()),
+        );
+    Some(crate::delegation::ApprovalDelegation {
+        approver: head.approver.clone(),
+        role: auth_role,
+        actor: head.envelope.actor.agent_id.clone(),
+        policy_digest,
+        review_id: review_id.to_string(),
+    })
 }
 
 fn format_record_display_line(head: &canon_model::ChangeState) -> String {
@@ -576,9 +615,14 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
                     .as_ref()
                     .and_then(|h| h.relay.clone())
                     .or_else(|| approval.as_deref().and_then(crate::relay::parse_marker)),
-                delegation: approval
-                    .as_deref()
-                    .and_then(crate::delegation::parse_marker),
+                delegation: head_record
+                    .as_ref()
+                    .and_then(|h| delegation_from_record(h, approval.as_deref()))
+                    .or_else(|| {
+                        approval
+                            .as_deref()
+                            .and_then(crate::delegation::parse_marker)
+                    }),
                 approval,
                 changed: matches!(verdict, Approval::Changed { .. }),
                 reopened,

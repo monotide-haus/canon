@@ -1,0 +1,25 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "orchestrator-main",
+    "role": "orchestrator"
+  },
+  "approver": "Journey Hwang",
+  "at": "2026-11-02T14:45:08Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:3234bdd58a728fc195a46f37d605ee5747c62e0db76af21f589b9be9f3e7eb01",
+  "change_id": "canon-0-35-check-fixture",
+  "digest": "sha256:0e980e8f0c4f0addec51125eaf2970bff110ff58d8067464d59261c3a48927f9",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-02T14:45:08Z — \"휴가 중 승인 위임(2026-11-01 대화): atip/1 1.2.1 반영분\" (relayed by orchestrator orchestrator-main via chat) (brief sha256:3234bdd58a728fc195a46f37d605ee5747c62e0db76af21f589b9be9f3e7eb01)",
+  "meaning": "approval",
+  "reason": "휴가 중 승인 위임(2026-11-01 대화): atip/1 1.2.1 반영분",
+  "relay": {
+    "actor": "orchestrator-main",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "휴가 중 승인 위임(2026-11-01 대화): atip/1 1.2.1 반영분"
+}

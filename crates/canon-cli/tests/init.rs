@@ -1432,6 +1432,23 @@ fn change_drop_23_this_repos_gitignore_does_not_ignore_change_state_records() {
         !ignored(dir.path(), ".canon/ledger/kind=finding/demo__0123abcd.json"),
         "the kinds re-included before are unchanged"
     );
+    assert!(
+        !ignored(
+            dir.path(),
+            ".canon/ledger/kind=preservation_event/01MA1000000000000000000001_0123abcd.json"
+        ),
+        "a preservation_event record is tracked: `!.canon/ledger/kind=preservation_event/`"
+    );
+    assert!(own
+        .lines()
+        .any(|line| line.trim() == "!.canon/ledger/kind=preservation_event/"));
+    assert!(
+        ignored(
+            dir.path(),
+            ".canon/ledger/_staging/kind=preservation_event/01MA1000000000000000000001.json"
+        ),
+        "a staged preservation_event record stays local"
+    );
 }
 
 /// change.drop.23 (failure path): a `.gitignore` that ignores `.canon/ledger/*` without re-including `change_state` hides its records; that is why the

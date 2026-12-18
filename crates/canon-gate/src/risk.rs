@@ -333,21 +333,20 @@ impl GateCheck for DsseEnvelopeCheck {
                 Err(e) => Err(e.clone()),
             }
         };
+        let mut changed_paths: BTreeMap<String, Option<Vec<String>>> = BTreeMap::new();
+        let mut git_stopped = false;
         // 1. EvidenceRecord.approval
         for record in &ctx.evidence {
             let Some(approval) = record.approval.as_ref() else {
                 continue;
             };
-            let subj = approval
-                .subject
-                .as_deref()
-                .or_else(|| {
-                    record
-                        .scenario_id
-                        .as_ref()
-                        .map(canon_model::ScenarioId::as_str)
-                })
+            let subjects: Vec<CellSubject> = CellSubject::all_of(record).collect();
+            let subj = record
+                .scenario_id
+                .as_ref()
+                .map(canon_model::ScenarioId::as_str)
                 .or_else(|| record.task_id.as_ref().map(canon_model::TaskId::as_str))
+                .or(approval.subject.as_deref())
                 .unwrap_or("evidence");
             if let Some(envelope) = approval.envelope.as_ref() {
                 let signers = match get_signers() {
@@ -361,36 +360,80 @@ impl GateCheck for DsseEnvelopeCheck {
                         continue;
                     }
                 };
-                let artifact_sha = approval
-                    .artifact_sha
+                let matched_subject = approval
+                    .subject
+                    .as_deref()
+                    .filter(|s| subjects.iter().any(|cs| cs.as_str() == *s));
+                let analysis = match record.evidence_sha.as_ref() {
+                    None => None,
+                    Some(sha) => changed_paths
+                        .entry(sha.to_string())
+                        .or_insert_with(|| {
+                            if git_stopped {
+                                return None;
+                            }
+                            match artifact_changed_paths(&ctx.ctx.repo, sha) {
+                                Ok(paths) => Some(paths),
+                                Err(error) => {
+                                    git_stopped = error.is_stopped();
+                                    None
+                                }
+                            }
+                        })
+                        .clone(),
+                };
+                let analysis_known = analysis.is_some();
+                let mut derived_surfaces = analysis.unwrap_or_default();
+                derived_surfaces.extend(
+                    record
+                        .surface_ref
+                        .iter()
+                        .filter(|surface| surface.starts_with("effect:"))
+                        .cloned(),
+                );
+                derived_surfaces.sort_unstable();
+                derived_surfaces.dedup();
+                let derived_effects = effects_for(&derived_surfaces);
+                let artifact_sha = record
+                    .evidence_sha
                     .as_ref()
-                    .or(record.evidence_sha.as_ref())
                     .map_or_default(ToString::to_string);
-                let project = approval
-                    .project_id
-                    .as_ref()
-                    .or(record.project_id.as_ref())
-                    .map(ToString::to_string);
-                let run = approval
-                    .run_id
-                    .as_ref()
-                    .or(record.run_id.as_ref())
-                    .map(ToString::to_string);
+                let project = record.project_id.as_ref().map(ToString::to_string);
+                let run = record.run_id.as_ref().map(ToString::to_string);
                 let signed_at = approval
                     .at
                     .to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true);
                 let binding = RiskApprovalBinding {
                     approver: &approval.approver,
                     signed_at_rfc3339: &signed_at,
-                    subject: subj,
+                    subject: matched_subject.unwrap_or(subj),
                     project: project.as_deref(),
                     artifact_sha: &artifact_sha,
                     run: run.as_deref(),
-                    surface: &approval.surface,
-                    effects: &approval.effects,
+                    surface: &derived_surfaces,
+                    effects: &derived_effects,
                 };
                 if let Err(err) = verify_risk_approval_envelope(envelope, signers, &binding) {
                     violations.push(map_dsse_error(subj, err));
+                    continue;
+                }
+                if approval.retired.is_some()
+                    || approval.role.as_str() != "human"
+                    || approval.approver.trim().is_empty()
+                    || matched_subject.is_none()
+                    || record.evidence_sha.is_none()
+                    || approval.artifact_sha.as_ref() != record.evidence_sha.as_ref()
+                    || approval.project_id != record.project_id
+                    || approval.run_id != record.run_id
+                    || !analysis_known
+                    || normalized(&approval.surface) != normalized(&derived_surfaces)
+                    || normalized(&approval.effects) != normalized(&derived_effects)
+                {
+                    violations.push(Violation::new(
+                        FailureClass::ApprovalSignatureInvalid,
+                        subj,
+                        "risk approval envelope or metadata does not bind strictly to enclosing evidence record",
+                    ));
                 }
             } else if approval.signature.is_some() && approval.retired.is_none() {
                 violations.push(Violation::new(

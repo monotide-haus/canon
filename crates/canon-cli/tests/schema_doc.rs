@@ -742,8 +742,10 @@ fn atip_schemadoc_07_errors_outputs_and_schemas_hold_together_in_every_operation
     let problems = atip::check::catalog_problems(harness::catalog());
     assert!(problems.is_empty(), "{}", problems.join("\n"));
     let mut problems = Vec::new();
+    let catalog = harness::catalog();
     for node in harness::leaves() {
         let operation = node["operation"].as_str().expect("operation");
+        let implied = atip::catalog::implied_codes(node, &catalog.full_arguments(node));
         for code in harness::strings(&node["errors"]) {
             if canon_cli::cli_error::code_info(&code).is_none() {
                 problems.push(format!(
@@ -751,14 +753,7 @@ fn atip_schemadoc_07_errors_outputs_and_schemas_hold_together_in_every_operation
                 ));
             }
             assert!(
-                ![
-                    "INPUT_INVALID",
-                    "INPUT_CONFLICT",
-                    "INPUT_TOO_LARGE",
-                    "CURSOR_INVALID",
-                    "PLAN_STALE"
-                ]
-                .contains(&code.as_str()),
+                !implied.contains(&code.as_str()),
                 "`{operation}` lists the implied code {code}"
             );
         }

@@ -1,0 +1,25 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "orchestrator-main",
+    "role": "orchestrator"
+  },
+  "approver": "Journey Hwang",
+  "at": "2026-11-04T19:56:40Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:f86cb403733878c60d85101d6adc158fe853013ebd476a85ffc6315e788439f6",
+  "change_id": "canon-0-36-codes-refusals",
+  "digest": "sha256:4576ca6cbac3fc4484280247b88570d57619d5a7a7b12ca0261e92fd972e0f86",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-11-04T19:56:40Z — \"휴가 중 승인 위임(2026-11-01 대화): F6 표를 리뷰된 동작에 맞춤(EVIDENCE_REFUSED, SUBJECT_ADOPT_REFUSED 행)\" (relayed by orchestrator orchestrator-main via chat) (brief sha256:f86cb403733878c60d85101d6adc158fe853013ebd476a85ffc6315e788439f6)",
+  "meaning": "approval",
+  "reason": "휴가 중 승인 위임(2026-11-01 대화): F6 표를 리뷰된 동작에 맞춤(EVIDENCE_REFUSED, SUBJECT_ADOPT_REFUSED 행)",
+  "relay": {
+    "actor": "orchestrator-main",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "휴가 중 승인 위임(2026-11-01 대화): F6 표를 리뷰된 동작에 맞춤(EVIDENCE_REFUSED, SUBJECT_ADOPT_REFUSED 행)"
+}

@@ -35,6 +35,7 @@ pub const ED25519_SPKI_LEN: usize = 44;
 
 /// One signature entry inside a [`DsseEnvelope`] (DSSE 1.0.2).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct DsseSignature {
     /// SPKI DER fingerprint (`sha256:<64-lower-hex>`), matching `statement.key.fingerprint`.
     pub keyid: String,
@@ -44,6 +45,7 @@ pub struct DsseSignature {
 
 /// DSSE 1.0.2 envelope stored durably on signed approval records (F5).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct DsseEnvelope {
     #[serde(rename = "payloadType")]
     pub payload_type: String,
@@ -54,6 +56,7 @@ pub struct DsseEnvelope {
 
 /// Signing key descriptor embedded in every DSSE approval statement (D3).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ApprovalKey {
     /// Must be `"ed25519"`.
     pub algorithm: String,
@@ -63,6 +66,7 @@ pub struct ApprovalKey {
 
 /// Risk-approval DSSE statement (`application/vnd.canon.risk-approval+json`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct RiskApprovalStatement {
     pub signer: String,
     pub signed_at: String,
@@ -99,6 +103,7 @@ impl RiskApprovalStatement {
 
 /// Strategy-promotion DSSE statement (`application/vnd.canon.strategy-promotion+json`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct StrategyPromotionStatement {
     pub signer: String,
     pub signed_at: String,
@@ -119,6 +124,7 @@ impl StrategyPromotionStatement {
 
 /// Strategy-rollback DSSE statement (`application/vnd.canon.strategy-rollback+json`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct StrategyRollbackStatement {
     pub signer: String,
     pub signed_at: String,

@@ -1,0 +1,20 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "Journey Hwang",
+    "role": "human"
+  },
+  "approver": "Journey Hwang",
+  "at": "2026-10-30T11:42:55Z",
+  "authority": "unrecorded",
+  "brief_digest": "sha256:f7d48c572248aaaeb91b19fd97690b7cd303938faa46e7112cc234534cadce40",
+  "change_id": "canon-0-32-relay-approval",
+  "digest": "sha256:3148d8664f877d2e88e9be87525e26b7a8d2a30f5d26c2add9116a14f42e9a65",
+  "kind": "change_state",
+  "legacy_line": "Journey Hwang 2026-10-30T11:42:55Z — \"승인\" (brief sha256:f7d48c572248aaaeb91b19fd97690b7cd303938faa46e7112cc234534cadce40)",
+  "meaning": "approval",
+  "reason": "승인",
+  "schema": 3,
+  "state": "approved",
+  "words": "승인"
+}

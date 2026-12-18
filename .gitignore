@@ -60,6 +60,7 @@ man-pages/
 !.canon/ledger/kind=review/
 !.canon/ledger/kind=subject/
 !.canon/ledger/kind=change_state/
+!.canon/ledger/kind=preservation_event/
 # The evidence artifact store (0.14): the bytes `canon evidence add
 # --artifact/--report` bound, one file per sha256. Authored on the same
 # argument as the ledger re-includes above -- no source regenerates a

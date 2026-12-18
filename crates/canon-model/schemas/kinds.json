@@ -135,7 +135,7 @@
         "path": "crates/canon-model/schemas/strategy_item.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:cb1ab4749d07af668973579afc3bad16d71a9e4f12ae6047d4455237811f6391",
+      "schema_digest": "sha256:fa6c7d0eacbea54f6ee7362d767fb6a026066492380109c62d6ca05965b0faa5",
       "decision": "pr:301"
     },
     {
@@ -149,7 +149,7 @@
         "path": "crates/canon-model/schemas/evidence.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:ac047849dbca77dd2bc591cd5a0150f8addc2fc6a666f686b12487ec15b5939a",
+      "schema_digest": "sha256:5054b1af5d52fc6dc121259d4e1c7c55c07c00f069248bc66accb6b2cfd92a03",
       "decision": "pr:301"
     },
     {
