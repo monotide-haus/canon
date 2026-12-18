@@ -14,6 +14,6 @@
 #
 # No `targets` here: each release matrix row adds only its own target.
 [toolchain]
-channel = "1.100.0"
+channel = "1.100.1"
 profile = "minimal"
 components = ["clippy", "rustfmt"]
