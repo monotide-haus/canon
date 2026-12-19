@@ -104,31 +104,40 @@ def collect_canon_subjects(repo: pathlib.Path, canon_bin: str) -> list[dict]:
 
 
 def collect_workspace_layers(repo: pathlib.Path) -> list[dict]:
-    crates = sorted(
-        p.name for p in (repo / "crates").iterdir() if p.is_dir() and (p / "Cargo.toml").is_file()
-    )
-    packages = sorted(
-        p.name for p in (repo / "packages").iterdir() if p.is_dir() and (p / "package.json").is_file()
-    )
-    return [
-        {
-            "id": "crates",
-            "title": "Rust workspace crates",
-            "denominators": [{"label": "crates", "num": len(crates), "den": len(crates)}],
-            "rows": [
-                {"kind": "crate", "id": name, "title": name, "status": "passed"} for name in crates
-            ],
-        },
-        {
-            "id": "packages",
-            "title": "Distribution packages",
-            "denominators": [{"label": "packages", "num": len(packages), "den": len(packages)}],
-            "rows": [
-                {"kind": "package", "id": name, "title": name, "status": "passed"}
-                for name in packages
-            ],
-        },
-    ]
+    layers: list[dict] = []
+    crates_dir = repo / "crates"
+    if crates_dir.is_dir():
+        crates = sorted(
+            p.name for p in crates_dir.iterdir() if p.is_dir() and (p / "Cargo.toml").is_file()
+        )
+        layers.append(
+            {
+                "id": "crates",
+                "title": "Rust workspace crates",
+                "denominators": [{"label": "crates", "num": len(crates), "den": len(crates)}],
+                "rows": [
+                    {"kind": "crate", "id": name, "title": name, "status": "passed"}
+                    for name in crates
+                ],
+            }
+        )
+    packages_dir = repo / "packages"
+    if packages_dir.is_dir():
+        packages = sorted(
+            p.name for p in packages_dir.iterdir() if p.is_dir() and (p / "package.json").is_file()
+        )
+        layers.append(
+            {
+                "id": "packages",
+                "title": "Distribution packages",
+                "denominators": [{"label": "packages", "num": len(packages), "den": len(packages)}],
+                "rows": [
+                    {"kind": "package", "id": name, "title": name, "status": "passed"}
+                    for name in packages
+                ],
+            }
+        )
+    return layers
 
 
 def build_status(repo: pathlib.Path, canon_bin: str) -> dict:

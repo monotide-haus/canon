@@ -542,7 +542,7 @@ fn roadmap_coverage_hygiene_01_clean_repo_passes_both_policy_gates() {
     std::fs::create_dir_all(&feat_dir).expect("mkdir feature");
     std::fs::write(
         feat_dir.join("charge.feature"),
-        "Feature: charge\n  @subject:billing\n  @billing.charge.01\n  Scenario: Owned scenario\n    Given a step\n",
+        "Feature: charge\n  # canon: {\"schema\":1,\"at\":\"2026-12-19T12:00:00Z\",\"actor\":{\"agent_id\":\"test\"}}\n\n  # canon: {\"schema\":1,\"at\":\"2026-12-19T12:00:00Z\",\"actor\":{\"agent_id\":\"test\"}}\n  @subject:billing\n  @billing.charge.01\n  Scenario: Owned scenario\n    Given a step\n",
     )
     .expect("write feature");
     let sync = run_canon(
@@ -577,7 +577,7 @@ fn roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled() {
     std::fs::create_dir_all(&feat_dir).expect("mkdir feature");
     std::fs::write(
         feat_dir.join("orphan.feature"),
-        "Feature: orphan\n  @billing.orphan.01\n  Scenario: Unowned scenario\n    Given a step\n",
+        "Feature: orphan\n  # canon: {\"schema\":1,\"at\":\"2026-12-19T12:00:00Z\",\"actor\":{\"agent_id\":\"test\"}}\n\n  # canon: {\"schema\":1,\"at\":\"2026-12-19T12:00:00Z\",\"actor\":{\"agent_id\":\"test\"}}\n  @billing.orphan.01\n  Scenario: Unowned scenario\n    Given a step\n",
     )
     .expect("write feature");
     let sync = run_canon(
