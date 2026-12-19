@@ -73,3 +73,5 @@ In `crate::scaffold_comments::ROWS`, the two rows for the skills comment (curren
 - Rewriting the `at` of events already in repositories (assumption 1).
 - monotide-haus/canon#313 (`GitCall` drops `GIT_ALTERNATE_OBJECT_DIRECTORIES`).
 - Folded approvals from an `Approved:` line without a date, which `parse_legacy_approved_line` stamps with the Unix epoch. No migrated repository so far had one; it gets its own issue.
+
+Approved: journey 2026-12-19T23:29:32Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MA8A5725G0TQ3CEKATTG22MM)" (delegated to orchestrator delegated-orchestrator-1 under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MA8A5725G0TQ3CEKATTG22MM) (code tree de85bf19db2d81904d5589323016e725dce82841) (brief sha256:61e1fb99595ba55eb9fbda79aebe1a46dd0a36e3aac96f6129fc5cb869d05249)
