@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "ses_cb0ce80870bb5cd378bc7126"
+  },
+  "at": "2026-12-19T15:25:53.026818742Z",
+  "attachments": [
+    {
+      "case": "roadmap_status_freshness_02_stale_broken_drifted_and_bad_config_fail_closed",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "395c5bf344699ea2d9161c506bf82672e6c956651f2f8631155543e84c8f41b7"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "be8742267d796df1eebf8a51b73915f999cd0d3f",
+  "digest": "sha256:3ef6976a486141604d9bd2b747d4bfdbdf4f8ee4e9f71b42e8e0e1ad024d672b",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "3e243bb49150b30a0434ec5ae8864e779a5c1d99",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 2,
+  "scenario_id": "roadmap.status-freshness.02",
+  "schema": 3,
+  "staging_id": "ece53904",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

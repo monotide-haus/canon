@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="8" skipped="0" failures="0" errors="0" uuid="cc66d7c5-27d0-4878-a14d-da020c36d952" timestamp="2026-12-19T15:23:16.681+00:00" time="86.584">
+    <testsuite name="canon-cli::canon_060_roadmap_gates" tests="8" skipped="0" errors="0" failures="0">
+        <testcase name="roadmap_check_01_valid_v2_passes_with_ok_health" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-19T15:23:16.682+00:00" time="0.778"/>
+        <testcase name="roadmap_check_02_invalid_and_missing_fail_closed" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-19T15:23:16.682+00:00" time="0.876"/>
+        <testcase name="roadmap_coverage_hygiene_01_clean_repo_passes_both_policy_gates" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-19T15:23:16.682+00:00" time="1.134"/>
+        <testcase name="roadmap_dogfood_02_perturbed_status_and_manual_status_fail" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-19T15:23:16.682+00:00" time="1.388"/>
+        <testcase name="roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-19T15:23:16.682+00:00" time="1.816"/>
+        <testcase name="roadmap_status_freshness_02_stale_broken_drifted_and_bad_config_fail_closed" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-19T15:23:16.682+00:00" time="2.058"/>
+        <testcase name="roadmap_status_freshness_01_three_conditions_and_gate_status_integration" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-19T15:23:16.682+00:00" time="2.066"/>
+        <testcase name="roadmap_dogfood_01_repo_roadmap_and_status_pass_checks" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-19T15:23:16.682+00:00" time="86.574"/>
+    </testsuite>
+</testsuites>
