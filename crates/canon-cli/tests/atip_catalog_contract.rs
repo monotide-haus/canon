@@ -90,9 +90,13 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         assert!(operations.insert(id), "duplicate {id}");
     }
     collections.insert("workflows");
+    // 0.58 added `scenarios retire` and `scenarios supersede` (`canon-0-58-scenario-lifecycle`).
+    for id in ["scenarios.retire", "scenarios.supersede"] {
+        assert!(operations.insert(id), "duplicate {id}");
+    }
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (104, 18, 6)
+        (106, 18, 6)
     );
     assert_eq!(
         tree["data"]["operations"]

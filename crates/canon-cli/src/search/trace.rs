@@ -12,8 +12,8 @@ use serde::Serialize;
 
 use super::index::{Index, IndexError, StoredItem};
 
-/// The three shapes `canon trace` accepts, for the messages that refuse another.
-pub const SHAPES: &str = "a review id (26 characters, the id `canon reviews scenario` or `canon reviews change` printed), a commit sha (7 to 40 hex digits; the first characters of a sha are enough), or a finding key (`<change>_<round>_<seq>`, as `canon query --kind finding` shows it)";
+/// The four shapes `canon trace` accepts, for the messages that refuse another.
+pub const SHAPES: &str = "a review id (26 characters, the id `canon reviews scenario` or `canon reviews change` printed), a commit sha (7 to 40 hex digits; the first characters of a sha are enough), a finding key (`<change>_<round>_<seq>`, as `canon query --kind finding` shows it), or a scenario id (`<domain>.<area>.<nn>`, e.g. `auth.login.01`)";
 
 /// Why an operand names no start of a chain.
 #[derive(Debug, PartialEq, Eq)]
@@ -33,6 +33,7 @@ pub enum ResolvedAs {
     Review,
     Commit,
     Finding,
+    Scenario,
 }
 
 /// One join of an item.
@@ -245,6 +246,24 @@ fn starts_of(items: &[StoredItem], operand: &str) -> Result<(Vec<usize>, Resolve
             Err(TraceError::NotFound)
         } else {
             Ok((found, ResolvedAs::Finding))
+        };
+    }
+    if canon_model::ScenarioId::parse(operand).is_ok() {
+        let state_suffix = format!("_{operand}");
+        let scenario_suffix = format!("_scenario_{operand}");
+        let found: Vec<usize> = items
+            .iter()
+            .filter(|i| {
+                (i.kind == "scenario_state" && i.id.ends_with(&state_suffix))
+                    || ((i.kind == "evidence" || i.kind == "review")
+                        && i.id.ends_with(&scenario_suffix))
+            })
+            .map(|i| i.idx)
+            .collect();
+        return if found.is_empty() {
+            Err(TraceError::NotFound)
+        } else {
+            Ok((found, ResolvedAs::Scenario))
         };
     }
     Err(TraceError::Unrecognized)

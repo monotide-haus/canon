@@ -1401,6 +1401,12 @@ fn dangling_references(
         latest_subjects(ctx),
         &mut summary,
     );
+    crate::references::summarize(
+        &sources,
+        RecordKind::ScenarioState,
+        &ctx.scenario_states,
+        &mut summary,
+    );
     Some(summary)
 }
 
@@ -2518,6 +2524,18 @@ pub fn render(report: &StatusReport) -> String {
         let _ = writeln!(
             out,
             "dangling references: {count} point at a source nothing committed holds ({kinds})"
+        );
+    }
+    if let Some(retired) = report
+        .dangling_references
+        .as_ref()
+        .and_then(|summary| summary.retired.as_ref())
+        .and_then(|r| r.describe().map(|desc| (r.count, desc)))
+    {
+        let _ = writeln!(
+            out,
+            "retired scenario references: {} ({})",
+            retired.0, retired.1
         );
     }
     let _ = writeln!(out, "subjects ({}):", report.subjects.len());

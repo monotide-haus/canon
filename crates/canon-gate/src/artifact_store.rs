@@ -674,6 +674,10 @@ fn working_tree(repo: &Path, relative: &str) -> Observed {
 /// scenario_id)`, then the latest audit per `(project_id, scenario_id)`
 /// (module doc), each once, every one carrying an attachment.
 fn latest_records(ctx: &GateContext) -> Vec<&EvidenceRecord> {
+    let is_closed_scenario = |r: &EvidenceRecord| match (&r.project_id, &r.scenario_id) {
+        (Some(project), Some(scenario)) => ctx.is_scenario_closed(project, scenario),
+        _ => false,
+    };
     let by_task: Vec<&EvidenceRecord> = ctx
         .evidence
         .iter()
@@ -682,7 +686,7 @@ fn latest_records(ctx: &GateContext) -> Vec<&EvidenceRecord> {
     let by_scenario: Vec<&EvidenceRecord> = ctx
         .evidence
         .iter()
-        .filter(|r| r.scenario_id.is_some())
+        .filter(|r| r.scenario_id.is_some() && !is_closed_scenario(r))
         .collect();
     let mut latest: BTreeSet<*const EvidenceRecord> = BTreeSet::new();
     for record in latest_by_key(&by_task, |r| r.task_id.clone()) {
@@ -697,7 +701,9 @@ fn latest_records(ctx: &GateContext) -> Vec<&EvidenceRecord> {
         .evidence
         .iter()
         .filter(|r| latest.contains(&std::ptr::from_ref::<canon_model::EvidenceRecord>(*r)));
-    let audits = crate::audit::latest_audits(ctx).into_values();
+    let audits = crate::audit::latest_audits(ctx)
+        .into_values()
+        .filter(|r| !is_closed_scenario(r));
     declared
         .chain(audits)
         .filter(|r| !r.attachments.is_empty())
@@ -755,6 +761,13 @@ pub fn bound_files(ctx: &GateContext) -> Vec<BoundFileRef> {
         }
     }
     for review in current_reviews(ctx) {
+        if review
+            .scenario_id
+            .as_ref()
+            .is_some_and(|s| ctx.is_scenario_closed(&review.project_id, s))
+        {
+            continue;
+        }
         for artifact in distinct_review_files(review) {
             out.push(BoundFileRef {
                 subject: review.target().to_string(),
@@ -987,6 +1000,8 @@ mod tests {
             format: None,
             case: None,
             outcome: None,
+            test_file: None,
+            test_symbol: None,
         }])
     }
 
@@ -1022,6 +1037,7 @@ mod tests {
             corpus_violations: Vec::new(),
             tombstoned_scenarios: BTreeSet::default(),
             change_states: Vec::new(),
+            scenario_states: Vec::new(),
             set_aside: crate::set_aside::SetAside::default(),
             strategy_items: Vec::new(),
             preservation_events: Vec::new(),

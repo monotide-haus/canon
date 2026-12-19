@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "ses_cb0ce80870bb5cd378bc7126"
+  },
+  "at": "2026-12-19T01:26:20.943283802Z",
+  "attachments": [
+    {
+      "case": "scenario_retire_01_commits_state_excludes_from_gate_and_moves_out_of_dangling",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "canon-058-scenario-lifecycle-junit.xml",
+      "sha256": "d21d4dc2308ef6d47bbe4f43f7374b0e301a87a6ac305b4646492db6806b0336"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "c0544eb38203cef6aa32f7f857fa8071d5031e64",
+  "digest": "sha256:1f9c6d94c6593d89310387326d823e6bc5981a77e603d53e7b16e886ad233d38",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli --test canon_058_scenario_lifecycle --locked"
+  },
+  "evidence_sha": "3cd99b4e94d3439b8d5c6d0d8504da94c00c7c90",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1,
+  "scenario_id": "scenario.retire.01",
+  "schema": 3,
+  "staging_id": "79ad7799",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

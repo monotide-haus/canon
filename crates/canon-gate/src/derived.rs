@@ -134,6 +134,7 @@ impl ScenarioFold {
             if ctx
                 .set_aside
                 .is_set_aside(&scenario.project_id, &scenario.scenario_id)
+                || ctx.is_scenario_closed(&scenario.project_id, &scenario.scenario_id)
             {
                 continue;
             }

@@ -30,7 +30,7 @@ use crate::stores::StoreCliError;
 
 /// What differs between the index's layouts: part of the fingerprint, so a canon that indexes more (or
 /// differently) never reuses an older file.
-const INDEX_FORMAT: &str = "canon-search-index/1";
+const INDEX_FORMAT: &str = "canon-search-index/2";
 
 /// The kinds whose superseded versions `canon trace` reads from the archive.
 const TRACED_KINDS: [RecordKind; 3] = [
@@ -221,7 +221,7 @@ fn hex(bytes: &[u8]) -> String {
 
 /// The fields of a record the review loop reads ([`super::graph`]'s `round_of`, `covers`, `about_same_scenario`
 /// and the items' columns): all an archived version, and an item, keeps of its body.
-const LOOP_FIELDS: [&str; 13] = [
+const LOOP_FIELDS: [&str; 15] = [
     "pin",
     "review_id",
     "evidence_sha",
@@ -235,6 +235,8 @@ const LOOP_FIELDS: [&str; 13] = [
     "scenario_id",
     "project_id",
     "scenario_ids",
+    "state",
+    "superseded_by",
 ];
 
 /// `body` cut down to [`LOOP_FIELDS`].

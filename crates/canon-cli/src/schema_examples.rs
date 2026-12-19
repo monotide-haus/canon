@@ -82,6 +82,8 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ("reviews change", "canon reviews change add-login --actor alice --session reviewer-session --role reviewer --original-spec-ref docs/prd.md"),
     ("reviews scenario", "canon reviews scenario auth.login.01 --actor alice --session reviewer-session --role reviewer --original-spec-ref docs/prd.md"),
     ("scenarios create", "canon scenarios create --id auth.login.02 --title \"Sign out\" --feature .canon/specs/kind=feature/area=auth/login.feature"),
+    ("scenarios retire", "canon scenarios retire auth.login.01 --reason \"legacy flow removed\" --ref \"https://example.com/pr/42\" --approver alice"),
+    ("scenarios supersede", "canon scenarios supersede auth.login.01 --by auth.login.02 --reason \"replaced by oauth flow\" --ref \"https://example.com/pr/42\" --approver alice"),
     ("selftest", "canon selftest --suite trust-spine-gate"),
     ("skills-check", "canon skills-check"),
     ("skills-doctor", "canon skills-doctor"),

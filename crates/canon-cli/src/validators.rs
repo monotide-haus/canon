@@ -19,6 +19,7 @@ use crate::cli::evidence::EvidenceCommand;
 use crate::cli::finding::FindingCommand;
 use crate::cli::policy::PolicyCommand;
 use crate::cli::review::ReviewCommand;
+use crate::cli::scenario::ScenarioCommand;
 use crate::cli::DivergenceCliCommand;
 use crate::cli::{Cli, Command};
 use crate::cli_error::{CliError, CliErrorExt as _};
@@ -242,6 +243,35 @@ pub fn refusal(
                     )
                 }),
             ),
+        },
+        Command::Scenario { action } => match action {
+            ScenarioCommand::Retire(args) => (
+                "canon scenarios retire",
+                crate::relay::check_arguments(
+                    "canon scenarios retire",
+                    &crate::relay::Call {
+                        via: args.relayed_via.as_deref(),
+                        actor: args.actor.as_deref(),
+                        approver: Some(&args.approver),
+                        note: Some(&args.reason),
+                        relay_ref: args.relay_ref.as_deref(),
+                    },
+                ),
+            ),
+            ScenarioCommand::Supersede(args) => (
+                "canon scenarios supersede",
+                crate::relay::check_arguments(
+                    "canon scenarios supersede",
+                    &crate::relay::Call {
+                        via: args.relayed_via.as_deref(),
+                        actor: args.actor.as_deref(),
+                        approver: Some(&args.approver),
+                        note: Some(&args.reason),
+                        relay_ref: args.relay_ref.as_deref(),
+                    },
+                ),
+            ),
+            ScenarioCommand::New(_) => return None,
         },
         Command::Evidence { action } => match &**action {
             EvidenceCommand::Add(args) => ("canon evidence add", crate::evidence::check_add(args)),

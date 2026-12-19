@@ -304,8 +304,15 @@ pub fn run_call(
 /// (`ACTOR_DENIED`) unless the call relays the human's answer.
 pub fn declared_role(path: &str, assignment: &Assignment) -> Option<&'static str> {
     match path {
-        "briefs approve" | "policy approve" | "divergences accept" | "migrate"
-        | "changes defer" | "changes drop" | "changes reopen"
+        "briefs approve"
+        | "policy approve"
+        | "divergences accept"
+        | "migrate"
+        | "changes defer"
+        | "changes drop"
+        | "changes reopen"
+        | "scenarios retire"
+        | "scenarios supersede"
             if !assignment.contains_key("relayed-via") =>
         {
             None

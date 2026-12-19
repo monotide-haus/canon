@@ -579,6 +579,8 @@ pub struct EvidenceArgs {
     /// Report cases to bind IN ADDITION to every case carrying the
     /// scenario id (repeatable; 0.14 D5).
     pub report_cases: Vec<String>,
+    /// Optional explicit source test file inside the repository backing `--report` attachments (#285).
+    pub test_file: Option<PathBuf>,
     /// `--proof` (0.56): where the code under test ran. `None` is `package` on a declared record; an audit has none.
     pub proof: Option<ProofLevel>,
     /// `--environment` (0.56): the host or device and the build, one non-blank line; required for `--proof live`
@@ -1384,6 +1386,11 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             return crate::read_cause::repo_error(e).emit(&args.full(), args.json);
         }
     };
+    if let (Some(project), Some(scenario)) = (&args.project_id, &args.scenario_id) {
+        if let Some(error) = crate::scenario_state::closed_refusal(&repo, project, scenario) {
+            return error.emit(&args.full(), args.json);
+        }
+    }
     let refusals = match brief_refusals(
         &repo,
         &gate_context,
@@ -1400,6 +1407,18 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     let brief_override = brief_override_of(args, &refusals);
     // Experimental binding: read (never run) the files the caller names,
     // before anything is staged, so a refused binding leaves no record.
+    if args.test_file.is_some() && args.reports.is_empty() {
+        return crate::cli_error::refused(
+            "INPUT_INVALID",
+            "`--test-file` names the source test file for a `--report`; no `--report` was given",
+        )
+        .reason("CONSTRAINT")
+        .field("/test-file")
+        .hint(atip::Hint::text(
+            "pass `--report <format>:<path>` alongside `--test-file <path>`, or omit `--test-file`",
+        ))
+        .emit(&args.full(), args.json);
+    }
     if !args.report_cases.is_empty() && args.reports.is_empty() {
         return crate::cli_error::refused(
             "EVIDENCE_ARGUMENT_REQUIRED",
@@ -1420,6 +1439,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             .collect::<Vec<_>>(),
         reports: &args.reports,
         report_cases: &args.report_cases,
+        test_file: args.test_file.as_deref(),
         scenario_id: args.scenario_id.as_ref().map(ScenarioId::as_str),
         // 0.18 D1: a task's report with no scenario to match binds all
         // of it, so a faithful verdict needs every case to pass.
@@ -3709,6 +3729,7 @@ mod tests {
             artifacts: Vec::new(),
             reports: Vec::new(),
             report_cases: Vec::new(),
+            test_file: None,
             proof: None,
             environment: None,
             all_scenarios: false,

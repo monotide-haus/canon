@@ -58,7 +58,7 @@ const ALL_ROLES: [&str; 24] = [
 const CRATE_OPERATIONS: [&str; 3] = ["schema", "skills get", "skills list"];
 
 /// The commands only a human runs: the empty array of roles.
-const HUMAN_ONLY: [&str; 8] = [
+const HUMAN_ONLY: [&str; 10] = [
     "changes defer",
     "changes drop",
     "changes reopen",
@@ -67,6 +67,8 @@ const HUMAN_ONLY: [&str; 8] = [
     "remote archive",
     "remote disable",
     "remote enable",
+    "scenarios retire",
+    "scenarios supersede",
 ];
 
 const ROLES: [&str; 4] = ["planner", "implementer", "reviewer", "orchestrator"];

@@ -58,6 +58,9 @@ pub enum RecordKind {
     // One PREMIS 3.0 preservation event (0.58b F6): policy assignment, digital signature
     // validation, migration, or fixity check. Plain line comment, NOT a doc comment — see `Subject`.
     PreservationEvent,
+    // One human decision retiring or superseding a scenario (0.58): committed lifecycle state
+    // keeping append-only history out of dangling references. Plain line comment, NOT a doc comment.
+    ScenarioState,
 }
 
 impl RecordKind {
@@ -66,7 +69,7 @@ impl RecordKind {
     /// the fixture round-trip test (task 6.2) both walk, so "twelve
     /// kinds" is asserted structurally (`RecordKind::ALL.len() == 12`)
     /// rather than by a comment that can drift from the enum.
-    pub const ALL: [RecordKind; 15] = [
+    pub const ALL: [RecordKind; 16] = [
         RecordKind::Change,
         RecordKind::Task,
         RecordKind::Scenario,
@@ -82,6 +85,7 @@ impl RecordKind {
         RecordKind::ChangeState,
         RecordKind::WorkflowEvent,
         RecordKind::PreservationEvent,
+        RecordKind::ScenarioState,
     ];
 
     /// The wire string this kind serializes to (the `kind` field's
@@ -105,6 +109,7 @@ impl RecordKind {
             RecordKind::ChangeState => "change_state",
             RecordKind::WorkflowEvent => "workflow_event",
             RecordKind::PreservationEvent => "preservation_event",
+            RecordKind::ScenarioState => "scenario_state",
         }
     }
 
@@ -173,7 +178,7 @@ impl RecordKind {
             | RecordKind::Trajectory
             | RecordKind::Subject
             | RecordKind::WorkflowEvent => 2,
-            RecordKind::PreservationEvent => 1,
+            RecordKind::PreservationEvent | RecordKind::ScenarioState => 1,
         }
     }
 
@@ -195,7 +200,7 @@ impl RecordKind {
             | RecordKind::Trajectory
             | RecordKind::Subject
             | RecordKind::WorkflowEvent => &[1, 2],
-            RecordKind::PreservationEvent => &[1],
+            RecordKind::PreservationEvent | RecordKind::ScenarioState => &[1],
         }
     }
 
@@ -459,8 +464,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_fifteen_kinds_present_exactly_once() {
-        assert_eq!(RecordKind::ALL.len(), 15);
+    fn all_sixteen_kinds_present_exactly_once() {
+        assert_eq!(RecordKind::ALL.len(), 16);
         let mut seen = std::collections::HashSet::new();
         for kind in RecordKind::ALL {
             assert!(
@@ -526,11 +531,14 @@ mod tests {
                 );
                 continue;
             }
-            if kind == RecordKind::PreservationEvent {
+            if matches!(
+                kind,
+                RecordKind::PreservationEvent | RecordKind::ScenarioState
+            ) {
                 assert_eq!(
                     kind.schema_version(),
                     1,
-                    "PreservationEvent enters at generation 1 in 0.58b"
+                    "{kind:?} enters at generation 1 in 0.58"
                 );
                 continue;
             }

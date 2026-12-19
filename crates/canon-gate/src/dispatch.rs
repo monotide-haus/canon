@@ -40,6 +40,7 @@ use crate::context::GateCheck;
 use crate::coverage::CoverageCheck;
 use crate::ledger::LedgerCheck;
 use crate::risk::{DsseEnvelopeCheck, RiskApprovalCheck};
+use crate::scenario_lifecycle::{ScenarioStateCheck, TestTargetCheck};
 use crate::set_aside::ChangeStateChainCheck;
 use crate::staleness::StalenessCheck;
 use crate::trust::{ReleaseTrustCheck, TrustLadderCheck};
@@ -55,8 +56,10 @@ pub fn check_set(release: bool) -> Vec<Box<dyn GateCheck>> {
         Box::new(RiskApprovalCheck),
         Box::new(DsseEnvelopeCheck),
         Box::new(ChangeStateChainCheck),
+        Box::new(ScenarioStateCheck),
         Box::new(crate::review_gate::FindingIdConflictCheck),
         Box::new(StalenessCheck),
+        Box::new(TestTargetCheck),
         Box::new(TrustLadderCheck),
         // Silent unless `policy.yaml` declares `spec_coverage:` — see
         // that module's doc for why it is a separate check rather than
@@ -115,9 +118,11 @@ mod tests {
             "registered always; silent when no audit is refuted"
         );
         assert!(checks.iter().any(|c| c.name() == "change-state-chain"));
+        assert!(checks.iter().any(|c| c.name() == "scenario-state"));
         assert!(checks.iter().any(|c| c.name() == "finding-id-conflict"));
+        assert!(checks.iter().any(|c| c.name() == "test-targets"));
         assert!(checks.iter().any(|c| c.name() == "dsse-approval-envelopes"));
-        assert_eq!(checks.len(), 13);
+        assert_eq!(checks.len(), 15);
     }
 
     #[test]
@@ -128,7 +133,7 @@ mod tests {
             "a release profile must never drop the always-on trust-ladder check"
         );
         assert!(checks.iter().any(|c| c.name() == "release-trust-required"));
-        assert_eq!(checks.len(), 14);
+        assert_eq!(checks.len(), 16);
     }
 
     #[test]

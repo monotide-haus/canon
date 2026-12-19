@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "ses_cb0ce80870bb5cd378bc7126"
+  },
+  "at": "2026-12-19T01:26:20.943283802Z",
+  "attachments": [
+    {
+      "case": "scenario_retire_02_refuses_last_failure_unknown_unrelayed_reuse_and_flow_bypass",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "canon-058-scenario-lifecycle-junit.xml",
+      "sha256": "d21d4dc2308ef6d47bbe4f43f7374b0e301a87a6ac305b4646492db6806b0336"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "c0544eb38203cef6aa32f7f857fa8071d5031e64",
+  "digest": "sha256:285b467853c35701e4a93292c2a3f9db6e521193ab31e175aaeefd0115fcc069",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli --test canon_058_scenario_lifecycle --locked"
+  },
+  "evidence_sha": "3cd99b4e94d3439b8d5c6d0d8504da94c00c7c90",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 2,
+  "scenario_id": "scenario.retire.02",
+  "schema": 3,
+  "staging_id": "ce6e6662",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

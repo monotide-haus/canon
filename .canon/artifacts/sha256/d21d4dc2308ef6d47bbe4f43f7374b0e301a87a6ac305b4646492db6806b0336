@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="6" skipped="0" failures="0" errors="0" uuid="9ca3ad2b-35d3-4358-92d3-c5b432084bba" timestamp="2026-12-19T01:24:37.845+00:00" time="6.011">
+    <testsuite name="canon-cli::canon_058_scenario_lifecycle" tests="6" skipped="0" errors="0" failures="0">
+        <testcase name="scenario_supersede_02_refuses_self_undeclared_closed_forked_and_cycles" classname="canon-cli::canon_058_scenario_lifecycle" timestamp="2026-12-19T01:24:37.846+00:00" time="3.972"/>
+        <testcase name="scenario_retire_02_refuses_last_failure_unknown_unrelayed_reuse_and_flow_bypass" classname="canon-cli::canon_058_scenario_lifecycle" timestamp="2026-12-19T01:24:37.846+00:00" time="4.144"/>
+        <testcase name="evidence_test_target_02_fails_gate_on_deleted_file_or_symbol_and_refuses_bad_flag" classname="canon-cli::canon_058_scenario_lifecycle" timestamp="2026-12-19T01:24:37.846+00:00" time="4.819"/>
+        <testcase name="scenario_retire_01_commits_state_excludes_from_gate_and_moves_out_of_dangling" classname="canon-cli::canon_058_scenario_lifecycle" timestamp="2026-12-19T01:24:37.846+00:00" time="5.343"/>
+        <testcase name="scenario_supersede_01_validates_replacements_and_exposes_query_and_trace" classname="canon-cli::canon_058_scenario_lifecycle" timestamp="2026-12-19T01:24:37.846+00:00" time="5.999"/>
+        <testcase name="evidence_test_target_01_binds_report_and_explicit_test_file_with_specific_symbol" classname="canon-cli::canon_058_scenario_lifecycle" timestamp="2026-12-19T01:24:37.846+00:00" time="6.009"/>
+    </testsuite>
+</testsuites>

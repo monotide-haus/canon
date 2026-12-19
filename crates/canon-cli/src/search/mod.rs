@@ -378,7 +378,7 @@ pub(crate) fn run_trace(args: TraceArgs) -> ExitCode {
     let refusal = |refusal: &trace::TraceError| {
         let shapes = trace::SHAPES;
         let error = match refusal {
-            trace::TraceError::Unrecognized => crate::cli_error::refused("INPUT_INVALID", format!("the id is none of the three things canon trace takes; it takes {shapes}")).reason("INVALID_VALUE").hint(atip::Hint::text("pass a review id, a commit sha or a finding key")),
+            trace::TraceError::Unrecognized => crate::cli_error::refused("INPUT_INVALID", format!("the id is none of the shapes canon trace takes; it takes {shapes}")).reason("INVALID_VALUE").hint(atip::Hint::text("pass a review id, a commit sha, a finding key, or a scenario id")),
             trace::TraceError::NotFound => crate::cli_error::refused("TRACE_NOT_FOUND", format!("no record says `{id}`; it takes {shapes}")).hint(atip::Hint::text("pass an id a record carries: `canon query --kind finding` shows finding keys, `canon query --kind review --json` review ids")),
             trace::TraceError::Ambiguous(shas) => crate::cli_error::refused("TRACE_CONFLICT", format!("`{id}` is the start of more than one commit ({}); it takes {shapes}", shas.join(", "))).expected(shas.clone()).hint(atip::Hint::text("pass more characters of the sha")),
         };

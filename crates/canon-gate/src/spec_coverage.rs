@@ -759,6 +759,7 @@ mod tests {
             corpus_violations: Vec::new(),
             tombstoned_scenarios: BTreeSet::default(),
             change_states: Vec::new(),
+            scenario_states: Vec::new(),
             set_aside: crate::set_aside::SetAside::default(),
             strategy_items: Vec::new(),
             preservation_events: Vec::new(),
@@ -1467,6 +1468,8 @@ mod tests {
             format: Some(canon_model::ReportFormat::Junit),
             case: Some("p.a.01 holds".into()),
             outcome: Some(canon_model::ReportOutcome::Passed),
+            test_file: None,
+            test_symbol: None,
         }];
         rechecked.evidence.push(more);
         assert!(!SpecCoverageCheck.run(&rechecked).is_empty());

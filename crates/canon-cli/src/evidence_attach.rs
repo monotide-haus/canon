@@ -255,6 +255,9 @@ pub struct ReportCase {
     pub outcome: ReportOutcome,
     /// The files the report names as this case's own.
     pub attachments: Vec<CaseFile>,
+    /// Candidate source test file reported by the runner (JUnit `file`/`classname`, Cucumber `uri`,
+    /// Swift Testing `sourceLocation.filePath`), resolved against the repository at bind time.
+    pub source_file: Option<String>,
 }
 
 /// A file a report says belongs to one case.
@@ -321,6 +324,8 @@ pub struct BindRequest<'a> {
     /// `--report-case`, repeatable: cases bound IN ADDITION to the ones
     /// carrying the scenario id.
     pub report_cases: &'a [String],
+    /// Optional explicit source test file inside the repository backing `--report` cases.
+    pub test_file: Option<&'a Path>,
     /// The scenario id the default case match looks for.
     pub scenario_id: Option<&'a str>,
     /// Bind every case of every report (0.18 D1): a task's evidence with
@@ -616,13 +621,41 @@ impl ParsedReport {
         }
     }
 
-    fn attachment(&self, case: &ReportCase) -> EvidenceAttachment {
+    fn attachment(
+        &self,
+        case: &ReportCase,
+        repo: &Path,
+        explicit_test_file: Option<&(String, PathBuf)>,
+        scenario_id: Option<&str>,
+        file_cache: &mut std::collections::HashMap<PathBuf, Option<String>>,
+    ) -> EvidenceAttachment {
+        let resolved_target = if let Some((rel, abs)) = explicit_test_file {
+            Some((rel.clone(), abs.clone()))
+        } else {
+            case.source_file
+                .as_deref()
+                .and_then(|raw| resolve_candidate_test_file(repo, self.resolved.parent(), raw))
+        };
+        let (test_file, test_symbol) = match resolved_target {
+            Some((rel, abs)) => {
+                let text = file_cache
+                    .entry(abs.clone())
+                    .or_insert_with(|| std::fs::read_to_string(&abs).ok());
+                let sym = text
+                    .as_deref()
+                    .and_then(|body| extract_verified_test_symbol(body, &case.name, scenario_id));
+                (Some(rel), sym)
+            }
+            None => (None, None),
+        };
         EvidenceAttachment {
             path: self.relative.clone(),
             sha256: self.sha256.clone(),
             format: Some(self.format),
             case: Some(case.name.clone()),
             outcome: Some(case.outcome),
+            test_file,
+            test_symbol,
         }
     }
 
@@ -703,6 +736,8 @@ impl ParsedReport {
                     format: None,
                     case: None,
                     outcome: None,
+                    test_file: None,
+                    test_symbol: None,
                 },
                 bound,
             ));
@@ -887,6 +922,16 @@ fn check_external_basename_collision(
 /// nothing (module doc).
 pub fn bind(request: &BindRequest<'_>) -> Result<Bound, BindError> {
     let repo = canonical_repo(request.repo)?;
+    let explicit_test_file = match request.test_file {
+        Some(path) => {
+            let (relative, resolved, _) =
+                open_in_repo(&repo, path, u64::MAX).map_err(|e| e.on("--test-file"))?;
+            Some((relative, resolved))
+        }
+        None => None,
+    };
+    let mut file_cache: std::collections::HashMap<PathBuf, Option<String>> =
+        std::collections::HashMap::new();
     let mut bound = Bound {
         attachments: Vec::new(),
         files: Vec::new(),
@@ -904,6 +949,8 @@ pub fn bind(request: &BindRequest<'_>) -> Result<Bound, BindError> {
                 format: None,
                 case: None,
                 outcome: None,
+                test_file: None,
+                test_symbol: None,
             },
         );
         bound.add_file(file);
@@ -936,9 +983,15 @@ pub fn bind(request: &BindRequest<'_>) -> Result<Bound, BindError> {
             report.resolved.clone(),
             report.sha256.clone(),
         ));
-        bound
-            .attachments
-            .extend(matched.iter().map(|case| report.attachment(case)));
+        bound.attachments.extend(matched.iter().map(|case| {
+            report.attachment(
+                case,
+                &repo,
+                explicit_test_file.as_ref(),
+                request.scenario_id,
+                &mut file_cache,
+            )
+        }));
         for file in bind_case_files(
             &report,
             &repo,
@@ -1039,6 +1092,8 @@ pub fn bind_all_scenarios(request: &BatchRequest<'_>) -> Result<BatchBound, Bind
             format: None,
             case: None,
             outcome: None,
+            test_file: None,
+            test_symbol: None,
         };
         scoped.push((id.as_str(), attachment, file));
     }
@@ -1071,6 +1126,8 @@ pub fn bind_all_scenarios(request: &BatchRequest<'_>) -> Result<BatchBound, Bind
     }
     batch.unindexed = unindexed.into_iter().collect();
 
+    let mut file_cache: std::collections::HashMap<PathBuf, Option<String>> =
+        std::collections::HashMap::new();
     let mut contradictions = Vec::new();
     for id in request.indexed {
         let mut attachments: Vec<EvidenceAttachment> = Vec::new();
@@ -1090,7 +1147,11 @@ pub fn bind_all_scenarios(request: &BatchRequest<'_>) -> Result<BatchBound, Bind
                 }
             }
             outcomes.extend(matched.iter().map(|c| c.outcome));
-            attachments.extend(matched.iter().map(|case| report.attachment(case)));
+            attachments.extend(
+                matched
+                    .iter()
+                    .map(|case| report.attachment(case, &repo, None, Some(id), &mut file_cache)),
+            );
             for file in
                 bind_case_files(report, &repo, &matched, request.max_bytes, &mut attachments)?
             {
@@ -1537,13 +1598,32 @@ pub fn parse_junit(text: &str) -> Result<Vec<ReportCase>, ReportParseError> {
     let mut reader = quick_xml::Reader::from_str(text);
     let mut cases = Vec::new();
     let mut open: Option<ReportCase> = None;
+    let mut suite_files: Vec<Option<String>> = Vec::new();
     // The text of the open case's `<system-out>`, where Playwright's
     // reporter writes one `[[ATTACHMENT|<path>]]` line per attachment.
     let mut system_out: Option<String> = None;
     loop {
         match reader.read_event()? {
-            Event::Start(e) if e.local_name().as_ref() == "testcase" => open = Some(testcase(&e)?),
-            Event::Empty(e) if e.local_name().as_ref() == "testcase" => cases.push(testcase(&e)?),
+            Event::Start(e) if e.local_name().as_ref() == "testsuite" => {
+                let own = xml_attr(&e, "file")?;
+                let inherited = if own.is_empty() {
+                    suite_files.last().and_then(Clone::clone)
+                } else {
+                    Some(own)
+                };
+                suite_files.push(inherited);
+            }
+            Event::End(e) if e.local_name().as_ref() == "testsuite" => {
+                suite_files.pop();
+            }
+            Event::Start(e) if e.local_name().as_ref() == "testcase" => {
+                let suite_file = suite_files.last().and_then(|s| s.as_deref());
+                open = Some(testcase(&e, suite_file)?);
+            }
+            Event::Empty(e) if e.local_name().as_ref() == "testcase" => {
+                let suite_file = suite_files.last().and_then(|s| s.as_deref());
+                cases.push(testcase(&e, suite_file)?);
+            }
             Event::Start(e) if e.local_name().as_ref() == "system-out" && open.is_some() => {
                 system_out = Some(String::new());
             }
@@ -1620,25 +1700,38 @@ fn attachment_lines(text: &str) -> Vec<CaseFile> {
         .collect()
 }
 
-fn testcase(e: &BytesStart<'_>) -> Result<ReportCase, ReportParseError> {
-    let attr = |name: &str| -> Result<String, ReportParseError> {
-        match e.try_get_attribute(name)? {
-            Some(a) => Ok(a
-                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
-                .map(std::borrow::Cow::into_owned)?),
-            None => Ok(String::new()),
-        }
-    };
-    let name = attr("name")?;
+fn xml_attr(e: &BytesStart<'_>, name: &str) -> Result<String, ReportParseError> {
+    match e.try_get_attribute(name)? {
+        Some(a) => Ok(a
+            .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+            .map(std::borrow::Cow::into_owned)?),
+        None => Ok(String::new()),
+    }
+}
+
+fn testcase(e: &BytesStart<'_>, suite_file: Option<&str>) -> Result<ReportCase, ReportParseError> {
+    let name = xml_attr(e, "name")?;
     if name.is_empty() {
         return Err(ReportParseError::UnnamedTestcase);
     }
+    let group = xml_attr(e, "classname")?;
+    let own_file = xml_attr(e, "file")?;
+    let source_file = if !own_file.is_empty() {
+        Some(own_file)
+    } else if let Some(sf) = suite_file.filter(|s| !s.is_empty()) {
+        Some(sf.to_string())
+    } else if !group.is_empty() {
+        Some(group.clone())
+    } else {
+        None
+    };
     Ok(ReportCase {
         name,
-        group: attr("classname")?,
+        group,
         tags: Vec::new(),
         attachments: Vec::new(),
         outcome: ReportOutcome::Passed,
+        source_file,
     })
 }
 
@@ -1657,6 +1750,12 @@ pub fn parse_cucumber(text: &str) -> Result<Vec<ReportCase>, ReportParseError> {
             .and_then(|v| v.as_str())
             .unwrap_or_default()
             .to_string();
+        let uri = feature
+            .get("uri")
+            .and_then(|v| v.as_str())
+            .map(|u| u.strip_prefix("file:").unwrap_or(u).trim())
+            .filter(|u| !u.is_empty())
+            .map(str::to_string);
         let mut background: Option<(ReportOutcome, Vec<CaseFile>)> = None;
         for element in feature
             .get("elements")
@@ -1696,6 +1795,7 @@ pub fn parse_cucumber(text: &str) -> Result<Vec<ReportCase>, ReportParseError> {
                 tags,
                 outcome,
                 attachments,
+                source_file: uri.clone(),
             });
         }
     }
@@ -1832,7 +1932,7 @@ pub fn parse_swift_testing(text: &str) -> Result<Vec<ReportCase>, ReportParseErr
     let field = |value: &serde_json::Value, key: &str| {
         value.get(key).and_then(|v| v.as_str()).map(str::to_string)
     };
-    let mut functions: Vec<(String, String)> = Vec::new();
+    let mut functions: Vec<(String, String, Option<String>)> = Vec::new();
     let mut suites: Vec<String> = Vec::new();
     let mut seen: HashMap<String, Seen> = HashMap::new();
     for (index, line) in text.lines().enumerate() {
@@ -1860,7 +1960,13 @@ pub fn parse_swift_testing(text: &str) -> Result<Vec<ReportCase>, ReportParseErr
                         line: at,
                         id: id.clone(),
                     })?;
-                functions.push((id, name));
+                let source_file = payload
+                    .pointer("/sourceLocation/filePath")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string);
+                functions.push((id, name, source_file));
             }
             Some("event") => {
                 let Some(test_id) = field(payload, "testID") else {
@@ -1910,7 +2016,7 @@ pub fn parse_swift_testing(text: &str) -> Result<Vec<ReportCase>, ReportParseErr
             let explained = || {
                 functions
                     .iter()
-                    .any(|(id, _)| inside(id, suite) && own_failure(id, true))
+                    .any(|(id, _, _)| inside(id, suite) && own_failure(id, true))
                     || suites
                         .iter()
                         .any(|other| inside(other, suite) && own_failure(other, false))
@@ -1920,7 +2026,7 @@ pub fn parse_swift_testing(text: &str) -> Result<Vec<ReportCase>, ReportParseErr
         .collect();
     let cases: Vec<ReportCase> = functions
         .iter()
-        .filter_map(|(id, name)| {
+        .filter_map(|(id, name, source_file)| {
             let seen = seen.get(id)?;
             let in_failed_suite = failed_suites.iter().any(|suite| inside(id, suite));
             let outcome = if seen.failed
@@ -1942,6 +2048,7 @@ pub fn parse_swift_testing(text: &str) -> Result<Vec<ReportCase>, ReportParseErr
                 tags: Vec::new(),
                 outcome,
                 attachments: Vec::new(),
+                source_file: source_file.clone(),
             })
         })
         .collect();
@@ -1949,6 +2056,129 @@ pub fn parse_swift_testing(text: &str) -> Result<Vec<ReportCase>, ReportParseErr
         return Err(ReportParseError::NothingRan);
     }
     Ok(cases)
+}
+
+/// Resolve a runner-reported candidate file path (`file`, `classname`, `uri`, `filePath`) into a
+/// normalized `/`-separated repository-relative path and canonical absolute path ONLY when it
+/// points to an existing regular file inside `canonical_repo`. Unresolvable runner metadata
+/// returns `None` without failing the bind.
+fn resolve_candidate_test_file(
+    canonical_repo: &Path,
+    report_dir: Option<&Path>,
+    raw: &str,
+) -> Option<(String, PathBuf)> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.contains('\0') {
+        return None;
+    }
+    let given = Path::new(trimmed);
+    let candidates: Vec<PathBuf> = if given.is_absolute() {
+        vec![given.to_path_buf()]
+    } else {
+        let mut list = vec![canonical_repo.join(given)];
+        if let Some(dir) = report_dir {
+            list.push(dir.join(given));
+        }
+        list
+    };
+    for candidate in candidates {
+        let Ok(canonical) = candidate.canonicalize() else {
+            continue;
+        };
+        if !canonical.starts_with(canonical_repo) {
+            continue;
+        }
+        let Ok(meta) = std::fs::metadata(&canonical) else {
+            continue;
+        };
+        if !meta.is_file() {
+            continue;
+        }
+        let Ok(rel) = canonical.strip_prefix(canonical_repo) else {
+            continue;
+        };
+        let normalized = rel
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join("/");
+        if !normalized.is_empty() {
+            return Some((normalized, canonical));
+        }
+    }
+    None
+}
+
+fn is_generic_case_token(token: &str) -> bool {
+    let lower = token.trim().to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "test"
+            | "tests"
+            | "ok"
+            | "pass"
+            | "passes"
+            | "passed"
+            | "case"
+            | "spec"
+            | "works"
+            | "should"
+            | "basic"
+            | "default"
+            | "happy"
+            | "failure"
+            | "error"
+            | "valid"
+            | "invalid"
+    )
+}
+
+fn is_specific_leaf(
+    candidate: &str,
+    scenario_id: Option<&str>,
+    underscore_id: Option<&str>,
+) -> bool {
+    if candidate.len() < 6 || is_generic_case_token(candidate) {
+        return false;
+    }
+    let has_separator = candidate.contains(['_', '-', '.', ' ']);
+    let matches_scenario = scenario_id.is_some_and(|s| candidate.contains(s))
+        || underscore_id.is_some_and(|s| candidate.contains(s));
+    has_separator || matches_scenario
+}
+
+/// Select a concrete, specific test target identifier that occurs verbatim in `file_content` at
+/// bind time (preventing both false positives on dynamic test names and weak matches on short or
+/// generic names like `"ok"` or `"test"`).
+fn extract_verified_test_symbol(
+    file_content: &str,
+    raw_name: &str,
+    scenario_id: Option<&str>,
+) -> Option<String> {
+    let trimmed = raw_name.trim().trim_end_matches("()").trim();
+    let leaf = trimmed.rsplit("::").next().map_or(trimmed, str::trim);
+    let underscore_id = scenario_id.map(|id| id.replace(['.', '-'], "_"));
+
+    let mut candidates: Vec<String> = Vec::new();
+    // 1. Specific leaf case identifier (length >= 6, non-generic, has separator or scenario id).
+    if is_specific_leaf(leaf, scenario_id, underscore_id.as_deref()) {
+        candidates.push(leaf.to_string());
+    }
+    // 2. Bound scenario id (`area.surface.nn`) and underscore form (`area_surface_nn`).
+    if let Some(sid) = scenario_id.filter(|s| !s.is_empty()) {
+        candidates.push(sid.to_string());
+    }
+    if let Some(uid) = underscore_id.as_deref().filter(|s| !s.is_empty()) {
+        candidates.push(uid.to_string());
+    }
+    // 3. Raw case name when specific enough (length >= 6, not a bare generic token).
+    if trimmed.len() >= 6 && !is_generic_case_token(trimmed) {
+        candidates.push(trimmed.to_string());
+    }
+
+    candidates
+        .into_iter()
+        .find(|cand| file_content.contains(cand.as_str()))
 }
 
 /// Whether a Swift Testing `issue` fails its test: its `isFailure` when
@@ -2240,6 +2470,7 @@ mod tests {
             artifacts,
             reports,
             report_cases: &[],
+            test_file: None,
             scenario_id: Some("cart.add.01"),
             all_cases: false,
             verdict: Some(verdict),
@@ -2576,7 +2807,7 @@ mod tests {
         let explained = format!("{stream}\n{suite_end_fail}");
         assert_eq!(
             parse_swift_testing(&explained).unwrap()[0],
-            ReportCase { name: "a_b_01()".to_string(), group: String::new(), tags: Vec::new(), outcome: ReportOutcome::Passed, attachments: Vec::new() },
+            ReportCase { name: "a_b_01()".to_string(), group: String::new(), tags: Vec::new(), outcome: ReportOutcome::Passed, attachments: Vec::new(), source_file: None },
             "a suite's end that reports a failing test inside it leaves that test's siblings as they ended"
         );
         let ended_failed = [

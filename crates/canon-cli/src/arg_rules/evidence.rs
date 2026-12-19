@@ -48,6 +48,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Rule::at_least_one(&["task", "scenario"]).code("EVIDENCE_REQUIRED").help("A record needs a coverage subject: a task or a scenario (one record per scenario of a report is `evidence add-all`)."),
                 Rule::forbids("validation", &["verification", "report"]).help("A validation record carries no --verification and no --report; use --artifact to bind files."),
                 Rule::requires("report-case", &["report"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("--report-case names a case of a --report."),
+                Rule::requires("test-file", &["report"]).help("--test-file names the source test file of a --report."),
                 Rule::requires("command-result", &["summary"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("The captured output backs a --summary."),
                 Rule::requires_in("proof", &["live"], &["environment"]).code("EVIDENCE_ARGUMENT_REQUIRED").help(PROOF_LIVE_NEEDS_ENVIRONMENT),
                 Rule::requires("approver", &["approval-role", "signature-file", "approval-at"]).code("EVIDENCE_APPROVAL_REQUIRED").help(APPROVAL_TOGETHER),

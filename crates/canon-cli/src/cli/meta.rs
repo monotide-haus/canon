@@ -43,6 +43,8 @@ pub fn path(cmd: &Command) -> &'static str {
         },
         Command::Scenario { action } => match action {
             ScenarioCommand::New(_) => "scenarios create",
+            ScenarioCommand::Retire(_) => "scenarios retire",
+            ScenarioCommand::Supersede(_) => "scenarios supersede",
         },
         Command::Subject { action } => match action {
             SubjectCommand::New(_) => "subjects create",

@@ -974,6 +974,7 @@ mod tests {
             corpus_violations: Vec::new(),
             tombstoned_scenarios: BTreeSet::default(),
             change_states: Vec::new(),
+            scenario_states: Vec::new(),
             set_aside: crate::set_aside::SetAside::default(),
             strategy_items: Vec::new(),
             preservation_events: Vec::new(),

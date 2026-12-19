@@ -507,6 +507,13 @@ impl Planner {
         }
 
         for (root, tags) in self.roots.iter().zip(&self.corpus) {
+            if path_under_root(&feature_path, &root.root) {
+                if let Some(err) =
+                    crate::scenario_state::closed_refusal(&self.repo_root, &root.id, tag)
+                {
+                    return Err(err.field("/id"));
+                }
+            }
             if tags.contains(tag.as_str()) {
                 return Err(crate::cli_error::refused("SCENARIO_TAG_EXISTS", format!("`@{}` already exists under spec root `{}` ({}); never a silent duplicate",
                     tag.as_str(),

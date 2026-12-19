@@ -235,7 +235,7 @@ pub enum Command {
         #[command(subcommand)]
         action: FeatureCommand,
     },
-    /// Add a tagged scenario to a .feature spec file
+    /// Create, retire, or supersede tagged scenarios
     #[command(name = "scenarios")]
     Scenario {
         #[command(subcommand)]

@@ -76,7 +76,7 @@ pub const fn is_pre_058a_generation(kind: RecordKind, schema: u32) -> bool {
         | RecordKind::Subject
         | RecordKind::ChangeState
         | RecordKind::WorkflowEvent => schema <= 1,
-        RecordKind::PreservationEvent => false,
+        RecordKind::PreservationEvent | RecordKind::ScenarioState => false,
     }
 }
 
@@ -420,6 +420,77 @@ fn validate_newest_generation(
                         et.unwrap_or("<missing>")
                     ),
                 ));
+            }
+        }
+        RecordKind::ScenarioState => {
+            validate_on_behalf_of_quote(obj)?;
+            let state = obj.get("state").and_then(Value::as_str);
+            let scenario_id = obj.get("scenario_id").and_then(Value::as_str).unwrap_or("");
+            let superseded_by: Vec<&str> = match obj.get("superseded_by") {
+                None => Vec::new(),
+                Some(Value::Array(items)) => {
+                    let mut out = Vec::with_capacity(items.len());
+                    for item in items {
+                        let Some(s) = item.as_str() else {
+                            return Err(record_malformed(
+                                "superseded_by",
+                                "`superseded_by` entries must be scenario id strings",
+                            ));
+                        };
+                        out.push(s);
+                    }
+                    out
+                }
+                Some(_) => {
+                    return Err(record_malformed(
+                        "superseded_by",
+                        "`superseded_by` must be an array of scenario ids",
+                    ));
+                }
+            };
+            match state {
+                Some("retired") => {
+                    if !superseded_by.is_empty() {
+                        return Err(record_malformed(
+                            "superseded_by",
+                            "`scenario_state` with state `retired` must not carry `superseded_by`",
+                        ));
+                    }
+                }
+                Some("superseded") => {
+                    if superseded_by.is_empty() {
+                        return Err(record_malformed(
+                            "superseded_by",
+                            "`scenario_state` with state `superseded` requires at least one `superseded_by` scenario id",
+                        ));
+                    }
+                    let mut seen = std::collections::BTreeSet::new();
+                    for target in &superseded_by {
+                        if *target == scenario_id {
+                            return Err(record_malformed(
+                                "superseded_by",
+                                format!("`scenario_state` `{scenario_id}` cannot supersede itself"),
+                            ));
+                        }
+                        if !seen.insert(*target) {
+                            return Err(record_malformed(
+                                "superseded_by",
+                                format!(
+                                    "`scenario_state` `{scenario_id}` lists duplicate `superseded_by` entry `{target}`"
+                                ),
+                            ));
+                        }
+                    }
+                }
+                other => {
+                    return Err(record_malformed(
+                        "state",
+                        format!(
+                            "invalid `scenario_state` state `{}`; expected `retired` or `superseded`",
+                            other.unwrap_or("<missing>")
+                        ),
+                    ));
+                }
             }
         }
         _ => {}

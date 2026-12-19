@@ -6,6 +6,10 @@ use clap::{Args, Subcommand};
 use std::path::PathBuf;
 
 #[derive(Debug, Subcommand)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "EvidenceCommand is already boxed in Command::Evidence"
+)]
 pub enum EvidenceCommand {
     /// Emit DSSE 1.0.2 JCS statement and PAE bytes for external Ed25519 signing
     ApprovalPayload(EvidenceApprovalPayloadArgs),
@@ -141,6 +145,9 @@ pub struct EvidenceAddArgs {
     /// EXPERIMENTAL: also bind this report case (a Rust test: its function name); repeatable. Cases whose own scenario id is this one are always bound
     #[arg(long = "report-case", value_name = "NAME")]
     pub report_cases: Vec<String>,
+    /// Source test file inside the repository backing a `--report` whose runner omits file metadata (checked by `canon gate check`)
+    #[arg(long = "test-file", value_name = "FILE")]
+    pub test_file: Option<PathBuf>,
     /// Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`
     #[arg(long, value_parser = crate::cli_error::closed_set(["package", "stack", "live"], |word| ProofLevel::parse(word).ok_or("expected one of: package, stack, live")), value_name = "LEVEL")]
     pub proof: Option<ProofLevel>,
@@ -267,6 +274,7 @@ impl EvidenceAddAllArgs {
             artifacts: self.artifacts,
             reports: self.reports,
             report_cases: Vec::new(),
+            test_file: None,
             proof: self.proof,
             environment: self.environment,
             all_scenarios: true,

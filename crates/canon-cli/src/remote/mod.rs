@@ -111,6 +111,8 @@ pub const CLASSES: &[(&str, Class, &str)] = &[
     ("runs create", Class::Local, "writes a run to the local progress database"),
     ("runs end", Class::Local, "ends a run in the local progress database"),
     ("scenarios create", Class::Record, RECORDS),
+    ("scenarios retire", Class::Record, RECORDS),
+    ("scenarios supersede", Class::Record, RECORDS),
     ("skills-install", Class::Product, "writes the skill files of the product repository"),
     ("strategies promote", Class::Record, RECORDS),
     ("strategies rollback", Class::Record, RECORDS),

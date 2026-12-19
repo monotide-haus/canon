@@ -333,7 +333,9 @@ fn skills_install_21_only_the_eight_human_acts_name_no_agent_role() {
             "policy.approve",
             "remote.archive",
             "remote.disable",
-            "remote.enable"
+            "remote.enable",
+            "scenarios.retire",
+            "scenarios.supersede"
         ]
     );
     // the listing and the guides carry no role list at all: they answer whoever calls

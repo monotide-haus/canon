@@ -131,7 +131,7 @@ fn record_title(version: &Version) -> String {
     let pick = |field: &str| text(body, field);
     match version.kind {
         RecordKind::Finding => pick("summary"),
-        RecordKind::ChangeState => pick("reason"),
+        RecordKind::ChangeState | RecordKind::ScenarioState => pick("reason"),
         RecordKind::WorkflowEvent => Some(format!(
             "{} {} {}",
             pick("event").unwrap_or_default(),
@@ -236,6 +236,9 @@ fn references_of(kind: RecordKind, body: &Value) -> Vec<Reference> {
             one("review_id", Target::Review, None);
         }
         RecordKind::ChangeState => one("change_id", Target::Change, None),
+        RecordKind::ScenarioState => {
+            one("scenario_id", Target::Scenario, text(body, "project_id"));
+        }
         RecordKind::WorkflowEvent => one("change_id", Target::Change, None),
         RecordKind::Handoff => {
             one("parent_handoff_id", Target::Handoff, None);
@@ -255,15 +258,21 @@ fn references_of(kind: RecordKind, body: &Value) -> Vec<Reference> {
             ("depends_on", Target::Task),
         ],
         RecordKind::Finding => &[("scenario_ids", Target::Scenario)],
+        RecordKind::ScenarioState => &[("superseded_by", Target::Scenario)],
         _ => &[],
     };
     for (field, target) in lists {
+        let project = if kind == RecordKind::ScenarioState {
+            text(body, "project_id")
+        } else {
+            None
+        };
         for id in strings(body, field) {
             out.push(Reference {
                 field,
                 target: *target,
                 id,
-                project: None,
+                project: project.clone(),
             });
         }
     }
@@ -606,6 +615,19 @@ fn items_of(
                 node,
                 body: loop_fields(body),
             }),
+            RecordKind::ScenarioState => items.push(Item {
+                id,
+                kind: version.kind,
+                role: "scenario_state",
+                version: version.digest.clone(),
+                at: version.at.clone(),
+                sha: None,
+                sha_alt: None,
+                review_id: None,
+                current: version.current,
+                node,
+                body: loop_fields(body),
+            }),
             _ => {}
         }
     }
@@ -717,11 +739,12 @@ pub fn chain_links(items: &[Item]) -> Vec<ChainLink> {
             .map(|(n, _)| n)
             .collect()
     };
-    let (findings, fixes, reviews, evidence) = (
+    let (findings, fixes, reviews, evidence, scenario_states) = (
         by_role("finding"),
         by_role("fix"),
         by_role("review"),
         by_role("evidence"),
+        by_role("scenario_state"),
     );
 
     for &f in &findings {
@@ -778,6 +801,31 @@ pub fn chain_links(items: &[Item]) -> Vec<ChainLink> {
                 && about_same_scenario(&items[e], &items[other])
             {
                 links.insert((e, other, "evidence-at-commit"));
+            }
+        }
+    }
+    let matches_scenario = |other: &Item, project: Option<&str>, scenario_id: &str| -> bool {
+        text(&other.body, "scenario_id").as_deref() == Some(scenario_id)
+            && project.is_none_or(|p| {
+                text(&other.body, "project_id")
+                    .as_deref()
+                    .is_none_or(|q| p == q)
+            })
+    };
+    for &s in &scenario_states {
+        let project = text(&items[s].body, "project_id");
+        if let Some(scenario) = text(&items[s].body, "scenario_id") {
+            for &other in evidence.iter().chain(&reviews) {
+                if matches_scenario(&items[other], project.as_deref(), &scenario) {
+                    links.insert((s, other, "scenario_state"));
+                }
+            }
+        }
+        for replacement in strings(&items[s].body, "superseded_by") {
+            for &other in evidence.iter().chain(&reviews).chain(&scenario_states) {
+                if other != s && matches_scenario(&items[other], project.as_deref(), &replacement) {
+                    links.insert((s, other, "superseded_by"));
+                }
             }
         }
     }

@@ -38,6 +38,7 @@ const NEEDS_STATE: &[(&str, &str)] = &[
     ("report.check", "a written report: `canon report build` creates .canon/REPORT.md, and a missing one is stale"),
     ("reviews.brief", "the digest `canon brief show <change> --body` prints for the brief as it is now: the example's is a stale one (RELAY_DIGEST_STALE)"),
     ("reviews.change", "a chore change: the scratch repo's add-login is a feature, and a feature is reviewed per scenario"),
+    ("scenarios.supersede", "an existing active replacement scenario: the scratch repo leaves `auth.login.02` free for `scenarios create`, so superseding with `--by auth.login.02` is refused (SCENARIO_NOT_FOUND)"),
     // remote mode (0.51): tests/remote_mode.rs runs each against a local Forgejo and the canon server
     ("remote.archive", "a canon server, and a product repository with an `origin` whose default branch left remote mode"),
     ("remote.check", "a repository in remote mode and its canon server"),

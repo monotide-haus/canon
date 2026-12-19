@@ -1,0 +1,34 @@
+{
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer"
+  },
+  "approver": "journey",
+  "at": "2026-12-19T00:00:00Z",
+  "authority": "decision:https://github.com/monotide-haus/canon/issues/285",
+  "digest": "sha256:5c0bfe33515a7b3f75972edd7cec98bc2fd3927bb74bf29c9778cf3b851854d1",
+  "kind": "scenario_state",
+  "on_behalf_of": "journey",
+  "project_id": "canon",
+  "quoted_from": {
+    "exact": "replaced by the new OAuth flow scenarios",
+    "source": "https://github.com/monotide-haus/canon/issues/285",
+    "via": "ask"
+  },
+  "reason": "replaced by the new OAuth flow scenarios",
+  "refs": [
+    "https://github.com/monotide-haus/canon/issues/285"
+  ],
+  "relay": {
+    "actor": "canon-owner",
+    "role": "planner",
+    "tool": "ask"
+  },
+  "scenario_id": "auth.login.01",
+  "schema": 1,
+  "state": "superseded",
+  "superseded_by": [
+    "auth.oauth.01",
+    "auth.oauth.02"
+  ]
+}

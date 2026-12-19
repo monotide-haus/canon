@@ -101,6 +101,8 @@ pub(crate) static TABLES: Tables = Tables {
                     "changes defer",
                     "changes drop",
                     "changes reopen",
+                    "scenarios retire",
+                    "scenarios supersede",
                 ],
                 "actor",
             ),
@@ -147,6 +149,8 @@ pub(crate) static TABLES: Tables = Tables {
                 "changes defer",
                 "changes drop",
                 "changes reopen",
+                "scenarios retire",
+                "scenarios supersede",
             ],
             "approver",
         ),
@@ -167,6 +171,8 @@ pub(crate) static TABLES: Tables = Tables {
                     "changes defer",
                     "changes drop",
                     "changes reopen",
+                    "scenarios retire",
+                    "scenarios supersede",
                 ],
                 "relayed-via",
             ),
@@ -185,6 +191,8 @@ pub(crate) static TABLES: Tables = Tables {
                     "changes defer",
                     "changes drop",
                     "changes reopen",
+                    "scenarios retire",
+                    "scenarios supersede",
                 ],
                 "relay-ref",
             ),
@@ -198,12 +206,27 @@ pub(crate) static TABLES: Tables = Tables {
             "reason",
         ),
         sentence(
-            &["changes defer", "changes drop", "changes reopen"],
+            &[
+                "changes defer",
+                "changes drop",
+                "changes reopen",
+                "scenarios retire",
+                "scenarios supersede",
+            ],
             "reason",
         ),
         // A reference is what a reader can open (a link, a commit, a file, the date of a conversation): the domain `evidence add --ref` has (one domain per option name, atip.optionvalues.12).
         DomainRow::new(
-            Scope::Arguments(&["changes defer", "changes drop", "changes reopen"], "ref"),
+            Scope::Arguments(
+                &[
+                    "changes defer",
+                    "changes drop",
+                    "changes reopen",
+                    "scenarios retire",
+                    "scenarios supersede",
+                ],
+                "ref",
+            ),
             Domain::matching(NOT_BLANK),
         )
         .inside(&["https://example.com/pr/147", " a "])

@@ -177,6 +177,8 @@ pub const META: &[CommandMeta] = &[
     row("reviews change", Write, &[R]).note("refreshes stale scenario-index records once nothing refuses the call; a refused call writes nothing"),
     row("reviews scenario", Write, &[R]).note("refreshes stale scenario-index records once nothing refuses the call; a refused call writes nothing"),
     row("scenarios create", Write, &[P, I]),
+    row("scenarios retire", Write, HUMAN),
+    row("scenarios supersede", Write, HUMAN),
     row("completion", Read, EVERYONE),
     row("selftest", Read, &[O]).note("scratch directories in the system temp dir, removed on exit"),
     row("skills-check", Read, &[O]),

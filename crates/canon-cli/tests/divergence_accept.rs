@@ -106,6 +106,8 @@ fn attest_binding(repo: &Path, verdict: EvidenceVerdict, binding: Option<&str>) 
             format: None,
             case: None,
             outcome: None,
+            test_file: None,
+            test_symbol: None,
         });
     }
     ledger(repo).write(&record).unwrap();

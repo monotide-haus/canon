@@ -289,6 +289,14 @@
       "batchFailsAt": [{"input":[{"id":"auth.login.03","subject":"alpha","title":"Third scenario"},{"id":"auth.login.03","subject":"alpha","title":"Third scenario","repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "scenarios.create", "arguments": {"id": "auth.login.03", "subject": "alpha", "title": "Third scenario"}}]
     },
+    "scenarios.retire": {
+      "batchFailsAt": [{"input":[{"id":"auth.login.01","reason":"Retire fixture scenario","ref":["fixture decision"],"approver":"Fixture owner"},{"id":"auth.login.01","reason":"Retire fixture scenario","ref":["fixture decision"],"approver":"Fixture owner","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "scenarios.retire", "arguments": {"id": "auth.login.01", "reason": "Retire fixture scenario", "ref": ["fixture decision"], "approver": "Fixture owner"}}]
+    },
+    "scenarios.supersede": {
+      "batchFailsAt": [{"input":[{"id":"auth.login.01","by":["auth.login.02"],"reason":"Supersede fixture scenario","ref":["fixture decision"],"approver":"Fixture owner"},{"id":"auth.login.01","by":["auth.login.02"],"reason":"Supersede fixture scenario","ref":["fixture decision"],"approver":"Fixture owner","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "scenarios.supersede", "arguments": {"id": "auth.login.01", "by": ["auth.login.02"], "reason": "Supersede fixture scenario", "ref": ["fixture decision"], "approver": "Fixture owner"}}]
+    },
     "skills-install": {
       "batchFailsAt": [{"input":[{"harness":["omp"]},{"harness":["omp"],"repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "skills-install", "arguments": {"harness": ["omp"]}}]

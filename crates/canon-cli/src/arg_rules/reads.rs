@@ -57,13 +57,14 @@ const TRACE_OPERAND: &str = concat!(
     white_space!(),
     "*([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9A-Fa-f]{7,40}|",
     any_char!(),
-    "+_[0-9]+_[0-9]+)",
+    "+_[0-9]+_[0-9]+|[a-z0-9-]+\\.[a-z0-9-]+\\.[0-9]{2,})",
     white_space!(),
     "*$"
 );
 
 const NOT_CHANGE_KINDS: &[&str] = &[
     "scenario",
+    "scenario_state",
     "run",
     "handoff",
     "divergence",
@@ -88,6 +89,7 @@ const NOT_DOMAIN_KINDS: &[&str] = &[
     "change",
     "task",
     "scenario",
+    "scenario_state",
     "run",
     "handoff",
     "review",
@@ -107,7 +109,7 @@ pub(crate) static TABLES: Tables = Tables {
             "query",
             &[
                 Rule::forbids_in("kind", NOT_CHANGE_KINDS, &["change"]).code("QUERY_ARGUMENT_INVALID").help("`--change` applies only to `--kind change`, `--kind task`, `--kind change_state` and `--kind review`."),
-                Rule::forbids_in("kind", NOT_STATUS_KINDS, &["status"]).code("QUERY_ARGUMENT_INVALID").help("`--status` applies only to `--kind change`, `--kind task`, `--kind subject` and `--kind change_state`."),
+                Rule::forbids_in("kind", NOT_STATUS_KINDS, &["status"]).code("QUERY_ARGUMENT_INVALID").help("`--status` applies only to `--kind change`, `--kind task`, `--kind subject`, `--kind change_state` and `--kind scenario_state`."),
                 Rule::forbids_in("kind", NOT_DOMAIN_KINDS, &["domain"]).code("QUERY_ARGUMENT_INVALID").help("`--domain` applies only to `--kind subject`."),
             ],
         ),
@@ -131,6 +133,12 @@ pub(crate) static TABLES: Tables = Tables {
                     code: "INPUT_INVALID",
                     description: "`--status` of `--kind change_state` is one of `deferred`, `dropped`, `reopened`.",
                     rejects: &["canon query --kind change_state --status open --json"],
+                },
+                Validator {
+                    arguments: &["kind", "status"],
+                    code: "INPUT_INVALID",
+                    description: "`--status` of `--kind scenario_state` is one of `retired`, `superseded`.",
+                    rejects: &["canon query --kind scenario_state --status open --json"],
                 },
                 Validator { arguments: &["since"], code: "INPUT_INVALID", description: CALENDAR, rejects: &["canon query --kind evidence --since 2026-02-30 --json"] },
             ],
@@ -188,7 +196,7 @@ pub(crate) static TABLES: Tables = Tables {
         ),
     ],
     domains: &[
-        DomainRow::new(Scope::Arguments(&["trace"], "trace"), Domain::matching(TRACE_OPERAND)).inside(&["01ARZ3NDEKTSV4RRFFQ69G5FAV", "abcdef0", "loop-change_9_9", " a_1_2 "]).outside(&["abc", "not a shape!", "abcdef", "a_1", "a__2", "a_1_x", "a_1_2_"]),
+        DomainRow::new(Scope::Arguments(&["trace"], "trace"), Domain::matching(TRACE_OPERAND)).inside(&["01ARZ3NDEKTSV4RRFFQ69G5FAV", "abcdef0", "loop-change_9_9", " a_1_2 ", "auth.login.01"]).outside(&["abc", "not a shape!", "abcdef", "a_1", "a__2", "a_1_x", "a_1_2_"]),
         // The text is not blank once trimmed; the handler refuses it before it opens the index.
         DomainRow::new(Scope::Arguments(&["search"], "text"), Domain::matching(NOT_BLANK)).inside(&["timeout", " a "]).outside(&["", "   "]),
         DomainRow::new(Scope::Arguments(&["remote login", "remote logout", "remote exchange", "remote enable", "remote archive"], "url"), Domain::matching(SERVER_URL))

@@ -213,6 +213,8 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "findings close",
     "plugins sync",
     "runs end",
+    "scenarios retire",
+    "scenarios supersede",
     "strategies approval-payload",
     "strategies promote",
     "strategies rollback",
@@ -305,6 +307,8 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("runs create", &["regime"]),
     ("runs end", &["id", "runOutcome"]),
     ("scenarios create", &["id", "title"]),
+    ("scenarios retire", &["id", "reason", "approver"]),
+    ("scenarios supersede", &["id", "by", "reason", "approver"]),
     ("search", &["text"]),
     (
         "strategies approval-payload",

@@ -210,6 +210,8 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("reviews change").idem(ContentKeyed).out(&[report("ReviewChangeReport")]),
     leaf("reviews scenario").idem(ContentKeyed).out(&[report("ReviewScenarioReport")]),
     leaf("scenarios create").idem(Once).out(&[report("ScenarioNewReport")]),
+    leaf("scenarios retire").idem(ReplaySafe).out(&[report("ScenarioRetireReport")]),
+    leaf("scenarios supersede").idem(ReplaySafe).out(&[report("ScenarioSupersedeReport")]),
     leaf("selftest").out(&[report("SelftestReport")]),
     leaf("skills-check").out(&[report("SkillsCheckReport")]),
     leaf("skills-doctor").out(&[report("SkillsDoctorReport")]),
