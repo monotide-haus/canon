@@ -2,9 +2,9 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## Unreleased
+## 0.59.0 (2026-12-19)
 
-Record-format cutover and crash-safe migration (`0.58b`), authoritative `change_state` brief approvals, Ed25519 DSSE approval envelopes, and PREMIS `preservation_event` audit trails (`canon-0-58b-migrate-dsse`).
+Record-format cutover and crash-safe migration (`0.58b`), authoritative `change_state` brief approvals, Ed25519 DSSE approval envelopes, PREMIS `preservation_event` audit trails, scenario retire/supersede lifecycle, test-target and review-session gates, and path-triggered workflow/diff gates (`canon-0-58b-migrate-dsse`, `canon-0-59-workflow-gates`, #301, #304, #305, #306, #307, #308).
 
 ### Breaking
 
@@ -15,8 +15,15 @@ Record-format cutover and crash-safe migration (`0.58b`), authoritative `change_
 
 ### Added
 
-- `preservation_event` candidate record kind (`kind=preservation_event`, PREMIS 3.0 event types: `policy assignment` (`poa`), `digital signature validation` (`dig`), `migration` (`mig`), `fixity check` (`fix`)) written during migration, policy approval, signed risk approval, and strategy promotion/rollback, and published in `crates/canon-model/schemas/kinds.json` and `canon context`. Repositories that ignore `.canon/ledger/*` with per-kind re-includes must add `!.canon/ledger/kind=preservation_event/` (handled automatically by `canon migrate`).
-- Unified `PLAN_LOCK` and `op_journal` crash-safe multi-step writes for `canon briefs approve`, `canon policy approve`, `canon evidence add`, `canon strategies promote`/`rollback`, and `canon migrate`, plus CAS publish coordination on remote ledgers.
+- `preservation_event` candidate record kind (`kind=preservation_event`, PREMIS 3.0 event types: `policy assignment` (`poa`), `digital signature validation` (`dig`), `migration` (`mig`), `fixity check` (`fix`)) written during migration, policy approval, signed risk approval, and strategy promotion/rollback, and published in `crates/canon-model/schemas/kinds.json` and `canon context` (#301). Repositories that ignore `.canon/ledger/*` with per-kind re-includes must add `!.canon/ledger/kind=preservation_event/` (handled automatically by `canon migrate`).
+- Unified `PLAN_LOCK` and `op_journal` crash-safe multi-step writes for `canon briefs approve`, `canon policy approve`, `canon evidence add`, `canon strategies promote`/`rollback`, and `canon migrate`, plus CAS publish coordination on remote ledgers (#301).
+- ATIP-0043 idempotency-key store and lazy `SchemaRegistry` initialization (#304, #305).
+- External report paths for `canon evidence add`, `fixed_at` SHA reclose validation, independent review session guard, and `finding-id-conflict` gate checks (#306).
+- Scenario lifecycle retire and supersede commands (`canon scenarios retire`, `canon scenarios supersede`) with test-target existence gating (#307).
+- Path-based `workflows.triggers` in `canon.yaml` (`id`, `paths`, `exclude_paths`, `require_workflows`, `waive_roles`) and `canon workflows waive` (recording `WorkflowEventKind::Skip` with `waived_trigger`), enforcing `steps: all` evaluation whenever a trigger fires and rejecting `quick+skip` on `skippable: false` steps (#308).
+- Multi-verifier `verify.mode: any | all` in `workflow/1` definitions requiring independent sessions from every listed role with write-time and gate-time `WORKFLOW_VERIFY_SESSION_COLLISION` enforcement (failing closed on missing session IDs) (#308).
+- `evidence.kind: artifact` with `requiredKeys` validation, `verify.evidence` / `canon workflows verify --evidence`, and canonical repo-root SHA-256 `evidence_digest` pinning re-checked by `canon gate check` (#308).
+- `canon gate check --diff <REF>` and `--change <CHANGE_ID>` for PR-scoped diff trigger evaluation and active-change completion checks, plus `briefs.require_refs.conditional` (`when_touches`, `design`, `required_sections`) (#308).
 
 ## 0.58.0 (2026-12-18)
 

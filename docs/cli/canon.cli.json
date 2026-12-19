@@ -52561,7 +52561,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.58.0"
+    "version": "0.59.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.0",
