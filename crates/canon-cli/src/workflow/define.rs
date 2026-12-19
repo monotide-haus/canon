@@ -21,10 +21,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use canon_model::files::canon_yaml::WorkflowsSection;
+use canon_model::files::canon_yaml::{WorkflowTrigger, WorkflowsSection};
 use canon_model::files::workflow::{
-    EvidenceSpec, HandsTo, ScaleFile, StepEntry, StepSelection, StepSelector, VerifySpec,
-    WorkflowFile, BUILT_IN_EVIDENCE_KINDS,
+    EvidenceSpec, HandsTo, ScaleFile, StepEntry, StepSelection, StepSelector, VerifyMode,
+    VerifySpec, WorkflowFile, BUILT_IN_EVIDENCE_KINDS, ID_MAX_LENGTH, ID_PATTERN, REF_PATTERN,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -47,6 +47,171 @@ pub struct Config {
     pub patterns: BTreeMap<String, String>,
     /// `workflows.scale`, relative to the repository, as written.
     pub scale: Option<String>,
+    /// `workflows.triggers` (0.59): path-triggered mandatory workflows.
+    pub triggers: Vec<WorkflowTrigger>,
+}
+
+/// Validate one repository-relative path glob for `workflows.triggers` or `briefs.require_refs.conditional`.
+pub fn validate_glob_pattern(pattern: &str) -> Result<(), String> {
+    let trimmed = pattern.trim();
+    if trimmed.is_empty() {
+        return Err("glob pattern must not be empty".to_string());
+    }
+    if trimmed != pattern {
+        return Err(format!(
+            "glob pattern `{pattern}` has leading or trailing whitespace"
+        ));
+    }
+    if pattern.contains(['\0', '\n', '\r']) {
+        return Err(format!(
+            "glob pattern `{pattern}` contains a control character"
+        ));
+    }
+    if pattern.contains('\\') {
+        return Err(format!(
+            "glob pattern `{pattern}` must use `/` separators, not `\\`"
+        ));
+    }
+    if pattern.starts_with('/') || pattern.as_bytes().get(1) == Some(&b':') {
+        return Err(format!(
+            "glob pattern `{pattern}` must be repository-relative, not absolute"
+        ));
+    }
+    if pattern.split('/').any(|part| part == "..") {
+        return Err(format!("glob pattern `{pattern}` must not contain `..`"));
+    }
+    if pattern.trim_matches('/').is_empty() {
+        return Err(format!("glob pattern `{pattern}` matches nothing"));
+    }
+    Ok(())
+}
+
+/// Semantic validation of `workflows.triggers` beyond JSON Schema (duplicate ids, glob safety, non-empty roles).
+/// Returns `(pointer, message)` for the first violation found.
+pub fn validate_triggers(triggers: &[WorkflowTrigger]) -> Result<(), (String, String)> {
+    let id_re = regex::Regex::new(ID_PATTERN).ok();
+    let ref_re = regex::Regex::new(REF_PATTERN).ok();
+    let mut seen_ids: BTreeSet<&str> = BTreeSet::new();
+    for (i, trigger) in triggers.iter().enumerate() {
+        let base = format!("/workflows/triggers/{i}");
+        if trigger.id.is_empty()
+            || trigger.id.len() > ID_MAX_LENGTH
+            || id_re.as_ref().is_some_and(|re| !re.is_match(&trigger.id))
+        {
+            return Err((
+                format!("{base}/id"),
+                format!(
+                    "trigger id `{}` must be kebab-case (1..={ID_MAX_LENGTH} chars)",
+                    trigger.id
+                ),
+            ));
+        }
+        if !seen_ids.insert(trigger.id.as_str()) {
+            return Err((
+                format!("{base}/id"),
+                format!(
+                    "duplicate trigger id `{}` in `workflows.triggers`",
+                    trigger.id
+                ),
+            ));
+        }
+        if trigger.paths.is_empty() {
+            return Err((
+                format!("{base}/paths"),
+                format!(
+                    "trigger `{}` must declare at least one glob in `paths`",
+                    trigger.id
+                ),
+            ));
+        }
+        for (j, glob) in trigger.paths.iter().enumerate() {
+            if let Err(msg) = validate_glob_pattern(glob) {
+                return Err((format!("{base}/paths/{j}"), msg));
+            }
+        }
+        for (j, glob) in trigger.exclude_paths.iter().enumerate() {
+            if let Err(msg) = validate_glob_pattern(glob) {
+                return Err((format!("{base}/exclude_paths/{j}"), msg));
+            }
+        }
+        if trigger.require_workflows.is_empty() {
+            return Err((
+                format!("{base}/require_workflows"),
+                format!(
+                    "trigger `{}` must declare at least one `<id>@<version>` in `require_workflows`",
+                    trigger.id
+                ),
+            ));
+        }
+        for (j, wf) in trigger.require_workflows.iter().enumerate() {
+            if ref_re.as_ref().is_some_and(|re| !re.is_match(&wf.0)) {
+                return Err((
+                    format!("{base}/require_workflows/{j}"),
+                    format!("`{}` is not `<workflow-id>@<semver>`", wf.0),
+                ));
+            }
+        }
+        for (j, role) in trigger.waive_roles.iter().enumerate() {
+            if role.trim().is_empty() || role.trim() != role {
+                return Err((
+                    format!("{base}/waive_roles/{j}"),
+                    "waive role must be a non-empty role name without leading/trailing whitespace"
+                        .to_string(),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn glob_matches(glob: &str, path: &str) -> bool {
+    canon_model::path_glob::matches(glob, path)
+        || (glob.contains("**/") && canon_model::path_glob::matches(&glob.replace("**/", ""), path))
+}
+
+/// Whether repository-relative `path` activates `trigger` (matches at least one `paths` glob and no `exclude_paths` glob).
+pub fn trigger_matches_path(trigger: &WorkflowTrigger, path: &str) -> bool {
+    let normalized = path.replace('\\', "/");
+    let normalized = normalized
+        .strip_prefix("./")
+        .unwrap_or(&normalized)
+        .trim_start_matches('/');
+    if normalized.is_empty() {
+        return false;
+    }
+    let included = trigger
+        .paths
+        .iter()
+        .any(|glob| glob_matches(glob, normalized));
+    if !included {
+        return false;
+    }
+    let excluded = trigger
+        .exclude_paths
+        .iter()
+        .any(|glob| glob_matches(glob, normalized));
+    !excluded
+}
+
+/// Every trigger in `triggers` matched by at least one path in `paths`, paired with its sorted matched paths.
+pub fn matching_triggers<'a>(
+    triggers: &'a [WorkflowTrigger],
+    paths: &[String],
+) -> Vec<(&'a WorkflowTrigger, Vec<String>)> {
+    let mut out = Vec::new();
+    for trigger in triggers {
+        let mut hits: Vec<String> = paths
+            .iter()
+            .filter(|p| trigger_matches_path(trigger, p))
+            .cloned()
+            .collect();
+        hits.sort();
+        hits.dedup();
+        if !hits.is_empty() {
+            out.push((trigger, hits));
+        }
+    }
+    out
 }
 
 /// `canon.yaml` `workflows:` of the repository at `repo`; the default (nothing configured) without a `canon.yaml` or a
@@ -73,11 +238,17 @@ pub fn config(repo: &Path) -> Result<Config, CliError> {
     let section: WorkflowsSection = serde_yaml::from_value(section.clone()).map_err(|e| {
         crate::read_cause::config_error(format!("canon.yaml `workflows:` is malformed: {e}"))
     })?;
+    if let Err((pointer, msg)) = validate_triggers(&section.triggers) {
+        return Err(crate::read_cause::config_error(format!(
+            "canon.yaml `{pointer}`: {msg}"
+        )));
+    }
     Ok(Config {
         root: section.root.map(|p| slash(&p)),
         required: section.required.unwrap_or(false),
         patterns: section.patterns,
         scale: section.scale.map(|p| slash(&p)),
+        triggers: section.triggers,
     })
 }
 
@@ -155,6 +326,11 @@ impl Step {
                 .map(str::to_string)
                 .collect()
         })
+    }
+
+    /// How multiple roles in `verify.role` settle the step (`any` by default).
+    pub fn verify_mode(&self) -> VerifyMode {
+        self.verify.as_ref().map_or(VerifyMode::Any, |v| v.mode)
     }
 }
 
@@ -288,6 +464,13 @@ impl Definitions {
         };
         defs.lock = read_lock(repo, &mut defs.problems)?;
         let Some(root) = defs.config.root.clone() else {
+            if !defs.config.triggers.is_empty() {
+                defs.problems.push(Problem::new(
+                    "canon.yaml",
+                    "/workflows/triggers",
+                    "`workflows.triggers` requires `workflows.root` to be configured",
+                ));
+            }
             return Ok(defs);
         };
         defs.check_patterns();
@@ -297,6 +480,7 @@ impl Definitions {
         if let Some(scale) = defs.config.scale.clone() {
             defs.read_scale(repo, &root, &scale);
         }
+        defs.check_triggers();
         Ok(defs)
     }
 
@@ -1076,10 +1260,17 @@ impl Definitions {
                     }
                 }
             }
-            let kind = step.evidence.kind.as_str();
-            if !BUILT_IN_EVIDENCE_KINDS.contains(&kind) && !self.config.patterns.contains_key(kind)
-            {
-                self.problems.push(Problem::new(&origin.file, format!("{}/evidence/kind", origin.pointer), format!("evidence kind `{kind}` has no pattern: declare `workflows.patterns.{kind}` in canon.yaml, or use path, command, review or record")));
+            self.check_evidence_spec(
+                &origin.file,
+                &format!("{}/evidence", origin.pointer),
+                &step.evidence,
+            );
+            if let Some(verify_ev) = step.verify.as_ref().and_then(|v| v.evidence.as_ref()) {
+                self.check_evidence_spec(
+                    &origin.file,
+                    &format!("{}/verify/evidence", origin.pointer),
+                    verify_ev,
+                );
             }
             for (j, hand) in step.hands_to.iter().enumerate() {
                 if !step.outputs.contains(&hand.output) {
@@ -1196,6 +1387,65 @@ impl Definitions {
         for (workflow, problem) in found {
             self.broken.insert(workflow);
             self.problems.push(problem);
+        }
+    }
+
+    /// Validate one `EvidenceSpec` (on a step or on `step.verify.evidence`).
+    fn check_evidence_spec(&mut self, file: &str, pointer: &str, spec: &EvidenceSpec) {
+        let kind = spec.kind.as_str();
+        if !BUILT_IN_EVIDENCE_KINDS.contains(&kind) && !self.config.patterns.contains_key(kind) {
+            self.problems.push(Problem::new(
+                file,
+                format!("{pointer}/kind"),
+                format!("evidence kind `{kind}` has no pattern: declare `workflows.patterns.{kind}` in canon.yaml, or use path, command, review, record or artifact"),
+            ));
+        }
+        if !spec.required_keys.is_empty() && kind != "artifact" {
+            self.problems.push(Problem::new(
+                file,
+                format!("{pointer}/requiredKeys"),
+                format!("`requiredKeys` is only allowed when `kind` is `artifact` (got `{kind}`)"),
+            ));
+        }
+        for (idx, key) in spec.required_keys.iter().enumerate() {
+            if key.trim().is_empty() {
+                self.problems.push(Problem::new(
+                    file,
+                    format!("{pointer}/requiredKeys/{idx}"),
+                    "`requiredKeys` entries must not be empty",
+                ));
+            }
+        }
+    }
+
+    /// Check that every `workflows.triggers[].require_workflows` entry resolves to a valid workflow version.
+    fn check_triggers(&mut self) {
+        let triggers = self.config.triggers.clone();
+        for (i, trigger) in triggers.iter().enumerate() {
+            for (j, wf_ref) in trigger.require_workflows.iter().enumerate() {
+                let pointer = format!("/workflows/triggers/{i}/require_workflows/{j}");
+                if !self.versions.contains_key(&wf_ref.0) {
+                    self.problems.push(Problem::new(
+                        "canon.yaml",
+                        pointer,
+                        format!(
+                            "trigger `{}` names workflow `{}` which is not defined under `{}`",
+                            trigger.id,
+                            wf_ref.0,
+                            self.config.root.as_deref().unwrap_or_default()
+                        ),
+                    ));
+                } else if self.broken.contains(&wf_ref.0) {
+                    self.problems.push(Problem::new(
+                        "canon.yaml",
+                        pointer,
+                        format!(
+                            "trigger `{}` names workflow `{}` which does not pass `canon workflows check`",
+                            trigger.id, wf_ref.0
+                        ),
+                    ));
+                }
+            }
         }
     }
 

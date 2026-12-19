@@ -158,7 +158,7 @@ canon format .canon/specs --json
 ```
 ```text
 # Run the coverage/ledger/staleness/trust checks (0 clean, 1 red, 2 usage)
-usage: canon gate check [--release] [--from-ci] [--branch <REF>]
+usage: canon gate check [--release] [--from-ci] [--branch <REF>] [--diff <REF>] [--change <CHANGE_ID>]
 ```
 ```bash
 canon gate check --json
@@ -561,10 +561,17 @@ canon workflows status add-login --json
 ```
 ```text
 # Record the independent verification of a done step (a workflow_event)
-usage: canon workflows verify <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --result <pass|fail> --actor <ACTOR_ID> [--workflow-role <NAME>] [--session <SESSION_ID>] [--dry-run]
+usage: canon workflows verify <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --result <pass|fail> --actor <ACTOR_ID> [--workflow-role <NAME>] [--evidence <TEXT>] [--session <SESSION_ID>] [--dry-run]
 ```
 ```bash
 canon workflows verify add-login --workflow delivery@1.0.0 --step build --result pass --actor reviewer-1 --session 7b2e10 --json
+```
+```text
+# Record an authorized waiver for a `workflows.triggers` entry on a change (a workflow_event); refused when the trigger is unknown, has empty `waive_roles`, or `--workflow-role` is not permitted
+usage: canon workflows waive <CHANGE_ID> --trigger <ID> --workflow-role <NAME> --rationale <TEXT> --actor <ACTOR_ID> [--session <SESSION_ID>] [--dry-run]
+```
+```bash
+canon workflows waive add-login --trigger ui-surface --workflow-role reviewer --rationale "non-visual copy edit" --actor reviewer-1 --session 7b2e10 --json
 ```
 <!-- canon:generated commands-orchestrator end -->
 

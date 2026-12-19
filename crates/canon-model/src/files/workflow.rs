@@ -31,7 +31,7 @@ pub const VERSION_PATTERN: &str = r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][
 pub const REF_PATTERN: &str = r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*@(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$";
 
 /// The evidence kinds canon knows; any other kind takes its pattern from `canon.yaml` `workflows.patterns.<kind>`.
-pub const BUILT_IN_EVIDENCE_KINDS: [&str; 4] = ["path", "command", "review", "record"];
+pub const BUILT_IN_EVIDENCE_KINDS: [&str; 5] = ["path", "command", "review", "record", "artifact"];
 
 /// The `schema` value of a workflow file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -142,14 +142,17 @@ pub struct StepEntry {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct EvidenceSpec {
-    /// Whether `canon workflows done` needs `--evidence` for the step.
+    /// Whether `canon workflows done` (or `verify`) needs `--evidence` for the step.
     pub required: bool,
-    /// `path`, `command`, `review`, `record`, or a kind `canon.yaml` `workflows.patterns` declares (`ticket`, …).
+    /// `path`, `command`, `review`, `record`, `artifact`, or a kind `canon.yaml` `workflows.patterns` declares (`ticket`, …).
     #[schemars(pattern("^[a-z][a-z0-9-]*$"))]
     pub kind: String,
     /// What the evidence is, in words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// Dot-separated or JSON Pointer keys that must exist and be non-empty in a JSON/YAML artifact (`kind: artifact` only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_keys: Vec<String>,
 }
 
 /// One workflow role name, or a non-empty list of them.
@@ -175,6 +178,25 @@ impl RoleNames {
     }
 }
 
+/// How multiple roles in `verify.role` settle a step (0.59).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum VerifyMode {
+    /// Any single role in `verify.role` settles the step (default).
+    #[default]
+    Any,
+    /// Every role in `verify.role` must record a passing verification from distinct sessions.
+    All,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde skip_serializing_if passes the field by reference"
+)]
+fn is_default_verify_mode(mode: &VerifyMode) -> bool {
+    *mode == VerifyMode::Any
+}
+
 /// A step's independent verification.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -184,6 +206,12 @@ pub struct VerifySpec {
     /// Whether the verification must come from another session and actor than the step's `done` (default true).
     #[serde(default = "independent_default")]
     pub independent: bool,
+    /// Whether any single role (`any`, default) or every role (`all`) in `role` must record a passing verification.
+    #[serde(default, skip_serializing_if = "is_default_verify_mode")]
+    pub mode: VerifyMode,
+    /// Optional evidence specification checked on `canon workflows verify` (`--evidence`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<EvidenceSpec>,
 }
 
 fn independent_default() -> bool {

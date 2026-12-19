@@ -101,6 +101,7 @@ pub fn path(cmd: &Command) -> &'static str {
             WorkflowCommand::Skip(_) => "workflows skip",
             WorkflowCommand::Judge(_) => "workflows judge",
             WorkflowCommand::Verify(_) => "workflows verify",
+            WorkflowCommand::Waive(_) => "workflows waive",
         },
         Command::Review { action } => match action {
             ReviewCommand::Scenario(_) => "reviews scenario",

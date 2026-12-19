@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use canon_model::files::workflow::{AnswerType, ScaleFile};
+use canon_model::files::workflow::{AnswerType, EvidenceSpec, ScaleFile, VerifyMode};
 use canon_model::{
     Actor, ChangeId, Envelope, RecordKind, ReviewId, RoleId, ScenarioId, SessionId, VerifyVerdict,
     WorkflowEvent, WorkflowEventId, WorkflowEventKind,
@@ -192,6 +192,16 @@ pub struct VerifyCall<'a> {
     pub step: &'a str,
     pub verdict: VerifyVerdict,
     pub workflow_role: Option<&'a str>,
+    pub evidence: Option<&'a str>,
+}
+
+/// What `canon workflows waive` was called with (0.59 F1).
+#[derive(Debug, Clone)]
+pub struct WaiveCall<'a> {
+    pub change: &'a ChangeId,
+    pub trigger: &'a str,
+    pub workflow_role: &'a str,
+    pub rationale: &'a str,
 }
 
 /// What `canon workflows judge` was called with.
@@ -209,6 +219,7 @@ pub enum EventCall<'a> {
     Skip(SkipCall<'a>),
     Judge(JudgeCall<'a>),
     Verify(VerifyCall<'a>),
+    Waive(WaiveCall<'a>),
 }
 
 impl EventCall<'_> {
@@ -218,6 +229,7 @@ impl EventCall<'_> {
             EventCall::Skip(_) => "canon workflows skip",
             EventCall::Judge(_) => "canon workflows judge",
             EventCall::Verify(_) => "canon workflows verify",
+            EventCall::Waive(_) => "canon workflows waive",
         }
     }
 
@@ -227,6 +239,7 @@ impl EventCall<'_> {
             EventCall::Skip(_) => "workflows skip",
             EventCall::Judge(_) => "workflows judge",
             EventCall::Verify(_) => "workflows verify",
+            EventCall::Waive(_) => "workflows waive",
         }
     }
 
@@ -236,6 +249,7 @@ impl EventCall<'_> {
             EventCall::Skip(c) => c.change,
             EventCall::Judge(c) => c.change,
             EventCall::Verify(c) => c.change,
+            EventCall::Waive(c) => c.change,
         }
     }
 }
@@ -265,8 +279,9 @@ pub fn run_event(
 
 fn say_event(json: bool, report: &WorkflowEventReport) {
     let event = &report.event;
-    let what = match (&event.workflow, &event.step) {
-        (Some(workflow), Some(step)) => format!("{workflow} {step}"),
+    let what = match (&event.workflow, &event.step, &event.waived_trigger) {
+        (Some(workflow), Some(step), _) => format!("{workflow} {step}"),
+        (_, _, Some(trigger)) => format!("trigger {trigger}"),
         _ => format!("scale level {}", event.level.as_deref().unwrap_or_default()),
     };
     crate::say!(
@@ -345,12 +360,13 @@ fn write_event(
         EventCall::Done(done) => {
             let (effective, step) = resolve_step(&ctx, change, done.workflow, done.step)?;
             ctx.check_order(change, effective, step)?;
-            check_evidence(&ctx, step, done.evidence)?;
+            let digest = check_evidence(repo, &ctx, &step.evidence, &step.id, done.evidence, true)?;
             check_role(&step.role, done.workflow_role, step, "role")?;
             check_handoff(&ctx, change, effective, step, done.from)?;
             event.event = WorkflowEventKind::Done;
             fill_step(&mut event, effective, step);
             event.evidence = done.evidence.map(str::to_string);
+            event.evidence_digest = digest;
             event.workflow_role = done.workflow_role.map(str::to_string);
             event.from = done.from.and_then(|f| WorkflowEventId::parse(f).ok());
             effective_of = Some(effective);
@@ -420,11 +436,52 @@ fn write_event(
                     };
                     return Err(super::define::refusal("WORKFLOW_ROLE_DENIED", "WORKFLOW_SELF_VERIFY", format!("step `{}` was recorded done by {who} (event {}); its verification must come from another session and actor", step.id, done.event_id)).field("/actor").hint(atip::Hint::text("have another session and actor with the verifier role run `canon workflows verify`")));
                 }
+                if step.verify_mode() == VerifyMode::All && verify.verdict == VerifyVerdict::Pass {
+                    let existing = super::progress::current_verified_roles(
+                        effective,
+                        &ctx.change_events(change),
+                        &step.id,
+                    );
+                    for (other_role, (other_event_id, other_session)) in existing {
+                        if verify.workflow_role.is_some_and(|r| r != other_role)
+                            && other_session.as_deref() == Some(writer.session.as_str())
+                        {
+                            return Err(super::define::refusal(
+                                "WORKFLOW_ROLE_DENIED",
+                                "WORKFLOW_VERIFY_SESSION_COLLISION",
+                                format!(
+                                    "step `{}` was already verified for role `{other_role}` by session `{}` (event {other_event_id}); under `verify.mode: all` each role must verify from a distinct session",
+                                    step.id, writer.session
+                                ),
+                            )
+                            .field("/session")
+                            .hint(atip::Hint::text(
+                                "run `canon workflows verify` for this role from a separate session",
+                            )));
+                        }
+                    }
+                }
             }
+            let verify_digest =
+                if let Some(verify_ev) = step.verify.as_ref().and_then(|v| v.evidence.as_ref()) {
+                    let enforce_required = verify.verdict == VerifyVerdict::Pass;
+                    check_evidence(
+                        repo,
+                        &ctx,
+                        verify_ev,
+                        &step.id,
+                        verify.evidence,
+                        enforce_required,
+                    )?
+                } else {
+                    None
+                };
             event.event = WorkflowEventKind::Verify;
             fill_step(&mut event, effective, step);
             event.verdict = Some(verify.verdict);
             event.workflow_role = verify.workflow_role.map(str::to_string);
+            event.evidence = verify.evidence.map(str::to_string);
+            event.evidence_digest = verify_digest;
             effective_of = Some(effective);
         }
         EventCall::Judge(judge) => {
@@ -433,6 +490,79 @@ fn write_event(
             event.level = Some(level);
             event.scale = Some(scale_version);
             event.answers = answers;
+        }
+        EventCall::Waive(waive) => {
+            let trigger_ids: Vec<String> = ctx
+                .defs
+                .config
+                .triggers
+                .iter()
+                .map(|t| t.id.clone())
+                .collect();
+            let Some(trigger) = ctx
+                .defs
+                .config
+                .triggers
+                .iter()
+                .find(|t| t.id == waive.trigger)
+            else {
+                let listed = if trigger_ids.is_empty() {
+                    "none is declared in canon.yaml `workflows.triggers`".to_string()
+                } else {
+                    format!("declared: {}", trigger_ids.join(", "))
+                };
+                return Err(super::define::refusal(
+                    "WORKFLOW_NOT_FOUND",
+                    "WORKFLOW_TRIGGER_UNKNOWN",
+                    format!("trigger `{}` is not declared; {listed}", waive.trigger),
+                )
+                .field("/trigger")
+                .expected(trigger_ids)
+                .hint(atip::Hint::text(format!(
+                    "pass --trigger with a trigger id declared in canon.yaml ({listed})"
+                ))));
+            };
+            if trigger.waive_roles.is_empty() {
+                return Err(super::define::refusal(
+                    "WORKFLOW_ROLE_DENIED",
+                    "WORKFLOW_TRIGGER_UNWAIVABLE",
+                    format!(
+                        "trigger `{}` has empty `waive_roles` and cannot be waived",
+                        trigger.id
+                    ),
+                )
+                .field("/trigger")
+                .hint(atip::Hint::text(
+                    "complete every workflow listed in the trigger's `require_workflows`, or configure `waive_roles` in canon.yaml",
+                )));
+            }
+            if !trigger
+                .waive_roles
+                .iter()
+                .any(|role| role == waive.workflow_role)
+            {
+                return Err(super::define::refusal(
+                    "WORKFLOW_ROLE_DENIED",
+                    "WORKFLOW_ROLE_MISMATCH",
+                    format!(
+                        "--workflow-role `{}` is not permitted to waive trigger `{}` (allowed: {})",
+                        waive.workflow_role,
+                        trigger.id,
+                        trigger.waive_roles.join(", ")
+                    ),
+                )
+                .field("/workflowRole")
+                .expected(trigger.waive_roles.iter().cloned())
+                .hint(atip::Hint::text(format!(
+                    "pass --workflow-role with one of: {}",
+                    trigger.waive_roles.join(", ")
+                ))));
+            }
+            let rationale = waive.rationale.trim();
+            event.event = WorkflowEventKind::Skip;
+            event.waived_trigger = Some(trigger.id.clone());
+            event.workflow_role = Some(waive.workflow_role.to_string());
+            event.rationale = Some(rationale.to_string());
         }
     }
     let store = crate::stores::open_store(&repo.join("canon.yaml"))
@@ -532,19 +662,25 @@ fn check_role(
     }
 }
 
-/// `WORKFLOW_EVIDENCE_PATTERN` when the step needs evidence and has none, or the value does not fit its kind.
-fn check_evidence(ctx: &Context, step: &Step, evidence: Option<&str>) -> Result<(), CliError> {
-    let kind = step.evidence.kind.as_str();
+/// `WORKFLOW_EVIDENCE_INVALID` when the step needs evidence and has none, or the value does not fit its kind.
+/// Returns `Some(sha256:...)` for `kind == "artifact"`, `None` otherwise.
+fn check_evidence(
+    repo: &Path,
+    ctx: &Context,
+    spec: &EvidenceSpec,
+    step_id: &str,
+    evidence: Option<&str>,
+    enforce_required: bool,
+) -> Result<Option<String>, CliError> {
+    let kind = spec.kind.as_str();
     let Some(value) = evidence else {
-        if step.evidence.required {
+        if enforce_required && spec.required {
             return Err(super::define::refusal(
                 "WORKFLOW_EVIDENCE_INVALID",
                 "WORKFLOW_EVIDENCE_PATTERN",
                 format!(
-                    "step `{}` needs --evidence of kind `{kind}`{}",
-                    step.id,
-                    step.evidence
-                        .description
+                    "step `{step_id}` needs --evidence of kind `{kind}`{}",
+                    spec.description
                         .as_deref()
                         .map_or_default(|d| format!(" ({d})"))
                 ),
@@ -552,10 +688,14 @@ fn check_evidence(ctx: &Context, step: &Step, evidence: Option<&str>) -> Result<
             .field("/evidence")
             .hint(atip::Hint::text(format!("pass --evidence <{kind}>"))));
         }
-        return Ok(());
+        return Ok(None);
     };
+    if kind == "artifact" {
+        let verified = super::artifact::verify_at_write(repo, step_id, value, &spec.required_keys)?;
+        return Ok(Some(verified.digest));
+    }
     let fits = match kind {
-        "path" => fits_path(value),
+        "path" => super::artifact::fits_path(value),
         "command" => !value.trim().is_empty() && !value.contains(['\n', '\r']),
         "review" => ReviewId::parse(value).is_ok(),
         "record" => {
@@ -572,7 +712,7 @@ fn check_evidence(ctx: &Context, step: &Step, evidence: Option<&str>) -> Result<
             .is_some_and(|regex| regex.is_match(value)),
     };
     if fits {
-        return Ok(());
+        return Ok(None);
     }
     let form = match kind {
         "path" => "a relative path without `..`".to_string(),
@@ -589,17 +729,7 @@ fn check_evidence(ctx: &Context, step: &Step, evidence: Option<&str>) -> Result<
                 .map_or_default(String::as_str)
         ),
     };
-    Err(super::define::refusal("WORKFLOW_EVIDENCE_INVALID", "WORKFLOW_EVIDENCE_PATTERN", format!("--evidence `{value}` does not fit evidence kind `{kind}` of step `{}`: it must be {form}", step.id)).field("/evidence").hint(atip::Hint::text(format!("pass --evidence as {form}"))))
-}
-
-/// Whether `value` reads as a path inside the repository: not empty, relative (no leading `/`, `\` or drive letter),
-/// one line, and no `..` component.
-fn fits_path(value: &str) -> bool {
-    let value = value.trim();
-    let absolute = value.starts_with(['/', '\\']) || value.as_bytes().get(1) == Some(&b':');
-    let escapes = value.split(['/', '\\']).any(|part| part == "..");
-    let one_line = !value.contains(['\n', '\r']);
-    !value.is_empty() && !absolute && !escapes && one_line
+    Err(super::define::refusal("WORKFLOW_EVIDENCE_INVALID", "WORKFLOW_EVIDENCE_PATTERN", format!("--evidence `{value}` does not fit evidence kind `{kind}` of step `{step_id}`: it must be {form}")).field("/evidence").hint(atip::Hint::text(format!("pass --evidence as {form}"))))
 }
 
 /// The handoff checks of a `done` (F10).

@@ -271,6 +271,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "findings close",
         ],
     ),
+    ("gate_diff.rs", &["gate check"]),
     // The typed-atom errors `canon evidence add` reports with `task done`'s grading;
     // `promote_after_stage`'s command comes from its caller.
     (
@@ -582,6 +583,10 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "workflow/artifact.rs",
+        &["workflows done", "workflows verify"],
+    ),
+    (
         "workflow/commands.rs",
         &["workflows check", "workflows show", "workflows status"],
     ),
@@ -593,6 +598,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "workflows skip",
             "workflows judge",
             "workflows verify",
+            "workflows waive",
         ],
     ),
 ];

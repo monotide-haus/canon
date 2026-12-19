@@ -131,8 +131,9 @@ The document:
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `description` | string or null | no | What the evidence is, in words. |
-| `kind` | string | yes | `path`, `command`, `review`, `record`, or a kind `canon.yaml` `workflows.patterns` declares (`ticket`, …). |
-| `required` | boolean | yes | Whether `canon workflows done` needs `--evidence` for the step. |
+| `kind` | string | yes | `path`, `command`, `review`, `record`, `artifact`, or a kind `canon.yaml` `workflows.patterns` declares (`ticket`, …). |
+| `required` | boolean | yes | Whether `canon workflows done` (or `verify`) needs `--evidence` for the step. |
+| `requiredKeys` | list of string | no | Dot-separated or JSON Pointer keys that must exist and be non-empty in a JSON/YAML artifact (`kind: artifact` only). |
 
 `HandsTo`:
 
@@ -167,11 +168,15 @@ The document:
 | `title` | string or null | no | Required on a step; optional on an override. |
 | `verify` | `VerifySpec` or null | no | The independent verification the step needs before it counts as done. |
 
+`VerifyMode`: `any` or `all` — How multiple roles in `verify.role` settle a step (0.59).
+
 `VerifySpec`:
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
+| `evidence` | `EvidenceSpec` or null | no | Optional evidence specification checked on `canon workflows verify` (`--evidence`). |
 | `independent` | boolean | no | Whether the verification must come from another session and actor than the step's `done` (default true). |
+| `mode` | `VerifyMode` | no | Whether any single role (`any`, default) or every role (`all`) in `role` must record a passing verification. |
 | `role` | `RoleNames` | yes | The workflow role (one name or a list) that verifies: the `--workflow-role` of `canon workflows verify` must name it. |
 
 `WorkflowFormat`: `workflow/1` — The `schema` value of a workflow file.

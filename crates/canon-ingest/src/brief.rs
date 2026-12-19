@@ -169,6 +169,9 @@ pub struct Frontmatter {
     pub waivers: Vec<WaiverEntry>,
     /// The `touches` it declares (0.53): `None` when the key is absent (nothing declared), `Some([])` for `touches: []` (none of the four).
     pub touches: Option<Vec<Touch>>,
+    /// Repository-relative paths or globs declared in `touches:` (0.59), used by `briefs.require_refs.conditional`
+    /// and `workflows.triggers` evaluation without disturbing the four delegation `Touch` risk tokens.
+    pub touched_paths: Vec<String>,
     /// The `modules` it names (0.56): `None` when the key is absent.
     pub modules: Option<Modules>,
     /// The `imports` it declares (0.56): `None` when the key is absent.
@@ -426,15 +429,32 @@ fn parse_frontmatter(text: &str, end_line: usize) -> Frontmatter {
                     .lines()
                     .position(|l| l.starts_with("touches:"))
                     .map_or(1, |i| i + 1);
-                let listed: Option<Vec<Touch>> = value.as_sequence().and_then(|items| {
-                    items
-                        .iter()
-                        .map(|item| item.as_str().and_then(Touch::parse))
-                        .collect()
+                let mut parsed_touches = Vec::new();
+                let mut parsed_paths = Vec::new();
+                let valid = value.as_sequence().is_some_and(|items| {
+                    items.iter().all(|item| {
+                        let Some(raw) = item.as_str() else {
+                            return false;
+                        };
+                        if let Some(touch) = Touch::parse(raw) {
+                            parsed_touches.push(touch);
+                            true
+                        } else if is_touched_path(raw) {
+                            parsed_paths.push(raw.to_string());
+                            true
+                        } else {
+                            false
+                        }
+                    })
                 });
-                match listed {
-                    Some(touches) => out.touches = Some(touches),
-                    None => out.problems.push((touches_line, "`touches` must be a list of `deletion`, `contact`, `hands`, `money` (`[]` for none of them)".to_string())),
+                if valid {
+                    out.touches = Some(parsed_touches);
+                    out.touched_paths = parsed_paths;
+                } else {
+                    out.problems.push((
+                        touches_line,
+                        "`touches` must be a list of `deletion`, `contact`, `hands`, `money` or repository-relative paths (`[]` for none of them)".to_string(),
+                    ));
                 }
             }
             Some("modules") => {
@@ -505,6 +525,23 @@ fn parse_frontmatter(text: &str, end_line: usize) -> Frontmatter {
         out.waivers.clear();
     }
     out
+}
+
+/// Whether an entry of frontmatter `touches:` is a repository-relative path or glob (0.59) rather than a bare
+/// unknown risk word (e.g., `tax`): must contain `/`, `.`, or `*`, have no whitespace or control characters, not be
+/// absolute, and not contain `..`.
+fn is_touched_path(raw: &str) -> bool {
+    if raw.is_empty()
+        || raw.trim() != raw
+        || raw.contains(|c: char| c.is_whitespace() || c.is_control())
+        || raw.contains('\\')
+        || raw.starts_with('/')
+        || raw.as_bytes().get(1) == Some(&b':')
+        || raw.split('/').any(|part| part == "..")
+    {
+        return false;
+    }
+    raw.contains('/') || raw.contains('.') || raw.contains('*')
 }
 
 /// The file line of the first frontmatter line that starts with `key`, 1 when there is none.

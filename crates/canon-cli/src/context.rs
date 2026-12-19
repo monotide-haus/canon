@@ -580,33 +580,47 @@ pub fn canon_yaml_problems(text: &str) -> Option<(&'static str, String)> {
             top.remove(key);
         }
     }
-    let violations = file_schema::yaml_value_violations(File::CanonYaml, yaml);
-    let first = violations.first()?;
-    let reason = match first.top_key() {
-        _ if first.is_unknown_top_level_key() => "CANON_YAML",
-        Some("specs") => "SPECS",
-        Some("storage" | "remote") => "STORAGE",
-        Some("skills") => "SKILLS",
-        Some("briefs") => "BRIEFS",
-        Some("plans") => "PLANS",
-        Some("artifacts") => "ARTIFACTS",
-        _ => "CANON_YAML",
-    };
-    let mut message = format!(
-        "canon.yaml breaks {}: {}",
-        File::CanonYaml.schema(),
-        file_schema::describe(&violations)
-    );
-    if violations
-        .iter()
-        .any(file_schema::Violation::is_unknown_top_level_key)
-    {
-        message.push_str(&format!(
-            " (the keys of canon.yaml are {})",
-            file_schema::top_level_keys(File::CanonYaml).join(", ")
-        ));
+    let violations = file_schema::yaml_value_violations(File::CanonYaml, yaml.clone());
+    if let Some(first) = violations.first() {
+        let reason = match first.top_key() {
+            _ if first.is_unknown_top_level_key() => "CANON_YAML",
+            Some("specs") => "SPECS",
+            Some("storage" | "remote") => "STORAGE",
+            Some("skills") => "SKILLS",
+            Some("briefs") => "BRIEFS",
+            Some("plans") => "PLANS",
+            Some("artifacts") => "ARTIFACTS",
+            _ => "CANON_YAML",
+        };
+        let mut message = format!(
+            "canon.yaml breaks {}: {}",
+            File::CanonYaml.schema(),
+            file_schema::describe(&violations)
+        );
+        if violations
+            .iter()
+            .any(file_schema::Violation::is_unknown_top_level_key)
+        {
+            message.push_str(&format!(
+                " (the keys of canon.yaml are {})",
+                file_schema::top_level_keys(File::CanonYaml).join(", ")
+            ));
+        }
+        return Some((reason, message));
     }
-    Some((reason, message))
+    if let Some(workflows) = yaml.get("workflows").filter(|v| !v.is_null()) {
+        if let Ok(section) = serde_yaml::from_value::<
+            canon_model::files::canon_yaml::WorkflowsSection,
+        >(workflows.clone())
+        {
+            if let Err((pointer, msg)) =
+                crate::workflow::define::validate_triggers(&section.triggers)
+            {
+                return Some(("CANON_YAML", format!("canon.yaml `{pointer}`: {msg}")));
+            }
+        }
+    }
+    None
 }
 
 /// The entry gate's check of a found `canon.yaml` (0.57): a removed `artifacts:` key keeps its own refusal,

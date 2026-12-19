@@ -56,6 +56,7 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ("workflows skip", "canon workflows skip add-login --workflow delivery@1.0.0 --step design --rationale \"no UI in this change\" --actor impl-1 --session 0f3a9c"),
     ("workflows judge", "canon workflows judge add-login --level standard --answer touches-users=yes --answer files=4 --actor planner-1 --session 0f3a9c"),
     ("workflows verify", "canon workflows verify add-login --workflow delivery@1.0.0 --step build --result pass --actor reviewer-1 --session 7b2e10"),
+    ("workflows waive", "canon workflows waive add-login --trigger ui-surface --workflow-role reviewer --rationale \"non-visual copy edit\" --actor reviewer-1 --session 7b2e10"),
     ("format", "canon format .canon/specs"),
     ("gate check", "canon gate check"),
     ("gate install-hooks", "canon gate install-hooks"),

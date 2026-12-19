@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "ses_cb0ce80870bb5cd378bc7126"
+  },
+  "at": "2026-12-19T10:56:18.280242024Z",
+  "attachments": [
+    {
+      "case": "workflow_verify_all_02_session_collision_and_missing_session_refused",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "c7b4f99de2d5f0b09e217d7a970f9e8fb4d84969fc8150d85b8ff8cf9130dbcd"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "d0ae0b0b1705c098202239f620fb4ee01b87d471",
+  "digest": "sha256:9a7405e3cafa9944956b8bae1b55b29e654cb907a9e128d1f3f0488680a83416",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "b62310851d395e3cdfa834685734ff9b91132a47",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 2,
+  "scenario_id": "workflow.verify-all.02",
+  "schema": 3,
+  "staging_id": "9006ab15",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

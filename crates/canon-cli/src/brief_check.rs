@@ -138,7 +138,7 @@ impl Severity {
 }
 
 /// Every rule id and its severity. A waiver names one of these.
-pub const RULES: [(&str, Severity); 36] = [
+pub const RULES: [(&str, Severity); 37] = [
     ("brief.section-missing", Severity::Blocker),
     ("brief.section-duplicate", Severity::Blocker),
     ("brief.section-order", Severity::Blocker),
@@ -155,6 +155,7 @@ pub const RULES: [(&str, Severity); 36] = [
     ("brief.frontmatter-invalid", Severity::Blocker),
     ("brief.old-format", Severity::Blocker),
     ("brief.design-ref", Severity::Blocker),
+    ("brief.conditional-ref", Severity::Blocker),
     ("brief.module-place", Severity::Blocker),
     ("brief.imports", Severity::Blocker),
     ("brief.unattributed", Severity::Blocker),
@@ -3147,8 +3148,13 @@ fn next_steps(ev: &Evaluation, delegated: Vec<Step>) -> Vec<Step> {
     ]);
     let cited = ev.findings.iter().any(|f| {
         f.severity == Severity::Blocker
-            && ["brief.design-ref", "brief.module-place", "brief.imports"]
-                .contains(&f.rule.as_str())
+            && [
+                "brief.design-ref",
+                "brief.conditional-ref",
+                "brief.module-place",
+                "brief.imports",
+            ]
+            .contains(&f.rule.as_str())
     });
     if structural || cited {
         let mut why = Vec::new();

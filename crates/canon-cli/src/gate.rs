@@ -193,10 +193,19 @@ pub fn run_check(
     release: bool,
     from_ci: bool,
     branch: Option<&str>,
+    diff: Option<&str>,
+    change: Option<&ChangeId>,
     json: bool,
 ) -> u8 {
     let repo = resolve_repo_root(repo);
     crate::legacy::announce(&repo);
+    let diff_paths = match diff {
+        Some(range) => match crate::gate_diff::changed_paths(&repo, range) {
+            Ok(paths) => Some(paths),
+            Err(e) => return e.emit("canon gate check", json),
+        },
+        None => None,
+    };
     let ctx = match checked_ctx(&repo) {
         Ok(ctx) => ctx,
         Err(e) => {
@@ -249,9 +258,11 @@ pub fn run_check(
             .chain(unrefreshable)
             .chain(reverify)
             .chain(crate::policy_approval::violation(&repo))
-            .chain(crate::workflow::commands::gate_violations(
+            .chain(crate::workflow::commands::gate_violations_with_scope(
                 &repo,
                 &gate_context,
+                diff_paths.as_deref(),
+                change,
             ))
             .collect(),
     );
@@ -262,7 +273,8 @@ pub fn run_check(
         items,
     };
     let coverage = gate_coverage(&repo, &gate_context);
-    let unverifiable = report.is_clean() && coverage.examined_nothing();
+    let unverifiable =
+        report.is_clean() && coverage.examined_nothing() && diff.is_none() && change.is_none();
     if unverifiable {
         crate::say_raw!(json, "canon gate check: unverifiable — nothing to examine (0 scenarios, 0 subjects, 0 changes, 0 evidence records)\n");
     } else {

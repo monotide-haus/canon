@@ -1,0 +1,22 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "secretariat",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-19T10:51:35.590001860Z",
+  "authority": "delegation:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2#orchestrator",
+  "brief_digest": "sha256:db6d463e61e46f8d5662b3a1774fa74334d1230b72ccfd83dda3fb8ac0818536",
+  "change_id": "canon-0-59-workflow-gates",
+  "code_tree": "d0ae0b0b1705c098202239f620fb4ee01b87d471",
+  "digest": "sha256:d2ddbbf2177f76c8a9f273034496d8d7341be99ed3776284f9d2e1cdd56d862d",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 2 approve, no open blocker (review 01MA6X2HXXGR6GHCHFGQ1V888G)",
+  "review_id": "01MA6X2HXXGR6GHCHFGQ1V888G",
+  "schema": 3,
+  "state": "approved",
+  "supersedes": "sha256:d832afa0839a3ed440e77783a09e8bc2fff7d1c9d277bce4534e34970070cd59",
+  "words": "clean plan review: round 2 approve, no open blocker (review 01MA6X2HXXGR6GHCHFGQ1V888G)"
+}

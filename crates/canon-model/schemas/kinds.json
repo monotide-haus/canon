@@ -205,7 +205,7 @@
         "path": "crates/canon-model/schemas/workflow_event.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:8ec5f28e96c73efa3735d4fbfb46e3c785b4fc8db9b4ff67a19b88e9595cef2b",
+      "schema_digest": "sha256:3b165d8cca9ca99cb4d625de4739dc3a4002b80f40d3c23fc320e1fbca69eaa0",
       "decision": "pr:262"
     },
     {

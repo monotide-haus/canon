@@ -14,6 +14,7 @@
 //! canon reads definitions only from the repository's own working tree (the same tree it reads `canon.yaml` from) and
 //! knows no catalog: the organization's, a house's and a role's workflows are files of the repository like any other.
 
+pub mod artifact;
 pub mod commands;
 pub mod define;
 pub mod progress;

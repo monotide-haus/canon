@@ -508,6 +508,7 @@ const WORKFLOW_LOCK_CONFLICT_REASONS: &[ReasonInfo] = &[
     ReasonInfo { reason: "WORKFLOW_CHANGED", meaning: "a workflow or scale version file's bytes differ from the digest `.canon/workflows.lock` holds for it: a published version was edited in place", fix: "Restore the file from git (`git checkout -- <file>`) and put the change in a new version file, then run `canon workflows lock`." },
 ];
 const WORKFLOW_NOT_FOUND_REASONS: &[ReasonInfo] = &[
+    ReasonInfo { reason: "WORKFLOW_TRIGGER_UNKNOWN", meaning: "`--trigger` names no trigger id declared in canon.yaml `workflows.triggers`", fix: "Pass one of the trigger ids listed in canon.yaml `workflows.triggers`." },
     ReasonInfo { reason: "WORKFLOW_UNKNOWN", meaning: "`--workflow` names no workflow version under `workflows.root` (or none is configured), or the version does not pass `canon workflows check`", fix: "Pass one of the `<id>@<version>` values the hint lists, or fix the definition in a new version (`canon workflows check`)." },
 ];
 const WORKFLOW_STEP_NOT_FOUND_REASONS: &[ReasonInfo] = &[ReasonInfo {
@@ -520,14 +521,18 @@ const WORKFLOW_STEP_CONFLICT_REASONS: &[ReasonInfo] = &[
     ReasonInfo { reason: "WORKFLOW_STEP_OUT_OF_ORDER", meaning: "a `done` or `skip` event, or a tag, names a step while a step it `requires` is still pending in the same change, or a `verify` names a step with no `done` to verify", fix: "Settle the step the message names first (`canon workflows done` or `canon workflows skip`), then run the command again." },
 ];
 const WORKFLOW_EVIDENCE_INVALID_REASONS: &[ReasonInfo] = &[
+    ReasonInfo { reason: "WORKFLOW_EVIDENCE_MISSING", meaning: "the `artifact` path does not exist, is not a regular file, or resolves outside the repository root", fix: "Create or commit the artifact file inside the repository and pass its repository-relative path." },
     ReasonInfo { reason: "WORKFLOW_EVIDENCE_PATTERN", meaning: "the `--evidence` value does not fit the step's evidence kind, or a step whose evidence is required got none", fix: "Pass an --evidence value of the step's kind (`canon workflows show <id>@<version>` names it)." },
+    ReasonInfo { reason: "WORKFLOW_EVIDENCE_SCHEMA", meaning: "the `artifact` file failed JSON/YAML parsing or missed a required non-empty key from `requiredKeys`", fix: "Fix the artifact file so it parses as JSON/YAML and populates every key in `requiredKeys`." },
 ];
 const WORKFLOW_SCALE_INVALID_REASONS: &[ReasonInfo] = &[
     ReasonInfo { reason: "WORKFLOW_SCALE_TOO_LOW", meaning: "the judged level is below the heaviest level the answers force, or the answers miss a criterion, name no criterion or give a value outside its type", fix: "Answer every criterion (yes/no or a number) and judge at least the level the message names." },
 ];
 const WORKFLOW_ROLE_DENIED_REASONS: &[ReasonInfo] = &[
-    ReasonInfo { reason: "WORKFLOW_ROLE_MISMATCH", meaning: "`--workflow-role` is missing or outside the step's `role` list (`workflows done`) or its `verify.role` list (`workflows verify`)", fix: "Pass --workflow-role with one of the names the step lists." },
+    ReasonInfo { reason: "WORKFLOW_ROLE_MISMATCH", meaning: "`--workflow-role` is missing or outside the step's `role` list (`workflows done`), its `verify.role` list (`workflows verify`), or the trigger's `waive_roles` list (`workflows waive`)", fix: "Pass --workflow-role with one of the names the step or trigger lists." },
     ReasonInfo { reason: "WORKFLOW_SELF_VERIFY", meaning: "the verification comes from the session or the actor that recorded the step's latest `done`, and the step's verification is independent", fix: "Have another session and actor with the verifier role run `canon workflows verify`." },
+    ReasonInfo { reason: "WORKFLOW_TRIGGER_UNWAIVABLE", meaning: "the trigger declares an empty `waive_roles` list and cannot be waived", fix: "Complete every workflow listed in the trigger's `require_workflows`, or configure `waive_roles` in canon.yaml." },
+    ReasonInfo { reason: "WORKFLOW_VERIFY_SESSION_COLLISION", meaning: "under `verify.mode: all` with `independent: true`, another role already recorded a passing verification from the same session", fix: "Have a separate session with the verifier role run `canon workflows verify`." },
 ];
 const WORKFLOW_HANDOFF_REQUIRED_REASONS: &[ReasonInfo] = &[
     ReasonInfo { reason: "WORKFLOW_HANDOFF_MISSING", meaning: "the first `done` in a change of a step that receives a handoff has no `--from`", fix: "Pass --from with the handing step's current `done` event (`canon workflows status <change>` prints it)." },
@@ -767,6 +772,7 @@ const CODES: &[CodeInfo] = &[
     CodeInfo::of("FINDING_ROLE_DENIED", Condition::Denied, "`findings close` was asked for `rejected` or `deferred` by a call that declares a role other than `reviewer` (--as or CANON_ROLE); overturning a finding is the reviewer's, nothing was written and the finding stays open", "Leave the finding to a reviewer, who closes it with `--as reviewer`; close it as `fixed` if you fixed it.", &[]),
     CodeInfo::of("FORMAT_CHECK_FAILED", Condition::Failed, "`format` found spec-corpus violations; data.violations names each", "Fix each violation listed in data.violations, then run `canon format` again.", &[]).verdict(),
     CodeInfo::of("GATE_CHECK_FAILED", Condition::Failed, "the evidence gate found violations; data.violations names each", "Fix each violation listed in data.violations, then run the gate again.", &[]).verdict(),
+    CodeInfo::of("GATE_DIFF_INVALID", Condition::Invalid, "`gate check --diff` received an invalid git revision range or could not run `git diff` in this repository; nothing was checked", "Pass a valid git revision range (such as `origin/main..HEAD` or `<base>..<head>`) inside a git repository.", &[]),
     CodeInfo::of("HOOKS_FILE_CONFLICT", Condition::Conflict, "a hook file under `.claude` or `.codex`, or the directory it needs, conflicts with what the install must write there; nothing was written", "Move aside whatever occupies the hook path (a directory where the file belongs, a file where its directory belongs), then run the install again.", &[]),
     CodeInfo::of("HOOKS_FILE_DENIED", Condition::Denied, "a hook file under `.claude` or `.codex` cannot be read or created by this user; nothing was written", "Make the hook files and their directories readable and writable by this user, then run the install again.", &[]),
     CodeInfo::of("HOOKS_FILE_UNAVAILABLE", Condition::Unavailable, "a hook file under `.claude` or `.codex` exists but the system failed the read in a way a repeat can pass (an I/O error, an interrupted or timed-out call); nothing was written", "Wait a moment, then run the install again.", &[]),

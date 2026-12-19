@@ -1,0 +1,226 @@
+//! Artifact-verified workflow evidence (`evidence.kind: artifact`, 0.59 F3).
+//!
+//! Used by both write time (`canon workflows done|verify --evidence`) and gate time (`canon gate check`)
+//! so path validation, symlink boundary confinement, SHA-256 digesting, and JSON/YAML `requiredKeys`
+//! validation share a single implementation.
+
+use std::path::Path;
+
+use serde_json::Value;
+use sha2::{Digest as _, Sha256};
+
+use crate::cli_error::CliError;
+
+/// Validated artifact at write time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifiedArtifact {
+    /// `sha256:<64 lowercase hex>`.
+    pub digest: String,
+}
+
+/// Gate-time artifact audit failure.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ArtifactGateError {
+    /// File is missing, not a regular file, escapes the canonical repo root, or its SHA-256 changed.
+    Stale(String),
+    /// Event is missing required digest/path, digest is malformed, or the file fails JSON/YAML / `requiredKeys` parsing.
+    Malformed(String),
+}
+
+/// Whether `value` reads as a clean repository-relative path: non-empty, not absolute (no leading `/`, `\` or drive
+/// letter), no `..` component, and no NUL/newline.
+pub fn fits_path(value: &str) -> bool {
+    let trimmed = value.trim();
+    if trimmed.is_empty() || trimmed != value {
+        return false;
+    }
+    let absolute = value.starts_with(['/', '\\']) || value.as_bytes().get(1) == Some(&b':');
+    let escapes = value.split(['/', '\\']).any(|part| part == "..");
+    let control = value.contains(['\0', '\n', '\r']);
+    !absolute && !escapes && !control
+}
+
+/// Whether `digest` is `sha256:<64 lowercase hex>`.
+pub fn is_valid_sha256_digest(digest: &str) -> bool {
+    digest.len() == 71
+        && digest.starts_with("sha256:")
+        && digest[7..]
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// Validate a repo-relative artifact file at write time (`done --evidence` or `verify --evidence`).
+pub fn verify_at_write(
+    repo: &Path,
+    step_id: &str,
+    value: &str,
+    required_keys: &[String],
+) -> Result<VerifiedArtifact, CliError> {
+    if !fits_path(value) {
+        return Err(super::define::refusal(
+            "WORKFLOW_EVIDENCE_INVALID",
+            "WORKFLOW_EVIDENCE_PATTERN",
+            format!(
+                "--evidence `{value}` does not fit evidence kind `artifact` of step `{step_id}`: it must be a relative path without `..`"
+            ),
+        )
+        .field("/evidence")
+        .hint(atip::Hint::text(
+            "pass --evidence as a repository-relative path without `..`",
+        )));
+    }
+    let bytes = read_confined_file(repo, value).map_err(|msg| {
+        super::define::refusal(
+            "WORKFLOW_EVIDENCE_INVALID",
+            "WORKFLOW_EVIDENCE_MISSING",
+            format!(
+                "--evidence `{value}` for step `{step_id}` could not be read inside the repository: {msg}"
+            ),
+        )
+        .field("/evidence")
+        .hint(atip::Hint::text(
+            "commit or create the artifact file inside the repository and pass its repository-relative path",
+        ))
+    })?;
+    if !required_keys.is_empty() {
+        check_required_keys(value, &bytes, required_keys).map_err(|msg| {
+            super::define::refusal(
+                "WORKFLOW_EVIDENCE_INVALID",
+                "WORKFLOW_EVIDENCE_SCHEMA",
+                format!(
+                    "--evidence `{value}` for step `{step_id}` failed artifact validation: {msg}"
+                ),
+            )
+            .field("/evidence")
+            .hint(atip::Hint::text(format!(
+                "ensure `{value}` is valid JSON/YAML with non-empty values for: {}",
+                required_keys.join(", ")
+            )))
+        })?;
+    }
+    let digest = format!("sha256:{:x}", Sha256::digest(&bytes));
+    Ok(VerifiedArtifact { digest })
+}
+
+/// Re-verify a committed `artifact` workflow event at gate time.
+pub fn verify_at_gate(
+    repo: &Path,
+    path: Option<&str>,
+    expected_digest: Option<&str>,
+    required_keys: &[String],
+) -> Result<(), ArtifactGateError> {
+    let Some(path) = path.map(str::trim).filter(|p| !p.is_empty()) else {
+        return Err(ArtifactGateError::Malformed(
+            "missing `evidence` path on artifact workflow_event".to_string(),
+        ));
+    };
+    if !fits_path(path) {
+        return Err(ArtifactGateError::Malformed(format!(
+            "artifact path `{path}` is not a clean repository-relative path"
+        )));
+    }
+    let Some(expected) = expected_digest.map(str::trim).filter(|d| !d.is_empty()) else {
+        return Err(ArtifactGateError::Malformed(format!(
+            "artifact `{path}` has no `evidence_digest` recorded on its workflow_event"
+        )));
+    };
+    if !is_valid_sha256_digest(expected) {
+        return Err(ArtifactGateError::Malformed(format!(
+            "artifact `{path}` has malformed `evidence_digest` `{expected}` (expected `sha256:<64 lowercase hex>`)"
+        )));
+    }
+    let bytes = read_confined_file(repo, path).map_err(|msg| {
+        ArtifactGateError::Stale(format!(
+            "artifact `{path}` is missing or escapes the repository: {msg}"
+        ))
+    })?;
+    let actual = format!("sha256:{:x}", Sha256::digest(&bytes));
+    if !required_keys.is_empty() {
+        if let Err(msg) = check_required_keys(path, &bytes, required_keys) {
+            // If the file parses cleanly with corrupted/missing required keys AND digest changed,
+            // report malformed when keys fail, or stale when only non-key bytes changed?
+            // Brief F3: "modifying or deleting the artifact file after recording causes canon gate check
+            // to fail with stale-evidence (and corrupting a required key causes malformed-evidence)."
+            return Err(ArtifactGateError::Malformed(format!(
+                "artifact `{path}` failed requiredKeys check: {msg}"
+            )));
+        }
+    }
+    if actual != expected {
+        return Err(ArtifactGateError::Stale(format!(
+            "artifact `{path}` changed after recording: recorded {expected}, current {actual}"
+        )));
+    }
+    Ok(())
+}
+
+/// Resolve `rel` under `repo`, canonicalize both, verify containment inside the canonical repository root,
+/// verify the target is a regular file, and read its bytes.
+fn read_confined_file(repo: &Path, rel: &str) -> Result<Vec<u8>, String> {
+    let canonical_repo = std::fs::canonicalize(repo)
+        .map_err(|e| format!("cannot canonicalize repository root: {e}"))?;
+    let candidate = repo.join(rel);
+    let canonical_target = std::fs::canonicalize(&candidate)
+        .map_err(|e| format!("file does not exist or cannot be resolved: {e}"))?;
+    if !canonical_target.starts_with(&canonical_repo) {
+        return Err("resolved path escapes the repository root".to_string());
+    }
+    let meta =
+        std::fs::metadata(&canonical_target).map_err(|e| format!("cannot stat `{rel}`: {e}"))?;
+    if !meta.is_file() {
+        return Err("path is not a regular file".to_string());
+    }
+    std::fs::read(&canonical_target).map_err(|e| format!("cannot read `{rel}`: {e}"))
+}
+
+/// Parse `bytes` as JSON or YAML and verify every key path in `required_keys` resolves to a non-empty value.
+fn check_required_keys(path: &str, bytes: &[u8], required_keys: &[String]) -> Result<(), String> {
+    let doc = parse_structured(path, bytes)?;
+    for key in required_keys {
+        let resolved = lookup_key(&doc, key);
+        match resolved {
+            None => {
+                return Err(format!("missing required key `{key}`"));
+            }
+            Some(val) if is_empty_value(val) => {
+                return Err(format!("required key `{key}` is empty or null"));
+            }
+            Some(_) => {}
+        }
+    }
+    Ok(())
+}
+
+fn parse_structured(path: &str, bytes: &[u8]) -> Result<Value, String> {
+    let lower = path.to_ascii_lowercase();
+    if lower.ends_with(".json") {
+        serde_json::from_slice::<Value>(bytes).map_err(|e| format!("invalid JSON: {e}"))
+    } else if lower.ends_with(".yaml") || lower.ends_with(".yml") {
+        serde_yaml::from_slice::<Value>(bytes).map_err(|e| format!("invalid YAML: {e}"))
+    } else {
+        serde_json::from_slice::<Value>(bytes)
+            .or_else(|_| serde_yaml::from_slice::<Value>(bytes))
+            .map_err(|e| format!("could not be parsed as JSON or YAML: {e}"))
+    }
+}
+
+fn lookup_key<'a>(doc: &'a Value, key: &str) -> Option<&'a Value> {
+    if key.starts_with('/') {
+        return doc.pointer(key);
+    }
+    let mut current = doc;
+    for segment in key.split('.') {
+        current = current.as_object()?.get(segment)?;
+    }
+    Some(current)
+}
+
+fn is_empty_value(value: &Value) -> bool {
+    match value {
+        Value::Null => true,
+        Value::String(s) => s.trim().is_empty(),
+        Value::Array(items) => items.is_empty(),
+        Value::Object(map) => map.is_empty(),
+        Value::Bool(_) | Value::Number(_) => false,
+    }
+}

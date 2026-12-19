@@ -200,6 +200,16 @@ pub const MATERIALS: SectionDef = SectionDef {
     shipped_ko_heading: "",
 };
 
+/// One entry of frontmatter `touches:` (0.53/0.59): either one of the four delegation risk tokens (`deletion`,
+/// `contact`, `hands`, `money`) or a repository-relative path/glob used by `workflows.triggers` and
+/// `briefs.require_refs.conditional`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum TouchEntry {
+    Risk(Touch),
+    Path(#[schemars(pattern(r"^[^/\s\\].*[/*\.][^/\s\\]*$|^[^/\s\\]+/[^/\s\\]*$"))] String),
+}
+
 /// A brief's frontmatter: the YAML between a `---` first line and the next `---` line. Every key is optional; a feature
 /// brief needs none.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -212,10 +222,10 @@ pub struct BriefFrontmatter {
     /// Findings of `canon briefs check` the brief waives, each with its reason.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waive: Option<Vec<Waiver>>,
-    /// What the brief deletes, whom it contacts, whose hands it needs, what it costs (0.53); `[]` declares none of the
-    /// four, no key declares nothing.
+    /// What the brief deletes, whom it contacts, whose hands it needs, what it costs (0.53), and/or repository-relative
+    /// paths/globs touched (0.59); `[]` declares none of the four, no key declares nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub touches: Option<Vec<Touch>>,
+    pub touches: Option<Vec<TouchEntry>>,
     /// The modules the change touches, as the module map spells them (0.56).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modules: Option<Vec<String>>,

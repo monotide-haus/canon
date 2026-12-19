@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "ses_cb0ce80870bb5cd378bc7126"
+  },
+  "at": "2026-12-19T10:56:18.280242024Z",
+  "attachments": [
+    {
+      "case": "workflow_verify_all_01_multi_verifier_all_mode_settles_and_reopens_on_fail",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "c7b4f99de2d5f0b09e217d7a970f9e8fb4d84969fc8150d85b8ff8cf9130dbcd"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "d0ae0b0b1705c098202239f620fb4ee01b87d471",
+  "digest": "sha256:1b347a9a41befce7df7afd6f88d463a52dc5ac3a40cc018612e844f84ad73ef0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "b62310851d395e3cdfa834685734ff9b91132a47",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1,
+  "scenario_id": "workflow.verify-all.01",
+  "schema": 3,
+  "staging_id": "3268f6a3",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

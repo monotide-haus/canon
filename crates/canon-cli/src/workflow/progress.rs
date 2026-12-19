@@ -13,7 +13,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use canon_model::files::workflow::{ScaleFile, ScaleLevel, StepSelection, StepSelector};
+use canon_model::files::workflow::{
+    ScaleFile, ScaleLevel, StepSelection, StepSelector, VerifyMode,
+};
 use canon_model::{VerifyVerdict, WorkflowEvent, WorkflowEventKind};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -67,6 +69,12 @@ pub struct StepProgress {
     /// The passing `verify` of a done step that needs one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub verified_by: Option<String>,
+    /// Under `verify.mode: all`, the roles that have recorded a passing verify for the current `done` (`role -> event_id`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub verified_roles: BTreeMap<String, String>,
+    /// Under `verify.mode: all`, the roles in `verify.role` that still need a passing verify.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pending_roles: Vec<String>,
 }
 
 /// A change's progress through one workflow version.
@@ -88,6 +96,8 @@ struct Track {
     /// `(seq, kind, event id)` of the event that settles the step now.
     settled: Option<(u32, WorkflowEventKind, String)>,
     verified: Option<String>,
+    /// Per-role passing verifications for the current `done`: `workflow_role -> (event_id, session_id)`.
+    verified_roles: BTreeMap<String, (String, Option<String>)>,
     reopened_from: Option<String>,
 }
 
@@ -131,13 +141,8 @@ pub fn latest_judge(events: &[WorkflowEvent]) -> Option<&WorkflowEvent> {
         .max_by_key(|e| e.seq)
 }
 
-/// The progress of one change through `effective`, from `events` (the change's events, any order), with the steps
-/// `selection` selects.
-pub fn progress(
-    effective: &Effective,
-    events: &[WorkflowEvent],
-    selection: &BTreeSet<String>,
-) -> WorkflowProgress {
+/// Replay `events` over `effective` and return the final per-step tracks.
+fn replay_tracks(effective: &Effective, events: &[WorkflowEvent]) -> BTreeMap<String, Track> {
     let mut ordered: Vec<&WorkflowEvent> = events
         .iter()
         .filter(|e| e.workflow.as_deref() == Some(effective.workflow.as_str()))
@@ -164,6 +169,7 @@ pub fn progress(
                 if let Some(track) = tracks.get_mut(step) {
                     track.settled = Some((event.seq, event.event, id));
                     track.verified = None;
+                    track.verified_roles.clear();
                     track.reopened_from = None;
                 }
             }
@@ -176,7 +182,18 @@ pub fn progress(
                 match event.verdict {
                     Some(VerifyVerdict::Pass) => {
                         if let Some(track) = tracks.get_mut(step) {
-                            track.verified = Some(id);
+                            track.verified = Some(id.clone());
+                            if let Some(role) =
+                                event.workflow_role.as_deref().filter(|r| !r.is_empty())
+                            {
+                                let sess = event
+                                    .envelope
+                                    .actor
+                                    .session_id
+                                    .as_ref()
+                                    .map(ToString::to_string);
+                                track.verified_roles.insert(role.to_string(), (id, sess));
+                            }
                         }
                     }
                     Some(VerifyVerdict::Fail) | None => {
@@ -184,6 +201,7 @@ pub fn progress(
                         if let Some(track) = tracks.get_mut(step) {
                             track.settled = None;
                             track.verified = None;
+                            track.verified_roles.clear();
                             track.reopened_from = Some(done_id);
                         }
                     }
@@ -192,15 +210,65 @@ pub fn progress(
             WorkflowEventKind::Judge => {}
         }
     }
+    tracks
+}
+
+/// Active per-role passing verifications for `step_id`'s current `done` (`role -> (event_id, session_id)`).
+pub fn current_verified_roles(
+    effective: &Effective,
+    events: &[WorkflowEvent],
+    step_id: &str,
+) -> BTreeMap<String, (String, Option<String>)> {
+    replay_tracks(effective, events)
+        .remove(step_id)
+        .map_or_default(|t| t.verified_roles)
+}
+
+/// The progress of one change through `effective`, from `events` (the change's events, any order), with the steps
+/// `selection` selects.
+pub fn progress(
+    effective: &Effective,
+    events: &[WorkflowEvent],
+    selection: &BTreeSet<String>,
+) -> WorkflowProgress {
+    let mut tracks = replay_tracks(effective, events);
     let steps = effective
         .steps
         .iter()
         .map(|step| {
             let track = tracks.remove(&step.id).unwrap_or_default();
+            let mut verified_roles = BTreeMap::new();
+            let mut pending_roles = Vec::new();
             let (status, event) = match &track.settled {
                 Some((_, WorkflowEventKind::Done, id)) => {
-                    if step.verify.is_some() && track.verified.is_none() {
-                        (StepStatus::AwaitingVerification, Some(id.clone()))
+                    if let Some(verify_spec) = &step.verify {
+                        match verify_spec.mode {
+                            VerifyMode::Any => {
+                                if track.verified.is_none() {
+                                    (StepStatus::AwaitingVerification, Some(id.clone()))
+                                } else {
+                                    (StepStatus::Done, Some(id.clone()))
+                                }
+                            }
+                            VerifyMode::All => {
+                                let mut seen = BTreeSet::new();
+                                for role in step.verify_roles() {
+                                    if !seen.insert(role.clone()) {
+                                        continue;
+                                    }
+                                    if let Some((ev_id, _)) = track.verified_roles.get(&role) {
+                                        verified_roles.insert(role, ev_id.clone());
+                                    } else {
+                                        pending_roles.push(role);
+                                    }
+                                }
+                                if pending_roles.is_empty() && !verified_roles.is_empty() {
+                                    (StepStatus::Done, Some(id.clone()))
+                                } else {
+                                    (StepStatus::AwaitingVerification, Some(id.clone()))
+                                }
+                            }
+                        }
                     } else {
                         (StepStatus::Done, Some(id.clone()))
                     }
@@ -217,6 +285,8 @@ pub fn progress(
                 status,
                 event,
                 verified_by: track.verified.filter(|_| status == StepStatus::Done),
+                verified_roles,
+                pending_roles,
             }
         })
         .collect();
@@ -242,6 +312,7 @@ fn reopen_after(
                 if seq > after {
                     track.settled = None;
                     track.verified = None;
+                    track.verified_roles.clear();
                     track.reopened_from = Some(event);
                 }
             }
