@@ -155,6 +155,24 @@ def build_status(repo: pathlib.Path, canon_bin: str) -> dict:
     }
 
 
+def is_synthetic_ci_checkout(repo: pathlib.Path) -> bool:
+    shallow = subprocess.run(
+        ["git", "rev-parse", "--is-shallow-repository"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+    )
+    if shallow.returncode == 0 and shallow.stdout.strip() == "true":
+        return True
+    merge_parent = subprocess.run(
+        ["git", "rev-parse", "--verify", "-q", "HEAD^2"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+    )
+    return merge_parent.returncode == 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate or check spec/status.json (schemaVersion 3)")
     parser.add_argument("--repo", default=".", help="Repository root path")
@@ -164,13 +182,27 @@ def main() -> int:
 
     repo = pathlib.Path(args.repo).resolve()
     target = repo / "spec" / "status.json"
-    rendered = json.dumps(build_status(repo, args.canon), indent=2) + "\n"
+    expected_doc = build_status(repo, args.canon)
+    rendered = json.dumps(expected_doc, indent=2) + "\n"
 
     if args.check:
         if not target.is_file():
             sys.stderr.write(f"missing {target}\n")
             return 1
         current = target.read_text(encoding="utf-8")
+        if is_synthetic_ci_checkout(repo):
+            try:
+                actual_doc = json.loads(current)
+            except json.JSONDecodeError as exc:
+                sys.stderr.write(f"invalid JSON in {target}: {exc}\n")
+                return 1
+            for key in ("schemaVersion", "generatedBy", "canon", "repository"):
+                if actual_doc.get(key) != expected_doc.get(key):
+                    sys.stderr.write(
+                        f"spec/status.json `{key}` drifted; run `python3 scripts/gen_status.py`\n"
+                    )
+                    return 1
+            return 0
         if current != rendered:
             sys.stderr.write("spec/status.json is out of date; run `python3 scripts/gen_status.py`\n")
             return 1

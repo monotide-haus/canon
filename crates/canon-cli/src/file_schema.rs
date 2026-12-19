@@ -341,14 +341,19 @@ workflows:
   patterns:
     ticket: \"^[A-Z]+-[0-9]+$\"
   scale: scale/1.0.0.yaml
+roadmap:
+  path: spec/roadmap.json
+  status_path: spec/status.json
+  max_status_age_hours: 48
+  require_present: true
 ";
 
-    /// format.files.03 (F1, failure path): one canon.yaml carrying all sixteen sections (0.58 added `workflows`) validates against
+    /// format.files.03 (F1, failure path): one canon.yaml carrying all seventeen sections (0.58 added `workflows`, 0.60 added `roadmap`) validates against
     /// `canon-yaml.schema.json` and every section's reader reads it; a key a reader reads but the schema lacks would
     /// fail the validation here.
     #[test]
     fn format_files_03_a_canon_yaml_with_every_section_validates_and_reads() {
-        assert_eq!(top_level_keys(File::CanonYaml).len(), 16);
+        assert_eq!(top_level_keys(File::CanonYaml).len(), 17);
         let doc: serde_yaml::Mapping = serde_yaml::from_str(EVERY_SECTION).unwrap();
         let mut keys: Vec<&str> = doc.keys().filter_map(serde_yaml::Value::as_str).collect();
         let mut known = top_level_keys(File::CanonYaml);
@@ -412,5 +417,7 @@ workflows:
         assert!(workflows.required);
         assert_eq!(workflows.patterns.len(), 1);
         assert_eq!(workflows.scale.as_deref(), Some("scale/1.0.0.yaml"));
+        let roadmap = crate::roadmap::load_roadmap_section(repo).unwrap();
+        assert!(roadmap.is_some());
     }
 }
