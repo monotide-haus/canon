@@ -736,7 +736,7 @@ fn roadmap_dogfood_02_perturbed_status_and_manual_status_fail() {
 
     // Perturb spec/status.json -> --check exits non-zero.
     let mut s = std::fs::read_to_string(root.join("spec/status.json")).expect("read status");
-    s.push_str("\n");
+    s.push('\n');
     std::fs::write(root.join("spec/status.json"), s).expect("perturb status");
     let check_fail = Command::new("python3")
         .arg(repo.join("scripts/gen_status.py"))
