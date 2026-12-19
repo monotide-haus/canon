@@ -84,7 +84,11 @@ pub struct Unresolved {
 pub fn is_checked(kind: RecordKind) -> bool {
     matches!(
         kind,
-        RecordKind::Finding | RecordKind::Evidence | RecordKind::Subject | RecordKind::ChangeState
+        RecordKind::Finding
+            | RecordKind::Evidence
+            | RecordKind::Subject
+            | RecordKind::ChangeState
+            | RecordKind::ScenarioState
     )
 }
 
@@ -94,6 +98,8 @@ pub struct Sources {
     changes: BTreeSet<String>,
     tasks: BTreeSet<String>,
     scenarios: BTreeSet<String>,
+    /// Scenarios intentionally closed (`retired` or `superseded`) in committed `kind=scenario_state/`.
+    closed_scenarios: BTreeMap<String, String>,
     /// The ids of the committed reviews, read the first time a review id is looked up.
     reviews: OnceCell<BTreeSet<String>>,
     ledger: CommittedLedger,
@@ -115,10 +121,12 @@ impl Sources {
         let ledger = CommittedLedger::of(repo, &sync.ledger_root);
         changes.extend(ledger.field(RecordKind::Change, "change_id"));
         scenarios.extend(ledger.field(RecordKind::Scenario, "scenario_id"));
+        let closed_scenarios = ledger.pair_field(RecordKind::ScenarioState, "scenario_id", "state");
         Ok(Self {
             changes,
             tasks,
             scenarios,
+            closed_scenarios,
             reviews: OnceCell::new(),
             ledger,
         })
@@ -128,11 +136,32 @@ impl Sources {
         match target {
             Target::Change => self.changes.contains(id),
             Target::Task => self.tasks.contains(id),
-            Target::Scenario => self.scenarios.contains(id),
+            Target::Scenario => {
+                self.scenarios.contains(id) || self.closed_scenarios.contains_key(id)
+            }
             Target::Review => self
                 .reviews
                 .get_or_init(|| self.ledger.field(RecordKind::Review, "review_id"))
                 .contains(id),
+        }
+    }
+
+    /// Retired/superseded scenario references in `body` (counted separately from dangling).
+    pub fn retired_references(&self, kind: RecordKind, body: &Value) -> Vec<String> {
+        if kind != RecordKind::Evidence {
+            return Vec::new();
+        }
+        let Some(id) = body
+            .get("scenario_id")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty())
+        else {
+            return Vec::new();
+        };
+        if let Some(state) = self.closed_scenarios.get(id) {
+            vec![state.clone()]
+        } else {
+            Vec::new()
         }
     }
 
@@ -184,6 +213,17 @@ impl Sources {
                     .filter_map(Value::as_str)
                 {
                     check("change_ids", Target::Change, id);
+                }
+            }
+            RecordKind::ScenarioState => {
+                for id in body
+                    .get("superseded_by")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                {
+                    check("superseded_by", Target::Scenario, id);
                 }
             }
             _ => {}
@@ -243,6 +283,43 @@ impl CommittedLedger {
         }
         values
     }
+
+    /// Map `key_field -> val_field` across every committed record of `kind`.
+    fn pair_field(
+        &self,
+        kind: RecordKind,
+        key_field: &str,
+        val_field: &str,
+    ) -> BTreeMap<String, String> {
+        let mut map = BTreeMap::new();
+        for root in &self.roots {
+            let mut files = Vec::new();
+            json_files(&root.join(format!("kind={}", kind.as_str())), &mut files);
+            for file in files {
+                let relative = file.strip_prefix(&self.repo).unwrap_or(&file);
+                if self
+                    .visible
+                    .as_ref()
+                    .is_some_and(|visible| !visible.contains(relative))
+                {
+                    continue;
+                }
+                let Ok(bytes) = std::fs::read(&file) else {
+                    continue;
+                };
+                let Ok(body) = serde_json::from_slice::<Value>(&bytes) else {
+                    continue;
+                };
+                if let (Some(k), Some(v)) = (
+                    body.get(key_field).and_then(Value::as_str),
+                    body.get(val_field).and_then(Value::as_str),
+                ) {
+                    map.insert(k.to_string(), v.to_string());
+                }
+            }
+        }
+        map
+    }
 }
 
 /// Every `*.json` file under `dir`, any depth.
@@ -294,6 +371,33 @@ fn visible_files(repo: &Path, roots: &[PathBuf]) -> Option<BTreeSet<PathBuf>> {
     )
 }
 
+/// References pointing at intentionally retired or superseded scenarios (kept out of `dangling`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RetiredSummary {
+    pub count: usize,
+    pub by_state: BTreeMap<String, usize>,
+}
+
+impl RetiredSummary {
+    fn add(&mut self, states: &[String]) {
+        for state in states {
+            *self.by_state.entry(state.clone()).or_insert(0) += 1;
+        }
+        self.count += states.len();
+    }
+
+    pub fn describe(&self) -> Option<String> {
+        (self.count > 0).then(|| {
+            self.by_state
+                .iter()
+                .map(|(state, count)| format!("{state} {count}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+    }
+}
+
 /// How many references are unresolved, in all and per kind of reference
 /// (`<record kind>.<field>`, e.g. `finding.change_id`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
@@ -301,6 +405,9 @@ fn visible_files(repo: &Path, roots: &[PathBuf]) -> Option<BTreeSet<PathBuf>> {
 pub struct DanglingSummary {
     pub count: usize,
     pub by_reference: BTreeMap<String, usize>,
+    /// Historical references whose scenarios were intentionally retired or superseded (omitted when zero).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retired: Option<RetiredSummary>,
 }
 
 impl DanglingSummary {
@@ -312,6 +419,15 @@ impl DanglingSummary {
                 .or_insert(0) += 1;
         }
         self.count += unresolved.len();
+    }
+
+    fn add_retired(&mut self, states: &[String]) {
+        if states.is_empty() {
+            return;
+        }
+        self.retired
+            .get_or_insert_with(RetiredSummary::default)
+            .add(states);
     }
 
     /// `finding.change_id 3, evidence.task_id 1`, or `None` when nothing dangles.
@@ -344,6 +460,8 @@ impl QueryScan {
     ) -> Self {
         let mut scan = Self::default();
         for raw in records {
+            let retired = sources.retired_references(kind, &raw.0);
+            scan.summary.add_retired(&retired);
             let unresolved = sources.unresolved(kind, &raw.0);
             if unresolved.is_empty() {
                 continue;
@@ -367,6 +485,7 @@ pub fn summarize<'a, T: Serialize + 'a>(
         .into_iter()
         .filter_map(|record| serde_json::to_value(record).ok())
     {
+        into.add_retired(&sources.retired_references(kind, &body));
         into.add(kind, &sources.unresolved(kind, &body));
     }
 }

@@ -124,7 +124,8 @@ const fn digest_side(kind: RecordKind) -> DigestSide {
         | RecordKind::Task
         | RecordKind::Scenario
         | RecordKind::Subject
-        | RecordKind::ChangeState => DigestSide::Corpus,
+        | RecordKind::ChangeState
+        | RecordKind::ScenarioState => DigestSide::Corpus,
         // Verdict/attestation over that corpus. `Finding` is review
         // evidence committed alongside the code it judges (canon.yaml
         // routes it `local`, beside `review`/`divergence`/
@@ -472,7 +473,8 @@ mod tests {
                 RecordKind::Task,
                 RecordKind::Scenario,
                 RecordKind::Subject,
-                RecordKind::ChangeState
+                RecordKind::ChangeState,
+                RecordKind::ScenarioState,
             ]
         );
         assert_eq!(

@@ -346,6 +346,7 @@ pub enum FlowError {
 /// moment ago counts without a sync.
 pub fn flow_scenarios(repo: &Path, change: &ChangeId) -> Result<FlowIndex, FlowError> {
     let roots = crate::inventory::load_spec_roots(&repo.join("canon.yaml"))?;
+    let closed = crate::scenario_state::closed_scenario_keys(repo);
     let prefix = format!("{}.", change.as_str());
     let mut index = FlowIndex::new();
     for root in roots {
@@ -365,6 +366,9 @@ pub fn flow_scenarios(repo: &Path, change: &ChangeId) -> Result<FlowIndex, FlowE
                 continue;
             };
             for scenario in &file.scan.scenarios {
+                if closed.contains(&(root.id.as_str().to_string(), scenario.scenario_id.clone())) {
+                    continue;
+                }
                 let failure = scenario.case_tags.iter().any(|c| c == "failure");
                 for step in scenario
                     .flow_tags

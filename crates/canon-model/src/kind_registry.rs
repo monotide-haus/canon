@@ -77,6 +77,8 @@ pub struct KindRegistry {
 pub const DECISION_058A: &str = "pr:262";
 /// Recorded decision reference for every incompatible 0.58b schema change (0.58b F7).
 pub const DECISION_058B: &str = "pr:301";
+/// Recorded decision reference for 0.58 scenario lifecycle (`scenario_state` candidate kind).
+pub const DECISION_058_SCENARIO_LIFECYCLE: &str = "pr:307";
 
 const REPO_NAME: &str = "monotide-haus/canon";
 
@@ -97,13 +99,14 @@ fn display_name(kind: RecordKind) -> &'static str {
         RecordKind::ChangeState => "ChangeState",
         RecordKind::WorkflowEvent => "WorkflowEvent",
         RecordKind::PreservationEvent => "PreservationEvent",
+        RecordKind::ScenarioState => "ScenarioState",
     }
 }
 
 /// Lifecycle stability state for each closed kind (0.58b F6/F7: `preservation_event` enters as `candidate`).
 pub const fn kind_state(kind: RecordKind) -> KindStabilityState {
     match kind {
-        RecordKind::PreservationEvent => KindStabilityState::Candidate,
+        RecordKind::PreservationEvent | RecordKind::ScenarioState => KindStabilityState::Candidate,
         _ => KindStabilityState::Stable,
     }
 }
@@ -115,6 +118,7 @@ pub const fn kind_decision(kind: RecordKind) -> &'static str {
         | RecordKind::Evidence
         | RecordKind::StrategyItem
         | RecordKind::PreservationEvent => DECISION_058B,
+        RecordKind::ScenarioState => DECISION_058_SCENARIO_LIFECYCLE,
         _ => DECISION_058A,
     }
 }

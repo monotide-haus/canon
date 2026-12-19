@@ -31,6 +31,11 @@ pub const SITES: &[Site] = &[
     site("change_state.rs:check_call:CHANGE_ARGUMENT_INVALID#1", Kind::Domain { command: "changes defer", argument: "reason" }),
     site("change_state.rs:check_call:CHANGE_ARGUMENT_INVALID#2", Kind::Unreachable("clap's `required` --ref answers first for `change defer` and `change drop`; `change reopen` takes none")),
     site("change_state.rs:check_call:CHANGE_ARGUMENT_INVALID#3", Kind::Domain { command: "changes defer", argument: "ref" }),
+    // scenario retire / supersede: the human's own words and required --by are checked again by the leaf for a call that reaches it another way
+    site("scenario_state.rs:check_call:APPROVAL_INVALID#1", Kind::Domain { command: "scenarios retire", argument: "approver" }),
+    site("scenario_state.rs:check_call:INPUT_INVALID#1", Kind::Domain { command: "scenarios retire", argument: "reason" }),
+    site("scenario_state.rs:check_call:INPUT_INVALID#2", Kind::Domain { command: "scenarios retire", argument: "ref" }),
+    site("scenario_state.rs:check_call:INPUT_INVALID#3", Kind::Unreachable("the input validator checks required `--by` before the handler runs for `scenarios supersede`; `scenarios retire` takes none")),
     // context packs
     site("context_pack.rs:pack_id_usage_error:INPUT_INVALID#1", Kind::Domain { command: "context-packs get", argument: "id" }),
     // task done

@@ -72,10 +72,10 @@ pub use records::{
     PinnedSpec, PlanReview, PlanVerdict, PlanVerdictError, PolicySnapshot, PreservationEvent,
     PreservationEventType, PreservationObject, PreservationOutcome, ProofLevel, ProvenanceRef,
     Reopen, ReportFormat, ReportOutcome, Review, ReviewArtifact, ReviewOutcome, ReviewPins, Run,
-    RunLineage, RunStatus, Scenario, ScenarioStep, SkillSnapshot, StatusOverride, StatusReason,
-    StepOrigin, StrategyItem, StrategyPromotionApproval, StrategyRef, StrategyRollbackApproval,
-    Subject, SubjectStatus, Task, TaskStatus, Trajectory, VerifyVerdict, WaivedViolation,
-    WorkflowEvent, WorkflowEventKind,
+    RunLineage, RunStatus, Scenario, ScenarioDecision, ScenarioState, ScenarioStep, SkillSnapshot,
+    StatusOverride, StatusReason, StepOrigin, StrategyItem, StrategyPromotionApproval, StrategyRef,
+    StrategyRollbackApproval, Subject, SubjectStatus, Task, TaskStatus, Trajectory, VerifyVerdict,
+    WaivedViolation, WorkflowEvent, WorkflowEventKind,
 };
 pub use trust::{FlaggedOverlay, TrustLifecycle};
 

@@ -330,7 +330,7 @@ mod tests {
             progress,
             [RecordKind::Task, RecordKind::Run, RecordKind::Handoff]
         );
-        assert_eq!(RecordKind::ALL.len() - progress.len(), 12);
+        assert_eq!(RecordKind::ALL.len() - progress.len(), 13);
     }
 
     #[test]

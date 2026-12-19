@@ -129,7 +129,7 @@ fn context_json_is_byte_stable_and_has_the_public_capability_shape() {
     );
     assert_eq!(
         surface["kinds"].as_object().map(serde_json::Map::len),
-        Some(15)
+        Some(16)
     );
     assert_eq!(
         surface["cel"].as_object().map(serde_json::Map::len),

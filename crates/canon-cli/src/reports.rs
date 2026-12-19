@@ -204,6 +204,14 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::change_state::ChangeStateReport>("changes defer", "ChangeDeferReport"),
         entry::<crate::change_state::ChangeStateReport>("changes drop", "ChangeDropReport"),
         entry::<crate::change_state::ChangeStateReport>("changes reopen", "ChangeReopenReport"),
+        entry::<crate::scenario_state::ScenarioStateReport>(
+            "scenarios retire",
+            "ScenarioRetireReport",
+        ),
+        entry::<crate::scenario_state::ScenarioStateReport>(
+            "scenarios supersede",
+            "ScenarioSupersedeReport",
+        ),
         entry::<demo::DemoReviewReport>("demo-review", "DemoReviewReport"),
         entry::<demo::DemoInitReport>("demo-init", "DemoInitReport"),
         entry::<dispatch::DispatchBeginReport<'static>>("runs create", "DispatchBeginReport"),
@@ -477,6 +485,14 @@ fn build_rows() -> Vec<ReportRow> {
         batch_entry::<scaffold::ScenarioNewReport<'static>>(
             "scenarios create",
             "BatchScenarioNewReport",
+        ),
+        batch_entry::<crate::scenario_state::ScenarioStateReport>(
+            "scenarios retire",
+            "BatchScenarioRetireReport",
+        ),
+        batch_entry::<crate::scenario_state::ScenarioStateReport>(
+            "scenarios supersede",
+            "BatchScenarioSupersedeReport",
         ),
         batch_entry::<evidence::ArtifactsStoreReport<'static>>(
             "artifacts store",

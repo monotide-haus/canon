@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ScenarioState",
+  "description": "Sixteenth closed record kind (`scenario_state`, generation 1): committed human decision\nretiring or superseding a scenario so append-only evidence stays out of dangling references\nwhile preserving lineage to replacement scenarios.",
+  "type": "object",
+  "properties": {
+    "activity": {
+      "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordActivity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "actor": {
+      "$ref": "#/$defs/Actor"
+    },
+    "approver": {
+      "type": "string"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "authority": {
+      "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "digest": {
+      "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kind": {
+      "$ref": "#/$defs/RecordKind"
+    },
+    "on_behalf_of": {
+      "description": "Human principal on whose behalf an agent relayed this decision.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "project_id": {
+      "$ref": "#/$defs/ProjectId"
+    },
+    "quoted_from": {
+      "description": "Source and verbatim quote for a relayed decision.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/QuotedFrom"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "relay": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ApprovalRelay"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "scenario_id": {
+      "$ref": "#/$defs/ScenarioId"
+    },
+    "schema": {
+      "description": "Per-kind FORMAT GENERATION — the value\n[`RecordKind::schema_version`] defines and every writer stamps\nvia [`Envelope::current`] (design D2; `canon format`/`canon\nmigrate`, S11, key off it; `canon_store::fold::fold_latest_by_key`\norders an equal-`at` supersession tie by it,\n`s38-evidence-bearing-memory`). See\n[`RecordKind::schema_version`] for the bump rule — it is \"bump\nwhen two generations of one record can tie on `at`\", not \"bump on\nevery field addition\".",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "state": {
+      "$ref": "#/$defs/ScenarioDecision"
+    },
+    "superseded_by": {
+      "description": "Validated replacement scenario ids: non-empty iff `state == Superseded`, empty iff `state == Retired`.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ScenarioId"
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "kind",
+    "at",
+    "actor",
+    "project_id",
+    "scenario_id",
+    "state",
+    "reason",
+    "approver"
+  ],
+  "$defs": {
+    "Actor": {
+      "description": "Who/what produced a record — structured, never a bare `by: String`\n(design D2, the donor audit's biggest cross-family gap).\n\n`role` is `Option` (S11 design D5, \"actor backfill is best-effort\nfrom adjacent fields; absent stays absent\"): a migrated legacy\nrecord whose only source field is a bare `by: \"legacy-ci-machine\"`\nstring carries no role information at all — `canon migrate` maps\nthat string to `agent_id` and leaves `role: null` rather than\nguessing, so the field must be able to express \"unknown\", not just\n\"known\". Every record canon itself originates still supplies a role\nvia [`Actor::new`]; only backfilled/migrated records use\n[`Actor::new_unattributed`].",
+      "type": "object",
+      "properties": {
+        "agent_id": {
+          "type": "string"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoleId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "agent_id"
+      ]
+    },
+    "ApprovalRelay": {
+      "description": "How an approval reached canon when an agent recorded it for a human\n(0.32): the agent's declared role and actor, the tool the human was asked\nwith, and, where the record has no field of its own for them, the human's\nname and answer. Written only for a relayed approval; a record without it\nis the human's own.",
+      "type": "object",
+      "properties": {
+        "actor": {
+          "description": "The agent's actor id.",
+          "type": "string"
+        },
+        "answer": {
+          "description": "The human's answer as given, when the record holds it nowhere else.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "approver": {
+          "description": "The human's name, when the record holds it nowhere else.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "description": "The role the recording agent declared (`--as` / `CANON_ROLE`).",
+          "type": "string"
+        },
+        "tool": {
+          "description": "The tool the human was asked with (`ask`, `AskUserQuestion`, `chat`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "actor",
+        "tool"
+      ]
+    },
+    "ProjectId": {
+      "description": "`[a-z0-9][a-z0-9-]*` — lowercase alnum + hyphen, first character alphanumeric, no underscore (keeps the `__` natural-key separator unambiguous) — joins: not a join-spine key; composite identity prefix on Scenario/Review/Divergence natural keys (`<project_id>__<scenario_id>…`), optional on EvidenceRecord",
+      "type": "string"
+    },
+    "QuotedFrom": {
+      "description": "W3C Web Annotation TextQuoteSelector for a relayed human decision (F2).",
+      "type": "object",
+      "properties": {
+        "exact": {
+          "description": "Verbatim words as given by the human; never blank.",
+          "type": "string"
+        },
+        "prefix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Where the human said the words (`session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`).",
+          "type": "string"
+        },
+        "suffix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "via": {
+          "description": "The question tool used to ask the human (`ask`, `AskUserQuestion`, `chat`, ...).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "via",
+        "exact"
+      ]
+    },
+    "RecordActivity": {
+      "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+      "type": "string",
+      "enum": [
+        "plan-review",
+        "change-review",
+        "scenario-review",
+        "verification",
+        "validation",
+        "audit",
+        "finding-raised",
+        "finding-closed",
+        "deferral",
+        "drop",
+        "reopening",
+        "approval"
+      ]
+    },
+    "RecordKind": {
+      "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
+      "type": "string",
+      "enum": [
+        "change",
+        "task",
+        "scenario",
+        "run",
+        "handoff",
+        "review",
+        "divergence",
+        "trajectory",
+        "strategy_item",
+        "evidence",
+        "subject",
+        "finding",
+        "change_state",
+        "workflow_event",
+        "preservation_event",
+        "scenario_state"
+      ]
+    },
+    "RoleId": {
+      "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",
+      "type": "string"
+    },
+    "ScenarioDecision": {
+      "description": "Terminal human lifecycle decision for a scenario (`retired` or `superseded`).",
+      "type": "string",
+      "enum": [
+        "retired",
+        "superseded"
+      ]
+    },
+    "ScenarioId": {
+      "description": "`<area>.<surface>.<nn>` — `[a-z0-9-]+\\.[a-z0-9-]+\\.\\d{2,}`; never renumbered once assigned — joins: spec ↔ test ↔ ledger ↔ divergence",
+      "type": "string"
+    },
+    "SessionId": {
+      "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+      "type": "string"
+    }
+  }
+}

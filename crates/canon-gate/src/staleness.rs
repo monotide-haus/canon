@@ -162,6 +162,18 @@ impl Candidate<'_> {
             _ => false,
         }
     }
+
+    /// The cell is a scenario's and a committed `scenario_state` retired or superseded it (#219/#285).
+    fn of_a_closed_scenario(&self, ctx: &GateContext) -> bool {
+        match (
+            self.scenario,
+            &self.record.project_id,
+            &self.record.scenario_id,
+        ) {
+            (true, Some(project), Some(scenario)) => ctx.is_scenario_closed(project, scenario),
+            _ => false,
+        }
+    }
 }
 
 /// Folds `ctx.evidence` to the LATEST record per (subject, role) cell
@@ -217,7 +229,11 @@ fn fold_latest_green_cells(ctx: &GateContext) -> Vec<GreenCell> {
     )
     .into_values()
     .filter(|c| c.record.verification_verdict() == Some(EvidenceVerdict::Faithful))
-    .filter(|c| !c.of_an_undeclared_scenario(ctx) && !c.of_a_set_aside_scenario(ctx))
+    .filter(|c| {
+        !c.of_an_undeclared_scenario(ctx)
+            && !c.of_a_set_aside_scenario(ctx)
+            && !c.of_a_closed_scenario(ctx)
+    })
     .map(|c| GreenCell {
         subject: c.subject,
         evidence_sha: c.record.evidence_sha.clone(),
@@ -913,6 +929,7 @@ mod tests {
             corpus_violations: Vec::new(),
             tombstoned_scenarios: std::collections::BTreeSet::default(),
             change_states: Vec::new(),
+            scenario_states: Vec::new(),
             set_aside: crate::set_aside::SetAside::default(),
             strategy_items: Vec::new(),
             preservation_events: Vec::new(),

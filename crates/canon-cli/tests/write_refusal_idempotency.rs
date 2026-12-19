@@ -109,6 +109,8 @@ const REFUSALS: &[Row] = &[
     lit("changes drop", &["changes", "drop", "no-such-change", "--reason", "never", "--ref", "chat", "--approver", "alice"], "CHANGE_NOT_FOUND"),
     lit("changes create", &["changes", "create", "--actor", "test-author", "--session", "test-author-session", "--id", "add-login", "--subject", "demo", "--title", "Again"], "CHANGE_EXISTS"),
     lit("changes reopen", &["changes", "reopen", "no-such-change", "--reason", "now", "--approver", "alice"], "CHANGE_NOT_FOUND"),
+    lit("scenarios retire", &["scenarios", "retire", "no.such.01", "--reason", "never", "--approver", "alice"], "SCENARIO_NOT_FOUND"),
+    lit("scenarios supersede", &["scenarios", "supersede", "no.such.01", "--by", "auth.login.01", "--reason", "replaced", "--approver", "alice"], "SCENARIO_NOT_FOUND"),
     lit("context-packs create", &["context-packs", "create", "--manifest", "missing.json"], "CONTEXT_INPUT_NOT_FOUND"),
     lit("dashboard", &["dashboard", "--repo", "@missing"], "REPO_INVALID"),
     lit("demo-init", &["demo-init", "--repo", "canon.yaml"], "WRITE_INVALID"),

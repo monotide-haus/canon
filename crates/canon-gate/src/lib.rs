@@ -68,6 +68,7 @@ pub mod proof;
 pub mod report;
 pub mod review_gate;
 pub mod risk;
+pub mod scenario_lifecycle;
 pub mod selftest;
 pub mod set_aside;
 pub mod spec_coverage;

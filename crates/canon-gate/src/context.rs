@@ -114,6 +114,8 @@ pub struct GateContext {
     pub tombstoned_scenarios: BTreeSet<(canon_model::ProjectId, canon_model::ScenarioId)>,
     /// Every `change_state` record, unfolded (0.42): a human's decisions to defer, drop or reopen a change.
     pub change_states: Vec<canon_model::ChangeState>,
+    /// Every `scenario_state` record, unfolded (#219/#285): a human's decisions retiring or superseding scenarios.
+    pub scenario_states: Vec<canon_model::ScenarioState>,
     /// What the closed changes take out of the requirements ([`crate::set_aside`]). `closed` is filled by
     /// [`GateContext::load`]; the caller that reads the `.feature` files and git fills the scenario part
     /// and calls [`GateContext::invalidate_derived`].
@@ -223,6 +225,8 @@ impl GateContext {
         let findings = read_corpus_kind(&tier, RecordKind::Finding, &mut corpus_violations)?;
         let change_states: Vec<canon_model::ChangeState> =
             read_corpus_kind(&tier, RecordKind::ChangeState, &mut corpus_violations)?;
+        let scenario_states: Vec<canon_model::ScenarioState> =
+            read_corpus_kind(&tier, RecordKind::ScenarioState, &mut corpus_violations)?;
         let strategy_items: Vec<canon_model::StrategyItem> =
             read_corpus_kind(&tier, RecordKind::StrategyItem, &mut corpus_violations)?;
         let preservation_events: Vec<canon_model::PreservationEvent> =
@@ -292,6 +296,7 @@ impl GateContext {
             scenarios,
             tombstoned_scenarios,
             change_states,
+            scenario_states,
             set_aside,
             divergences,
             subjects,
@@ -306,6 +311,17 @@ impl GateContext {
             derived: Derived::default(),
             now,
         })
+    }
+
+    /// Whether `(project, scenario)` has a committed `scenario_state` (`retired` or `superseded`).
+    pub fn is_scenario_closed(
+        &self,
+        project: &canon_model::ProjectId,
+        scenario: &canon_model::ScenarioId,
+    ) -> bool {
+        self.scenario_states
+            .iter()
+            .any(|s| &s.project_id == project && &s.scenario_id == scenario)
     }
 }
 

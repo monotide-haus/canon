@@ -176,6 +176,7 @@ const SUBJECT_STATUSES: [&str; 6] = [
 /// 0.42 `change-drop` + 0.58b F4: the closed [`canon_model::ChangeDecision`] vocabulary, `--status`'s domain for `--kind change_state`
 /// (the record's `state` member).
 const CHANGE_STATE_STATUSES: [&str; 4] = ["deferred", "dropped", "reopened", "approved"];
+const SCENARIO_STATE_STATUSES: [&str; 2] = ["retired", "superseded"];
 
 fn status_domain(kind: RecordKind) -> &'static [&'static str] {
     match kind {
@@ -183,6 +184,7 @@ fn status_domain(kind: RecordKind) -> &'static [&'static str] {
         RecordKind::Change => &CHANGE_STATUSES,
         RecordKind::Subject => &SUBJECT_STATUSES,
         RecordKind::ChangeState => &CHANGE_STATE_STATUSES,
+        RecordKind::ScenarioState => &SCENARIO_STATE_STATUSES,
         _ => &[],
     }
 }
@@ -221,14 +223,14 @@ impl ScopeError {
             }
             // A change_state's states are a closed set of the kind (the brief's F4): a value outside it is a usage fault that lists the three.
             ScopeError::InvalidStatus {
-                kind: RecordKind::ChangeState,
+                kind: kind @ (RecordKind::ChangeState | RecordKind::ScenarioState),
                 valid,
                 ..
             } => crate::cli_error::refused(
                 "INPUT_INVALID",
                 format!(
                     "`--status` for `--kind {}` is one of: {}",
-                    RecordKind::ChangeState.as_str(),
+                    kind.as_str(),
                     valid.join(", ")
                 ),
             )
@@ -277,12 +279,16 @@ pub fn validate_scope(
     if status.is_some()
         && !matches!(
             kind,
-            RecordKind::Change | RecordKind::Task | RecordKind::Subject | RecordKind::ChangeState
+            RecordKind::Change
+                | RecordKind::Task
+                | RecordKind::Subject
+                | RecordKind::ChangeState
+                | RecordKind::ScenarioState
         )
     {
         return Err(ScopeError::UnsupportedKind {
             flag: "--status",
-            supported: "`--kind change`/`--kind task`/`--kind subject`/`--kind change_state`",
+            supported: "`--kind change`/`--kind task`/`--kind subject`/`--kind change_state`/`--kind scenario_state`",
             kind,
         });
     }
@@ -340,7 +346,7 @@ fn matches_change_id(kind: RecordKind, raw: &RawRecord, change_id: &ChangeId) ->
 
 /// `--status <s>`'s per-record match: the record's `status` member, or for a `change_state` its `state` member.
 fn matches_status(kind: RecordKind, raw: &RawRecord, status: &str) -> bool {
-    let member = if kind == RecordKind::ChangeState {
+    let member = if matches!(kind, RecordKind::ChangeState | RecordKind::ScenarioState) {
         "state"
     } else {
         "status"
@@ -899,6 +905,9 @@ pub struct QueryDangling {
     /// `<record kind>.<field>` to its count.
     pub by_reference: BTreeMap<String, usize>,
     pub references: Vec<DanglingRecord>,
+    /// Historical references whose scenarios were intentionally retired or superseded (omitted when zero).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retired: Option<crate::references::RetiredSummary>,
     /// Why nothing was checked, when the sources could not be read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unchecked: Option<String>,
@@ -939,6 +948,7 @@ fn dangling_of(outcome: &QueryOutcome, check: &ReferenceCheck) -> QueryDangling 
                 count: scan.summary.count,
                 by_reference: scan.summary.by_reference.clone(),
                 references,
+                retired: scan.summary.retired.clone(),
                 unchecked: None,
             }
         }
@@ -946,6 +956,7 @@ fn dangling_of(outcome: &QueryOutcome, check: &ReferenceCheck) -> QueryDangling 
             count: 0,
             by_reference: BTreeMap::new(),
             references: Vec::new(),
+            retired: None,
             unchecked: Some(reason.clone()),
         },
     }

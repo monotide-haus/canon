@@ -79,6 +79,8 @@ runs.create	dispatch.manifest.01,dispatch.manifest.03	dispatch.manifest.05,dispa
 runs.diff	query.read.82	dispatch.manifest.28
 runs.end	dispatch.manifest.25	dispatch.manifest.26,dispatch.manifest.27
 scenarios.create	authoring.scaffold.01,authoring.scaffold.12	authoring.scaffold.03,authoring.scaffold.11
+scenarios.retire	scenario.retire.01	scenario.retire.02
+scenarios.supersede	scenario.supersede.01	scenario.supersede.02
 schema	context.capability.27,context.capability.29	context.capability.46
 search	search.index.01,search.query.01	search.index.04,search.query.04
 selftest	gate.check.109	gate.check.108

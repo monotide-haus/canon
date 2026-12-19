@@ -188,6 +188,7 @@ const CALL_SITES: &[(&str, &[&str], &[&str])] = &[
     ("QueryError::Open(open) => crate::read_cause::store_cli_error(open)", &["CONFIG_DENIED", "CONFIG_INVALID", "CONFIG_UNAVAILABLE", "REPO_DENIED", "REPO_INVALID", "REPO_UNAVAILABLE"], &["query"]),
     // `gate::checked_ctx`: every command that builds the gate context first checks canon.yaml's `storage:` setting.
     ("crate::stores::read_storage(&canon_yaml).map_err(|e| crate::read_cause::store_cli_error(&e))?", &["CONFIG_DENIED", "CONFIG_INVALID", "CONFIG_UNAVAILABLE", "REPO_DENIED", "REPO_INVALID", "REPO_UNAVAILABLE"], &["gate check", "gate promote", "tasks done", "divergences", "findings", "ledger compact"]),
+    ("scenario_state::closed_refusal(", &["SCENARIO_CONFLICT"], &["scenarios create", "evidence add"]),
     // `change_state::closed_refusal`: a deferred or dropped change takes no approval and no new flow-tagged scenario (`CHANGE_CONFLICT`, reason `CLOSED`).
     ("change_state::closed_refusal(", &["CHANGE_CONFLICT"], &["briefs approve", "scenarios create", "dashboard"]),
 ];
@@ -234,6 +235,10 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     (
         "change_state.rs",
         &["changes defer", "changes drop", "changes reopen"],
+    ),
+    (
+        "scenario_state.rs",
+        &["scenarios retire", "scenarios supersede"],
     ),
     // `missing`: `CI_ENV_REQUIRED`, built here and emitted by `evidence add-all --from-ci`.
     ("ci_env.rs", &["evidence add-all"]),
@@ -339,6 +344,8 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "changes defer",
             "changes drop",
             "changes reopen",
+            "scenarios retire",
+            "scenarios supersede",
         ],
     ),
     // Every code is next to its emit.
@@ -493,6 +500,8 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "reviews change",
             "reviews scenario",
             "scenarios create",
+            "scenarios retire",
+            "scenarios supersede",
             "skills-install",
             "strategies promote",
             "strategies rollback",
@@ -520,6 +529,8 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "changes reopen",
             "features create",
             "scenarios create",
+            "scenarios retire",
+            "scenarios supersede",
             "demo-init",
             "demo-review",
             "divergences",
@@ -624,6 +635,8 @@ const CALLER_LEAVES: &[(&str, &[&str])] = &[
             "changes reopen",
             "features create",
             "scenarios create",
+            "scenarios retire",
+            "scenarios supersede",
             "demo-init",
             "demo-review",
             "divergences add",
@@ -655,6 +668,8 @@ const HUMAN_ONLY_LEAVES: &[&str] = &[
     "changes defer",
     "changes drop",
     "changes reopen",
+    "scenarios retire",
+    "scenarios supersede",
 ];
 
 /// A code on one of these lines is a warning (`meta.warnings`), not an error a command ends with: it is

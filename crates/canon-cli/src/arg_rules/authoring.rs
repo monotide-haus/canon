@@ -37,6 +37,8 @@ pub(crate) static TABLES: Tables = Tables {
         ("changes reopen", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
         ("policy approve", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"]), Rule::requires("relayed-via", &["note"])]),
         ("scenarios create", &[Rule::requires("change", &["flow"])]),
+        ("scenarios retire", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
+        ("scenarios supersede", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
         ("strategies promote", &[Rule::requires("evaluation", &["approval"]), Rule::requires("approval", &["evaluation"]), Rule::requires("signature-file", &["approval"])]),
     ],
     validators: &[
@@ -273,6 +275,52 @@ pub(crate) static TABLES: Tables = Tables {
         ]),
         ("tasks done", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: TASK_NUMBER, rejects: &["canon tasks done 1.x --parent add-login", "canon tasks done 3..1 --parent add-login"] }]),
         ("scenarios create", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: SCENARIO_TAG, rejects: &["canon scenarios create --id auth.login.1 --title Login", "canon scenarios create --id Auth.login.01 --title Login"] }]),
+        (
+            "scenarios retire",
+            &[
+                Validator {
+                    arguments: &["relayed-via", "as"],
+                    code: "INPUT_INVALID",
+                    description: ROLE_DESCRIPTION,
+                    rejects: &["canon scenarios retire auth.login.01 --reason ok --approver alice --relayed-via ask --actor impl"],
+                },
+                Validator {
+                    arguments: &["relayed-via"],
+                    code: "INPUT_INVALID",
+                    description: VIA_DESCRIPTION,
+                    rejects: &["canon scenarios retire auth.login.01 --reason ok --approver alice --relayed-via \"a b\" --as implementer --actor impl", "canon scenarios retire auth.login.01 --reason ok --approver alice --relayed-via \"a(b\" --as implementer --actor impl"],
+                },
+                Validator {
+                    arguments: &["relayed-via", "actor"],
+                    code: "INPUT_INVALID",
+                    description: ACTOR_DESCRIPTION,
+                    rejects: &["canon scenarios retire auth.login.01 --reason ok --approver alice --relayed-via ask --as implementer", "canon scenarios retire auth.login.01 --reason ok --approver alice --relayed-via ask --as implementer --actor \"a b\""],
+                },
+            ],
+        ),
+        (
+            "scenarios supersede",
+            &[
+                Validator {
+                    arguments: &["relayed-via", "as"],
+                    code: "INPUT_INVALID",
+                    description: ROLE_DESCRIPTION,
+                    rejects: &["canon scenarios supersede auth.login.01 --by auth.oauth.01 --reason ok --approver alice --relayed-via ask --actor impl"],
+                },
+                Validator {
+                    arguments: &["relayed-via"],
+                    code: "INPUT_INVALID",
+                    description: VIA_DESCRIPTION,
+                    rejects: &["canon scenarios supersede auth.login.01 --by auth.oauth.01 --reason ok --approver alice --relayed-via \"a b\" --as implementer --actor impl", "canon scenarios supersede auth.login.01 --by auth.oauth.01 --reason ok --approver alice --relayed-via \"a(b\" --as implementer --actor impl"],
+                },
+                Validator {
+                    arguments: &["relayed-via", "actor"],
+                    code: "INPUT_INVALID",
+                    description: ACTOR_DESCRIPTION,
+                    rejects: &["canon scenarios supersede auth.login.01 --by auth.oauth.01 --reason ok --approver alice --relayed-via ask --as implementer", "canon scenarios supersede auth.login.01 --by auth.oauth.01 --reason ok --approver alice --relayed-via ask --as implementer --actor \"a b\""],
+                },
+            ],
+        ),
         ("features create", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: SURFACE, rejects: &["canon features create --id auth --title Login", "canon features create --id auth.login.01 --title Login"] }]),
         ("prompts create", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: NAME_AT_VERSION, rejects: &["canon prompts create --id reviewer --manifest prompts.json", "canon prompts create --id a@b@c --manifest prompts.json"] }]),
         ("prompts get", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: NAME_AT_VERSION, rejects: &["canon prompts get reviewer", "canon prompts get reviewer@"] }]),

@@ -233,7 +233,8 @@
         "finding",
         "change_state",
         "workflow_event",
-        "preservation_event"
+        "preservation_event",
+        "scenario_state"
       ]
     },
     "RoleId": {

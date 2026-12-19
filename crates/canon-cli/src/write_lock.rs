@@ -137,6 +137,8 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("reviews change", Holds::Always, RECORD_WRITER),
     ("reviews scenario", Holds::Always, RECORD_WRITER),
     ("scenarios create", Holds::Always, "appends a scenario to a .feature file under a spec root, which `migrate` moves"),
+    ("scenarios retire", Holds::Always, RECORD_WRITER),
+    ("scenarios supersede", Holds::Always, RECORD_WRITER),
     ("skills-install", Holds::Always, "writes the skill files and the install lock, which `migrate` rewrites"),
     ("subjects adopt", Holds::Always, RECORD_WRITER),
     ("subjects create", Holds::Always, RECORD_WRITER),

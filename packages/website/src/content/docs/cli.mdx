@@ -278,11 +278,13 @@ Record an attributed review verdict.
 ### `canon scenarios`
 
 {/* canon:generated cli-scenarios begin */}
-Add a tagged scenario to a .feature spec file.
+Create, retire, or supersede tagged scenarios.
 
 | Command | Operands | Required options | Effect | Example |
 |---|---|---|---|---|
 | `canon scenarios create` | none | `--id <ID>`, `--title <TEXT>` | write: Append a tagged scenario stub to its .feature file (created if missing); many at once with `--input` | `canon scenarios create --id auth.login.02 --title "Sign out" --feature .canon/specs/kind=feature/area=auth/login.feature --json` |
+| `canon scenarios retire` | `<id>` | `--reason <TEXT>`, `--approver <NAME>` | write: Retire a scenario whose behavior was intentionally removed (a human's decision; keeps ledger history and drops from dangling) | `canon scenarios retire auth.login.01 --reason "legacy flow removed" --ref https://example.com/pr/42 --approver alice --json` |
+| `canon scenarios supersede` | `<id>` | `--by <SCENARIO_ID>`, `--reason <TEXT>`, `--approver <NAME>` | write: Supersede a scenario with one or more active replacement scenario ids (a human's decision; records queryable lineage) | `canon scenarios supersede auth.login.01 --by auth.login.02 --reason "replaced by oauth flow" --ref https://example.com/pr/42 --approver alice --json` |
 {/* canon:generated cli-scenarios end */}
 
 ### `canon skills`

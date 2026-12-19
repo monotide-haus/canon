@@ -268,6 +268,8 @@ mod tests {
             format: None,
             case: None,
             outcome: None,
+            test_file: None,
+            test_symbol: None,
         }
     }
 
@@ -278,6 +280,8 @@ mod tests {
             format: Some(ReportFormat::Junit),
             case: Some("c".into()),
             outcome: Some(outcome),
+            test_file: None,
+            test_symbol: None,
         }
     }
 
@@ -332,6 +336,7 @@ mod tests {
             corpus_violations: Vec::new(),
             tombstoned_scenarios: BTreeSet::default(),
             change_states: Vec::new(),
+            scenario_states: Vec::new(),
             set_aside: SetAside::default(),
             strategy_items: Vec::new(),
             preservation_events: Vec::new(),

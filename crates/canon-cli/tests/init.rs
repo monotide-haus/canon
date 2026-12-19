@@ -1449,6 +1449,23 @@ fn change_drop_23_this_repos_gitignore_does_not_ignore_change_state_records() {
         ),
         "a staged preservation_event record stays local"
     );
+    assert!(
+        !ignored(
+            dir.path(),
+            ".canon/ledger/kind=scenario_state/canon_auth.login.01_0123abcd.json"
+        ),
+        "a scenario_state record is tracked: `!.canon/ledger/kind=scenario_state/`"
+    );
+    assert!(own
+        .lines()
+        .any(|line| line.trim() == "!.canon/ledger/kind=scenario_state/"));
+    assert!(
+        ignored(
+            dir.path(),
+            ".canon/ledger/_staging/kind=scenario_state/canon_auth.login.01_0123abcd.json"
+        ),
+        "a staged scenario_state record stays local"
+    );
 }
 
 /// change.drop.23 (failure path): a `.gitignore` that ignores `.canon/ledger/*` without re-including `change_state` hides its records; that is why the

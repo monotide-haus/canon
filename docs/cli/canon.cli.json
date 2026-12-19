@@ -398,7 +398,7 @@
           },
           {
             "collection": "scenarios",
-            "summary": "Add a tagged scenario to a .feature spec file"
+            "summary": "Create, retire, or supersede tagged scenarios"
           },
           {
             "collection": "strategies",
@@ -848,6 +848,18 @@
             "effect": "write",
             "operation": "scenarios.create",
             "summary": "Append a tagged scenario stub to its .feature file (created if missing); many at once with `--input`"
+          },
+          {
+            "effect": "write",
+            "on": "item",
+            "operation": "scenarios.retire",
+            "summary": "Retire a scenario whose behavior was intentionally removed (a human's decision; keeps ledger history and drops from dangling)"
+          },
+          {
+            "effect": "write",
+            "on": "item",
+            "operation": "scenarios.supersede",
+            "summary": "Supersede a scenario with one or more active replacement scenario ids (a human's decision; records queryable lineage)"
           },
           {
             "effect": "read",
@@ -12489,6 +12501,14 @@
           },
           {
             "cli": {
+              "valueName": "FILE"
+            },
+            "help": "Source test file inside the repository backing a `--report` whose runner omits file metadata (checked by `canon gate check`)",
+            "name": "testFile",
+            "valueType": "path"
+          },
+          {
+            "cli": {
               "valueName": "LEVEL"
             },
             "help": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`",
@@ -12586,6 +12606,16 @@
             "help": "--report-case names a case of a --report.",
             "if": {
               "name": "reportCase"
+            },
+            "require": [
+              "report"
+            ],
+            "rule": "requires"
+          },
+          {
+            "help": "--test-file names the source test file of a --report.",
+            "if": {
+              "name": "testFile"
             },
             "require": [
               "report"
@@ -12733,6 +12763,7 @@
           "REPO_LOCK_UNAVAILABLE",
           "REPO_UNAVAILABLE",
           "ROLE_INVALID",
+          "SCENARIO_CONFLICT",
           "SERIALIZE_FAILED",
           "SPEC_ROOT_NOT_FOUND",
           "STORAGE_FILE_CONFLICT",
@@ -13444,6 +13475,10 @@
               "task": {
                 "description": "Plan task this evidence attests to (<change_id>#<n>); required unless --scenario is given",
                 "pattern": "^[a-z0-9]+(-[a-z0-9]+)*#[0-9]+(\\.[0-9]+)*$",
+                "type": "string"
+              },
+              "testFile": {
+                "description": "Source test file inside the repository backing a `--report` whose runner omits file metadata (checked by `canon gate check`)",
                 "type": "string"
               },
               "validation": {
@@ -16168,7 +16203,8 @@
               "finding",
               "change_state",
               "workflow_event",
-              "preservation_event"
+              "preservation_event",
+              "scenario_state"
             ],
             "required": true,
             "valueType": "enum"
@@ -16856,7 +16892,8 @@
                   "finding",
                   "change_state",
                   "workflow_event",
-                  "preservation_event"
+                  "preservation_event",
+                  "scenario_state"
                 ],
                 "type": "string"
               },
@@ -20640,7 +20677,8 @@
               "finding",
               "change_state",
               "workflow_event",
-              "preservation_event"
+              "preservation_event",
+              "scenario_state"
             ],
             "type": "string"
           },
@@ -25362,7 +25400,8 @@
               "finding",
               "change_state",
               "workflow_event",
-              "preservation_event"
+              "preservation_event",
+              "scenario_state"
             ],
             "required": true,
             "valueType": "enum"
@@ -25402,7 +25441,7 @@
             "name": "change"
           },
           {
-            "help": "Scope --kind change/task/subject by status field; for --kind change_state one of deferred, dropped, reopened, approved (other kinds exit 2)",
+            "help": "Scope --kind change/task/subject by status field; for --kind change_state one of deferred, dropped, reopened, approved; for --kind scenario_state one of retired, superseded (other kinds exit 2)",
             "name": "status"
           },
           {
@@ -25464,6 +25503,7 @@
             "if": {
               "in": [
                 "scenario",
+                "scenario_state",
                 "run",
                 "handoff",
                 "divergence",
@@ -25482,7 +25522,7 @@
             "forbid": [
               "status"
             ],
-            "help": "`--status` applies only to `--kind change`, `--kind task`, `--kind subject` and `--kind change_state`.",
+            "help": "`--status` applies only to `--kind change`, `--kind task`, `--kind subject`, `--kind change_state` and `--kind scenario_state`.",
             "if": {
               "in": [
                 "scenario",
@@ -25510,6 +25550,7 @@
                 "change",
                 "task",
                 "scenario",
+                "scenario_state",
                 "run",
                 "handoff",
                 "review",
@@ -25695,6 +25736,7 @@
                 "subject_id",
                 "subject_ids",
                 "summary",
+                "superseded_by",
                 "supersedes",
                 "surface_ref",
                 "tags",
@@ -25734,6 +25776,14 @@
           },
           {
             "arguments": [
+              "kind",
+              "status"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`--status` of `--kind scenario_state` is one of `retired`, `superseded`."
+          },
+          {
+            "arguments": [
               "since"
             ],
             "code": "INPUT_INVALID",
@@ -25763,6 +25813,12 @@
           [
             {
               "kind": "change_state",
+              "status": "open"
+            }
+          ],
+          [
+            {
+              "kind": "scenario_state",
               "status": "open"
             }
           ],
@@ -25862,7 +25918,8 @@
                   "finding",
                   "change_state",
                   "workflow_event",
-                  "preservation_event"
+                  "preservation_event",
+                  "scenario_state"
                 ],
                 "type": "string"
               },
@@ -25887,7 +25944,7 @@
                 "type": "string"
               },
               "status": {
-                "description": "Scope --kind change/task/subject by status field; for --kind change_state one of deferred, dropped, reopened, approved (other kinds exit 2)",
+                "description": "Scope --kind change/task/subject by status field; for --kind change_state one of deferred, dropped, reopened, approved; for --kind scenario_state one of retired, superseded (other kinds exit 2)",
                 "type": "string"
               }
             },
@@ -25919,6 +25976,17 @@
                 },
                 "type": "array"
               },
+              "retired": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RetiredSummary"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Historical references whose scenarios were intentionally retired or superseded (omitted when zero)."
+              },
               "unchecked": {
                 "description": "Why nothing was checked, when the sources could not be read.",
                 "type": [
@@ -25941,10 +26009,10 @@
                 "description": "a member of the records of: handoff"
               },
               "activity": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event"
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state"
               },
               "actor": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event"
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state"
               },
               "answers": {
                 "description": "a member of the records of: workflow_event"
@@ -25953,13 +26021,13 @@
                 "description": "a member of the records of: evidence"
               },
               "approver": {
-                "description": "a member of the records of: change_state"
+                "description": "a member of the records of: change_state, scenario_state"
               },
               "artifacts": {
                 "description": "a member of the records of: review"
               },
               "at": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event"
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state"
               },
               "attachments": {
                 "description": "a member of the records of: evidence"
@@ -25968,7 +26036,7 @@
                 "description": "a member of the records of: evidence"
               },
               "authority": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event"
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state"
               },
               "body": {
                 "description": "a member of the records of: handoff"
@@ -26019,7 +26087,7 @@
                 "description": "a member of the records of: divergence, preservation_event"
               },
               "digest": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event"
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state"
               },
               "disposition": {
                 "description": "a member of the records of: finding"
@@ -26085,7 +26153,7 @@
                 "description": "a member of the records of: finding"
               },
               "kind": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event"
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state"
               },
               "lane": {
                 "description": "a member of the records of: scenario"
@@ -26115,7 +26183,7 @@
                 "description": "a member of the records of: preservation_event"
               },
               "on_behalf_of": {
-                "description": "a member of the records of: change_state, preservation_event"
+                "description": "a member of the records of: change_state, preservation_event, scenario_state"
               },
               "openspec_change_slug": {
                 "description": "a member of the records of: handoff"
@@ -26154,7 +26222,7 @@
                 "description": "a member of the records of: trajectory"
               },
               "project_id": {
-                "description": "a member of the records of: scenario, review, divergence, evidence"
+                "description": "a member of the records of: scenario, review, divergence, evidence, scenario_state"
               },
               "promotion_approval": {
                 "description": "a member of the records of: strategy_item"
@@ -26169,22 +26237,22 @@
                 "description": "a member of the records of: review"
               },
               "quoted_from": {
-                "description": "a member of the records of: change_state, preservation_event"
+                "description": "a member of the records of: change_state, preservation_event, scenario_state"
               },
               "rationale": {
                 "description": "a member of the records of: workflow_event"
               },
               "reason": {
-                "description": "a member of the records of: finding, change_state"
+                "description": "a member of the records of: finding, change_state, scenario_state"
               },
               "refs": {
-                "description": "a member of the records of: change_state"
+                "description": "a member of the records of: change_state, scenario_state"
               },
               "regime_key": {
                 "description": "a member of the records of: strategy_item"
               },
               "relay": {
-                "description": "a member of the records of: change_state"
+                "description": "a member of the records of: change_state, scenario_state"
               },
               "removed": {
                 "description": "a member of the records of: scenario"
@@ -26247,7 +26315,7 @@
                 "description": "a member of the records of: scenario"
               },
               "scenario_id": {
-                "description": "a member of the records of: scenario, review, divergence, evidence"
+                "description": "a member of the records of: scenario, review, divergence, evidence, scenario_state"
               },
               "scenario_ids": {
                 "description": "a member of the records of: finding"
@@ -26256,7 +26324,7 @@
                 "description": "a member of the records of: task"
               },
               "schema": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event"
+                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state"
               },
               "seq": {
                 "description": "a member of the records of: handoff, finding, workflow_event"
@@ -26280,7 +26348,7 @@
                 "description": "a member of the records of: run"
               },
               "state": {
-                "description": "a member of the records of: handoff, change_state"
+                "description": "a member of the records of: handoff, change_state, scenario_state"
               },
               "status": {
                 "description": "a member of the records of: change, task, run, divergence, subject"
@@ -26308,6 +26376,9 @@
               },
               "summary": {
                 "description": "a member of the records of: change, subject, finding"
+              },
+              "superseded_by": {
+                "description": "a member of the records of: scenario_state"
               },
               "supersedes": {
                 "description": "a member of the records of: change_state"
@@ -26447,6 +26518,29 @@
             "required": [
               "done",
               "total"
+            ],
+            "type": "object"
+          },
+          "RetiredSummary": {
+            "description": "References pointing at intentionally retired or superseded scenarios (kept out of `dangling`).",
+            "properties": {
+              "byState": {
+                "additionalProperties": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              "count": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "count",
+              "byState"
             ],
             "type": "object"
           }
@@ -32269,6 +32363,7 @@
           "REPO_UNAVAILABLE",
           "ROLE_INVALID",
           "SCAFFOLD_ARGUMENT_INVALID",
+          "SCENARIO_CONFLICT",
           "SCENARIO_TAG_EXISTS",
           "SPEC_ROOT_NOT_FOUND",
           "SPEC_ROOT_REQUIRED",
@@ -32583,6 +32678,1360 @@
     },
     {
       "arguments": {
+        "operation": "scenarios.retire"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0
+            },
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]+$"
+            },
+            "help": "The scenario id to retire (<area>.<surface>.<nn>)",
+            "name": "id",
+            "required": true
+          },
+          "reason",
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$"
+            },
+            "help": "Decision reference (ADR, PR, issue URL, commit; repeatable)",
+            "name": "ref",
+            "repeatable": true
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Who decided (the human, not the agent)",
+            "name": "approver",
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "PROJECT_ID"
+            },
+            "domain": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "help": "Spec corpus root id; required only when canon.yaml configures more than one spec root and the scenario cannot be inferred uniquely",
+            "name": "project"
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`)",
+            "name": "relayedVia"
+          },
+          {
+            "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$"
+            },
+            "help": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL)",
+            "name": "relayRef"
+          },
+          {
+            "cli": {
+              "env": "CANON_ACTOR",
+              "valueName": "ACTOR_ID"
+            },
+            "defaultNote": "the CANON_ACTOR environment variable, with --relayed-via",
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "With --relayed-via, the agent's actor id (default: CANON_ACTOR)",
+            "name": "actor"
+          },
+          {
+            "cli": {
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The acting session (recorded as actor.session_id); optional",
+            "name": "session"
+          },
+          "repo",
+          {
+            "help": "Validate fully and report what would be written, without writing anything",
+            "name": "dryRun",
+            "valueType": "boolean"
+          },
+          "as"
+        ],
+        "constraints": [
+          {
+            "if": {
+              "name": "actor"
+            },
+            "require": [
+              "relayedVia"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "relayRef"
+            },
+            "require": [
+              "relayedVia"
+            ],
+            "rule": "requires"
+          }
+        ],
+        "effect": "write",
+        "effectNote": "in remote mode (`storage.mode: remote`) the write is one records commit, pushed to the canon server's records repository before the command answers",
+        "errors": [
+          "ACTOR_DENIED",
+          "APPROVAL_INVALID",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_BRANCH_DENIED",
+          "REMOTE_BRANCH_REQUIRED",
+          "REMOTE_CREDENTIAL_EXPIRED",
+          "REMOTE_CREDENTIAL_REQUIRED",
+          "REMOTE_DENIED",
+          "REMOTE_DRAFT_CONFLICT",
+          "REMOTE_FORGE_UNSUPPORTED",
+          "REMOTE_LAYOUT_UNSUPPORTED",
+          "REMOTE_PUSH_FAILED",
+          "REMOTE_PUSH_INCOMPLETE",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_TREE_CONFLICT",
+          "REMOTE_UNAVAILABLE",
+          "REMOTE_WORKTREE_CONFLICT",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "SCENARIO_CONFLICT",
+          "SCENARIO_NOT_FOUND",
+          "SPEC_ROOT_NOT_FOUND",
+          "SPEC_ROOT_REQUIRED",
+          "STORAGE_FILE_CONFLICT",
+          "STORAGE_MIGRATION_REQUIRED",
+          "UPSTREAM_UNAVAILABLE",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID"
+        ],
+        "examples": [
+          {
+            "approver": "alice",
+            "id": "auth.login.01",
+            "reason": "legacy flow removed",
+            "ref": [
+              "https://example.com/pr/42"
+            ]
+          }
+        ],
+        "idempotency": "replay-safe",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "item",
+        "operation": "scenarios.retire",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/ScenarioRetireReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchScenarioRetireReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Retire a scenario whose behavior was intentionally removed (a human's decision; keeps ledger history and drops from dangling)",
+        "validators": [
+          {
+            "arguments": [
+              "relayedVia",
+              "as"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`--relayed-via` records a human's answer on behalf of an agent: a role is declared, with `--as` or the `CANON_ROLE` variable."
+          },
+          {
+            "arguments": [
+              "relayedVia"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`--relayed-via` names the tool the human was asked with as one word: no white space, parenthesis or quote (the `Approved:` line writes it as `via <tool>`)."
+          },
+          {
+            "arguments": [
+              "relayedVia",
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "A relayed approval names the agent that recorded it: `--actor`, else the `CANON_ACTOR` variable, is given and is one word."
+          }
+        ],
+        "x-canon": {
+          "roles": []
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "scenarios.retire",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "scenarios.retire",
+        "rejects": [
+          [
+            {
+              "actor": "impl",
+              "approver": "alice",
+              "id": "auth.login.01",
+              "reason": "ok",
+              "relayedVia": "ask"
+            }
+          ],
+          [
+            {
+              "actor": "impl",
+              "approver": "alice",
+              "as": "implementer",
+              "id": "auth.login.01",
+              "reason": "ok",
+              "relayedVia": "a b"
+            },
+            {
+              "actor": "impl",
+              "approver": "alice",
+              "as": "implementer",
+              "id": "auth.login.01",
+              "reason": "ok",
+              "relayedVia": "a(b"
+            }
+          ],
+          [
+            {
+              "approver": "alice",
+              "as": "implementer",
+              "id": "auth.login.01",
+              "reason": "ok",
+              "relayedVia": "ask"
+            },
+            {
+              "actor": "a b",
+              "approver": "alice",
+              "as": "implementer",
+              "id": "auth.login.01",
+              "reason": "ok",
+              "relayedVia": "ask"
+            }
+          ]
+        ],
+        "schemas": {
+          "ApprovalRelay": {
+            "description": "How an approval reached canon when an agent recorded it for a human\n(0.32): the agent's declared role and actor, the tool the human was asked\nwith, and, where the record has no field of its own for them, the human's\nname and answer. Written only for a relayed approval; a record without it\nis the human's own.",
+            "properties": {
+              "actor": {
+                "description": "The agent's actor id.",
+                "type": "string"
+              },
+              "answer": {
+                "description": "The human's answer as given, when the record holds it nowhere else.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "approver": {
+                "description": "The human's name, when the record holds it nowhere else.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "role": {
+                "description": "The role the recording agent declared (`--as` / `CANON_ROLE`).",
+                "type": "string"
+              },
+              "tool": {
+                "description": "The tool the human was asked with (`ask`, `AskUserQuestion`, `chat`).",
+                "type": "string"
+              }
+            },
+            "required": [
+              "role",
+              "actor",
+              "tool"
+            ],
+            "type": "object"
+          },
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ScenarioStateReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "BatchScenarioRetireReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "With --relayed-via, the agent's actor id (default: CANON_ACTOR)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "approver": {
+                "description": "Who decided (the human, not the agent)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "dryRun": {
+                "description": "Validate fully and report what would be written, without writing anything",
+                "type": "boolean"
+              },
+              "id": {
+                "description": "The scenario id to retire (<area>.<surface>.<nn>)",
+                "pattern": "^[A-Za-z0-9._~:@-]+$",
+                "type": "string"
+              },
+              "project": {
+                "description": "Spec corpus root id; required only when canon.yaml configures more than one spec root and the scenario cannot be inferred uniquely",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Why, in the human's words (one line)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "ref": {
+                "description": "Decision reference (ADR, PR, issue URL, commit; repeatable)",
+                "items": {
+                  "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "relayRef": {
+                "description": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL)",
+                "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$",
+                "type": "string"
+              },
+              "relayedVia": {
+                "description": "Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "session": {
+                "description": "The acting session (recorded as actor.session_id); optional",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "reason",
+              "approver"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "RecordsKept": {
+            "description": "How many historical records of this scenario stay intact in the ledger.",
+            "properties": {
+              "divergences": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "evidence": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "reviews": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "evidence",
+              "reviews",
+              "divergences"
+            ],
+            "type": "object"
+          },
+          "ScenarioRetireReport": {
+            "description": "Report emitted by `canon scenarios retire` and `canon scenarios supersede`.",
+            "properties": {
+              "approver": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "dryRun": {
+                "description": "True under `--dry-run`: nothing was written.",
+                "type": "boolean"
+              },
+              "featurePresent": {
+                "description": "True when the scenario is still declared in a `.feature` file.",
+                "type": "boolean"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "recordsKept": {
+                "$ref": "#/schemas/RecordsKept"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "relay": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ApprovalRelay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scenarioId": {
+                "type": "string"
+              },
+              "state": {
+                "description": "`retired` or `superseded`.",
+                "type": "string"
+              },
+              "supersededBy": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unchanged": {
+                "description": "True when an identical decision was already recorded and nothing was written.",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "projectId",
+              "scenarioId",
+              "state",
+              "reason",
+              "approver",
+              "at",
+              "recordsKept",
+              "featurePresent"
+            ],
+            "title": "ScenarioStateReport",
+            "type": "object"
+          },
+          "ScenarioStateReport": {
+            "description": "Report emitted by `canon scenarios retire` and `canon scenarios supersede`.",
+            "properties": {
+              "approver": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "dryRun": {
+                "description": "True under `--dry-run`: nothing was written.",
+                "type": "boolean"
+              },
+              "featurePresent": {
+                "description": "True when the scenario is still declared in a `.feature` file.",
+                "type": "boolean"
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "recordsKept": {
+                "$ref": "#/schemas/RecordsKept"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "relay": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ApprovalRelay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scenarioId": {
+                "type": "string"
+              },
+              "state": {
+                "description": "`retired` or `superseded`.",
+                "type": "string"
+              },
+              "supersededBy": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unchanged": {
+                "description": "True when an identical decision was already recorded and nothing was written.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "projectId",
+              "scenarioId",
+              "state",
+              "reason",
+              "approver",
+              "at",
+              "recordsKept",
+              "featurePresent"
+            ],
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "scenarios.supersede"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0
+            },
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]+$"
+            },
+            "help": "The scenario id to supersede (<area>.<surface>.<nn>)",
+            "name": "id",
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "SCENARIO_ID"
+            },
+            "domain": {
+              "pattern": "^[a-z0-9-]+\\.[a-z0-9-]+\\.[0-9]{2,}$"
+            },
+            "help": "Active replacement scenario id(s) (repeatable; at least one required)",
+            "name": "by",
+            "repeatable": true,
+            "required": true
+          },
+          "reason",
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$"
+            },
+            "help": "Decision reference (ADR, PR, issue URL, commit; repeatable)",
+            "name": "ref",
+            "repeatable": true
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Who decided (the human, not the agent)",
+            "name": "approver",
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "PROJECT_ID"
+            },
+            "domain": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "help": "Spec corpus root id; required only when canon.yaml configures more than one spec root and the scenario cannot be inferred uniquely",
+            "name": "project"
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`)",
+            "name": "relayedVia"
+          },
+          {
+            "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$"
+            },
+            "help": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL)",
+            "name": "relayRef"
+          },
+          {
+            "cli": {
+              "env": "CANON_ACTOR",
+              "valueName": "ACTOR_ID"
+            },
+            "defaultNote": "the CANON_ACTOR environment variable, with --relayed-via",
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "With --relayed-via, the agent's actor id (default: CANON_ACTOR)",
+            "name": "actor"
+          },
+          {
+            "cli": {
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The acting session (recorded as actor.session_id); optional",
+            "name": "session"
+          },
+          "repo",
+          {
+            "help": "Validate fully and report what would be written, without writing anything",
+            "name": "dryRun",
+            "valueType": "boolean"
+          },
+          "as"
+        ],
+        "constraints": [
+          {
+            "if": {
+              "name": "actor"
+            },
+            "require": [
+              "relayedVia"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "relayRef"
+            },
+            "require": [
+              "relayedVia"
+            ],
+            "rule": "requires"
+          }
+        ],
+        "effect": "write",
+        "effectNote": "in remote mode (`storage.mode: remote`) the write is one records commit, pushed to the canon server's records repository before the command answers",
+        "errors": [
+          "ACTOR_DENIED",
+          "APPROVAL_INVALID",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_BRANCH_DENIED",
+          "REMOTE_BRANCH_REQUIRED",
+          "REMOTE_CREDENTIAL_EXPIRED",
+          "REMOTE_CREDENTIAL_REQUIRED",
+          "REMOTE_DENIED",
+          "REMOTE_DRAFT_CONFLICT",
+          "REMOTE_FORGE_UNSUPPORTED",
+          "REMOTE_LAYOUT_UNSUPPORTED",
+          "REMOTE_PUSH_FAILED",
+          "REMOTE_PUSH_INCOMPLETE",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_TREE_CONFLICT",
+          "REMOTE_UNAVAILABLE",
+          "REMOTE_WORKTREE_CONFLICT",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "SCENARIO_CONFLICT",
+          "SCENARIO_NOT_FOUND",
+          "SPEC_ROOT_NOT_FOUND",
+          "SPEC_ROOT_REQUIRED",
+          "STORAGE_FILE_CONFLICT",
+          "STORAGE_MIGRATION_REQUIRED",
+          "UPSTREAM_UNAVAILABLE",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID"
+        ],
+        "examples": [
+          {
+            "approver": "alice",
+            "by": [
+              "auth.login.02"
+            ],
+            "id": "auth.login.01",
+            "reason": "replaced by oauth flow",
+            "ref": [
+              "https://example.com/pr/42"
+            ]
+          }
+        ],
+        "idempotency": "replay-safe",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "item",
+        "operation": "scenarios.supersede",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/ScenarioSupersedeReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchScenarioSupersedeReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Supersede a scenario with one or more active replacement scenario ids (a human's decision; records queryable lineage)",
+        "validators": [
+          {
+            "arguments": [
+              "relayedVia",
+              "as"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`--relayed-via` records a human's answer on behalf of an agent: a role is declared, with `--as` or the `CANON_ROLE` variable."
+          },
+          {
+            "arguments": [
+              "relayedVia"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`--relayed-via` names the tool the human was asked with as one word: no white space, parenthesis or quote (the `Approved:` line writes it as `via <tool>`)."
+          },
+          {
+            "arguments": [
+              "relayedVia",
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "A relayed approval names the agent that recorded it: `--actor`, else the `CANON_ACTOR` variable, is given and is one word."
+          }
+        ],
+        "x-canon": {
+          "roles": []
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "scenarios.supersede",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "scenarios.supersede",
+        "rejects": [
+          [
+            {
+              "actor": "impl",
+              "approver": "alice",
+              "by": [
+                "auth.oauth.01"
+              ],
+              "id": "auth.login.01",
+              "reason": "ok",
+              "relayedVia": "ask"
+            }
+          ],
+          [
+            {
+              "actor": "impl",
+              "approver": "alice",
+              "as": "implementer",
+              "by": [
+                "auth.oauth.01"
+              ],
+              "id": "auth.login.01",
+              "reason": "ok",
+              "relayedVia": "a b"
+            },
+            {
+              "actor": "impl",
+              "approver": "alice",
+              "as": "implementer",
+              "by": [
+                "auth.oauth.01"
+              ],
+              "id": "auth.login.01",
+              "reason": "ok",
+              "relayedVia": "a(b"
+            }
+          ],
+          [
+            {
+              "approver": "alice",
+              "as": "implementer",
+              "by": [
+                "auth.oauth.01"
+              ],
+              "id": "auth.login.01",
+              "reason": "ok",
+              "relayedVia": "ask"
+            },
+            {
+              "actor": "a b",
+              "approver": "alice",
+              "as": "implementer",
+              "by": [
+                "auth.oauth.01"
+              ],
+              "id": "auth.login.01",
+              "reason": "ok",
+              "relayedVia": "ask"
+            }
+          ]
+        ],
+        "schemas": {
+          "ApprovalRelay": {
+            "description": "How an approval reached canon when an agent recorded it for a human\n(0.32): the agent's declared role and actor, the tool the human was asked\nwith, and, where the record has no field of its own for them, the human's\nname and answer. Written only for a relayed approval; a record without it\nis the human's own.",
+            "properties": {
+              "actor": {
+                "description": "The agent's actor id.",
+                "type": "string"
+              },
+              "answer": {
+                "description": "The human's answer as given, when the record holds it nowhere else.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "approver": {
+                "description": "The human's name, when the record holds it nowhere else.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "role": {
+                "description": "The role the recording agent declared (`--as` / `CANON_ROLE`).",
+                "type": "string"
+              },
+              "tool": {
+                "description": "The tool the human was asked with (`ask`, `AskUserQuestion`, `chat`).",
+                "type": "string"
+              }
+            },
+            "required": [
+              "role",
+              "actor",
+              "tool"
+            ],
+            "type": "object"
+          },
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ScenarioStateReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "BatchScenarioSupersedeReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "With --relayed-via, the agent's actor id (default: CANON_ACTOR)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "approver": {
+                "description": "Who decided (the human, not the agent)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "by": {
+                "description": "Active replacement scenario id(s) (repeatable; at least one required)",
+                "items": {
+                  "pattern": "^[a-z0-9-]+\\.[a-z0-9-]+\\.[0-9]{2,}$",
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "dryRun": {
+                "description": "Validate fully and report what would be written, without writing anything",
+                "type": "boolean"
+              },
+              "id": {
+                "description": "The scenario id to supersede (<area>.<surface>.<nn>)",
+                "pattern": "^[A-Za-z0-9._~:@-]+$",
+                "type": "string"
+              },
+              "project": {
+                "description": "Spec corpus root id; required only when canon.yaml configures more than one spec root and the scenario cannot be inferred uniquely",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Why, in the human's words (one line)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "ref": {
+                "description": "Decision reference (ADR, PR, issue URL, commit; repeatable)",
+                "items": {
+                  "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "relayRef": {
+                "description": "With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL)",
+                "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$",
+                "type": "string"
+              },
+              "relayedVia": {
+                "description": "Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "session": {
+                "description": "The acting session (recorded as actor.session_id); optional",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "by",
+              "reason",
+              "approver"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "RecordsKept": {
+            "description": "How many historical records of this scenario stay intact in the ledger.",
+            "properties": {
+              "divergences": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "evidence": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "reviews": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "evidence",
+              "reviews",
+              "divergences"
+            ],
+            "type": "object"
+          },
+          "ScenarioStateReport": {
+            "description": "Report emitted by `canon scenarios retire` and `canon scenarios supersede`.",
+            "properties": {
+              "approver": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "dryRun": {
+                "description": "True under `--dry-run`: nothing was written.",
+                "type": "boolean"
+              },
+              "featurePresent": {
+                "description": "True when the scenario is still declared in a `.feature` file.",
+                "type": "boolean"
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "recordsKept": {
+                "$ref": "#/schemas/RecordsKept"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "relay": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ApprovalRelay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scenarioId": {
+                "type": "string"
+              },
+              "state": {
+                "description": "`retired` or `superseded`.",
+                "type": "string"
+              },
+              "supersededBy": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unchanged": {
+                "description": "True when an identical decision was already recorded and nothing was written.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "projectId",
+              "scenarioId",
+              "state",
+              "reason",
+              "approver",
+              "at",
+              "recordsKept",
+              "featurePresent"
+            ],
+            "type": "object"
+          },
+          "ScenarioSupersedeReport": {
+            "description": "Report emitted by `canon scenarios retire` and `canon scenarios supersede`.",
+            "properties": {
+              "approver": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "dryRun": {
+                "description": "True under `--dry-run`: nothing was written.",
+                "type": "boolean"
+              },
+              "featurePresent": {
+                "description": "True when the scenario is still declared in a `.feature` file.",
+                "type": "boolean"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "recordsKept": {
+                "$ref": "#/schemas/RecordsKept"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "relay": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ApprovalRelay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scenarioId": {
+                "type": "string"
+              },
+              "state": {
+                "description": "`retired` or `superseded`.",
+                "type": "string"
+              },
+              "supersededBy": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unchanged": {
+                "description": "True when an identical decision was already recorded and nothing was written.",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "projectId",
+              "scenarioId",
+              "state",
+              "reason",
+              "approver",
+              "at",
+              "recordsKept",
+              "featurePresent"
+            ],
+            "title": "ScenarioStateReport",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "schema"
       },
       "data": {
@@ -32791,6 +34240,7 @@
               "change_state",
               "workflow_event",
               "preservation_event",
+              "scenario_state",
               "brief"
             ],
             "repeatable": true,
@@ -32962,6 +34412,7 @@
                     "change_state",
                     "workflow_event",
                     "preservation_event",
+                    "scenario_state",
                     "brief"
                   ],
                   "type": "string"
@@ -34921,6 +36372,17 @@
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
+              },
+              "retired": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RetiredSummary"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Historical references whose scenarios were intentionally retired or superseded (omitted when zero)."
               }
             },
             "required": [
@@ -35202,6 +36664,29 @@
               "scope",
               "distinct_actor",
               "block_on_findings"
+            ],
+            "type": "object"
+          },
+          "RetiredSummary": {
+            "description": "References pointing at intentionally retired or superseded scenarios (kept out of `dangling`).",
+            "properties": {
+              "byState": {
+                "additionalProperties": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              "count": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "count",
+              "byState"
             ],
             "type": "object"
           },
@@ -37420,7 +38905,8 @@
               "finding",
               "change_state",
               "workflow_event",
-              "preservation_event"
+              "preservation_event",
+              "scenario_state"
             ],
             "type": "string"
           },
@@ -38307,7 +39793,8 @@
               "finding",
               "change_state",
               "workflow_event",
-              "preservation_event"
+              "preservation_event",
+              "scenario_state"
             ],
             "type": "string"
           },
@@ -39008,7 +40495,8 @@
               "finding",
               "change_state",
               "workflow_event",
-              "preservation_event"
+              "preservation_event",
+              "scenario_state"
             ],
             "type": "string"
           },
@@ -39912,7 +41400,8 @@
               "finding",
               "change_state",
               "workflow_event",
-              "preservation_event"
+              "preservation_event",
+              "scenario_state"
             ],
             "type": "string"
           },
@@ -40489,7 +41978,8 @@
               "finding",
               "change_state",
               "workflow_event",
-              "preservation_event"
+              "preservation_event",
+              "scenario_state"
             ],
             "type": "string"
           },
@@ -41331,7 +42821,7 @@
               "valueName": "TRACE_ID"
             },
             "domain": {
-              "pattern": "^\\p{White_Space}*([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9A-Fa-f]{7,40}|[^\u0000]+_[0-9]+_[0-9]+)\\p{White_Space}*$"
+              "pattern": "^\\p{White_Space}*([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9A-Fa-f]{7,40}|[^\u0000]+_[0-9]+_[0-9]+|[a-z0-9-]+\\.[a-z0-9-]+\\.[0-9]{2,})\\p{White_Space}*$"
             },
             "help": "A review id (26 characters), a commit sha (7 to 40 hex digits, the first characters are enough) or a finding key (`<change>_<round>_<seq>`, as `canon query --kind finding` shows it)",
             "name": "trace",
@@ -41457,7 +42947,7 @@
               },
               "trace": {
                 "description": "A review id (26 characters), a commit sha (7 to 40 hex digits, the first characters are enough) or a finding key (`<change>_<round>_<seq>`, as `canon query --kind finding` shows it)",
-                "pattern": "^\\p{White_Space}*([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9A-Fa-f]{7,40}|[^\u0000]+_[0-9]+_[0-9]+)\\p{White_Space}*$",
+                "pattern": "^\\p{White_Space}*([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9A-Fa-f]{7,40}|[^\u0000]+_[0-9]+_[0-9]+|[a-z0-9-]+\\.[a-z0-9-]+\\.[0-9]{2,})\\p{White_Space}*$",
                 "type": "string"
               }
             },
@@ -41471,7 +42961,8 @@
             "enum": [
               "review",
               "commit",
-              "finding"
+              "finding",
+              "scenario"
             ],
             "type": "string"
           },
@@ -42217,7 +43708,8 @@
               "finding",
               "change_state",
               "workflow_event",
-              "preservation_event"
+              "preservation_event",
+              "scenario_state"
             ],
             "type": "string"
           },
@@ -42899,7 +44391,8 @@
               "finding",
               "change_state",
               "workflow_event",
-              "preservation_event"
+              "preservation_event",
+              "scenario_state"
             ],
             "type": "string"
           },
@@ -44416,7 +45909,8 @@
               "finding",
               "change_state",
               "workflow_event",
-              "preservation_event"
+              "preservation_event",
+              "scenario_state"
             ],
             "type": "string"
           },
@@ -44965,7 +46459,8 @@
               "finding",
               "change_state",
               "workflow_event",
-              "preservation_event"
+              "preservation_event",
+              "scenario_state"
             ],
             "type": "string"
           },
@@ -45703,7 +47198,8 @@
               "finding",
               "change_state",
               "workflow_event",
-              "preservation_event"
+              "preservation_event",
+              "scenario_state"
             ],
             "type": "string"
           },
@@ -46572,9 +48068,21 @@
             "effect": "write",
             "operation": "scenarios.create",
             "summary": "Append a tagged scenario stub to its .feature file (created if missing); many at once with `--input`"
+          },
+          {
+            "effect": "write",
+            "on": "item",
+            "operation": "scenarios.retire",
+            "summary": "Retire a scenario whose behavior was intentionally removed (a human's decision; keeps ledger history and drops from dangling)"
+          },
+          {
+            "effect": "write",
+            "on": "item",
+            "operation": "scenarios.supersede",
+            "summary": "Supersede a scenario with one or more active replacement scenario ids (a human's decision; records queryable lineage)"
           }
         ],
-        "summary": "Add a tagged scenario to a .feature spec file"
+        "summary": "Create, retire, or supersede tagged scenarios"
       }
     },
     {
@@ -48941,6 +50449,45 @@
             "retryable": false
           },
           {
+            "code": "SCENARIO_CONFLICT",
+            "fix": "Inspect the reason (`ALREADY_CLOSED`, `CYCLE`, `FORKED_STATE`, `MISSING_REQUIRED_CASE`, `REPLACEMENT_NOT_ACTIVE`, `SELF_SUPERSEDE`) and adjust the target or replacement scenario ids.",
+            "meaning": "the scenario's lifecycle state or surface coverage does not allow the call: it is already retired/superseded, has a forked scenario_state, would leave an active surface missing a required case, supersedes itself, names a closed replacement, or creates a supersession cycle",
+            "reasons": [
+              {
+                "fix": "Use an active scenario id or pass the identical decision arguments for an idempotent repeat.",
+                "meaning": "the scenario is already retired or superseded in `.canon/ledger/kind=scenario_state/`",
+                "reason": "ALREADY_CLOSED"
+              },
+              {
+                "fix": "Point `--by` at an active scenario that does not transitively supersede this scenario.",
+                "meaning": "superseding this scenario by the requested replacement(s) creates a cycle",
+                "reason": "CYCLE"
+              },
+              {
+                "fix": "Resolve the conflicting duplicate in `.canon/ledger/kind=scenario_state/` before writing another decision.",
+                "meaning": "two or more conflicting `scenario_state` records exist for the same `(project_id, scenario_id)`",
+                "reason": "FORKED_STATE"
+              },
+              {
+                "fix": "Add another required-case scenario on that surface first, or close the remaining active scenarios on that surface.",
+                "meaning": "closing this scenario would leave its feature surface with active scenarios and no required case (such as `@case:failure`)",
+                "reason": "MISSING_REQUIRED_CASE"
+              },
+              {
+                "fix": "Point `--by` at an active scenario declared in the spec corpus.",
+                "meaning": "a `--by` replacement scenario is already retired or superseded",
+                "reason": "REPLACEMENT_NOT_ACTIVE"
+              },
+              {
+                "fix": "Pass one or more distinct active replacement scenario ids with `--by`.",
+                "meaning": "`--by` named the same scenario id being superseded",
+                "reason": "SELF_SUPERSEDE"
+              }
+            ],
+            "refused": true,
+            "retryable": false
+          },
+          {
             "code": "SCENARIO_INDEX_REQUIRED",
             "fix": "Run `canon inventory sync` so the scenario is indexed, or pass the id of a scenario the spec root declares.",
             "meaning": "an evidence or review call names a scenario that the scenario index does not hold; no record was written",
@@ -49871,6 +51418,11 @@
             "meaning": "a read command refreshed a stale scenario index from changed .feature files and reports what it wrote"
           },
           {
+            "code": "SCENARIO_STATE_GITIGNORED",
+            "fix": "Add `!.canon/ledger/kind=scenario_state/` to `.gitignore` so the lifecycle decision is committed.",
+            "meaning": "a `scenario_state` record was written under `.canon/ledger/kind=scenario_state/`, which the repository's `.gitignore` currently ignores"
+          },
+          {
             "code": "SCENARIO_SUBJECT_UNKNOWN",
             "fix": "Create the subject with `canon subjects create`, or correct the `@subject` tag.",
             "meaning": "scenarios are tagged `@subject:<id>` but no subject with that id exists"
@@ -50105,6 +51657,12 @@
         "kind": "preservation_event",
         "partition": "kind=preservation_event/{operation_id}_{digest8}.json",
         "schema": "crates/canon-model/schemas/preservation_event.schema.json",
+        "schemaVersion": 1
+      },
+      {
+        "kind": "scenario_state",
+        "partition": "kind=scenario_state/{project_id}_{scenario_id}_{digest8}.json",
+        "schema": "crates/canon-model/schemas/scenario_state.schema.json",
         "schemaVersion": 1
       }
     ]

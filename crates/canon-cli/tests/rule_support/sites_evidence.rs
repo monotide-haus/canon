@@ -22,6 +22,7 @@ pub const SITES: &[Site] = &[
     site("evidence.rs:run_add:INPUT_INVALID#1", Kind::Rule { command: "evidence add", rule: "forbids", arguments: &["validation", "verification"] }),
     site("evidence.rs:run_add:INPUT_INVALID#2", Kind::Rule { command: "evidence add", rule: "forbids", arguments: &["validation", "report"] }),
     site("evidence.rs:run_add:INPUT_INVALID#3", Kind::Unreachable("evidence add-all does not declare --validation in clap")),
+    site("evidence.rs:run_add:INPUT_INVALID#4", Kind::Rule { command: "evidence add", rule: "requires", arguments: &["test-file", "report"] }),
     site("evidence.rs:run_add:EVIDENCE_ARGUMENT_REQUIRED#2", Kind::Unreachable("run/evidence.rs resolves `--project` (the only spec root when none is given, a refusal when there are several: a precondition) before `run_add`")),
     site("evidence.rs:run_add:EVIDENCE_ARGUMENT_REQUIRED#3", Kind::Rule { command: "evidence add", rule: "requires", arguments: &["report-case", "report"] }),
     site("evidence.rs:run_add:EVIDENCE_APPROVAL_INVALID#2", Kind::Precondition("reads the file system: the detached signature file must be readable")),

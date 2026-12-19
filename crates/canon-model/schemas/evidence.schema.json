@@ -646,6 +646,20 @@
         "sha256": {
           "description": "64 lowercase hex characters: sha256 over the file's bytes.",
           "type": "string"
+        },
+        "test_file": {
+          "description": "Repository-relative `/`-separated source test file bound to this report case (additive).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "test_symbol": {
+          "description": "Concrete test function, case, or scenario-id token verified verbatim in `test_file` at bind time (additive).",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -765,7 +779,8 @@
         "finding",
         "change_state",
         "workflow_event",
-        "preservation_event"
+        "preservation_event",
+        "scenario_state"
       ]
     },
     "ReportFormat": {
