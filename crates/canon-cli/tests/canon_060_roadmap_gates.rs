@@ -605,7 +605,7 @@ fn roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled() {
             "--disposition",
             "open",
             "--introduced-unknown",
-            "--review-id",
+            "--review",
             "01ARZ3NDEKTSV4RRFFQ69G5FAV",
             "--actor",
             "rev-1",
