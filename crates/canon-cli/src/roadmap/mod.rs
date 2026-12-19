@@ -825,42 +825,35 @@ fn detect_dependency_cycles(
     known: &BTreeSet<String>,
     violations: &mut Vec<RoadmapViolation>,
 ) {
-    // 0 = unvisited, 1 = visiting, 2 = done
-    let mut color: BTreeMap<&str, u8> = BTreeMap::new();
-    let mut stack: Vec<&str> = Vec::new();
-    let mut reported: BTreeSet<String> = BTreeSet::new();
-
-    fn dfs<'a>(
-        node: &'a str,
+    struct DfsState<'a> {
         deps_map: &'a BTreeMap<String, Vec<String>>,
-        known: &BTreeSet<String>,
-        color: &mut BTreeMap<&'a str, u8>,
-        stack: &mut Vec<&'a str>,
-        reported: &mut BTreeSet<String>,
-        rel_label: &str,
-        violations: &mut Vec<RoadmapViolation>,
-    ) {
-        color.insert(node, 1);
-        stack.push(node);
-        if let Some(deps) = deps_map.get(node) {
+        known: &'a BTreeSet<String>,
+        color: BTreeMap<&'a str, u8>,
+        stack: Vec<&'a str>,
+        reported: BTreeSet<String>,
+        rel_label: &'a str,
+    }
+
+    fn dfs<'a>(node: &'a str, st: &mut DfsState<'a>, violations: &mut Vec<RoadmapViolation>) {
+        st.color.insert(node, 1);
+        st.stack.push(node);
+        if let Some(deps) = st.deps_map.get(node) {
             for dep in deps {
-                if !known.contains(dep) {
+                if !st.known.contains(dep) {
                     continue;
                 }
                 let dep_str = dep.as_str();
-                match color.get(dep_str).copied().unwrap_or(0) {
-                    0 => dfs(
-                        dep_str, deps_map, known, color, stack, reported, rel_label, violations,
-                    ),
+                match st.color.get(dep_str).copied().unwrap_or(0) {
+                    0 => dfs(dep_str, st, violations),
                     1 => {
-                        if let Some(pos) = stack.iter().position(|&n| n == dep_str) {
-                            let mut cycle: Vec<&str> = stack[pos..].to_vec();
+                        if let Some(pos) = st.stack.iter().position(|&n| n == dep_str) {
+                            let mut cycle: Vec<&str> = st.stack[pos..].to_vec();
                             cycle.push(dep_str);
                             let path_str = cycle.join(" -> ");
-                            if reported.insert(path_str.clone()) {
+                            if st.reported.insert(path_str.clone()) {
                                 violations.push(schema_violation(
                                     "ROADMAP_DEPENDENCY_CYCLE",
-                                    format!("{rel_label}#/milestones/{node}/dependsOn"),
+                                    format!("{}#/milestones/{node}/dependsOn", st.rel_label),
                                     format!("milestone dependency cycle detected: {path_str}"),
                                 ));
                             }
@@ -870,22 +863,22 @@ fn detect_dependency_cycles(
                 }
             }
         }
-        let _ = stack.pop();
-        color.insert(node, 2);
+        let _ = st.stack.pop();
+        st.color.insert(node, 2);
     }
 
+    let mut st = DfsState {
+        deps_map,
+        known,
+        color: BTreeMap::new(),
+        stack: Vec::new(),
+        reported: BTreeSet::new(),
+        rel_label,
+    };
+
     for node in deps_map.keys() {
-        if color.get(node.as_str()).copied().unwrap_or(0) == 0 {
-            dfs(
-                node.as_str(),
-                deps_map,
-                known,
-                &mut color,
-                &mut stack,
-                &mut reported,
-                rel_label,
-                violations,
-            );
+        if st.color.get(node.as_str()).copied().unwrap_or(0) == 0 {
+            dfs(node.as_str(), &mut st, violations);
         }
     }
 }
@@ -946,14 +939,14 @@ where
     for (i, item) in arr.iter().enumerate() {
         match item.as_str() {
             Some(s) if valid(s) => {
-                if !seen.insert(s.to_string()) {
+                if seen.insert(s.to_string()) {
+                    out.push(s.to_string());
+                } else {
                     violations.push(schema_violation(
                         "ROADMAP_INVALID_SCHEMA",
                         format!("{ptr}/{i}"),
                         format!("duplicate entry `{s}`"),
                     ));
-                } else {
-                    out.push(s.to_string());
                 }
             }
             _ => violations.push(schema_violation(

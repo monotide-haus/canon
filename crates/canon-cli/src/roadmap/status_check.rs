@@ -332,16 +332,15 @@ fn read_u64(
     ptr: &str,
     violations: &mut Vec<RoadmapViolation>,
 ) -> Option<u64> {
-    match obj.get(key).and_then(Value::as_u64) {
-        Some(n) => Some(n),
-        None => {
-            violations.push(schema_violation(
-                "ROADMAP_STATUS_INVALID",
-                format!("{ptr}/{key}"),
-                format!("`{key}` must be a non-negative integer"),
-            ));
-            None
-        }
+    if let Some(n) = obj.get(key).and_then(Value::as_u64) {
+        Some(n)
+    } else {
+        violations.push(schema_violation(
+            "ROADMAP_STATUS_INVALID",
+            format!("{ptr}/{key}"),
+            format!("`{key}` must be a non-negative integer"),
+        ));
+        None
     }
 }
 
@@ -354,7 +353,11 @@ fn check_freshness(
     now: DateTime<Utc>,
     violations: &mut Vec<RoadmapViolation>,
 ) -> bool {
-    let max_age = Duration::hours(cfg.max_status_age_hours.min(i64::MAX as u64 / 3600) as i64);
+    let max_age = Duration::hours(
+        cfg.max_status_age_hours
+            .min(i64::MAX.cast_unsigned() / 3600)
+            .cast_signed(),
+    );
     let future_skew = Duration::minutes(FUTURE_SKEW_MINUTES);
 
     let head_sha = match git_stdout(repo, &["rev-parse", "HEAD"]) {
