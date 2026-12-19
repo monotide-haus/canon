@@ -1,0 +1,28 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "planner"
+  },
+  "at": "2026-12-19T23:22:06.250281Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-60-1-migrate-fixes",
+  "code_tree": "de85bf19db2d81904d5589323016e725dce82841",
+  "digest": "sha256:0614df97b4db1d7c4b6740c293d864571cb3776a9f6bb7e34aeff52da149dae0",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-60-1-migrate-fixes/brief.md",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "brief revised in 933984d3b",
+  "resolution_code_tree": "de85bf19db2d81904d5589323016e725dce82841",
+  "resolution_sha": "933984d3b761bfba715b9fdbe8dc9b3c863c5111",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "e8a0f51d258a712a766f27090dd3c2d20322651a",
+  "reviewer": "brief-reviewer-1",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "F1 commit side names only migrate::run, but the success envelope is printed by rebuild_index via json_out::data (migrate.rs:1665-1667, no After), so meta.next=canon migrate needs a change there too; the 'stage 1 of 2 committed' line must not reach steps on the MIGRATION_INCOMPLETE paths (migrate.rs:1656, 1670-1674 and the stopped() exits 640-830) where nothing says stage 1 committed; brief must say where the line is added and what a stopped stage 1 reports",
+  "worktree_dirty": false
+}
