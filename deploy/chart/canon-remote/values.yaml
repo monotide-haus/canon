@@ -4,7 +4,7 @@ canonServer:
   image:
     repository: ghcr.io/monotide-haus/canon-server
     # the server goes out with the CLI of the same version, from the same tag
-    tag: "0.59.0"
+    tag: "0.60.0"
     # `sha256:<digest>` pins the image to the bytes the release pushed (its job summary, "canon-server image"); empty pulls by tag
     digest: ""
     pullPolicy: IfNotPresent

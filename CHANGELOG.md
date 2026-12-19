@@ -2,6 +2,17 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.60.0 (2026-12-20)
+
+Roadmap and status freshness gates, ledger-drift validation, and strict spec coverage/dangling-reference policy gates (`canon-0-60-roadmap-gates`, #310).
+
+### Added
+
+- `roadmap:` section in `canon.yaml` (`path`, `status_path`, `max_status_age_hours`, `status_self_files`, `require_present`) and `canon roadmap check` validating `spec/roadmap.json` v2 (forbidding manual `status` fields, verifying acyclic `dependsOn`, and checking `links.canon` / `links.changes` against the ledger) with canonical repo-root path containment (#310).
+- `spec/status.json` v3 validation with three-condition freshness (`HEAD` match, `status_self_files`-only commits since `status.commit`, and squash-merge freshness when `HEAD` modifies `status_path` within `[headCommittedAt - max_status_age_hours, +5m]`) plus six-field ledger-drift detection (`ROADMAP_STATUS_DRIFT`), integrated into `canon gate check` (`roadmap-invalid`, `roadmap-status-stale`, `roadmap-status-drift`) and `canon status` (#310).
+- Policy rules `spec_coverage.disallow_unowned` (blocking files outside declared subject paths) and `spec_coverage.disallow_dangling_references` (blocking unresolved cross-references in `canon gate check`) (#310).
+- Dogfooded repository roadmap and status artifacts (`spec/roadmap.json`, `scripts/gen_status.py`, `spec/status.json`) wired into `canon.yaml` (#310).
+
 ## 0.59.0 (2026-12-19)
 
 Record-format cutover and crash-safe migration (`0.58b`), authoritative `change_state` brief approvals, Ed25519 DSSE approval envelopes, PREMIS `preservation_event` audit trails, scenario retire/supersede lifecycle, test-target and review-session gates, and path-triggered workflow/diff gates (`canon-0-58b-migrate-dsse`, `canon-0-59-workflow-gates`, #301, #304, #305, #306, #307, #308).
