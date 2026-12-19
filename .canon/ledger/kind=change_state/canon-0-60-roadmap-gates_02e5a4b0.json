@@ -1,0 +1,21 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "secretariat",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-19T13:08:09.858475621Z",
+  "authority": "delegation:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2#orchestrator",
+  "brief_digest": "sha256:8bec4567431ad01fa8a1a92b5744ceeefe7cf911e9c8e0f04b413405780c1ae0",
+  "change_id": "canon-0-60-roadmap-gates",
+  "code_tree": "e8405ff5ff2e905e6031e19ebbeb144aaca386b7",
+  "digest": "sha256:983bcf363ad04ae014454bd0c5ddd7ec795418636c1d436a86425ad4aa779aa5",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 1 approve, no open blocker (review 01MA76DEWCJCJJB4SA8ERVV6Z9)",
+  "review_id": "01MA76DEWCJCJJB4SA8ERVV6Z9",
+  "schema": 3,
+  "state": "approved",
+  "words": "clean plan review: round 1 approve, no open blocker (review 01MA76DEWCJCJJB4SA8ERVV6Z9)"
+}

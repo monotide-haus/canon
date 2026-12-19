@@ -132,3 +132,5 @@ Extend `SpecCoverage::Active` in `crates/canon-gate/src/policy.rs` and `.canon/p
 ## Materials
 
 - Read: `crates/canon-model/src/files/canon_yaml.rs`, `crates/canon-gate/src/policy.rs`, `crates/canon-gate/src/spec_coverage.rs`, `crates/canon-gate/src/review_gate.rs`, `crates/canon-cli/src/status.rs`, `crates/canon-cli/src/references.rs`, `.canon/policy.yaml`, `canon.yaml`, `.canon/changes/canon-0-59-workflow-gates/brief.md`.
+
+Approved: journey 2026-12-19T13:08:09Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MA76DEWCJCJJB4SA8ERVV6Z9)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MA76DEWCJCJJB4SA8ERVV6Z9) (code tree e8405ff5ff2e905e6031e19ebbeb144aaca386b7) (brief sha256:8bec4567431ad01fa8a1a92b5744ceeefe7cf911e9c8e0f04b413405780c1ae0)
