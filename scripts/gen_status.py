@@ -155,24 +155,6 @@ def build_status(repo: pathlib.Path, canon_bin: str) -> dict:
     }
 
 
-def is_synthetic_ci_checkout(repo: pathlib.Path) -> bool:
-    shallow = subprocess.run(
-        ["git", "rev-parse", "--is-shallow-repository"],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-    )
-    if shallow.returncode == 0 and shallow.stdout.strip() == "true":
-        return True
-    merge_parent = subprocess.run(
-        ["git", "rev-parse", "--verify", "-q", "HEAD^2"],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-    )
-    return merge_parent.returncode == 0
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate or check spec/status.json (schemaVersion 3)")
     parser.add_argument("--repo", default=".", help="Repository root path")
@@ -190,20 +172,17 @@ def main() -> int:
             sys.stderr.write(f"missing {target}\n")
             return 1
         current = target.read_text(encoding="utf-8")
-        if is_synthetic_ci_checkout(repo):
-            try:
-                actual_doc = json.loads(current)
-            except json.JSONDecodeError as exc:
-                sys.stderr.write(f"invalid JSON in {target}: {exc}\n")
-                return 1
-            for key in ("schemaVersion", "generatedBy", "canon", "repository"):
-                if actual_doc.get(key) != expected_doc.get(key):
-                    sys.stderr.write(
-                        f"spec/status.json `{key}` drifted; run `python3 scripts/gen_status.py`\n"
-                    )
-                    return 1
-            return 0
-        if current != rendered:
+        try:
+            actual_doc = json.loads(current)
+        except json.JSONDecodeError as exc:
+            sys.stderr.write(f"invalid JSON in {target}: {exc}\n")
+            return 1
+        # `commit` and `generatedAt` record where the snapshot was taken; a squash merge rewrites
+        # that commit, so their freshness is `canon roadmap check`'s to judge. Everything else,
+        # bytes included, must be what this script writes now.
+        expected_doc["commit"] = actual_doc.get("commit")
+        expected_doc["generatedAt"] = actual_doc.get("generatedAt")
+        if current != json.dumps(expected_doc, indent=2) + "\n":
             sys.stderr.write("spec/status.json is out of date; run `python3 scripts/gen_status.py`\n")
             return 1
         return 0

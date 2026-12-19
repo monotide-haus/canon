@@ -9,16 +9,17 @@ use std::process::{Command, Output};
 use serde_json::{json, Value};
 use tempfile::TempDir;
 
+#[path = "support/hermetic.rs"]
+mod hermetic;
+
 fn canon_bin() -> &'static str {
     env!("CARGO_BIN_EXE_canon")
 }
 
 fn run_canon(repo: &Path, args: &[&str]) -> Output {
-    Command::new(canon_bin())
+    hermetic::canon()
         .current_dir(repo)
         .args(args)
-        .env("CANON_ROLE", "")
-        .env("CANON_ACTOR", "")
         .output()
         .expect("spawn canon binary")
 }
@@ -701,7 +702,7 @@ fn roadmap_dogfood_01_repo_roadmap_and_status_pass_checks() {
     assert_eq!(doc["data"]["roadmapHealth"], "ok");
     assert_eq!(doc["data"]["statusHealth"], "fresh");
 
-    let py = Command::new("python3")
+    let py = hermetic::scrub(&mut Command::new("python3"))
         .current_dir(&repo)
         .args(["scripts/gen_status.py", "--check", "--canon", canon_bin()])
         .output()
@@ -723,7 +724,7 @@ fn roadmap_dogfood_02_perturbed_status_and_manual_status_fail() {
     run_git_at(root, &["commit", "-m", "seed"], "2026-12-19T12:00:00Z");
 
     // Generate deterministic status.json via scripts/gen_status.py.
-    let gen = Command::new("python3")
+    let gen = hermetic::scrub(&mut Command::new("python3"))
         .arg(repo.join("scripts/gen_status.py"))
         .args(["--repo", &root.to_string_lossy(), "--canon", canon_bin()])
         .output()
@@ -738,7 +739,7 @@ fn roadmap_dogfood_02_perturbed_status_and_manual_status_fail() {
     let mut s = std::fs::read_to_string(root.join("spec/status.json")).expect("read status");
     s.push('\n');
     std::fs::write(root.join("spec/status.json"), s).expect("perturb status");
-    let check_fail = Command::new("python3")
+    let check_fail = hermetic::scrub(&mut Command::new("python3"))
         .arg(repo.join("scripts/gen_status.py"))
         .args([
             "--repo",
