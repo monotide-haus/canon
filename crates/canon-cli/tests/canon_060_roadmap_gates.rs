@@ -585,6 +585,8 @@ fn roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled() {
         &["--as", "implementer", "inventory", "sync", "--json"],
     );
     assert!(sync.status.success());
+    run_git(root, &["add", "-A"]);
+    run_git(root, &["commit", "-m", "seed"]);
 
     // Create a finding pointing at a nonexistent review_id (dangling reference).
     let finding = run_canon(
