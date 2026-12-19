@@ -74,7 +74,12 @@ pub fn run(cli: Cli) -> ExitCode {
         Command::Workflow { action } => workflow::run(action),
         Command::Roadmap { action } => match action {
             crate::cli::RoadmapCommand::Check(args) => {
-                crate::roadmap::run_check(&args.repo.repo, args.strict, args.json)
+                let repo = args
+                    .repo
+                    .repo
+                    .as_deref()
+                    .unwrap_or_else(|| std::path::Path::new("."));
+                crate::roadmap::run_check(repo, args.strict, args.json)
             }
         },
         Command::Review { action } => review::run(action),

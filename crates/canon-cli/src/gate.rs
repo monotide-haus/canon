@@ -199,7 +199,7 @@ fn dangling_reference_violations(repo: &Path, ctx: &GateContext) -> Vec<canon_ga
         Ok(sources) => sources,
         Err(error) => {
             return vec![canon_gate::Violation::new(
-                canon_gate::policy::FailureClass::MalformedEvidence,
+                canon_gate::FailureClass::MalformedEvidence,
                 "dangling_references",
                 format!(
                     "cannot load committed reference sources while `spec_coverage.disallow_dangling_references` is enabled: {error}"
@@ -240,7 +240,7 @@ fn dangling_reference_violations(repo: &Path, ctx: &GateContext) -> Vec<canon_ga
         .into_iter()
         .map(|(key, count)| {
             canon_gate::Violation::new(
-                canon_gate::policy::FailureClass::MalformedEvidence,
+                canon_gate::FailureClass::MalformedEvidence,
                 key.clone(),
                 format!(
                     "{count} unresolved committed ledger reference(s) for `{key}`; `spec_coverage.disallow_dangling_references` forbids dangling references"

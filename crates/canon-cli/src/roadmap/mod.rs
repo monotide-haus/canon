@@ -6,9 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
-use canon_gate::policy::FailureClass;
 use canon_gate::spec_coverage::latest_subjects;
-use canon_gate::{GateContext, Violation};
+use canon_gate::{FailureClass, GateContext, Violation};
 use canon_model::files::canon_yaml::RoadmapSection;
 use canon_policy::SchemaRegistry;
 use chrono::{NaiveDate, Utc};
@@ -16,8 +15,9 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::cli_error::{refused, CliError};
-use crate::gate::{checked_ctx, resolve_repo_root};
+use crate::cli_error::{refused, CliError, CliErrorExt};
+use crate::context::resolve_repo_root;
+use crate::gate::checked_ctx;
 
 /// Health state of `spec/roadmap.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
