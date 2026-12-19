@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "generatedAt": "2026-12-19T15:35:13Z",
-  "commit": "52440ceaa52181515ca796124261b7591ed707b7",
+  "generatedAt": "2026-12-19T15:39:02Z",
+  "commit": "c7f1f0f450e7279f64d527d3d250042f0ef89ab5",
   "generatedBy": {
     "name": "canon-gen-status",
     "version": "1.0.0"
@@ -1607,7 +1607,7 @@
         "status": "proposed",
         "scenarios": 8,
         "evidenced": 8,
-        "reviewed": 0,
+        "reviewed": 8,
         "divergent": 0,
         "openBlockers": 0,
         "changes": [
