@@ -350,7 +350,8 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
                 return code;
             }
         }
-        return run_remote(&repo, &progress, mode, log, json);
+        let second_run = !progress.is_empty() && second_run_follows(&repo);
+        return run_remote(&repo, &progress, mode, log, second_run, json);
     }
     // 0.46 `storage-local-mode`: the removed placement keys go and `storage:` is written; every later step reads that text.
     let step = match migrate_storage::plan(&text) {
@@ -464,6 +465,8 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
             return code;
         }
     }
+    // 0.60.1 #314: this run does the earlier-format steps, and the ledger stage is a run of its own after it.
+    let second_run = has_pre_058b_work && second_run_follows(&repo);
     let index_changes = index_changes(&repo, &plan, &names);
     print_plan(
         &repo,
@@ -562,6 +565,9 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
                 }
             }
             Err(e) => log.line(format!("canon migrate: could not check the reviews against their evidence ({e}); a run that applies the plan checks them again")),
+        }
+        if second_run {
+            log.line(second_run_line());
         }
         log.line(safe_plan.commit_hint());
         let report = MigrateReport {
@@ -824,6 +830,7 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
         backup_dir,
         snapshotted || resume.is_some(),
         &old_world,
+        second_run,
         json,
     )
 }
@@ -836,6 +843,7 @@ fn run_remote(
     progress: &migrate_progress::Step,
     mode: &Mode,
     mut log: crate::json_out::Log,
+    second_run: bool,
     json: bool,
 ) -> u8 {
     if progress.is_empty() {
@@ -859,6 +867,9 @@ fn run_remote(
         Err(e) => return e.emit("canon migrate", json),
     };
     if !commit {
+        if second_run {
+            log.line(second_run_line());
+        }
         log.line(safe_plan.commit_hint());
         let report = MigrateReport {
             steps: log.into_lines(),
@@ -885,19 +896,53 @@ fn run_remote(
     if let Some(line) = progress.done_line() {
         log.line(line);
     }
+    if second_run {
+        log.line(second_run_line());
+    }
     if json {
-        crate::json_out::data(
-            "migrate",
-            &MigrateReport {
-                steps: log.into_lines(),
-                backup_dir: None,
-                index_records_written: None,
-                index: None,
-                plan: committed,
-            },
-        );
+        let report = MigrateReport {
+            steps: log.into_lines(),
+            backup_dir: None,
+            index_records_written: None,
+            index: None,
+            plan: committed,
+        };
+        if second_run {
+            crate::json_out::data_with_next("migrate", &report, &second_run_next());
+        } else {
+            crate::json_out::data("migrate", &report);
+        }
     }
     0
+}
+
+/// Whether a second `canon migrate` follows this one for the ledger (0.60.1 #314): `.canon/format` does not read the
+/// current format. Read before the plan, from the marker and not from the ledger, because the earlier steps move and
+/// rename the files a ledger scan would read; the second run is the one that says whether the ledger needs anything.
+fn second_run_follows(repo: &Path) -> bool {
+    crate::migrate_058b::read_format_marker(repo).as_deref() != Some(paths::FORMAT_VERSION)
+}
+
+/// The step line of a run after which a second `canon migrate` follows.
+fn second_run_line() -> String {
+    format!(
+        "canon migrate: after this plan is committed, run `canon migrate` again; it migrates the ledger to format {} when it needs it",
+        paths::FORMAT_VERSION
+    )
+}
+
+/// Why `canon migrate` is next after a committed run that did the earlier-format steps.
+const SECOND_RUN_WHY: &str =
+    "the earlier-format steps are done; a second `canon migrate` previews the ledger stage to format 0.58";
+
+/// `meta.next` after a committed run that did the earlier-format steps: `canon migrate` again.
+fn second_run_next() -> crate::next::After {
+    crate::next::After::fixed(vec![crate::status::NextStep {
+        command: "canon migrate".to_string(),
+        why: SECOND_RUN_WHY.to_string(),
+        actor: crate::status::StepActor::Agent,
+        role: Some(crate::role::Role::Orchestrator),
+    }])
 }
 
 /// The plan for `repo` with `canon.yaml` `text`, or its refusal: `SKILLS_TARGET_INVALID` when the skill stub it installs again
@@ -1631,6 +1676,7 @@ fn rebuild_index(
     backup_dir: Option<String>,
     seal: bool,
     old_world: &migrate_names::OldWorld,
+    second_run: bool,
     json: bool,
 ) -> u8 {
     match crate::inventory::rebuild(repo, None) {
@@ -1662,8 +1708,16 @@ fn rebuild_index(
                     log.line(format!("canon migrate: note — {e}; `canon migrate-revert` cannot tell later changes from the migrate's own"));
                 }
             }
+            if second_run {
+                log.line(second_run_line());
+            }
             if json {
-                crate::json_out::data("migrate", &MigrateReport { steps: log.into_lines(), backup_dir, index_records_written: Some(outcome.total_written()), index: None, plan });
+                let report = MigrateReport { steps: log.into_lines(), backup_dir, index_records_written: Some(outcome.total_written()), index: None, plan };
+                if second_run {
+                    crate::json_out::data_with_next("migrate", &report, &second_run_next());
+                } else {
+                    crate::json_out::data("migrate", &report);
+                }
             }
             0
         }

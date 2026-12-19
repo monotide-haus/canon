@@ -11,7 +11,7 @@
 //!   records to 0.58b generations; retires SSH approval artifacts across tracked, local-only, and
 //!   bytes-unavailable sources; folds legacy `Approved:` lines and `approval-relay.json` into a
 //!   deterministic `change_state` `supersedes` chain; runs transitive `old_to_new` reference closure;
-//!   emits deterministic `fixity check` and `migration` `preservation_event` records; verifies
+//!   emits `fixity check` and `migration` `preservation_event` records stamped with the time of the run; verifies
 //!   digests, counts, and pre/post approval equivalence (`APPROVAL_STATE_CHANGED`); and writes
 //!   `.canon/format` last.
 //! - **F3 (Crash-safe journal, resume, abort, backup cleanup, progress restore):** Persists atomic
@@ -2978,7 +2978,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     let needs_work = has_data_changes || format_marker_needed || gitignore_needed;
 
     // ------------------------------------------------------------------------
-    // Step 7: Compute deterministic plan_digest BEFORE deriving deterministic preservation events
+    // Step 7: Compute the deterministic plan_digest BEFORE building the preservation events (their time is not hashed)
     // ------------------------------------------------------------------------
     let mut hasher = Sha256::new();
     hasher.update(b"canon-migrate-0.58b-v1\n");
@@ -3005,9 +3005,10 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     }
     let plan_digest = format!("sha256:{:x}", hasher.finalize());
 
-    // Emit the two deterministic `preservation_event` records (`fixity check` + `migration`) when migrating
+    // Emit the two `preservation_event` records (`fixity check` + `migration`) when migrating. Their `at` is the time of
+    // this run (0.60.1 #316): a commit writes the events its own run built, and a resumed run writes the persisted bytes.
     if has_data_changes || format_marker_needed {
-        let deterministic_at = deterministic_timestamp_from_digest(&plan_digest);
+        let at = Utc::now();
         let fixity_op_id = deterministic_ulid_from_seed(&format!("fixity:{plan_digest}"));
         let migration_op_id = deterministic_ulid_from_seed(&format!("migration:{plan_digest}"));
 
@@ -3018,7 +3019,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         };
         let mut fixity_env = Envelope::current(
             RecordKind::PreservationEvent,
-            deterministic_at,
+            at,
             fixity_actor,
         );
         fixity_env.authority = Some("decision:direct".to_string());
@@ -3061,7 +3062,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             Err(_) => Actor::new_unattributed(mig_actor_id),
         };
         let mut mig_env =
-            Envelope::current(RecordKind::PreservationEvent, deterministic_at, mig_actor);
+            Envelope::current(RecordKind::PreservationEvent, at, mig_actor);
         mig_env.authority = Some(match relay_args.via.as_deref() {
             Some(_) => {
                 crate::authority::for_decision(relay_args.relay_ref.as_deref().map(str::trim))
@@ -4561,16 +4562,6 @@ fn extract_filename_digest8(path: &Path) -> Option<String> {
     let stem = path.file_stem()?.to_str()?;
     let suffix = stem.rsplit('_').next()?;
     (suffix.len() == 8 && suffix.bytes().all(|b| b.is_ascii_hexdigit())).then(|| suffix.to_string())
-}
-
-/// Derive a deterministic UTC timestamp from `plan_digest` so clean reruns are byte-identical.
-fn deterministic_timestamp_from_digest(plan_digest: &str) -> DateTime<Utc> {
-    let hex = plan_digest.strip_prefix("sha256:").unwrap_or(plan_digest);
-    let offset = u64::from_str_radix(&hex[..8.min(hex.len())], 16).unwrap_or(0) % 86_400;
-    // Fixed epoch 2026-01-01T00:00:00Z + deterministic offset within 24h
-    Utc.timestamp_opt(1_767_225_600 + offset.cast_signed(), 0)
-        .single()
-        .unwrap_or(DateTime::<Utc>::UNIX_EPOCH)
 }
 
 /// Derive a deterministic 26-char Crockford Base32 ULID-shaped ID from a seed string.

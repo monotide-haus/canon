@@ -59,20 +59,26 @@ pub const ROWS: &[Row] = &[
         old: &[Old { lines: &["#   # `canon brief approve`, `canon policy approve`, `canon divergence accept`"], written: "0.32.0–0.48.1" }],
         since: "0.49.0",
     },
+    // The skills comment is one two-line comment: rewritten whole or not at all (0.60.1 #317), so a hand-edited line on
+    // either side leaves both lines as they are.
     Row {
-        current: &["# (`[]` for none). `canon skills-install`, `canon skills-check` and `canon skills-doctor`"],
-        old: &[
-            Old { lines: &["# (`[]` for none). `canon skills install|check|doctor` follow this list;"], written: "0.17.0–0.48.1" },
-            Old { lines: &["# (`[]` for none). `canon skills-install|check|doctor` follow this list;"], written: "0.49.0–0.52.1" },
+        current: &[
+            "# (`[]` for none). `canon skills-install`, `canon skills-check` and `canon skills-doctor`",
+            "# follow this list; `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it.",
         ],
-        since: "0.53.0",
-    },
-    Row {
-        current: &["# follow this list; `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it."],
         old: &[
-            Old { lines: &["# `canon skills install --providers=<list>` rewrites it."], written: "0.17.0–0.37.0" },
-            Old { lines: &["# `canon skills install --harness <name>` (once per name) or `--no-harness` rewrites it."], written: "0.38.0–0.48.1" },
-            Old { lines: &["# `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it."], written: "0.49.0–0.52.1" },
+            Old {
+                lines: &["# (`[]` for none). `canon skills install|check|doctor` follow this list;", "# `canon skills install --providers=<list>` rewrites it."],
+                written: "0.17.0–0.37.0",
+            },
+            Old {
+                lines: &["# (`[]` for none). `canon skills install|check|doctor` follow this list;", "# `canon skills install --harness <name>` (once per name) or `--no-harness` rewrites it."],
+                written: "0.38.0–0.48.1",
+            },
+            Old {
+                lines: &["# (`[]` for none). `canon skills-install|check|doctor` follow this list;", "# `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it."],
+                written: "0.49.0–0.52.2",
+            },
         ],
         since: "0.53.0",
     },
