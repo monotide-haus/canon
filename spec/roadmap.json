@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 2,
+  "milestones": [
+    {
+      "id": "record-format-and-dsse",
+      "title": "Record format v2, JCS digests, DSSE approvals, and crash-safe migration",
+      "order": 1,
+      "priority": "P0",
+      "links": {
+        "canon": [
+          "record-format",
+          "format-corpus",
+          "vocab-typed"
+        ],
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.58.0"
+        }
+      }
+    },
+    {
+      "id": "atip-and-core-gates",
+      "title": "ATIP/2 L2 CLI contract and core evidence/review/finding gates",
+      "order": 2,
+      "priority": "P0",
+      "dependsOn": [
+        "record-format-and-dsse"
+      ],
+      "links": {
+        "canon": [
+          "atip-contract",
+          "atip-schema",
+          "atip-input",
+          "gate-trust-spine",
+          "evidence-attestation",
+          "review-attestation",
+          "finding-lifecycle"
+        ]
+      }
+    },
+    {
+      "id": "workflow-and-diff-gates",
+      "title": "Path-triggered workflows, multi-verifier all mode, artifact evidence, and diff gate",
+      "order": 3,
+      "priority": "P0",
+      "dependsOn": [
+        "record-format-and-dsse"
+      ],
+      "links": {
+        "canon": [
+          "workflows"
+        ],
+        "changes": [
+          "canon-0-59-workflow-gates"
+        ],
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.59.0"
+        }
+      }
+    },
+    {
+      "id": "roadmap-and-coverage-gates",
+      "title": "Declarative roadmap and status v3 verification plus unowned/dangling policy gates",
+      "order": 4,
+      "priority": "P0",
+      "dependsOn": [
+        "workflow-and-diff-gates"
+      ],
+      "links": {
+        "canon": [
+          "roadmap"
+        ],
+        "changes": [
+          "canon-0-60-roadmap-gates"
+        ],
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.60.0"
+        }
+      }
+    }
+  ]
+}

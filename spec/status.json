@@ -1,0 +1,2073 @@
+{
+  "schemaVersion": 3,
+  "generatedAt": "2026-12-19T15:39:02Z",
+  "commit": "c7f1f0f450e7279f64d527d3d250042f0ef89ab5",
+  "generatedBy": {
+    "name": "canon-gen-status",
+    "version": "1.0.0"
+  },
+  "canon": {
+    "subjects": [
+      {
+        "id": "atip-contract",
+        "status": "verifying",
+        "scenarios": 229,
+        "evidenced": 229,
+        "reviewed": 229,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-33-atip-crate",
+            "brief": ".canon/changes/canon-0-33-atip-crate/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T10:46:20Z"
+          },
+          {
+            "change": "canon-0-33-atip-l0",
+            "brief": ".canon/changes/canon-0-33-atip-l0/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T14:55:58Z"
+          },
+          {
+            "change": "canon-0-34-atip-paging-fields",
+            "brief": ".canon/changes/canon-0-34-atip-paging-fields/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-01T11:53:57Z"
+          },
+          {
+            "change": "canon-0-34-atip-1-1",
+            "brief": ".canon/changes/canon-0-34-atip-1-1/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-01T11:53:57Z"
+          },
+          {
+            "change": "canon-0-35-crate-shell",
+            "brief": ".canon/changes/canon-0-35-crate-shell/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:38:09Z"
+          },
+          {
+            "change": "canon-0-35-crate-1-2",
+            "brief": ".canon/changes/canon-0-35-crate-1-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:38:09Z"
+          },
+          {
+            "change": "canon-0-35-crate-validate",
+            "brief": ".canon/changes/canon-0-35-crate-validate/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T07:50:59Z"
+          },
+          {
+            "change": "canon-0-35-crate-cursor",
+            "brief": ".canon/changes/canon-0-35-crate-cursor/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:38:09Z"
+          },
+          {
+            "change": "canon-0-35-crate-plan",
+            "brief": ".canon/changes/canon-0-35-crate-plan/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:38:09Z"
+          },
+          {
+            "change": "canon-0-35-release-rc",
+            "brief": ".canon/changes/canon-0-35-release-rc/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:38:09Z"
+          },
+          {
+            "change": "canon-0-35-canon-cursor-1-2",
+            "brief": ".canon/changes/canon-0-35-canon-cursor-1-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T04:35:22Z"
+          },
+          {
+            "change": "canon-0-35-canon-check-order",
+            "brief": ".canon/changes/canon-0-35-canon-check-order/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-35-canon-stopped-midway",
+            "brief": ".canon/changes/canon-0-35-canon-stopped-midway/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-35-claim-l2",
+            "brief": ".canon/changes/canon-0-35-claim-l2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-35-read-writes",
+            "brief": ".canon/changes/canon-0-35-read-writes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-36-codes-rename",
+            "brief": ".canon/changes/canon-0-36-codes-rename/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T22:21:29Z"
+          },
+          {
+            "change": "canon-0-36-codes-exit",
+            "brief": ".canon/changes/canon-0-36-codes-exit/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T22:21:29Z"
+          },
+          {
+            "change": "canon-0-36-codes-refusals",
+            "brief": ".canon/changes/canon-0-36-codes-refusals/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-04T19:56:40Z"
+          },
+          {
+            "change": "canon-0-36-codes-stored",
+            "brief": ".canon/changes/canon-0-36-codes-stored/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T22:21:29Z"
+          },
+          {
+            "change": "canon-0-36-codes-incomplete",
+            "brief": ".canon/changes/canon-0-36-codes-incomplete/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-04T03:23:07Z"
+          },
+          {
+            "change": "canon-0-36-code-reasons",
+            "brief": ".canon/changes/canon-0-36-code-reasons/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T22:21:29Z"
+          },
+          {
+            "change": "canon-0-36-codes-table",
+            "brief": ".canon/changes/canon-0-36-codes-table/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T22:21:29Z"
+          },
+          {
+            "change": "canon-0-36-claim-1-4",
+            "brief": ".canon/changes/canon-0-36-claim-1-4/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-04T17:06:28Z"
+          },
+          {
+            "change": "canon-0-36-atip-dep",
+            "brief": ".canon/changes/canon-0-36-atip-dep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T22:21:29Z"
+          },
+          {
+            "change": "canon-0-37-atip-dep",
+            "brief": ".canon/changes/canon-0-37-atip-dep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-05T10:23:55Z"
+          },
+          {
+            "change": "canon-0-37-claim-1-5",
+            "brief": ".canon/changes/canon-0-37-claim-1-5/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-05T10:23:55Z"
+          },
+          {
+            "change": "canon-0-41-atip-1-6",
+            "brief": ".canon/changes/canon-0-41-atip-1-6/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-13T18:02:18Z"
+          },
+          {
+            "change": "canon-0-43-atip-0-3-2",
+            "brief": ".canon/changes/canon-0-43-atip-0-3-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T09:50:53Z"
+          },
+          {
+            "change": "canon-0-43-release-hardening",
+            "brief": ".canon/changes/canon-0-43-release-hardening/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T09:49:36Z"
+          },
+          {
+            "change": "canon-0-43-test-cleanup",
+            "brief": ".canon/changes/canon-0-43-test-cleanup/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T10:20:20Z"
+          },
+          {
+            "change": "canon-0-43-rust-1-100",
+            "brief": ".canon/changes/canon-0-43-rust-1-100/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T09:53:19Z"
+          },
+          {
+            "change": "canon-0-44-release-build-once",
+            "brief": ".canon/changes/canon-0-44-release-build-once/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-18T07:53:29Z"
+          },
+          {
+            "change": "canon-0-44-ci-optimize",
+            "brief": ".canon/changes/canon-0-44-ci-optimize/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-18T14:58:33Z"
+          },
+          {
+            "change": "canon-0-45-test-cleanup-2",
+            "brief": ".canon/changes/canon-0-45-test-cleanup-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-19T08:46:58Z"
+          },
+          {
+            "change": "canon-0-47-storage-local-mode",
+            "brief": ".canon/changes/canon-0-47-storage-local-mode/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-01T13:15:31Z"
+          },
+          {
+            "change": "canon-0-49-atip-2",
+            "brief": ".canon/changes/canon-0-49-atip-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-04T08:08:51Z"
+          },
+          {
+            "change": "canon-0-50-atip-0-7",
+            "brief": ".canon/changes/canon-0-50-atip-0-7/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-05T05:42:47Z"
+          },
+          {
+            "change": "canon-0-52",
+            "brief": ".canon/changes/canon-0-52/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-07T06:44:34Z"
+          }
+        ]
+      },
+      {
+        "id": "atip-input",
+        "status": "verifying",
+        "scenarios": 30,
+        "evidenced": 30,
+        "reviewed": 30,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-35-input-order",
+            "brief": ".canon/changes/canon-0-35-input-order/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-35-batch-pointers",
+            "brief": ".canon/changes/canon-0-35-batch-pointers/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-35-claim-l2",
+            "brief": ".canon/changes/canon-0-35-claim-l2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-36-input-1-3",
+            "brief": ".canon/changes/canon-0-36-input-1-3/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T22:21:29Z"
+          },
+          {
+            "change": "canon-0-38-test-determinism",
+            "brief": ".canon/changes/canon-0-38-test-determinism/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-06T04:51:45Z"
+          },
+          {
+            "change": "canon-0-43-test-cleanup",
+            "brief": ".canon/changes/canon-0-43-test-cleanup/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T10:20:20Z"
+          }
+        ]
+      },
+      {
+        "id": "atip-schema",
+        "status": "verifying",
+        "scenarios": 134,
+        "evidenced": 134,
+        "reviewed": 134,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-34-atip-schema-doc",
+            "brief": ".canon/changes/canon-0-34-atip-schema-doc/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-01T11:53:57Z"
+          },
+          {
+            "change": "canon-0-34-atip-constraints",
+            "brief": ".canon/changes/canon-0-34-atip-constraints/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-01T11:53:57Z"
+          },
+          {
+            "change": "canon-0-35-canon-cursor-1-2",
+            "brief": ".canon/changes/canon-0-35-canon-cursor-1-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T04:35:22Z"
+          },
+          {
+            "change": "canon-0-35-canon-check-order",
+            "brief": ".canon/changes/canon-0-35-canon-check-order/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-35-claim-l2",
+            "brief": ".canon/changes/canon-0-35-claim-l2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-36-claim-1-4",
+            "brief": ".canon/changes/canon-0-36-claim-1-4/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-04T17:06:28Z"
+          },
+          {
+            "change": "canon-0-36-help-json",
+            "brief": ".canon/changes/canon-0-36-help-json/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T22:21:29Z"
+          },
+          {
+            "change": "canon-0-37-claim-1-5",
+            "brief": ".canon/changes/canon-0-37-claim-1-5/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-05T10:23:55Z"
+          },
+          {
+            "change": "canon-0-37-option-values",
+            "brief": ".canon/changes/canon-0-37-option-values/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-05T10:23:55Z"
+          },
+          {
+            "change": "canon-0-37-option-forms",
+            "brief": ".canon/changes/canon-0-37-option-forms/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-05T10:23:55Z"
+          },
+          {
+            "change": "canon-0-38-provider-option",
+            "brief": ".canon/changes/canon-0-38-provider-option/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-06T15:06:03Z"
+          },
+          {
+            "change": "canon-0-38-schema-shape",
+            "brief": ".canon/changes/canon-0-38-schema-shape/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-06T04:51:45Z"
+          },
+          {
+            "change": "canon-0-38-date-refusals",
+            "brief": ".canon/changes/canon-0-38-date-refusals/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-06T17:37:41Z"
+          },
+          {
+            "change": "canon-0-43-test-cleanup",
+            "brief": ".canon/changes/canon-0-43-test-cleanup/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T10:20:20Z"
+          },
+          {
+            "change": "canon-0-45-test-cleanup-2",
+            "brief": ".canon/changes/canon-0-45-test-cleanup-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-19T08:46:58Z"
+          },
+          {
+            "change": "canon-0-47-storage-local-mode",
+            "brief": ".canon/changes/canon-0-47-storage-local-mode/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-01T13:15:31Z"
+          }
+        ]
+      },
+      {
+        "id": "authoring-scaffold",
+        "status": "verifying",
+        "scenarios": 127,
+        "evidenced": 127,
+        "reviewed": 127,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-ledger-naming",
+            "brief": ".canon/changes/canon-0-30-ledger-naming/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:30Z"
+          },
+          {
+            "change": "canon-0-30-spec-backfill",
+            "brief": ".canon/changes/canon-0-30-spec-backfill/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:27Z"
+          },
+          {
+            "change": "canon-0-31-fixes",
+            "brief": ".canon/changes/canon-0-31-fixes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:50Z"
+          },
+          {
+            "change": "canon-0-31-brief-format",
+            "brief": ".canon/changes/canon-0-31-brief-format/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:51Z"
+          },
+          {
+            "change": "canon-0-31-cli-ids",
+            "brief": ".canon/changes/canon-0-31-cli-ids/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:52Z"
+          },
+          {
+            "change": "canon-0-33-atip-l0",
+            "brief": ".canon/changes/canon-0-33-atip-l0/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T14:55:58Z"
+          },
+          {
+            "change": "canon-0-38-test-determinism",
+            "brief": ".canon/changes/canon-0-38-test-determinism/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-06T04:51:45Z"
+          },
+          {
+            "change": "canon-0-47-storage-local-mode",
+            "brief": ".canon/changes/canon-0-47-storage-local-mode/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-01T13:15:31Z"
+          },
+          {
+            "change": "canon-0-55-japanese",
+            "brief": ".canon/changes/canon-0-55-japanese/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-15T03:51:29Z"
+          },
+          {
+            "change": "canon-0-56-brief-design-refs",
+            "brief": ".canon/changes/canon-0-56-brief-design-refs/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-15T06:53:41Z"
+          }
+        ]
+      },
+      {
+        "id": "ci-tooling",
+        "status": "proposed",
+        "scenarios": 0,
+        "evidenced": 0,
+        "reviewed": 0,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-ci-speed",
+            "brief": ".canon/changes/canon-ci-speed/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-15T16:09:00Z"
+          },
+          {
+            "change": "canon-monotide-scope",
+            "brief": ".canon/changes/canon-monotide-scope/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-16T12:45:08Z"
+          },
+          {
+            "change": "canon-toolchain-unify",
+            "brief": ".canon/changes/canon-toolchain-unify/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-16T18:20:31Z"
+          }
+        ]
+      },
+      {
+        "id": "context-capability",
+        "status": "verifying",
+        "scenarios": 94,
+        "evidenced": 94,
+        "reviewed": 94,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-spec-backfill",
+            "brief": ".canon/changes/canon-0-30-spec-backfill/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:27Z"
+          },
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-ledger-naming",
+            "brief": ".canon/changes/canon-0-30-ledger-naming/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:30Z"
+          },
+          {
+            "change": "canon-0-30-record-links",
+            "brief": ".canon/changes/canon-0-30-record-links/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:31Z"
+          },
+          {
+            "change": "canon-0-31-cli-ids",
+            "brief": ".canon/changes/canon-0-31-cli-ids/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:52Z"
+          },
+          {
+            "change": "canon-0-31-brief-format",
+            "brief": ".canon/changes/canon-0-31-brief-format/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:51Z"
+          },
+          {
+            "change": "canon-0-31-loop",
+            "brief": ".canon/changes/canon-0-31-loop/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:49Z"
+          },
+          {
+            "change": "canon-0-33-atip-l0",
+            "brief": ".canon/changes/canon-0-33-atip-l0/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T14:55:58Z"
+          },
+          {
+            "change": "canon-0-33-atip-crate",
+            "brief": ".canon/changes/canon-0-33-atip-crate/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T10:46:20Z"
+          },
+          {
+            "change": "canon-0-34-atip-1-1",
+            "brief": ".canon/changes/canon-0-34-atip-1-1/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-01T11:53:57Z"
+          },
+          {
+            "change": "canon-0-34-atip-schema-doc",
+            "brief": ".canon/changes/canon-0-34-atip-schema-doc/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-01T11:53:57Z"
+          },
+          {
+            "change": "canon-0-34-atip-constraints",
+            "brief": ".canon/changes/canon-0-34-atip-constraints/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-01T11:53:57Z"
+          },
+          {
+            "change": "canon-0-34-atip-paging-fields",
+            "brief": ".canon/changes/canon-0-34-atip-paging-fields/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-01T11:53:57Z"
+          },
+          {
+            "change": "canon-0-43-test-cleanup",
+            "brief": ".canon/changes/canon-0-43-test-cleanup/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T10:20:20Z"
+          },
+          {
+            "change": "canon-0-45-test-cleanup-2",
+            "brief": ".canon/changes/canon-0-45-test-cleanup-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-19T08:46:58Z"
+          },
+          {
+            "change": "canon-0-47-storage-local-mode",
+            "brief": ".canon/changes/canon-0-47-storage-local-mode/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-01T13:15:31Z"
+          },
+          {
+            "change": "canon-0-48-batch-evidence-stale-brief",
+            "brief": ".canon/changes/canon-0-48-batch-evidence-stale-brief/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-02T17:01:06Z"
+          }
+        ]
+      },
+      {
+        "id": "dispatch-manifest",
+        "status": "verifying",
+        "scenarios": 62,
+        "evidenced": 62,
+        "reviewed": 62,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-spec-backfill",
+            "brief": ".canon/changes/canon-0-30-spec-backfill/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:27Z"
+          },
+          {
+            "change": "canon-0-31-fixes",
+            "brief": ".canon/changes/canon-0-31-fixes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:50Z"
+          },
+          {
+            "change": "canon-0-33-atip-l0",
+            "brief": ".canon/changes/canon-0-33-atip-l0/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T14:55:58Z"
+          },
+          {
+            "change": "canon-0-34-atip-1-1",
+            "brief": ".canon/changes/canon-0-34-atip-1-1/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-01T11:53:57Z"
+          },
+          {
+            "change": "canon-0-39-secret-scan",
+            "brief": ".canon/changes/canon-0-39-secret-scan/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-08T06:11:30Z"
+          },
+          {
+            "change": "canon-0-43-test-cleanup",
+            "brief": ".canon/changes/canon-0-43-test-cleanup/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T10:20:20Z"
+          },
+          {
+            "change": "canon-0-45-test-cleanup-2",
+            "brief": ".canon/changes/canon-0-45-test-cleanup-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-19T08:46:58Z"
+          },
+          {
+            "change": "canon-0-47-storage-local-mode",
+            "brief": ".canon/changes/canon-0-47-storage-local-mode/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-01T13:15:31Z"
+          }
+        ]
+      },
+      {
+        "id": "divergence-lifecycle",
+        "status": "verifying",
+        "scenarios": 18,
+        "evidenced": 18,
+        "reviewed": 18,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-spec-backfill",
+            "brief": ".canon/changes/canon-0-30-spec-backfill/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:27Z"
+          },
+          {
+            "change": "canon-0-30-ledger-naming",
+            "brief": ".canon/changes/canon-0-30-ledger-naming/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:30Z"
+          },
+          {
+            "change": "canon-0-31-cli-ids",
+            "brief": ".canon/changes/canon-0-31-cli-ids/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:52Z"
+          },
+          {
+            "change": "canon-0-32-relay-approval",
+            "brief": ".canon/changes/canon-0-32-relay-approval/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-30T11:42:55Z"
+          },
+          {
+            "change": "canon-0-33-atip-l0",
+            "brief": ".canon/changes/canon-0-33-atip-l0/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T14:55:58Z"
+          },
+          {
+            "change": "canon-0-34-atip-paging-fields",
+            "brief": ".canon/changes/canon-0-34-atip-paging-fields/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-01T11:53:57Z"
+          },
+          {
+            "change": "canon-0-35-canon-cursor-1-2",
+            "brief": ".canon/changes/canon-0-35-canon-cursor-1-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T04:35:22Z"
+          }
+        ]
+      },
+      {
+        "id": "evidence-attestation",
+        "status": "verifying",
+        "scenarios": 139,
+        "evidenced": 139,
+        "reviewed": 139,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-ledger-naming",
+            "brief": ".canon/changes/canon-0-30-ledger-naming/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:30Z"
+          },
+          {
+            "change": "canon-0-30-spec-backfill",
+            "brief": ".canon/changes/canon-0-30-spec-backfill/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:27Z"
+          },
+          {
+            "change": "canon-0-31-loop",
+            "brief": ".canon/changes/canon-0-31-loop/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:49Z"
+          },
+          {
+            "change": "canon-0-31-fixes",
+            "brief": ".canon/changes/canon-0-31-fixes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:50Z"
+          },
+          {
+            "change": "canon-0-31-cli-ids",
+            "brief": ".canon/changes/canon-0-31-cli-ids/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:52Z"
+          },
+          {
+            "change": "canon-0-33-atip-l0",
+            "brief": ".canon/changes/canon-0-33-atip-l0/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T14:55:58Z"
+          },
+          {
+            "change": "canon-0-35-canon-stopped-midway",
+            "brief": ".canon/changes/canon-0-35-canon-stopped-midway/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-38-artifacts-prune",
+            "brief": ".canon/changes/canon-0-38-artifacts-prune/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-06T04:51:45Z"
+          },
+          {
+            "change": "canon-0-40-object-store-zstd",
+            "brief": ".canon/changes/canon-0-40-object-store-zstd/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-09T10:05:36Z"
+          },
+          {
+            "change": "canon-0-40-ci-evidence",
+            "brief": ".canon/changes/canon-0-40-ci-evidence/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-09T14:24:16Z"
+          },
+          {
+            "change": "canon-0-43-test-cleanup",
+            "brief": ".canon/changes/canon-0-43-test-cleanup/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T10:20:20Z"
+          },
+          {
+            "change": "canon-0-45-test-cleanup-2",
+            "brief": ".canon/changes/canon-0-45-test-cleanup-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-19T08:46:58Z"
+          },
+          {
+            "change": "canon-0-47-storage-local-mode",
+            "brief": ".canon/changes/canon-0-47-storage-local-mode/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-01T13:15:31Z"
+          },
+          {
+            "change": "canon-0-48-batch-evidence-stale-brief",
+            "brief": ".canon/changes/canon-0-48-batch-evidence-stale-brief/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-02T17:01:06Z"
+          },
+          {
+            "change": "canon-0-58-fixes",
+            "brief": ".canon/changes/canon-0-58-fixes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-18T18:53:22Z"
+          }
+        ]
+      },
+      {
+        "id": "finding-lifecycle",
+        "status": "verifying",
+        "scenarios": 69,
+        "evidenced": 69,
+        "reviewed": 69,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-record-links",
+            "brief": ".canon/changes/canon-0-30-record-links/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:31Z"
+          },
+          {
+            "change": "canon-0-30-ledger-naming",
+            "brief": ".canon/changes/canon-0-30-ledger-naming/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:30Z"
+          },
+          {
+            "change": "canon-0-31-cli-ids",
+            "brief": ".canon/changes/canon-0-31-cli-ids/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:52Z"
+          },
+          {
+            "change": "canon-0-34-atip-paging-fields",
+            "brief": ".canon/changes/canon-0-34-atip-paging-fields/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-01T11:53:57Z"
+          },
+          {
+            "change": "canon-0-35-canon-cursor-1-2",
+            "brief": ".canon/changes/canon-0-35-canon-cursor-1-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T04:35:22Z"
+          },
+          {
+            "change": "canon-0-38-finding-closer",
+            "brief": ".canon/changes/canon-0-38-finding-closer/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-06T04:51:45Z"
+          },
+          {
+            "change": "canon-0-43-test-cleanup",
+            "brief": ".canon/changes/canon-0-43-test-cleanup/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T10:20:20Z"
+          },
+          {
+            "change": "canon-0-45-test-cleanup-2",
+            "brief": ".canon/changes/canon-0-45-test-cleanup-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-19T08:46:58Z"
+          },
+          {
+            "change": "canon-0-57-fixes",
+            "brief": ".canon/changes/canon-0-57-fixes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-16T09:10:12Z"
+          },
+          {
+            "change": "canon-0-58-fixes",
+            "brief": ".canon/changes/canon-0-58-fixes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-18T18:53:22Z"
+          }
+        ]
+      },
+      {
+        "id": "flywheel-execution-graph",
+        "status": "specced",
+        "scenarios": 0,
+        "evidenced": 0,
+        "reviewed": 0,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": []
+      },
+      {
+        "id": "format-corpus",
+        "status": "shipped",
+        "scenarios": 23,
+        "evidenced": 23,
+        "reviewed": 23,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-57-artifact-schemas",
+            "brief": ".canon/changes/canon-0-57-artifact-schemas/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-16T08:45:41Z"
+          }
+        ]
+      },
+      {
+        "id": "gate-trust-spine",
+        "status": "verifying",
+        "scenarios": 191,
+        "evidenced": 191,
+        "reviewed": 191,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-clippy-ci",
+            "brief": ".canon/changes/canon-0-30-clippy-ci/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:29Z"
+          },
+          {
+            "change": "canon-0-30-spec-backfill",
+            "brief": ".canon/changes/canon-0-30-spec-backfill/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:27Z"
+          },
+          {
+            "change": "canon-0-30-ledger-naming",
+            "brief": ".canon/changes/canon-0-30-ledger-naming/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:30Z"
+          },
+          {
+            "change": "canon-0-31-ci",
+            "brief": ".canon/changes/canon-0-31-ci/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:48Z"
+          },
+          {
+            "change": "canon-0-31-fixes",
+            "brief": ".canon/changes/canon-0-31-fixes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:50Z"
+          },
+          {
+            "change": "canon-0-31-cli-ids",
+            "brief": ".canon/changes/canon-0-31-cli-ids/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:52Z"
+          },
+          {
+            "change": "canon-0-32-changelog-just",
+            "brief": ".canon/changes/canon-0-32-changelog-just/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-30T11:42:55Z"
+          },
+          {
+            "change": "canon-0-33-atip-l0",
+            "brief": ".canon/changes/canon-0-33-atip-l0/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T14:55:58Z"
+          },
+          {
+            "change": "canon-0-36-evidence-audit",
+            "brief": ".canon/changes/canon-0-36-evidence-audit/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T22:21:29Z"
+          },
+          {
+            "change": "canon-0-37-approval-evidence",
+            "brief": ".canon/changes/canon-0-37-approval-evidence/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-05T10:23:55Z"
+          },
+          {
+            "change": "canon-0-38-code-scopes",
+            "brief": ".canon/changes/canon-0-38-code-scopes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-06T04:51:45Z"
+          },
+          {
+            "change": "canon-0-39-staleness-scope",
+            "brief": ".canon/changes/canon-0-39-staleness-scope/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-08T06:11:30Z"
+          },
+          {
+            "change": "canon-0-39-git-boundary",
+            "brief": ".canon/changes/canon-0-39-git-boundary/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-08T06:11:30Z"
+          },
+          {
+            "change": "canon-0-40-git-env-allowlist",
+            "brief": ".canon/changes/canon-0-40-git-env-allowlist/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-09T14:24:16Z"
+          },
+          {
+            "change": "canon-0-43-test-cleanup",
+            "brief": ".canon/changes/canon-0-43-test-cleanup/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T10:20:20Z"
+          },
+          {
+            "change": "canon-0-45-test-cleanup-2",
+            "brief": ".canon/changes/canon-0-45-test-cleanup-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-19T08:46:58Z"
+          },
+          {
+            "change": "canon-0-46-approval-delegation",
+            "brief": ".canon/changes/canon-0-46-approval-delegation/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-30T18:12:58Z"
+          },
+          {
+            "change": "canon-0-56-self-approval",
+            "brief": ".canon/changes/canon-0-56-self-approval/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-15T13:16:05Z"
+          },
+          {
+            "change": "canon-0-57-fixes",
+            "brief": ".canon/changes/canon-0-57-fixes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-16T09:10:12Z"
+          },
+          {
+            "change": "canon-273-unattributed-early",
+            "brief": ".canon/changes/canon-273-unattributed-early/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-17T02:02:06Z"
+          },
+          {
+            "change": "canon-0-58-fixes",
+            "brief": ".canon/changes/canon-0-58-fixes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-18T18:53:22Z"
+          },
+          {
+            "change": "canon-0-58-scenario-lifecycle",
+            "brief": ".canon/changes/canon-0-58-scenario-lifecycle/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-18T23:16:39Z"
+          }
+        ]
+      },
+      {
+        "id": "ingest-pipelines",
+        "status": "verifying",
+        "scenarios": 37,
+        "evidenced": 37,
+        "reviewed": 37,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-plans-cutover",
+            "brief": ".canon/changes/canon-0-30-plans-cutover/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:26Z"
+          },
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-33-atip-l0",
+            "brief": ".canon/changes/canon-0-33-atip-l0/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T14:55:58Z"
+          },
+          {
+            "change": "canon-0-34-atip-1-1",
+            "brief": ".canon/changes/canon-0-34-atip-1-1/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-01T11:53:57Z"
+          },
+          {
+            "change": "canon-0-39-session-ingest-removal",
+            "brief": ".canon/changes/canon-0-39-session-ingest-removal/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-09T03:52:03Z"
+          },
+          {
+            "change": "canon-0-39-session-kinds-removal",
+            "brief": ".canon/changes/canon-0-39-session-kinds-removal/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-08T06:11:30Z"
+          },
+          {
+            "change": "canon-0-40-retire-followups",
+            "brief": ".canon/changes/canon-0-40-retire-followups/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-09T14:24:16Z"
+          },
+          {
+            "change": "canon-0-43-test-cleanup",
+            "brief": ".canon/changes/canon-0-43-test-cleanup/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T10:20:20Z"
+          },
+          {
+            "change": "canon-0-47-storage-local-mode",
+            "brief": ".canon/changes/canon-0-47-storage-local-mode/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-01T13:15:31Z"
+          }
+        ]
+      },
+      {
+        "id": "inventory-sync",
+        "status": "verifying",
+        "scenarios": 28,
+        "evidenced": 28,
+        "reviewed": 28,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-record-links",
+            "brief": ".canon/changes/canon-0-30-record-links/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:31Z"
+          }
+        ]
+      },
+      {
+        "id": "learn-promotion",
+        "status": "verifying",
+        "scenarios": 14,
+        "evidenced": 14,
+        "reviewed": 14,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-spec-backfill",
+            "brief": ".canon/changes/canon-0-30-spec-backfill/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:27Z"
+          },
+          {
+            "change": "canon-0-31-fixes",
+            "brief": ".canon/changes/canon-0-31-fixes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:50Z"
+          },
+          {
+            "change": "canon-0-31-cli-ids",
+            "brief": ".canon/changes/canon-0-31-cli-ids/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:52Z"
+          },
+          {
+            "change": "canon-0-48-1-sigpipe-verify",
+            "brief": ".canon/changes/canon-0-48-1-sigpipe-verify/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-03T07:49:29Z"
+          }
+        ]
+      },
+      {
+        "id": "platformer-traversal",
+        "status": "proposed",
+        "scenarios": 19,
+        "evidenced": 19,
+        "reviewed": 19,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-spec-backfill",
+            "brief": ".canon/changes/canon-0-30-spec-backfill/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:27Z"
+          }
+        ]
+      },
+      {
+        "id": "plugin-overlay",
+        "status": "verifying",
+        "scenarios": 12,
+        "evidenced": 12,
+        "reviewed": 12,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-ledger-naming",
+            "brief": ".canon/changes/canon-0-30-ledger-naming/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:30Z"
+          },
+          {
+            "change": "canon-0-30-spec-backfill",
+            "brief": ".canon/changes/canon-0-30-spec-backfill/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:27Z"
+          }
+        ]
+      },
+      {
+        "id": "policy-expressions",
+        "status": "verifying",
+        "scenarios": 15,
+        "evidenced": 15,
+        "reviewed": 15,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-spec-backfill",
+            "brief": ".canon/changes/canon-0-30-spec-backfill/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:27Z"
+          }
+        ]
+      },
+      {
+        "id": "query-reads",
+        "status": "verifying",
+        "scenarios": 16,
+        "evidenced": 16,
+        "reviewed": 16,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-ledger-naming",
+            "brief": ".canon/changes/canon-0-30-ledger-naming/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:30Z"
+          },
+          {
+            "change": "canon-0-30-record-links",
+            "brief": ".canon/changes/canon-0-30-record-links/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:31Z"
+          },
+          {
+            "change": "canon-0-33-atip-l0",
+            "brief": ".canon/changes/canon-0-33-atip-l0/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T14:55:58Z"
+          },
+          {
+            "change": "canon-0-34-atip-paging-fields",
+            "brief": ".canon/changes/canon-0-34-atip-paging-fields/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-01T11:53:57Z"
+          },
+          {
+            "change": "canon-0-35-canon-cursor-1-2",
+            "brief": ".canon/changes/canon-0-35-canon-cursor-1-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T04:35:22Z"
+          },
+          {
+            "change": "canon-0-35-read-writes",
+            "brief": ".canon/changes/canon-0-35-read-writes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-47-storage-local-mode",
+            "brief": ".canon/changes/canon-0-47-storage-local-mode/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-01T13:15:31Z"
+          }
+        ]
+      },
+      {
+        "id": "record-format",
+        "status": "shipped",
+        "scenarios": 26,
+        "evidenced": 26,
+        "reviewed": 26,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-58-format",
+            "brief": ".canon/changes/canon-0-58-format/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-17T09:36:24Z"
+          },
+          {
+            "change": "canon-0-58b-migrate-dsse",
+            "brief": ".canon/changes/canon-0-58b-migrate-dsse/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-17T09:50:27Z"
+          }
+        ]
+      },
+      {
+        "id": "release-052",
+        "status": "proposed",
+        "scenarios": 18,
+        "evidenced": 18,
+        "reviewed": 17,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-52",
+            "brief": ".canon/changes/canon-0-52/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-07T06:44:34Z"
+          },
+          {
+            "change": "canon-0-52-1-security",
+            "brief": ".canon/changes/canon-0-52-1-security/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-07T22:24:51Z"
+          },
+          {
+            "change": "canon-0-52-2-server-ready",
+            "brief": ".canon/changes/canon-0-52-2-server-ready/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-09T03:52:26Z"
+          }
+        ]
+      },
+      {
+        "id": "release-053",
+        "status": "proposed",
+        "scenarios": 13,
+        "evidenced": 13,
+        "reviewed": 11,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": []
+      },
+      {
+        "id": "release-054",
+        "status": "proposed",
+        "scenarios": 6,
+        "evidenced": 6,
+        "reviewed": 6,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": []
+      },
+      {
+        "id": "release-staleness-off",
+        "status": "proposed",
+        "scenarios": 10,
+        "evidenced": 10,
+        "reviewed": 10,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-staleness-off",
+            "brief": ".canon/changes/canon-staleness-off/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-14T13:24:33Z"
+          }
+        ]
+      },
+      {
+        "id": "remote-mode",
+        "status": "proposed",
+        "scenarios": 35,
+        "evidenced": 35,
+        "reviewed": 35,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-51-remote-mode",
+            "brief": ".canon/changes/canon-0-51-remote-mode/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-06T04:09:56Z"
+          }
+        ]
+      },
+      {
+        "id": "report-generation",
+        "status": "verifying",
+        "scenarios": 32,
+        "evidenced": 32,
+        "reviewed": 32,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-spec-backfill",
+            "brief": ".canon/changes/canon-0-30-spec-backfill/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:27Z"
+          },
+          {
+            "change": "canon-0-30-ledger-naming",
+            "brief": ".canon/changes/canon-0-30-ledger-naming/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:30Z"
+          },
+          {
+            "change": "canon-0-31-brief-format",
+            "brief": ".canon/changes/canon-0-31-brief-format/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:51Z"
+          },
+          {
+            "change": "canon-0-31-loop",
+            "brief": ".canon/changes/canon-0-31-loop/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:49Z"
+          },
+          {
+            "change": "canon-0-33-atip-l0",
+            "brief": ".canon/changes/canon-0-33-atip-l0/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T14:55:58Z"
+          },
+          {
+            "change": "canon-0-47-storage-local-mode",
+            "brief": ".canon/changes/canon-0-47-storage-local-mode/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-01T13:15:31Z"
+          }
+        ]
+      },
+      {
+        "id": "retrieve-guidance",
+        "status": "verifying",
+        "scenarios": 7,
+        "evidenced": 7,
+        "reviewed": 7,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-spec-backfill",
+            "brief": ".canon/changes/canon-0-30-spec-backfill/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:27Z"
+          }
+        ]
+      },
+      {
+        "id": "review-attestation",
+        "status": "verifying",
+        "scenarios": 48,
+        "evidenced": 48,
+        "reviewed": 48,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-ledger-naming",
+            "brief": ".canon/changes/canon-0-30-ledger-naming/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:30Z"
+          },
+          {
+            "change": "canon-0-30-record-links",
+            "brief": ".canon/changes/canon-0-30-record-links/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:31Z"
+          },
+          {
+            "change": "canon-0-31-cli-ids",
+            "brief": ".canon/changes/canon-0-31-cli-ids/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:52Z"
+          },
+          {
+            "change": "canon-0-45-test-cleanup-2",
+            "brief": ".canon/changes/canon-0-45-test-cleanup-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-19T08:46:58Z"
+          },
+          {
+            "change": "canon-0-46-approval-delegation",
+            "brief": ".canon/changes/canon-0-46-approval-delegation/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-30T18:12:58Z"
+          },
+          {
+            "change": "canon-0-58-fixes",
+            "brief": ".canon/changes/canon-0-58-fixes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-18T18:53:22Z"
+          }
+        ]
+      },
+      {
+        "id": "roadmap",
+        "status": "proposed",
+        "scenarios": 8,
+        "evidenced": 8,
+        "reviewed": 8,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-60-roadmap-gates",
+            "brief": ".canon/changes/canon-0-60-roadmap-gates/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-19T13:08:09Z"
+          }
+        ]
+      },
+      {
+        "id": "search-index",
+        "status": "proposed",
+        "scenarios": 29,
+        "evidenced": 29,
+        "reviewed": 0,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-31-search",
+            "brief": ".canon/changes/canon-0-31-search/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:53Z"
+          },
+          {
+            "change": "canon-0-44-search-memory",
+            "brief": ".canon/changes/canon-0-44-search-memory/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-18T08:38:13Z"
+          },
+          {
+            "change": "canon-0-47-storage-local-mode",
+            "brief": ".canon/changes/canon-0-47-storage-local-mode/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-01T13:15:31Z"
+          }
+        ]
+      },
+      {
+        "id": "skills-install",
+        "status": "verifying",
+        "scenarios": 40,
+        "evidenced": 40,
+        "reviewed": 40,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-ledger-naming",
+            "brief": ".canon/changes/canon-0-30-ledger-naming/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:30Z"
+          },
+          {
+            "change": "canon-0-31-loop",
+            "brief": ".canon/changes/canon-0-31-loop/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:49Z"
+          },
+          {
+            "change": "canon-0-33-atip-l0",
+            "brief": ".canon/changes/canon-0-33-atip-l0/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T14:55:58Z"
+          },
+          {
+            "change": "canon-0-34-atip-1-1",
+            "brief": ".canon/changes/canon-0-34-atip-1-1/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-01T11:53:57Z"
+          },
+          {
+            "change": "canon-0-35-skills-show",
+            "brief": ".canon/changes/canon-0-35-skills-show/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-43-test-cleanup",
+            "brief": ".canon/changes/canon-0-43-test-cleanup/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T10:20:20Z"
+          },
+          {
+            "change": "canon-0-45-test-cleanup-2",
+            "brief": ".canon/changes/canon-0-45-test-cleanup-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-19T08:46:58Z"
+          }
+        ]
+      },
+      {
+        "id": "spec-derived-worklist",
+        "status": "specced",
+        "scenarios": 0,
+        "evidenced": 0,
+        "reviewed": 0,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": []
+      },
+      {
+        "id": "subject-lifecycle",
+        "status": "verifying",
+        "scenarios": 86,
+        "evidenced": 86,
+        "reviewed": 86,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-spec-backfill",
+            "brief": ".canon/changes/canon-0-30-spec-backfill/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:27Z"
+          },
+          {
+            "change": "canon-0-31-loop",
+            "brief": ".canon/changes/canon-0-31-loop/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-27T10:13:49Z"
+          },
+          {
+            "change": "canon-0-32-relay-approval",
+            "brief": ".canon/changes/canon-0-32-relay-approval/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-30T11:42:55Z"
+          },
+          {
+            "change": "canon-0-33-atip-l0",
+            "brief": ".canon/changes/canon-0-33-atip-l0/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T14:55:58Z"
+          },
+          {
+            "change": "canon-0-35-read-writes",
+            "brief": ".canon/changes/canon-0-35-read-writes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-35-canon-stopped-midway",
+            "brief": ".canon/changes/canon-0-35-canon-stopped-midway/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-43-test-cleanup",
+            "brief": ".canon/changes/canon-0-43-test-cleanup/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T10:20:20Z"
+          },
+          {
+            "change": "canon-0-45-test-cleanup-2",
+            "brief": ".canon/changes/canon-0-45-test-cleanup-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-19T08:46:58Z"
+          },
+          {
+            "change": "canon-0-46-approval-delegation",
+            "brief": ".canon/changes/canon-0-46-approval-delegation/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-30T18:12:58Z"
+          },
+          {
+            "change": "canon-0-47-storage-local-mode",
+            "brief": ".canon/changes/canon-0-47-storage-local-mode/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-01T13:15:31Z"
+          }
+        ]
+      },
+      {
+        "id": "tier-storage",
+        "status": "verifying",
+        "scenarios": 64,
+        "evidenced": 64,
+        "reviewed": 64,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-ledger-naming",
+            "brief": ".canon/changes/canon-0-30-ledger-naming/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:30Z"
+          },
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          },
+          {
+            "change": "canon-0-30-spec-backfill",
+            "brief": ".canon/changes/canon-0-30-spec-backfill/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:27Z"
+          },
+          {
+            "change": "canon-0-30-record-links",
+            "brief": ".canon/changes/canon-0-30-record-links/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:31Z"
+          },
+          {
+            "change": "canon-0-33-atip-l0",
+            "brief": ".canon/changes/canon-0-33-atip-l0/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-31T14:55:58Z"
+          },
+          {
+            "change": "canon-0-35-canon-cursor-1-2",
+            "brief": ".canon/changes/canon-0-35-canon-cursor-1-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-03T04:35:22Z"
+          },
+          {
+            "change": "canon-0-35-canon-stopped-midway",
+            "brief": ".canon/changes/canon-0-35-canon-stopped-midway/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-35-plan-jcs",
+            "brief": ".canon/changes/canon-0-35-plan-jcs/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-02T06:53:19Z"
+          },
+          {
+            "change": "canon-0-39-prune-temps",
+            "brief": ".canon/changes/canon-0-39-prune-temps/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-08T06:11:30Z"
+          },
+          {
+            "change": "canon-0-39-write-durability",
+            "brief": ".canon/changes/canon-0-39-write-durability/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-08T06:11:30Z"
+          },
+          {
+            "change": "canon-0-43-test-cleanup",
+            "brief": ".canon/changes/canon-0-43-test-cleanup/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-17T10:20:20Z"
+          },
+          {
+            "change": "canon-0-45-test-cleanup-2",
+            "brief": ".canon/changes/canon-0-45-test-cleanup-2/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-11-19T08:46:58Z"
+          },
+          {
+            "change": "canon-0-47-storage-local-mode",
+            "brief": ".canon/changes/canon-0-47-storage-local-mode/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-01T13:15:31Z"
+          }
+        ]
+      },
+      {
+        "id": "vocab-typed",
+        "status": "shipped",
+        "scenarios": 9,
+        "evidenced": 9,
+        "reviewed": 9,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-30-rust-sweep",
+            "brief": ".canon/changes/canon-0-30-rust-sweep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-10-26T12:59:28Z"
+          }
+        ]
+      },
+      {
+        "id": "workflows",
+        "status": "proposed",
+        "scenarios": 58,
+        "evidenced": 58,
+        "reviewed": 50,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "canon-0-58-workflow-step",
+            "brief": ".canon/changes/canon-0-58-workflow-step/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-16T20:47:18Z"
+          },
+          {
+            "change": "canon-0-59-workflow-gates",
+            "brief": ".canon/changes/canon-0-59-workflow-gates/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-19T10:51:35Z"
+          }
+        ]
+      }
+    ]
+  },
+  "repository": {
+    "layers": [
+      {
+        "id": "crates",
+        "title": "Rust workspace crates",
+        "denominators": [
+          {
+            "label": "crates",
+            "num": 12,
+            "den": 12
+          }
+        ],
+        "rows": [
+          {
+            "kind": "crate",
+            "id": "canon-cli",
+            "title": "canon-cli",
+            "status": "passed"
+          },
+          {
+            "kind": "crate",
+            "id": "canon-fmt",
+            "title": "canon-fmt",
+            "status": "passed"
+          },
+          {
+            "kind": "crate",
+            "id": "canon-gate",
+            "title": "canon-gate",
+            "status": "passed"
+          },
+          {
+            "kind": "crate",
+            "id": "canon-ingest",
+            "title": "canon-ingest",
+            "status": "passed"
+          },
+          {
+            "kind": "crate",
+            "id": "canon-learn",
+            "title": "canon-learn",
+            "status": "passed"
+          },
+          {
+            "kind": "crate",
+            "id": "canon-model",
+            "title": "canon-model",
+            "status": "passed"
+          },
+          {
+            "kind": "crate",
+            "id": "canon-plugin",
+            "title": "canon-plugin",
+            "status": "passed"
+          },
+          {
+            "kind": "crate",
+            "id": "canon-policy",
+            "title": "canon-policy",
+            "status": "passed"
+          },
+          {
+            "kind": "crate",
+            "id": "canon-report",
+            "title": "canon-report",
+            "status": "passed"
+          },
+          {
+            "kind": "crate",
+            "id": "canon-server",
+            "title": "canon-server",
+            "status": "passed"
+          },
+          {
+            "kind": "crate",
+            "id": "canon-store",
+            "title": "canon-store",
+            "status": "passed"
+          },
+          {
+            "kind": "crate",
+            "id": "canon-vocab",
+            "title": "canon-vocab",
+            "status": "passed"
+          }
+        ]
+      },
+      {
+        "id": "packages",
+        "title": "Distribution packages",
+        "denominators": [
+          {
+            "label": "packages",
+            "num": 7,
+            "den": 7
+          }
+        ],
+        "rows": [
+          {
+            "kind": "package",
+            "id": "cli",
+            "title": "cli",
+            "status": "passed"
+          },
+          {
+            "kind": "package",
+            "id": "core-darwin-arm64",
+            "title": "core-darwin-arm64",
+            "status": "passed"
+          },
+          {
+            "kind": "package",
+            "id": "core-linux-arm64",
+            "title": "core-linux-arm64",
+            "status": "passed"
+          },
+          {
+            "kind": "package",
+            "id": "core-linux-x64",
+            "title": "core-linux-x64",
+            "status": "passed"
+          },
+          {
+            "kind": "package",
+            "id": "core-win32-x64",
+            "title": "core-win32-x64",
+            "status": "passed"
+          },
+          {
+            "kind": "package",
+            "id": "dashboard",
+            "title": "dashboard",
+            "status": "passed"
+          },
+          {
+            "kind": "package",
+            "id": "website",
+            "title": "website",
+            "status": "passed"
+          }
+        ]
+      }
+    ],
+    "open": []
+  }
+}

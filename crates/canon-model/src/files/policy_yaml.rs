@@ -202,6 +202,12 @@ pub struct SpecCoverageSection {
     #[serde(default, deserialize_with = "present_yaml")]
     #[schemars(with = "Option<RequireProofSection>")]
     pub require_proof: Option<serde_yaml::Value>,
+    /// `true`: fail closed on any non-excluded scenario with no owning `subject_id` (0.60).
+    #[serde(default)]
+    pub disallow_unowned: bool,
+    /// `true`: fail closed on any non-retired unresolved committed ledger reference (0.60).
+    #[serde(default)]
+    pub disallow_dangling_references: bool,
 }
 
 /// `spec_coverage.require_review`.

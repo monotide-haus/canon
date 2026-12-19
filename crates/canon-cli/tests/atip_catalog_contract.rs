@@ -99,9 +99,15 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         operations.insert("workflows.waive"),
         "duplicate workflows.waive"
     );
+    // 0.60 added `roadmap check` (`canon-0-60-roadmap-gates`).
+    assert!(
+        operations.insert("roadmap.check"),
+        "duplicate roadmap.check"
+    );
+    collections.insert("roadmap");
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (107, 18, 6)
+        (108, 19, 6)
     );
     assert_eq!(
         tree["data"]["operations"]

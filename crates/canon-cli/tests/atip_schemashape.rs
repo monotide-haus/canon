@@ -29,7 +29,7 @@ const OPTIONS: [(&str, &str, &str); 3] = [
 ];
 
 /// The Canon-defined commands the steps of all four roles use.
-const ALL_ROLES: [&str; 24] = [
+const ALL_ROLES: [&str; 25] = [
     "completion",
     "context",
     "divergences list",
@@ -46,6 +46,7 @@ const ALL_ROLES: [&str; 24] = [
     "remote publish",
     "remote sync",
     "retrieve",
+    "roadmap check",
     "search",
     "status",
     "trace",
