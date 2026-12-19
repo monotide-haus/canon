@@ -588,7 +588,7 @@ fn roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled() {
     run_git(root, &["add", "-A"]);
     run_git(root, &["commit", "-m", "seed"]);
 
-    // Create a finding pointing at a nonexistent review_id (dangling reference).
+    // Create a finding referencing `billing-v1`, then remove `.canon/changes/billing-v1` to create a dangling `finding.change_id`.
     let finding = run_canon(
         root,
         &[
@@ -607,14 +607,12 @@ fn roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled() {
             "--disposition",
             "open",
             "--introduced-unknown",
-            "--review",
-            "01ARZ3NDEKTSV4RRFFQ69G5FAV",
             "--actor",
             "rev-1",
             "--session",
             "sess-r1",
             "--summary",
-            "dangling review ref",
+            "finding whose change directory will be removed",
             "--json",
         ],
     );
@@ -623,6 +621,9 @@ fn roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled() {
         "finding create failed: {}",
         String::from_utf8_lossy(&finding.stdout)
     );
+    std::fs::remove_dir_all(root.join(".canon/changes/billing-v1")).expect("remove change dir");
+    run_git(root, &["add", "-A"]);
+    run_git(root, &["commit", "-m", "drop change dir"]);
 
     // Baseline (both flags off): passes under scope [building, verifying].
     std::fs::write(
@@ -657,8 +658,8 @@ fn roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled() {
         violations.iter().any(|v| v["class"] == "malformed-evidence"
             && v["subject"]
                 .as_str()
-                .is_some_and(|s| s.contains("finding.review_id"))),
-        "expected dangling finding.review_id violation in {violations:?}"
+                .is_some_and(|s| s.contains("finding.change_id"))),
+        "expected dangling finding.change_id violation in {violations:?}"
     );
 }
 
