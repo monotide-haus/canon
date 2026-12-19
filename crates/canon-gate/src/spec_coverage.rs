@@ -160,7 +160,7 @@ impl GateCheck for SpecCoverageCheck {
             require_ci_run,
             require_proof,
             disallow_unowned,
-            disallow_dangling_references: _,
+            ..
         } = policy
         else {
             unreachable!("the non-Active arms return above");
