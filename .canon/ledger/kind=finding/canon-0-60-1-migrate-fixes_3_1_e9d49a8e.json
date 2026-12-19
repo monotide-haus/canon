@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-1",
+    "role": "reviewer",
+    "session_id": "review-brief-migrate-fixes-r1"
+  },
+  "at": "2026-12-19T23:28:25.465228Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-60-1-migrate-fixes",
+  "code_tree": "de85bf19db2d81904d5589323016e725dce82841",
+  "digest": "sha256:cb71194ff0076c3da3303b2643cb12809d830a8ae9a4798a9fb5830d34614692",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-60-1-migrate-fixes/brief.md",
+  "kind": "finding",
+  "reviewed_sha": "2f236c7133e06451712ba9ab9d63930073fa930e",
+  "reviewer": "brief-reviewer-1",
+  "round": 3,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "summary": "F1 failure-path acceptance says meta.next is never 'the second-run reason', but the brief fixes the wording of the second-run line only, not of that meta.next reason; the implementer should fix one reason string so the test can assert it differs from PLAN_STALE's 'plan it again' and read_status's 'canon status --json' (verified: incomplete.rs:17-18)",
+  "worktree_dirty": false
+}
