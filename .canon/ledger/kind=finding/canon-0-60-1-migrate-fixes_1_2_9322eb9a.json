@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-1",
+    "role": "reviewer",
+    "session_id": "review-brief-migrate-fixes-r1"
+  },
+  "at": "2026-12-19T23:18:50.383263Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-60-1-migrate-fixes",
+  "code_tree": "de85bf19db2d81904d5589323016e725dce82841",
+  "digest": "sha256:34911f90b22016696e04caf4098556b36606f132bf143675696ad9018753e0be",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-60-1-migrate-fixes/brief.md",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "e8a0f51d258a712a766f27090dd3c2d20322651a",
+  "reviewer": "brief-reviewer-1",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "F1 ignores remote mode: migrate.rs:347-353 runs run_remote when the progress db still has its pre-0.51 name, which is the same stage-1-then-0.58b two-run flow (maybe_run only after progress.is_empty()), and run_remote prints no stage line (preview data_with_next 871, commit data 889); brief neither covers nor excludes it",
+  "worktree_dirty": false
+}

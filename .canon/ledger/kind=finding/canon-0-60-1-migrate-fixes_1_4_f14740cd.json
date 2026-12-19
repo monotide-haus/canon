@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-1",
+    "role": "reviewer",
+    "session_id": "review-brief-migrate-fixes-r1"
+  },
+  "at": "2026-12-19T23:19:16.241480Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-60-1-migrate-fixes",
+  "code_tree": "de85bf19db2d81904d5589323016e725dce82841",
+  "digest": "sha256:06b640936c041ed6a326737e66673d3da122e2d26139acd4e171f107474e5a55",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-60-1-migrate-fixes/brief.md",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "e8a0f51d258a712a766f27090dd3c2d20322651a",
+  "reviewer": "brief-reviewer-1",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "summary": "Acceptance gaps: F1 detail's read-error path (find_unmigrated_item returns Err, preview unchanged) has no scenario; the F1 failure path 'only the ledger stage to do' reaches maybe_run before the new code (migrate.rs:462-464) so it cannot fail for the new code; no scenario for a stage-1 commit that stops partway or for the human-text output, which the brief says prints the line too (log.line, json_out.rs:930)",
+  "worktree_dirty": false
+}
