@@ -92,7 +92,6 @@ At write time (`canon workflows done --evidence` and `canon workflows verify --e
   - Validate `--evidence` is a clean repo-relative path (`fits_path`: non-empty, not absolute, no `..`, no NUL/newline); refuse malformed paths with `WORKFLOW_EVIDENCE_INVALID` (reason `WORKFLOW_EVIDENCE_PATTERN`).
   - Resolve `repo.join(path)` and canonicalize: refuse missing files, directories, or symlinks escaping the canonical repository root with `WORKFLOW_EVIDENCE_INVALID` (reason `WORKFLOW_EVIDENCE_MISSING`).
   - Read the exact file bytes and compute `sha256:<hex>` for `WorkflowEvent.evidence_digest`.
-
   - When `required_keys` is non-empty: parse file content as JSON (for `.json` or JSON text) or YAML (for `.yaml`/`.yml`). For each key path (dot-separated segments like `sideBySide.stateStrip` or JSON Pointer starting with `/`), traverse the document and require the resolved value to exist and be non-empty (not `null`, not a whitespace-only string, not an empty array, and not an empty object; boolean `false` and numeric `0`, such as `blockersCount: 0`, are valid non-empty values). Refuse unparseable files or missing/empty keys with `WORKFLOW_EVIDENCE_INVALID` (reason `WORKFLOW_EVIDENCE_SCHEMA`), naming the first failing key, writing nothing.
 - When `verify.evidence` is configured on a step, `canon workflows verify` applies the exact same evidence validation (for `Pass` verdicts; `Fail` verdicts may omit `--evidence` unless provided, and if provided it is validated).
 
