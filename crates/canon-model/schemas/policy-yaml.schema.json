@@ -582,6 +582,16 @@
       "description": "`spec_coverage:`. Strict: a misspelled key in an opt-in, security-adjacent section is loud, never ignored.",
       "type": "object",
       "properties": {
+        "disallow_dangling_references": {
+          "description": "`true`: fail closed on any non-retired unresolved committed ledger reference (0.60).",
+          "type": "boolean",
+          "default": false
+        },
+        "disallow_unowned": {
+          "description": "`true`: fail closed on any non-excluded scenario with no owning `subject_id` (0.60).",
+          "type": "boolean",
+          "default": false
+        },
         "exclude_lanes": {
           "description": "Scenario lanes excluded, as kebab slugs.",
           "type": "array",

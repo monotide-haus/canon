@@ -413,6 +413,10 @@
             "summary": "Check, lock and show workflow definitions (workflow/1, scale/1), and record a change's progress through them"
           },
           {
+            "collection": "roadmap",
+            "summary": "Validate declarative roadmap (spec/roadmap.json v2) and repository status snapshot (spec/status.json v3)"
+          },
+          {
             "collection": "skills",
             "summary": "Guides for agents: get, list"
           }
@@ -826,6 +830,12 @@
             "on": "collection",
             "operation": "reviews.scenario",
             "summary": "Write one attributed Review record per scenario directly to the ledger, nothing to promote (exactly one provenance ref required). A review pins the scenario's digest and what its latest evidence says (verdict and checks); it counts only while both are unchanged. Each scenario must be indexed, or nothing is written (exit 2)"
+          },
+          {
+            "effect": "read",
+            "on": "collection",
+            "operation": "roadmap.check",
+            "summary": "Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only"
           },
           {
             "effect": "write",
@@ -31113,6 +31123,178 @@
     },
     {
       "arguments": {
+        "operation": "roadmap.check"
+      },
+      "data": {
+        "arguments": [
+          "repo",
+          {
+            "help": "Treat missing files and non-blocking drift findings as failures even when `roadmap.require_present` is false",
+            "name": "strict",
+            "valueType": "boolean"
+          },
+          "as"
+        ],
+        "effect": "read",
+        "errors": [
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CREDENTIAL_EXPIRED",
+          "REMOTE_CREDENTIAL_REQUIRED",
+          "REMOTE_DENIED",
+          "REMOTE_DRAFT_CONFLICT",
+          "REMOTE_FORGE_UNSUPPORTED",
+          "REMOTE_LAYOUT_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_TREE_CONFLICT",
+          "REMOTE_UNAVAILABLE",
+          "REMOTE_WORKTREE_CONFLICT",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "STORAGE_FILE_CONFLICT",
+          "STORAGE_MIGRATION_REQUIRED",
+          "UPSTREAM_UNAVAILABLE"
+        ],
+        "examples": [
+          {}
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "roadmap.check",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/RoadmapCheckReport"
+          }
+        ],
+        "summary": "Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only",
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "roadmap.check",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "roadmap.check",
+        "schemas": {
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "strict": {
+                "description": "Treat missing files and non-blocking drift findings as failures even when `roadmap.require_present` is false",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "RoadmapCheckReport": {
+            "description": "Output payload of `canon roadmap check --json`.",
+            "properties": {
+              "milestones": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "roadmapHealth": {
+                "$ref": "#/schemas/RoadmapHealth"
+              },
+              "statusHealth": {
+                "$ref": "#/schemas/StatusHealth"
+              },
+              "violations": {
+                "items": {
+                  "$ref": "#/schemas/RoadmapViolation"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "ok",
+              "roadmapHealth",
+              "statusHealth",
+              "milestones",
+              "violations"
+            ],
+            "title": "RoadmapCheckReport",
+            "type": "object"
+          },
+          "RoadmapHealth": {
+            "description": "Health state of `spec/roadmap.json`.",
+            "enum": [
+              "ok",
+              "invalid",
+              "missing"
+            ],
+            "type": "string"
+          },
+          "RoadmapViolation": {
+            "description": "One structured diagnostic produced by `canon roadmap check`.",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "path",
+              "message"
+            ],
+            "type": "object"
+          },
+          "StatusHealth": {
+            "description": "Health state of `spec/status.json`.",
+            "enum": [
+              "fresh",
+              "stale",
+              "broken",
+              "missing",
+              "disabled"
+            ],
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "runs.create"
       },
       "data": {
@@ -36000,6 +36182,7 @@
                 "inputs.digest",
                 "inputs.files",
                 "policy",
+                "roadmap",
                 "statusVersion",
                 "storage",
                 "subjects",
@@ -36732,6 +36915,43 @@
             ],
             "type": "object"
           },
+          "RoadmapHealth": {
+            "description": "Health state of `spec/roadmap.json`.",
+            "enum": [
+              "ok",
+              "invalid",
+              "missing"
+            ],
+            "type": "string"
+          },
+          "RoadmapStatusSummary": {
+            "description": "Compact roadmap summary embedded in `canon status --json` when `roadmap:` is configured.",
+            "properties": {
+              "milestones": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "roadmapHealth": {
+                "$ref": "#/schemas/RoadmapHealth"
+              },
+              "statusHealth": {
+                "$ref": "#/schemas/StatusHealth"
+              },
+              "violationsCount": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "roadmapHealth",
+              "statusHealth",
+              "milestones",
+              "violationsCount"
+            ],
+            "type": "object"
+          },
           "ScopeExempt": {
             "description": "The scenarios a chore does not ask evidence for by code scope (0.38).",
             "properties": {
@@ -36910,6 +37130,17 @@
             ],
             "description": "`spec_coverage`, keyed like `policy.yaml`. Serialized untagged: an\nactive section is its fields; a present-but-unusable one is\n`{\"invalid\": \"<detail>\"}`."
           },
+          "StatusHealth": {
+            "description": "Health state of `spec/status.json`.",
+            "enum": [
+              "fresh",
+              "stale",
+              "broken",
+              "missing",
+              "disabled"
+            ],
+            "type": "string"
+          },
           "StatusInputs": {
             "description": "[`StatusReport::inputs`].",
             "properties": {
@@ -36975,6 +37206,17 @@
               },
               "policy": {
                 "$ref": "#/schemas/PolicyStatus"
+              },
+              "roadmap": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RoadmapStatusSummary"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Declarative roadmap and status snapshot health summary (0.60); absent when `roadmap:` is not configured in `canon.yaml`."
               },
               "statusVersion": {
                 "format": "uint32",
@@ -49049,6 +49291,24 @@
           }
         ],
         "summary": "Record an attributed review verdict"
+      }
+    },
+    {
+      "arguments": {
+        "collection": "roadmap"
+      },
+      "data": {
+        "collection": "roadmap",
+        "kind": "collection",
+        "operations": [
+          {
+            "effect": "read",
+            "on": "collection",
+            "operation": "roadmap.check",
+            "summary": "Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only"
+          }
+        ],
+        "summary": "Validate declarative roadmap (spec/roadmap.json v2) and repository status snapshot (spec/status.json v3)"
       }
     },
     {

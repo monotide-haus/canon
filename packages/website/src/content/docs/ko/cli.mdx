@@ -359,6 +359,11 @@ Check, lock and show workflow definitions (workflow/1, scale/1), and record a ch
 ### `canon roadmap`
 
 {/* canon:generated cli-roadmap begin */}
+Validate declarative roadmap (spec/roadmap.json v2) and repository status snapshot (spec/status.json v3).
+
+| 명령 | 피연산자 | 필수 옵션 | 효과 | 예시 |
+|---|---|---|---|---|
+| `canon roadmap check` | none | none | 읽기: Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only | `canon roadmap check --json` |
 {/* canon:generated cli-roadmap end */}
 
 ## 에이전트로 canon 구동하기

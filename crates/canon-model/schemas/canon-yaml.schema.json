@@ -111,6 +111,17 @@
         }
       ]
     },
+    "roadmap": {
+      "description": "Declarative roadmap and repository status snapshot verification (0.60).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RoadmapSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "skills": {
       "description": "The harnesses the canon skill is installed for.",
       "anyOf": [
@@ -596,6 +607,52 @@
               "type": "null"
             }
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "RoadmapSection": {
+      "description": "`roadmap:` (0.60): declarative roadmap (`spec/roadmap.json`) and status snapshot (`spec/status.json`) verification.",
+      "type": "object",
+      "properties": {
+        "max_status_age_hours": {
+          "description": "Maximum allowed age window in hours for `status.generatedAt` (default `48`, minimum `1`).",
+          "type": "integer",
+          "format": "uint64",
+          "default": 48,
+          "minimum": 1
+        },
+        "path": {
+          "description": "Repository-relative path to the roadmap JSON document (default `spec/roadmap.json`).",
+          "type": "string",
+          "default": "spec/roadmap.json"
+        },
+        "require_present": {
+          "description": "When `true`, missing roadmap or configured status files fail closed; when `false`, missing files report `missing` unless `--strict`.",
+          "type": "boolean",
+          "default": false
+        },
+        "status_path": {
+          "description": "Repository-relative path to the status snapshot JSON document (default `Some(\"spec/status.json\")`).\nExplicit `null` disables status verification while keeping roadmap verification active.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "spec/status.json"
+        },
+        "status_self_files": {
+          "description": "Repository-relative paths considered status-collector outputs for status-only commit freshness.",
+          "type": "array",
+          "default": [
+            "spec/status.json",
+            "spec/STATUS.md",
+            "spec/INDEX.md",
+            "spec/CHANGES.md",
+            "spec/REGISTRY.md"
+          ],
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": false
