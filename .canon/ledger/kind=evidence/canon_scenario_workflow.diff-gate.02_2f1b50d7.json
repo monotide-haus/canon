@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "ses_cb0ce80870bb5cd378bc7126"
+  },
+  "at": "2026-12-19T10:56:18.280242024Z",
+  "attachments": [
+    {
+      "case": "workflow_diff_gate_02_diff_failures_flag_injection_and_conditional_brief_blockers",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "c7b4f99de2d5f0b09e217d7a970f9e8fb4d84969fc8150d85b8ff8cf9130dbcd"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "d0ae0b0b1705c098202239f620fb4ee01b87d471",
+  "digest": "sha256:7b4e108be97b8c767dd02dd6c9a70fb142b06a70a4d2aa87cfc7deb47b640c05",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "b62310851d395e3cdfa834685734ff9b91132a47",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 2,
+  "scenario_id": "workflow.diff-gate.02",
+  "schema": 3,
+  "staging_id": "fed5492f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

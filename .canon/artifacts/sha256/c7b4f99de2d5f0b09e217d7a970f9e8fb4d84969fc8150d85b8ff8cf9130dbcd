@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="8" skipped="0" failures="0" errors="0" uuid="5a69385e-fbab-4609-98cc-8b6175f86366" timestamp="2026-12-19T10:55:35.601+00:00" time="3.259">
+    <testsuite name="canon-cli::canon_059_workflow_gates" tests="8" skipped="0" errors="0" failures="0">
+        <testcase name="workflow_artifact_01_hashes_json_yaml_and_verifies_required_keys" classname="canon-cli::canon_059_workflow_gates" timestamp="2026-12-19T10:55:35.602+00:00" time="1.668"/>
+        <testcase name="workflow_diff_gate_01_diff_check_and_conditional_brief_refs_pass" classname="canon-cli::canon_059_workflow_gates" timestamp="2026-12-19T10:55:35.602+00:00" time="2.185"/>
+        <testcase name="workflow_verify_all_02_session_collision_and_missing_session_refused" classname="canon-cli::canon_059_workflow_gates" timestamp="2026-12-19T10:55:35.602+00:00" time="2.464"/>
+        <testcase name="workflow_verify_all_01_multi_verifier_all_mode_settles_and_reopens_on_fail" classname="canon-cli::canon_059_workflow_gates" timestamp="2026-12-19T10:55:35.602+00:00" time="2.559"/>
+        <testcase name="workflow_trigger_01_path_triggered_workflows_and_authorized_waive" classname="canon-cli::canon_059_workflow_gates" timestamp="2026-12-19T10:55:35.602+00:00" time="2.779"/>
+        <testcase name="workflow_artifact_02_missing_escaping_schema_and_tampered_artifact_fail" classname="canon-cli::canon_059_workflow_gates" timestamp="2026-12-19T10:55:35.602+00:00" time="2.902"/>
+        <testcase name="workflow_trigger_02_invalid_trigger_configs_and_unauthorized_waivers_refused" classname="canon-cli::canon_059_workflow_gates" timestamp="2026-12-19T10:55:35.602+00:00" time="2.906"/>
+        <testcase name="workflow_diff_gate_02_diff_failures_flag_injection_and_conditional_brief_blockers" classname="canon-cli::canon_059_workflow_gates" timestamp="2026-12-19T10:55:35.602+00:00" time="3.258"/>
+    </testsuite>
+</testsuites>
