@@ -523,6 +523,10 @@ pub enum SpecCoverage {
         /// `require_proof:` (0.56). `None` = the sub-section is absent, and nothing is asked of
         /// where the code under test ran. Boxed so the enum stays small (`clippy::large_enum_variant`).
         require_proof: Option<Box<RequireProof>>,
+        /// `disallow_unowned:` (0.60). `true` = fail closed on any non-excluded scenario with no owning `subject_id`.
+        disallow_unowned: bool,
+        /// `disallow_dangling_references:` (0.60). `true` = fail closed on any non-retired unresolved ledger reference.
+        disallow_dangling_references: bool,
     },
     /// Present but unusable — see [`PolicyDiagnostic::InvalidSection`].
     /// `crate::spec_coverage` emits a violation carrying `detail`
@@ -816,6 +820,8 @@ fn resolve_spec_coverage(
         require_audit,
         require_ci_run,
         require_proof,
+        disallow_unowned: parsed.disallow_unowned,
+        disallow_dangling_references: parsed.disallow_dangling_references,
     })
 }
 
@@ -2032,7 +2038,9 @@ trust_required:
                 require_review: None,
                 require_audit: None,
                 require_ci_run: None,
-                require_proof: None
+                require_proof: None,
+                disallow_unowned: false,
+                disallow_dangling_references: false,
             })
         );
     }
@@ -2052,7 +2060,9 @@ trust_required:
                 require_review: None,
                 require_audit: None,
                 require_ci_run: None,
-                require_proof: None
+                require_proof: None,
+                disallow_unowned: false,
+                disallow_dangling_references: false,
             })
         );
     }
@@ -2119,7 +2129,9 @@ trust_required:
                 require_review: None,
                 require_audit: None,
                 require_ci_run: None,
-                require_proof: None
+                require_proof: None,
+                disallow_unowned: false,
+                disallow_dangling_references: false,
             })
         );
 

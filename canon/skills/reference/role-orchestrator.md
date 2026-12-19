@@ -364,6 +364,13 @@ usage: canon retrieve --for-role <ROLE> (--regime <KEY> | --domain <NAME>) [--su
 canon retrieve --for-role reviewer --domain dev --top 20 --json
 ```
 ```text
+# Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only
+usage: canon roadmap check [--strict]
+```
+```bash
+canon roadmap check --json
+```
+```text
 # Mint a Run manifest with retrieved guidance and context/policy lineage
 usage: canon runs create --regime <KEY> [--role <ROLE>] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--provider <NAME>] [--model <NAME>] [--skill <SKILL_ID>] [--skill-digest <DIGEST> (with --skill)] [--manifest <FILE>] [--prompt-bundle <NAME@VERSION>] [--task <TASK_ID>] [--parent-run <RUN_ID>]
 ```

@@ -352,6 +352,16 @@ Check, lock and show workflow definitions (workflow/1, scale/1), and record a ch
 | `canon workflows waive` | `<change-id>` | `--trigger <ID>`, `--workflow-role <NAME>`, `--rationale <TEXT>`, `--actor <ACTOR_ID>` | write: Record an authorized waiver for a `workflows.triggers` entry on a change (a workflow_event); refused when the trigger is unknown, has empty `waive_roles`, or `--workflow-role` is not permitted | `canon workflows waive add-login --trigger ui-surface --workflow-role reviewer --rationale "non-visual copy edit" --actor reviewer-1 --session 7b2e10 --json` |
 {/* canon:generated cli-workflows end */}
 
+### `canon roadmap`
+
+{/* canon:generated cli-roadmap begin */}
+Validate declarative roadmap (spec/roadmap.json v2) and repository status snapshot (spec/status.json v3).
+
+| Command | Operands | Required options | Effect | Example |
+|---|---|---|---|---|
+| `canon roadmap check` | none | none | read: Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only | `canon roadmap check --json` |
+{/* canon:generated cli-roadmap end */}
+
 ## Driving canon from an agent
 
 Use `canon schema` instead of parsing `--help`. It describes the CLI tree, a collection, or one operation. The same spec generates the reference tables above.

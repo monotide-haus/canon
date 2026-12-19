@@ -109,3 +109,4 @@ workflows.skip	workflow.skip.01	workflow.skip.02
 workflows.status	workflow.event.06	workflow.event.03
 workflows.verify	workflow.verify.01	workflow.verify.02,workflow.verify.03
 workflows.waive	workflow.trigger.01	workflow.trigger.02
+roadmap.check	roadmap.check.01,roadmap.status-freshness.01	roadmap.check.02,roadmap.status-freshness.02

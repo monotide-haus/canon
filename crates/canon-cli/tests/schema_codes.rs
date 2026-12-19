@@ -601,6 +601,8 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "workflows waive",
         ],
     ),
+    ("roadmap/mod.rs", &["roadmap check"]),
+    ("roadmap/status_check.rs", &["roadmap check"]),
 ];
 
 /// An `emit(&format!("canon <prefix> {verb}"), …)` shared by several commands:
