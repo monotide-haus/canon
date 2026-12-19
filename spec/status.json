@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "generatedAt": "2026-12-19T14:18:48Z",
-  "commit": "a767fbdb3859ef86ec2cba54cddf90d3e52dee18",
+  "generatedAt": "2026-12-19T15:29:18Z",
+  "commit": "8981f8042cdc37b24813f3ce54b2106bca62f592",
   "generatedBy": {
     "name": "canon-gen-status",
     "version": "1.0.0"
@@ -1606,7 +1606,7 @@
         "id": "roadmap",
         "status": "proposed",
         "scenarios": 8,
-        "evidenced": 0,
+        "evidenced": 8,
         "reviewed": 0,
         "divergent": 0,
         "openBlockers": 0,
