@@ -94,6 +94,8 @@ pub fn judges_corpus(ctx: &GateContext) -> bool {
             require_audit,
             require_ci_run,
             require_proof,
+            disallow_unowned,
+            disallow_dangling_references,
             ..
         }) => {
             *require_evidence
@@ -102,6 +104,8 @@ pub fn judges_corpus(ctx: &GateContext) -> bool {
                 || require_audit.is_some()
                 || require_ci_run.is_some()
                 || require_proof.is_some()
+                || *disallow_unowned
+                || *disallow_dangling_references
         }
         _ => false,
     }
@@ -139,6 +143,8 @@ impl GateCheck for SpecCoverageCheck {
                 require_audit: None,
                 require_ci_run: None,
                 require_proof: None,
+                disallow_unowned: false,
+                disallow_dangling_references: false,
                 ..
             }) if require_cases.is_empty() => return Vec::new(),
             Some(active @ SpecCoverage::Active { .. }) => active,
@@ -153,6 +159,8 @@ impl GateCheck for SpecCoverageCheck {
             require_audit,
             require_ci_run,
             require_proof,
+            disallow_unowned,
+            disallow_dangling_references: _,
         } = policy
         else {
             unreachable!("the non-Active arms return above");
@@ -190,6 +198,17 @@ impl GateCheck for SpecCoverageCheck {
             .collect();
         let mut in_scope = Vec::new();
         for scenario in latest_scenarios(ctx) {
+            let excluded = scenario
+                .lane
+                .as_ref()
+                .is_some_and(|lane| exclude_lanes.contains(lane));
+            if *disallow_unowned && !excluded && scenario.subject_id.is_none() {
+                violations.push(Violation::new(
+                    FailureClass::UncoveredCell,
+                    scenario.scenario_id.as_str(),
+                    "spec scenario has no owning subject (`subject_id` is absent); `spec_coverage.disallow_unowned` requires every scenario to belong to a subject",
+                ));
+            }
             match scope_decision(scope, scenario.subject_id.as_ref(), &subject_status) {
                 ScopeDecision::OutOfScope => continue,
                 ScopeDecision::DanglingSubject(subject_id) => {
@@ -202,11 +221,7 @@ impl GateCheck for SpecCoverageCheck {
                 }
                 ScopeDecision::InScope => {}
             }
-            if scenario
-                .lane
-                .as_ref()
-                .is_some_and(|lane| exclude_lanes.contains(lane))
-            {
+            if excluded {
                 continue;
             }
             in_scope.push(scenario);
@@ -533,7 +548,7 @@ pub fn change_subjects<'a>(ctx: &'a GateContext, change: &ChangeId) -> Vec<&'a S
 /// (module doc), and treating a half-key as a match would let evidence
 /// authored against one spec root silently cover a same-named scenario
 /// in another.
-fn evidenced_scenarios(ctx: &GateContext) -> BTreeSet<(ProjectId, ScenarioId)> {
+pub fn evidenced_scenarios(ctx: &GateContext) -> BTreeSet<(ProjectId, ScenarioId)> {
     ctx.evidence
         .iter()
         .filter(|record| record.verification_verdict().is_some())
@@ -783,6 +798,8 @@ mod tests {
             require_audit: None,
             require_ci_run: None,
             require_proof: None,
+            disallow_unowned: false,
+            disallow_dangling_references: false,
         })
     }
 
@@ -799,6 +816,8 @@ mod tests {
             require_audit: None,
             require_ci_run: None,
             require_proof: None,
+            disallow_unowned: false,
+            disallow_dangling_references: false,
         })
     }
 
@@ -895,6 +914,8 @@ mod tests {
                 require_audit: None,
                 require_ci_run: None,
                 require_proof: None,
+                disallow_unowned: false,
+                disallow_dangling_references: false,
             })
         )
         .is_empty());
@@ -928,6 +949,8 @@ mod tests {
             require_audit: None,
             require_ci_run: None,
             require_proof: None,
+            disallow_unowned: false,
+            disallow_dangling_references: false,
         });
         assert!(run(corpus, policy).is_empty());
     }
@@ -947,6 +970,8 @@ mod tests {
             require_audit: None,
             require_ci_run: None,
             require_proof: None,
+            disallow_unowned: false,
+            disallow_dangling_references: false,
         });
         assert_eq!(run(corpus, policy).len(), 1);
     }
@@ -1176,6 +1201,8 @@ mod tests {
             require_audit: None,
             require_ci_run: None,
             require_proof: None,
+            disallow_unowned: false,
+            disallow_dangling_references: false,
         })
     }
 

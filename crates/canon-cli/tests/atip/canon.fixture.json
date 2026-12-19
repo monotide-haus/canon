@@ -389,6 +389,9 @@
       "batchFailsAt": [{"input":[{"repo":"workflow-seed","change":"add-login","trigger":"ui-surface","workflowRole":"reviewer","rationale":"non-visual copy edit","actor":"fixture-reviewer","session":"fixture-reviewer-session"},{"repo":"fixture-doc.md","change":"add-login","trigger":"ui-surface","workflowRole":"reviewer","rationale":"non-visual copy edit","actor":"fixture-reviewer","session":"fixture-reviewer-session"}],"index":1}],
       "ok": [{"operation": "workflows.waive", "arguments": {"repo": "workflow-seed", "change": "add-login", "trigger": "ui-surface", "workflowRole": "reviewer", "rationale": "non-visual copy edit", "actor": "fixture-reviewer", "session": "fixture-reviewer-session"}}]
     },
+    "roadmap.check": {
+      "ok": [{"operation": "roadmap.check", "arguments": {}}]
+    },
     "status": {
       "ok": [
         {

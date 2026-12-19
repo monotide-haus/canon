@@ -5,8 +5,8 @@ use super::{
     ArtifactsCommand, BriefCommand, ChangeCommand, Command, ContextPackCommand, DispatchCommand,
     DivergenceCliCommand, EvidenceCommand, FeatureCommand, FindingCommand, GateCommand,
     InventoryCommand, LedgerCommand, PluginCommand, PolicyCommand, PromptCommand, RemoteCommand,
-    ReportCommand, ReviewCommand, ScenarioCommand, StrategyCommand, SubjectCommand, TaskCommand,
-    WorkflowCommand,
+    ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand, SubjectCommand,
+    TaskCommand, WorkflowCommand,
 };
 use crate::schema::{meta_for, CommandMeta};
 
@@ -102,6 +102,9 @@ pub fn path(cmd: &Command) -> &'static str {
             WorkflowCommand::Judge(_) => "workflows judge",
             WorkflowCommand::Verify(_) => "workflows verify",
             WorkflowCommand::Waive(_) => "workflows waive",
+        },
+        Command::Roadmap { action } => match action {
+            RoadmapCommand::Check(_) => "roadmap check",
         },
         Command::Review { action } => match action {
             ReviewCommand::Scenario(_) => "reviews scenario",

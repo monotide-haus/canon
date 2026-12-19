@@ -201,6 +201,9 @@ pub struct StatusReport {
     /// Where the records are kept (0.51): `canon status` itself fills it; absent where canon.yaml cannot be read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub storage: Option<StatusStorage>,
+    /// Declarative roadmap and status snapshot health summary (0.60); absent when `roadmap:` is not configured in `canon.yaml`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub roadmap: Option<crate::roadmap::RoadmapStatusSummary>,
     /// The next steps, role-filtered: carried in `meta.next`, not in `data`; `nextOmitted` and `waitingOn` are in `data`.
     #[serde(skip)]
     #[schemars(skip)]
@@ -1315,6 +1318,7 @@ fn resolve_with(repo: &Path, pending_index: bool, references: bool) -> StatusRep
         next,
     );
     report.dangling_references = dangling_references;
+    report.roadmap = crate::roadmap::status_summary(repo, &ctx);
     for (range, id) in owners {
         for slot in &mut report.step_subjects[range] {
             *slot = Some(id.clone());
@@ -1359,6 +1363,7 @@ fn finish(
         dangling_references: None,
         inputs: None,
         storage: None,
+        roadmap: None,
         next,
         next_omitted,
         waiting_on: None,

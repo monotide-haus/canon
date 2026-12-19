@@ -182,6 +182,74 @@ pub(crate) fn checked_ctx(repo: &Path) -> Result<GateCtx, CliError> {
     Ok(GateCtx::from_repo(repo))
 }
 
+/// Opt-in policy gate (`spec_coverage.disallow_dangling_references: true`, 0.60 F3):
+/// fails closed on any non-retired unresolved committed ledger reference using `crate::references`.
+fn dangling_reference_violations(repo: &Path, ctx: &GateContext) -> Vec<canon_gate::Violation> {
+    let enabled = matches!(
+        &ctx.policy.spec_coverage,
+        Some(canon_gate::SpecCoverage::Active {
+            disallow_dangling_references: true,
+            ..
+        })
+    );
+    if !enabled {
+        return Vec::new();
+    }
+    let sources = match crate::references::Sources::load(repo) {
+        Ok(sources) => sources,
+        Err(error) => {
+            return vec![canon_gate::Violation::new(
+                canon_gate::policy::FailureClass::MalformedEvidence,
+                "dangling_references",
+                format!(
+                    "cannot load committed reference sources while `spec_coverage.disallow_dangling_references` is enabled: {error}"
+                ),
+            )];
+        }
+    };
+    let mut summary = crate::references::DanglingSummary::default();
+    crate::references::summarize(
+        &sources,
+        canon_model::RecordKind::Finding,
+        &ctx.findings,
+        &mut summary,
+    );
+    crate::references::summarize(
+        &sources,
+        canon_model::RecordKind::Evidence,
+        ctx.evidence.iter().chain(&ctx.audits),
+        &mut summary,
+    );
+    crate::references::summarize(
+        &sources,
+        canon_model::RecordKind::Subject,
+        canon_gate::spec_coverage::latest_subjects(ctx),
+        &mut summary,
+    );
+    crate::references::summarize(
+        &sources,
+        canon_model::RecordKind::ScenarioState,
+        &ctx.scenario_states,
+        &mut summary,
+    );
+    if summary.count == 0 {
+        return Vec::new();
+    }
+    summary
+        .by_reference
+        .into_iter()
+        .map(|(key, count)| {
+            canon_gate::Violation::new(
+                canon_gate::policy::FailureClass::MalformedEvidence,
+                key.clone(),
+                format!(
+                    "{count} unresolved committed ledger reference(s) for `{key}`; `spec_coverage.disallow_dangling_references` forbids dangling references"
+                ),
+            )
+        })
+        .collect()
+}
+
 /// `canon gate check [--repo] [--release]` (task 1.9, the dispatcher):
 /// assembles `canon_gate::check_set(release)` (coverage/ledger/staleness/
 /// trust-ladder, plus the release-scoped `ReleaseTrustCheck` when
@@ -264,6 +332,8 @@ pub fn run_check(
                 diff_paths.as_deref(),
                 change,
             ))
+            .chain(crate::roadmap::gate_violations(&repo, &gate_context))
+            .chain(dangling_reference_violations(&repo, &gate_context))
             .collect(),
     );
     let mut advisories: Vec<GateAdvisory> = Vec::new();

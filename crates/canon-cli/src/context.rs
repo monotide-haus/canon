@@ -1105,6 +1105,7 @@ pub fn spec_coverage_surface(policy: &PolicyResolution) -> Option<SpecCoverageSu
             require_audit,
             require_ci_run,
             require_proof,
+            ..
         } => SpecCoverageSurface::Active {
             require_evidence: *require_evidence,
             scope: status_slugs(scope),

@@ -29,6 +29,7 @@ pub mod regime;
 pub mod remote;
 pub mod report;
 pub mod review;
+pub mod roadmap;
 pub mod scenario;
 pub mod skills;
 pub mod strategy;
@@ -59,6 +60,7 @@ pub use regime::RegimeCommand;
 pub use remote::RemoteCommand;
 pub use report::ReportCommand;
 pub use review::ReviewCommand;
+pub use roadmap::{RoadmapCheckArgs, RoadmapCommand};
 pub use scenario::ScenarioCommand;
 pub use skills::SkillsCommand;
 pub use strategy::StrategyCommand;
@@ -318,6 +320,15 @@ pub enum Command {
     Workflow {
         #[command(subcommand)]
         action: WorkflowCommand,
+    },
+    /// Validate declarative roadmap (spec/roadmap.json v2) and repository status snapshot (spec/status.json v3)
+    #[command(
+        name = "roadmap",
+        after_help = "Examples:\n  canon roadmap check\n  canon roadmap check --strict --json"
+    )]
+    Roadmap {
+        #[command(subcommand)]
+        action: RoadmapCommand,
     },
     /// Record an attributed review verdict
     #[command(name = "reviews")]

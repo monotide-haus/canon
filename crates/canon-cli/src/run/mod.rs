@@ -72,6 +72,11 @@ pub fn run(cli: Cli) -> ExitCode {
         Command::Artifacts { action } => artifacts::run(action),
         Command::Finding { action } => finding::run(action),
         Command::Workflow { action } => workflow::run(action),
+        Command::Roadmap { action } => match action {
+            crate::cli::RoadmapCommand::Check(args) => {
+                crate::roadmap::run_check(&args.repo.repo, args.strict, args.json)
+            }
+        },
         Command::Review { action } => review::run(action),
         Command::Divergence { action } => divergence::run(action),
         Command::IngestRecords(args) => ingest::run(crate::cli::IngestCommand::Records(args)),

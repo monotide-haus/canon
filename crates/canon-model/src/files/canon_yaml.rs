@@ -47,6 +47,69 @@ pub struct CanonYaml {
     pub no_rollback: Option<NoRollbackSection>,
     /// The workflow definitions, the scale file and the team's evidence patterns (0.58).
     pub workflows: Option<WorkflowsSection>,
+    /// Declarative roadmap and repository status snapshot verification (0.60).
+    pub roadmap: Option<RoadmapSection>,
+}
+
+/// `roadmap:` (0.60): declarative roadmap (`spec/roadmap.json`) and status snapshot (`spec/status.json`) verification.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoadmapSection {
+    /// Repository-relative path to the roadmap JSON document (default `spec/roadmap.json`).
+    #[serde(default = "default_roadmap_path")]
+    pub path: PathBuf,
+    /// Repository-relative path to the status snapshot JSON document (default `Some("spec/status.json")`).
+    /// Explicit `null` disables status verification while keeping roadmap verification active.
+    #[serde(default = "default_roadmap_status_path")]
+    pub status_path: Option<PathBuf>,
+    /// Maximum allowed age window in hours for `status.generatedAt` (default `48`, minimum `1`).
+    #[serde(default = "default_max_status_age_hours")]
+    #[schemars(range(min = 1))]
+    pub max_status_age_hours: u64,
+    /// When `true`, missing roadmap or configured status files fail closed; when `false`, missing files report `missing` unless `--strict`.
+    #[serde(default)]
+    pub require_present: bool,
+    /// Repository-relative paths considered status-collector outputs for status-only commit freshness.
+    #[serde(default = "default_status_self_files")]
+    pub status_self_files: Vec<String>,
+}
+
+impl Default for RoadmapSection {
+    fn default() -> Self {
+        Self {
+            path: default_roadmap_path(),
+            status_path: default_roadmap_status_path(),
+            max_status_age_hours: default_max_status_age_hours(),
+            require_present: false,
+            status_self_files: default_status_self_files(),
+        }
+    }
+}
+
+/// Default roadmap document path (`spec/roadmap.json`).
+pub fn default_roadmap_path() -> PathBuf {
+    PathBuf::from("spec/roadmap.json")
+}
+
+/// Default status snapshot path (`Some("spec/status.json")`).
+pub fn default_roadmap_status_path() -> Option<PathBuf> {
+    Some(PathBuf::from("spec/status.json"))
+}
+
+/// Default maximum age window in hours (`48`).
+pub fn default_max_status_age_hours() -> u64 {
+    48
+}
+
+/// Default status-collector output paths that keep status-only commits fresh.
+pub fn default_status_self_files() -> Vec<String> {
+    vec![
+        "spec/status.json".to_string(),
+        "spec/STATUS.md".to_string(),
+        "spec/INDEX.md".to_string(),
+        "spec/CHANGES.md".to_string(),
+        "spec/REGISTRY.md".to_string(),
+    ]
 }
 
 /// `workflows:` (0.58): where the workflow definitions live, whether every record must name its workflow and step,

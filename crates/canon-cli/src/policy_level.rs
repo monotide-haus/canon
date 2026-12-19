@@ -149,6 +149,8 @@ fn level_from_sections(policy: &PolicyResolution) -> Option<PolicyLevel> {
         require_audit: None,
         require_ci_run: None,
         require_proof: None,
+        disallow_unowned: false,
+        disallow_dangling_references: false,
     }) = &policy.spec_coverage
     else {
         return None;

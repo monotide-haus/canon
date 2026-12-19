@@ -46,6 +46,7 @@ const ALL_ROLES: [&str; 24] = [
     "remote publish",
     "remote sync",
     "retrieve",
+    "roadmap check",
     "search",
     "status",
     "trace",

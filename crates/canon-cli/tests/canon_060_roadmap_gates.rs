@@ -1,0 +1,762 @@
+//! Integration tests for `canon-0-60-roadmap-gates` (F1-F4, 8 scenarios).
+//!
+//! Test names carry the scenario IDs (`roadmap.check.01..02`, `roadmap.status-freshness.01..02`,
+//! `roadmap.coverage-hygiene.01..02`, `roadmap.dogfood.01..02`) for JUnit attestation.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use serde_json::{json, Value};
+use tempfile::TempDir;
+
+fn canon_bin() -> &'static str {
+    env!("CARGO_BIN_EXE_canon")
+}
+
+fn run_canon(repo: &Path, args: &[&str]) -> Output {
+    Command::new(canon_bin())
+        .current_dir(repo)
+        .args(args)
+        .env("CANON_ROLE", "")
+        .env("CANON_ACTOR", "")
+        .output()
+        .expect("spawn canon binary")
+}
+
+fn run_git(repo: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .current_dir(repo)
+        .args(args)
+        .env("GIT_AUTHOR_NAME", "Test User")
+        .env("GIT_AUTHOR_EMAIL", "test@example.invalid")
+        .env("GIT_COMMITTER_NAME", "Test User")
+        .env("GIT_COMMITTER_EMAIL", "test@example.invalid")
+        .output()
+        .expect("spawn git");
+    assert!(
+        out.status.success(),
+        "git {:?} failed: {}",
+        args,
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+fn run_git_at(repo: &Path, args: &[&str], commit_date: &str) -> String {
+    let out = Command::new("git")
+        .current_dir(repo)
+        .args(args)
+        .env("GIT_AUTHOR_NAME", "Test User")
+        .env("GIT_AUTHOR_EMAIL", "test@example.invalid")
+        .env("GIT_COMMITTER_NAME", "Test User")
+        .env("GIT_COMMITTER_EMAIL", "test@example.invalid")
+        .env("GIT_AUTHOR_DATE", commit_date)
+        .env("GIT_COMMITTER_DATE", commit_date)
+        .output()
+        .expect("spawn git");
+    assert!(
+        out.status.success(),
+        "git {:?} failed: {}",
+        args,
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+fn parse_json(out: &Output) -> Value {
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    serde_json::from_str(&stdout).unwrap_or_else(|e| {
+        panic!(
+            "invalid json ({e}):\nstdout: {stdout}\nstderr: {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    })
+}
+
+fn init_repo_with_subject() -> TempDir {
+    let dir = TempDir::new().expect("tempdir");
+    let root = dir.path();
+    run_git(root, &["init", "-b", "main"]);
+    let init = run_canon(root, &["init", "--json"]);
+    assert!(
+        init.status.success(),
+        "canon init failed: {}",
+        String::from_utf8_lossy(&init.stdout)
+    );
+    let subj = run_canon(
+        root,
+        &[
+            "--as",
+            "planner",
+            "subjects",
+            "create",
+            "--id",
+            "billing",
+            "--domain",
+            "dev",
+            "--title",
+            "Billing",
+            "--actor",
+            "planner-1",
+            "--session",
+            "sess-p1",
+            "--json",
+        ],
+    );
+    assert!(
+        subj.status.success(),
+        "subjects create failed: {}",
+        String::from_utf8_lossy(&subj.stdout)
+    );
+    let ch = run_canon(
+        root,
+        &[
+            "--as",
+            "planner",
+            "changes",
+            "create",
+            "--id",
+            "billing-v1",
+            "--subject",
+            "billing",
+            "--title",
+            "Billing v1",
+            "--actor",
+            "planner-1",
+            "--session",
+            "sess-p1",
+            "--json",
+        ],
+    );
+    assert!(
+        ch.status.success(),
+        "changes create failed: {}",
+        String::from_utf8_lossy(&ch.stdout)
+    );
+    std::fs::write(
+        root.join("canon.yaml"),
+        "storage:\n  mode: local\n  attachments: git\nroadmap:\n  path: spec/roadmap.json\n  status_path: spec/status.json\n  max_status_age_hours: 48\n  require_present: true\n",
+    )
+    .expect("write canon.yaml");
+    std::fs::create_dir_all(root.join("spec")).expect("mkdir spec");
+    dir
+}
+
+fn valid_roadmap_json() -> String {
+    serde_json::to_string_pretty(&json!({
+        "schemaVersion": 2,
+        "milestones": [
+            {
+                "id": "m1-foundation",
+                "title": "Foundation",
+                "order": 1,
+                "owner": "platform-owner",
+                "priority": "P0",
+                "target": "2026-12-31",
+                "links": {
+                    "canon": ["billing"],
+                    "changes": ["billing-v1"],
+                    "release": {"tagPrefix": "v", "version": "1.0.0"},
+                    "directives": ["item-100"],
+                    "chains": ["work-100"]
+                }
+            },
+            {
+                "id": "m2-followup",
+                "title": "Follow-up",
+                "order": 2,
+                "dependsOn": ["m1-foundation"],
+                "links": {
+                    "specs": ["CORE-0001"],
+                    "until": "candidate",
+                    "statements": ["S1-A", "S2-*"]
+                }
+            }
+        ]
+    }))
+    .expect("serialize roadmap")
+}
+
+fn valid_status_json(
+    commit: &str,
+    generated_at: &str,
+    scenarios: u64,
+    open_blockers: u64,
+) -> String {
+    serde_json::to_string_pretty(&json!({
+        "$schema": "https://example.invalid/status.schema.json",
+        "schemaVersion": 3,
+        "generatedAt": generated_at,
+        "commit": commit,
+        "generatedBy": {"name": "test-collector", "version": "1.0.0"},
+        "changedSince": [],
+        "readingGuide": ["generated for test"],
+        "x-custom": true,
+        "canon": {
+            "subjects": [
+                {
+                    "id": "billing",
+                    "status": "proposed",
+                    "scenarios": scenarios,
+                    "evidenced": 0,
+                    "reviewed": 0,
+                    "divergent": 0,
+                    "openBlockers": open_blockers,
+                    "changes": []
+                }
+            ]
+        },
+        "repository": {
+            "layers": [],
+            "open": []
+        }
+    }))
+    .expect("serialize status")
+}
+
+fn codes_of(doc: &Value) -> Vec<String> {
+    doc["data"]["violations"]
+        .as_array()
+        .expect("violations array")
+        .iter()
+        .filter_map(|v| v["code"].as_str().map(str::to_string))
+        .collect()
+}
+
+// ── F1: roadmap.check.01 (happy) & roadmap.check.02 (failure) ──
+
+#[test]
+fn roadmap_check_01_valid_v2_passes_with_ok_health() {
+    let dir = init_repo_with_subject();
+    let root = dir.path();
+    std::fs::write(
+        root.join("canon.yaml"),
+        "storage:\n  mode: local\n  attachments: git\nroadmap:\n  path: spec/roadmap.json\n  status_path: null\n  require_present: true\n",
+    )
+    .expect("write canon.yaml");
+    std::fs::write(root.join("spec/roadmap.json"), valid_roadmap_json()).expect("write roadmap");
+
+    let out = run_canon(root, &["roadmap", "check", "--json"]);
+    assert!(
+        out.status.success(),
+        "expected exit 0, got: {}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let doc = parse_json(&out);
+    assert_eq!(doc["data"]["ok"], true);
+    assert_eq!(doc["data"]["roadmapHealth"], "ok");
+    assert_eq!(doc["data"]["statusHealth"], "disabled");
+    assert_eq!(doc["data"]["milestones"], 2);
+}
+
+#[test]
+fn roadmap_check_02_invalid_and_missing_fail_closed() {
+    let dir = init_repo_with_subject();
+    let root = dir.path();
+    std::fs::write(
+        root.join("canon.yaml"),
+        "storage:\n  mode: local\n  attachments: git\nroadmap:\n  path: spec/roadmap.json\n  status_path: null\n  require_present: true\n",
+    )
+    .expect("write canon.yaml");
+
+    // 1) Missing required roadmap fails with ROADMAP_MISSING.
+    let missing = run_canon(root, &["roadmap", "check", "--json"]);
+    assert!(!missing.status.success());
+    let missing_doc = parse_json(&missing);
+    assert_eq!(missing_doc["data"]["roadmapHealth"], "missing");
+    assert!(codes_of(&missing_doc).contains(&"ROADMAP_MISSING".to_string()));
+
+    // 2) Manual status + cycle + duplicate order + unknown canon/change + specs:all without until.
+    let bad = serde_json::to_string_pretty(&json!({
+        "schemaVersion": 2,
+        "milestones": [
+            {
+                "id": "a",
+                "title": "A",
+                "order": 1,
+                "status": "done",
+                "dependsOn": ["b"],
+                "links": {
+                    "canon": ["no-such-subject"],
+                    "changes": ["no-such-change"],
+                    "specs": "all"
+                }
+            },
+            {
+                "id": "b",
+                "title": "B",
+                "order": 1,
+                "dependsOn": ["a", "missing-dep"],
+                "links": {"directives": ["d1"]}
+            }
+        ]
+    }))
+    .expect("serialize bad");
+    std::fs::write(root.join("spec/roadmap.json"), bad).expect("write bad roadmap");
+
+    let out = run_canon(root, &["roadmap", "check", "--json"]);
+    assert!(!out.status.success());
+    let doc = parse_json(&out);
+    assert_eq!(doc["data"]["roadmapHealth"], "invalid");
+    let codes = codes_of(&doc);
+    for expected in [
+        "ROADMAP_MANUAL_STATUS_FORBIDDEN",
+        "ROADMAP_DUPLICATE_ORDER",
+        "ROADMAP_UNKNOWN_DEPENDENCY",
+        "ROADMAP_DEPENDENCY_CYCLE",
+        "ROADMAP_UNKNOWN_SUBJECT",
+        "ROADMAP_UNKNOWN_CHANGE",
+        "ROADMAP_INVALID_SCHEMA",
+    ] {
+        assert!(
+            codes.iter().any(|c| c == expected),
+            "expected {expected} in {codes:?}"
+        );
+    }
+}
+
+// ── F2: roadmap.status-freshness.01 (happy) & roadmap.status-freshness.02 (failure) ──
+
+#[test]
+fn roadmap_status_freshness_01_three_conditions_and_gate_status_integration() {
+    let dir = init_repo_with_subject();
+    let root = dir.path();
+    std::fs::write(root.join("spec/roadmap.json"), valid_roadmap_json()).expect("write roadmap");
+    std::fs::write(root.join("README.md"), "hello\n").expect("write readme");
+    run_git_at(root, &["add", "-A"], "2026-12-19T10:00:00Z");
+    run_git_at(root, &["commit", "-m", "base"], "2026-12-19T10:00:00Z");
+    let base_sha = run_git(root, &["rev-parse", "HEAD"]);
+
+    // Condition 1: exact match status.commit == HEAD (in working tree before extra commits).
+    std::fs::write(
+        root.join("spec/status.json"),
+        valid_status_json(&base_sha, "2026-12-19T10:00:00Z", 0, 0),
+    )
+    .expect("write status");
+    let c1 = run_canon(root, &["roadmap", "check", "--json"]);
+    assert!(
+        c1.status.success(),
+        "c1 failed: {}",
+        String::from_utf8_lossy(&c1.stdout)
+    );
+    assert_eq!(parse_json(&c1)["data"]["statusHealth"], "fresh");
+
+    // Condition 2: ancestor commit with only STATUS_SELF_FILES changed.
+    std::fs::write(root.join("spec/STATUS.md"), "# Status\n").expect("write STATUS.md");
+    std::fs::write(root.join("spec/INDEX.md"), "# Index\n").expect("write INDEX.md");
+    run_git_at(root, &["add", "spec/"], "2026-12-19T10:05:00Z");
+    run_git_at(
+        root,
+        &["commit", "-m", "status only"],
+        "2026-12-19T10:05:00Z",
+    );
+    let c2 = run_canon(root, &["roadmap", "check", "--json"]);
+    assert!(
+        c2.status.success(),
+        "c2 failed: {}",
+        String::from_utf8_lossy(&c2.stdout)
+    );
+    assert_eq!(parse_json(&c2)["data"]["statusHealth"], "fresh");
+
+    // Condition 3 (Option A squash-merge): unreachable pre-squash SHA in status.commit,
+    // while HEAD itself modifies spec/status.json within [headCommittedAt - 48h, +5m].
+    let fake_pre_squash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    std::fs::write(root.join("README.md"), "feature change\n").expect("write readme");
+    std::fs::write(
+        root.join("spec/status.json"),
+        valid_status_json(fake_pre_squash, "2026-12-19T11:00:00Z", 0, 0),
+    )
+    .expect("write squash status");
+    run_git_at(root, &["add", "-A"], "2026-12-19T12:00:00Z");
+    run_git_at(
+        root,
+        &["commit", "-m", "squash feature PR"],
+        "2026-12-19T12:00:00Z",
+    );
+
+    let c3 = run_canon(root, &["roadmap", "check", "--json"]);
+    assert!(
+        c3.status.success(),
+        "c3 failed: {}",
+        String::from_utf8_lossy(&c3.stdout)
+    );
+    assert_eq!(parse_json(&c3)["data"]["statusHealth"], "fresh");
+
+    // Also verify 2-parent merge commit touching spec/status.json stays fresh (`-m --first-parent`).
+    run_git(root, &["checkout", "-b", "topic"]);
+    std::fs::write(root.join("README.md"), "topic branch\n").expect("write readme");
+    std::fs::write(
+        root.join("spec/status.json"),
+        valid_status_json(fake_pre_squash, "2026-12-19T12:30:00Z", 0, 0),
+    )
+    .expect("write merge status");
+    run_git_at(root, &["add", "-A"], "2026-12-19T12:30:00Z");
+    run_git_at(
+        root,
+        &["commit", "-m", "topic commit"],
+        "2026-12-19T12:30:00Z",
+    );
+    run_git(root, &["checkout", "main"]);
+    run_git_at(
+        root,
+        &["merge", "--no-ff", "topic", "-m", "merge topic"],
+        "2026-12-19T12:35:00Z",
+    );
+    let c3_merge = run_canon(root, &["roadmap", "check", "--json"]);
+    assert!(
+        c3_merge.status.success(),
+        "2-parent merge fresh failed: {}",
+        String::from_utf8_lossy(&c3_merge.stdout)
+    );
+    assert_eq!(parse_json(&c3_merge)["data"]["statusHealth"], "fresh");
+
+    // Verify `canon gate check` and `canon status` both integrate cleanly.
+    let gate = run_canon(root, &["gate", "check", "--json"]);
+    assert!(
+        gate.status.success(),
+        "gate failed: {}",
+        String::from_utf8_lossy(&gate.stdout)
+    );
+    assert_eq!(parse_json(&gate)["data"]["clean"], true);
+
+    let st = run_canon(root, &["status", "--json"]);
+    assert!(
+        st.status.success(),
+        "status failed: {}",
+        String::from_utf8_lossy(&st.stdout)
+    );
+    let st_doc = parse_json(&st);
+    assert_eq!(st_doc["data"]["roadmap"]["roadmapHealth"], "ok");
+    assert_eq!(st_doc["data"]["roadmap"]["statusHealth"], "fresh");
+    assert_eq!(st_doc["data"]["roadmap"]["milestones"], 2);
+}
+
+#[test]
+fn roadmap_status_freshness_02_stale_broken_drifted_and_bad_config_fail_closed() {
+    let dir = init_repo_with_subject();
+    let root = dir.path();
+    std::fs::write(root.join("spec/roadmap.json"), valid_roadmap_json()).expect("write roadmap");
+    run_git_at(root, &["add", "-A"], "2026-12-19T10:00:00Z");
+    run_git_at(root, &["commit", "-m", "init"], "2026-12-19T10:00:00Z");
+    let sha1 = run_git(root, &["rev-parse", "HEAD"]);
+
+    // 1) Non-status code commit after status.commit makes it STALE.
+    std::fs::write(
+        root.join("spec/status.json"),
+        valid_status_json(&sha1, "2026-12-19T10:00:00Z", 0, 0),
+    )
+    .expect("write status");
+    run_git_at(root, &["add", "spec/status.json"], "2026-12-19T10:01:00Z");
+    run_git_at(
+        root,
+        &["commit", "-m", "record status"],
+        "2026-12-19T10:01:00Z",
+    );
+    std::fs::write(root.join("README.md"), "untracked code update\n").expect("write code");
+    run_git_at(root, &["add", "README.md"], "2026-12-19T10:02:00Z");
+    run_git_at(
+        root,
+        &["commit", "-m", "code without status"],
+        "2026-12-19T10:02:00Z",
+    );
+
+    let stale = run_canon(root, &["roadmap", "check", "--json"]);
+    assert!(!stale.status.success());
+    let stale_doc = parse_json(&stale);
+    assert_eq!(stale_doc["data"]["statusHealth"], "stale");
+    assert!(codes_of(&stale_doc).contains(&"ROADMAP_STATUS_STALE".to_string()));
+    let gate_stale = run_canon(root, &["gate", "check", "--json"]);
+    assert!(!gate_stale.status.success());
+
+    // 2) Squash commit with generatedAt > +5m future skew is STALE.
+    let fake_sha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    std::fs::write(
+        root.join("spec/status.json"),
+        valid_status_json(fake_sha, "2026-12-19T11:10:00Z", 0, 0),
+    )
+    .expect("write future status");
+    run_git_at(root, &["add", "spec/status.json"], "2026-12-19T11:00:00Z");
+    run_git_at(
+        root,
+        &["commit", "-m", "future skew"],
+        "2026-12-19T11:00:00Z",
+    );
+    let skew = run_canon(root, &["roadmap", "check", "--json"]);
+    assert!(!skew.status.success());
+    assert!(codes_of(&parse_json(&skew)).contains(&"ROADMAP_STATUS_STALE".to_string()));
+
+    // 3) Ledger drift (snapshot reports scenarios=5 / openBlockers=1 vs live 0/0) -> ROADMAP_STATUS_DRIFT.
+    let head = run_git(root, &["rev-parse", "HEAD"]);
+    std::fs::write(
+        root.join("spec/status.json"),
+        valid_status_json(&head, "2026-12-19T11:00:00Z", 5, 1),
+    )
+    .expect("write drifted status");
+    let drift = run_canon(root, &["roadmap", "check", "--json"]);
+    assert!(!drift.status.success());
+    let drift_doc = parse_json(&drift);
+    assert_eq!(drift_doc["data"]["statusHealth"], "stale");
+    assert!(codes_of(&drift_doc).contains(&"ROADMAP_STATUS_DRIFT".to_string()));
+
+    // 4) Broken schema (wrong schemaVersion + unknown non-x- key) -> ROADMAP_STATUS_INVALID / broken.
+    std::fs::write(
+        root.join("spec/status.json"),
+        r#"{"schemaVersion":2,"unknownTop":1,"generatedAt":"bad","commit":"short"}"#,
+    )
+    .expect("write broken status");
+    let broken = run_canon(root, &["roadmap", "check", "--json"]);
+    assert!(!broken.status.success());
+    let broken_doc = parse_json(&broken);
+    assert_eq!(broken_doc["data"]["statusHealth"], "broken");
+    assert!(codes_of(&broken_doc).contains(&"ROADMAP_STATUS_INVALID".to_string()));
+
+    // 5) Misconfigured canon.yaml `roadmap:` fails closed in `canon gate check` (never silent disable).
+    std::fs::write(
+        root.join("canon.yaml"),
+        "storage:\n  mode: local\n  attachments: git\nroadmap:\n  path: ../escape.json\n",
+    )
+    .expect("write bad canon.yaml");
+    let bad_gate = run_canon(root, &["gate", "check", "--json"]);
+    assert!(!bad_gate.status.success());
+    let bad_gate_doc = parse_json(&bad_gate);
+    assert_eq!(bad_gate_doc["data"]["clean"], false);
+}
+
+// ── F3: roadmap.coverage-hygiene.01 (happy) & roadmap.coverage-hygiene.02 (failure) ──
+
+#[test]
+fn roadmap_coverage_hygiene_01_clean_repo_passes_both_policy_gates() {
+    let dir = init_repo_with_subject();
+    let root = dir.path();
+    std::fs::write(
+        root.join("canon.yaml"),
+        "storage:\n  mode: local\n  attachments: git\n",
+    )
+    .expect("write canon.yaml");
+    std::fs::write(
+        root.join(".canon/policy.yaml"),
+        "spec_coverage:\n  require_evidence: false\n  scope: [building, verifying]\n  disallow_unowned: true\n  disallow_dangling_references: true\n",
+    )
+    .expect("write policy");
+    let feat_dir = root.join(".canon/specs/kind=feature/area=billing");
+    std::fs::create_dir_all(&feat_dir).expect("mkdir feature");
+    std::fs::write(
+        feat_dir.join("charge.feature"),
+        "Feature: charge\n  @subject:billing\n  @billing.charge.01\n  Scenario: Owned scenario\n    Given a step\n",
+    )
+    .expect("write feature");
+    let sync = run_canon(
+        root,
+        &["--as", "implementer", "inventory", "sync", "--json"],
+    );
+    assert!(
+        sync.status.success(),
+        "sync failed: {}",
+        String::from_utf8_lossy(&sync.stdout)
+    );
+
+    let gate = run_canon(root, &["gate", "check", "--json"]);
+    assert!(
+        gate.status.success(),
+        "gate failed: {}",
+        String::from_utf8_lossy(&gate.stdout)
+    );
+    assert_eq!(parse_json(&gate)["data"]["clean"], true);
+}
+
+#[test]
+fn roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled() {
+    let dir = init_repo_with_subject();
+    let root = dir.path();
+    std::fs::write(
+        root.join("canon.yaml"),
+        "storage:\n  mode: local\n  attachments: git\n",
+    )
+    .expect("write canon.yaml");
+    let feat_dir = root.join(".canon/specs/kind=feature/area=billing");
+    std::fs::create_dir_all(&feat_dir).expect("mkdir feature");
+    std::fs::write(
+        feat_dir.join("orphan.feature"),
+        "Feature: orphan\n  @billing.orphan.01\n  Scenario: Unowned scenario\n    Given a step\n",
+    )
+    .expect("write feature");
+    let sync = run_canon(
+        root,
+        &["--as", "implementer", "inventory", "sync", "--json"],
+    );
+    assert!(sync.status.success());
+
+    // Create a finding pointing at a nonexistent review_id (dangling reference).
+    let finding = run_canon(
+        root,
+        &[
+            "--as",
+            "reviewer",
+            "findings",
+            "create",
+            "--change",
+            "billing-v1",
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--severity",
+            "should-fix",
+            "--disposition",
+            "open",
+            "--introduced-unknown",
+            "--review-id",
+            "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+            "--actor",
+            "rev-1",
+            "--session",
+            "sess-r1",
+            "--summary",
+            "dangling review ref",
+            "--json",
+        ],
+    );
+    assert!(
+        finding.status.success(),
+        "finding create failed: {}",
+        String::from_utf8_lossy(&finding.stdout)
+    );
+
+    // Baseline (both flags off): passes under scope [building, verifying].
+    std::fs::write(
+        root.join(".canon/policy.yaml"),
+        "spec_coverage:\n  require_evidence: true\n  scope: [building, verifying]\n",
+    )
+    .expect("write baseline policy");
+    let baseline = run_canon(root, &["gate", "check", "--json"]);
+    assert!(
+        baseline.status.success(),
+        "baseline should pass: {}",
+        String::from_utf8_lossy(&baseline.stdout)
+    );
+
+    // Enable both `disallow_unowned: true` and `disallow_dangling_references: true`.
+    std::fs::write(
+        root.join(".canon/policy.yaml"),
+        "spec_coverage:\n  require_evidence: true\n  scope: [building, verifying]\n  disallow_unowned: true\n  disallow_dangling_references: true\n",
+    )
+    .expect("write strict policy");
+    let strict = run_canon(root, &["gate", "check", "--json"]);
+    assert!(!strict.status.success(), "expected gate failure");
+    let doc = parse_json(&strict);
+    let violations = doc["data"]["violations"].as_array().expect("violations");
+    assert!(
+        violations
+            .iter()
+            .any(|v| v["class"] == "uncovered-cell" && v["subject"] == "billing.orphan.01"),
+        "expected unowned violation in {violations:?}"
+    );
+    assert!(
+        violations.iter().any(|v| v["class"] == "malformed-evidence"
+            && v["subject"]
+                .as_str()
+                .is_some_and(|s| s.contains("finding.review_id"))),
+        "expected dangling finding.review_id violation in {violations:?}"
+    );
+}
+
+// ── F4: roadmap.dogfood.01 (happy) & roadmap.dogfood.02 (failure) ──
+
+fn workspace_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .expect("workspace root")
+        .to_path_buf()
+}
+
+#[test]
+fn roadmap_dogfood_01_repo_roadmap_and_status_pass_checks() {
+    let repo = workspace_root();
+    let out = run_canon(
+        &repo,
+        &[
+            "roadmap",
+            "check",
+            "--repo",
+            &repo.to_string_lossy(),
+            "--json",
+        ],
+    );
+    assert!(
+        out.status.success(),
+        "repo roadmap check failed: {}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let doc = parse_json(&out);
+    assert_eq!(doc["data"]["ok"], true);
+    assert_eq!(doc["data"]["roadmapHealth"], "ok");
+    assert_eq!(doc["data"]["statusHealth"], "fresh");
+
+    let py = Command::new("python3")
+        .current_dir(&repo)
+        .args(["scripts/gen_status.py", "--check", "--canon", canon_bin()])
+        .output()
+        .expect("run gen_status.py --check");
+    assert!(
+        py.status.success(),
+        "gen_status.py --check failed: {}",
+        String::from_utf8_lossy(&py.stderr)
+    );
+}
+
+#[test]
+fn roadmap_dogfood_02_perturbed_status_and_manual_status_fail() {
+    let dir = init_repo_with_subject();
+    let root = dir.path();
+    let repo = workspace_root();
+    std::fs::write(root.join("spec/roadmap.json"), valid_roadmap_json()).expect("write roadmap");
+    run_git_at(root, &["add", "-A"], "2026-12-19T12:00:00Z");
+    run_git_at(root, &["commit", "-m", "seed"], "2026-12-19T12:00:00Z");
+
+    // Generate deterministic status.json via scripts/gen_status.py.
+    let gen = Command::new("python3")
+        .arg(repo.join("scripts/gen_status.py"))
+        .args(["--repo", &root.to_string_lossy(), "--canon", canon_bin()])
+        .output()
+        .expect("run gen_status.py");
+    assert!(
+        gen.status.success(),
+        "gen_status.py failed: {}",
+        String::from_utf8_lossy(&gen.stderr)
+    );
+
+    // Perturb spec/status.json -> --check exits non-zero.
+    let mut s = std::fs::read_to_string(root.join("spec/status.json")).expect("read status");
+    s.push_str("\n");
+    std::fs::write(root.join("spec/status.json"), s).expect("perturb status");
+    let check_fail = Command::new("python3")
+        .arg(repo.join("scripts/gen_status.py"))
+        .args([
+            "--repo",
+            &root.to_string_lossy(),
+            "--canon",
+            canon_bin(),
+            "--check",
+        ])
+        .output()
+        .expect("run gen_status.py --check");
+    assert!(!check_fail.status.success());
+
+    // Inject manual status into spec/roadmap.json -> canon roadmap check fails.
+    let mut r: Value = serde_json::from_str(
+        &std::fs::read_to_string(root.join("spec/roadmap.json")).expect("read"),
+    )
+    .expect("parse");
+    r["milestones"][0]["status"] = json!("done");
+    std::fs::write(
+        root.join("spec/roadmap.json"),
+        serde_json::to_string_pretty(&r).expect("ser"),
+    )
+    .expect("write");
+    let rm_fail = run_canon(root, &["roadmap", "check", "--json"]);
+    assert!(!rm_fail.status.success());
+    assert!(
+        codes_of(&parse_json(&rm_fail)).contains(&"ROADMAP_MANUAL_STATUS_FORBIDDEN".to_string())
+    );
+}
