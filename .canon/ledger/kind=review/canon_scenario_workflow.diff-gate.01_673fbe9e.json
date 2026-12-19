@@ -1,0 +1,27 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "security-owner",
+    "role": "reviewer"
+  },
+  "at": "2026-12-19T11:56:51.358122Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "d0ae0b0b1705c098202239f620fb4ee01b87d471",
+  "digest": "sha256:632854078e8f6340a1585afbb94eb2a0a19859b3b675047358e2658b9226ef1b",
+  "kind": "review",
+  "pin": "c374393cac067103a5842237d8496dd14da65e03",
+  "pins": {
+    "checks": [],
+    "scenario_digest": "dd2775729e76b0b278c909755d2b5e8136c9ffa531435557898cbafabba2962b",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-59-workflow-gates/brief.md"
+  },
+  "review_id": "01MA72JX8Y75VG24RQ9612WGVS",
+  "reviewer": "security-owner",
+  "scenario_id": "workflow.diff-gate.01",
+  "schema": 3,
+  "worktree_dirty": false
+}
