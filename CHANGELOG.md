@@ -9,8 +9,8 @@ Roadmap and status freshness gates, ledger-drift validation, and strict spec cov
 ### Added
 
 - `roadmap:` section in `canon.yaml` (`path`, `status_path`, `max_status_age_hours`, `status_self_files`, `require_present`) and `canon roadmap check` validating `spec/roadmap.json` v2 (forbidding manual `status` fields, verifying acyclic `dependsOn`, and checking `links.canon` / `links.changes` against the ledger) with canonical repo-root path containment (#310).
-- `spec/status.json` v3 validation with three-condition freshness (`HEAD` match, `status_self_files`-only commits since `status.commit`, and squash-merge freshness when `HEAD` modifies `status_path` within `[headCommittedAt - max_status_age_hours, +5m]`) plus six-field ledger-drift detection (`ROADMAP_STATUS_DRIFT`), integrated into `canon gate check` (`roadmap-invalid`, `roadmap-status-stale`, `roadmap-status-drift`) and `canon status` (#310).
-- Policy rules `spec_coverage.disallow_unowned` (blocking files outside declared subject paths) and `spec_coverage.disallow_dangling_references` (blocking unresolved cross-references in `canon gate check`) (#310).
+- `spec/status.json` v3 validation with three-condition freshness (`HEAD` match, `status_self_files`-only commits since `status.commit`, and squash-merge freshness when `HEAD` modifies `status_path` within `[headCommittedAt - max_status_age_hours, +5m]`) plus six-field ledger-drift detection (`ROADMAP_STATUS_STALE`, `ROADMAP_STATUS_DRIFT`, `ROADMAP_INVALID_PATH`), integrated into `canon gate check` (`stale-evidence`, `malformed-evidence`, `uncovered-cell`) and `canon status` (#310).
+- Policy rules `spec_coverage.disallow_unowned` (requiring every non-excluded scenario to declare an owning `subject_id`, reported as `uncovered-cell`) and `spec_coverage.disallow_dangling_references` (blocking unresolved committed ledger references in `canon gate check`) (#310).
 - Dogfooded repository roadmap and status artifacts (`spec/roadmap.json`, `scripts/gen_status.py`, `spec/status.json`) wired into `canon.yaml` (#310).
 
 ## 0.59.0 (2026-12-19)
