@@ -613,6 +613,7 @@ fn roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled() {
             "sess-r1",
             "--summary",
             "finding whose change directory will be removed",
+            "--promote",
             "--json",
         ],
     );
@@ -622,6 +623,10 @@ fn roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled() {
         String::from_utf8_lossy(&finding.stdout)
     );
     std::fs::remove_dir_all(root.join(".canon/changes/billing-v1")).expect("remove change dir");
+    let kind_change = root.join(".canon/ledger/kind=change");
+    if kind_change.is_dir() {
+        let _ = std::fs::remove_dir_all(&kind_change);
+    }
     run_git(root, &["add", "-A"]);
     run_git(root, &["commit", "-m", "drop change dir"]);
 
