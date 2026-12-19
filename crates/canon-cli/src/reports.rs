@@ -275,6 +275,10 @@ fn build_rows() -> Vec<ReportRow> {
             "workflows verify",
             "WorkflowVerifyReport",
         ),
+        entry::<crate::workflow::write::WorkflowEventReport>(
+            "workflows waive",
+            "WorkflowWaiveReport",
+        ),
         entry::<gate::GateCheckReport<'static>>("gate check", "GateCheckReport"),
         entry::<gate::GateInstallHooksReport>("gate install-hooks", "GateInstallHooksReport"),
         entry::<gate::GatePromoteReport>("gate promote", "GatePromoteReport"),
@@ -423,6 +427,10 @@ fn build_rows() -> Vec<ReportRow> {
         batch_entry::<crate::workflow::write::WorkflowEventReport>(
             "workflows verify",
             "BatchWorkflowVerifyReport",
+        ),
+        batch_entry::<crate::workflow::write::WorkflowEventReport>(
+            "workflows waive",
+            "BatchWorkflowWaiveReport",
         ),
         batch_entry::<demo::DemoInitReport>("demo-init", "BatchDemoInitReport"),
         batch_entry::<dispatch::DispatchBeginReport<'static>>(

@@ -285,6 +285,10 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
         "workflows verify",
         &["change", "workflow", "step", "result", "actor"],
     ),
+    (
+        "workflows waive",
+        &["change", "trigger", "workflowRole", "rationale", "actor"],
+    ),
     ("plugins sync", &["id"]),
     ("policy approve", &["approver"]),
     ("prompts create", &["id", "manifest"]),

@@ -165,6 +165,7 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("workflows skip").idem(Appends).out(&[report("WorkflowSkipReport")]),
     leaf("workflows judge").idem(Appends).out(&[report("WorkflowJudgeReport")]),
     leaf("workflows verify").idem(Appends).out(&[report("WorkflowVerifyReport")]),
+    leaf("workflows waive").idem(Appends).out(&[report("WorkflowWaiveReport")]),
     leaf("format").out(&[report("FormatReport")]),
     leaf("gate check").out(&[report("GateCheckReport")]),
     leaf("gate install-hooks").idem(ReplaySafe).out(&[report("GateInstallHooksReport")]),

@@ -46,13 +46,13 @@
       "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
     },
     "touches": {
-      "description": "What the brief deletes, whom it contacts, whose hands it needs, what it costs (0.53); `[]` declares none of the\nfour, no key declares nothing.",
+      "description": "What the brief deletes, whom it contacts, whose hands it needs, what it costs (0.53), and/or repository-relative\npaths/globs touched (0.59); `[]` declares none of the four, no key declares nothing.",
       "type": [
         "array",
         "null"
       ],
       "items": {
-        "$ref": "#/$defs/Touch"
+        "$ref": "#/$defs/TouchEntry"
       }
     },
     "waive": {
@@ -142,6 +142,18 @@
         "contact",
         "hands",
         "money"
+      ]
+    },
+    "TouchEntry": {
+      "description": "One entry of frontmatter `touches:` (0.53/0.59): either one of the four delegation risk tokens (`deletion`,\n`contact`, `hands`, `money`) or a repository-relative path/glob used by `workflows.triggers` and\n`briefs.require_refs.conditional`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Touch"
+        },
+        {
+          "type": "string",
+          "pattern": "^[^/\\s\\\\].*[/*\\.][^/\\s\\\\]*$|^[^/\\s\\\\]+/[^/\\s\\\\]*$"
+        }
       ]
     },
     "Waiver": {

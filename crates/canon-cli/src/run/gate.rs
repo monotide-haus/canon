@@ -12,12 +12,16 @@ pub fn run(cmd: GateCommand) -> ExitCode {
             release,
             from_ci,
             branch,
+            diff,
+            change,
             json,
         }) => ExitCode::from(crate::gate::run_check(
             &repo,
             release,
             from_ci,
             branch.as_deref(),
+            diff.as_deref(),
+            change.as_ref(),
             json,
         )),
         GateCommand::Promote(GatePromoteArgs {

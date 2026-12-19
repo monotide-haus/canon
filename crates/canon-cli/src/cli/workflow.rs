@@ -21,6 +21,8 @@ pub enum WorkflowCommand {
     Judge(WorkflowJudgeArgs),
     /// Record the independent verification of a done step (a workflow_event): pass settles it, fail reopens it; refused from the session or actor that recorded it done
     Verify(WorkflowVerifyArgs),
+    /// Record an authorized waiver for a `workflows.triggers` entry on a change (a workflow_event); refused when the trigger is unknown, has empty `waive_roles`, or `--workflow-role` is not permitted
+    Waive(WorkflowWaiveArgs),
 }
 
 /// The flags of `workflows check`.
@@ -175,6 +177,34 @@ pub struct WorkflowVerifyArgs {
     /// The workflow role you act as (a name of the step's `verify.role` list); required when the step names one
     #[arg(long, value_name = "NAME")]
     pub workflow_role: Option<String>,
+    /// The verification's evidence, when the step's `verify.evidence` requires or accepts one (including `kind: artifact` repo-relative paths)
+    #[arg(long, value_name = "TEXT")]
+    pub evidence: Option<String>,
+    #[command(flatten)]
+    pub writer: EventWriterArgs,
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[command(flatten)]
+    pub dry_run: crate::cli::DryRunArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+/// The flags of `workflows waive`.
+#[derive(Debug, Args)]
+pub struct WorkflowWaiveArgs {
+    /// The change
+    #[arg(id = "change", value_name = "CHANGE_ID", value_parser = crate::query::parse_change_id)]
+    pub change_id: ChangeId,
+    /// The trigger id declared in canon.yaml `workflows.triggers`
+    #[arg(long, value_name = "ID", value_parser = crate::cli::trimmed)]
+    pub trigger: String,
+    /// The workflow role authorizing the waiver (must appear in the trigger's `waive_roles`)
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub workflow_role: String,
+    /// Why the trigger is waived for this change (one non-empty line)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub rationale: String,
     #[command(flatten)]
     pub writer: EventWriterArgs,
     #[command(flatten)]

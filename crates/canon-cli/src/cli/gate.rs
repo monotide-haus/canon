@@ -25,6 +25,12 @@ pub struct GateCheckArgs {
     /// In remote mode, the product branch whose records to read (default: the branch HEAD is on)
     #[arg(long, value_name = "REF")]
     pub branch: Option<String>,
+    /// Git revision range (`<base>..<head>`) whose changed paths activate `workflows.triggers` before shipping
+    #[arg(long, value_name = "REF")]
+    pub diff: Option<String>,
+    /// Active change id to evaluate unconditionally for workflow completion (paired with or independent of `--diff`)
+    #[arg(long, value_name = "CHANGE_ID", value_parser = crate::query::parse_change_id)]
+    pub change: Option<canon_model::ChangeId>,
     #[arg(from_global)]
     pub json: bool,
 }

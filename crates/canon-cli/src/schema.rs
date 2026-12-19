@@ -132,6 +132,7 @@ pub const META: &[CommandMeta] = &[
     row("workflows skip", Write, EVERYONE),
     row("workflows judge", Write, &[P, O]),
     row("workflows verify", Write, &[R, O]),
+    row("workflows waive", Write, &[R, O]),
     row("format", Read, EVERYONE),
     row("gate check", Read, EVERYONE),
     row("gate install-hooks", Write, &[O]),

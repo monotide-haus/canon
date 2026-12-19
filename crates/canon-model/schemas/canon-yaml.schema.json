@@ -260,6 +260,53 @@
       },
       "additionalProperties": false
     },
+    "ConditionalRefsRule": {
+      "description": "`briefs.require_refs.conditional[]` (0.59).",
+      "type": "object",
+      "properties": {
+        "design": {
+          "description": "Optional design file citation requirement, same contract as top-level `briefs.require_refs.design`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DesignRefs"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "description": "Kebab-case rule id, unique across `conditional`.",
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "required_sections": {
+          "description": "Optional list of brief heading titles (case-insensitive) that must exist and contain non-empty body text.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "when_touches": {
+          "description": "Non-empty list of repository-relative path globs matched against frontmatter `touches:`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "when_touches"
+      ]
+    },
     "DemotionSection": {
       "description": "`learn.demotion`.",
       "type": "object",
@@ -507,6 +554,16 @@
       "description": "`briefs.require_refs`.",
       "type": "object",
       "properties": {
+        "conditional": {
+          "description": "Conditional reference and section requirements activated by a feature brief's `touches:` frontmatter (0.59).",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/ConditionalRefsRule"
+          }
+        },
         "design": {
           "description": "A feature brief links the design: globs of the design files, and whether the link needs an anchor.",
           "anyOf": [
@@ -657,8 +714,62 @@
       },
       "additionalProperties": false
     },
+    "WorkflowRef": {
+      "description": "`<id>@<version>` in a scale level's `always`.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$"
+    },
+    "WorkflowTrigger": {
+      "description": "One path-triggered mandatory workflow rule under `workflows.triggers` (0.59).",
+      "type": "object",
+      "properties": {
+        "exclude_paths": {
+          "description": "Optional repository-relative path globs excluded from matching.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "description": "Kebab-case trigger id, unique across `workflows.triggers`.",
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "paths": {
+          "description": "Non-empty list of repository-relative path globs that activate this trigger.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "require_workflows": {
+          "description": "Non-empty list of locked workflow refs (`<id>@<version>`) required when triggered.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowRef"
+          },
+          "minItems": 1
+        },
+        "waive_roles": {
+          "description": "Workflow role names allowed to waive this trigger via `canon workflows waive`; empty means unwaivable.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "paths",
+        "require_workflows"
+      ]
+    },
     "WorkflowsSection": {
-      "description": "`workflows:` (0.58): where the workflow definitions live, whether every record must name its workflow and step,\nthe evidence patterns of the kinds the repository declares, and the scale file.",
+      "description": "`workflows:` (0.58): where the workflow definitions live, whether every record must name its workflow and step,\nthe evidence patterns of the kinds the repository declares, the scale file, and path-triggered mandatory workflows.",
       "type": "object",
       "properties": {
         "patterns": {
@@ -689,6 +800,14 @@
             "string",
             "null"
           ]
+        },
+        "triggers": {
+          "description": "Path-triggered mandatory workflows (0.59): when a diff or brief `touches:` matches `paths` (and not\n`exclude_paths`), every workflow in `require_workflows` must run with all steps selected unless waived.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/WorkflowTrigger"
+          }
         }
       },
       "additionalProperties": false

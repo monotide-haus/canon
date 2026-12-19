@@ -94,9 +94,14 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     for id in ["scenarios.retire", "scenarios.supersede"] {
         assert!(operations.insert(id), "duplicate {id}");
     }
+    // 0.59 added `workflows waive` (`canon-0-59-workflow-gates`).
+    assert!(
+        operations.insert("workflows.waive"),
+        "duplicate workflows.waive"
+    );
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (106, 18, 6)
+        (107, 18, 6)
     );
     assert_eq!(
         tree["data"]["operations"]

@@ -90,7 +90,7 @@
       "sh",
       "-eu",
       "-c",
-      "mkdir -p workflow-seed/workflows/fixture workflow-seed/workflows-scale && cd workflow-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\nworkflows:\\n  root: workflows\\n  scale: workflows-scale/1.0.0.yaml\\n' > canon.yaml && printf '%s\\n' 'schema: workflow/1' 'id: fixture' 'version: 1.0.0' 'title: Fixture' 'steps:' '  - {id: build, title: Build, requires: [], evidence: {required: false, kind: command}, next: [design]}' '  - {id: design, title: Design, requires: [], skippable: true, evidence: {required: false, kind: path}, next: [check]}' '  - {id: check, title: Check, requires: [], verify: {role: reviewer}, evidence: {required: false, kind: path}, next: []}' > workflows/fixture/1.0.0.yaml && printf '%s\\n' 'schema: scale/1' 'version: 1.0.0' 'levels:' '  - id: standard' '    title: Standard' '    criteria:' '      - {id: touches-users, text: Does the change touch what users see?, yes: true}' '    steps: all' > workflows-scale/1.0.0.yaml && git add -A && git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm seed"
+      "mkdir -p workflow-seed/workflows/fixture workflow-seed/workflows-scale && cd workflow-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\nworkflows:\\n  root: workflows\\n  scale: workflows-scale/1.0.0.yaml\\n  triggers:\\n    - id: ui-surface\\n      paths: [\"ui/**\"]\\n      require_workflows: [\"fixture@1.0.0\"]\\n      waive_roles: [\"reviewer\"]\\n' > canon.yaml && printf '%s\\n' 'schema: workflow/1' 'id: fixture' 'version: 1.0.0' 'title: Fixture' 'steps:' '  - {id: build, title: Build, requires: [], evidence: {required: false, kind: command}, next: [design]}' '  - {id: design, title: Design, requires: [], skippable: true, evidence: {required: false, kind: path}, next: [check]}' '  - {id: check, title: Check, requires: [], verify: {role: reviewer}, evidence: {required: false, kind: path}, next: []}' > workflows/fixture/1.0.0.yaml && printf '%s\\n' 'schema: scale/1' 'version: 1.0.0' 'levels:' '  - id: standard' '    title: Standard' '    criteria:' '      - {id: touches-users, text: Does the change touch what users see?, yes: true}' '    steps: all' > workflows-scale/1.0.0.yaml && git add -A && git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm seed"
     ]
   ],
   "env": {
@@ -384,6 +384,10 @@
     "workflows.verify": {
       "batchFailsAt": [{"input":[{"repo":"workflow-seed","change":"add-login","workflow":"fixture@1.0.0","step":"check","result":"pass","workflowRole":"reviewer","actor":"fixture-reviewer","session":"fixture-reviewer-session"},{"repo":"fixture-doc.md","change":"add-login","workflow":"fixture@1.0.0","step":"check","result":"pass","workflowRole":"reviewer","actor":"fixture-reviewer","session":"fixture-reviewer-session"}],"index":1}],
       "ok": [{"operation": "workflows.verify", "arguments": {"repo": "workflow-seed", "change": "add-login", "workflow": "fixture@1.0.0", "step": "check", "result": "pass", "workflowRole": "reviewer", "actor": "fixture-reviewer", "session": "fixture-reviewer-session"}}]
+    },
+    "workflows.waive": {
+      "batchFailsAt": [{"input":[{"repo":"workflow-seed","change":"add-login","trigger":"ui-surface","workflowRole":"reviewer","rationale":"non-visual copy edit","actor":"fixture-reviewer","session":"fixture-reviewer-session"},{"repo":"fixture-doc.md","change":"add-login","trigger":"ui-surface","workflowRole":"reviewer","rationale":"non-visual copy edit","actor":"fixture-reviewer","session":"fixture-reviewer-session"}],"index":1}],
+      "ok": [{"operation": "workflows.waive", "arguments": {"repo": "workflow-seed", "change": "add-login", "trigger": "ui-surface", "workflowRole": "reviewer", "rationale": "non-visual copy edit", "actor": "fixture-reviewer", "session": "fixture-reviewer-session"}}]
     },
     "status": {
       "ok": [

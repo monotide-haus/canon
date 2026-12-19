@@ -3418,6 +3418,12 @@ pub struct WorkflowEvent {
     /// `done` of a step that receives a handoff: the handing step's `done` event.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<WorkflowEventId>,
+    /// `done`, `verify` with `evidence.kind: artifact`: `sha256:<64 lowercase hex>` digest of the artifact file at write time (0.59).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence_digest: Option<String>,
+    /// `skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waived_trigger: Option<String>,
 }
 
 impl WorkflowEvent {
@@ -3446,6 +3452,8 @@ impl WorkflowEvent {
             verdict: None,
             workflow_role: None,
             from: None,
+            evidence_digest: None,
+            waived_trigger: None,
         }
     }
 }

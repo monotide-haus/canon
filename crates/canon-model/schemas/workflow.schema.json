@@ -70,13 +70,20 @@
           ]
         },
         "kind": {
-          "description": "`path`, `command`, `review`, `record`, or a kind `canon.yaml` `workflows.patterns` declares (`ticket`, …).",
+          "description": "`path`, `command`, `review`, `record`, `artifact`, or a kind `canon.yaml` `workflows.patterns` declares (`ticket`, …).",
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$"
         },
         "required": {
-          "description": "Whether `canon workflows done` needs `--evidence` for the step.",
+          "description": "Whether `canon workflows done` (or `verify`) needs `--evidence` for the step.",
           "type": "boolean"
+        },
+        "requiredKeys": {
+          "description": "Dot-separated or JSON Pointer keys that must exist and be non-empty in a JSON/YAML artifact (`kind: artifact` only).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": false,
@@ -288,14 +295,44 @@
         "id"
       ]
     },
+    "VerifyMode": {
+      "description": "How multiple roles in `verify.role` settle a step (0.59).",
+      "oneOf": [
+        {
+          "description": "Any single role in `verify.role` settles the step (default).",
+          "type": "string",
+          "const": "any"
+        },
+        {
+          "description": "Every role in `verify.role` must record a passing verification from distinct sessions.",
+          "type": "string",
+          "const": "all"
+        }
+      ]
+    },
     "VerifySpec": {
       "description": "A step's independent verification.",
       "type": "object",
       "properties": {
+        "evidence": {
+          "description": "Optional evidence specification checked on `canon workflows verify` (`--evidence`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "independent": {
           "description": "Whether the verification must come from another session and actor than the step's `done` (default true).",
           "type": "boolean",
           "default": true
+        },
+        "mode": {
+          "description": "Whether any single role (`any`, default) or every role (`all`) in `role` must record a passing verification.",
+          "$ref": "#/$defs/VerifyMode"
         },
         "role": {
           "description": "The workflow role (one name or a list) that verifies: the `--workflow-role` of `canon workflows verify` must name it.",

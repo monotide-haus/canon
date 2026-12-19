@@ -50,7 +50,7 @@ pub struct CanonYaml {
 }
 
 /// `workflows:` (0.58): where the workflow definitions live, whether every record must name its workflow and step,
-/// the evidence patterns of the kinds the repository declares, and the scale file.
+/// the evidence patterns of the kinds the repository declares, the scale file, and path-triggered mandatory workflows.
 #[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct WorkflowsSection {
@@ -64,6 +64,31 @@ pub struct WorkflowsSection {
     pub patterns: BTreeMap<String, String>,
     /// The scale file (`scale/1`), relative to the repository and outside `root`.
     pub scale: Option<PathBuf>,
+    /// Path-triggered mandatory workflows (0.59): when a diff or brief `touches:` matches `paths` (and not
+    /// `exclude_paths`), every workflow in `require_workflows` must run with all steps selected unless waived.
+    #[serde(default)]
+    pub triggers: Vec<WorkflowTrigger>,
+}
+
+/// One path-triggered mandatory workflow rule under `workflows.triggers` (0.59).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WorkflowTrigger {
+    /// Kebab-case trigger id, unique across `workflows.triggers`.
+    #[schemars(pattern(super::workflow::ID_PATTERN), length(min = 1, max = 60))]
+    pub id: String,
+    /// Non-empty list of repository-relative path globs that activate this trigger.
+    #[schemars(length(min = 1))]
+    pub paths: Vec<String>,
+    /// Optional repository-relative path globs excluded from matching.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exclude_paths: Vec<String>,
+    /// Non-empty list of locked workflow refs (`<id>@<version>`) required when triggered.
+    #[schemars(length(min = 1))]
+    pub require_workflows: Vec<super::workflow::WorkflowRef>,
+    /// Workflow role names allowed to waive this trigger via `canon workflows waive`; empty means unwaivable.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waive_roles: Vec<String>,
 }
 
 /// `storage:`. Parsed by hand (`canon_store::storage::StorageConfig::from_yaml`); this is its shape.
@@ -238,6 +263,24 @@ pub struct RequireRefsSection {
     pub modules: Option<ModuleRefs>,
     /// A feature brief declares its imports; a bare `imports:` is `required: true`.
     pub imports: Option<ImportRefs>,
+    /// Conditional reference and section requirements activated by a feature brief's `touches:` frontmatter (0.59).
+    pub conditional: Option<Vec<ConditionalRefsRule>>,
+}
+
+/// `briefs.require_refs.conditional[]` (0.59).
+#[derive(Debug, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct ConditionalRefsRule {
+    /// Kebab-case rule id, unique across `conditional`.
+    #[schemars(pattern(super::workflow::ID_PATTERN), length(min = 1, max = 60))]
+    pub id: String,
+    /// Non-empty list of repository-relative path globs matched against frontmatter `touches:`.
+    #[schemars(length(min = 1))]
+    pub when_touches: Vec<String>,
+    /// Optional design file citation requirement, same contract as top-level `briefs.require_refs.design`.
+    pub design: Option<DesignRefs>,
+    /// Optional list of brief heading titles (case-insensitive) that must exist and contain non-empty body text.
+    pub required_sections: Option<Vec<String>>,
 }
 
 /// `briefs.require_refs.design`.

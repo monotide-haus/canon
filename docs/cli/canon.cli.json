@@ -1010,6 +1010,12 @@
             "on": "collection",
             "operation": "workflows.verify",
             "summary": "Record the independent verification of a done step (a workflow_event): pass settles it, fail reopens it; refused from the session or actor that recorded it done"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "workflows.waive",
+            "summary": "Record an authorized waiver for a `workflows.triggers` entry on a change (a workflow_event); refused when the trigger is unknown, has empty `waive_roles`, or `--workflow-role` is not permitted"
           }
         ],
         "surface": "v1",
@@ -19102,6 +19108,24 @@
             "help": "In remote mode, the product branch whose records to read (default: the branch HEAD is on)",
             "name": "branch"
           },
+          {
+            "cli": {
+              "valueName": "REF"
+            },
+            "help": "Git revision range (`<base>..<head>`) whose changed paths activate `workflows.triggers` before shipping",
+            "name": "diff"
+          },
+          {
+            "cli": {
+              "valueName": "CHANGE_ID"
+            },
+            "defaultNote": "the repo's only live change",
+            "domain": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "help": "Active change id to evaluate unconditionally for workflow completion (paired with or independent of `--diff`)",
+            "name": "change"
+          },
           "as"
         ],
         "effect": "read",
@@ -19111,6 +19135,7 @@
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
           "GATE_CHECK_FAILED",
+          "GATE_DIFF_INVALID",
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
@@ -19344,6 +19369,15 @@
               },
               "branch": {
                 "description": "In remote mode, the product branch whose records to read (default: the branch HEAD is on)",
+                "type": "string"
+              },
+              "change": {
+                "description": "Active change id to evaluate unconditionally for workflow completion (paired with or independent of `--diff`)",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "diff": {
+                "description": "Git revision range (`<base>..<head>`) whose changed paths activate `workflows.triggers` before shipping",
                 "type": "string"
               },
               "fromCi": {
@@ -25648,6 +25682,7 @@
                 "event_id",
                 "event_type",
                 "evidence",
+                "evidence_digest",
                 "evidence_note",
                 "evidence_sha",
                 "file_quote",
@@ -25746,6 +25781,7 @@
                 "validation",
                 "verdict",
                 "verification",
+                "waived_trigger",
                 "words",
                 "workflow",
                 "workflow_role",
@@ -26113,6 +26149,9 @@
               "evidence": {
                 "description": "a member of the records of: workflow_event"
               },
+              "evidence_digest": {
+                "description": "a member of the records of: workflow_event"
+              },
               "evidence_note": {
                 "description": "a member of the records of: task"
               },
@@ -26406,6 +26445,9 @@
               },
               "verification": {
                 "description": "a member of the records of: evidence"
+              },
+              "waived_trigger": {
+                "description": "a member of the records of: workflow_event"
               },
               "words": {
                 "description": "a member of the records of: change_state"
@@ -37029,6 +37071,13 @@
                   "null"
                 ]
               },
+              "pendingRoles": {
+                "description": "Under `verify.mode: all`, the roles in `verify.role` that still need a passing verify.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "status": {
                 "$ref": "#/schemas/StepStatus"
               },
@@ -37041,6 +37090,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "verifiedRoles": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Under `verify.mode: all`, the roles that have recorded a passing verify for the current `done` (`role -> event_id`).",
+                "type": "object"
               }
             },
             "required": [
@@ -39006,6 +39062,13 @@
                   "null"
                 ]
               },
+              "pendingRoles": {
+                "description": "Under `verify.mode: all`, the roles in `verify.role` that still need a passing verify.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "status": {
                 "$ref": "#/schemas/StepStatus"
               },
@@ -39018,6 +39081,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "verifiedRoles": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Under `verify.mode: all`, the roles that have recorded a passing verify for the current `done` (`role -> event_id`).",
+                "type": "object"
               }
             },
             "required": [
@@ -39894,6 +39964,13 @@
                   "null"
                 ]
               },
+              "pendingRoles": {
+                "description": "Under `verify.mode: all`, the roles in `verify.role` that still need a passing verify.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "status": {
                 "$ref": "#/schemas/StepStatus"
               },
@@ -39906,6 +39983,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "verifiedRoles": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Under `verify.mode: all`, the roles that have recorded a passing verify for the current `done` (`role -> event_id`).",
+                "type": "object"
               }
             },
             "required": [
@@ -40596,6 +40680,13 @@
                   "null"
                 ]
               },
+              "pendingRoles": {
+                "description": "Under `verify.mode: all`, the roles in `verify.role` that still need a passing verify.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "status": {
                 "$ref": "#/schemas/StepStatus"
               },
@@ -40608,6 +40699,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "verifiedRoles": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Under `verify.mode: all`, the roles that have recorded a passing verify for the current `done` (`role -> event_id`).",
+                "type": "object"
               }
             },
             "required": [
@@ -42079,6 +42177,13 @@
                   "null"
                 ]
               },
+              "pendingRoles": {
+                "description": "Under `verify.mode: all`, the roles in `verify.role` that still need a passing verify.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "status": {
                 "$ref": "#/schemas/StepStatus"
               },
@@ -42091,6 +42196,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "verifiedRoles": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Under `verify.mode: all`, the roles that have recorded a passing verify for the current `done` (`role -> event_id`).",
+                "type": "object"
               }
             },
             "required": [
@@ -43731,6 +43843,13 @@
                   "null"
                 ]
               },
+              "pendingRoles": {
+                "description": "Under `verify.mode: all`, the roles in `verify.role` that still need a passing verify.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "status": {
                 "$ref": "#/schemas/StepStatus"
               },
@@ -43743,6 +43862,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "verifiedRoles": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Under `verify.mode: all`, the roles that have recorded a passing verify for the current `done` (`role -> event_id`).",
+                "type": "object"
               }
             },
             "required": [
@@ -43882,6 +44008,13 @@
                   "null"
                 ]
               },
+              "evidence_digest": {
+                "description": "`done`, `verify` with `evidence.kind: artifact`: `sha256:<64 lowercase hex>` digest of the artifact file at write time (0.59).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "from": {
                 "anyOf": [
                   {
@@ -43946,6 +44079,13 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "waived_trigger": {
+                "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "workflow": {
                 "description": "`<id>@<version>`; absent on a `judge`.",
@@ -44414,6 +44554,13 @@
                   "null"
                 ]
               },
+              "pendingRoles": {
+                "description": "Under `verify.mode: all`, the roles in `verify.role` that still need a passing verify.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "status": {
                 "$ref": "#/schemas/StepStatus"
               },
@@ -44426,6 +44573,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "verifiedRoles": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Under `verify.mode: all`, the roles that have recorded a passing verify for the current `done` (`role -> event_id`).",
+                "type": "object"
               }
             },
             "required": [
@@ -44524,6 +44678,13 @@
                   "null"
                 ]
               },
+              "evidence_digest": {
+                "description": "`done`, `verify` with `evidence.kind: artifact`: `sha256:<64 lowercase hex>` digest of the artifact file at write time (0.59).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "from": {
                 "anyOf": [
                   {
@@ -44588,6 +44749,13 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "waived_trigger": {
+                "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "workflow": {
                 "description": "`<id>@<version>`; absent on a `judge`.",
@@ -45102,13 +45270,20 @@
                 ]
               },
               "kind": {
-                "description": "`path`, `command`, `review`, `record`, or a kind `canon.yaml` `workflows.patterns` declares (`ticket`, …).",
+                "description": "`path`, `command`, `review`, `record`, `artifact`, or a kind `canon.yaml` `workflows.patterns` declares (`ticket`, …).",
                 "pattern": "^[a-z][a-z0-9-]*$",
                 "type": "string"
               },
               "required": {
-                "description": "Whether `canon workflows done` needs `--evidence` for the step.",
+                "description": "Whether `canon workflows done` (or `verify`) needs `--evidence` for the step.",
                 "type": "boolean"
+              },
+              "requiredKeys": {
+                "description": "Dot-separated or JSON Pointer keys that must exist and be non-empty in a JSON/YAML artifact (`kind: artifact` only).",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -45439,14 +45614,44 @@
             ],
             "type": "object"
           },
+          "VerifyMode": {
+            "description": "How multiple roles in `verify.role` settle a step (0.59).",
+            "oneOf": [
+              {
+                "const": "any",
+                "description": "Any single role in `verify.role` settles the step (default).",
+                "type": "string"
+              },
+              {
+                "const": "all",
+                "description": "Every role in `verify.role` must record a passing verification from distinct sessions.",
+                "type": "string"
+              }
+            ]
+          },
           "VerifySpec": {
             "additionalProperties": false,
             "description": "A step's independent verification.",
             "properties": {
+              "evidence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/EvidenceSpec"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional evidence specification checked on `canon workflows verify` (`--evidence`)."
+              },
               "independent": {
                 "default": true,
                 "description": "Whether the verification must come from another session and actor than the step's `done` (default true).",
                 "type": "boolean"
+              },
+              "mode": {
+                "$ref": "#/schemas/VerifyMode",
+                "description": "Whether any single role (`any`, default) or every role (`all`) in `role` must record a passing verification."
               },
               "role": {
                 "$ref": "#/schemas/RoleNames",
@@ -45932,6 +46137,13 @@
                   "null"
                 ]
               },
+              "pendingRoles": {
+                "description": "Under `verify.mode: all`, the roles in `verify.role` that still need a passing verify.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "status": {
                 "$ref": "#/schemas/StepStatus"
               },
@@ -45944,6 +46156,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "verifiedRoles": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Under `verify.mode: all`, the roles that have recorded a passing verify for the current `done` (`role -> event_id`).",
+                "type": "object"
               }
             },
             "required": [
@@ -46042,6 +46261,13 @@
                   "null"
                 ]
               },
+              "evidence_digest": {
+                "description": "`done`, `verify` with `evidence.kind: artifact`: `sha256:<64 lowercase hex>` digest of the artifact file at write time (0.59).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "from": {
                 "anyOf": [
                   {
@@ -46106,6 +46332,13 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "waived_trigger": {
+                "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "workflow": {
                 "description": "`<id>@<version>`; absent on a `judge`.",
@@ -46482,6 +46715,13 @@
                   "null"
                 ]
               },
+              "pendingRoles": {
+                "description": "Under `verify.mode: all`, the roles in `verify.role` that still need a passing verify.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "status": {
                 "$ref": "#/schemas/StepStatus"
               },
@@ -46494,6 +46734,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "verifiedRoles": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Under `verify.mode: all`, the roles that have recorded a passing verify for the current `done` (`role -> event_id`).",
+                "type": "object"
               }
             },
             "required": [
@@ -46618,6 +46865,13 @@
                   "null"
                 ]
               },
+              "evidence_digest": {
+                "description": "`done`, `verify` with `evidence.kind: artifact`: `sha256:<64 lowercase hex>` digest of the artifact file at write time (0.59).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "from": {
                 "anyOf": [
                   {
@@ -46682,6 +46936,13 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "waived_trigger": {
+                "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "workflow": {
                 "description": "`<id>@<version>`; absent on a `judge`.",
@@ -46846,6 +47107,13 @@
             },
             "help": "The workflow role you act as (a name of the step's `verify.role` list); required when the step names one",
             "name": "workflowRole"
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "help": "The verification's evidence, when the step's `verify.evidence` requires or accepts one (including `kind: artifact` repo-relative paths)",
+            "name": "evidence"
           },
           {
             "cli": {
@@ -47099,6 +47367,10 @@
                 "description": "Validate fully and report what would be written, without writing anything",
                 "type": "boolean"
               },
+              "evidence": {
+                "description": "The verification's evidence, when the step's `verify.evidence` requires or accepts one (including `kind: artifact` repo-relative paths)",
+                "type": "string"
+              },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
@@ -47221,6 +47493,13 @@
                   "null"
                 ]
               },
+              "pendingRoles": {
+                "description": "Under `verify.mode: all`, the roles in `verify.role` that still need a passing verify.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "status": {
                 "$ref": "#/schemas/StepStatus"
               },
@@ -47233,6 +47512,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "verifiedRoles": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Under `verify.mode: all`, the roles that have recorded a passing verify for the current `done` (`role -> event_id`).",
+                "type": "object"
               }
             },
             "required": [
@@ -47331,6 +47617,13 @@
                   "null"
                 ]
               },
+              "evidence_digest": {
+                "description": "`done`, `verify` with `evidence.kind: artifact`: `sha256:<64 lowercase hex>` digest of the artifact file at write time (0.59).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "from": {
                 "anyOf": [
                   {
@@ -47395,6 +47688,13 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "waived_trigger": {
+                "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "workflow": {
                 "description": "`<id>@<version>`; absent on a `judge`.",
@@ -47462,6 +47762,730 @@
             "type": "object"
           },
           "WorkflowVerifyReport": {
+            "description": "`canon workflows done|skip|judge|verify`: the event written.",
+            "properties": {
+              "event": {
+                "$ref": "#/schemas/WorkflowEvent"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "step": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/StepProgress"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where the step stands after the event (absent for a `judge`)."
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "event"
+            ],
+            "title": "WorkflowEventReport",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "workflows.waive"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0,
+              "valueName": "CHANGE_ID"
+            },
+            "domain": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "help": "The change",
+            "name": "change",
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "ID"
+            },
+            "help": "The trigger id declared in canon.yaml `workflows.triggers`",
+            "name": "trigger",
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "help": "The workflow role authorizing the waiver (must appear in the trigger's `waive_roles`)",
+            "name": "workflowRole",
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$"
+            },
+            "help": "Why the trigger is waived for this change (one non-empty line)",
+            "name": "rationale",
+            "required": true
+          },
+          {
+            "cli": {
+              "env": "CANON_ACTOR",
+              "valueName": "ACTOR_ID"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "The writer's actor id (default: the CANON_ACTOR environment variable); one word. A verification is refused to the actor that recorded the step done",
+            "name": "actor",
+            "required": true
+          },
+          {
+            "cli": {
+              "env": "CANON_SESSION",
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The writer's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A verification is refused to the session that recorded the step done",
+            "name": "session"
+          },
+          "repo",
+          {
+            "help": "Validate fully and report what would be written, without writing anything",
+            "name": "dryRun",
+            "valueType": "boolean"
+          },
+          "as"
+        ],
+        "effect": "write",
+        "effectNote": "in remote mode (`storage.mode: remote`) the write is one records commit, pushed to the canon server's records repository before the command answers",
+        "errors": [
+          "CHANGE_NOT_FOUND",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_BRANCH_DENIED",
+          "REMOTE_BRANCH_REQUIRED",
+          "REMOTE_CREDENTIAL_EXPIRED",
+          "REMOTE_CREDENTIAL_REQUIRED",
+          "REMOTE_DENIED",
+          "REMOTE_DRAFT_CONFLICT",
+          "REMOTE_FORGE_UNSUPPORTED",
+          "REMOTE_LAYOUT_UNSUPPORTED",
+          "REMOTE_PUSH_FAILED",
+          "REMOTE_PUSH_INCOMPLETE",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_TREE_CONFLICT",
+          "REMOTE_UNAVAILABLE",
+          "REMOTE_WORKTREE_CONFLICT",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "STORAGE_FILE_CONFLICT",
+          "STORAGE_MIGRATION_REQUIRED",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKFLOW_CHECK_FAILED",
+          "WORKFLOW_EVIDENCE_INVALID",
+          "WORKFLOW_HANDOFF_INVALID",
+          "WORKFLOW_HANDOFF_REQUIRED",
+          "WORKFLOW_HANDOFF_STALE",
+          "WORKFLOW_LOCK_CONFLICT",
+          "WORKFLOW_LOCK_REQUIRED",
+          "WORKFLOW_NOT_FOUND",
+          "WORKFLOW_REQUIRED",
+          "WORKFLOW_ROLE_DENIED",
+          "WORKFLOW_SCALE_INVALID",
+          "WORKFLOW_SCALE_REQUIRED",
+          "WORKFLOW_STEP_CONFLICT",
+          "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID"
+        ],
+        "examples": [
+          {
+            "actor": "reviewer-1",
+            "change": "add-login",
+            "rationale": "non-visual copy edit",
+            "session": "7b2e10",
+            "trigger": "ui-surface",
+            "workflowRole": "reviewer"
+          }
+        ],
+        "idempotency": "appends",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "workflows.waive",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/WorkflowWaiveReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchWorkflowWaiveReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Record an authorized waiver for a `workflows.triggers` entry on a change (a workflow_event); refused when the trigger is unknown, has empty `waive_roles`, or `--workflow-role` is not permitted",
+        "x-canon": {
+          "roles": [
+            "reviewer",
+            "orchestrator"
+          ]
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "workflows.waive",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "workflows.waive",
+        "schemas": {
+          "Actor": {
+            "description": "Who/what produced a record — structured, never a bare `by: String`\n(design D2, the donor audit's biggest cross-family gap).\n\n`role` is `Option` (S11 design D5, \"actor backfill is best-effort\nfrom adjacent fields; absent stays absent\"): a migrated legacy\nrecord whose only source field is a bare `by: \"legacy-ci-machine\"`\nstring carries no role information at all — `canon migrate` maps\nthat string to `agent_id` and leaves `role: null` rather than\nguessing, so the field must be able to express \"unknown\", not just\n\"known\". Every record canon itself originates still supplies a role\nvia [`Actor::new`]; only backfilled/migrated records use\n[`Actor::new_unattributed`].",
+            "properties": {
+              "agent_id": {
+                "type": "string"
+              },
+              "model": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "role": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RoleId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "session_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "agent_id"
+            ],
+            "type": "object"
+          },
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "BatchWorkflowWaiveReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "ChangeId": {
+            "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
+            "type": "string"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "The writer's actor id (default: the CANON_ACTOR environment variable); one word. A verification is refused to the actor that recorded the step done",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "change": {
+                "description": "The change",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "dryRun": {
+                "description": "Validate fully and report what would be written, without writing anything",
+                "type": "boolean"
+              },
+              "rationale": {
+                "description": "Why the trigger is waived for this change (one non-empty line)",
+                "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "session": {
+                "description": "The writer's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A verification is refused to the session that recorded the step done",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "trigger": {
+                "description": "The trigger id declared in canon.yaml `workflows.triggers`",
+                "type": "string"
+              },
+              "workflowRole": {
+                "description": "The workflow role authorizing the waiver (must appear in the trigger's `waive_roles`)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "change",
+              "trigger",
+              "workflowRole",
+              "rationale",
+              "actor"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "RecordActivity": {
+            "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+            "enum": [
+              "plan-review",
+              "change-review",
+              "scenario-review",
+              "verification",
+              "validation",
+              "audit",
+              "finding-raised",
+              "finding-closed",
+              "deferral",
+              "drop",
+              "reopening",
+              "approval"
+            ],
+            "type": "string"
+          },
+          "RecordKind": {
+            "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
+            "enum": [
+              "change",
+              "task",
+              "scenario",
+              "run",
+              "handoff",
+              "review",
+              "divergence",
+              "trajectory",
+              "strategy_item",
+              "evidence",
+              "subject",
+              "finding",
+              "change_state",
+              "workflow_event",
+              "preservation_event",
+              "scenario_state"
+            ],
+            "type": "string"
+          },
+          "RoleId": {
+            "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",
+            "type": "string"
+          },
+          "SessionId": {
+            "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+            "type": "string"
+          },
+          "StepProgress": {
+            "description": "One step of a change's progress.",
+            "properties": {
+              "event": {
+                "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pendingRoles": {
+                "description": "Under `verify.mode: all`, the roles in `verify.role` that still need a passing verify.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "status": {
+                "$ref": "#/schemas/StepStatus"
+              },
+              "step": {
+                "type": "string"
+              },
+              "verifiedBy": {
+                "description": "The passing `verify` of a done step that needs one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "verifiedRoles": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Under `verify.mode: all`, the roles that have recorded a passing verify for the current `done` (`role -> event_id`).",
+                "type": "object"
+              }
+            },
+            "required": [
+              "step",
+              "status"
+            ],
+            "type": "object"
+          },
+          "StepStatus": {
+            "description": "Where one step stands.",
+            "oneOf": [
+              {
+                "enum": [
+                  "done",
+                  "skipped",
+                  "not-selected",
+                  "pending"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "awaiting-verification",
+                "description": "Done, waiting for its passing verification: pending for `requires`.",
+                "type": "string"
+              },
+              {
+                "const": "reopened",
+                "description": "Settled once, then reopened: pending for `requires`.",
+                "type": "string"
+              }
+            ]
+          },
+          "VerifyVerdict": {
+            "description": "A verification's verdict (0.58): `pass` settles a step that needs verification, `fail` reopens it.",
+            "enum": [
+              "pass",
+              "fail"
+            ],
+            "type": "string"
+          },
+          "WorkflowEvent": {
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. The envelope's actor carries the actor and the session\nthat wrote the event; `at` is when.",
+            "properties": {
+              "activity": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordActivity"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations."
+              },
+              "actor": {
+                "$ref": "#/schemas/Actor"
+              },
+              "answers": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "`judge`: one answer per criterion id (`yes`, `no` or a number).",
+                "type": "object"
+              },
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "authority": {
+                "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "change_id": {
+                "$ref": "#/schemas/ChangeId"
+              },
+              "digest": {
+                "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "event": {
+                "$ref": "#/schemas/WorkflowEventKind"
+              },
+              "event_id": {
+                "$ref": "#/schemas/WorkflowEventId"
+              },
+              "evidence": {
+                "description": "`done`: the evidence value, of the step's evidence kind.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "evidence_digest": {
+                "description": "`done`, `verify` with `evidence.kind: artifact`: `sha256:<64 lowercase hex>` digest of the artifact file at write time (0.59).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "from": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`done` of a step that receives a handoff: the handing step's `done` event."
+              },
+              "kind": {
+                "$ref": "#/schemas/RecordKind"
+              },
+              "level": {
+                "description": "`judge`: the scale level judged.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rationale": {
+                "description": "`skip`: why.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "scale": {
+                "description": "`judge`: the version of the scale file judged against.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "schema": {
+                "description": "Per-kind FORMAT GENERATION — the value\n[`RecordKind::schema_version`] defines and every writer stamps\nvia [`Envelope::current`] (design D2; `canon format`/`canon\nmigrate`, S11, key off it; `canon_store::fold::fold_latest_by_key`\norders an equal-`at` supersession tie by it,\n`s38-evidence-bearing-memory`). See\n[`RecordKind::schema_version`] for the bump rule — it is \"bump\nwhen two generations of one record can tie on `at`\", not \"bump on\nevery field addition\".",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "seq": {
+                "description": "The event's place in its change, from 1.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "step": {
+                "description": "A step of `workflow`; absent on a `judge`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "verdict": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/VerifyVerdict"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: `pass` or `fail`."
+              },
+              "waived_trigger": {
+                "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "workflow": {
+                "description": "`<id>@<version>`; absent on a `judge`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "workflow_role": {
+                "description": "`done`, `verify`: the workflow role the writer acted as.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "schema",
+              "kind",
+              "at",
+              "actor",
+              "event_id",
+              "change_id",
+              "seq",
+              "event"
+            ],
+            "type": "object"
+          },
+          "WorkflowEventId": {
+            "description": "ULID (Crockford base32, 26 chars) — joins: workflow event ↔ handed workflow event (from) ↔ change",
+            "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "type": "string"
+          },
+          "WorkflowEventKind": {
+            "description": "What a [`WorkflowEvent`] records (0.58): a step done or skipped, a scale judgement, or a verification.",
+            "enum": [
+              "done",
+              "skip",
+              "judge",
+              "verify"
+            ],
+            "type": "string"
+          },
+          "WorkflowEventReport": {
+            "description": "`canon workflows done|skip|judge|verify`: the event written.",
+            "properties": {
+              "event": {
+                "$ref": "#/schemas/WorkflowEvent"
+              },
+              "step": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/StepProgress"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where the step stands after the event (absent for a `judge`)."
+              }
+            },
+            "required": [
+              "event"
+            ],
+            "type": "object"
+          },
+          "WorkflowWaiveReport": {
             "description": "`canon workflows done|skip|judge|verify`: the event written.",
             "properties": {
               "event": {
@@ -48251,6 +49275,12 @@
             "on": "collection",
             "operation": "workflows.verify",
             "summary": "Record the independent verification of a done step (a workflow_event): pass settles it, fail reopens it; refused from the session or actor that recorded it done"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "workflows.waive",
+            "summary": "Record an authorized waiver for a `workflows.triggers` entry on a change (a workflow_event); refused when the trigger is unknown, has empty `waive_roles`, or `--workflow-role` is not permitted"
           }
         ],
         "summary": "Check, lock and show workflow definitions (workflow/1, scale/1), and record a change's progress through them"
@@ -49371,6 +50401,13 @@
             "refused": false,
             "retryable": false,
             "verdict": true
+          },
+          {
+            "code": "GATE_DIFF_INVALID",
+            "fix": "Pass a valid git revision range (such as `origin/main..HEAD` or `<base>..<head>`) inside a git repository.",
+            "meaning": "`gate check --diff` received an invalid git revision range or could not run `git diff` in this repository; nothing was checked",
+            "refused": true,
+            "retryable": false
           },
           {
             "code": "HOOKS_FILE_CONFLICT",
@@ -51000,9 +52037,19 @@
             "meaning": "`workflows done` got no `--evidence` for a step whose evidence is required, or a value that does not fit the step's evidence kind (`path`: a relative path without `..`; `command`: a non-empty command line; `review`: a review id; `record`: a scenario, finding or workflow event id; another kind: the regular expression `canon.yaml` `workflows.patterns.<kind>` declares); reason `WORKFLOW_EVIDENCE_PATTERN`; nothing was written",
             "reasons": [
               {
+                "fix": "Create or commit the artifact file inside the repository and pass its repository-relative path.",
+                "meaning": "the `artifact` path does not exist, is not a regular file, or resolves outside the repository root",
+                "reason": "WORKFLOW_EVIDENCE_MISSING"
+              },
+              {
                 "fix": "Pass an --evidence value of the step's kind (`canon workflows show <id>@<version>` names it).",
                 "meaning": "the `--evidence` value does not fit the step's evidence kind, or a step whose evidence is required got none",
                 "reason": "WORKFLOW_EVIDENCE_PATTERN"
+              },
+              {
+                "fix": "Fix the artifact file so it parses as JSON/YAML and populates every key in `requiredKeys`.",
+                "meaning": "the `artifact` file failed JSON/YAML parsing or missed a required non-empty key from `requiredKeys`",
+                "reason": "WORKFLOW_EVIDENCE_SCHEMA"
               }
             ],
             "refused": true,
@@ -51077,6 +52124,11 @@
             "meaning": "`--workflow` (or `workflows show`) names no workflow version under `workflows.root`, the repository configures no `workflows.root` or scale file, a scale level does not exist, or the version does not pass `canon workflows check` (reason `WORKFLOW_UNKNOWN`); the hint lists what is defined; nothing was written",
             "reasons": [
               {
+                "fix": "Pass one of the trigger ids listed in canon.yaml `workflows.triggers`.",
+                "meaning": "`--trigger` names no trigger id declared in canon.yaml `workflows.triggers`",
+                "reason": "WORKFLOW_TRIGGER_UNKNOWN"
+              },
+              {
                 "fix": "Pass one of the `<id>@<version>` values the hint lists, or fix the definition in a new version (`canon workflows check`).",
                 "meaning": "`--workflow` names no workflow version under `workflows.root` (or none is configured), or the version does not pass `canon workflows check`",
                 "reason": "WORKFLOW_UNKNOWN"
@@ -51098,14 +52150,24 @@
             "meaning": "`workflows done` or `workflows verify` names no `--workflow-role`, or one outside the step's `role` or `verify.role` list (reason `WORKFLOW_ROLE_MISMATCH`), or a verification comes from the session or actor that recorded the step done (reason `WORKFLOW_SELF_VERIFY`); nothing was written",
             "reasons": [
               {
-                "fix": "Pass --workflow-role with one of the names the step lists.",
-                "meaning": "`--workflow-role` is missing or outside the step's `role` list (`workflows done`) or its `verify.role` list (`workflows verify`)",
+                "fix": "Pass --workflow-role with one of the names the step or trigger lists.",
+                "meaning": "`--workflow-role` is missing or outside the step's `role` list (`workflows done`), its `verify.role` list (`workflows verify`), or the trigger's `waive_roles` list (`workflows waive`)",
                 "reason": "WORKFLOW_ROLE_MISMATCH"
               },
               {
                 "fix": "Have another session and actor with the verifier role run `canon workflows verify`.",
                 "meaning": "the verification comes from the session or the actor that recorded the step's latest `done`, and the step's verification is independent",
                 "reason": "WORKFLOW_SELF_VERIFY"
+              },
+              {
+                "fix": "Complete every workflow listed in the trigger's `require_workflows`, or configure `waive_roles` in canon.yaml.",
+                "meaning": "the trigger declares an empty `waive_roles` list and cannot be waived",
+                "reason": "WORKFLOW_TRIGGER_UNWAIVABLE"
+              },
+              {
+                "fix": "Have a separate session with the verifier role run `canon workflows verify`.",
+                "meaning": "under `verify.mode: all` with `independent: true`, another role already recorded a passing verification from the same session",
+                "reason": "WORKFLOW_VERIFY_SESSION_COLLISION"
               }
             ],
             "refused": true,

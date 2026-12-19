@@ -59,6 +59,13 @@
         "null"
       ]
     },
+    "evidence_digest": {
+      "description": "`done`, `verify` with `evidence.kind: artifact`: `sha256:<64 lowercase hex>` digest of the artifact file at write time (0.59).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "from": {
       "description": "`done` of a step that receives a handoff: the handing step's `done` event.",
       "anyOf": [
@@ -122,6 +129,13 @@
         {
           "type": "null"
         }
+      ]
+    },
+    "waived_trigger": {
+      "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
+      "type": [
+        "string",
+        "null"
       ]
     },
     "workflow": {

@@ -55,6 +55,15 @@ pub struct ModuleMap {
     pub names: Vec<String>,
 }
 
+/// `briefs.require_refs.conditional[]` (0.59).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConditionalRule {
+    pub id: String,
+    pub when_touches: Vec<String>,
+    pub design: Option<Design>,
+    pub required_sections: Vec<String>,
+}
+
 /// The validated `briefs.require_refs` section.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RequireRefs {
@@ -62,6 +71,8 @@ pub struct RequireRefs {
     pub modules: Option<ModuleMap>,
     /// `imports.required`: the part is present and not switched off.
     pub imports: bool,
+    /// Conditional reference and section rules activated by frontmatter `touches:` (0.59).
+    pub conditional: Vec<ConditionalRule>,
 }
 
 /// What is wrong with the section: the key and the problem, in one line.
@@ -166,10 +177,14 @@ impl RequireRefs {
             None | Some(Value::Null) => return Ok(None),
             Some(section) => mapping(section, SECTION)?,
         };
-        only_keys(section, SECTION, &["design", "modules", "imports"])?;
+        only_keys(
+            section,
+            SECTION,
+            &["design", "modules", "imports", "conditional"],
+        )?;
         let mut refs = RequireRefs::default();
         if let Some(design) = section.get("design") {
-            refs.design = Some(design_of(design)?);
+            refs.design = Some(design_of(design, &format!("{SECTION}.design"))?);
         }
         if let Some(modules) = section.get("modules") {
             refs.modules = Some(module_map_of(repo, modules)?);
@@ -185,14 +200,122 @@ impl RequireRefs {
                 }
             };
         }
+        if let Some(conditional) = section.get("conditional") {
+            refs.conditional = conditional_of(conditional)?;
+        }
         Ok(Some(refs))
     }
 }
 
-fn design_of(value: &Value) -> Result<Design, Problem> {
-    let key = format!("{SECTION}.design");
-    let map = mapping(value, &key)?;
-    only_keys(map, &key, &["paths", "anchor"])?;
+fn conditional_of(value: &Value) -> Result<Vec<ConditionalRule>, Problem> {
+    let key = format!("{SECTION}.conditional");
+    let Some(items) = value.as_sequence() else {
+        return Err(problem(key, "must be a list of conditional rules"));
+    };
+    let id_re = regex::Regex::new(canon_model::files::workflow::ID_PATTERN).ok();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut out = Vec::with_capacity(items.len());
+    for (i, item) in items.iter().enumerate() {
+        let item_key = format!("{key}[{i}]");
+        let map = mapping(item, &item_key)?;
+        only_keys(
+            map,
+            &item_key,
+            &["id", "when_touches", "design", "required_sections"],
+        )?;
+        let id_key = format!("{item_key}.id");
+        let id = match map.get("id").and_then(Value::as_str) {
+            Some(raw)
+                if !raw.is_empty()
+                    && raw.len() <= canon_model::files::workflow::ID_MAX_LENGTH
+                    && id_re.as_ref().is_none_or(|re| re.is_match(raw)) =>
+            {
+                raw.to_string()
+            }
+            _ => {
+                return Err(problem(
+                    id_key,
+                    "is required and must be a kebab-case id (1..=60 chars)",
+                ));
+            }
+        };
+        if !seen.insert(id.clone()) {
+            return Err(problem(
+                id_key,
+                format!("duplicate conditional rule id `{id}`"),
+            ));
+        }
+        let wt_key = format!("{item_key}.when_touches");
+        let when_touches = match map.get("when_touches") {
+            Some(Value::Sequence(globs)) if !globs.is_empty() => {
+                let mut list = Vec::with_capacity(globs.len());
+                for (j, entry) in globs.iter().enumerate() {
+                    let Some(raw) = entry.as_str() else {
+                        return Err(problem(
+                            format!("{wt_key}[{j}]"),
+                            "must be a repository-relative path glob string",
+                        ));
+                    };
+                    if let Err(msg) = crate::workflow::define::validate_glob_pattern(raw) {
+                        return Err(problem(format!("{wt_key}[{j}]"), msg));
+                    }
+                    list.push(raw.to_string());
+                }
+                list
+            }
+            _ => {
+                return Err(problem(
+                    wt_key,
+                    "is required and must be a non-empty list of repository-relative path globs",
+                ));
+            }
+        };
+        let design = match map.get("design") {
+            None | Some(Value::Null) => None,
+            Some(val) => Some(design_of(val, &format!("{item_key}.design"))?),
+        };
+        let required_sections = match map.get("required_sections") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(Value::Sequence(entries)) => {
+                let mut list = Vec::with_capacity(entries.len());
+                for (j, entry) in entries.iter().enumerate() {
+                    let Some(title) = entry.as_str().map(str::trim).filter(|s| !s.is_empty())
+                    else {
+                        return Err(problem(
+                            format!("{item_key}.required_sections[{j}]"),
+                            "must be a non-empty heading title",
+                        ));
+                    };
+                    list.push(title.to_string());
+                }
+                list
+            }
+            Some(_) => {
+                return Err(problem(
+                    format!("{item_key}.required_sections"),
+                    "must be a list of non-empty heading titles",
+                ));
+            }
+        };
+        if design.is_none() && required_sections.is_empty() {
+            return Err(problem(
+                item_key,
+                "must set `design` and/or a non-empty `required_sections` list",
+            ));
+        }
+        out.push(ConditionalRule {
+            id,
+            when_touches,
+            design,
+            required_sections,
+        });
+    }
+    Ok(out)
+}
+
+fn design_of(value: &Value, key: &str) -> Result<Design, Problem> {
+    let map = mapping(value, key)?;
+    only_keys(map, key, &["paths", "anchor"])?;
     let paths_key = format!("{key}.paths");
     let paths = match map.get("paths") {
         None | Some(Value::Null) => {
@@ -226,7 +349,7 @@ fn design_of(value: &Value) -> Result<Design, Problem> {
     }
     Ok(Design {
         paths,
-        anchor: flag(map, &key, "anchor", false)?,
+        anchor: flag(map, key, "anchor", false)?,
     })
 }
 
@@ -623,11 +746,11 @@ impl Refs {
         }))
     }
 
-    /// The findings of the three rules over the brief `text` (already parsed as `brief`).
+    /// The findings of the rules over the brief `text` (already parsed as `brief`).
     pub fn check(&self, text: &str, brief: &Brief) -> Vec<RefFinding> {
         let mut out = Vec::new();
         if let Some(design) = &self.config.design {
-            self.design(design, text, brief, &mut out);
+            self.design_with_rule(design, text, brief, "brief.design-ref", None, &mut out);
         }
         let frontmatter = brief.frontmatter.as_ref();
         if let Some(map) = &self.config.modules {
@@ -636,7 +759,58 @@ impl Refs {
         if self.config.imports {
             self.imports(frontmatter, &mut out);
         }
+        self.conditional(text, brief, frontmatter, &mut out);
         out
+    }
+
+    fn conditional(
+        &self,
+        text: &str,
+        brief: &Brief,
+        frontmatter: Option<&Frontmatter>,
+        out: &mut Vec<RefFinding>,
+    ) {
+        if self.config.conditional.is_empty() {
+            return;
+        }
+        let touched = frontmatter.map_or(&[][..], |fm| fm.touched_paths.as_slice());
+        if touched.is_empty() {
+            return;
+        }
+        for rule in &self.config.conditional {
+            let matched = touched.iter().any(|path| {
+                rule.when_touches
+                    .iter()
+                    .any(|glob| glob_matches(glob, path))
+            });
+            if !matched {
+                continue;
+            }
+            if let Some(design) = &rule.design {
+                self.design_with_rule(
+                    design,
+                    text,
+                    brief,
+                    "brief.conditional-ref",
+                    Some(rule.id.as_str()),
+                    out,
+                );
+            }
+            for title in &rule.required_sections {
+                if !has_non_empty_section(brief, title) {
+                    self.push(
+                        out,
+                        ("brief.conditional-ref", false, 1),
+                        format!("conditional rule `{}` requires `## {title}`", rule.id),
+                        format!(
+                            "add a non-empty `## {title}` section to this brief (required by `briefs.require_refs.conditional` rule `{}`)",
+                            rule.id
+                        ),
+                        Some(rule.id.clone()),
+                    );
+                }
+            }
+        }
     }
 
     /// A finding, or nothing: a missing citation (`cited` false) is skipped on an approved brief, a broken one is an advisory.
@@ -661,7 +835,15 @@ impl Refs {
         });
     }
 
-    fn design(&self, design: &Design, text: &str, brief: &Brief, out: &mut Vec<RefFinding>) {
+    fn design_with_rule(
+        &self,
+        design: &Design,
+        text: &str,
+        brief: &Brief,
+        rule_name: &'static str,
+        rule_id: Option<&str>,
+        out: &mut Vec<RefFinding>,
+    ) {
         let source = canon_ingest::markdown::field_index(text, "Source:");
         let mut links: Vec<DesignLink> = Vec::new();
         let mut candidates: Vec<(usize, String)> = Vec::new();
@@ -709,13 +891,14 @@ impl Refs {
             .map(|g| format!("`{g}`"))
             .collect::<Vec<_>>()
             .join(", ");
+        let rule_note = rule_id.map_or_default(|id| format!(" (conditional rule `{id}`)"));
         if links.is_empty() {
             self.push(
                 out,
-                ("brief.design-ref", false, source.map_or(1, |i| i + 1)),
-                "no link to a design file".to_string(),
-                format!("link the part of the design this change builds in the `Source:` line or a `## Materials` section, as `[text](path#anchor)` or `path#anchor`; the design files are {globs} (`briefs.require_refs.design.paths`)"),
-                None,
+                (rule_name, false, source.map_or(1, |i| i + 1)),
+                format!("no link to a design file{rule_note}"),
+                format!("link the part of the design this change builds in the `Source:` line or a `## Materials` section, as `[text](path#anchor)` or `path#anchor`; the design files are {globs}{rule_note}"),
+                rule_id.map(str::to_string),
             );
             return;
         }
@@ -724,10 +907,10 @@ impl Refs {
             let Ok(file) = std::fs::read_to_string(&target) else {
                 self.push(
                     out,
-                    ("brief.design-ref", true, link.line),
+                    (rule_name, true, link.line),
                     link.written.clone(),
                     format!(
-                        "`{}` is not a readable file in the repository; fix the link",
+                        "`{}` is not a readable file in the repository{rule_note}; fix the link",
                         link.path
                     ),
                     Some(link.written),
@@ -740,16 +923,16 @@ impl Refs {
             match link.fragment.as_deref().filter(|f| !f.is_empty()) {
                 None => self.push(
                     out,
-                    ("brief.design-ref", false, link.line),
+                    (rule_name, false, link.line),
                     link.written.clone(),
-                    format!("the link carries no `#anchor`; name the part of `{}` this change builds (`briefs.require_refs.design.anchor` is true)", link.path),
+                    format!("the link carries no `#anchor`; name the part of `{}` this change builds{rule_note}", link.path),
                     Some(link.written),
                 ),
                 Some(anchor) if !anchors_of(&file).iter().any(|(id, _)| id == anchor) => self.push(
                     out,
-                    ("brief.design-ref", true, link.line),
+                    (rule_name, true, link.line),
                     link.written.clone(),
-                    format!("the anchor `#{anchor}` is not in `{}` (an explicit `{{#id}}`, an `<a id>`, or the GitHub slug of a heading); fix the link or the file", link.path),
+                    format!("the anchor `#{anchor}` is not in `{}` (an explicit `{{#id}}`, an `<a id>`, or the GitHub slug of a heading){rule_note}; fix the link or the file", link.path),
                     Some(link.written),
                 ),
                 Some(_) => {}
@@ -875,6 +1058,32 @@ impl Refs {
             ),
         }
     }
+}
+
+/// Whether `brief` contains a `## <title>` heading (case-insensitive match) followed by at least one non-empty body
+/// line before the next `##` heading.
+fn has_non_empty_section(brief: &Brief, title: &str) -> bool {
+    let wanted = title.trim().to_ascii_lowercase();
+    for (idx, line) in brief.lines.iter().enumerate() {
+        let Some((heading, _)) = heading_of(&line.text) else {
+            continue;
+        };
+        if heading_level(&line.text) != Some(2) {
+            continue;
+        }
+        if heading.trim().to_ascii_lowercase() != wanted {
+            continue;
+        }
+        for body in brief.lines.iter().skip(idx + 1) {
+            if heading_level(&body.text).is_some_and(|lvl| lvl <= 2) {
+                break;
+            }
+            if !body.text.trim().is_empty() {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Whether the design glob matches `path`; `docs/**/*.md` matches `docs/a.md` too (the matcher's `**` needs the `/` after it to be there,

@@ -39,6 +39,7 @@ pub mod file_schema;
 pub mod finding;
 pub mod fmt;
 pub mod gate;
+pub mod gate_diff;
 pub mod gate_refusal;
 pub mod git_rev;
 pub mod guide;

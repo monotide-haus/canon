@@ -615,9 +615,8 @@ pub fn put(repo: &Path, rel: &str, content: &str) {
     std::fs::write(target, content).unwrap();
 }
 
-/// The `workflows:` section of the story's canon.yaml (0.58).
-pub const WORKFLOWS_YAML: &str =
-    "workflows:\n  root: workflows\n  scale: workflows-scale/1.0.0.yaml\n";
+/// The `workflows:` section of the story's canon.yaml (0.58/0.59).
+pub const WORKFLOWS_YAML: &str = "workflows:\n  root: workflows\n  scale: workflows-scale/1.0.0.yaml\n  triggers:\n    - id: ui-surface\n      paths: [\"ui/**\"]\n      require_workflows: [\"delivery@1.0.0\"]\n      waive_roles: [\"reviewer\"]\n";
 
 /// The story's workflow: the examples record `build` done, skip `design` and verify `build`.
 pub const DELIVERY_WORKFLOW: &str = "schema: workflow/1\nid: delivery\nversion: 1.0.0\ntitle: Delivery\nsteps:\n  - {id: build, title: Build, requires: [], evidence: {required: true, kind: command}, next: [design]}\n  - {id: design, title: Design, requires: [], skippable: true, evidence: {required: false, kind: path}, next: [ship]}\n  - {id: ship, title: Ship, evidence: {required: false, kind: path}, next: []}\n";

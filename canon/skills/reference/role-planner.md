@@ -103,7 +103,7 @@ canon format .canon/specs --json
 ```
 ```text
 # Run the coverage/ledger/staleness/trust checks (0 clean, 1 red, 2 usage)
-usage: canon gate check [--release] [--from-ci] [--branch <REF>]
+usage: canon gate check [--release] [--from-ci] [--branch <REF>] [--diff <REF>] [--change <CHANGE_ID>]
 ```
 ```bash
 canon gate check --json

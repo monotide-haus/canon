@@ -175,6 +175,7 @@ const REFUSALS: &[Row] = &[
     lit("workflows skip", &["workflows", "skip", "add-login", "--workflow", "delivery@1.0.0", "--step", "build", "--rationale", "later", "--actor", "impl-1", "--session", "s1"], "WORKFLOW_STEP_CONFLICT"),
     lit("workflows judge", &["workflows", "judge", "add-login", "--level", "heavy", "--answer", "touches-users=yes", "--answer", "files=4", "--actor", "planner-1", "--session", "s1"], "WORKFLOW_NOT_FOUND"),
     lit("workflows verify", &["workflows", "verify", "add-login", "--workflow", "delivery@1.0.0", "--step", "ship", "--result", "pass", "--actor", "rev-1", "--session", "s2"], "WORKFLOW_STEP_CONFLICT"),
+    lit("workflows waive", &["workflows", "waive", "add-login", "--trigger", "no-such-trigger", "--workflow-role", "reviewer", "--rationale", "copy edit", "--actor", "rev-1", "--session", "s2"], "WORKFLOW_NOT_FOUND"),
 ];
 
 /// Cases the checks catch that are not fixed: (leaf, check, what is wrong).

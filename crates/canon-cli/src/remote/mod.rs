@@ -81,6 +81,7 @@ pub const CLASSES: &[(&str, Class, &str)] = &[
     ("workflows skip", Class::Record, RECORDS),
     ("workflows judge", Class::Record, RECORDS),
     ("workflows verify", Class::Record, RECORDS),
+    ("workflows waive", Class::Record, RECORDS),
     ("gate install-hooks", Class::Record, "writes the tracked .canon/pre-commit.sh (the git hook itself is the product's)"),
     ("gate promote", Class::Record, RECORDS),
     ("ingest-plans", Class::Record, RECORDS),
