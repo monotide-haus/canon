@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a28f33-0e19-76b3-bc9c-9c532c65713f"
+  },
+  "at": "2026-12-20T15:34:10.602592Z",
+  "attachments": [
+    {
+      "case": "review_round_cap_10_canon_migrate_leaves_an_existing_policy_without_reviews_unchanged",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "f27e32eabe71591af17bf04c74e8789f7fbc674092cc67baf449e657d57b7541"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "92ca2748814c1a7d88ee246cb4f0d732b4ffe86e",
+  "digest": "sha256:e5c7213e13aeb655c0ba11c9dd65e7ffdc063b22c19796ce1293f704e2ce4ad6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "aeb3b1ee22b428c3399476c50e735c879cad0002",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 20,
+  "scenario_id": "review.round-cap.10",
+  "schema": 3,
+  "staging_id": "d2e24a60",
+  "verification": "faithful",
+  "worktree_dirty": false
+}
