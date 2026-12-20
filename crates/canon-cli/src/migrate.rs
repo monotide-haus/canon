@@ -1669,6 +1669,10 @@ fn tracked_index_files(repo: &Path) -> usize {
 /// The full index rebuild (module doc). Exit `1` when a root does not
 /// sync clean: the migration stands, and `canon inventory sync` lists
 /// what to fix. With `seal`, the backup records what the migrate left.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is one part of the committed run that the rebuild finishes and reports"
+)]
 fn rebuild_index(
     repo: &Path,
     mut log: crate::json_out::Log,

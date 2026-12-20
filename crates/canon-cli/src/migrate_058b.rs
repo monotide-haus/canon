@@ -3017,11 +3017,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             Ok(r) => Actor::new("canon-migrate", r),
             Err(_) => Actor::new_unattributed("canon-migrate"),
         };
-        let mut fixity_env = Envelope::current(
-            RecordKind::PreservationEvent,
-            at,
-            fixity_actor,
-        );
+        let mut fixity_env = Envelope::current(RecordKind::PreservationEvent, at, fixity_actor);
         fixity_env.authority = Some("decision:direct".to_string());
         let mut fixity_event = PreservationEvent::new(
             fixity_env,
@@ -3061,8 +3057,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             Ok(r) => Actor::new(mig_actor_id, r),
             Err(_) => Actor::new_unattributed(mig_actor_id),
         };
-        let mut mig_env =
-            Envelope::current(RecordKind::PreservationEvent, at, mig_actor);
+        let mut mig_env = Envelope::current(RecordKind::PreservationEvent, at, mig_actor);
         mig_env.authority = Some(match relay_args.via.as_deref() {
             Some(_) => {
                 crate::authority::for_decision(relay_args.relay_ref.as_deref().map(str::trim))

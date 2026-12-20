@@ -3086,27 +3086,50 @@ fn format_stages_01_first_run_says_a_second_run_follows_and_the_second_run_migra
 
     let committed = json_of(&ok(
         r,
-        &["migrate", "--commit", "--plan-digest", &digest_of(&preview), "--json"],
+        &[
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            &digest_of(&preview),
+            "--json",
+        ],
     ));
     assert!(steps_text(&committed).contains(SECOND_RUN), "{committed}");
-    assert_eq!(committed["meta"]["next"][0]["operation"], "migrate", "{committed}");
+    assert_eq!(
+        committed["meta"]["next"][0]["operation"], "migrate",
+        "{committed}"
+    );
     assert!(
         next_reasons(&committed)[0].contains(SECOND_RUN_WHY),
         "{committed}"
     );
-    assert!(!r.join(".canon/format").exists(), "stage 1 leaves the ledger");
+    assert!(
+        !r.join(".canon/format").exists(),
+        "stage 1 leaves the ledger"
+    );
     git(r, &["add", "-A"]);
     git(r, &["commit", "-q", "-m", "stage 1"]);
 
     let second = json_of(&ok(r, &["migrate", "--json"]));
-    assert!(second["data"]["recordUpgrades"].as_u64().unwrap() > 0, "{second}");
+    assert!(
+        second["data"]["recordUpgrades"].as_u64().unwrap() > 0,
+        "{second}"
+    );
     assert!(!second.to_string().contains(SECOND_RUN), "{second}");
     ok(
         r,
-        &["migrate", "--commit", "--plan-digest", &digest_of(&second), "--json"],
+        &[
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            &digest_of(&second),
+            "--json",
+        ],
     );
     assert_eq!(
-        std::fs::read_to_string(r.join(".canon/format")).unwrap().trim(),
+        std::fs::read_to_string(r.join(".canon/format"))
+            .unwrap()
+            .trim(),
         "0.58"
     );
 }
@@ -3117,7 +3140,10 @@ fn format_stages_02_no_second_run_line_when_one_stage_is_left_or_stage_one_does_
     let dir = init_clean_repo();
     let r = dir.path();
     let yaml = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
-    assert!(yaml.contains(&format!("{}\n{}\n", SKILLS_NOW[0], SKILLS_NOW[1])), "{yaml}");
+    assert!(
+        yaml.contains(&format!("{}\n{}\n", SKILLS_NOW[0], SKILLS_NOW[1])),
+        "{yaml}"
+    );
     write_file(
         r,
         "canon.yaml",
@@ -3129,54 +3155,87 @@ fn format_stages_02_no_second_run_line_when_one_stage_is_left_or_stage_one_does_
     git(r, &["add", "."]);
     git(r, &["commit", "-q", "-m", "old comment"]);
     assert_eq!(
-        std::fs::read_to_string(r.join(".canon/format")).unwrap().trim(),
+        std::fs::read_to_string(r.join(".canon/format"))
+            .unwrap()
+            .trim(),
         "0.58"
     );
     let preview = json_of(&ok(r, &["migrate", "--json"]));
     assert!(!steps_text(&preview).contains(SECOND_RUN), "{preview}");
     let committed = json_of(&ok(
         r,
-        &["migrate", "--commit", "--plan-digest", &digest_of(&preview), "--json"],
+        &[
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            &digest_of(&preview),
+            "--json",
+        ],
     ));
     assert!(!committed.to_string().contains(SECOND_RUN), "{committed}");
     assert!(
-        next_reasons(&committed).iter().all(|why| !why.contains(SECOND_RUN_WHY)),
+        next_reasons(&committed)
+            .iter()
+            .all(|why| !why.contains(SECOND_RUN_WHY)),
         "{committed}"
     );
 
     // Only the ledger stage left: its own plan, no second-run line.
     let only = seed_legacy_057_repo();
     let ledger = json_of(&ok(only.path(), &["migrate", "--json"]));
-    assert!(ledger["data"]["recordUpgrades"].as_u64().unwrap() > 0, "{ledger}");
+    assert!(
+        ledger["data"]["recordUpgrades"].as_u64().unwrap() > 0,
+        "{ledger}"
+    );
     assert!(!ledger.to_string().contains(SECOND_RUN), "{ledger}");
 
     // A stage-1 commit refused with PLAN_STALE keeps the next step it had.
     let stale_dir = seed_two_stage_repo();
     let stale = canon(
         stale_dir.path(),
-        &["migrate", "--commit", "--plan-digest", "sha256:00", "--json"],
+        &[
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            "sha256:00",
+            "--json",
+        ],
     );
     assert_eq!(stale.status.code(), Some(2));
     let stale = json_of(&stale);
     assert_eq!(stale["error"]["code"], "PLAN_STALE", "{stale}");
     assert!(!stale.to_string().contains(SECOND_RUN), "{stale}");
     let reasons = next_reasons(&stale);
-    assert!(!reasons.is_empty() && reasons.iter().all(|why| !why.contains(SECOND_RUN_WHY)), "{stale}");
+    assert!(
+        !reasons.is_empty() && reasons.iter().all(|why| !why.contains(SECOND_RUN_WHY)),
+        "{stale}"
+    );
 
     // A stage-1 commit stopped with MIGRATION_INCOMPLETE says nothing of a second run.
     let stop_dir = seed_two_stage_repo();
     let preview = json_of(&ok(stop_dir.path(), &["migrate", "--json"]));
     let stopped = canon_env(
         stop_dir.path(),
-        &["migrate", "--commit", "--plan-digest", &digest_of(&preview), "--json"],
+        &[
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            &digest_of(&preview),
+            "--json",
+        ],
         &[("CANON_TEST_STOP_AT", "migrate-pins")],
     );
     assert_eq!(stopped.status.code(), Some(1));
     let stopped = json_of(&stopped);
-    assert_eq!(stopped["error"]["code"], "MIGRATION_INCOMPLETE", "{stopped}");
+    assert_eq!(
+        stopped["error"]["code"], "MIGRATION_INCOMPLETE",
+        "{stopped}"
+    );
     assert!(!stopped.to_string().contains(SECOND_RUN), "{stopped}");
     assert!(
-        next_reasons(&stopped).iter().all(|why| !why.contains(SECOND_RUN_WHY)),
+        next_reasons(&stopped)
+            .iter()
+            .all(|why| !why.contains(SECOND_RUN_WHY)),
         "{stopped}"
     );
 }
@@ -3199,7 +3258,10 @@ fn format_eventtime_01_the_ledger_stage_stamps_its_events_with_the_time_of_the_r
     let r = dir.path();
     let digest = digest_of(&json_of(&ok(r, &["migrate", "--json"])));
     let before = Utc::now();
-    ok(r, &["migrate", "--commit", "--plan-digest", &digest, "--json"]);
+    ok(
+        r,
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+    );
     let after = Utc::now();
     let times = event_times(r);
     assert_eq!(times.len(), 2, "fixity check and migration");
@@ -3211,7 +3273,11 @@ fn format_eventtime_01_the_ledger_stage_stamps_its_events_with_the_time_of_the_r
     git(r, &["commit", "-q", "-m", "migrated"]);
     let rerun = json_of(&ok(r, &["migrate", "--json"]));
     assert_eq!(rerun["ok"], true, "{rerun}");
-    assert_eq!(git(r, &["status", "--porcelain"]), "", "a rerun writes nothing");
+    assert_eq!(
+        git(r, &["status", "--porcelain"]),
+        "",
+        "a rerun writes nothing"
+    );
     assert_eq!(event_times(r), times);
 }
 
@@ -3230,7 +3296,10 @@ fn format_eventtime_02_a_resumed_ledger_stage_keeps_the_time_of_the_run_that_pla
     assert!(r.join(".canon/migrate/plan.json").is_file());
     let stopped_at = Utc::now();
     std::thread::sleep(std::time::Duration::from_millis(1100));
-    ok(r, &["migrate", "--commit", "--plan-digest", &digest, "--json"]);
+    ok(
+        r,
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+    );
     let times = event_times(r);
     assert_eq!(times.len(), 2, "fixity check and migration");
     for at in &times {
