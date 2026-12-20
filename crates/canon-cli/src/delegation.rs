@@ -641,16 +641,22 @@ fn plan_reviews<'a>(ctx: &'a GateContext, change: &ChangeId, digest: &str) -> Ve
     reviews
 }
 
-/// The round a reviewer's next plan review of `change` is, the lowest one `canon reviews brief` takes for a brief no plan review bound
-/// yet (0.61, `round_cap::check`): 1 for the first; the highest plan round recorded when only plan-stage findings hold it (no plan review
-/// does yet); else one after it. The plan stage's rounds are its plan reviews and its plan-stage findings together; under a review round
-/// cap the archived plan reviews count too, which a repository with no `reviews:` never reads.
+/// The round a reviewer's next plan review of `change` is. Without `reviews:` it is as before 0.61: one after the highest plan
+/// review round recorded for it, 1 for the first. Under a review round cap it is the lowest one `canon reviews brief` takes for a
+/// brief no plan review bound yet (`round_cap::check`): the plan stage's rounds are its plan reviews, archived ones included, and
+/// its plan-stage findings together, so it is 1 for the first, the highest plan round recorded when only plan-stage findings hold
+/// it (no plan review does yet), else one after it.
 pub fn next_round(ctx: &GateContext, change: &ChangeId) -> u32 {
-    let reviews: Vec<&Review> = if ctx.policy.reviews.is_some() {
-        canon_gate::history::review_history(ctx).collect()
-    } else {
-        ctx.reviews.iter().collect()
-    };
+    if ctx.policy.reviews.is_none() {
+        return ctx
+            .reviews
+            .iter()
+            .filter(|review| review.change_id.as_ref() == Some(change))
+            .filter_map(|review| review.plan.as_ref().map(|plan| plan.round))
+            .max()
+            .map_or(1, |round| round + 1);
+    }
+    let reviews: Vec<&Review> = canon_gate::history::review_history(ctx).collect();
     let plan_ids = canon_gate::review_round_cap::plan_review_ids(reviews.iter().copied());
     let Some(highest) = canon_gate::review_round_cap::highest_round(
         change,

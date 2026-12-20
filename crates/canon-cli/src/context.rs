@@ -1350,6 +1350,16 @@ pub fn render_outline(surface: &ContextReport, fields: Option<&[String]>) -> Str
                 section.outline()
             );
         }
+        match &surface.policy.reviews {
+            Some(ReviewsSurface::Active { max_rounds }) => {
+                let _ = writeln!(out, "  reviews: max_rounds={max_rounds}");
+            }
+            Some(ReviewsSurface::Invalid { invalid }) => {
+                let _ = writeln!(out, "  reviews: <invalid: {invalid}>");
+            }
+            // Absent like `experimental.evidence_binding`: no line, and no round is capped.
+            None => {}
+        }
         let _ = writeln!(out, "  clean: {}", surface.policy.clean);
         let _ = writeln!(out, "  diagnostics ({}):", surface.policy.diagnostics.len());
         for diag in &surface.policy.diagnostics {
