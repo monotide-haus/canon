@@ -1081,7 +1081,8 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     // The cap and the backward rule (0.61), after the identical repeat; the rounds are read only under a cap. The plan
     // stage is the plan reviews and the plan-stage findings together.
     let state = match cap {
-        Some(_) => match crate::round_cap::RoundState::read(ledger_root) {
+        // No finding promote follows a plan review, so a staged finding that does not read refuses it.
+        Some(_) => match crate::round_cap::RoundState::read(ledger_root, false) {
             Ok(state) => Some(state),
             Err(error) => return error.emit(COMMAND, args.json),
         },

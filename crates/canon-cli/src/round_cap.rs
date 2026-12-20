@@ -116,10 +116,20 @@ pub fn stored_escalation(
     })
 }
 
+/// The refusal of a round-taking write that stands on a review or finding record that does not read (`RECORD_CORRUPT`):
+/// the rounds, or the stage of a finding, cannot be told from what is left, so nothing is written.
+pub fn record_corrupt(message: &str) -> CliError {
+    crate::cli_error::refused("RECORD_CORRUPT", message.to_string()).hint(atip::Hint::text(
+        "inspect the record named in the error and restore a well-formed one, then run the command again",
+    ))
+}
+
 /// What a change's rounds stand on: every review the ledger and the archive hold, and the findings the staging area and
 /// the ledger hold (the set `canon findings create` reads for the next free seq), staged ones included. A staged finding
-/// that does not read is left out: it is not history yet, and the gate refuses to promote it, so the write that stages
-/// next stops on that established refusal (`FINDING_INCOMPLETE`, reason `PROMOTION_INVALID`) instead.
+/// that does not read is left out only when the write promotes right after it (`promote_follows`): it is not history, the
+/// gate's promote never commits it, and where that promote refuses the staged set the write stops on its established
+/// refusal (`FINDING_INCOMPLETE`, reason `PROMOTION_INVALID`). When no promote follows (`write.promote: manual`,
+/// `--no-promote`, a plan review), nothing else would judge it before the rounds are, so it is refused like a committed one.
 #[derive(Debug)]
 pub struct RoundState {
     reviews: Vec<Review>,
@@ -128,19 +138,14 @@ pub struct RoundState {
 }
 
 impl RoundState {
-    /// Read the state under `ledger_root`. The rounds are never judged on part of the history: a committed record the read
-    /// reports as a violation, one that does not read as a review or a finding, or a store entry the store refuses to read
-    /// (a symlink, a misplaced file) refuses the write (`RECORD_CORRUPT`); a store that cannot be read at all (permissions,
-    /// I/O) is the read error of the repository. A staged finding that does not read is skipped (type doc).
-    pub fn read(ledger_root: &Path) -> Result<Self, CliError> {
+    /// Read the state under `ledger_root`. The rounds are never judged on part of the history: a record the read reports
+    /// as a violation, one that does not read as a review or a finding, or a store entry the store refuses to read (a
+    /// symlink, a misplaced file) refuses the write (`RECORD_CORRUPT`); a store that cannot be read at all (permissions,
+    /// I/O) is the read error of the repository. A staged finding that does not read is skipped when `promote_follows`
+    /// (type doc).
+    pub fn read(ledger_root: &Path, promote_follows: bool) -> Result<Self, CliError> {
         let corrupt = |subject: &str, detail: &str| {
-            crate::cli_error::refused(
-                "RECORD_CORRUPT",
-                format!("{subject}: {detail}; the review rounds of a change are never judged on part of its history, so nothing was written"),
-            )
-            .hint(atip::Hint::text(
-                "inspect the record named in the error and restore a well-formed one, then run the command again",
-            ))
+            record_corrupt(&format!("{subject}: {detail}; the review rounds of a change are never judged on part of its history, so nothing was written"))
         };
         let unreadable = |error: canon_store::tier::StoreError| match error {
             canon_store::tier::StoreError::Policy(detail) => corrupt("the ledger", &detail),
@@ -169,17 +174,20 @@ impl RoundState {
         }
         let mut findings = Vec::new();
         let staging = crate::gate::evidence_staging_dir(ledger_root);
-        for (root, committed) in [(staging, false), (ledger_root.to_path_buf(), true)] {
+        for (root, judged) in [
+            (staging, !promote_follows),
+            (ledger_root.to_path_buf(), true),
+        ] {
             let read = GitTier::new(root)
                 .read(&TierQuery::kind(RecordKind::Finding))
                 .map_err(unreadable)?;
-            if let (true, Some(violation)) = (committed, read.violations.first()) {
+            if let (true, Some(violation)) = (judged, read.violations.first()) {
                 return Err(corrupt(&violation.subject, &violation.detail));
             }
             for raw in read.records {
                 match Finding::from_body(&raw.0) {
                     Ok(finding) => findings.push(finding),
-                    Err(violation) if committed => {
+                    Err(violation) if judged => {
                         return Err(corrupt(&violation.subject, &violation.detail))
                     }
                     Err(_) => {}
