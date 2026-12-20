@@ -117,7 +117,9 @@ pub fn stored_escalation(
 }
 
 /// What a change's rounds stand on: every review the ledger and the archive hold, and the findings the staging area and
-/// the ledger hold (the set `canon findings create` reads for the next free seq), staged ones included.
+/// the ledger hold (the set `canon findings create` reads for the next free seq), staged ones included. A staged finding
+/// that does not read is left out: it is not history yet, and the gate refuses to promote it, so the write that stages
+/// next stops on that established refusal (`FINDING_INCOMPLETE`, reason `PROMOTION_INVALID`) instead.
 #[derive(Debug)]
 pub struct RoundState {
     reviews: Vec<Review>,
@@ -126,10 +128,10 @@ pub struct RoundState {
 }
 
 impl RoundState {
-    /// Read the state under `ledger_root`. The rounds are never judged on part of the history: a record the read reports
-    /// as a violation, one that does not read as a review or a finding, or a store entry the store refuses to read (a
-    /// symlink, a misplaced file) refuses the write (`RECORD_CORRUPT`); a store that cannot be read at all (permissions,
-    /// I/O) is the read error of the repository.
+    /// Read the state under `ledger_root`. The rounds are never judged on part of the history: a committed record the read
+    /// reports as a violation, one that does not read as a review or a finding, or a store entry the store refuses to read
+    /// (a symlink, a misplaced file) refuses the write (`RECORD_CORRUPT`); a store that cannot be read at all (permissions,
+    /// I/O) is the read error of the repository. A staged finding that does not read is skipped (type doc).
     pub fn read(ledger_root: &Path) -> Result<Self, CliError> {
         let corrupt = |subject: &str, detail: &str| {
             crate::cli_error::refused(
@@ -166,20 +168,21 @@ impl RoundState {
             }
         }
         let mut findings = Vec::new();
-        for root in [
-            crate::gate::evidence_staging_dir(ledger_root),
-            ledger_root.to_path_buf(),
-        ] {
+        let staging = crate::gate::evidence_staging_dir(ledger_root);
+        for (root, committed) in [(staging, false), (ledger_root.to_path_buf(), true)] {
             let read = GitTier::new(root)
                 .read(&TierQuery::kind(RecordKind::Finding))
                 .map_err(unreadable)?;
-            if let Some(violation) = read.violations.first() {
+            if let (true, Some(violation)) = (committed, read.violations.first()) {
                 return Err(corrupt(&violation.subject, &violation.detail));
             }
             for raw in read.records {
                 match Finding::from_body(&raw.0) {
                     Ok(finding) => findings.push(finding),
-                    Err(violation) => return Err(corrupt(&violation.subject, &violation.detail)),
+                    Err(violation) if committed => {
+                        return Err(corrupt(&violation.subject, &violation.detail))
+                    }
+                    Err(_) => {}
                 }
             }
         }

@@ -1037,3 +1037,41 @@ fn review_round_cap_10_canon_migrate_leaves_an_existing_policy_without_reviews_u
         "the policy digest is unchanged"
     );
 }
+
+// ── PR 323 round 1 ──
+
+/// AR-1: a committed finding that does not read refuses the next round-taking write with `RECORD_CORRUPT` and nothing is
+/// written (the rounds are never judged on part of the history), while `canon gate check` names the bad record once.
+#[test]
+fn an_unreadable_committed_finding_refuses_the_write_and_is_named_once_by_the_gate() {
+    let dir = repo();
+    let r = dir.path();
+    let first = finding(r, CHANGE, 1, 1, &[]);
+    assert!(first.status.success(), "{}", text(&first));
+    let ledger = r.join(".canon/ledger/kind=finding");
+    let file = std::fs::read_dir(&ledger)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .expect("the committed finding");
+    std::fs::write(&file, "{\"schema\": 3, 1: 2}").unwrap();
+    let name = file.file_name().unwrap().to_string_lossy().to_string();
+
+    let before = store(r);
+    let out = finding(r, CHANGE, 1, 2, &[]);
+    let (exit, code, _, _) = refusal(&out);
+    assert_eq!(
+        (exit, code.as_str()),
+        (Some(2), "RECORD_CORRUPT"),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(store(r), before, "nothing was written");
+
+    let named: Vec<Value> = violations(r)
+        .into_iter()
+        .filter(|v| v.to_string().contains(&name))
+        .collect();
+    assert_eq!(named.len(), 1, "{named:?}");
+}
