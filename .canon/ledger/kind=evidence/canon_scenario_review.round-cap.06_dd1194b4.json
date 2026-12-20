@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a28f33-0e19-76b3-bc9c-9c532c65713f"
+  },
+  "at": "2026-12-20T21:47:35.277730Z",
+  "attachments": [
+    {
+      "case": "review_round_cap_06_backward_and_over_cap_finding_rounds_are_refused_staged_findings_and_batch_order_included",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "9afcac71a588c4186558a74b4cf0faeba8dba9c78bd44ce0af2b52aea3614d86"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "3740da05e94878887c33ed243cfe186c0c29be6e",
+  "digest": "sha256:45cc194d9e5af21b903511da2f35e33a065fae63950bc819d7c7cd90e966cde6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "ab2d72ed73834ebf79fceffaf5e1f10b795a8328",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 26,
+  "scenario_id": "review.round-cap.06",
+  "schema": 3,
+  "staging_id": "cf83c937",
+  "verification": "faithful",
+  "worktree_dirty": false
+}
