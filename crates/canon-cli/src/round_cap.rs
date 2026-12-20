@@ -178,7 +178,40 @@ pub fn check(ask: &Ask<'_>, state: Option<&RoundState>) -> Result<(), CliError> 
     let stage = ask.stage.as_str();
     let round = ask.round;
     if let (Some(max), Some(state)) = (ask.cap, state) {
+        let highest = state.highest(ask.change, ask.stage);
+        // The highest round recorded in the stage when `round` is below it, or repeats it where a plan review may not.
+        let backward_of = highest.filter(|&highest| match ask.digest {
+            // A plan review may repeat the highest round only for a digest already reviewed at it, or when no plan
+            // review holds that round yet (a plan finding opened it): an edited brief is the next round.
+            Some(digest) => {
+                round < highest
+                    || (round == highest && {
+                        let digests = state.plan_digests_at(ask.change, highest);
+                        !digests.is_empty() && !digests.contains(digest)
+                    })
+            }
+            None => round < highest,
+        });
+        // The rounds an escalated write of the stage may take: the highest recorded one (a plan review only for a digest
+        // already reviewed at it) or the next.
+        let allowed = |highest: u32| {
+            let next = highest.saturating_add(1);
+            if ask.digest.is_some() {
+                format!("round {next} (or round {highest} for a digest already reviewed at it)")
+            } else {
+                format!("round {highest} or {next}")
+            }
+        };
         if round > max && ask.escalation.is_none() {
+            // Over the cap and backward too: OVER_CAP is reported (F2 Step 3), and its hint names a round the escalated
+            // write can take, never this one, which the next call would refuse as backward.
+            let record = match backward_of {
+                Some(highest) => format!(
+                    "{stage} round {highest} is already recorded, so an escalated write uses round {highest} or above: record {} with `--escalation <ref>`",
+                    allowed(highest)
+                ),
+                None => format!("record round {round} with `--escalation <ref>`"),
+            };
             return Err(crate::cli_error::refused(
                 "REVIEW_ROUND_CONFLICT",
                 format!("{stage} round {round} of change `{id}` is past the policy's cap of {max} review rounds per stage (reviews.max_rounds); nothing was written"),
@@ -186,39 +219,20 @@ pub fn check(ask: &Ask<'_>, state: Option<&RoundState>) -> Result<(), CliError> 
             .reason("OVER_CAP")
             .field("/round")
             .hint(atip::Hint::text(format!(
-                "the team rule stops at round {max} and sends the open P0/P1 findings to the human: escalate to the human, then record round {round} with `--escalation <ref>` naming the decision ({ESCALATION_SHAPES})"
+                "the team rule stops at round {max} and sends the open P0/P1 findings to the human: escalate to the human, then {record} naming the decision ({ESCALATION_SHAPES})"
             ))));
         }
-        if let Some(highest) = state.highest(ask.change, ask.stage) {
-            let backward = match ask.digest {
-                // A plan review may repeat the highest round only for a digest already reviewed at it, or when no plan
-                // review holds that round yet (a plan finding opened it): an edited brief is the next round.
-                Some(digest) => {
-                    round < highest
-                        || (round == highest && {
-                            let digests = state.plan_digests_at(ask.change, highest);
-                            !digests.is_empty() && !digests.contains(digest)
-                        })
-                }
-                None => round < highest,
-            };
-            if backward {
-                let next = highest.saturating_add(1);
-                let allowed = if ask.digest.is_some() {
-                    format!("round {next} (or round {highest} for a digest already reviewed at it)")
-                } else {
-                    format!("round {highest} or {next}")
-                };
-                return Err(crate::cli_error::refused(
-                    "REVIEW_ROUND_CONFLICT",
-                    format!("{stage} round {round} of change `{id}` is lower than its highest {stage} round recorded, {highest}; rounds never go back, so nothing was written"),
-                )
-                .reason("BACKWARD")
-                .field("/round")
-                .hint(atip::Hint::text(format!(
-                    "record {allowed}; an escalation does not lift a backward round"
-                ))));
-            }
+        if let Some(highest) = backward_of {
+            return Err(crate::cli_error::refused(
+                "REVIEW_ROUND_CONFLICT",
+                format!("{stage} round {round} of change `{id}` is lower than its highest {stage} round recorded, {highest}; rounds never go back, so nothing was written"),
+            )
+            .reason("BACKWARD")
+            .field("/round")
+            .hint(atip::Hint::text(format!(
+                "record {}; an escalation does not lift a backward round",
+                allowed(highest)
+            ))));
         }
     }
     if ask.escalation.is_some() && ask.cap.is_none_or(|max| round <= max) {
