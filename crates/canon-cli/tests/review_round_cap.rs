@@ -757,7 +757,8 @@ fn review_round_cap_06_backward_and_over_cap_finding_rounds_are_refused_staged_f
 // ── F4 ──
 
 /// review.round-cap.07: with cap 3, an open change whose round 4 holds an escalated finding, a shipped change and a dropped change
-/// holding unescalated round-5 findings all pass `review-round-cap`.
+/// holding unescalated round-5 findings all pass `review-round-cap`. A ship history canon cannot read (`Shipped::Unknown`) never
+/// exempts a change: the approved change that shipped keeps its violation once a subject version does not read.
 #[test]
 fn review_round_cap_07_escalated_over_cap_rounds_and_closed_changes_pass_review_round_cap() {
     let dir = repo();
@@ -814,12 +815,21 @@ fn review_round_cap_07_escalated_over_cap_rounds_and_closed_changes_pass_review_
         ],
     );
     assert!(cap_subjects(r).is_empty(), "{:?}", violations(r));
+
+    // An unreadable subject version: whether `ship-it` shipped cannot be told, so it is judged as open.
+    std::fs::write(
+        r.join(".canon/ledger/kind=subject/demo_0badc0de.json"),
+        r#"{"schema":3,"kind":"subject","subject_id":"demo","status":"nonsense"}"#,
+    )
+    .unwrap();
+    assert_eq!(cap_subjects(r), ["ship-it#code.5"], "{:?}", violations(r));
 }
 
 /// review.round-cap.08: unescalated code findings at rounds 4 and 5 written before the cap fail `review-round-cap` as
-/// `<change>#code.4` and `<change>#code.5`, refuse the move to shipped with and without a status override, make a new escalated
-/// round 4 `BACKWARD` (an escalation lifts the cap, never a backward round), and are both cleared by one escalated round-5 finding;
-/// without the key the same ledger passes.
+/// `<change>#code.4` and `<change>#code.5` and refuse the move to shipped with and without a status override. A plain round-4
+/// finding is `OVER_CAP` (it is over the cap and backward, and the cap is read first) with a hint that round 5 is already recorded;
+/// an escalated one is `BACKWARD`. One escalated round-5 finding clears both violations and the ship guard no longer reports the
+/// class; without the key the same ledger passes.
 #[test]
 fn review_round_cap_08_unescalated_over_cap_rounds_fail_and_block_shipping_until_one_later_escalation_covers_them(
 ) {
@@ -838,11 +848,14 @@ fn review_round_cap_08_unescalated_over_cap_rounds_fail_and_block_shipping_until
     assert_eq!(cap_subjects(r), ["add-login#code.4", "add-login#code.5"]);
 
     plant_subject(r, "demo", "verifying", Utc::now(), &[CHANGE]);
-    for extra in [&[][..], &["--override-reason", "ship it anyway"][..]] {
+    let ship = |extra: &[&str]| {
         let mut args = vec!["subjects", "move", "demo", "--to", "shipped"];
         args.extend_from_slice(extra);
         args.push("--json");
-        let out = run(r, &args);
+        run(r, &args)
+    };
+    for extra in [&[][..], &["--override-reason", "ship it anyway"][..]] {
+        let out = ship(extra);
         assert_eq!(out.status.code(), Some(2), "{}", text(&out));
         assert!(
             reasons(&out)
@@ -853,6 +866,26 @@ fn review_round_cap_08_unescalated_over_cap_rounds_fail_and_block_shipping_until
         );
     }
 
+    let plain = finding(r, CHANGE, 4, 2, &[]);
+    assert_eq!(
+        refusal(&plain),
+        (
+            Some(2),
+            "REVIEW_ROUND_CONFLICT".into(),
+            "OVER_CAP".into(),
+            "/round".into()
+        ),
+        "{}",
+        text(&plain)
+    );
+    let hint = json_of(&plain)["error"]["hint"]["text"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
+    assert!(
+        hint.contains("round 5 is already recorded") && !hint.contains("record round 4"),
+        "the hint names the recorded round, never the refused one: {hint}"
+    );
     let backward = finding(r, CHANGE, 4, 2, &["--escalation", "guillotine#9"]);
     assert_eq!(
         refusal(&backward),
@@ -874,6 +907,14 @@ fn review_round_cap_08_unescalated_over_cap_rounds_fail_and_block_shipping_until
     );
     assert!(escalated.status.success(), "{}", text(&escalated));
     assert!(cap_subjects(r).is_empty(), "{:?}", violations(r));
+    let lifted = ship(&[]);
+    assert!(
+        !reasons(&lifted)
+            .iter()
+            .any(|reason| reason == "REVIEW_ROUND_CAP"),
+        "the ship guard no longer reports review-round-cap: {}",
+        text(&lifted)
+    );
 }
 
 // ── F5 ──

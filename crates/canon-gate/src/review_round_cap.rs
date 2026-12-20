@@ -198,7 +198,14 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
 
 #[cfg(test)]
 mod tests {
-    use canon_model::{Actor, Envelope, FindingSeverity, RecordKind, RoleId};
+    use canon_model::{
+        Actor, Envelope, FindingSeverity, PlanReview, PlanVerdict, ProjectId, ProvenanceRef,
+        RecordKind, RoleId,
+    };
+    use canon_store::git_tier::GitTier;
+    use canon_store::tier::Tier;
+
+    use crate::context::GateCtx;
 
     use super::*;
 
@@ -248,5 +255,72 @@ mod tests {
         );
         let section = Violation::new(FailureClass::ReviewRoundCap, SECTION_SUBJECT, "d");
         assert_eq!(violation_change(&section), None);
+    }
+
+    /// F4 Step 5 (finding 3_2): a finding written before 0.61 carries no `stage`, and one that names a plan review the
+    /// reviewer's next plan review moved to the archive is still a plan-stage finding, so the gate judges its round in
+    /// the plan stage. Read without the archive it would be a code-stage round and the subject `c#code.4`.
+    #[test]
+    fn a_stage_less_finding_naming_a_plan_review_only_the_archive_holds_is_judged_in_the_plan_stage(
+    ) {
+        let dir = tempfile::TempDir::new().unwrap();
+        std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
+        std::fs::write(
+            dir.path().join(".canon/policy.yaml"),
+            "reviews:\n  max_rounds: 3\n",
+        )
+        .unwrap();
+        let gate_ctx = GateCtx::from_fixture(dir.path());
+        let tier = GitTier::new(&gate_ctx.ledger_root);
+        let at = chrono::Utc::now();
+        let plan_review = |round: u32, seconds: i64| {
+            Review::for_plan(
+                Envelope::new(
+                    1,
+                    RecordKind::Review,
+                    at + chrono::Duration::seconds(seconds),
+                    Actor::new("r1", RoleId::parse("reviewer").unwrap()),
+                ),
+                ProjectId::parse("root").unwrap(),
+                ChangeId::parse("c").unwrap(),
+                "r1",
+                "head",
+                ProvenanceRef::OriginalSpecRef(".canon/changes/c/brief.md".into()),
+                PlanReview {
+                    round,
+                    verdict: PlanVerdict::Revise,
+                    digest: format!("sha256:{}", "a".repeat(64)),
+                    escalation: None,
+                },
+            )
+            .with_review_id(ReviewId::new())
+        };
+        let first = plan_review(1, 0);
+        let first_id = first.review_id.unwrap();
+        tier.write(&first).unwrap();
+        tier.write(&plan_review(2, 1)).unwrap();
+        tier.write(&finding(4, 1).raised_in_review(first_id))
+            .unwrap();
+
+        let gate_context = GateContext::load(
+            gate_ctx,
+            &canon_policy::SchemaRegistry::load(),
+            chrono::Utc::now(),
+        )
+        .unwrap();
+        assert!(
+            gate_context
+                .reviews
+                .iter()
+                .all(|review| review.review_id != Some(first_id)),
+            "the round-1 plan review is only in the archive"
+        );
+        assert!(gate_context.findings.iter().all(|f| f.stage.is_none()));
+        let subjects: Vec<String> = ReviewRoundCapCheck
+            .run(&gate_context)
+            .into_iter()
+            .map(|violation| violation.subject)
+            .collect();
+        assert_eq!(subjects, ["c#plan.4"]);
     }
 }
