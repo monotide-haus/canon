@@ -462,8 +462,12 @@ Record every defect with `canon findings create --change add-login --review <rev
 
 `--verdict approve` is for a brief with no P0 or P1 left in your view; `revise` otherwise. The review counts only while the brief's
 digest is the one you read: when the planner edits the brief, record the next round (`--round 2`) on the new digest. A digest that is
-not the brief's now is `RELAY_DIGEST_STALE` and nothing is written. canon counts no rounds: after round 3 with P0 or P1 findings still open,
-the orchestrator stops and reports to the owner. A plan review is not a chore's sign-off (`reviews change`).
+not the brief's now is `RELAY_DIGEST_STALE` and nothing is written. Without `reviews:` in `.canon/policy.yaml` canon counts no rounds:
+after round 3 with P0 or P1 findings still open, the orchestrator stops and reports to the owner. With `reviews: { max_rounds: <n> }`
+(the starter policy of `canon init` sets 3) canon counts the rounds of each stage, plan reviews and plan-stage findings together:
+a round past `<n>` is refused (`REVIEW_ROUND_CONFLICT`, reason `OVER_CAP`) until the human decides and the round is recorded with
+`--escalation <guillotine#<n>|MEM-<id>|https://…>`, and a round lower than one already recorded is refused (`BACKWARD`). An
+`--escalation` on a round within the cap is refused (`ESCALATION_UNNEEDED`). A plan review is not a chore's sign-off (`reviews change`).
 
 ## Record
 

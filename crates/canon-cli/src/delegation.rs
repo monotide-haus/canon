@@ -641,9 +641,10 @@ fn plan_reviews<'a>(ctx: &'a GateContext, change: &ChangeId, digest: &str) -> Ve
     reviews
 }
 
-/// The round a reviewer's next plan review of `change` is: one after the highest plan round recorded for it, 1 for the first. The plan
-/// stage's rounds are its plan reviews and its plan-stage findings together (0.61, the set `canon reviews brief` checks a round against);
-/// under a review round cap the archived plan reviews count too, which a repository with no `reviews:` never reads.
+/// The round a reviewer's next plan review of `change` is, the lowest one `canon reviews brief` takes for a brief no plan review bound
+/// yet (0.61, `round_cap::check`): 1 for the first; the highest plan round recorded when only plan-stage findings hold it (no plan review
+/// does yet); else one after it. The plan stage's rounds are its plan reviews and its plan-stage findings together; under a review round
+/// cap the archived plan reviews count too, which a repository with no `reviews:` never reads.
 pub fn next_round(ctx: &GateContext, change: &ChangeId) -> u32 {
     let reviews: Vec<&Review> = if ctx.policy.reviews.is_some() {
         canon_gate::history::review_history(ctx).collect()
@@ -651,14 +652,36 @@ pub fn next_round(ctx: &GateContext, change: &ChangeId) -> u32 {
         ctx.reviews.iter().collect()
     };
     let plan_ids = canon_gate::review_round_cap::plan_review_ids(reviews.iter().copied());
-    canon_gate::review_round_cap::highest_round(
+    let Some(highest) = canon_gate::review_round_cap::highest_round(
         change,
         canon_model::FindingStage::Plan,
         reviews.iter().copied(),
         &ctx.findings,
         &plan_ids,
-    )
-    .map_or(1, |round| round + 1)
+    ) else {
+        return 1;
+    };
+    let reviewed_at_highest = reviews.iter().any(|review| {
+        review.change_id.as_ref() == Some(change)
+            && review
+                .plan
+                .as_ref()
+                .is_some_and(|plan| plan.round == highest)
+    });
+    if reviewed_at_highest {
+        highest + 1
+    } else {
+        highest
+    }
+}
+
+/// The round after which the open P0/P1 plan findings go to the owner: the policy's review round cap (`reviews.max_rounds`), else the
+/// team rule's 3.
+fn last_round(ctx: &GateContext) -> u32 {
+    match ctx.policy.reviews {
+        Some(canon_gate::ReviewsPolicy::Active { max_rounds }) => max_rounds,
+        _ => 3,
+    }
 }
 
 /// The `--round` of the next plan review of `change` as the hints print it, with `--escalation <ref>` when the round is past the
@@ -1146,7 +1169,8 @@ pub fn steps(
         command: format!("canon briefs check {id}"),
         why: {
             let (round, cap) = next_round_call(ctx, change);
-            format!("`{id}`: the plan review does not clear the brief for the delegated approval ({}: {}); fix the brief for each blocker finding (`canon findings list {id}`), close the findings, run `canon briefs check {id}`, then an independent reviewer in a new session records the next round with `canon reviews brief {id} {round}`; if P0 or P1 findings remain after round 3, stop and report to the owner{cap}", unmet.reason, unmet.message)
+            let last = last_round(ctx);
+            format!("`{id}`: the plan review does not clear the brief for the delegated approval ({}: {}); fix the brief for each blocker finding (`canon findings list {id}`), close the findings, run `canon briefs check {id}`, then an independent reviewer in a new session records the next round with `canon reviews brief {id} {round}`; if P0 or P1 findings remain after round {last}, stop and report to the owner{cap}", unmet.reason, unmet.message)
         },
         actor: StepActor::Agent,
         role: Some(Role::Planner),
