@@ -3036,10 +3036,22 @@ fn next_reasons(doc: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// The 0.57 repository with the 0.49 skills comment in canon.yaml: a scaffold step and the ledger stage to do.
+/// The 0.57 repository with the 0.49 skills comment in canon.yaml: a scaffold step and the ledger stage to do. The
+/// scaffold stage rebuilds the scenario index, so the scenario carries the provenance line `canon scenarios create` writes.
 fn seed_two_stage_repo() -> TempDir {
     let dir = seed_legacy_057_repo();
     let r = dir.path();
+    let feature = ".canon/specs/kind=feature/area=auth/login.feature";
+    let text = std::fs::read_to_string(r.join(feature)).unwrap();
+    write_file(
+        r,
+        feature,
+        &text.replacen(
+            "  @subject:auth-login\n",
+            "  # canon: {\"schema\":1,\"at\":\"2026-10-09T00:00:00Z\",\"actor\":{\"agent_id\":\"canon\"}}\n  @subject:auth-login\n",
+            1,
+        ),
+    );
     let yaml = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
     write_file(
         r,
