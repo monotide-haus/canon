@@ -15,7 +15,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 ### Upgrade notes
 
 - Repositories that 0.60.0 already migrated keep the made-up `at` on their two migration events. canon does not rewrite records it wrote, so 0.60.1 leaves them.
-- A `canon.yaml` whose skills comment an earlier `canon migrate` half-rewrote (agent-governance, line 28) has "follow this list" twice. 0.60.1 does not repair it, because the comment no longer matches any released spelling. Replace the two lines by hand with the comment `canon init` writes now.
+- A `canon.yaml` whose skills comment an earlier `canon migrate` half-rewrote has "follow this list" twice. 0.60.1 does not repair it, because the comment no longer matches any released spelling. Replace the two lines by hand with the comment `canon init` writes now.
 
 ## 0.60.0 (2026-12-20)
 
