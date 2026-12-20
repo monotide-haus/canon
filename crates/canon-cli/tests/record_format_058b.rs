@@ -3030,9 +3030,9 @@ fn next_reasons(doc: &Value) -> Vec<String> {
     })
 }
 
-/// The 0.57 repository with the 0.49 skills comment in canon.yaml: a scaffold step and the ledger stage to do. The
-/// scaffold stage rebuilds the scenario index, so the scenario carries the provenance line `canon scenarios create` writes.
-fn seed_two_stage_repo() -> TempDir {
+/// The 0.57 repository whose scenario carries the provenance line `canon scenarios create` writes, so the scenario
+/// index rebuild of an earlier-format run finds nothing to fix.
+fn seed_indexed_057_repo() -> TempDir {
     let dir = seed_legacy_057_repo();
     let r = dir.path();
     let feature = ".canon/specs/kind=feature/area=auth/login.feature";
@@ -3046,6 +3046,15 @@ fn seed_two_stage_repo() -> TempDir {
             1,
         ),
     );
+    git(r, &["add", "."]);
+    git(r, &["commit", "-q", "-m", "scenario provenance"]);
+    dir
+}
+
+/// The indexed 0.57 repository with the 0.49 skills comment in canon.yaml: a scaffold step and the ledger stage to do.
+fn seed_two_stage_repo() -> TempDir {
+    let dir = seed_indexed_057_repo();
+    let r = dir.path();
     let yaml = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
     write_file(
         r,
@@ -3248,7 +3257,7 @@ fn event_times(repo: &Path) -> Vec<chrono::DateTime<Utc>> {
 
 #[test]
 fn format_eventtime_01_the_ledger_stage_stamps_its_events_with_the_time_of_the_run() {
-    let dir = seed_legacy_057_repo();
+    let dir = seed_indexed_057_repo();
     let r = dir.path();
     let digest = digest_of(&json_of(&ok(r, &["migrate", "--json"])));
     let before = Utc::now();
