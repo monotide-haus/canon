@@ -272,16 +272,25 @@ impl GateContext {
         if let Some(archive_root) = canon_store::archive::archive_root_of(&ctx.ledger_root) {
             if archive_root.is_dir() {
                 let archive_tier = GitTier::new(&archive_root);
-                if let Ok(scan) = archive_tier.scan_corpus() {
-                    for v in scan.violations {
-                        if matches!(
-                            v.class,
-                            canon_model::FailureClass::RecordDigestMismatch
-                                | canon_model::FailureClass::RecordMalformed
-                        ) {
-                            violations.push(v);
+                // An archive that cannot be scanned (an unreadable directory, a symlink) is reported, never a clean
+                // scan: its records are history some rules judge (PR 323 AR-1).
+                match archive_tier.scan_corpus() {
+                    Ok(scan) => {
+                        for v in scan.violations {
+                            if matches!(
+                                v.class,
+                                canon_model::FailureClass::RecordDigestMismatch
+                                    | canon_model::FailureClass::RecordMalformed
+                            ) {
+                                violations.push(v);
+                            }
                         }
                     }
+                    Err(e) => violations.push(EvidenceViolation::new(
+                        canon_model::FailureClass::RecordMalformed,
+                        archive_root.display().to_string(),
+                        format!("the archive cannot be scanned: {e}"),
+                    )),
                 }
             }
         }

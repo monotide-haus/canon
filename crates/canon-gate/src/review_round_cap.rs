@@ -7,25 +7,62 @@
 //!
 //! An escalated record (a plan review with `plan.escalation`, a finding with `escalation`) at round R covers every
 //! over-cap round of its change and stage up to and including R. Each over-cap round no escalated record covers is one
-//! violation, subject `<change>#<stage>.<round>`. A malformed `reviews:` section is one violation, subject `reviews`.
+//! violation, subject `<change>#<stage>.<round>`. A `policy.yaml` that does not parse, or a malformed `reviews:` section,
+//! is one violation, subject `reviews` ([`cap`] is the one judgement of both, which the write commands share): whether a
+//! cap is set cannot be told, so the check never reads it as none.
+//!
+//! Rounds are never judged on part of the history: an archived review record that cannot be read, or a review or finding
+//! record of the ledger that does not read, is a violation of its own, subject the record or directory.
 //!
 //! Only open changes are judged: a change whose latest `change_state` decision is `deferred` or `dropped` is not. Whether
 //! a change shipped is read from its subjects' move history and its brief's git history, which canon-gate does not read:
 //! `canon-cli` drops the violations of a shipped change ([`violation_change`] names the change of each) and judges a change
 //! it cannot tell about as open.
 //!
-//! Without `reviews:` the check reports nothing and reads no review history.
+//! Without `reviews:` (and with a policy that parses) the check reports nothing and reads no review history.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use canon_model::{ChangeId, Finding, FindingStage, Review, ReviewId};
+use canon_model::{ChangeId, Finding, FindingStage, RecordKind, Review, ReviewId};
 
 use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
-use crate::policy::ReviewsPolicy;
+use crate::policy::{PolicyDiagnostic, PolicyResolution, ReviewsPolicy};
 
 /// The subject of the violation a malformed `reviews:` section gives.
 pub const SECTION_SUBJECT: &str = "reviews";
+
+/// Why the review round cap cannot be read from a policy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CapUnreadable {
+    /// `policy.yaml` does not parse (or cannot be read): whether it sets a cap cannot be told.
+    Policy(String),
+    /// The `reviews:` section is malformed ([`ReviewsPolicy::Invalid`]).
+    Section(String),
+}
+
+/// The cap `policy` sets, the one judgement the gate, the ship guard and the two round-taking write commands share:
+/// `Ok(None)` when the policy parses and has no `reviews:` (or there is no policy file), `Err` when the file does not
+/// parse or the section is malformed. An unparsable file never turns the cap off.
+pub fn cap(policy: &PolicyResolution) -> Result<Option<u32>, CapUnreadable> {
+    if let Some(detail) = policy
+        .diagnostics
+        .iter()
+        .find_map(|diagnostic| match diagnostic {
+            PolicyDiagnostic::Malformed { path, detail } => {
+                Some(format!("{}: {detail}", path.display()))
+            }
+            _ => None,
+        })
+    {
+        return Err(CapUnreadable::Policy(detail));
+    }
+    match &policy.reviews {
+        None => Ok(None),
+        Some(ReviewsPolicy::Active { max_rounds }) => Ok(Some(*max_rounds)),
+        Some(ReviewsPolicy::Invalid { detail }) => Err(CapUnreadable::Section(detail.clone())),
+    }
+}
 
 /// The ids of the plan reviews among `reviews`.
 pub fn plan_review_ids<'a>(reviews: impl IntoIterator<Item = &'a Review>) -> BTreeSet<ReviewId> {
@@ -95,8 +132,8 @@ impl GateCheck for ReviewRoundCapCheck {
     }
 }
 
-/// The violations of the changes in `changes` alone, and the one of a malformed section: what the ship guard of a
-/// subject adds for the changes it answers for.
+/// The violations of the changes in `changes` alone, and the ones no change owns (an unreadable cap or record): what the
+/// ship guard of a subject adds for the changes it answers for.
 pub fn change_violations(ctx: &GateContext, changes: &[ChangeId]) -> Vec<Violation> {
     violations(ctx, Some(changes))
 }
@@ -109,17 +146,47 @@ struct Held {
 }
 
 fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
-    let max_rounds = match &ctx.policy.reviews {
-        None => return Vec::new(),
-        Some(ReviewsPolicy::Invalid { detail }) => {
+    let max_rounds = match cap(&ctx.policy) {
+        Ok(None) => return Vec::new(),
+        Err(CapUnreadable::Policy(detail)) => {
+            return vec![Violation::new(
+                FailureClass::ReviewRoundCap,
+                SECTION_SUBJECT,
+                format!("policy.yaml does not parse ({detail}); whether it caps review rounds (reviews.max_rounds) cannot be told, so it is not read as no cap"),
+            )]
+        }
+        Err(CapUnreadable::Section(detail)) => {
             return vec![Violation::new(
                 FailureClass::ReviewRoundCap,
                 SECTION_SUBJECT,
                 format!("policy.yaml's `reviews` section is unusable ({detail}); refusing rather than treating it as no cap"),
             )]
         }
-        Some(ReviewsPolicy::Active { max_rounds }) => *max_rounds,
+        Ok(Some(max_rounds)) => max_rounds,
     };
+    // A record the rounds could stand on that does not read: the rounds are not judged on what is left.
+    let mut out: Vec<Violation> = crate::history::unreadable_archived_reviews(ctx)
+        .iter()
+        .map(|unreadable| {
+            Violation::new(
+                FailureClass::ReviewRoundCap,
+                unreadable.subject.clone(),
+                format!("an archived review cannot be read ({}); review rounds are never judged on part of the history, so fix or restore it", unreadable.detail),
+            )
+        })
+        .chain(
+            ctx.corpus_violations
+                .iter()
+                .filter(|(kind, _)| matches!(kind, RecordKind::Review | RecordKind::Finding))
+                .map(|(kind, violation)| {
+                    Violation::new(
+                        FailureClass::ReviewRoundCap,
+                        violation.subject.clone(),
+                        format!("a {} record of the ledger cannot be read ({}); review rounds are never judged on part of the history, so fix or restore it", kind.as_str(), violation.detail),
+                    )
+                }),
+        )
+        .collect();
     let judged = |change: &ChangeId| {
         only.is_none_or(|changes| changes.contains(change)) && !ctx.set_aside.is_closed(change)
     };
@@ -162,7 +229,6 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
                 ),
             });
     }
-    let mut out = Vec::new();
     for ((change, stage), records) in held {
         let covered = records
             .iter()
@@ -199,8 +265,7 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
 #[cfg(test)]
 mod tests {
     use canon_model::{
-        Actor, Envelope, FindingSeverity, PlanReview, PlanVerdict, ProjectId, ProvenanceRef,
-        RecordKind, RoleId,
+        Actor, Envelope, FindingSeverity, PlanReview, PlanVerdict, ProjectId, ProvenanceRef, RoleId,
     };
     use canon_store::git_tier::GitTier;
     use canon_store::tier::Tier;
@@ -322,5 +387,89 @@ mod tests {
             .map(|violation| violation.subject)
             .collect();
         assert_eq!(subjects, ["c#plan.4"]);
+    }
+
+    fn plan_review_at(round: u32, seconds: i64) -> Review {
+        Review::for_plan(
+            Envelope::new(
+                1,
+                RecordKind::Review,
+                chrono::Utc::now() + chrono::Duration::seconds(seconds),
+                Actor::new("r1", RoleId::parse("reviewer").unwrap()),
+            ),
+            ProjectId::parse("root").unwrap(),
+            ChangeId::parse("c").unwrap(),
+            "r1",
+            "head",
+            ProvenanceRef::OriginalSpecRef(".canon/changes/c/brief.md".into()),
+            PlanReview {
+                round,
+                verdict: PlanVerdict::Revise,
+                digest: format!("sha256:{}", "a".repeat(64)),
+                escalation: None,
+            },
+        )
+        .with_review_id(ReviewId::new())
+    }
+
+    fn fixture(policy: &str) -> (tempfile::TempDir, GateCtx) {
+        let dir = tempfile::TempDir::new().unwrap();
+        std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
+        std::fs::write(dir.path().join(".canon/policy.yaml"), policy).unwrap();
+        let gate_ctx = GateCtx::from_fixture(dir.path());
+        (dir, gate_ctx)
+    }
+
+    fn subjects(gate_ctx: GateCtx) -> Vec<String> {
+        let gate_context = GateContext::load(
+            gate_ctx,
+            &canon_policy::SchemaRegistry::load(),
+            chrono::Utc::now(),
+        )
+        .unwrap();
+        ReviewRoundCapCheck
+            .run(&gate_context)
+            .into_iter()
+            .map(|violation| violation.subject)
+            .collect()
+    }
+
+    /// PR 323 AR-1: an archived round-4 plan review is `c#plan.4`; once the archive's review directory cannot be read (a
+    /// symlink in it is a store policy error), the check reports the directory instead of passing on what is left.
+    #[cfg(unix)]
+    #[test]
+    fn an_archive_of_reviews_that_cannot_be_read_never_passes_the_check() {
+        let (dir, gate_ctx) = fixture("reviews:\n  max_rounds: 3\n");
+        let tier = GitTier::new(&gate_ctx.ledger_root);
+        tier.write(&plan_review_at(4, 0)).unwrap();
+        tier.write(&plan_review_at(1, 1)).unwrap();
+        assert_eq!(subjects(gate_ctx.clone()), ["c#plan.4"]);
+
+        let review_dir = dir.path().join(".canon/archive/kind=review");
+        std::fs::write(dir.path().join("elsewhere.json"), "{}").unwrap();
+        std::os::unix::fs::symlink(
+            dir.path().join("elsewhere.json"),
+            review_dir.join("linked_00000000.json"),
+        )
+        .unwrap();
+        let after = subjects(gate_ctx);
+        assert!(
+            !after.is_empty() && after.iter().all(|subject| subject.contains("kind=review")),
+            "the unreadable archive is reported, never a clean check: {after:?}"
+        );
+    }
+
+    /// PR 323 AR-2: a `policy.yaml` that does not parse cannot say whether it sets a cap, so the check reports it once
+    /// (the judgement [`cap`] the write commands share), even with an over-cap round in the ledger.
+    #[test]
+    fn a_policy_that_does_not_parse_is_one_violation_and_never_no_cap() {
+        let (_dir, gate_ctx) = fixture("reviews: [unclosed\n");
+        GitTier::new(&gate_ctx.ledger_root)
+            .write(&finding(4, 1))
+            .unwrap();
+        let policy =
+            PolicyResolution::resolve(&gate_ctx.repo, &canon_policy::SchemaRegistry::load());
+        assert!(matches!(cap(&policy), Err(CapUnreadable::Policy(_))));
+        assert_eq!(subjects(gate_ctx), [SECTION_SUBJECT]);
     }
 }
