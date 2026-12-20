@@ -1,0 +1,33 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T05:25:09.772431Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-60-1-migrate-fixes",
+  "code_tree": "4ab0fee8751ff6395f0c15fcd109cdd6d89cd5b3",
+  "digest": "sha256:2a1625853435d7f9a947c8b644b264a12bd37dec51145fafa52813dbe8e16d33",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "fn format_stages_02_no_second_run_line_when_one_stage_is_left_or_stage_one_does_not_finish() {",
+    "prefix": "       \"0.58\"\n    );\n}\n\n#[test]\n",
+    "suffix": "\n    // `.canon/format` reads 0."
+  },
+  "file_ref": "crates/canon-cli/tests/record_format_058b.rs:3132",
+  "introduced_by": "c003e23f39a3fab4e2d8b89cf9e60a18b7bb0870",
+  "kind": "finding",
+  "reviewed_sha": "3505b141be3f1bb50d33a308f85c87abcf9e3821",
+  "reviewer": "scenario-reviewer-1",
+  "round": 1,
+  "scenario_ids": [
+    "format.stages.01",
+    "format.stages.02"
+  ],
+  "schema": 3,
+  "seq": 11,
+  "severity": "note",
+  "summary": "[spec fidelity] Thin spots in the stage tests against the brief's acceptance. (a) The failure-path 'its meta.next is the one 0.60.0 gives today (for PLAN_STALE, migrate with the reason to plan it again; for MIGRATION_INCOMPLETE, what incomplete::read_status names)' is asserted only as 'no reason contains the second-run reason' (and non-empty for PLAN_STALE); a next step with operation `migrate` and the plan-again reason, and the read-status step, are not asserted. (b) Remote mode has only the happy test (format.stages.01 in migrate_progress.rs); the negatives (remote, `.canon/format` already 0.58 with a progress move: no line; remote with no progress move: no line) are not exercised, though the brief says the same holds in remote mode. (c) The text output of a finished commit (local and remote) is not asserted in these tests; only the local text preview is (the conformance case migrate-briefs-to-new-format/3.out does pin the local commit text). Blast radius: run_remote's `!progress.is_empty() && second_run_follows` guard and the text commit in remote mode.",
+  "worktree_dirty": false
+}
