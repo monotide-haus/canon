@@ -1,0 +1,32 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-20T18:26:04.706603Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-extends-covers-always",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:a1fe843265e37080ad0b8eb41f2d50f281f73d0c337306b86cbb8387994c85a0",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "Step 5: One function computes the coverage-aware progress of a followed workflow for a change, and every reader calls it: `Context::progress`, the forced-workflow path in `change_completion_violations`, the progress read in `write.rs` for order and hand-off checks, and `current_verified_roles`. No reader calls `progress::progress` directly for a followed workflow.",
+    "prefix": "ss W's own track settles them.\n\n",
+    "suffix": "\n\nStep 6 (failure): A child whos"
+  },
+  "file_ref": ".canon/changes/canon-0-61-extends-covers-always/brief.md:56",
+  "kind": "finding",
+  "resolution_code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "resolution_sha": "8437f05ee41285f4e4f37a373d9149a3f22dbb0c",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAAAP1TM1WBDK7VD8VS7K80X",
+  "reviewed_sha": "867377cd01a00ef7b572b35e0be05b6bdf8ae97a",
+  "reviewer": "brief-reviewer-322",
+  "round": 2,
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "summary": "'followed' is vacuous for coverage: a child covers only with settled events on its track, and any workflow with events is followed by every reader (status_of, gate, tags/events). Define the covering set as 'workflows with events on the change whose chain contains W', so write-time readers (which have no level or trigger set; Context::progress takes only change and effective) need no followed-set computation; Q6 then needs no caveat.",
+  "worktree_dirty": false
+}
