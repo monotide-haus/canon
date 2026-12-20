@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-061",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T12:16:31.272362Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:0d7e925eb5ee9b24f2be663495e950fd65a244149d7b767b1463c267cdc0f579",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "Step 1: A finding's stage comes from the review its `--review` names. If that review is a plan review, the finding is in the plan stage. Otherwise, and also when `--review` is absent, it is in the code stage. The cap and the backward rule count rounds per change and per stage, so a code review starts at its own round 1 after three plan rounds.",
+    "prefix": "# F3 Finding rounds and stages\n\n",
+    "suffix": "\n\nStep 2: `canon findings create"
+  },
+  "file_ref": ".canon/changes/canon-0-61-review-round-cap/brief.md:76",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MA9NV44P676HJXVZE3T02KJC",
+  "reviewed_sha": "bb164ec14c5eb1f6e54bb7670eec1c2c9d834ca9",
+  "reviewer": "brief-reviewer-061",
+  "round": 2,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "summary": "the stage of a finding is read from the review its --review names, but a plan review is superseded and archived by the same reviewers next plan review (archive.rs:173-199, observed: the round-1 review this review points to moved to .canon/archive on the round-2 write) and GateContext reads active reviews only (context.rs:144, no history read), so at the gate plan-stage findings whose review was archived read as code stage and F4 subjects them as code.<round>; rewrite to read review history at write time (as review_exists, finding.rs:1811) and at the gate, or store the stage on the finding, and say whether plan-stage rounds include plan review rounds as well as plan-stage finding rounds",
+  "worktree_dirty": false
+}
