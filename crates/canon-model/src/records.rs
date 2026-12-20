@@ -1024,6 +1024,61 @@ pub struct PlanReview {
     /// `sha256:` and 64 lowercase hex characters.
     #[serde(deserialize_with = "deserialize_prefixed_sha256")]
     pub digest: String,
+    /// The escalation an over-cap round rests on (0.61, `--escalation`): set only on a review whose round is past the
+    /// policy's `reviews.max_rounds`, and absent on every other review, so those reserialize byte-identically.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub escalation: Option<Escalation>,
+}
+
+/// The human decision a review round past the policy's cap rests on (0.61, `--escalation`): the reference the writing
+/// actor claims for it (`guillotine#<digits>`, a memory id `MEM-<id>`, or an `https://` URL) and that actor. canon stores
+/// the claim as made and never judges what it points at: it is a recorded claim, not a human act.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Escalation {
+    /// The reference, one line in one of the three shapes [`Escalation::well_formed`] accepts.
+    #[serde(rename = "ref")]
+    pub reference: String,
+    /// The actor that wrote the record and claims the escalation.
+    pub actor: String,
+}
+
+impl Escalation {
+    /// Whether `reference` is one of the three shapes an escalation takes: `guillotine#` and one or more digits, `MEM-`
+    /// and an id of letters, digits and `-`, or `https://` and a URL with no white space. Nothing around it is trimmed.
+    pub fn well_formed(reference: &str) -> bool {
+        if let Some(number) = reference.strip_prefix("guillotine#") {
+            return !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+        }
+        if let Some(id) = reference.strip_prefix("MEM-") {
+            return !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+        }
+        if let Some(rest) = reference.strip_prefix("https://") {
+            return !rest.is_empty() && !rest.chars().any(char::is_whitespace);
+        }
+        false
+    }
+}
+
+/// The review stage a [`Finding`] belongs to (0.61): `plan` when its `review_id` names a plan review, active or
+/// archived, and `code` otherwise, `review_id` absent included. Decided once when the finding is written; a close
+/// carries it. Rounds are counted per change and per stage, so a code review starts at its own round 1.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum FindingStage {
+    Plan,
+    Code,
+}
+
+impl FindingStage {
+    /// The wire spelling, as `#[serde(rename_all = "snake_case")]` writes it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FindingStage::Plan => "plan",
+            FindingStage::Code => "code",
+        }
+    }
 }
 
 impl Review {
@@ -2668,6 +2723,22 @@ pub struct Finding {
     /// The step of `workflow` (0.58, `--step`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step: Option<String>,
+    /// The review stage of the finding (0.61), decided when it is written ([`FindingStage`]); a close carries it.
+    /// Absent on a finding written before 0.61, whose stage a reader derives from `review_id` the same way.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
+    pub stage: Option<FindingStage>,
+    /// The escalation an over-cap round rests on (0.61, `--escalation`): set only on a finding whose round is past the
+    /// policy's `reviews.max_rounds`. A close carries it, so a closed over-cap finding never reads as unescalated.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
+    pub escalation: Option<Escalation>,
 }
 
 /// [`Finding`]'s deserialize-only twin: the SAME wire shape, with no
@@ -2735,6 +2806,10 @@ struct FindingWire {
     workflow: Option<String>,
     #[serde(default, deserialize_with = "present_value")]
     step: Option<String>,
+    #[serde(default, deserialize_with = "present_value")]
+    stage: Option<FindingStage>,
+    #[serde(default, deserialize_with = "present_value")]
+    escalation: Option<Escalation>,
 }
 
 impl FindingWire {
@@ -2767,6 +2842,8 @@ impl FindingWire {
             fixed_at: self.fixed_at,
             workflow: self.workflow,
             step: self.step,
+            stage: self.stage,
+            escalation: self.escalation,
         };
         finding.check_coherence()?;
         Ok(finding)
@@ -2844,6 +2921,8 @@ impl Finding {
             fixed_at: None,
             workflow: None,
             step: None,
+            stage: None,
+            escalation: None,
         }
     }
 
@@ -2973,6 +3052,18 @@ impl Finding {
     /// Name the `canon reviews` run this finding came out of (0.30).
     pub fn raised_in_review(mut self, review_id: ReviewId) -> Self {
         self.review_id = Some(review_id);
+        self
+    }
+
+    /// Record the review stage the finding belongs to (0.61).
+    pub fn in_stage(mut self, stage: FindingStage) -> Self {
+        self.stage = Some(stage);
+        self
+    }
+
+    /// Record the escalation an over-cap round rests on (0.61).
+    pub fn escalated(mut self, escalation: Escalation) -> Self {
+        self.escalation = Some(escalation);
         self
     }
 
@@ -4820,6 +4911,11 @@ mod tests {
             .with_file_ref("crates/canon-model/src/records.rs:120-134")
             .with_scenario_ids([ScenarioId::parse("world.demo.01").unwrap()])
             .with_reason("covered by the retry in the caller")
+            .in_stage(FindingStage::Code)
+            .escalated(Escalation {
+                reference: "guillotine#12".to_string(),
+                actor: "review-voice".to_string(),
+            })
     );
 
     round_trip_test!(

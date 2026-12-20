@@ -67,15 +67,15 @@ pub use provenance::{
 pub use records::{
     ApprovalRelay, AuditResult, BriefOverride, Change, ChangeDecision, ChangeState, ChangeStatus,
     CheckPin, CiReport, CiRun, ContextSnapshot, Divergence, DivergenceFields, DivergenceStatus,
-    EvidenceApproval, EvidenceAttachment, EvidenceAudit, EvidencePin, EvidenceRecord,
-    EvidenceVerdict, Finding, FindingDisposition, FindingSeverity, MigrationEventSummary,
-    PinnedSpec, PlanReview, PlanVerdict, PlanVerdictError, PolicySnapshot, PreservationEvent,
-    PreservationEventType, PreservationObject, PreservationOutcome, ProofLevel, ProvenanceRef,
-    Reopen, ReportFormat, ReportOutcome, Review, ReviewArtifact, ReviewOutcome, ReviewPins, Run,
-    RunLineage, RunStatus, Scenario, ScenarioDecision, ScenarioState, ScenarioStep, SkillSnapshot,
-    StatusOverride, StatusReason, StepOrigin, StrategyItem, StrategyPromotionApproval, StrategyRef,
-    StrategyRollbackApproval, Subject, SubjectStatus, Task, TaskStatus, Trajectory, VerifyVerdict,
-    WaivedViolation, WorkflowEvent, WorkflowEventKind,
+    Escalation, EvidenceApproval, EvidenceAttachment, EvidenceAudit, EvidencePin, EvidenceRecord,
+    EvidenceVerdict, Finding, FindingDisposition, FindingSeverity, FindingStage,
+    MigrationEventSummary, PinnedSpec, PlanReview, PlanVerdict, PlanVerdictError, PolicySnapshot,
+    PreservationEvent, PreservationEventType, PreservationObject, PreservationOutcome, ProofLevel,
+    ProvenanceRef, Reopen, ReportFormat, ReportOutcome, Review, ReviewArtifact, ReviewOutcome,
+    ReviewPins, Run, RunLineage, RunStatus, Scenario, ScenarioDecision, ScenarioState,
+    ScenarioStep, SkillSnapshot, StatusOverride, StatusReason, StepOrigin, StrategyItem,
+    StrategyPromotionApproval, StrategyRef, StrategyRollbackApproval, Subject, SubjectStatus, Task,
+    TaskStatus, Trajectory, VerifyVerdict, WaivedViolation, WorkflowEvent, WorkflowEventKind,
 };
 pub use trust::{FlaggedOverlay, TrustLifecycle};
 

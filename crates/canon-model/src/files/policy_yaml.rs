@@ -2,7 +2,7 @@
 //!
 //! The gate parses the file with [`PolicyYaml`]. It is lenient on purpose: an unknown top-level key is the gate's own
 //! `policy-keys` violation, and a section that would discard its neighbours if it failed (`spec_coverage`,
-//! `risk_tiers`, `experimental`) is kept as YAML and parsed by its own resolver into the section type below, so a typo
+//! `risk_tiers`, `experimental`, `reviews`) is kept as YAML and parsed by its own resolver into the section type below, so a typo
 //! in one section never empties another. The generated `schemas/policy-yaml.schema.json` closes every object and
 //! describes those sections with their types (`#[schemars(with = …)]`). The sections other readers parse by hand
 //! (`delegation`, `code_scopes`, `approval`, `query`) have a type that describes their shape.
@@ -24,6 +24,7 @@ pub const KNOWN_TOP_LEVEL_KEYS: &[&str] = &[
     "delegation",
     "experimental",
     "query",
+    "reviews",
     "risk_approvals",
     "risk_routing",
     "risk_tiers",
@@ -94,6 +95,11 @@ pub struct PolicyYaml {
     #[serde(default)]
     #[schemars(with = "Option<CapabilityPolicy>")]
     pub adapter_capabilities: Option<serde_yaml::Value>,
+    /// The review round cap (0.61); parsed into [`ReviewsSection`]. Kept as YAML, `null` included, so `reviews: null`
+    /// is a malformed section and never reads as absent.
+    #[serde(default, deserialize_with = "present_yaml")]
+    #[schemars(with = "Option<ReviewsSection>")]
+    pub reviews: Option<serde_yaml::Value>,
 }
 
 /// A trust level an evidence kind requires: `agent` < `human`.
@@ -262,6 +268,17 @@ pub struct RequireProofSection {
     #[serde(default, deserialize_with = "present_yaml")]
     #[schemars(with = "Option<String>")]
     pub mode: Option<serde_yaml::Value>,
+}
+
+/// `reviews:` (0.61). Strict: an unknown key, a missing `max_rounds` or one that is not a whole number of at least 1 is
+/// a malformed section, which the gate reports and the two round-taking write commands refuse.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+pub struct ReviewsSection {
+    /// The highest review round a change may record in one stage (plan, code) without an escalation, 1 or more.
+    /// Untyped so a `0`, a negative number, a fraction and a string are each refused by name.
+    #[schemars(with = "u32", range(min = 1))]
+    pub max_rounds: serde_yaml::Value,
 }
 
 /// `experimental:`.
