@@ -401,6 +401,11 @@ fn review_round_cap_01_a_cap_in_policy_is_read_and_enforced_and_without_it_round
         context["data"]["policy"]["reviews"]["max_rounds"], 3,
         "`canon context` shows the cap the gate resolved: {context}"
     );
+    let policy_text = text(&ok(r, &["context", "--fields", "policy"]));
+    assert!(
+        policy_text.contains("  reviews: max_rounds=3\n"),
+        "the text form shows it too: {policy_text}"
+    );
     reviewed(&review(r, CHANGE, "r1", 3, &[]));
     let before = store(r);
     let over = review(r, CHANGE, "r1", 4, &[]);
@@ -601,6 +606,30 @@ fn review_round_cap_03_the_delegation_hint_takes_the_round_the_check_allows_and_
     let status = text(&ok(r, &["status", "--as", "planner"]));
     assert!(
         status.contains("--round 3 --escalation <ref>") && status.contains("after round 2"),
+        "{status}"
+    );
+}
+
+/// review.round-cap.01 (PR 323 AR-7): without `reviews:` the delegation hint is as before 0.61: the next plan review is one after
+/// the highest plan review round, whatever round a plan-stage finding holds, and the owner is told after round 3.
+#[test]
+fn review_round_cap_01_without_reviews_the_delegation_hint_counts_plan_reviews_only() {
+    let dir = repo();
+    let r = dir.path();
+    set_policy(r, &format!("{}{DELEGATION}", policy(r).replace(CAP, "")));
+    ok(
+        r,
+        &["policy", "approve", "--approver", "Ana", "--note", "ok"],
+    );
+    let first = reviewed(&review(r, CHANGE, "r1", 1, &[]));
+    let plan_finding = finding(r, CHANGE, 3, 1, &["--review", &first]);
+    assert!(plan_finding.status.success(), "{}", text(&plan_finding));
+
+    let status = text(&ok(r, &["status", "--as", "planner"]));
+    assert!(
+        status.contains(&format!("canon reviews brief {CHANGE} --round 2`"))
+            && status.contains("after round 3")
+            && !status.contains("--escalation"),
         "{status}"
     );
 }
@@ -1074,4 +1103,108 @@ fn an_unreadable_committed_finding_refuses_the_write_and_is_named_once_by_the_ga
         .filter(|v| v.to_string().contains(&name))
         .collect();
     assert_eq!(named.len(), 1, "{named:?}");
+}
+
+/// PR 323 AR2-1: a committed plan review or finding whose bytes changed after it was sealed (digest mismatch), or whose file
+/// name is not the one its body computes, makes `subjects move --to shipped` refuse with `REVIEW_ROUND_CAP`: the ship guard
+/// reads no other check's output, so it never judges the rounds on a tampered or misnamed history.
+#[test]
+fn a_tampered_or_misnamed_committed_review_or_finding_refuses_the_ship_with_review_round_cap() {
+    for (kind, damage) in [
+        ("review", "tampered"),
+        ("review", "misnamed"),
+        ("finding", "tampered"),
+        ("finding", "misnamed"),
+    ] {
+        let dir = repo();
+        let r = dir.path();
+        if kind == "review" {
+            reviewed(&review(r, CHANGE, "r1", 1, &[]));
+        } else {
+            let added = finding(r, CHANGE, 1, 1, &[]);
+            assert!(added.status.success(), "{}", text(&added));
+        }
+        let dir_of_kind = r.join(format!(".canon/ledger/kind={kind}"));
+        let file = std::fs::read_dir(&dir_of_kind)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.path())
+            .find(|path| path.extension().is_some_and(|ext| ext == "json"))
+            .expect("the committed record");
+        if damage == "tampered" {
+            let mut body: Value =
+                serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+            assert!(body.get("reviewer").is_some(), "{body}");
+            body["reviewer"] = json!("someone-else");
+            std::fs::write(&file, serde_json::to_string_pretty(&body).unwrap()).unwrap();
+        } else {
+            let stem = file.file_stem().unwrap().to_string_lossy().to_string();
+            let last = if stem.ends_with('0') { '1' } else { '0' };
+            let renamed = format!("{}{last}.json", &stem[..stem.len() - 1]);
+            std::fs::rename(&file, dir_of_kind.join(renamed)).unwrap();
+        }
+        plant_subject(r, "demo", "verifying", Utc::now(), &[CHANGE]);
+        let ship = run(
+            r,
+            &["subjects", "move", "demo", "--to", "shipped", "--json"],
+        );
+        assert_eq!(
+            ship.status.code(),
+            Some(2),
+            "{kind} {damage}: {}",
+            text(&ship)
+        );
+        assert!(
+            reasons(&ship)
+                .iter()
+                .any(|reason| reason == "REVIEW_ROUND_CAP"),
+            "{kind} {damage}: {}",
+            text(&ship)
+        );
+    }
+}
+
+/// PR 323 AR2-2: under `write.promote: manual` no promote follows a write, so a staged finding that does not read refuses the
+/// next `findings create` and `reviews brief` with `RECORD_CORRUPT` and nothing is written. With `--promote` the round read leaves
+/// it to the gate's promote, which never commits it: the write goes through and the damaged record stays staged.
+#[test]
+fn an_unreadable_staged_finding_refuses_a_write_no_promote_follows() {
+    let dir = repo();
+    let r = dir.path();
+    let canon_yaml = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
+    assert!(canon_yaml.contains("promote: auto"), "{canon_yaml}");
+    std::fs::write(
+        r.join("canon.yaml"),
+        canon_yaml.replace("promote: auto", "promote: manual"),
+    )
+    .unwrap();
+    let staged = finding(r, CHANGE, 1, 1, &[]);
+    assert!(staged.status.success(), "{}", text(&staged));
+    let staging = r.join(".canon/ledger/_staging/kind=finding");
+    let file = std::fs::read_dir(&staging)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .expect("the staged finding");
+    std::fs::write(&file, "{\"schema\": 3, 1: 2}").unwrap();
+
+    let before = store(r);
+    for out in [
+        finding(r, CHANGE, 1, 2, &[]),
+        review(r, CHANGE, "r1", 1, &[]),
+    ] {
+        let (exit, code, _, _) = refusal(&out);
+        assert_eq!(
+            (exit, code.as_str()),
+            (Some(2), "RECORD_CORRUPT"),
+            "{}",
+            text(&out)
+        );
+    }
+    assert_eq!(store(r), before, "nothing was written");
+
+    let promoted = finding(r, CHANGE, 1, 2, &["--promote"]);
+    assert!(promoted.status.success(), "{}", text(&promoted));
+    assert!(file.exists(), "the damaged record stays staged");
 }

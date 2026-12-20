@@ -856,10 +856,7 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
                     .field("/review")
                     .emit("canon findings create", args.json);
             }
-            Err(e) => {
-                return crate::read_cause::repo_error(e.to_string())
-                    .emit("canon findings create", args.json);
-            }
+            Err(refusal) => return refusal.emit("canon findings create", args.json),
         },
     };
     finding = finding.in_stage(stage);
@@ -946,7 +943,7 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     // The cap and the backward rule (0.61), after the repeat and the occupied seq; the rounds are read only under a cap.
     // Staged findings count, so a batch is judged in its order.
     let state = match cap {
-        Some(_) => match crate::round_cap::RoundState::read(&ledger_root) {
+        Some(_) => match crate::round_cap::RoundState::read(&ledger_root, promote) {
             Ok(state) => Some(state),
             Err(refusal) => return refusal.emit("canon findings create", args.json),
         },
@@ -1867,17 +1864,19 @@ fn highest_seq(
 /// stage): `None` when none carries it. The one place `--review` is checked.
 /// The archive is read because the next review of the same scenario (or
 /// plan) by the same reviewer moves the earlier one there, and its id still
-/// names the review a finding came out of. A review the tiers report as a
-/// violation carries no body to read an id from and is not matched. Whether it
-/// is a plan review is the gate's judgement
-/// ([`canon_gate::review_round_cap::plan_review_ids`], `Review::is_plan`), so a
-/// `"plan": null` body is a code-stage review here as there.
-fn review_is_plan(
-    ledger_root: &Path,
-    review_id: ReviewId,
-) -> Result<Option<bool>, canon_store::tier::StoreError> {
+/// names the review a finding came out of. Whether it is a plan review is the
+/// gate's judgement ([`canon_gate::review_round_cap::plan_review_ids`],
+/// `Review::is_plan`), so a `"plan": null` body is a code-stage review here as
+/// there. A review record that does not read (the tiers report it, so its body
+/// cannot be searched for the id) may be the one named: when no readable record
+/// carries the id and one does not read, the stage cannot be told, so the write
+/// refuses (`RECORD_CORRUPT`) rather than guessing `code` or calling the review
+/// missing. A store that cannot be read is the repository's read error.
+fn review_is_plan(ledger_root: &Path, review_id: ReviewId) -> Result<Option<bool>, CliError> {
     let wanted = review_id.to_string();
-    let history = GitTier::new(ledger_root).read_history(RecordKind::Review)?;
+    let history = GitTier::new(ledger_root)
+        .read_history(RecordKind::Review)
+        .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
     let carrying: Vec<&RawRecord> = history
         .records
         .iter()
@@ -1886,12 +1885,25 @@ fn review_is_plan(
         })
         .collect();
     if carrying.is_empty() {
-        return Ok(None);
+        return match history.violations.first() {
+            Some(violation) => Err(crate::round_cap::record_corrupt(&format!(
+                "{}: {}; no readable review carries review id `{review_id}` and this review record does not read, so whether it is the one named and whether the finding belongs to the plan stage cannot be told; nothing was written",
+                violation.subject, violation.detail
+            ))),
+            None => Ok(None),
+        };
     }
-    let reviews: Vec<canon_model::Review> = carrying
-        .into_iter()
-        .filter_map(|raw| serde_json::from_value(raw.0.clone()).ok())
-        .collect();
+    let mut reviews: Vec<canon_model::Review> = Vec::with_capacity(carrying.len());
+    for raw in carrying {
+        match serde_json::from_value(raw.0.clone()) {
+            Ok(review) => reviews.push(review),
+            Err(e) => {
+                return Err(crate::round_cap::record_corrupt(&format!(
+                    "the review carrying review id `{review_id}` does not read as a review ({e}); whether the finding belongs to the plan stage cannot be told, so nothing was written"
+                )))
+            }
+        }
+    }
     Ok(Some(
         canon_gate::review_round_cap::plan_review_ids(&reviews).contains(&review_id),
     ))
@@ -3082,7 +3094,42 @@ mod tests {
         GitTier::new(&ledger)
             .write(&RawWrite(RawRecord(body)))
             .unwrap();
-        assert_eq!(review_is_plan(&ledger, review_id).unwrap(), Some(false));
-        assert_eq!(review_is_plan(&ledger, ReviewId::new()).unwrap(), None);
+        assert_eq!(review_is_plan(&ledger, review_id).ok(), Some(Some(false)));
+        assert_eq!(review_is_plan(&ledger, ReviewId::new()).ok(), Some(None));
+    }
+
+    /// PR 323 R2-4: the review a finding names does not read as a review (the tier reports it), so whether the finding is a
+    /// plan-stage one cannot be told: the write refuses (`RECORD_CORRUPT`) rather than storing it as a code-stage finding or
+    /// calling the review missing.
+    #[test]
+    fn a_review_that_does_not_read_refuses_rather_than_defaulting_the_stage() {
+        let dir = tempfile::tempdir().unwrap();
+        let ledger = dir.path().join(".canon/ledger");
+        let review_id = ReviewId::new();
+        let review = canon_model::Review::for_change(
+            Envelope::new(
+                1,
+                RecordKind::Review,
+                Utc::now(),
+                Actor::new("r", RoleId::parse("reviewer").unwrap()),
+            ),
+            canon_model::ProjectId::parse("root").unwrap(),
+            ChangeId::parse("c").unwrap(),
+            "r",
+            "head",
+            canon_model::ProvenanceRef::OriginalSpecRef(".canon/changes/c/brief.md".into()),
+        )
+        .with_review_id(review_id);
+        let mut body = serde_json::to_value(&review).unwrap();
+        assert!(
+            body.get("pin").is_some_and(serde_json::Value::is_string),
+            "{body}"
+        );
+        body["pin"] = serde_json::json!(5);
+        GitTier::new(&ledger)
+            .write(&RawWrite(RawRecord(body)))
+            .unwrap();
+        let refusal = review_is_plan(&ledger, review_id).expect_err("a review that does not read");
+        assert_eq!(refusal.code(), "RECORD_CORRUPT");
     }
 }
