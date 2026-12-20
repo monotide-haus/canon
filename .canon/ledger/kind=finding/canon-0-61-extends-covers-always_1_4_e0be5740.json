@@ -1,0 +1,33 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-20T18:03:37.102427Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-extends-covers-always",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:f630e92c3a1bc463fc5297679eccb398c6c9b76850663422cb57f5bdc5440adf",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "        let mut last_done: BTreeMap<(String, String), (String, Option<String>)> = BTreeMap::new();\n        let mut pass_verifiers: BTreeMap<(String, String), BTreeMap<String, (String, String)>> =",
+    "prefix": "d_level(&owned_events, scale));\n",
+    "suffix": "\n            BTreeMap::new();\n  "
+  },
+  "file_ref": "crates/canon-cli/src/workflow/commands.rs:850-851",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "resolution_sha": "98db268757ca877797557b7d57e15cac278ff682",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAA96DNN82S2Y77J2229Q0JE",
+  "reviewed_sha": "8d37b5431ad4ce30e5b324a4bac90ff1ceb5dbe8",
+  "reviewer": "brief-reviewer-322",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "summary": "event_integrity_violations keys last_done/pass_verifiers by (workflow, step): a done under the child and a verify under the parent (or role-a under child, role-b under parent) is never checked for WORKFLOW_SELF_VERIFY or WORKFLOW_VERIFY_SESSION_COLLISION at the gate, while the covered status counts them as one track (the tamper test workflow_gate_03 covers the per-workflow case only). Say whether verify events stay per workflow (and which writes enforce it) or key the integrity pass on the covering track, and add a gate test.",
+  "worktree_dirty": false
+}

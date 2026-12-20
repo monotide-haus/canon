@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-322",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T17:53:08.235829Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-extends-covers-always",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:0e94dc47a4c41a0d74eaf53212dadf081dc89ed1ca6769debb4568f63d11f202",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "        let Some(step) = event.step.as_deref() else {\n            continue;\n        };\n        if !tracks.contains_key(step) {\n            continue;\n        }\n        let id = event.event_id.to_string();\n        match event.event {\n            WorkflowEventKind::Done | WorkflowEventKind::Skip => {\n                if let Some((previous, _, _)) = tracks[step].settled {",
+    "prefix": "t();\n    for event in ordered {\n",
+    "suffix": "\n                    reopen_afte"
+  },
+  "file_ref": "crates/canon-cli/src/workflow/progress.rs:157-166",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAA96DNN82S2Y77J2229Q0JE",
+  "reviewed_sha": "8d37b5431ad4ce30e5b324a4bac90ff1ceb5dbe8",
+  "reviewer": "brief-reviewer-322",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "summary": "One-track replay makes a cross-workflow done of an already settled step a revise loop: child done 1..6 then one base 'done' of step 3 reopens base 4..6 (reopen_after), the opposite of 'the latest event decides' and of Q5 'records written twice stay valid' (also true for a revise loop recorded under one workflow only, which turns shipped history red in gate/status). Also unspecified: reopen runs on the parent's next-graph and ignores child events of overridden steps, so one record can leave a step done for the parent and reopened for the child. State the reopen rule, qualify Q5, add acceptance for done-after-covered-done and for an overridden-step revise loop.",
+  "worktree_dirty": false
+}

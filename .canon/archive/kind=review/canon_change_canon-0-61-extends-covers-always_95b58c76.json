@@ -1,0 +1,26 @@
+{
+  "activity": "plan-review",
+  "actor": {
+    "agent_id": "brief-reviewer-322",
+    "role": "reviewer",
+    "session_id": "01a2948c-b9d8-7145-a3d6-212fc2e0967f"
+  },
+  "at": "2026-12-20T17:50:05.493486Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-extends-covers-always",
+  "digest": "sha256:f683094fb16b674f169d0036780629215ebb9586a61d059089b257e191581c3b",
+  "kind": "review",
+  "pin": "8d37b5431ad4ce30e5b324a4bac90ff1ceb5dbe8",
+  "plan": {
+    "digest": "sha256:a0707ea6684e34bbb5ac7ca8b8ed978a154b5fe0e7fe85ddc6580b2dfedc3875",
+    "round": 1,
+    "verdict": "revise"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-61-extends-covers-always/brief.md"
+  },
+  "review_id": "01MAA96DNN82S2Y77J2229Q0JE",
+  "reviewer": "brief-reviewer-322",
+  "schema": 3
+}

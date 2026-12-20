@@ -10,6 +10,9 @@
 //! reachable from it along `next` that was settled after its previous settling event; a failing `verify` reopens the
 //! step and, the same way, every step reachable from it settled after the `done` it failed. A reopened step stays
 //! pending until a new event settles it.
+//!
+//! Coverage (0.61): each workflow's events are replayed on its own track, and [`covered`] lets a workflow that extends
+//! another settle, on its own track, the parent's steps it inherits unchanged (see there). Tracks are never merged.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,7 +23,7 @@ use canon_model::{VerifyVerdict, WorkflowEvent, WorkflowEventKind};
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::define::Effective;
+use super::define::{Definitions, Effective};
 
 /// Where one step stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -75,6 +78,10 @@ pub struct StepProgress {
     /// Under `verify.mode: all`, the roles in `verify.role` that still need a passing verify.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pending_roles: Vec<String>,
+    /// The workflow (`<id>@<version>`) that extends this one and settled the step on its own track, which this
+    /// workflow's own events have not touched: `status`, `event`, `verifiedBy` and the roles are that track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub covered_by: Option<String>,
 }
 
 /// A change's progress through one workflow version.
@@ -287,6 +294,7 @@ pub fn progress(
                 verified_by: track.verified.filter(|_| status == StepStatus::Done),
                 verified_roles,
                 pending_roles,
+                covered_by: None,
             }
         })
         .collect();
@@ -294,6 +302,118 @@ pub fn progress(
         workflow: effective.workflow.clone(),
         steps,
     }
+}
+
+/// The progress of one change through `effective`, coverage applied: [`progress`] on `effective`'s own track, then a
+/// step that track has not touched ([`touched`]) and that is not satisfied takes the settled status of the nearest
+/// workflow with events in `events` that resolves, holds `effective` in its chain and inherits the step unchanged: `done`
+/// with its verifications passed, or `skipped` when the step is skippable in `effective`. A step any workflow hands to
+/// is never covered. `level` selects the steps of a covering workflow, `selection` those of `effective`.
+pub fn covered(
+    defs: &Definitions,
+    effective: &Effective,
+    events: &[WorkflowEvent],
+    level: Option<&ScaleLevel>,
+    selection: &BTreeSet<String>,
+) -> WorkflowProgress {
+    let mut own = progress(effective, events, selection);
+    let open = |step: &StepProgress| {
+        !step.status.satisfies() && !touched(events, &effective.workflow, &step.step)
+    };
+    if !own.steps.iter().any(open) {
+        return own;
+    }
+    let keys: BTreeSet<&str> = events
+        .iter()
+        .filter_map(|e| e.workflow.as_deref())
+        .collect();
+    let tracks: Vec<(&Effective, WorkflowProgress)> = descendants(defs, effective, keys)
+        .into_iter()
+        .map(|c| (c, progress(c, events, &selected(c, level))))
+        .collect();
+    for (step, status) in effective.steps.iter().zip(own.steps.iter_mut()) {
+        if !open(status) || defs.receives_handoff(&effective.workflow, &step.id) {
+            continue;
+        }
+        let cover = tracks
+            .iter()
+            .filter(|(c, _)| inherits(effective, c, &step.id))
+            .find_map(|(c, track)| {
+                track
+                    .status(&step.id)
+                    .filter(|s| {
+                        s.status == StepStatus::Done
+                            || (s.status == StepStatus::Skipped && step.skippable)
+                    })
+                    .map(|s| StepProgress {
+                        covered_by: Some(c.workflow.clone()),
+                        ..s.clone()
+                    })
+            });
+        if let Some(cover) = cover {
+            *status = cover;
+        }
+    }
+    own
+}
+
+/// The nearest of `workflows` that could cover `step` of `effective` ([`covered`]), whatever its own track holds: it
+/// resolves, holds `effective` in its chain and inherits the step unchanged, and no workflow hands to the step.
+pub fn could_cover<'d, 'k>(
+    defs: &'d Definitions,
+    effective: &Effective,
+    step: &str,
+    workflows: impl IntoIterator<Item = &'k str>,
+) -> Option<&'d str> {
+    if defs.receives_handoff(&effective.workflow, step) {
+        return None;
+    }
+    descendants(defs, effective, workflows)
+        .into_iter()
+        .find(|c| inherits(effective, c, step))
+        .map(|c| c.workflow.as_str())
+}
+
+/// Whether `workflow`'s own track holds a `done`, `skip` or `verify` event of `step` among `events`.
+pub fn touched(events: &[WorkflowEvent], workflow: &str, step: &str) -> bool {
+    events.iter().any(|e| {
+        matches!(
+            e.event,
+            WorkflowEventKind::Done | WorkflowEventKind::Skip | WorkflowEventKind::Verify
+        ) && e.workflow.as_deref() == Some(workflow)
+            && e.step.as_deref() == Some(step)
+    })
+}
+
+/// The workflows among `keys` that resolve and hold `effective` in their chain, `effective` itself excluded, nearest
+/// first: by distance along the chain, then by key.
+fn descendants<'d, 'k>(
+    defs: &'d Definitions,
+    effective: &Effective,
+    keys: impl IntoIterator<Item = &'k str>,
+) -> Vec<&'d Effective> {
+    let mut found: Vec<(usize, &Effective)> = keys
+        .into_iter()
+        .filter(|key| *key != effective.workflow)
+        .filter_map(|key| defs.resolve(key).ok())
+        .filter_map(|c| {
+            c.chain
+                .iter()
+                .position(|key| *key == effective.workflow)
+                .map(|at| (c.chain.len() - at, c))
+        })
+        .collect();
+    found.sort_by(|a, b| (a.0, &a.1.workflow).cmp(&(b.0, &b.1.workflow)));
+    found.dedup_by(|a, b| a.1.workflow == b.1.workflow);
+    found.into_iter().map(|(_, c)| c).collect()
+}
+
+/// Whether `descendant` inherits `step` of `effective` unchanged: its effective step was last defined by `effective` or
+/// an ancestor of it. An override, a removal or a re-added step at any level below `effective` breaks it.
+fn inherits(effective: &Effective, descendant: &Effective, step: &str) -> bool {
+    descendant
+        .step(step)
+        .is_some_and(|s| effective.chain.contains(&s.defined_in))
 }
 
 /// Reopen every step reachable from `from` along `next` (other than `from`) that was settled after `after`.

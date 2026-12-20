@@ -1,0 +1,29 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-322",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T18:32:41.169542Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-extends-covers-always",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:45293481d24a2884eacbcf6b15b426859cc4830b4631d1c78581a10e34acf317",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "Step 5: One function computes the coverage-aware progress of a workflow for a change, and every reader of step status calls it: `Context::progress`, the forced-workflow path in `change_completion_violations`, and the order check in `write.rs`. No reader calls `progress::progress` directly for those purposes. Verification stays per track: `canon workflows verify --workflow W --step s` needs W's own `done` of s, as today, and `current_verified_roles` reads W's own track.",
+    "prefix": "ers the steps it reopens on C.\n\n",
+    "suffix": "\n\nStep 6 (failure): A child whos"
+  },
+  "file_ref": ".canon/changes/canon-0-61-extends-covers-always/brief.md:56",
+  "kind": "finding",
+  "review_id": "01MAABEC26JP13VA6KX6V1C7X2",
+  "reviewed_sha": "2f60d489fdf04bc781d61ae95415ad65d45b1912",
+  "reviewer": "brief-reviewer-322",
+  "round": 3,
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "summary": "Step 5 says every reader of step status calls the coverage-aware function, but the verify write (write.rs:386-398) reads status through ctx.progress today and must be pointed at the own-track function; name that exception in Step 5 (the refused-verify acceptance line pins it). Also state whether verifiedRoles/pendingRoles of a covered step are the covering track's, like status/event/verifiedBy.",
+  "worktree_dirty": false
+}

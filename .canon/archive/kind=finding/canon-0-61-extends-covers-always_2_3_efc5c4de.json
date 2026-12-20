@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-322",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T18:18:36.449612Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-extends-covers-always",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:b50d5a3868a9bb6dc99d3c1512aefc15062788c9c12dcb0a82ec9974398cb512",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "Step 1: For a followed workflow W and a step s of W, canon first takes W's own status of s from W's own track. If that status is not settled, it looks at each followed workflow C whose effective chain (`Effective.chain`) contains W. If s is inherited unchanged in C and C's own status of s is settled, s counts as settled for W. This holds at any depth: a followed grandchild covers the grandparent.",
+    "prefix": "ted steps count for the parent\n\n",
+    "suffix": "\n\nStep 2: Settled means `done` w"
+  },
+  "file_ref": ".canon/changes/canon-0-61-extends-covers-always/brief.md:48",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAAAP1TM1WBDK7VD8VS7K80X",
+  "reviewed_sha": "867377cd01a00ef7b572b35e0be05b6bdf8ae97a",
+  "reviewer": "brief-reviewer-322",
+  "round": 2,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "Step 1 treats any not-settled own status as open to coverage, which includes Reopened: a failing 'verify' recorded under the parent (track.reopened_from, progress.rs:176-199) or a revise loop on the parent's own track is overridden by a child's settled status, so a parent-track failure leaves the gate green; conversely a parent revise loop never uncovers a covered downstream step. Say whether coverage applies to own Reopened (recommended: it does not; only Pending/AwaitingVerification/NotSelected are coverable) and add a failure scenario.",
+  "worktree_dirty": false
+}

@@ -569,10 +569,13 @@ pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
         println!("  {}", workflow.workflow);
         for step in &workflow.steps {
             println!(
-                "    {:<24} {}{}",
+                "    {:<24} {}{}{}",
                 step.step,
                 step.status.as_str(),
-                step.event.as_ref().map_or_default(|e| format!("  ({e})"))
+                step.event.as_ref().map_or_default(|e| format!("  ({e})")),
+                step.covered_by
+                    .as_ref()
+                    .map_or_default(|c| format!("  via {c}"))
             );
         }
     }
@@ -1208,8 +1211,8 @@ fn change_completion_violations(
             ),
         ));
     }
-    for workflow in followed {
-        let Some(effective) = ctx.defs.effective.get(&workflow) else {
+    for workflow in &followed {
+        let Some(effective) = ctx.defs.effective.get(workflow) else {
             out.push(canon_gate::Violation::new(
                 canon_gate::FailureClass::MalformedEvidence,
                 format!("workflow {workflow}"),
@@ -1220,9 +1223,10 @@ fn change_completion_violations(
             ));
             continue;
         };
-        let progress = if forced_all.contains(&workflow) {
+        let forced = forced_all.contains(workflow);
+        let progress = if forced {
             let all_steps = super::progress::selected(effective, None);
-            super::progress::progress(effective, &events, &all_steps)
+            super::progress::covered(&ctx.defs, effective, &events, level.as_ref(), &all_steps)
         } else {
             match ctx.progress(change, effective) {
                 Ok(progress) => progress,
@@ -1241,7 +1245,7 @@ fn change_completion_violations(
             }
         };
         for step in progress.steps {
-            if forced_all.contains(&workflow) && step.status == StepStatus::Skipped {
+            if forced && step.status == StepStatus::Skipped {
                 if let Some(def_step) = effective.step(&step.step) {
                     if !def_step.skippable {
                         out.push(canon_gate::Violation::new(
@@ -1260,6 +1264,17 @@ fn change_completion_violations(
             if step.status.satisfies() {
                 continue;
             }
+            let or_cover = if super::progress::touched(&events, workflow, &step.step) {
+                None
+            } else {
+                super::progress::could_cover(
+                    &ctx.defs,
+                    effective,
+                    &step.step,
+                    followed.iter().map(String::as_str),
+                )
+            }
+            .map_or_default(|c| format!("; or record it under {c}"));
             let detail = match step.status {
                 StepStatus::AwaitingVerification => {
                     let pending_note = if step.pending_roles.is_empty() {
@@ -1268,7 +1283,7 @@ fn change_completion_violations(
                         format!("; pending roles: {}", step.pending_roles.join(", "))
                     };
                     format!(
-                        "{prefix}change `{}` has unverified workflow step `{}` in `{workflow}` (awaiting verification{pending_note}) — verify it from another session with `canon workflows verify {} --workflow {workflow} --step {} --result pass`",
+                        "{prefix}change `{}` has unverified workflow step `{}` in `{workflow}` (awaiting verification{pending_note}) — verify it from another session with `canon workflows verify {} --workflow {workflow} --step {} --result pass`{or_cover}",
                         change.as_str(),
                         step.step,
                         change.as_str(),
@@ -1276,14 +1291,14 @@ fn change_completion_violations(
                     )
                 }
                 StepStatus::Reopened => format!(
-                    "{prefix}change `{}` has reopened workflow step `{}` in `{workflow}` (reopened) — settle it again with `canon workflows done {} --workflow {workflow} --step {}`",
+                    "{prefix}change `{}` has reopened workflow step `{}` in `{workflow}` (reopened) — settle it again with `canon workflows done {} --workflow {workflow} --step {}`{or_cover}",
                     change.as_str(),
                     step.step,
                     change.as_str(),
                     step.step
                 ),
                 _ => format!(
-                    "{prefix}change `{}` has incomplete workflow step `{}` in `{workflow}` ({}) — complete it with `canon workflows done {} --workflow {workflow} --step {}`",
+                    "{prefix}change `{}` has incomplete workflow step `{}` in `{workflow}` ({}) — complete it with `canon workflows done {} --workflow {workflow} --step {}`{or_cover}",
                     change.as_str(),
                     step.step,
                     step.status.as_str(),
