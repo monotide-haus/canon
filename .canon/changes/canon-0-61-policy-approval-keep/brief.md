@@ -46,19 +46,19 @@ Step 1: `briefs approve` reads the policy approval state once (`approval_state`)
 | --- | --- | --- |
 | `NoPolicy` | no policy target | no policy target |
 | `Approved` (digest matches) | no policy target; the file is not touched | no policy target |
-| `Unapproved` | co-approve, as today | no policy target, as today |
-| `Changed` | co-approve, as today | no policy target, as today |
-| `Unreadable` | refuse (Step 4) | refuse (Step 4) |
+| `Unapproved` | co-approve, as today | refused by the delegation check (`DELEGATION_REQUIRED`, reason `POLICY_UNAPPROVED`), as today |
+| `Changed` | co-approve, as today | refused by the delegation check, as today |
+| `Unreadable` | refuse (Step 4) | refused by the delegation check, as today (it runs first) |
 
-Keys held back by `code_scopes` or `delegation` (`policy_held`) keep their current handling in every row.
+Keys held back by `code_scopes` or `delegation` (`policy_held`) keep their current handling in the `NoPolicy`, `Approved`, `Unapproved` and `Changed` rows. In the `Unreadable` row the Step 4 refusal comes first, held keys or not.
 
 Step 2: The same decision drives both the write pre-check in `check_one` and the journal targets in `write_one`. A call that needs no co-approval does not put `.canon/policy.approval.json` in the write pre-check, so a read-only approval file in the `Approved` state no longer refuses a brief approval.
 
 Step 3: A repeat of the same brief approval reports `unchanged` when the brief's approval is unchanged and the policy needs no co-approval. In the `Unapproved` and `Changed` rows a repeat still writes the co-approval, as today. `matching_approval_with_quote` is not changed, because `canon policy approve` uses it.
 
-Step 4 (failure): When the approval file exists but does not read (`Unreadable`: bad JSON, a schema violation, a missing quote, an unknown format), `briefs approve` refuses with `RECORD_CORRUPT`, field `/policyApproval`, and writes nothing. The hint says to restore the file from git or have a person run `canon policy approve`. `RECORD_CORRUPT` is added to the `briefs approve` codes in `schema_codes.rs` and to the dashboard's refusal mapping.
+Step 4 (failure): When the approval file exists but does not read (`Unreadable`), a direct or relayed `briefs approve` refuses and writes nothing. The code is the one the repository already uses for this file, by cause (`read_cause::policy_approval_code_of_text`): `POLICY_APPROVAL_CORRUPT` for bad JSON, a schema violation, a missing quote or an unknown format; `POLICY_APPROVAL_DENIED` when the system refuses the read; `POLICY_APPROVAL_UNAVAILABLE` for a read that a repeat may pass. The field is `/policyApproval` on a single-id call; a multi-id call reports it per element as other refusals do. The hint says to restore the file from git or have a person run `canon policy approve`. The three codes are added to the `briefs approve` codes in `schema_codes.rs`. The dashboard maps them to 409 (corrupt), 403 (denied) and 503 (unavailable). A repeat over an unreadable file refuses the same way instead of reporting `unchanged`.
 
-Step 5: Output. When the policy approval was kept, the text output says nothing about the policy (today it prints "; policy approval recorded too"). It prints that clause only when this call wrote the policy approval. The JSON fields keep their meaning: `policyApproved` is true when the policy is approved after the call (kept or written; false for delegated calls and held keys, as today).
+Step 5: Output. When a direct or relayed call kept the policy approval, the text output says nothing about the policy (today it prints "; policy approval recorded too"). It prints that clause only when this call wrote the policy approval. A delegated call keeps its own line ("a delegated approval records no policy approval"). The JSON fields keep their meaning: `policyApproved` is true when the policy is approved after the call (kept or written; false for delegated calls and held keys, as today).
 
 ### F2 Co-approval when the policy needs it
 
@@ -68,12 +68,12 @@ Step 2 (failure): A crash between the change_state record and the policy approva
 
 ## Acceptance
 
-- F1 Scenario: a repository whose `.canon/policy.approval.json` names `journey` for the current digest. A direct approval of another change's brief by `secretariat`, a relayed approval (`--relayed-via chat --relay-ref guillotine:1` with the role and digest flags that path requires) and a delegated approval each record the brief approval and leave the policy approval file byte for byte unchanged. The text output prints no policy clause. A repeat of the direct approval reports `unchanged`. With the approval file made read-only, the direct approval still succeeds.
-- F1 Scenario (failure path): a `.canon/policy.approval.json` that is not valid JSON, and one that breaks its schema, each make `briefs approve` refuse with `RECORD_CORRUPT` field `/policyApproval`; the approval file, the brief and the ledger are unchanged. The dashboard approve path gives the same refusal.
+- F1 Scenario: a repository whose `.canon/policy.approval.json` names `journey` for the current digest. A direct approval of another change's brief by `secretariat`, a relayed approval (`--relayed-via chat --relay-ref guillotine:1` with the role and digest flags that path requires) and a delegated approval each record the brief approval and leave the policy approval file byte for byte unchanged. The direct and relayed text output prints no policy clause; the delegated one prints its own line. A repeat of the direct approval reports `unchanged`. With the approval file made read-only, the direct approval still succeeds.
+- F1 Scenario (failure path): a `.canon/policy.approval.json` that is not valid JSON, and one that breaks its schema, each make a single-id direct `briefs approve` refuse with `POLICY_APPROVAL_CORRUPT` field `/policyApproval`; the approval file, the brief and the ledger are unchanged. A repeat refuses the same way. The dashboard approve path answers 409 with the same code.
 - F2 Scenario: with no approval file, a direct brief approval writes `.canon/policy.approval.json` with the brief's approver and prints the policy clause. After `.canon/policy.yaml` changes, a relayed brief approval rewrites it for the new digest with the relay fields.
 - F2 Scenario (failure path): on an `Unapproved` policy, a crash injected after the change_state target and after the policy target is reconciled by the next run into one change_state record, one policy approval and the display line. The existing `format.approvals.01` test passes unchanged.
 - The last step of the `format.files.11` test asserts the approval file is byte for byte unchanged.
-- Docs updated: `canon/skills/reference/canon-gate.md` and `canon-subject.md` (the co-approval sentences), the module doc of `brief_approve.rs`, the `--idempotency-key` help, and a `CHANGELOG` note. Regenerated: the CLI spec, the docs blocks and the conformance expectations if they change.
+- Docs updated: `canon/skills/reference/canon-gate.md` and `canon-subject.md` (the co-approval sentences), the module doc of `brief_approve.rs` and the `--idempotency-key` help. The `CHANGELOG` entry is written by the release commit. Regenerated: the CLI spec, the docs blocks and the conformance expectations if they change.
 - `just lint`, the touched test files and `canon gate check` on this repository pass.
 
 ## Questions and assumptions
