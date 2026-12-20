@@ -3265,8 +3265,23 @@ fn format_eventtime_01_the_ledger_stage_stamps_its_events_with_the_time_of_the_r
 
     git(r, &["add", "-A"]);
     git(r, &["commit", "-q", "-m", "migrated"]);
+    // The seed's short `.gitignore` is earlier-format work the ledger stage does not do: finish it, then a migrated
+    // repository reports nothing to migrate and its two events stay as the ledger stage wrote them.
+    let rest = digest_of(&json_of(&ok(r, &["migrate", "--json"])));
+    ok(
+        r,
+        &["migrate", "--commit", "--plan-digest", &rest, "--json"],
+    );
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "earlier-format steps"]);
     let rerun = json_of(&ok(r, &["migrate", "--json"]));
-    assert_eq!(rerun["ok"], true, "{rerun}");
+    assert!(steps_text(&rerun).contains("nothing to migrate"), "{rerun}");
+    assert!(
+        rerun["data"]["effects"]
+            .as_array()
+            .is_none_or(Vec::is_empty),
+        "{rerun}"
+    );
     assert_eq!(
         git(r, &["status", "--porcelain"]),
         "",
