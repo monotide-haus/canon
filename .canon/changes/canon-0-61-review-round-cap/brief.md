@@ -28,87 +28,109 @@ Review rounds have no limit in canon today. `canon reviews brief --round N` and 
 
 ## Desired outcome
 
-==**A repository that sets `reviews.max_rounds` in `.canon/policy.yaml` cannot record a plan review or a finding in a round past the cap, or in a round lower than one already recorded for the change, unless the write names the escalation that allowed it. `canon gate check` reports any such record that has no escalation.**==
+==**A repository that sets `reviews.max_rounds` in `.canon/policy.yaml` cannot record a plan review or a finding in a round past the cap, or in a round lower than one already recorded for the same change and stage, unless an over-cap write names the escalation that allowed it. `canon gate check` reports each over-cap round that carries no escalation.**==
 
 - A repository without the key behaves exactly as today.
 - New repositories get `reviews: { max_rounds: 3 }` in the policy `canon init` writes.
-- The escalation is a reference to the human decision (a guillotine ticket or a memory id). canon stores it on the record and does not judge it.
+- The escalation is a reference that the writing actor claims for the human decision, such as a guillotine ticket or a memory id. canon stores it with the actor and does not judge it. It is a recorded claim, not a human act.
+- A backward round is refused at write time only. The gate judges rounds over the cap, not backward ones.
 
 ## User flow
 
 - F1: An owner sets the cap in `.canon/policy.yaml`, and canon reads it.
-- F2: A reviewer records a plan review, and canon checks the round against the cap and the rounds already recorded.
-- F3: A reviewer records a finding, and canon checks its round the same way.
-- F4: `canon gate check` reports over-cap records that carry no escalation.
+- F2: A reviewer records a plan review, and canon checks the round against the cap and the plan rounds already recorded.
+- F3: A reviewer records a finding, and canon checks its round against the cap and the rounds already recorded in the finding's stage.
+- F4: `canon gate check` reports over-cap rounds that carry no escalation.
 - F5: `canon init` writes the cap into a new repository's policy.
 
 ## Step detail
 
 ### F1 The policy key
 
-Step 1: `.canon/policy.yaml` takes a new top-level section `reviews:` with one key, `max_rounds`, an integer of at least 1. `reviews` is added to `KNOWN_TOP_LEVEL_KEYS` in sorted order. `crates/canon-model/schemas/policy-yaml.schema.json` is generated again. `canon/skills/reference/canon-policy.md` lists the key.
+Step 1: `.canon/policy.yaml` takes a new top-level section `reviews:` with one key, `max_rounds`, an integer of at least 1. `reviews` is added to `KNOWN_TOP_LEVEL_KEYS` in sorted order. The policy schema is generated again. `canon/skills/reference/canon-policy.md` lists the key and its starter text.
 
-Step 2: `PolicyResolution` resolves the section in the same pattern as `spec_coverage`. An absent section means no cap. A valid section yields the cap. A malformed section (`max_rounds: 0`, a string, an unknown key under `reviews`) yields an invalid-section diagnostic. The gate then reports it once as a `review-round-cap` violation and never drops it silently.
+Step 2: `PolicyResolution` resolves the section in the same pattern as `spec_coverage`. An absent section means no cap. A valid section yields the cap. A malformed section yields an invalid-section diagnostic, which the gate reports once as a `review-round-cap` violation. Malformed means `reviews: null`, `reviews: {}`, `max_rounds` of 0, negative, fractional or a string, or an unknown key under `reviews`.
 
-Step 3 (failure): With a malformed section, `canon reviews brief` and `canon findings create` are refused with `CONFIG_INVALID` reason `POLICY` and field `/reviews`. A round check never runs against a cap it could not read.
+Step 3 (failure): `canon reviews brief` and `canon findings create` are refused with `CONFIG_INVALID` reason `POLICY` when the `reviews:` section is malformed (field `/reviews`) or when `.canon/policy.yaml` does not parse at all. A cap check never runs against a cap it could not read, and an unparsable file never silently turns the cap off.
+
+Step 4: Commands read the cap only when the policy holds `reviews:`. They load no extra ledger state when the key is absent.
 
 ### F2 Plan review rounds
 
-Step 1: With a cap of M, `canon reviews brief <change> --round N` is refused when N > M, with code `REVIEW_ROUND_CAP`, reason `OVER_CAP`, exit 2, field `/round`. The hint names the cap and `--escalation`. Nothing is written.
+Step 1: The checks run in this order: argument checks, policy read (F1 Step 3), the existing identical-repeat path (`unchanged`), then the cap, then backward, then the escalation check.
 
-Step 2: With a cap set, the command is also refused when N is lower than the highest plan round already recorded for the change, across all digests of its brief (the count `next_round` already uses). The code is `REVIEW_ROUND_CAP` with reason `BACKWARD`, and the hint names the highest round. The same N as the highest is allowed, because two reviewers may record the same round. A brief edited after approval does not restart the count at round 1.
+Step 2: With a cap of M, `canon reviews brief <change> --round N` is refused when N > M, with code `REVIEW_ROUND_CONFLICT`, reason `OVER_CAP`, exit 2, field `/round`. The hint names the cap, `--escalation`, and the human escalation the team rule asks for. Nothing is written.
 
-Step 3: `--escalation <REF>` (one line of text: `guillotine#<N>`, a `MEM-…` id, or a URL) lets either write through. The plan review stores it as `plan.escalation: { ref, actor }`. canon does not check what the reference points to.
+Step 3: With a cap set, the command is also refused when N is lower than the highest plan round already recorded for the change, across all digests of its brief, with reason `BACKWARD`. `next_round` already counts rounds this way. N equal to the highest recorded round is allowed only for a digest already reviewed at that round, so a second reviewer can record the same round, but an edited brief cannot be reviewed again under the old round number. When N is both over the cap and backward, `OVER_CAP` is reported.
 
-Step 4 (failure): `--escalation` given while the round is within the cap and not backward is refused with `INPUT_INVALID` reason `CONSTRAINT`, field `/escalation`. An escalation is recorded only when it lifted something.
+Step 4: `--escalation <REF>` lets an over-cap write through. `REF` is one line of text in one of three shapes: `guillotine#<digits>`, a memory id (`MEM-` followed by the id), or an `https://` URL. The plan review stores it as `plan.escalation: { ref, actor }`. A backward round is not lifted by an escalation.
 
-Step 5 (failure): A blank or multi-line `--escalation` is refused with `INPUT_INVALID`, field `/escalation`.
+Step 5 (failure): `--escalation` is refused when the round is within the cap, or when the policy sets no cap. The refusal is `REVIEW_ARGUMENT_INVALID` with reason `ESCALATION_UNNEEDED`, field `/escalation`. An escalation is recorded only when it lifted something.
 
-### F3 Finding rounds
+Step 6 (failure): An `--escalation` that is blank, multi-line, or not one of the three shapes is refused with `REVIEW_ARGUMENT_INVALID`, field `/escalation`.
 
-Step 1: `canon findings create --change <C> --round N` applies the same checks as F2 with the same codes. Reason `OVER_CAP` applies when N > M. Reason `BACKWARD` applies when N is lower than the highest finding round already recorded for the change.
+Step 7: The delegation hints that print `canon reviews brief … --round <next>` (the next-round hints in `delegation.rs`) say, when the next round exceeds the cap, that the round needs an escalation to the human and show `--escalation`.
 
-Step 2: `--escalation <REF>` behaves as in F2 and is stored as `escalation: { ref, actor }` on the finding.
+### F3 Finding rounds and stages
 
-Step 3: `canon reviews scenario` and `canon reviews change` take no round today. They stay as they are, and the cap reaches code review through the round of its findings.
+Step 1: A finding's stage comes from the review its `--review` names. If that review is a plan review, the finding is in the plan stage. Otherwise, and also when `--review` is absent, it is in the code stage. The cap and the backward rule count rounds per change and per stage, so a code review starts at its own round 1 after three plan rounds.
 
-Step 4 (failure): The existing refusals (`FINDING_EXISTS` for an occupied seq, `FINDING_ARGUMENT_INVALID` for round 0) come first and are unchanged.
+Step 2: `canon findings create --change <C> --round N` applies the F2 order and checks with the same code. `OVER_CAP` applies when N > M. `BACKWARD` applies when N is lower than the highest round already recorded in the finding's stage. Staged findings count as well as committed ones (the same set `highest_seq` reads). The rule also holds within one `--input` batch, in batch order. The existing refusals `FINDING_ARGUMENT_INVALID` (round 0) and `FINDING_EXISTS` (occupied seq) come first.
+
+Step 3: An equal round is always allowed for findings, because one round raises many findings.
+
+Step 4: `--escalation <REF>` behaves as in F2 Steps 4–6 and is stored as `escalation: { ref, actor }` on the finding. The argument errors use `FINDING_ARGUMENT_INVALID`.
+
+Step 5: `canon findings close` carries `escalation` unchanged into the closed version. Closing an escalated round-4 finding does not make it read as unescalated.
+
+Step 6: `canon reviews scenario` and `canon reviews change` take no round today and stay as they are. The cap reaches code review through the round of its findings.
 
 ### F4 Gate check
 
-Step 1: A new gate check `review-round-cap` (a new `FailureClass`) runs only when the policy sets `reviews.max_rounds`. Without the key it reports nothing.
+Step 1: A new gate check `review-round-cap` (a new `FailureClass`) runs only when the policy sets `reviews:`. Without the key it reports nothing and reads no ledger state.
 
-Step 2: It reports one violation per change and stage whose records include a plan review or finding with round > M and no escalation. The subject is `<change>#plan.<round>` or `<change>#findings.<round>`. The message names the records and the cap.
+Step 2: It reports one violation per change, stage and round over the cap when no record of that round carries an escalation. The subject is `<change>#plan.<round>` or `<change>#code.<round>`. The message names the records and the cap. One escalated record covers its whole round. A round whose old records predate this change can therefore be covered by one new escalated record.
 
-Step 3: Changes whose subject is `shipped` or whose change state is closed (`dropped`, `deferred`) are not judged. A repository that turns the cap on is graded on open work, not on its history.
+Step 3: Only open changes are judged: changes whose `change_state` is not `shipped`, `dropped` or `deferred`. A new change on a subject that already shipped is judged as usual. A repository that turns the cap on is graded on open work, not on its history.
 
-Step 4 (failure): Records written by a canon older than this change carry no `escalation` field. They are judged by their round alone, under the same Step 3 scope.
+Step 4: Like every other gate violation, a `review-round-cap` violation blocks `canon subjects move` to `shipped` through the gate refusal mapping.
+
+Step 5 (failure): Records written by an older canon carry no `escalation`. They are judged by their round alone, within the Step 3 scope.
 
 ### F5 New repositories
 
-Step 1: The starter policy that `canon init` writes (`policy_level.rs`) includes `reviews:` with `max_rounds: 3` at every level. Existing repositories and their policy files are not changed. `canon migrate` does not add the key.
+Step 1: The starter policy that `canon init` writes (`policy_level.rs`) includes `reviews:` with `max_rounds: 3` at every level. Existing repositories and their policy files are not changed, and `canon migrate` does not add the key.
 
 ## Acceptance
 
-- F1 Scenario: a policy with `reviews: { max_rounds: 3 }` passes `canon gate check` `policy-keys`, and the resolved cap is 3. A policy without `reviews:` resolves to no cap.
-- F1 Scenario (failure path): `max_rounds: 0`, `max_rounds: "3"` and an unknown key under `reviews:` each give one `review-round-cap` violation. `reviews brief` and `findings create` are refused with `CONFIG_INVALID` reason `POLICY`.
-- F2 Scenario: with cap 3, `reviews brief --round 3` is written, and a second reviewer's `--round 3` is written too. `--round 4 --escalation guillotine#1` is written, and the record carries `plan.escalation.ref = "guillotine#1"`.
-- F2 Scenario (failure path): with cap 3, `--round 4` is refused with `REVIEW_ROUND_CAP`/`OVER_CAP`, exit 2, and nothing is written. After round 2 is recorded, the brief is edited and a new `--round 1` is refused with `BACKWARD`. `--round 2 --escalation x` (within cap) is refused with `INPUT_INVALID`/`CONSTRAINT`. Without the key, `--round 7` is written as today.
-- F3 Scenario: with cap 3, `findings create --round 3 --seq 1` is written. `--round 4 --seq 1 --escalation MEM-VIV-2612-0000-0` is written with the escalation stored.
-- F3 Scenario (failure path): `--round 4` without escalation is refused with `OVER_CAP`. After a round-2 finding, `--round 1` is refused with `BACKWARD`. An occupied seq is still refused with `FINDING_EXISTS` first.
-- F4 Scenario: with cap 3, a change holding round-4 records that carry an escalation passes `review-round-cap`. A shipped subject's change holding round-5 records without escalation also passes.
-- F4 Scenario (failure path): with cap 3, an open change holding a round-4 finding without escalation (written before the key was set) fails `review-round-cap`, and the violation names the change and round. Without the key, the same ledger passes.
+- F1 Scenario: with `reviews: { max_rounds: 3 }`, `canon gate check` reports no `policy-keys` violation, `reviews brief --round 4` is refused, and `--round 3` is written. Without `reviews:`, `--round 7` is written as today.
+- F1 Scenario (failure path): `reviews: null`, `reviews: {}`, `max_rounds: 0`, `-1`, `2.5`, `"3"` and an unknown key under `reviews:` each give one `review-round-cap` violation. Each one also makes `reviews brief` and `findings create` refuse with `CONFIG_INVALID` reason `POLICY`. A `policy.yaml` that does not parse makes both commands refuse the same way.
+- F2 Scenario: with cap 3, two reviewers each record `--round 3` on the same digest. `--round 4 --escalation guillotine#1` is written, and the record carries `plan.escalation.ref = "guillotine#1"` and its actor. A delegation hint whose next round is 4 names `--escalation`.
+- F2 Scenario (failure path): with cap 3, `--round 4` is refused with `REVIEW_ROUND_CONFLICT`/`OVER_CAP`, exit 2, and nothing is written. After round 2, the brief is edited. A new `--round 1` and a new `--round 2` on the new digest are both refused with `BACKWARD`. `--round 3 --escalation guillotine#1` (within the cap) and `--escalation` without a cap are refused with `REVIEW_ARGUMENT_INVALID`/`ESCALATION_UNNEEDED`. `--escalation "x"` is refused as a bad shape.
+- F3 Scenario: with cap 3, a plan stage at round 3 is followed by a code-stage finding with `--round 1` and no `--review`, which is written. `--round 4 --seq 1 --escalation MEM-VIV-2612-0000-0` in the code stage is written with the escalation stored. Closing that finding keeps its escalation, and `review-round-cap` still passes.
+- F3 Scenario (failure path): with cap 3 and `write.promote: manual`, a staged code-stage finding at round 2 makes a later `--round 1` refused with `BACKWARD`. An `--input` batch of round 2 then round 1 is refused at its second element. `--round 4` without escalation is refused with `OVER_CAP`. An occupied seq is still refused with `FINDING_EXISTS` first.
+- F4 Scenario: with cap 3, an open change holding round-4 findings, one of which carries an escalation, passes `review-round-cap`. A shipped change holding round-5 records without escalation also passes.
+- F4 Scenario (failure path): with cap 3, an open change holding a round-4 finding without escalation, written before the key was set, fails `review-round-cap` with subject `<change>#code.4`. `canon subjects move --to shipped` is then refused. Adding one escalated round-4 finding clears the violation. Without the key, the same ledger passes.
 - F5 Scenario: `canon init` in an empty repository writes `.canon/policy.yaml` with `reviews.max_rounds: 3`.
 - F5 Scenario (failure path): `canon migrate` on an existing repository whose policy has no `reviews:` adds nothing, and its policy digest is unchanged.
-- The CLI spec, the error code registry (`cli_error.rs`, `schema_codes.rs`), conformance expectations and the policy schema are regenerated. `cargo clippy --workspace --all-targets -D warnings`, the touched test files and `canon gate check` on this repository pass.
+- Regenerated and updated together:
+  - the CLI spec, the error code registry (`cli_error.rs`, `schema_codes.rs`) and `atip_reasons.rs`;
+  - the `arg_rules` row for `--escalation`;
+  - the policy, review and finding schemas;
+  - both 17-entry `FailureClass` lists, the gate selftest fixture, `gate_refusal.rs`, and the dispatch length assertions;
+  - the starter text in `canon-policy.md` and the starter pin in `tests/init.rs`;
+  - the conformance expectations.
+- `just lint`, the touched test files and `canon gate check` on this repository pass.
 
 ## Questions and assumptions
 
 1. Assumption: an over-cap round still needs an escalation when the earlier round left only P2/P3 open. The team rule stops review once a round has no P0/P1, so a round past the cap is itself the decision the escalation records.
-2. Assumption: plan rounds count across every digest of a change's brief, as `next_round` counts them. An edit after approval is the same stage, not a new one.
-3. Assumption: the cap is opt-in for existing repositories. A default of 3 for all would turn every ledger holding round-4+ history red on upgrade. New repositories get it from `canon init` (F5). A later release may make 3 the default once the repositories have been swept.
-4. Assumption: `reviews.max_rounds` is part of the policy file like any other key, so changing it goes through `canon policy approve` like any other policy edit. It is not a separate approval-held key.
-5. Assumption: the canon repository itself turns the cap on in its own policy in a follow-up chore, after this release ships.
+2. Assumption: plan rounds count across every digest of a change's brief, as `next_round` counts them. An edit after an approval is the same stage, not a new one, so it can cost an escalation at round 4.
+3. Assumption: code-stage findings may repeat the highest round without limit, because canon cannot see a review iteration; only the round number is capped.
+4. Assumption: the cap is opt-in for existing repositories. A default of 3 for all would turn every open change holding round-4+ history red on upgrade. New repositories get it from `canon init` (F5). A later release may make 3 the default once the repositories have been swept.
+5. Assumption: write commands read the working-tree `policy.yaml` whatever its approval state, as they do for every other key; only the gate fails closed on a changed approved policy. `reviews.max_rounds` is therefore not a separate approval-held key.
+6. Assumption: a repository that sets the key pins canon 0.61 or later, because an older canon reports `reviews:` as an unknown top-level key.
+7. Assumption: the canon repository itself turns the cap on in its own policy in a follow-up chore, after this release ships.
 
 ## Out of scope
 
