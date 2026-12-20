@@ -17927,6 +17927,13 @@
           },
           {
             "cli": {
+              "valueName": "REF"
+            },
+            "help": "The human's decision that lets a round past the policy's review round cap (`reviews.max_rounds`) be written: one line, `guillotine#<digits>`, `MEM-<id>` or an `https://` URL. Stored with the actor as `escalation`, and a close keeps it; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded in the finding's stage is refused with or without it",
+            "name": "escalation"
+          },
+          {
+            "cli": {
               "valueName": "TEXT"
             },
             "domain": {
@@ -18071,6 +18078,7 @@
           "REPO_INVALID",
           "REPO_LOCK_UNAVAILABLE",
           "REPO_UNAVAILABLE",
+          "REVIEW_ROUND_CONFLICT",
           "ROLE_INVALID",
           "SCENARIO_NOT_FOUND",
           "STORAGE_FILE_CONFLICT",
@@ -18135,6 +18143,13 @@
             ],
             "code": "INPUT_INVALID",
             "description": "`--introduced-rev` names the commit that introduced the defect: the value `self` is refused (to record a defect found in one's own work, set `--actor`)."
+          },
+          {
+            "arguments": [
+              "escalation"
+            ],
+            "code": "FINDING_ARGUMENT_INVALID",
+            "description": "`--escalation` names the human's decision an over-cap round rests on: one line, `guillotine#<digits>`, `MEM-<id>` or an `https://` URL (reason `ESCALATION_SHAPE`); whether it lifts the round reads the policy's `reviews.max_rounds` (`ESCALATION_UNNEEDED`)."
           }
         ],
         "x-canon": {
@@ -18170,6 +18185,26 @@
               "introducedRev": "self",
               "round": 1,
               "seq": 2,
+              "severity": "note",
+              "summary": "Token is logged"
+            }
+          ],
+          [
+            {
+              "actor": "alice",
+              "change": "add-login",
+              "escalation": "x",
+              "round": 4,
+              "seq": 1,
+              "severity": "note",
+              "summary": "Token is logged"
+            },
+            {
+              "actor": "alice",
+              "change": "add-login",
+              "escalation": "guillotine#",
+              "round": 4,
+              "seq": 1,
               "severity": "note",
               "summary": "Token is logged"
             }
@@ -18410,6 +18445,10 @@
                   "rejected",
                   "deferred"
                 ],
+                "type": "string"
+              },
+              "escalation": {
+                "description": "The human's decision that lets a round past the policy's review round cap (`reviews.max_rounds`) be written: one line, `guillotine#<digits>`, `MEM-<id>` or an `https://` URL. Stored with the actor as `escalation`, and a close keeps it; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded in the finding's stage is refused with or without it",
                 "type": "string"
               },
               "fileRef": {
@@ -25688,6 +25727,7 @@
                 "domain",
                 "ended_at",
                 "environment",
+                "escalation",
                 "event",
                 "event_id",
                 "event_type",
@@ -25770,6 +25810,7 @@
                 "sha",
                 "source_digest",
                 "source_task_id",
+                "stage",
                 "started_at",
                 "state",
                 "status",
@@ -26147,6 +26188,9 @@
               "environment": {
                 "description": "a member of the records of: evidence"
               },
+              "escalation": {
+                "description": "a member of the records of: finding"
+              },
               "event": {
                 "description": "a member of the records of: workflow_event"
               },
@@ -26392,6 +26436,9 @@
               },
               "source_task_id": {
                 "description": "a member of the records of: strategy_item"
+              },
+              "stage": {
+                "description": "a member of the records of: finding"
               },
               "started_at": {
                 "description": "a member of the records of: run"
@@ -29573,6 +29620,13 @@
           },
           {
             "cli": {
+              "valueName": "REF"
+            },
+            "help": "The human's decision that lets a round past the policy's review round cap (`reviews.max_rounds`) be written: one line, `guillotine#<digits>`, `MEM-<id>` or an `https://` URL. Stored with the actor as `plan.escalation`; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded is refused with or without it",
+            "name": "escalation"
+          },
+          {
+            "cli": {
               "env": "CANON_SESSION",
               "valueName": "SESSION_ID"
             },
@@ -29651,6 +29705,7 @@
           "REVIEW_ARTIFACT_STALE",
           "REVIEW_ARTIFACT_UNAVAILABLE",
           "REVIEW_DENIED",
+          "REVIEW_ROUND_CONFLICT",
           "ROLE_INVALID",
           "STORAGE_FILE_CONFLICT",
           "STORAGE_MIGRATION_REQUIRED",
@@ -29714,6 +29769,13 @@
             ],
             "code": "INPUT_INVALID",
             "description": "A plan review names the reviewer's own session: `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set), since a delegated approval compares it with the sessions that wrote the brief (`SELF_REVIEW`); a `--session` that differs from the harness's is refused."
+          },
+          {
+            "arguments": [
+              "escalation"
+            ],
+            "code": "REVIEW_ARGUMENT_INVALID",
+            "description": "`--escalation` names the human's decision an over-cap round rests on: one line, `guillotine#<digits>`, `MEM-<id>` or an `https://` URL (reason `ESCALATION_SHAPE`); whether it lifts the round reads the policy's `reviews.max_rounds` (`ESCALATION_UNNEEDED`)."
           }
         ],
         "x-canon": {
@@ -29749,6 +29811,17 @@
               "digest": "add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
               "round": 1,
               "verdict": "approve"
+            }
+          ],
+          [
+            {
+              "actor": "alice",
+              "change": "add-login",
+              "digest": "add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              "escalation": "x",
+              "round": 4,
+              "session": "s1",
+              "verdict": "revise"
             }
           ]
         ],
@@ -29878,6 +29951,10 @@
               "digest": {
                 "description": "The digest of the brief the reviewer read, as `<change>=<sha256:digest>` (`canon briefs get <change> --body` prints it). A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused",
                 "pattern": "^[^=]+=sha256:[^\u0000]*$",
+                "type": "string"
+              },
+              "escalation": {
+                "description": "The human's decision that lets a round past the policy's review round cap (`reviews.max_rounds`) be written: one line, `guillotine#<digits>`, `MEM-<id>` or an `https://` URL. Stored with the actor as `plan.escalation`; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded is refused with or without it",
                 "type": "string"
               },
               "project": {
@@ -50001,7 +50078,7 @@
               },
               {
                 "fix": "Fix the policy file the message names, then run the command again.",
-                "meaning": "`.canon/policy.yaml` is present but unusable: its `adapter_capabilities` section, or the `approval.allowed_signers` setting a `strategies rollback` reads (or the allowed-signers file it names), is malformed",
+                "meaning": "`.canon/policy.yaml` is present but unusable: its `adapter_capabilities` section, or the `approval.allowed_signers` setting a `strategies rollback` reads (or the allowed-signers file it names), is malformed; or, for `reviews brief` and `findings create`, the file does not parse or its `reviews` section is malformed (`field` `/reviews`), so canon cannot read the review round cap",
                 "reason": "POLICY"
               },
               {
@@ -50559,8 +50636,20 @@
           },
           {
             "code": "FINDING_ARGUMENT_INVALID",
-            "fix": "Correct the `canon findings` argument that is empty, malformed or out of range.",
-            "meaning": "a `finding` argument is empty, malformed or out of range",
+            "fix": "Correct the `canon findings` argument that is empty, malformed or out of range; for `--escalation`, read the reason.",
+            "meaning": "a `finding` argument is empty, malformed or out of range, or `findings create --escalation` is malformed or lifts nothing (the reason names which)",
+            "reasons": [
+              {
+                "fix": "Pass the reference of the human's decision in one of the three shapes.",
+                "meaning": "`findings create --escalation` is blank, more than one line, or none of `guillotine#<digits>`, `MEM-<id>` and an `https://` URL; nothing was written",
+                "reason": "ESCALATION_SHAPE"
+              },
+              {
+                "fix": "Drop --escalation and run the command again.",
+                "meaning": "`findings create --escalation` was given for a round within the policy's `reviews.max_rounds`, or the policy sets no cap: an escalation is recorded only when it lifts a round past the cap; nothing was written",
+                "reason": "ESCALATION_UNNEEDED"
+              }
+            ],
             "refused": true,
             "retryable": false
           },
@@ -51672,8 +51761,20 @@
           },
           {
             "code": "REVIEW_ARGUMENT_INVALID",
-            "fix": "Add the missing `canon reviews` argument or drop the one that contradicts another.",
-            "meaning": "a `reviews scenario` or `reviews change` argument is missing or contradicts another",
+            "fix": "Add the missing `canon reviews` argument or drop the one that contradicts another; for `--escalation`, read the reason.",
+            "meaning": "a `reviews scenario`, `reviews change` or `reviews brief` argument is missing or contradicts another, or `reviews brief --escalation` is malformed or lifts nothing (the reason names which)",
+            "reasons": [
+              {
+                "fix": "Pass the reference of the human's decision in one of the three shapes.",
+                "meaning": "`reviews brief --escalation` is blank, more than one line, or none of `guillotine#<digits>`, `MEM-<id>` and an `https://` URL; nothing was written",
+                "reason": "ESCALATION_SHAPE"
+              },
+              {
+                "fix": "Drop --escalation and run the command again.",
+                "meaning": "`reviews brief --escalation` was given for a round within the policy's `reviews.max_rounds`, or the policy sets no cap: an escalation is recorded only when it lifts a round past the cap; nothing was written",
+                "reason": "ESCALATION_UNNEEDED"
+              }
+            ],
             "refused": true,
             "retryable": false
           },
@@ -51726,6 +51827,25 @@
                 "fix": "Run from an independent session and pass `--session <your session id>`, set `CANON_SESSION`, or run under a harness that sets `PI_SESSION_ID`, `CLAUDE_SESSION_ID`, or `ANTIGRAVITY_CONVERSATION_ID`.",
                 "meaning": "a signed `reviews scenario` or `reviews change` was invoked without a session (`--session`, `CANON_SESSION`, or a harness session variable); nothing was written",
                 "reason": "SESSION_REQUIRED"
+              }
+            ],
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "REVIEW_ROUND_CONFLICT",
+            "fix": "Read the reason: past the cap, escalate to the human and record the round with --escalation; backward, record the round the message names.",
+            "meaning": "`reviews brief` or `findings create` names a round the policy's review round cap (`reviews.max_rounds`) refuses: past the cap with no escalation, or lower than a round already recorded in the stage; nothing was written (the reason, `OVER_CAP` or `BACKWARD`, names which)",
+            "reasons": [
+              {
+                "fix": "Record the round the message names: the highest one again (a finding, or a plan review of a digest already reviewed at it) or the next one.",
+                "meaning": "the round is lower than the highest round already recorded for the change in its stage (plan reviews and plan-stage findings, or code-stage findings, staged ones included), or a plan review repeats the highest plan round for a brief digest no plan review of that round bound; an escalation does not lift it",
+                "reason": "BACKWARD"
+              },
+              {
+                "fix": "Escalate to the human, then record the round again with `--escalation <ref>` naming the decision (`guillotine#<digits>`, `MEM-<id>` or an `https://` URL).",
+                "meaning": "the round is past the policy's `reviews.max_rounds` for its stage and the call names no escalation; the team rule sends the open blockers to the human after the last round",
+                "reason": "OVER_CAP"
               }
             ],
             "refused": true,
@@ -52194,6 +52314,11 @@
                 "fix": "Close the blocker finding (`canon findings close`) once it is fixed, then run `canon subjects move` again.",
                 "meaning": "an open `blocker` finding sits on a change the subject adopts, and the review policy blocks the transition on open findings",
                 "reason": "OPEN_BLOCKER"
+              },
+              {
+                "fix": "Escalate the open blockers to the human, record the next round of that stage with `--escalation <ref>` naming the decision (`canon reviews brief` or `canon findings create`), then run `canon subjects move` again.",
+                "meaning": "a change the subject answers for holds a review round past the policy's `reviews.max_rounds` that no escalated record covers (`review-round-cap`); a status override does not waive it",
+                "reason": "REVIEW_ROUND_CAP"
               }
             ],
             "refused": true,
