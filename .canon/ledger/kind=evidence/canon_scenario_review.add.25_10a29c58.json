@@ -1,0 +1,26 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a28f33-0e19-76b3-bc9c-9c532c65713f"
+  },
+  "at": "2026-12-20T17:14:27.062119Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "518401b5b8650dd8f111bb4a1bd33ab19f9002dd",
+  "digest": "sha256:7f99b4191aaf0fbbc1b3241687d08f93e7b3725457bb7886ebc7e17169ed5e72",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo test -p canon-gate --lib spec_coverage::tests::only_a_signed_latest_review_per_reviewer_qualifies"
+  },
+  "evidence_sha": "d748d920904dc4b9a6d84014684f8dc333cad755",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 920,
+  "scenario_id": "review.add.25",
+  "schema": 3,
+  "staging_id": "334108f2",
+  "verification": "faithful",
+  "worktree_dirty": false
+}
