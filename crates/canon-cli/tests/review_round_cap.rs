@@ -1,0 +1,921 @@
+//! The review round cap (0.61 `canon-0-61-review-round-cap`, scenarios `review.round-cap.01-10`) against the built `canon` binary:
+//! `reviews.max_rounds` in `.canon/policy.yaml`, the round checks of `canon reviews brief` and `canon findings create`, the stored
+//! finding `stage` and `--escalation`, the `review-round-cap` gate check and ship guard, and the starter policy. The tests read machine
+//! fields (codes, reasons, fields, exit values, stored records, violation subjects), never the wording of a message.
+//!
+//! Tests are named by scenario id (`review_round_cap_04_…` proves `review.round-cap.04`).
+
+#[path = "support/hermetic.rs"]
+mod hermetic;
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::process::{Command, Output};
+
+use chrono::{DateTime, SecondsFormat, Utc};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use tempfile::TempDir;
+
+const CHANGE: &str = "add-login";
+const CAP: &str = "reviews:\n  max_rounds: 3\n";
+const DELEGATION: &str = "\ndelegation:\n  - approver: Ana\n    to: orchestrator\n    acts: [brief-approve]\n    requires: clean-plan-review\n";
+
+fn git(repo: &Path, args: &[&str]) {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(repo)
+        .output()
+        .expect("spawn git");
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+fn run(repo: &Path, args: &[&str]) -> Output {
+    hermetic::canon()
+        .args(args)
+        .current_dir(repo)
+        .output()
+        .expect("spawn canon binary")
+}
+
+fn text(out: &Output) -> String {
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    )
+}
+
+fn ok(repo: &Path, args: &[&str]) -> Output {
+    let out = run(repo, args);
+    assert!(out.status.success(), "{args:?}: {}", text(&out));
+    out
+}
+
+fn json_of(out: &Output) -> Value {
+    serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|e| panic!("stdout is not JSON ({e}): {}", text(out)))
+}
+
+/// The exit, code, reason and field of a refusal.
+fn refusal(out: &Output) -> (Option<i32>, String, String, String) {
+    let body = json_of(out);
+    let error = &body["error"];
+    let field = |name: &str| error[name].as_str().unwrap_or_default().to_string();
+    (
+        out.status.code(),
+        field("code"),
+        field("reason"),
+        field("field"),
+    )
+}
+
+fn brief() -> String {
+    "# Change\n\n\
+## Intent\n\nChange\n\nVisitors lose their cart when they switch devices.\n\n\
+## Desired outcome\n\nA visitor who signs in sees the saved cart. ==**The cart follows the account.**==\n\n\
+## User flow\n\n1. F1 The visitor sees the form → submits credentials → lands on the catalog. ==**Only a valid sign-in opens a session.**==\n\n\
+## Step detail\n\n### F1 Submit\n\nThe server issues the session. ==**The password is never logged.**==\n\n\
+## Acceptance\n\n- F1: valid credentials open the catalog and set a session cookie. ==**F1 is the happy path.**==\n\n\
+## Questions and assumptions\n\nNone.\n\n\
+## Out of scope\n\nSocial sign-in.\n"
+        .to_string()
+}
+
+fn brief_path(repo: &Path, change: &str) -> std::path::PathBuf {
+    repo.join(format!(".canon/changes/{change}/brief.md"))
+}
+
+fn attribute(repo: &Path, change: &str) {
+    ok(
+        repo,
+        &[
+            "briefs",
+            "attribute",
+            change,
+            "--actor",
+            "author",
+            "--session",
+            "author-session",
+        ],
+    );
+}
+
+/// Create `change` on the subject `demo`, written and attributed by `author`.
+fn create_change(repo: &Path, change: &str) {
+    ok(
+        repo,
+        &[
+            "changes",
+            "create",
+            "--actor",
+            "author",
+            "--session",
+            "author-session",
+            "--id",
+            change,
+            "--subject",
+            "demo",
+            "--title",
+            change,
+        ],
+    );
+    std::fs::write(brief_path(repo, change), brief()).unwrap();
+    attribute(repo, change);
+}
+
+/// A git repository set up by `canon init` (whose starter policy caps review rounds at 3), with the subject `demo` and the change
+/// `add-login`.
+fn repo() -> TempDir {
+    let dir = TempDir::new().unwrap();
+    let repo = dir.path();
+    git(repo, &["init", "-q", "-b", "main"]);
+    git(repo, &["config", "user.name", "t"]);
+    git(repo, &["config", "user.email", "t@example.com"]);
+    git(repo, &["commit", "-q", "--allow-empty", "-m", "x"]);
+    ok(repo, &["init", "--no-harness", "--no-agents-md"]);
+    ok(
+        repo,
+        &[
+            "subjects", "create", "--id", "demo", "--domain", "dev", "--title", "Demo",
+        ],
+    );
+    create_change(repo, CHANGE);
+    assert!(policy(repo).contains(CAP), "{}", policy(repo));
+    dir
+}
+
+fn policy(repo: &Path) -> String {
+    std::fs::read_to_string(repo.join(".canon/policy.yaml")).unwrap()
+}
+
+fn set_policy(repo: &Path, text: &str) {
+    std::fs::write(repo.join(".canon/policy.yaml"), text).unwrap();
+}
+
+/// Take the `reviews:` section out of the policy.
+fn uncap(repo: &Path) {
+    let text = policy(repo);
+    assert!(text.contains(CAP), "{text}");
+    set_policy(repo, &text.replace(CAP, ""));
+}
+
+/// Put `reviews: { max_rounds: 3 }` back.
+fn recap(repo: &Path) {
+    set_policy(repo, &format!("{}\n{CAP}", policy(repo)));
+}
+
+fn digest(repo: &Path, change: &str) -> String {
+    json_of(&ok(repo, &["briefs", "get", change, "--body", "--json"]))["data"]["digest"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+/// `canon reviews brief <change>` by `actor` in session `s-<actor>`, verdict revise, bound to the brief's digest now, with `extra`.
+fn review(repo: &Path, change: &str, actor: &str, round: u32, extra: &[&str]) -> Output {
+    review_of(repo, change, &digest(repo, change), actor, round, extra)
+}
+
+/// [`review`] bound to `digest` as given.
+fn review_of(
+    repo: &Path,
+    change: &str,
+    digest: &str,
+    actor: &str,
+    round: u32,
+    extra: &[&str],
+) -> Output {
+    let bound = format!("{change}={digest}");
+    let session = format!("s-{actor}");
+    let round = round.to_string();
+    let mut args = vec![
+        "reviews",
+        "brief",
+        change,
+        "--as",
+        "reviewer",
+        "--actor",
+        actor,
+        "--session",
+        &session,
+        "--round",
+        &round,
+        "--verdict",
+        "revise",
+        "--digest",
+        &bound,
+    ];
+    args.extend_from_slice(extra);
+    args.push("--json");
+    run(repo, &args)
+}
+
+/// The id of the review a successful `review` wrote.
+fn reviewed(out: &Output) -> String {
+    assert!(out.status.success(), "{}", text(out));
+    json_of(out)["data"]["reviewId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no reviewId: {}", text(out)))
+        .to_string()
+}
+
+/// `canon findings create` of a note on `change` by `rev-f`, with `extra`.
+fn finding(repo: &Path, change: &str, round: u32, seq: u32, extra: &[&str]) -> Output {
+    let (round, seq) = (round.to_string(), seq.to_string());
+    let mut args = vec![
+        "findings",
+        "create",
+        "--change",
+        change,
+        "--round",
+        &round,
+        "--seq",
+        &seq,
+        "--severity",
+        "note",
+        "--actor",
+        "rev-f",
+        "--summary",
+        "a note",
+    ];
+    args.extend_from_slice(extra);
+    args.push("--json");
+    run(repo, &args)
+}
+
+fn records_under(dir: &Path) -> Vec<Value> {
+    let mut found = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.extension().is_some_and(|ext| ext == "json") {
+                found.push(serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap());
+            }
+        }
+    }
+    found
+}
+
+/// Every stored review (ledger and archive).
+fn reviews(repo: &Path) -> Vec<Value> {
+    let mut all = records_under(&repo.join(".canon/ledger/kind=review"));
+    all.extend(records_under(&repo.join(".canon/archive/kind=review")));
+    all
+}
+
+/// The latest committed version of finding `<change>_<round>_<seq>`.
+fn committed_finding(repo: &Path, change: &str, round: u32, seq: u32) -> Value {
+    records_under(&repo.join(".canon/ledger/kind=finding"))
+        .into_iter()
+        .filter(|f| f["change_id"] == change && f["round"] == round && f["seq"] == seq)
+        .max_by(|a, b| a["at"].as_str().cmp(&b["at"].as_str()))
+        .unwrap_or_else(|| panic!("no committed finding {change}_{round}_{seq}"))
+}
+
+/// The files of the ledger, its staging area and the archive, with their bytes.
+fn store(repo: &Path) -> BTreeMap<String, Vec<u8>> {
+    let mut out = BTreeMap::new();
+    for root in [".canon/ledger", ".canon/archive"] {
+        let mut stack = vec![repo.join(root)];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    out.insert(
+                        path.strip_prefix(repo).unwrap().display().to_string(),
+                        std::fs::read(&path).unwrap(),
+                    );
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `canon gate check --json`'s violations.
+fn violations(repo: &Path) -> Vec<Value> {
+    let out = run(repo, &["gate", "check", "--json"]);
+    json_of(&out)["data"]["violations"]
+        .as_array()
+        .unwrap_or_else(|| panic!("no violations array: {}", text(&out)))
+        .clone()
+}
+
+/// The subjects of the `review-round-cap` violations, sorted.
+fn cap_subjects(repo: &Path) -> Vec<String> {
+    let mut subjects: Vec<String> = violations(repo)
+        .iter()
+        .filter(|v| v["class"] == "review-round-cap")
+        .map(|v| v["subject"].as_str().unwrap().to_string())
+        .collect();
+    subjects.sort();
+    subjects
+}
+
+/// The reasons a refusal names: its own and each detail's.
+fn reasons(out: &Output) -> Vec<String> {
+    let body = json_of(out);
+    let error = &body["error"];
+    std::iter::once(&error["reason"])
+        .chain(
+            error["details"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|d| &d["reason"]),
+        )
+        .filter_map(|reason| reason.as_str().map(str::to_string))
+        .collect()
+}
+
+fn commit_all(repo: &Path) {
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-q", "--allow-empty", "-m", "snapshot"]);
+}
+
+/// One more version of subject `id`, as `subjects move` writes it: the newest version with the status, time and change list given.
+fn plant_subject(repo: &Path, id: &str, status: &str, at: DateTime<Utc>, changes: &[&str]) {
+    let dir = repo.join(".canon/ledger/kind=subject");
+    let mut newest: Option<Value> = None;
+    for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+        let version: Value =
+            serde_json::from_str(&std::fs::read_to_string(entry.path()).unwrap()).unwrap();
+        if version["subject_id"] == id
+            && newest
+                .as_ref()
+                .is_none_or(|best| version["at"].as_str() > best["at"].as_str())
+        {
+            newest = Some(version);
+        }
+    }
+    let mut version = newest.expect("the subject has a version");
+    version["status"] = json!(status);
+    version["at"] = json!(at.to_rfc3339_opts(SecondsFormat::Micros, true));
+    version["change_ids"] = json!(changes);
+    canon_store::envelope_check::seal_record(canon_model::RecordKind::Subject, &mut version)
+        .unwrap();
+    let digest: String = Sha256::digest(serde_json::to_vec(&version).unwrap())
+        .iter()
+        .take(4)
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    std::fs::write(
+        dir.join(format!("{id}_{digest}.json")),
+        serde_json::to_string_pretty(&version).unwrap(),
+    )
+    .unwrap();
+}
+
+// ── F1 ──
+
+/// review.round-cap.01: with `reviews: { max_rounds: 3 }` the gate reports no `policy-keys` violation, round 3 is written and round 4
+/// refused; without the section round 7 is written as before.
+#[test]
+fn review_round_cap_01_a_cap_in_policy_is_read_and_enforced_and_without_it_rounds_are_unlimited() {
+    let dir = repo();
+    let r = dir.path();
+    let all = violations(r);
+    assert!(
+        !all.iter().any(|v| v["subject"] == "reviews"),
+        "`reviews` is a known key: {all:?}"
+    );
+    assert!(cap_subjects(r).is_empty(), "{all:?}");
+    reviewed(&review(r, CHANGE, "r1", 3, &[]));
+    let before = store(r);
+    let over = review(r, CHANGE, "r1", 4, &[]);
+    assert_eq!(
+        refusal(&over),
+        (
+            Some(2),
+            "REVIEW_ROUND_CONFLICT".into(),
+            "OVER_CAP".into(),
+            "/round".into()
+        ),
+        "{}",
+        text(&over)
+    );
+    assert_eq!(store(r), before, "a refused round writes nothing");
+
+    let open = repo();
+    let r = open.path();
+    uncap(r);
+    let id = reviewed(&review(r, CHANGE, "r1", 7, &[]));
+    let stored = reviews(r)
+        .into_iter()
+        .find(|review| review["review_id"] == id.as_str())
+        .unwrap();
+    assert_eq!(stored["plan"]["round"], 7, "{stored}");
+    assert!(stored["plan"].get("escalation").is_none(), "{stored}");
+}
+
+/// review.round-cap.02: each malformed `reviews:` section is one `review-round-cap` violation, and it and an unparsable policy make
+/// both write commands refuse with `CONFIG_INVALID` reason `POLICY`, writing nothing.
+#[test]
+fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_writes_and_is_one_violation(
+) {
+    let dir = repo();
+    let r = dir.path();
+    let base = policy(r).replace(CAP, "");
+    let bound = digest(r, CHANGE);
+    let before = store(r);
+    for section in [
+        "reviews: null\n",
+        "reviews: {}\n",
+        "reviews:\n  max_rounds: 0\n",
+        "reviews:\n  max_rounds: -1\n",
+        "reviews:\n  max_rounds: 2.5\n",
+        "reviews:\n  max_rounds: \"3\"\n",
+        "reviews:\n  max_rounds: 3\n  per_stage: true\n",
+    ] {
+        set_policy(r, &format!("{base}\n{section}"));
+        assert_eq!(cap_subjects(r), ["reviews"], "{section}");
+        for out in [
+            review_of(r, CHANGE, &bound, "r1", 1, &[]),
+            finding(r, CHANGE, 1, 1, &[]),
+        ] {
+            assert_eq!(
+                refusal(&out),
+                (
+                    Some(2),
+                    "CONFIG_INVALID".into(),
+                    "POLICY".into(),
+                    "/reviews".into()
+                ),
+                "{section}: {}",
+                text(&out)
+            );
+        }
+    }
+    set_policy(r, &format!("{base}\nreviews: [unclosed\n"));
+    for out in [
+        review_of(r, CHANGE, &bound, "r1", 1, &[]),
+        finding(r, CHANGE, 1, 1, &[]),
+    ] {
+        let (exit, code, reason, _) = refusal(&out);
+        assert_eq!(
+            (exit, code.as_str(), reason.as_str()),
+            (Some(2), "CONFIG_INVALID", "POLICY"),
+            "{}",
+            text(&out)
+        );
+    }
+    assert_eq!(store(r), before, "nothing was written");
+}
+
+// ── F2 ──
+
+/// review.round-cap.03: two reviewers record round 3 on one digest, round 4 is written with `--escalation guillotine#1` and stores it
+/// with its actor, the delegation hint for round 4 names `--escalation`, and a finding naming the archived round-1 plan review is a
+/// plan-stage finding.
+#[test]
+fn review_round_cap_03_plan_reviews_at_the_cap_are_written_and_an_over_cap_round_with_an_escalation(
+) {
+    let dir = repo();
+    let r = dir.path();
+    set_policy(r, &format!("{}{DELEGATION}", policy(r)));
+    ok(
+        r,
+        &["policy", "approve", "--approver", "Ana", "--note", "ok"],
+    );
+
+    let first = reviewed(&review(r, CHANGE, "r1", 1, &[]));
+    reviewed(&review(r, CHANGE, "r1", 2, &[]));
+    assert!(
+        records_under(&r.join(".canon/archive/kind=review"))
+            .iter()
+            .any(|review| review["review_id"] == first.as_str()),
+        "the reviewer's next plan review archived round 1"
+    );
+    let plan_finding = finding(r, CHANGE, 2, 1, &["--review", &first]);
+    assert!(plan_finding.status.success(), "{}", text(&plan_finding));
+    assert_eq!(committed_finding(r, CHANGE, 2, 1)["stage"], "plan");
+
+    let third_a = reviewed(&review(r, CHANGE, "r1", 3, &[]));
+    let third_b = reviewed(&review(r, CHANGE, "r2", 3, &[]));
+    let stored = reviews(r);
+    for id in [&third_a, &third_b] {
+        assert!(
+            stored
+                .iter()
+                .any(|review| review["review_id"] == id.as_str() && review["plan"]["round"] == 3),
+            "{id}"
+        );
+    }
+
+    let status = text(&ok(r, &["status", "--as", "planner"]));
+    assert!(
+        status.contains("--round 4 --escalation <ref>"),
+        "the next-round hint names the escalation: {status}"
+    );
+
+    let fourth = reviewed(&review(
+        r,
+        CHANGE,
+        "r1",
+        4,
+        &["--escalation", "guillotine#1"],
+    ));
+    let record = reviews(r)
+        .into_iter()
+        .find(|review| review["review_id"] == fourth.as_str())
+        .unwrap();
+    assert_eq!(
+        record["plan"]["escalation"],
+        json!({"ref": "guillotine#1", "actor": "r1"}),
+        "{record}"
+    );
+}
+
+/// review.round-cap.04: with cap 3, round 4 without an escalation is `OVER_CAP`; after the brief is edited past round 2, rounds 1 and 2
+/// on the new digest are `BACKWARD`; an escalation within the cap or without a cap is `ESCALATION_UNNEEDED`, and `x` is
+/// `ESCALATION_SHAPE`. Nothing is written.
+#[test]
+fn review_round_cap_04_over_cap_and_backward_plan_rounds_and_unneeded_or_malformed_escalations_are_refused(
+) {
+    let dir = repo();
+    let r = dir.path();
+    reviewed(&review(r, CHANGE, "r1", 1, &[]));
+    reviewed(&review(r, CHANGE, "r1", 2, &[]));
+    std::fs::write(
+        brief_path(r, CHANGE),
+        brief().replace("Social sign-in.", "Social sign-in and passkeys."),
+    )
+    .unwrap();
+    attribute(r, CHANGE);
+    let before = store(r);
+    let refused = |out: Output, code: &str, reason: &str, field: &str| {
+        assert_eq!(
+            refusal(&out),
+            (Some(2), code.into(), reason.into(), field.into()),
+            "{}",
+            text(&out)
+        );
+    };
+    refused(
+        review(r, CHANGE, "r2", 4, &[]),
+        "REVIEW_ROUND_CONFLICT",
+        "OVER_CAP",
+        "/round",
+    );
+    for round in [1, 2] {
+        refused(
+            review(r, CHANGE, "r2", round, &[]),
+            "REVIEW_ROUND_CONFLICT",
+            "BACKWARD",
+            "/round",
+        );
+    }
+    refused(
+        review(r, CHANGE, "r2", 3, &["--escalation", "guillotine#1"]),
+        "REVIEW_ARGUMENT_INVALID",
+        "ESCALATION_UNNEEDED",
+        "/escalation",
+    );
+    refused(
+        review(r, CHANGE, "r2", 4, &["--escalation", "x"]),
+        "REVIEW_ARGUMENT_INVALID",
+        "ESCALATION_SHAPE",
+        "/escalation",
+    );
+    assert_eq!(store(r), before, "nothing was written");
+
+    uncap(r);
+    refused(
+        review(r, CHANGE, "r2", 3, &["--escalation", "guillotine#1"]),
+        "REVIEW_ARGUMENT_INVALID",
+        "ESCALATION_UNNEEDED",
+        "/escalation",
+    );
+    assert_eq!(store(r), before, "nothing was written");
+}
+
+// ── F3 ──
+
+/// review.round-cap.05: with the plan stage at round 3, a code-stage finding starts at round 1, a round-4 code finding is written with
+/// `--escalation MEM-VIV-2612-0000-0`, its close keeps the escalation and the stage, and `review-round-cap` passes.
+#[test]
+fn review_round_cap_05_findings_count_rounds_per_stage_store_their_stage_and_keep_an_escalation_through_close(
+) {
+    let dir = repo();
+    let r = dir.path();
+    for round in 1..=3 {
+        reviewed(&review(r, CHANGE, "r1", round, &[]));
+    }
+    let code_one = finding(r, CHANGE, 1, 1, &[]);
+    assert!(code_one.status.success(), "{}", text(&code_one));
+    assert_eq!(committed_finding(r, CHANGE, 1, 1)["stage"], "code");
+
+    let escalated = finding(r, CHANGE, 4, 1, &["--escalation", "MEM-VIV-2612-0000-0"]);
+    assert!(escalated.status.success(), "{}", text(&escalated));
+    let written = committed_finding(r, CHANGE, 4, 1);
+    let escalation = json!({"ref": "MEM-VIV-2612-0000-0", "actor": "rev-f"});
+    assert_eq!(
+        (&written["stage"], &written["escalation"]),
+        (&json!("code"), &escalation),
+        "{written}"
+    );
+
+    ok(
+        r,
+        &[
+            "findings",
+            "close",
+            &format!("{CHANGE}_4_1"),
+            "--disposition",
+            "rejected",
+            "--reason",
+            "works as designed",
+        ],
+    );
+    let closed = committed_finding(r, CHANGE, 4, 1);
+    assert_eq!(
+        (
+            &closed["disposition"],
+            &closed["stage"],
+            &closed["escalation"]
+        ),
+        (&json!("rejected"), &json!("code"), &escalation),
+        "{closed}"
+    );
+    assert!(cap_subjects(r).is_empty());
+}
+
+/// review.round-cap.06: with cap 3 and `write.promote: manual`, a staged round-2 code finding makes round 1 `BACKWARD`, an `--input`
+/// batch of round 2 then round 1 is refused at its second element, round 4 without an escalation is `OVER_CAP`, and an occupied seq is
+/// `FINDING_EXISTS` before any round check.
+#[test]
+fn review_round_cap_06_backward_and_over_cap_finding_rounds_are_refused_staged_findings_and_batch_order_included(
+) {
+    let dir = repo();
+    let r = dir.path();
+    let canon_yaml = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
+    assert!(canon_yaml.contains("promote: auto"), "{canon_yaml}");
+    std::fs::write(
+        r.join("canon.yaml"),
+        canon_yaml.replace("promote: auto", "promote: manual"),
+    )
+    .unwrap();
+    for round in [1, 2] {
+        let out = finding(r, CHANGE, round, 1, &[]);
+        assert!(out.status.success(), "{}", text(&out));
+    }
+    assert!(
+        records_under(&r.join(".canon/ledger/kind=finding")).is_empty(),
+        "the findings are staged"
+    );
+
+    let backward = finding(r, CHANGE, 1, 2, &[]);
+    assert_eq!(
+        refusal(&backward),
+        (
+            Some(2),
+            "REVIEW_ROUND_CONFLICT".into(),
+            "BACKWARD".into(),
+            "/round".into()
+        ),
+        "{}",
+        text(&backward)
+    );
+    let occupied = run(
+        r,
+        &[
+            "findings",
+            "create",
+            "--change",
+            CHANGE,
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--severity",
+            "note",
+            "--actor",
+            "rev-f",
+            "--summary",
+            "another note",
+            "--json",
+        ],
+    );
+    let (exit, code, _, _) = refusal(&occupied);
+    assert_eq!(
+        (exit, code.as_str()),
+        (Some(2), "FINDING_EXISTS"),
+        "the occupied seq comes first: {}",
+        text(&occupied)
+    );
+    let over = finding(r, CHANGE, 4, 1, &[]);
+    assert_eq!(
+        refusal(&over),
+        (
+            Some(2),
+            "REVIEW_ROUND_CONFLICT".into(),
+            "OVER_CAP".into(),
+            "/round".into()
+        ),
+        "{}",
+        text(&over)
+    );
+
+    let item = |round: u32| json!({"change": "batch-change", "round": round, "seq": 1, "severity": "note", "actor": "rev-f", "summary": "a note"});
+    let doc = json!([item(2), item(1)]).to_string();
+    let batch = run(r, &["findings", "create", "--input", &doc, "--json"]);
+    let body = json_of(&batch);
+    assert_eq!(body["error"]["code"], "BATCH_INCOMPLETE", "{body}");
+    let items = body["data"]["items"].as_array().expect("items");
+    assert_ne!(items[0]["status"], "failed", "{body}");
+    assert_eq!(
+        (
+            items[1]["status"].as_str(),
+            items[1]["error"]["code"].as_str(),
+            items[1]["error"]["reason"].as_str()
+        ),
+        (
+            Some("failed"),
+            Some("REVIEW_ROUND_CONFLICT"),
+            Some("BACKWARD")
+        ),
+        "{body}"
+    );
+}
+
+// ── F4 ──
+
+/// review.round-cap.07: with cap 3, an open change whose round 4 holds an escalated finding, a shipped change and a dropped change
+/// holding unescalated round-5 findings all pass `review-round-cap`.
+#[test]
+fn review_round_cap_07_escalated_over_cap_rounds_and_closed_changes_pass_review_round_cap() {
+    let dir = repo();
+    let r = dir.path();
+    create_change(r, "ship-it");
+    create_change(r, "drop-it");
+    uncap(r);
+    for change in [CHANGE, "ship-it", "drop-it"] {
+        let round = if change == CHANGE { 4 } else { 5 };
+        let out = finding(r, change, round, 1, &[]);
+        assert!(out.status.success(), "{}", text(&out));
+    }
+    recap(r);
+    assert_eq!(
+        cap_subjects(r),
+        ["add-login#code.4", "drop-it#code.5", "ship-it#code.5"],
+        "the unescalated rounds fail before anything else happens"
+    );
+
+    let escalated = finding(r, CHANGE, 4, 2, &["--escalation", "guillotine#7"]);
+    assert!(escalated.status.success(), "{}", text(&escalated));
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "ship-it",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go",
+        ],
+    );
+    commit_all(r);
+    plant_subject(
+        r,
+        "demo",
+        "shipped",
+        Utc::now(),
+        &[CHANGE, "ship-it", "drop-it"],
+    );
+    ok(
+        r,
+        &[
+            "changes",
+            "drop",
+            "drop-it",
+            "--reason",
+            "not building it",
+            "--ref",
+            "chat 2026-12-20",
+            "--approver",
+            "Ana",
+        ],
+    );
+    assert!(cap_subjects(r).is_empty(), "{:?}", violations(r));
+}
+
+/// review.round-cap.08: unescalated code findings at rounds 4 and 5 written before the cap fail `review-round-cap` as
+/// `<change>#code.4` and `<change>#code.5`, refuse the move to shipped with and without a status override, make a new escalated
+/// round 4 `BACKWARD` (an escalation lifts the cap, never a backward round), and are both cleared by one escalated round-5 finding;
+/// without the key the same ledger passes.
+#[test]
+fn review_round_cap_08_unescalated_over_cap_rounds_fail_and_block_shipping_until_one_later_escalation_covers_them(
+) {
+    let dir = repo();
+    let r = dir.path();
+    uncap(r);
+    for round in [4, 5] {
+        let out = finding(r, CHANGE, round, 1, &[]);
+        assert!(out.status.success(), "{}", text(&out));
+    }
+    assert!(
+        cap_subjects(r).is_empty(),
+        "without the key the ledger passes"
+    );
+    recap(r);
+    assert_eq!(cap_subjects(r), ["add-login#code.4", "add-login#code.5"]);
+
+    plant_subject(r, "demo", "verifying", Utc::now(), &[CHANGE]);
+    for extra in [&[][..], &["--override-reason", "ship it anyway"][..]] {
+        let mut args = vec!["subjects", "move", "demo", "--to", "shipped"];
+        args.extend_from_slice(extra);
+        args.push("--json");
+        let out = run(r, &args);
+        assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+        assert!(
+            reasons(&out)
+                .iter()
+                .any(|reason| reason == "REVIEW_ROUND_CAP"),
+            "{extra:?}: {}",
+            text(&out)
+        );
+    }
+
+    let backward = finding(r, CHANGE, 4, 2, &["--escalation", "guillotine#9"]);
+    assert_eq!(
+        refusal(&backward),
+        (
+            Some(2),
+            "REVIEW_ROUND_CONFLICT".into(),
+            "BACKWARD".into(),
+            "/round".into()
+        ),
+        "{}",
+        text(&backward)
+    );
+    let escalated = finding(
+        r,
+        CHANGE,
+        5,
+        2,
+        &["--escalation", "https://example.com/decision/1"],
+    );
+    assert!(escalated.status.success(), "{}", text(&escalated));
+    assert!(cap_subjects(r).is_empty(), "{:?}", violations(r));
+}
+
+// ── F5 ──
+
+/// review.round-cap.09: `canon init` writes `reviews: { max_rounds: 3 }` into a new repository's policy, which the gate reads as a
+/// known, well-formed section.
+#[test]
+fn review_round_cap_09_canon_init_writes_reviews_max_rounds_3_into_a_new_policy() {
+    let dir = TempDir::new().unwrap();
+    let r = dir.path();
+    ok(r, &["init", "--no-harness", "--no-agents-md"]);
+    let text = policy(r);
+    assert!(text.contains(&format!("\n{CAP}")), "{text}");
+    let all = violations(r);
+    assert!(
+        !all.iter()
+            .any(|v| v["subject"] == "reviews" || v["class"] == "review-round-cap"),
+        "{all:?}"
+    );
+}
+
+/// review.round-cap.10: `canon migrate` on a repository whose policy has no `reviews:` adds none, and the policy's bytes and digest
+/// are unchanged.
+#[test]
+fn review_round_cap_10_canon_migrate_leaves_an_existing_policy_without_reviews_unchanged() {
+    let dir = repo();
+    let r = dir.path();
+    uncap(r);
+    commit_all(r);
+    let before = std::fs::read(r.join(".canon/policy.yaml")).unwrap();
+    let preview = json_of(&ok(r, &["migrate", "--json"]));
+    if let Some(digest) = preview["data"]["planDigest"].as_str() {
+        ok(
+            r,
+            &["migrate", "--commit", "--plan-digest", digest, "--json"],
+        );
+    }
+    let after = std::fs::read(r.join(".canon/policy.yaml")).unwrap();
+    assert!(!String::from_utf8_lossy(&after).contains("reviews:"));
+    assert_eq!(
+        Sha256::digest(&after),
+        Sha256::digest(&before),
+        "the policy digest is unchanged"
+    );
+}

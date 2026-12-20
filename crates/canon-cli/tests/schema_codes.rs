@@ -454,6 +454,8 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "review.rs",
         &["reviews scenario", "reviews change", "reviews brief"],
     ),
+    // The review round cap (0.61): its refusals are built here and emitted by both round-taking commands.
+    ("round_cap.rs", &["reviews brief", "findings create"]),
     // Every code is next to its `human("canon selftest")`.
     // `open_index` builds the refusals of the index for both leaves; every other code is next to its emit.
     ("search/mod.rs", &["search", "trace"]),
