@@ -1,0 +1,33 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-20T11:26:36.318882Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:89696ac833369cdd56ae158800e0a07ea9dbe233f16083d80e812fce8e0fa710",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "Step 4 (failure): `--escalation` given while the round is within the cap and not backward is refused with `INPUT_INVALID` reason `CONSTRAINT`, field `/escalation`. An escalation is recorded only when it lifted something.",
+    "prefix": " what the reference points to.\n\n",
+    "suffix": "\n\nStep 5 (failure): A blank or m"
+  },
+  "file_ref": ".canon/changes/canon-0-61-review-round-cap/brief.md:63",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "resolution_sha": "afff2359154a2622767e58bc405c03451d1246cb",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MA9J43FVKNX20CMYRXHVGSJ8",
+  "reviewed_sha": "d0cdfb8cc923a3c56ce2f5403d19b3fe1caec20e",
+  "reviewer": "brief-reviewer-061",
+  "round": 1,
+  "schema": 3,
+  "seq": 9,
+  "severity": "should_fix",
+  "summary": "Step 4 uses INPUT_INVALID/CONSTRAINT, which cli_error.rs:357 reserves for rules between arguments, for a refusal that depends on the ledger and policy; it leaves --escalation without the key unspecified (today an unknown flag), omits the order against the unchanged path (review.rs:1002-1052, finding.rs:865-896 run before FINDING_EXISTS, so a retried identical write after a later round would turn BACKWARD instead of unchanged) and which reason wins when N is both over the cap and backward; rewrite the order as args, policy, unchanged, FINDING_EXISTS, OVER_CAP before BACKWARD, escalation not needed",
+  "worktree_dirty": false
+}

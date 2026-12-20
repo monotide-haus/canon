@@ -1,0 +1,33 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-20T11:23:11.001470Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:06680820f9b7a924d7462e24754b96619b16adcfebb095e9005a834bf12fe69c",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "Step 1: `canon findings create --change <C> --round N` applies the same checks as F2 with the same codes. Reason `OVER_CAP` applies when N > M. Reason `BACKWARD` applies when N is lower than the highest finding round already recorded for the change.",
+    "prefix": "ation`.\n\n### F3 Finding rounds\n\n",
+    "suffix": "\n\nStep 2: `--escalation <REF>` b"
+  },
+  "file_ref": ".canon/changes/canon-0-61-review-round-cap/brief.md:69",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "resolution_sha": "afff2359154a2622767e58bc405c03451d1246cb",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MA9J43FVKNX20CMYRXHVGSJ8",
+  "reviewed_sha": "d0cdfb8cc923a3c56ce2f5403d19b3fe1caec20e",
+  "reviewer": "brief-reviewer-061",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "blocker",
+  "summary": "a finding has no stage (--review is optional, finding.rs:809) and one change/round/seq namespace, so F3 and the F4 subject findings.<round> count plan-review findings and code-review findings together: after three plan rounds a code review can only use round 3 (BACKWARD below, OVER_CAP above) and gets no rounds of its own; rewrite to derive stage from the review named by --review (plan review => plan, else code), count and judge per change and stage, and add scenarios for it and for a finding with no --review",
+  "worktree_dirty": false
+}

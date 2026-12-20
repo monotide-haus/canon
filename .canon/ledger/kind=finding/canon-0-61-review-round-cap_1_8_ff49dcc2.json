@@ -1,0 +1,33 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-20T11:26:17.208812Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:7fcf12bbac52f0ce92d59dc1a0d40e769c06107bf268561b1b437dc06508c0f4",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "Step 2: It reports one violation per change and stage whose records include a plan review or finding with round > M and no escalation. The subject is `<change>#plan.<round>` or `<change>#findings.<round>`. The message names the records and the cap.",
+    "prefix": "ut the key it reports nothing.\n\n",
+    "suffix": "\n\nStep 3: Changes whose subject "
+  },
+  "file_ref": ".canon/changes/canon-0-61-review-round-cap/brief.md:81",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "resolution_sha": "afff2359154a2622767e58bc405c03451d1246cb",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MA9J43FVKNX20CMYRXHVGSJ8",
+  "reviewed_sha": "d0cdfb8cc923a3c56ce2f5403d19b3fe1caec20e",
+  "reviewer": "brief-reviewer-061",
+  "round": 1,
+  "schema": 3,
+  "seq": 8,
+  "severity": "should_fix",
+  "summary": "a legacy over-cap record can never get an escalation (findings create refuses an occupied key finding.rs:897-908, close takes none, plan reviews are immutable) so the F4 failure path has no exit but closing or shipping the change, and Step 2 says one violation per change and stage while the subject carries the round; rewrite so a change, stage and round is covered when any record of that round carries an escalation (a new record with --escalation clears it) and one violation is raised per change, stage and round",
+  "worktree_dirty": false
+}
