@@ -77,8 +77,27 @@ impl Context {
         Ok(progress::judged_level(&events, scale).cloned())
     }
 
-    /// `change`'s progress through `effective`.
+    /// `change`'s progress through `effective`, steps a descendant workflow covers included ([`progress::covered`]):
+    /// what `canon workflows status`, the gate, the ship guard and the order checks read.
     pub fn progress(
+        &self,
+        change: &ChangeId,
+        effective: &Effective,
+    ) -> Result<WorkflowProgress, CliError> {
+        let level = self.level(change)?;
+        let selection = progress::selected(effective, level.as_ref());
+        Ok(progress::covered(
+            &self.defs,
+            effective,
+            &self.change_events(change),
+            level.as_ref(),
+            &selection,
+        ))
+    }
+
+    /// `change`'s progress through `effective` on its own track alone, no coverage: what `canon workflows verify`
+    /// reads, since a verification answers the workflow's own `done`.
+    pub fn own_progress(
         &self,
         change: &ChangeId,
         effective: &Effective,

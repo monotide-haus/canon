@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-322",
+    "role": "reviewer",
+    "session_id": "01a29509-44e7-74e7-ae07-f972c44c802f"
+  },
+  "at": "2026-12-20T20:22:01.272308Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "b146e94b0ee4491bef4342d6cfb5e50065a80df7",
+  "digest": "sha256:43ec6d1b80f152b78a15b15b20a0821e19d18f2e83dd50ef1d43982284cb2adf",
+  "kind": "review",
+  "pin": "e5a2c8d850c6c82b1bac3befb5c6b91d2a43bb3b",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:workflow_extends_cover_02_coverage_stops_where_the_child_does_not_answer_for_the_parent"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "bcacfdde58668db6bb62d0c2af1393092fec73a4483543449232bb420e4e8966",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-61-extends-covers-always/brief.md"
+  },
+  "review_id": "01MAAHWKTA8HM93RBQ5G2SD35Q",
+  "reviewer": "scenario-reviewer-322",
+  "reviewer_harness": "omp",
+  "scenario_id": "workflow.extends-cover.02",
+  "schema": 3,
+  "worktree_dirty": false
+}

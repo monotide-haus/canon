@@ -9,7 +9,7 @@
 //! They live apart from the reading leaves ([`super::commands`]) so that the codes only a write can raise (a lock or
 //! ledger that cannot be written) are the writing leaves' alone.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use canon_model::files::workflow::{AnswerType, EvidenceSpec, ScaleFile, VerifyMode};
@@ -384,7 +384,7 @@ fn write_event(
         }
         EventCall::Verify(verify) => {
             let (effective, step) = resolve_step(&ctx, change, verify.workflow, verify.step)?;
-            let progress = ctx.progress(change, effective)?;
+            let progress = ctx.own_progress(change, effective)?;
             let current = progress.status(&step.id);
             let done = current
                 .filter(|s| {
@@ -590,7 +590,7 @@ fn write_event(
             events.push(event.clone());
             let level = ctx.level(change)?;
             let selection = super::progress::selected(effective, level.as_ref());
-            super::progress::progress(effective, &events, &selection)
+            super::progress::covered(&ctx.defs, effective, &events, level.as_ref(), &selection)
                 .status(step)
                 .cloned()
         }
@@ -740,21 +740,7 @@ fn check_handoff(
     step: &Step,
     from: Option<&str>,
 ) -> Result<(), CliError> {
-    let senders: BTreeSet<(String, String)> = ctx
-        .defs
-        .effective
-        .values()
-        .flat_map(|e| {
-            e.steps
-                .iter()
-                .filter(|&s| {
-                    s.hands_to
-                        .iter()
-                        .any(|h| h.workflow == effective.workflow && h.step == step.id)
-                })
-                .map(|s| (e.workflow.clone(), s.id.clone()))
-        })
-        .collect();
+    let senders = ctx.defs.handoff_senders(&effective.workflow, &step.id);
     let listed = senders
         .iter()
         .map(|(w, s)| format!("{w}:{s}"))

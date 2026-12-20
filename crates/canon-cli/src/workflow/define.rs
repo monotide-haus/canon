@@ -620,6 +620,26 @@ impl Definitions {
         })
     }
 
+    /// The steps (`(workflow, step)`) of every effective workflow whose `handsTo` names `step` of `workflow`.
+    pub fn handoff_senders(&self, workflow: &str, step: &str) -> BTreeSet<(String, String)> {
+        self.effective
+            .values()
+            .flat_map(|e| {
+                e.steps
+                    .iter()
+                    .filter(|s| hands_to(s, workflow, step))
+                    .map(|s| (e.workflow.clone(), s.id.clone()))
+            })
+            .collect()
+    }
+
+    /// Whether a step of any effective workflow hands to `step` of `workflow`.
+    pub fn receives_handoff(&self, workflow: &str, step: &str) -> bool {
+        self.effective
+            .values()
+            .any(|e| e.steps.iter().any(|s| hands_to(s, workflow, step)))
+    }
+
     /// The scale file, refused like a workflow version when it is not locked as it stands or does not pass check;
     /// `None` when the repository has none.
     pub fn resolve_scale(&self) -> Result<Option<(&Scale, &ScaleFile)>, CliError> {
@@ -1472,6 +1492,14 @@ impl Definitions {
         }
         Some((text, missing.into_iter().map(|(key, _)| key).collect()))
     }
+}
+
+/// Whether `sender`'s `handsTo` names `step` of `workflow`.
+fn hands_to(sender: &Step, workflow: &str, step: &str) -> bool {
+    sender
+        .hands_to
+        .iter()
+        .any(|h| h.workflow == workflow && h.step == step)
 }
 
 /// A JSON Pointer token of `key` (RFC 6901).

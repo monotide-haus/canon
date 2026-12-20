@@ -55,8 +55,9 @@ that leads to it.
   version's lock state. Reads only.
 - `canon workflows lock`: lock the versions not yet locked.
 - `canon workflows show <id>@<version> [--effective]`: one version as written, or its steps after `extends`.
-- `canon workflows status <change>`: the scale judgement, each step (done, skipped, not selected, pending, reopened)
-  with the event that settled it, and the change's tagged records.
+- `canon workflows status <change>`: the scale judgement, each step (done, skipped, not selected, pending, awaiting
+  verification, reopened) with the event that settled it, and the change's tagged records. A step settled by a workflow
+  that extends this one ends with `via <id>@<version>` (`coveredBy` in `--json`).
 - `canon workflows done <change> --workflow <id>@<version> --step <id> [--evidence <value>] [--workflow-role <name>]
   [--from <event-id>]` records a step done; `canon workflows skip <change> --workflow <id>@<version> --step <id>
   --rationale <text>` a skip; `canon workflows judge <change> --level <id> --answer <criterion>=<value>` (one `--answer`
@@ -88,14 +89,23 @@ schema --errors` lists them). All are refusals (exit 2, not retryable); `WORKFLO
 - A receiving step's first `done` without `--from`, from another step, or from a handing event that was reopened,
   superseded or failed: `WORKFLOW_HANDOFF_MISSING`, `WORKFLOW_HANDOFF_WRONG_SOURCE`, `WORKFLOW_HANDOFF_STALE`.
 
-`canon gate check` fails when a record names a version missing from the lock or from the tree, and when two events of
-one change carry the same sequence number (two checkouts). It does not judge progress again.
+`canon gate check` fails when a record names a version missing from the lock or from the tree, when two events of one
+change carry the same sequence number (two checkouts), and when a change it judges has a step of a followed workflow
+that is not done, skipped or not selected. When no event of that workflow touches the step and a followed workflow
+inherits it unchanged, the message ends with `; or record it under <id>@<version>` (the nearest such workflow).
 
 ## How the rules read
 
 - Progress is computed from a change's `workflow_event` records in `seq` order. A `done` or `skip` of a step that was
   settled before reopens every step reachable from it along `next` that was settled after the step's previous
   settlement; a `fail` verification reopens the step and the steps settled after its `done` the same way.
+- A workflow that extends another covers the parent's steps it inherits unchanged (the step was last defined by the
+  parent or one of its ancestors). When the parent's own events hold no `done`, `skip` or `verify` of a step, the step
+  counts for the parent once a workflow with events on the change, whose `extends` chain holds that exact parent
+  version, settled it on its own events: done with its verifications passed, or skipped when the parent lets the step
+  be skipped. Each workflow's events are still read on their own, and once the parent's own events touch a step they
+  decide it. A step the child overrides or removes, or that a `handsTo` names, is recorded under the parent; `canon
+  workflows verify` verifies the named workflow's own `done`.
 - A step with `verify` is done only once a passing `verify` follows its latest `done`. `independent: true` (the
   default when `verify` is set) refuses a verification from the session or actor of that `done`; `independent: false`
   lets the doer verify.

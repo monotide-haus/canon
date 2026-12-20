@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-322",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T17:52:22.392489Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-extends-covers-always",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:bf502ca192e5266e356309bbee34497b85e2b3c2fddd0d2223130ed5c6594f9b",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "Step 4: Every followed workflow is judged this way, whatever made it followed (`always:`, `workflows.required`, a trigger, a forced workflow, or records). The rule is not limited to `always:`.",
+    "prefix": "leave the step reopened for W.\n\n",
+    "suffix": "\n\nStep 5 (failure): A child whos"
+  },
+  "file_ref": ".canon/changes/canon-0-61-extends-covers-always/brief.md:53",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAA96DNN82S2Y77J2229Q0JE",
+  "reviewed_sha": "8d37b5431ad4ce30e5b324a4bac90ff1ceb5dbe8",
+  "reviewer": "brief-reviewer-322",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "blocker",
+  "summary": "Brief never says where coverage lives, and judges progress through four entry points: Context::progress (record.rs:81; status_of commands.rs:512, gate 1227, check_order, write verify/handoff), direct progress::progress in the forced-all path (commands.rs:1223-1225, bypasses Context::progress) and write.rs:593, and replay_tracks via current_verified_roles (progress.rs:217). Step 4 promises forced/trigger workflows are covered but no acceptance scenario exercises the forced path, so a Context::progress-only change passes the listed tests and fails Step 4. Name one coverage entry that every reader uses, list which callers read it, and add a trigger-forced parent scenario.",
+  "worktree_dirty": false
+}

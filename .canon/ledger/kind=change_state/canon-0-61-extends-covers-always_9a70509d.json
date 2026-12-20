@@ -1,0 +1,21 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "architecture-owner",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-20T18:38:42.734590Z",
+  "authority": "delegation:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2#orchestrator",
+  "brief_digest": "sha256:72a7f3b88a189486a4baf8f546b7497c7109dde2e04c1292b02253cac80ded58",
+  "change_id": "canon-0-61-extends-covers-always",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:c88fb0024b578b7a7631915d68a2a4de85f349d9144033eaffc6b9c1a16348f6",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 3 approve, no open blocker (review 01MAABEC26JP13VA6KX6V1C7X2)",
+  "review_id": "01MAABEC26JP13VA6KX6V1C7X2",
+  "schema": 3,
+  "state": "approved",
+  "words": "clean plan review: round 3 approve, no open blocker (review 01MAABEC26JP13VA6KX6V1C7X2)"
+}
