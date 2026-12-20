@@ -1,0 +1,28 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-061",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T14:52:01.014670Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "d1801610dfe967783c95307810f0b61a95d86184",
+  "digest": "sha256:003b540267fdd8338d1038e075144ec8f5263bb1d3c0943835fe943cb501b700",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "pub fn next_round(ctx: &GateContext, change: &ChangeId) -> u32 {\n    let reviews: Vec<&Review> = if ctx.policy.reviews.is_some() {\n        canon_gate::history::review_history(ctx).collect()\n    } else {\n        ctx.reviews.iter().collect()\n    };\n    let plan_ids = canon_gate::review_round_cap::plan_review_ids(reviews.iter().copied());\n    canon_gate::review_round_cap::highest_round(\n        change,\n        canon_model::FindingStage::Plan,\n        reviews.iter().copied(),\n        &ctx.findings,\n        &plan_ids,\n    )\n    .map_or(1, |round| round + 1)\n}",
+    "prefix": "with no `reviews:` never reads.\n",
+    "suffix": "\n\n/// The `--round` of the next "
+  },
+  "file_ref": "crates/canon-cli/src/delegation.rs:647-662",
+  "kind": "finding",
+  "reviewed_sha": "f5765a362bc538c281fbf99d01b25979e0ff563b",
+  "reviewer": "scenario-reviewer-061",
+  "round": 1,
+  "schema": 3,
+  "seq": 21,
+  "severity": "note",
+  "summary": "next_round now also counts plan-stage findings in every repository, including one with no reviews: key (the plan stage's rounds are plan reviews and plan-stage findings together, the set the write commands check against). The brief's outcome says a repository with a parsing policy and no reviews: key behaves exactly as today, and the hints that print --round <next> (SELF_REVIEW, NO_REVIEW and the revise path of delegation::steps) now print a higher number when a plan-stage finding sits at a round above the highest plan review. Rare, and the capped path needs the union, but an uncapped repository can read the old rule with ctx.reviews alone; keep the plan-review-only count when ctx.policy.reviews is None, or accept and state it in the brief",
+  "worktree_dirty": false
+}

@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-061",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T14:52:35.681692Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "d1801610dfe967783c95307810f0b61a95d86184",
+  "digest": "sha256:abc458c72f6b19452559f8d20222e6711db29538b89b1c87e25013e2f61b43fa",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "    let backward = finding(r, CHANGE, 4, 2, &[\"--escalation\", \"guillotine#9\"]);\n    assert_eq!(\n        refusal(&backward),\n        (\n            Some(2),\n            \"REVIEW_ROUND_CONFLICT\".into(),\n            \"BACKWARD\".into(),\n            \"/round\".into()\n        ),\n        \"{}\",\n        text(&backward)\n    );\n    let escalated = finding(\n        r,\n        CHANGE,\n        5,\n        2,\n        &[\"--escalation\", \"https://example.com/decision/1\"],\n    );\n    assert!(escalated.status.success(), \"{}\", text(&escalated));\n    assert!(cap_subjects(r).is_empty(), \"{:?}\", violations(r));",
+    "prefix": "   text(&out)\n        );\n    }\n\n",
+    "suffix": "\n}\n\n// ── F5 ──\n\n/// review.roun"
+  },
+  "file_ref": "crates/canon-cli/tests/review_round_cap.rs:856-876",
+  "kind": "finding",
+  "reviewed_sha": "f5765a362bc538c281fbf99d01b25979e0ff563b",
+  "reviewer": "scenario-reviewer-061",
+  "round": 1,
+  "scenario_ids": [
+    "review.round-cap.08"
+  ],
+  "schema": 3,
+  "seq": 22,
+  "severity": "note",
+  "summary": "Test 08 never shows that the escalated round-5 finding lifts the ship guard: after the finding clears cap_subjects it does not run 'subjects move --to shipped' again, so a guard that kept refusing with REVIEW_ROUND_CAP after the cover (shipped_gate_gaps/run_move using a different cover rule than the gate check) passes. Add the move after the cover and assert reason REVIEW_ROUND_CAP is gone (or the move succeeds)",
+  "worktree_dirty": false
+}
