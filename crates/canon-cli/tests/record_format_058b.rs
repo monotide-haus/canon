@@ -3047,8 +3047,8 @@ fn seed_two_stage_repo() -> TempDir {
         r,
         feature,
         &text.replacen(
-            "  @subject:auth-login\n",
-            "  # canon: {\"schema\":1,\"at\":\"2026-10-09T00:00:00Z\",\"actor\":{\"agent_id\":\"canon\"}}\n  @subject:auth-login\n",
+            "@subject:auth-login\n",
+            "# canon: {\"schema\":1,\"at\":\"2026-10-09T00:00:00Z\",\"actor\":{\"agent_id\":\"canon\"}}\n@subject:auth-login\n",
             1,
         ),
     );
