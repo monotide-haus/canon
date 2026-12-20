@@ -3013,27 +3013,21 @@ fn digest_of(preview: &Value) -> String {
 }
 
 fn steps_text(doc: &Value) -> String {
-    doc["data"]["steps"]
-        .as_array()
-        .map(|steps| {
-            steps
-                .iter()
-                .filter_map(Value::as_str)
-                .collect::<Vec<_>>()
-                .join("\n")
-        })
-        .unwrap_or_default()
+    doc["data"]["steps"].as_array().map_or_default(|steps| {
+        steps
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join("\n")
+    })
 }
 
 fn next_reasons(doc: &Value) -> Vec<String> {
-    doc["meta"]["next"]
-        .as_array()
-        .map(|next| {
-            next.iter()
-                .filter_map(|step| step["reason"].as_str().map(str::to_string))
-                .collect()
-        })
-        .unwrap_or_default()
+    doc["meta"]["next"].as_array().map_or_default(|next| {
+        next.iter()
+            .filter_map(|step| step["reason"].as_str().map(str::to_string))
+            .collect()
+    })
 }
 
 /// The 0.57 repository with the 0.49 skills comment in canon.yaml: a scaffold step and the ledger stage to do. The
