@@ -983,6 +983,85 @@ fn review_round_cap_08_status_withholds_the_ship_step_while_a_round_is_past_the_
     assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
 }
 
+/// PR 323 AR2-1: a committed finding whose bytes were changed after it was sealed (digest mismatch), or whose file name is
+/// not the one its body computes, leaves the rounds of its change unjudgeable, so the ship guard refuses with
+/// `REVIEW_ROUND_CAP` and `canon status` withholds the ship step, even where no other rule blocks on findings
+/// (`block_on_findings: false`).
+#[test]
+fn review_round_cap_08_a_tampered_or_misnamed_committed_finding_refuses_the_ship_and_withholds_the_step(
+) {
+    for damage in ["tampered", "misnamed"] {
+        let dir = repo();
+        ship_ready(dir.path());
+        write_policy(
+            dir.path(),
+            "spec_coverage:\n  require_evidence: true\n  require_cases: [failure]\n  require_review:\n    block_on_findings: false\nreviews:\n  max_rounds: 3\n",
+        );
+        write_brief(dir.path(), "c-demo-subject", &format!("{APPROVED}\n"));
+        let added = run(
+            dir.path(),
+            &[
+                "findings",
+                "create",
+                "--change",
+                "c-demo-subject",
+                "--round",
+                "1",
+                "--seq",
+                "1",
+                "--severity",
+                "note",
+                "--actor",
+                "reviewer-2",
+                "--summary",
+                "a note within the cap",
+                "--promote",
+            ],
+        );
+        assert!(added.status.success(), "{}", stderr(&added));
+        let ledger = dir.path().join(".canon/ledger/kind=finding");
+        let file = std::fs::read_dir(&ledger)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.path())
+            .find(|path| path.extension().is_some_and(|ext| ext == "json"))
+            .expect("the committed finding");
+        if damage == "tampered" {
+            let mut body: Value =
+                serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+            body["summary"] = Value::from("rewritten after it was sealed");
+            std::fs::write(&file, serde_json::to_string_pretty(&body).unwrap()).unwrap();
+        } else {
+            let name = file.file_name().unwrap().to_string_lossy().to_string();
+            std::fs::rename(&file, ledger.join(name.replacen("_1_1_", "_1_2_", 1))).unwrap();
+        }
+
+        let report = status_json(dir.path());
+        assert_eq!(
+            commands(&report),
+            ["canon gate check"],
+            "{damage}: {report}"
+        );
+        let out = run(
+            dir.path(),
+            &[
+                "subjects",
+                "move",
+                "demo-subject",
+                "--to",
+                "shipped",
+                "--json",
+            ],
+        );
+        assert_eq!(out.status.code(), Some(2), "{damage}: {}", stderr(&out));
+        assert!(
+            stdout(&out).contains("REVIEW_ROUND_CAP"),
+            "{damage}: {}",
+            stdout(&out)
+        );
+    }
+}
+
 /// context.status.70 (0.18 D3): a shipped subject whose gate went red
 /// after it shipped (an unattested, unreviewed new scenario and an open
 /// blocker) is flagged with what the ship guard would refuse, per

@@ -12,9 +12,10 @@
 //! cap is set cannot be told, so the check never reads it as none.
 //!
 //! Rounds are never judged on part of the history: an archived review record that cannot be read, or a review or finding
-//! record of the ledger that does not read, is a violation. A ledger record another check already names (a blocking record
-//! problem, a layout problem under `spec_coverage`, an unreadable finding under `block_on_findings`) is left to it, so each
-//! bad record is named once; the archive, which no other check reads, is always named here.
+//! record of the ledger that does not read, is a violation. In the full gate, a ledger record another check already names
+//! (a blocking record problem, a layout problem under `spec_coverage`, an unreadable finding under `block_on_findings`) is
+//! left to it, so each bad record is named once; the archive, which no other check reads, is always named here. The ship
+//! guard ([`change_violations`]) reads no other check, so for it every such record is a violation of this class.
 //!
 //! Only open changes are judged: a change whose latest `change_state` decision is `deferred` or `dropped` is not. Whether
 //! a change shipped is read from its subjects' move history and its brief's git history, which canon-gate does not read:
@@ -166,7 +167,11 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
         }
         Ok(Some(max_rounds)) => max_rounds,
     };
-    // A record the rounds could stand on that does not read: the rounds are not judged on what is left.
+    // A record the rounds could stand on that does not read: the rounds are not judged on what is left. The full gate names a
+    // ledger record another check already names through that check alone (each bad record once); the ship guard reads no
+    // other check's output, so for it (`only`) every such record is a `review-round-cap` violation, the blocking ones
+    // (tampered, malformed, old layout) included.
+    let ship_guard = only.is_some();
     let mut out: Vec<Violation> = crate::history::unreadable_archived_reviews(ctx)
         .iter()
         .map(|unreadable| {
@@ -181,13 +186,19 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
                 .iter()
                 .filter(|(kind, violation)| {
                     matches!(kind, RecordKind::Review | RecordKind::Finding)
-                        && !crate::spec_coverage::names_read_problem(ctx, *kind, violation)
+                        && (ship_guard
+                            || !crate::spec_coverage::names_read_problem(ctx, *kind, violation))
                 })
+                .chain(
+                    ctx.review_record_violations
+                        .iter()
+                        .filter(|_| ship_guard),
+                )
                 .map(|(kind, violation)| {
                     Violation::new(
                         FailureClass::ReviewRoundCap,
                         violation.subject.clone(),
-                        format!("a {} record of the ledger cannot be read ({}); review rounds are never judged on part of the history, so fix or restore it", kind.as_str(), violation.detail),
+                        format!("a {} record of the ledger cannot be read ({}: {}); review rounds are never judged on part of the history, so fix or restore it", kind.as_str(), violation.class.as_str(), violation.detail),
                     )
                 }),
         )

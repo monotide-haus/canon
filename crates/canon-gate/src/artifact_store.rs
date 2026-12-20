@@ -1036,6 +1036,7 @@ mod tests {
             findings: Vec::new(),
             violations: Vec::new(),
             corpus_violations: Vec::new(),
+            review_record_violations: Vec::new(),
             tombstoned_scenarios: BTreeSet::default(),
             change_states: Vec::new(),
             scenario_states: Vec::new(),

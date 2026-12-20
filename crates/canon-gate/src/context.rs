@@ -159,6 +159,11 @@ pub struct GateContext {
     /// [`crate::spec_coverage::SpecCoverageCheck`] names the layout violations
     /// (a file not named by what its body computes) once the section judges the corpus.
     pub corpus_violations: Vec<(RecordKind, EvidenceViolation)>,
+    /// The blocking read problems (`old-layout`, `record-digest-mismatch`, `record-malformed`) of the committed `Review`
+    /// and `Finding` records, each tagged with its kind (0.61). Every one is also in `violations`, which the full gate
+    /// reports; the ship guard's `review-round-cap` judgement ([`crate::review_round_cap::change_violations`]) does not
+    /// read `violations`, so it reads them here: review rounds are never judged on a tampered or misnamed history.
+    pub review_record_violations: Vec<(RecordKind, EvidenceViolation)>,
     /// The git tree id of the code as it stands now (0.28 D7b, computed by
     /// the caller: `canon_cli::git_rev::code_tree`), when the caller knows
     /// it. A check that compares a record to "current code" compares this
@@ -245,6 +250,11 @@ impl GateContext {
                         | canon_model::FailureClass::RecordMalformed
                 )
             });
+        let review_record_violations: Vec<(RecordKind, EvidenceViolation)> = blocking_corpus
+            .iter()
+            .filter(|(kind, _)| matches!(kind, RecordKind::Review | RecordKind::Finding))
+            .cloned()
+            .collect();
         violations.extend(blocking_corpus.into_iter().map(|(_, violation)| violation));
 
         // 0.58a F1: also verify remaining closed-kind dirs in ledger, committed archive records,
@@ -316,6 +326,7 @@ impl GateContext {
             preservation_events,
             violations,
             corpus_violations,
+            review_record_violations,
             code_tree: None,
             derived: Derived::default(),
             now,
