@@ -2,6 +2,21 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.60.1 (2026-12-20)
+
+`canon migrate` fixes found while moving repositories to 0.60 (`canon-0-60-1-migrate-fixes`, #318).
+
+### Fixed
+
+- A repository that needs both earlier-format steps and the 0.58b ledger stage now learns from the first preview that the migration takes two runs. The preview and the commit report say that a second `canon migrate` follows, and a committed run returns `meta.next` = `canon migrate`, in local and remote mode. A refused or stopped run does not say this (#314).
+- The two `preservation_event` records of the ledger stage (`fixity check`, `migration`) carry the time the stage ran. Before, their `at` was made up from the plan digest (2026-01-01 plus an offset). A resumed run keeps the time of the run that planned it. Idempotency keys still derive from the plan digest (#316).
+- The `canon.yaml` skills comment is rewritten whole or not at all. A comment with one line edited by hand is left byte for byte, instead of being half-rewritten with "follow this list" twice (#317).
+
+### Upgrade notes
+
+- Repositories that 0.60.0 already migrated keep the made-up `at` on their two migration events. canon does not rewrite records it wrote, so 0.60.1 leaves them.
+- A `canon.yaml` whose skills comment an earlier `canon migrate` half-rewrote has "follow this list" twice. 0.60.1 does not repair it, because the comment no longer matches any released spelling. Replace the two lines by hand with the comment `canon init` writes now.
+
 ## 0.60.0 (2026-12-20)
 
 Roadmap and status freshness gates, ledger-drift validation, and strict spec coverage/dangling-reference policy gates (`canon-0-60-roadmap-gates`, #310).
