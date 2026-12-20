@@ -85,7 +85,9 @@ is attributed, and is fresh — never on a self-report. See
      independent review. That is the default `strict` level;
      `--policy standard` leaves out the review and `--policy light` also
      the failure case, keeping them as commented lines to uncomment when
-     you raise the level. The first line, `# canon policy level: <level>`,
+     you raise the level. Every level also sets `reviews: { max_rounds: 3 }`:
+     past three review rounds of a stage, the next round needs an escalation
+     to the human. The first line, `# canon policy level: <level>`,
      names it, and `canon status` shows it. The gate grades the work
      against the policy, so a human approves it, in the same answer that
      approves a subject's brief, and the agent records that answer with one

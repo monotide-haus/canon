@@ -396,6 +396,11 @@ fn review_round_cap_01_a_cap_in_policy_is_read_and_enforced_and_without_it_round
         "`reviews` is a known key: {all:?}"
     );
     assert!(cap_subjects(r).is_empty(), "{all:?}");
+    let context = json_of(&ok(r, &["context", "--json"]));
+    assert_eq!(
+        context["data"]["policy"]["reviews"]["max_rounds"], 3,
+        "`canon context` shows the cap the gate resolved: {context}"
+    );
     reviewed(&review(r, CHANGE, "r1", 3, &[]));
     let before = store(r);
     let over = review(r, CHANGE, "r1", 4, &[]);
@@ -425,7 +430,8 @@ fn review_round_cap_01_a_cap_in_policy_is_read_and_enforced_and_without_it_round
 }
 
 /// review.round-cap.02: each malformed `reviews:` section is one `review-round-cap` violation, and it and an unparsable policy make
-/// both write commands refuse with `CONFIG_INVALID` reason `POLICY`, writing nothing.
+/// both write commands refuse with `CONFIG_INVALID` reason `POLICY`, writing nothing. An unparsable policy is one `review-round-cap`
+/// violation too (the gate never reads it as no cap), so the ship guard refuses an over-cap round under it.
 #[test]
 fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_writes_and_is_one_violation(
 ) {
@@ -476,6 +482,25 @@ fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_
         );
     }
     assert_eq!(store(r), before, "nothing was written");
+    assert_eq!(cap_subjects(r), ["reviews"], "an unparsable policy");
+
+    set_policy(r, &base);
+    let over = finding(r, CHANGE, 4, 1, &[]);
+    assert!(over.status.success(), "{}", text(&over));
+    set_policy(r, &format!("{base}\nreviews: [unclosed\n"));
+    plant_subject(r, "demo", "verifying", Utc::now(), &[CHANGE]);
+    let ship = run(
+        r,
+        &["subjects", "move", "demo", "--to", "shipped", "--json"],
+    );
+    assert_eq!(ship.status.code(), Some(2), "{}", text(&ship));
+    assert!(
+        reasons(&ship)
+            .iter()
+            .any(|reason| reason == "REVIEW_ROUND_CAP"),
+        "{}",
+        text(&ship)
+    );
 }
 
 // ── F2 ──
@@ -542,6 +567,44 @@ fn review_round_cap_03_plan_reviews_at_the_cap_are_written_and_an_over_cap_round
     );
 }
 
+/// review.round-cap.03 (PR 323 AR-5): the delegation hint names the round `canon reviews brief` takes, and the policy's own cap. A
+/// plan-stage finding at round 2 with no round-2 plan review leaves round 2 open to the next plan review, so the hint says
+/// `--round 2`, not 3; with `max_rounds: 2` the next round after two plan reviews needs an escalation, and the owner is told after
+/// round 2.
+#[test]
+fn review_round_cap_03_the_delegation_hint_takes_the_round_the_check_allows_and_the_policys_cap() {
+    let dir = repo();
+    let r = dir.path();
+    set_policy(
+        r,
+        &format!(
+            "{}{DELEGATION}",
+            policy(r).replace(CAP, "reviews:\n  max_rounds: 2\n")
+        ),
+    );
+    ok(
+        r,
+        &["policy", "approve", "--approver", "Ana", "--note", "ok"],
+    );
+    let first = reviewed(&review(r, CHANGE, "r1", 1, &[]));
+    let plan_finding = finding(r, CHANGE, 2, 1, &["--review", &first]);
+    assert!(plan_finding.status.success(), "{}", text(&plan_finding));
+
+    let status = text(&ok(r, &["status", "--as", "planner"]));
+    assert!(
+        status.contains(&format!("canon reviews brief {CHANGE} --round 2`"))
+            && status.contains("after round 2")
+            && !status.contains("after round 3"),
+        "{status}"
+    );
+    reviewed(&review(r, CHANGE, "r2", 2, &[]));
+    let status = text(&ok(r, &["status", "--as", "planner"]));
+    assert!(
+        status.contains("--round 3 --escalation <ref>") && status.contains("after round 2"),
+        "{status}"
+    );
+}
+
 /// review.round-cap.04: with cap 3, round 4 without an escalation is `OVER_CAP`; after the brief is edited past round 2, rounds 1 and 2
 /// on the new digest are `BACKWARD`; an escalation within the cap or without a cap is `ESCALATION_UNNEEDED`, and `x` is
 /// `ESCALATION_SHAPE`. Nothing is written.
@@ -552,6 +615,20 @@ fn review_round_cap_04_over_cap_and_backward_plan_rounds_and_unneeded_or_malform
     let r = dir.path();
     reviewed(&review(r, CHANGE, "r1", 1, &[]));
     reviewed(&review(r, CHANGE, "r1", 2, &[]));
+    // An escalation on a within-cap round is refused even when the rest of the call repeats the stored review: the repeat never
+    // hides it.
+    let repeat = review(r, CHANGE, "r1", 2, &["--escalation", "guillotine#1"]);
+    assert_eq!(
+        refusal(&repeat),
+        (
+            Some(2),
+            "REVIEW_ARGUMENT_INVALID".into(),
+            "ESCALATION_UNNEEDED".into(),
+            "/escalation".into()
+        ),
+        "{}",
+        text(&repeat)
+    );
     std::fs::write(
         brief_path(r, CHANGE),
         brief().replace("Social sign-in.", "Social sign-in and passkeys."),

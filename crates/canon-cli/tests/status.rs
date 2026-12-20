@@ -934,6 +934,55 @@ fn context_status_62_ship_is_the_agents_step_once_the_brief_is_approved() {
     assert_eq!(report["next"], serde_json::json!([]));
 }
 
+/// review.round-cap.08 (PR 323 F6): a subject that is otherwise ready to ship, whose change holds a round past the policy's
+/// review round cap with no escalation, gets no ship step (the guard refuses it and no override waives it), but the step
+/// that names the escalation; the move it would have advised is refused.
+#[test]
+fn review_round_cap_08_status_withholds_the_ship_step_while_a_round_is_past_the_cap() {
+    let dir = repo();
+    ship_ready(dir.path());
+    write_brief(dir.path(), "c-demo-subject", &format!("{APPROVED}\n"));
+    let added = run(
+        dir.path(),
+        &[
+            "findings",
+            "create",
+            "--change",
+            "c-demo-subject",
+            "--round",
+            "4",
+            "--seq",
+            "1",
+            "--severity",
+            "note",
+            "--actor",
+            "reviewer-2",
+            "--summary",
+            "a note past the cap",
+            "--promote",
+        ],
+    );
+    assert!(added.status.success(), "{}", stderr(&added));
+    write_policy(
+        dir.path(),
+        &format!("{FULL_POLICY}reviews:\n  max_rounds: 3\n"),
+    );
+
+    let report = status_json(dir.path());
+    assert_eq!(commands(&report), ["canon gate check"], "{report}");
+    assert!(
+        report["next"][0]["why"]
+            .as_str()
+            .is_some_and(|why| why.contains("review-round-cap")),
+        "{report}"
+    );
+    let out = run(
+        dir.path(),
+        &["subjects", "move", "demo-subject", "--to", "shipped"],
+    );
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+}
+
 /// context.status.70 (0.18 D3): a shipped subject whose gate went red
 /// after it shipped (an unattested, unreviewed new scenario and an open
 /// blocker) is flagged with what the ship guard would refuse, per

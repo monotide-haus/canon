@@ -7782,6 +7782,17 @@
                 ],
                 "description": "`experimental.evidence_binding`. Skipped when absent (off by\ndefault)."
               },
+              "reviews": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ReviewsSurface"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`reviews:` (0.61), the review round cap. Skipped when absent (no round is capped)."
+              },
               "risk_routing": {
                 "additionalProperties": {
                   "$ref": "#/schemas/PolicyFieldSurface"
@@ -8033,6 +8044,35 @@
               "requireReview"
             ],
             "type": "object"
+          },
+          "ReviewsSurface": {
+            "anyOf": [
+              {
+                "properties": {
+                  "max_rounds": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "max_rounds"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "invalid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "invalid"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "`reviews:` (0.61), keyed like `policy.yaml` (`max_rounds`). Untagged like [`SpecCoverageSurface`]."
           },
           "RiskTierSurface": {
             "properties": {
@@ -18059,6 +18099,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMOTION_FAILED",
+          "RECORD_CORRUPT",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",
           "REMOTE_CREDENTIAL_EXPIRED",
@@ -29678,6 +29719,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "RECORD_CORRUPT",
           "RELAY_DIGEST_STALE",
           "REMOTE_BRANCH_DENIED",
           "REMOTE_BRANCH_REQUIRED",

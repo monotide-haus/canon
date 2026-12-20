@@ -157,6 +157,27 @@ open-blocker c-demo#1.1 — open blocker finding by `reviewer-2` on change `c-de
 
 `should-fix`와 `note` finding은 절대 차단하지 않습니다.
 
+### 리뷰 라운드 상한
+
+`.canon/policy.yaml`의 `reviews: { max_rounds: <n> }`은 change마다 단계별
+리뷰 라운드 수에 상한을 둡니다. plan 단계는 plan 리뷰(`canon reviews
+brief`)와 plan 단계 finding을 함께 세고, code 단계는 code 단계 finding을
+셉니다. `canon reviews brief`와 `canon findings create`는 상한을 넘는
+라운드(`REVIEW_ROUND_CONFLICT`, reason `OVER_CAP`)와 이미 기록된 라운드보다
+낮은 라운드(`BACKWARD`)를 거부합니다. 상한을 넘으면 열린 P0/P1 finding은
+사람에게 올라가고, 다음 라운드는 그 결정을 가리키는 `--escalation <ref>`
+(`guillotine#<digits>`, `MEM-<id>`, `https://` URL)와 함께 기록합니다.
+상한 안의 라운드에 붙인 escalation은 거부됩니다(`ESCALATION_UNNEEDED`).
+`reviews:`가 없으면 라운드 상한도 없습니다.
+
+`canon gate check`는 escalation 기록이 덮지 않은 상한 초과 라운드마다
+`review-round-cap`을 보고하며, subject는 `<change>#plan.<round>` 또는
+`<change>#code.<round>`입니다. 형식이 잘못된 `reviews:` 섹션이나 파싱되지
+않는 정책은 subject `reviews`인 위반 하나입니다. deferred·dropped change와
+이미 출시된 change는 판정하지 않습니다. `canon subjects move --to
+shipped`는 이런 위반이 있는 change의 subject를 거부하며,
+`--override-reason`으로도 면제되지 않습니다.
+
 `canon subjects move --override-reason`으로 이 검사를 넘긴 subject는
 ([CLI 레퍼런스](/ko/cli/) 참고) 면제 기록에 적힌 빈틈만 게이트를 실패시키지
 않고 위반 목록 뒤에 advisory로 계속 보여줍니다. 나중에 생긴 빈틈은 면제되지
