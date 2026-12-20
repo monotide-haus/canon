@@ -78,8 +78,8 @@ Feature: review round-cap
   @review.round-cap.08
   Scenario: Unescalated over-cap rounds of an open change fail review-round-cap and block shipping until one later escalation covers them
     Given a repository with cap 3 holding an open change with unescalated code-stage findings at rounds 4 and 5 written before the key was set
-    When canon gate check runs, canon subjects move --to shipped runs with and without a status override, a round-4 finding is attempted, and one escalated round-5 finding is added
-    Then the gate reports change#code.4 and change#code.5, the move is refused both times, round 4 is refused with BACKWARD, the escalated round-5 finding clears both violations, and without the key the same ledger passes
+    When canon gate check runs, canon subjects move --to shipped runs with and without a status override, a round-4 finding is attempted without and with an escalation, one escalated round-5 finding is added, and the move runs again
+    Then the gate reports change#code.4 and change#code.5, the move is refused both times, the plain round-4 finding is refused with OVER_CAP and a hint that round 5 is already recorded, the escalated one with BACKWARD, the escalated round-5 finding clears both violations, the ship guard no longer reports review-round-cap, and without the key the same ledger passes
 
   # canon: {"schema":1,"at":"2026-12-20T12:41:30Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:review-attestation
