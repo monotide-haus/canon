@@ -7,4 +7,5 @@ canon migrate: plan:
   subject          would move 3 of 4 file(s) (0.8 KiB); 1 stay
 canon ledger compact: 4 superseded version(s) would move to .canon/archive; nothing written
 canon migrate: would pin 1 review(s) to what their evidence says (the verdict and the checks of its latest record): 0 were pinned to evidence records, 1 to a commit before 0.15; 1 of those could not be checked because their commit, or the scenario at it, is not in this clone, so they are pinned as the scenario stands (check out full history, `fetch-depth: 0` in CI, to check them)
+canon migrate: after this plan is committed, run `canon migrate` again; it migrates the ledger to format 0.58 when it needs it
 planDigest sha256:0abcaa9660b27fcd2b2bd5a5bdbb7423e071b11fc22412260b906068b2c4c441; nothing written. To act: canon migrate --commit --plan-digest=sha256:0abcaa9660b27fcd2b2bd5a5bdbb7423e071b11fc22412260b906068b2c4c441
