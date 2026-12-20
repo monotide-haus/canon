@@ -104,3 +104,5 @@ Step 3: The gate's three unsettled-step messages (incomplete, awaiting verificat
 - Coverage between workflows unrelated by `extends`.
 - Any change to the scale file format, the workflow file format or the lock.
 - Aligning the followed-workflow sets of `canon workflows status` and the gate.
+
+Approved: journey 2026-12-20T18:38:42Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MAABEC26JP13VA6KX6V1C7X2)" (delegated to orchestrator architecture-owner under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAABEC26JP13VA6KX6V1C7X2) (code tree ebd3fdab464338934cae319672b73a44b36bcccf) (brief sha256:72a7f3b88a189486a4baf8f546b7497c7109dde2e04c1292b02253cac80ded58)
