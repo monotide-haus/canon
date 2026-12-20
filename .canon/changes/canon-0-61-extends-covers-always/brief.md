@@ -24,74 +24,83 @@ Source: `monotide-haus/canon#322` (secretariat, 2026-12-20; buzz thread `6a2d49b
 
 ## Intent
 
-A change follows every workflow its scale level lists in `always:`, plus the workflows `canon.yaml` requires, triggers or names on its records. canon counts a workflow's progress only from step records whose `workflow` field names that exact workflow. So when a followed workflow extends another followed workflow, the steps the child inherits must be recorded twice: once under the child and once under the parent. In `rhodeve/pelago`, every change recorded the same six steps under `owner-pelago@1.4.0` and again under `org-kotori-discipline@1.0.0`, or `canon gate check` reported each parent step as an incomplete workflow step.
+A change follows the workflows its scale level lists in `always:`, the workflows a trigger or a forced level makes it follow, and the workflows named on its records or brief. canon counts a workflow's progress only from step records whose `workflow` field names that exact workflow. So when a followed workflow extends another followed workflow, the steps the child inherits must be recorded twice: once under the child and once under the parent. In `rhodeve/pelago`, every change recorded the same six steps under `owner-pelago@1.4.0` and again under `org-kotori-discipline@1.0.0`, or `canon gate check` reported each parent step as an incomplete workflow step.
 
 ## Desired outcome
 
-==**A step record made under a workflow counts toward every workflow in its `extends` chain for each step the child inherits unchanged, so a change that follows both a workflow and its parent records each inherited step once.**==
+==**A parent workflow's step counts as satisfied when a followed child that inherits the step unchanged has settled it on its own records, so a change that follows both records each inherited step once.**==
 
+- Each workflow's records are still replayed on their own track, as today. Coverage reads a child's settled status of a step; it never merges the child's events into the parent's track. Integrity checks (self-verify, session collision, hand-offs) stay per track.
 - The chain is the exact versions the child is composed of (`<id>@<version>`). A parent named at a different version is not covered.
-- A step the child overrides or removes is not inherited unchanged. The parent's step of that id is still judged on records made under the parent.
-- canon reads records this way everywhere it judges progress: `canon workflows status`, `canon gate check` and the ship guard. Write commands and the record format do not change.
+- A step the child overrides, removes or adds is not inherited unchanged and covers nothing.
+- Every reader of a workflow's progress for a change uses one coverage-aware entry: `canon workflows status`, `canon gate check`, the ship guard, and the write-time order checks. The record format does not change.
 
 ## User flow
 
-- F1: A change follows a parent workflow and a child that extends it, and records an inherited step once under the child.
-- F2: A change records a step the child overrides or removes, and the parent's step is judged on its own.
-- F3: `canon workflows status` shows where a covered step's progress came from.
+- F1: A change follows a parent workflow and a child that extends it, and settles an inherited step once under the child.
+- F2: A change records a parent step the child overrides or removes, under the parent, after settling the inherited steps under the child.
+- F3: `canon workflows status` and the gate show where a covered step's status came from.
 
 ## Step detail
 
 ### F1 Inherited steps count for the parent
 
-Step 1: For each followed workflow W, canon counts the events of the change whose `workflow` is W, and also the events whose `workflow` is a workflow C with W in the effective chain of C (`Effective.chain`, built when `extends` is resolved). It applies at any depth: a grandchild covers the grandparent.
+Step 1: For a followed workflow W and a step s of W, canon first takes W's own status of s from W's own track. If that status is not settled, it looks at each followed workflow C whose effective chain (`Effective.chain`) contains W. If s is inherited unchanged in C and C's own status of s is settled, s counts as settled for W. This holds at any depth: a followed grandchild covers the grandparent.
 
-Step 2: Only the step ids that C inherits unchanged from W or from W's ancestors are counted for W. A step is inherited unchanged when its effective definition in C was last defined by W or by an ancestor of W (`Step.defined_in`).
+Step 2: Settled means `done` with every required verification passed, or `skipped`, each from an event on C's own track. `not selected` on C's track never covers, because it comes from C's level selection and not from a record. Labels are not inherited, so a selector that picks a step in W may leave it unselected in C, and W then needs the step settled on some track that recorded it.
 
-Step 3: Events of both C and W for the same step id are replayed together in record order, as if they were one track. The latest event decides the step's status, as it does today within one workflow. A `done` under C and a later `reopened` under W leave the step reopened for W.
+Step 3: Inherited unchanged means the step's effective definition in C was last defined by W or by an ancestor of W (`Step.defined_in`). An override at an intermediate level breaks it: with `base` ← `mid` (overrides `verify`) ← `leaf`, a record of `verify` under `leaf` covers `mid` (if followed) and never `base`. A step whose neighbours' edges `compose` changed through a removal is still inherited unchanged; only its own definition counts.
 
-Step 4: Every followed workflow is judged this way, whatever made it followed (`always:`, `workflows.required`, a trigger, a forced workflow, or records). The rule is not limited to `always:`.
+Step 4: Coverage never makes a step worse for W. If W's own track settles s, s is settled whatever the child says. If C's track has s reopened or awaiting verification, W falls back to its own status. A revise loop on C's track therefore uncovers the steps it reopens on C, and W reports them unless W's own track settles them.
 
-Step 5 (failure): A child whose definition does not resolve (a broken parent, a cycle, an unknown version) covers nothing. Its own violation is reported as today, and the parent is judged on its own records.
+Step 5: One function computes the coverage-aware progress of a followed workflow for a change, and every reader calls it: `Context::progress`, the forced-workflow path in `change_completion_violations`, the progress read in `write.rs` for order and hand-off checks, and `current_verified_roles`. No reader calls `progress::progress` directly for a followed workflow.
 
-Step 6 (failure): A child that extends a different version of the parent (for example `extends: org-kotori-discipline@1.1.0` while the level lists `@1.0.0`) covers nothing for the listed version.
+Step 6 (failure): A child whose own definition does not resolve (a broken middle level, an `extends` cycle, a check failure) covers nothing. The base still resolves and is judged on its own track; the child's own violation is reported as today.
 
-### F2 Overridden and removed steps
+Step 7 (failure): A child extending another version of the parent (`extends: base@1.1.0` while the level lists `base@1.0.0`) covers nothing for the listed version.
 
-Step 1: A step the child overrides (`override: true`) is judged for the parent only on records made under the parent. The override may change what the step asks for (evidence, verification), so a record that satisfied the child's step does not answer for the parent's.
+### F2 Overridden and removed steps, recorded under the parent
 
-Step 2: A step the child removes (`remove: true`) is judged for the parent on records under the parent. Removal applies to the child's own effective steps only.
+Step 1: A step the child overrides is judged for the parent only on the parent's track. The override may change what the step asks for, so the child's record does not answer for the parent's step.
 
-Step 3: A step the child adds is the child's own and is never counted for the parent.
+Step 2: A step the child removes is judged for the parent on the parent's track.
 
-### F3 Status shows the source
+Step 3: Write-time order checks use coverage-aware progress. Recording `canon workflows done <change> --workflow base@1.0.0 --step verify` is accepted when `verify`'s predecessors in `base` are settled on `base`'s track or covered by a followed child. Today this write is refused with `WORKFLOW_STEP_OUT_OF_ORDER` because the predecessors were recorded under the child.
 
-Step 1: `canon workflows status <change>` marks a parent step whose deciding event was recorded under a child as covered by that child. In text output it names the child (`via owner-pelago@1.4.0`). In `--json` the step carries `coveredBy: "<id>@<version>"`; the field is absent when the deciding event is the parent's own.
+Step 4: Hand-offs (`handsTo`) stay per track. A receiving step settled under the child covers the parent only when the child's own track accepted it, which checks the child's senders as today. A receiving step the parent records itself still needs its senders on the parent's coverage-aware progress.
 
-Step 2: The gate's incomplete-step message for a parent step names the child workflows that could cover it, so a writer learns that one record under the child is enough.
+### F3 Where a covered status came from
+
+Step 1: In `canon workflows status <change> --json`, a parent step settled by coverage carries `coveredBy: "<id>@<version>"`, the nearest covering followed descendant (shortest chain distance; ties by key order). Its `status` is the covering track's (`done` or `skipped`). The field is absent when W's own track settles the step and on any unsettled step.
+
+Step 2: In text output, a covered step line ends with `  via <id>@<version>` after the existing `(event)` part.
+
+Step 3: The gate's three unsettled-step messages (incomplete, awaiting verification, reopened) keep their text and, for a step that a followed child inherits unchanged, end with `; or record it under <id>@<version>` naming the nearest followed child. Steps the child overrides or removes get no such suffix.
 
 ## Acceptance
 
-- F1 Scenario: with `always: [base@1.0.0]` and a followed `child@1.0.0` (`extends: base@1.0.0`) that inherits all six base steps, recording the six steps under `child@1.0.0` only makes `canon gate check` report no incomplete step for `base@1.0.0`, and the ship guard passes. A grandchild that extends the child covers `base@1.0.0` the same way.
-- F1 Scenario (failure path): with the same setup, a `reopened` event under `base@1.0.0` after the child's `done` leaves that base step reopened. A child whose parent does not resolve covers nothing, and the base steps are reported incomplete. A child extending `base@1.1.0` covers nothing for `base@1.0.0`.
-- F2 Scenario: a child that overrides step `verify` and removes the skippable step `notes` covers the other base steps. With base records for `verify` and `notes` as well, the gate is clean.
-- F2 Scenario (failure path): without base records for the overridden `verify` and the removed `notes`, the gate reports exactly those two base steps incomplete. A step the child adds never appears in the base workflow's status.
-- F3 Scenario: `canon workflows status --json` shows `coveredBy: "child@1.0.0"` on each covered base step and no `coveredBy` on a step decided by a base record. The text output prints `via child@1.0.0`.
-- F3 Scenario (failure path): the gate message for an uncovered overridden base step names no child, and for an inherited one names the child.
-- Regenerated together: the CLI spec and docs blocks if the status JSON shape is documented there, `canon/skills/reference/canon-workflows.md` (one paragraph on coverage), and the conformance expectations.
-- `just lint`, the touched test files (`tests/workflows.rs` and the new scenario tests) and `canon gate check` on this repository pass.
+- F1 Scenario: `always: [base@1.0.0]` and a followed `child@1.0.0` (`extends: base@1.0.0`) inheriting all six base steps. Settling the six steps under the child only makes `canon gate check` report nothing for `base@1.0.0`, and the ship guard passes. A followed grandchild covers `base` the same way. A child-covered `skip` of a skippable step covers it. A step with verification roles counts only once its verifications pass on the child's track. The same holds when `base` is followed through a trigger-forced level.
+- F1 Scenario (failure path): a revise loop on the child's track (a `done` of step 2 after step 4 was done) reopens steps 3 and 4 on the child. The gate then reports base steps 3 and 4 with their own base status (incomplete, since `base` has no records), each message ending with `; or record it under child@1.0.0`. A child whose middle level does not resolve covers nothing and `base` steps are reported incomplete. A child extending `base@1.1.0` covers nothing for `base@1.0.0`. A labels selector that leaves a step unselected in the child does not cover it in `base`. With `base` ← `mid` (overrides `verify`) ← `leaf` and only `leaf` followed with `base`, `verify` stays incomplete for `base`.
+- F2 Scenario: a child that overrides `verify` and removes the skippable `notes` covers the other base steps. `canon workflows done <change> --workflow base@1.0.0 --step verify` is accepted after the child settled `verify`'s predecessors, and with base records for `verify` and `notes` the gate is clean.
+- F2 Scenario (failure path): without the base records for `verify` and `notes`, the gate reports exactly those two base steps incomplete, with no `or record it under` suffix. A `done` and a `verify` of the same step split across `child` and `base` settle neither track's step, and the gate still applies the self-verify check per track.
+- F3 Scenario: `canon workflows status --json` shows `coveredBy: "child@1.0.0"` on each covered base step, `coveredBy: "grandchild@1.0.0"` when only the grandchild is followed, and no `coveredBy` on a step settled by a base record. Text output prints `via child@1.0.0`.
+- F3 Scenario (failure path): a step awaiting verification on the child's track has no `coveredBy` and keeps its base status.
+- Regenerated together: the CLI spec (`CANON_BLESS_CLI_SPEC=1 cargo test -p canon-cli --test cli_spec`), the docs blocks (`just docs`), the conformance expectations (`just conformance`), and `canon/skills/reference/canon-workflows.md` (a coverage paragraph and the status lines at 91-92).
+- `just lint`, `tests/workflows.rs`, `tests/canon_059_workflow_gates.rs`, the new scenario tests and `canon gate check` on this repository pass.
 
 ## Questions and assumptions
 
-1. Assumption: an overridden step does not count for the parent (F2 Step 1). Counting it would let a child weaken a parent step's evidence and still pass the parent. A child that wants full coverage inherits the step unchanged.
-2. Assumption: the coverage rule applies to every followed workflow, not only `always:` (F1 Step 4). The double recording comes from following both a parent and a child, whatever made each followed.
-3. Assumption: order checks at write time (`check_order`) stay per workflow. A record under the child is ordered by the child's edges, which include the parent's edges for inherited steps.
-4. Assumption: no policy or `scale.yaml` key is added; the coverage is how canon reads records. A repository that wants both records still may write them, and the latest event decides.
-5. Assumption: `rhodeve/pelago` keeps its records written twice; they stay valid, and new changes record once.
+1. Assumption: an overridden step does not count for the parent (F2 Step 1). Counting it would let a child weaken a parent step's requirement and still pass the parent.
+2. Assumption: coverage applies to every followed workflow, not only `always:`. The double recording comes from following both a parent and a child, whatever made each followed.
+3. Assumption: tracks are not merged (Desired outcome). Merging would let one record under the parent reopen steps settled under the child and would cross the per-track integrity checks.
+4. Assumption: no policy or `scale.yaml` key is added; coverage is how canon reads records.
+5. Assumption: changes that already recorded steps twice stay valid, because a parent's own settled status always wins (F1 Step 4).
+6. Assumption: `canon workflows status` keeps its current set of followed workflows; the gate's set (which also has trigger-forced workflows) is unchanged too. Coverage looks only at children inside the set the reader already uses.
 
 ## Out of scope
 
 - Multiple parents (`extends` stays one workflow).
-- Changing write-time order checks across workflows.
-- A coverage rule between workflows unrelated by `extends`.
+- Merging tracks across workflows.
+- Coverage between workflows unrelated by `extends`.
 - Any change to the scale file format, the workflow file format or the lock.
+- Aligning the followed-workflow sets of `canon workflows status` and the gate.
