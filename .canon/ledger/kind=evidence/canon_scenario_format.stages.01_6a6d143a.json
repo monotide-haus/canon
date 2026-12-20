@@ -1,0 +1,42 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a28f33-0e19-76b3-bc9c-9c532c65713f"
+  },
+  "at": "2026-12-20T05:01:40.000751Z",
+  "attachments": [
+    {
+      "case": "format_stages_01_remote_mode_progress_step_says_a_second_run_follows",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "e7e873d78dabb98dbfa15ab2820d7bdd9bc36796f97ace7b4a99fc757705a7b0"
+    },
+    {
+      "case": "format_stages_01_first_run_says_a_second_run_follows_and_the_second_run_migrates_the_ledger",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "e7e873d78dabb98dbfa15ab2820d7bdd9bc36796f97ace7b4a99fc757705a7b0"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "4ab0fee8751ff6395f0c15fcd109cdd6d89cd5b3",
+  "digest": "sha256:2aec737f7b6497433b64e743f819b627235dfae99dc34f3b48059fcc2b0e1a2c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "c2955fa6ac6a8dbb732135f99e39b58ab043db1f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1,
+  "scenario_id": "format.stages.01",
+  "schema": 3,
+  "staging_id": "ed3bd65d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

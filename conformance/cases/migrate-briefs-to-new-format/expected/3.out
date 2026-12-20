@@ -7,3 +7,4 @@ canon migrate: backed up 1 file(s) it rewrites under .canon/migrate-backup/
 canon migrate: rewrote 1 brief(s) to the 0.31 format
 canon migrate: added to .gitignore: .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/migrate/, .canon/index/
 canon migrate: rebuilt the scenario index: 0 record(s) written
+canon migrate: after this plan is committed, run `canon migrate` again; it migrates the ledger to format 0.58 when it needs it

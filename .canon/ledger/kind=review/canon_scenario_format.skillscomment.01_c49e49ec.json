@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-1",
+    "role": "reviewer",
+    "session_id": "01a291dd-6252-738c-ad1a-ce31a8f96dc9"
+  },
+  "at": "2026-12-20T05:25:54.536686Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "4ab0fee8751ff6395f0c15fcd109cdd6d89cd5b3",
+  "digest": "sha256:318bdd2c867a18369f6284b3cbac9cd0f1370148b20a3ec9deca0ca0cca3f08b",
+  "kind": "review",
+  "pin": "3505b141be3f1bb50d33a308f85c87abcf9e3821",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:format_skillscomment_01_each_released_two_line_comment_becomes_the_current_two_lines"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "65acc64a80f7468efa580bd5ea5a40ac60de7722a1a224c96e03caeedc7bd181",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-60-1-migrate-fixes/brief.md"
+  },
+  "review_id": "01MA8YKS79FTEJSDBP8CPJB04D",
+  "reviewer": "scenario-reviewer-1",
+  "scenario_id": "format.skillscomment.01",
+  "schema": 3,
+  "worktree_dirty": false
+}

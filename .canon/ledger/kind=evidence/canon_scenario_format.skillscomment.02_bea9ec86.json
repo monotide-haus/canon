@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a28f33-0e19-76b3-bc9c-9c532c65713f"
+  },
+  "at": "2026-12-20T05:02:56.048896Z",
+  "attachments": [
+    {
+      "case": "format_skillscomment_02_a_hand_edited_skills_comment_is_left_byte_identical",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "e7e873d78dabb98dbfa15ab2820d7bdd9bc36796f97ace7b4a99fc757705a7b0"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "4ab0fee8751ff6395f0c15fcd109cdd6d89cd5b3",
+  "digest": "sha256:9784c75eed363fc8ac005be19ec63f8d8483688d8f44d8ac96f6c8e0dbc1c643",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "c2955fa6ac6a8dbb732135f99e39b58ab043db1f",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 2,
+  "scenario_id": "format.skillscomment.02",
+  "schema": 3,
+  "staging_id": "21eec1cc",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

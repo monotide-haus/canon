@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "generatedAt": "2026-12-19T16:51:05Z",
-  "commit": "0c3e673dc2b294cb2186538635725183d17cb4ec",
+  "generatedAt": "2026-12-20T05:31:37Z",
+  "commit": "52c3a9ab3e8281635c3d7d78ef7f0e3793f10603",
   "generatedBy": {
     "name": "canon-gen-status",
     "version": "1.0.0"
@@ -1370,9 +1370,9 @@
       {
         "id": "record-format",
         "status": "shipped",
-        "scenarios": 26,
-        "evidenced": 26,
-        "reviewed": 26,
+        "scenarios": 32,
+        "evidenced": 32,
+        "reviewed": 32,
         "divergent": 0,
         "openBlockers": 0,
         "changes": [
@@ -1387,6 +1387,12 @@
             "brief": ".canon/changes/canon-0-58b-migrate-dsse/brief.md",
             "ticket": null,
             "approvedAt": "2026-12-17T09:50:27Z"
+          },
+          {
+            "change": "canon-0-60-1-migrate-fixes",
+            "brief": ".canon/changes/canon-0-60-1-migrate-fixes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-19T23:29:32Z"
           }
         ]
       },

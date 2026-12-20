@@ -3,4 +3,5 @@ canon migrate: briefs — this plan re-binds no `Approved:` line and no review p
   rewrite .canon/changes/add-login/brief.md (8 comment(s), 1 waiver(s) to the frontmatter, 7 heading(s) to English)
 canon migrate: plan:
   .gitignore: add .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/migrate/, .canon/index/
+canon migrate: after this plan is committed, run `canon migrate` again; it migrates the ledger to format 0.58 when it needs it
 planDigest sha256:eb1f183a9c6444bf17280994e197c27220a8692166ae7be3875da4effc1c4a9c; nothing written. To act: canon migrate --commit --plan-digest=sha256:eb1f183a9c6444bf17280994e197c27220a8692166ae7be3875da4effc1c4a9c

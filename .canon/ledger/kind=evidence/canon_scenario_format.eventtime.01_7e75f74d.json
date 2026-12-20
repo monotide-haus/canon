@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a28f33-0e19-76b3-bc9c-9c532c65713f"
+  },
+  "at": "2026-12-20T05:29:18.046016Z",
+  "attachments": [
+    {
+      "case": "format_eventtime_01_the_ledger_stage_stamps_its_events_with_the_time_of_the_run",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "1bea148a6d3b253331d09933ea0410239d21e50b328bef8b7935f1dc7bfdb2df"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "87caf711ca17a042e510da5935165884d1f95cd6",
+  "digest": "sha256:9d2ff79583e37a43e8d45a7a8f0135b64c77604fb87ecf46b55c16d7df1265fa",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "2027c1acda951eb79249ee3a03479c27113c6ad2",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 3,
+  "scenario_id": "format.eventtime.01",
+  "schema": 3,
+  "staging_id": "64dfa2bc",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

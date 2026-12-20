@@ -2987,3 +2987,426 @@ fn format_premis_regression_atip_idempotency_key_replay_conflict_and_concurrent(
     assert_eq!(pcj["error"]["code"], "IDEMPOTENCY_KEY_CONFLICT", "{pcj}");
     assert_eq!(pcj["error"]["field"], "/idempotencyKey", "{pcj}");
 }
+
+// ============================================================================
+// 0.60.1 `canon-0-60-1-migrate-fixes`: second-run notice (#314), event time (#316), skills comment (#317)
+// ============================================================================
+
+/// The skills comment as canon 0.49.0–0.52.2 wrote it.
+const SKILLS_0_49: [&str; 2] = [
+    "# (`[]` for none). `canon skills-install|check|doctor` follow this list;",
+    "# `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it.",
+];
+/// The skills comment as canon writes it now.
+const SKILLS_NOW: [&str; 2] = [
+    "# (`[]` for none). `canon skills-install`, `canon skills-check` and `canon skills-doctor`",
+    "# follow this list; `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it.",
+];
+const SECOND_RUN: &str = "run `canon migrate` again; it migrates the ledger to format 0.58";
+const SECOND_RUN_WHY: &str = "the earlier-format steps are done";
+
+fn digest_of(preview: &Value) -> String {
+    preview["data"]["planDigest"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no planDigest: {preview}"))
+        .to_string()
+}
+
+fn steps_text(doc: &Value) -> String {
+    doc["data"]["steps"].as_array().map_or_default(|steps| {
+        steps
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join("\n")
+    })
+}
+
+fn next_reasons(doc: &Value) -> Vec<String> {
+    doc["meta"]["next"].as_array().map_or_default(|next| {
+        next.iter()
+            .filter_map(|step| step["reason"].as_str().map(str::to_string))
+            .collect()
+    })
+}
+
+/// The 0.57 repository whose scenario carries the provenance line `canon scenarios create` writes, so the scenario
+/// index rebuild of an earlier-format run finds nothing to fix.
+fn seed_indexed_057_repo() -> TempDir {
+    let dir = seed_legacy_057_repo();
+    let r = dir.path();
+    let feature = ".canon/specs/kind=feature/area=auth/login.feature";
+    let text = std::fs::read_to_string(r.join(feature)).unwrap();
+    write_file(
+        r,
+        feature,
+        &text.replacen(
+            "@subject:auth-login\n",
+            "# canon: {\"schema\":1,\"at\":\"2026-10-09T00:00:00Z\",\"actor\":{\"agent_id\":\"canon\"}}\n@subject:auth-login\n",
+            1,
+        ),
+    );
+    git(r, &["add", "."]);
+    git(r, &["commit", "-q", "-m", "scenario provenance"]);
+    dir
+}
+
+/// The indexed 0.57 repository with the 0.49 skills comment in canon.yaml: a scaffold step and the ledger stage to do.
+fn seed_two_stage_repo() -> TempDir {
+    let dir = seed_indexed_057_repo();
+    let r = dir.path();
+    let yaml = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
+    write_file(
+        r,
+        "canon.yaml",
+        &format!(
+            "{yaml}# Harnesses the canon skill is installed for: any of claude, codex, omp, pi\n{}\n{}\nskills:\n  providers: []\n",
+            SKILLS_0_49[0], SKILLS_0_49[1]
+        ),
+    );
+    git(r, &["add", "."]);
+    git(r, &["commit", "-q", "-m", "0.52 scaffold comment"]);
+    dir
+}
+
+#[test]
+fn format_stages_01_first_run_says_a_second_run_follows_and_the_second_run_migrates_the_ledger() {
+    let dir = seed_two_stage_repo();
+    let r = dir.path();
+
+    let preview = json_of(&ok(r, &["migrate", "--json"]));
+    assert!(steps_text(&preview).contains(SECOND_RUN), "{preview}");
+    assert!(
+        preview["data"].get("recordUpgrades").is_none(),
+        "stage 1 is the scaffold plan: {preview}"
+    );
+    let text = ok(r, &["migrate"]);
+    assert!(
+        String::from_utf8_lossy(&text.stdout).contains(SECOND_RUN),
+        "the text output says it too: {}",
+        String::from_utf8_lossy(&text.stdout)
+    );
+
+    let committed = json_of(&ok(
+        r,
+        &[
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            &digest_of(&preview),
+            "--json",
+        ],
+    ));
+    assert!(steps_text(&committed).contains(SECOND_RUN), "{committed}");
+    assert_eq!(
+        committed["meta"]["next"][0]["operation"], "migrate",
+        "{committed}"
+    );
+    assert!(
+        next_reasons(&committed)[0].contains(SECOND_RUN_WHY),
+        "{committed}"
+    );
+    assert!(
+        !r.join(".canon/format").exists(),
+        "stage 1 leaves the ledger"
+    );
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "stage 1"]);
+
+    let second = json_of(&ok(r, &["migrate", "--json"]));
+    assert!(
+        second["data"]["recordUpgrades"].as_u64().unwrap() > 0,
+        "{second}"
+    );
+    assert!(!second.to_string().contains(SECOND_RUN), "{second}");
+    ok(
+        r,
+        &[
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            &digest_of(&second),
+            "--json",
+        ],
+    );
+    assert_eq!(
+        std::fs::read_to_string(r.join(".canon/format"))
+            .unwrap()
+            .trim(),
+        "0.58"
+    );
+}
+
+#[test]
+fn format_stages_02_no_second_run_line_when_one_stage_is_left_or_stage_one_does_not_finish() {
+    // `.canon/format` reads 0.58 already: a scaffold step alone says nothing of a second run.
+    let dir = init_clean_repo();
+    let r = dir.path();
+    let yaml = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
+    assert!(
+        yaml.contains(&format!("{}\n{}\n", SKILLS_NOW[0], SKILLS_NOW[1])),
+        "{yaml}"
+    );
+    write_file(
+        r,
+        "canon.yaml",
+        &yaml.replace(
+            &format!("{}\n{}\n", SKILLS_NOW[0], SKILLS_NOW[1]),
+            &format!("{}\n{}\n", SKILLS_0_49[0], SKILLS_0_49[1]),
+        ),
+    );
+    git(r, &["add", "."]);
+    git(r, &["commit", "-q", "-m", "old comment"]);
+    assert_eq!(
+        std::fs::read_to_string(r.join(".canon/format"))
+            .unwrap()
+            .trim(),
+        "0.58"
+    );
+    let preview = json_of(&ok(r, &["migrate", "--json"]));
+    assert!(!steps_text(&preview).contains(SECOND_RUN), "{preview}");
+    let committed = json_of(&ok(
+        r,
+        &[
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            &digest_of(&preview),
+            "--json",
+        ],
+    ));
+    assert!(!committed.to_string().contains(SECOND_RUN), "{committed}");
+    assert!(
+        next_reasons(&committed)
+            .iter()
+            .all(|why| !why.contains(SECOND_RUN_WHY)),
+        "{committed}"
+    );
+
+    // Only the ledger stage left: its own plan, no second-run line.
+    let only = seed_legacy_057_repo();
+    let ledger = json_of(&ok(only.path(), &["migrate", "--json"]));
+    assert!(
+        ledger["data"]["recordUpgrades"].as_u64().unwrap() > 0,
+        "{ledger}"
+    );
+    assert!(!ledger.to_string().contains(SECOND_RUN), "{ledger}");
+
+    // A stage-1 commit refused with PLAN_STALE keeps the next step it had.
+    let stale_dir = seed_two_stage_repo();
+    let stale = canon(
+        stale_dir.path(),
+        &[
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            "sha256:00",
+            "--json",
+        ],
+    );
+    assert_eq!(stale.status.code(), Some(2));
+    let stale = json_of(&stale);
+    assert_eq!(stale["error"]["code"], "PLAN_STALE", "{stale}");
+    assert!(!stale.to_string().contains(SECOND_RUN), "{stale}");
+    let reasons = next_reasons(&stale);
+    assert!(
+        !reasons.is_empty() && reasons.iter().all(|why| !why.contains(SECOND_RUN_WHY)),
+        "{stale}"
+    );
+
+    // A stage-1 commit stopped with MIGRATION_INCOMPLETE says nothing of a second run.
+    let stop_dir = seed_two_stage_repo();
+    let preview = json_of(&ok(stop_dir.path(), &["migrate", "--json"]));
+    let stopped = canon_env(
+        stop_dir.path(),
+        &[
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            &digest_of(&preview),
+            "--json",
+        ],
+        &[("CANON_TEST_STOP_AT", "migrate-pins")],
+    );
+    assert_eq!(stopped.status.code(), Some(1));
+    let stopped = json_of(&stopped);
+    assert_eq!(
+        stopped["error"]["code"], "MIGRATION_INCOMPLETE",
+        "{stopped}"
+    );
+    assert!(!stopped.to_string().contains(SECOND_RUN), "{stopped}");
+    assert!(
+        next_reasons(&stopped)
+            .iter()
+            .all(|why| !why.contains(SECOND_RUN_WHY)),
+        "{stopped}"
+    );
+}
+
+fn event_times(repo: &Path) -> Vec<chrono::DateTime<Utc>> {
+    ledger_files(repo, "preservation_event")
+        .iter()
+        .map(|p| {
+            let at = read_json(p)["at"].as_str().unwrap().to_string();
+            chrono::DateTime::parse_from_rfc3339(&at)
+                .unwrap_or_else(|e| panic!("{at}: {e}"))
+                .with_timezone(&Utc)
+        })
+        .collect()
+}
+
+#[test]
+fn format_eventtime_01_the_ledger_stage_stamps_its_events_with_the_time_of_the_run() {
+    let dir = seed_indexed_057_repo();
+    let r = dir.path();
+    let digest = digest_of(&json_of(&ok(r, &["migrate", "--json"])));
+    let before = Utc::now();
+    ok(
+        r,
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+    );
+    let after = Utc::now();
+    let times = event_times(r);
+    assert_eq!(times.len(), 2, "fixity check and migration");
+    for at in &times {
+        assert!(before <= *at && *at <= after, "{before} <= {at} <= {after}");
+    }
+
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "migrated"]);
+    // The seed's short `.gitignore` is earlier-format work the ledger stage does not do: finish it, then a migrated
+    // repository reports nothing to migrate and its two events stay as the ledger stage wrote them.
+    let rest = digest_of(&json_of(&ok(r, &["migrate", "--json"])));
+    ok(
+        r,
+        &["migrate", "--commit", "--plan-digest", &rest, "--json"],
+    );
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "earlier-format steps"]);
+    let rerun = json_of(&ok(r, &["migrate", "--json"]));
+    assert!(steps_text(&rerun).contains("nothing to migrate"), "{rerun}");
+    assert!(
+        rerun["data"]["effects"]
+            .as_array()
+            .is_none_or(Vec::is_empty),
+        "{rerun}"
+    );
+    assert_eq!(
+        git(r, &["status", "--porcelain"]),
+        "",
+        "a rerun writes nothing"
+    );
+    assert_eq!(event_times(r), times);
+}
+
+#[test]
+fn format_eventtime_02_a_resumed_ledger_stage_keeps_the_time_of_the_run_that_planned_it() {
+    let dir = seed_legacy_057_repo();
+    let r = dir.path();
+    let digest = digest_of(&json_of(&ok(r, &["migrate", "--json"])));
+    let before = Utc::now();
+    let crashed = canon_env(
+        r,
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+        &[("CANON_TEST_FAIL_MIGRATE_AT", "after_first_write")],
+    );
+    assert!(!crashed.status.success(), "expected the injected stop");
+    assert!(r.join(".canon/migrate/plan.json").is_file());
+    let stopped_at = Utc::now();
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    ok(
+        r,
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+    );
+    let times = event_times(r);
+    assert_eq!(times.len(), 2, "fixity check and migration");
+    for at in &times {
+        assert!(
+            before <= *at && *at <= stopped_at,
+            "the planning run's time, not the resume's: {before} <= {at} <= {stopped_at}"
+        );
+    }
+}
+
+/// A repo `canon init` set up, with the skills comment of canon.yaml replaced by `lines`, committed.
+fn repo_with_skills_comment(lines: [&str; 2]) -> TempDir {
+    let dir = init_clean_repo();
+    let r = dir.path();
+    let yaml = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
+    let now = format!("{}\n{}\n", SKILLS_NOW[0], SKILLS_NOW[1]);
+    assert!(yaml.contains(&now), "{yaml}");
+    write_file(
+        r,
+        "canon.yaml",
+        &yaml.replace(&now, &format!("{}\n{}\n", lines[0], lines[1])),
+    );
+    git(r, &["add", "."]);
+    git(r, &["commit", "-q", "-m", "skills comment"]);
+    dir
+}
+
+#[test]
+fn format_skillscomment_01_each_released_two_line_comment_becomes_the_current_two_lines() {
+    for old in [
+        [
+            "# (`[]` for none). `canon skills install|check|doctor` follow this list;",
+            "# `canon skills install --providers=<list>` rewrites it.",
+        ],
+        [
+            "# (`[]` for none). `canon skills install|check|doctor` follow this list;",
+            "# `canon skills install --harness <name>` (once per name) or `--no-harness` rewrites it.",
+        ],
+        SKILLS_0_49,
+    ] {
+        let dir = repo_with_skills_comment(old);
+        let r = dir.path();
+        let original = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
+        let preview = json_of(&ok(r, &["migrate", "--json"]));
+        ok(
+            r,
+            &["migrate", "--commit", "--plan-digest", &digest_of(&preview), "--json"],
+        );
+        let after = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
+        assert_eq!(
+            after,
+            original.replace(
+                &format!("{}\n{}\n", old[0], old[1]),
+                &format!("{}\n{}\n", SKILLS_NOW[0], SKILLS_NOW[1])
+            ),
+            "{old:?}"
+        );
+    }
+}
+
+#[test]
+fn format_skillscomment_02_a_hand_edited_skills_comment_is_left_byte_identical() {
+    for edited in [
+        // rhodeve/agent-governance before its 0.60 migration: the first line edited by hand
+        [
+            "# (`[]` for none). `canon skills-install`, `skills-check` and `skills-doctor` follow this list;",
+            SKILLS_0_49[1],
+        ],
+        [SKILLS_0_49[0], "# `canon skills-install --harness <name>` rewrites it (edited by hand)."],
+    ] {
+        let dir = repo_with_skills_comment(edited);
+        let r = dir.path();
+        let original = std::fs::read(r.join("canon.yaml")).unwrap();
+        let preview = json_of(&ok(r, &["migrate", "--json"]));
+        assert!(
+            preview["data"]["effects"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .all(|effect| effect["path"] != "canon.yaml"),
+            "{preview}"
+        );
+        if let Some(digest) = preview["data"]["planDigest"].as_str() {
+            ok(r, &["migrate", "--commit", "--plan-digest", digest, "--json"]);
+        }
+        assert_eq!(
+            std::fs::read(r.join("canon.yaml")).unwrap(),
+            original,
+            "{edited:?}"
+        );
+    }
+}

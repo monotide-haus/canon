@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a28f33-0e19-76b3-bc9c-9c532c65713f"
+  },
+  "at": "2026-12-20T05:09:14.855344Z",
+  "attachments": [
+    {
+      "case": "format_journal_02_external_mutation_and_invalid_recovery_refuse_with_journal_mismatch",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "7dd8994f4e029e0018713f25202af3ac27ab50de5d6fcf44ce90d8f68f57c0b1"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "4ab0fee8751ff6395f0c15fcd109cdd6d89cd5b3",
+  "digest": "sha256:6fbcbd61f1ca796d578154da495838ead53602bf4ff2c7466487687f7a92449f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "025a0b29324b51098d08c5ce376800294464a591",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 8,
+  "scenario_id": "format.journal.02",
+  "schema": 3,
+  "staging_id": "0491a801",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

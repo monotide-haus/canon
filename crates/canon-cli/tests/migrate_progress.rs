@@ -699,6 +699,47 @@ fn remote_release051_29_in_remote_mode_migrate_moves_only_the_progress_database_
     );
 }
 
+/// 0.60.1 `format.stages.01` (#314) in remote mode: a work folder whose `.canon/format` does not read the current
+/// format runs the progress step, and both its preview and its commit say a second `canon migrate` follows.
+#[test]
+fn format_stages_01_remote_mode_progress_step_says_a_second_run_follows() {
+    let repo = Repo::v050();
+    repo.write(
+        "canon.yaml",
+        "storage:\n  mode: remote\n  attachments: git\nremote:\n  url: http://127.0.0.1:9\n",
+    );
+    repo.write(".gitignore", "target/\n.canon/\n");
+    let _ = fs::remove_file(repo.path().join(".canon/format"));
+    repo.commit_all("remote mode");
+    repo.plant_old_db(false);
+
+    let steps = |doc: &Value| {
+        doc["data"]["steps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let (preview, out) = repo.json(&["migrate"]);
+    assert!(out.status.success(), "{preview}");
+    assert!(
+        steps(&preview).contains("run `canon migrate` again"),
+        "{preview}"
+    );
+    let digest = preview["data"]["planDigest"].as_str().unwrap().to_string();
+    let (done, out) = repo.json(&["migrate", "--commit", "--plan-digest", &digest]);
+    assert!(out.status.success(), "{done}");
+    assert!(steps(&done).contains("run `canon migrate` again"), "{done}");
+    assert_eq!(done["meta"]["next"][0]["operation"], "migrate", "{done}");
+    assert_eq!(
+        done["meta"]["next"][0]["reason"],
+        "the earlier-format steps are done; a second `canon migrate` previews the ledger stage to format 0.58",
+        "{done}"
+    );
+}
+
 /// F9: `remote enable` of a repository that still has the old file is refused before it reads the server.
 #[test]
 fn remote_release051_30_remote_enable_with_the_old_file_is_refused() {

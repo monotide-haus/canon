@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T05:24:51.671380Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-60-1-migrate-fixes",
+  "code_tree": "4ab0fee8751ff6395f0c15fcd109cdd6d89cd5b3",
+  "digest": "sha256:eadd973543d5b81f51e0b0d707bbc3b829934fe13ebbaf4a50f94a2ca7689042",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "    let rerun = json_of(&ok(r, &[\"migrate\", \"--json\"]));",
+    "prefix": "mit\", \"-q\", \"-m\", \"migrated\"]);\n",
+    "suffix": "\n    assert_eq!(rerun[\"ok\"], tru"
+  },
+  "file_ref": "crates/canon-cli/tests/record_format_058b.rs:3268",
+  "introduced_by": "c003e23f39a3fab4e2d8b89cf9e60a18b7bb0870",
+  "kind": "finding",
+  "reviewed_sha": "3505b141be3f1bb50d33a308f85c87abcf9e3821",
+  "reviewer": "scenario-reviewer-1",
+  "round": 1,
+  "scenario_ids": [
+    "format.eventtime.01"
+  ],
+  "schema": 3,
+  "seq": 9,
+  "severity": "should_fix",
+  "summary": "[spec fidelity + standards] format_eventtime_01 does not prove its Then 'a second `canon migrate --json` reports nothing to migrate with no file written': the rerun is a preview, so a clean `git status` is true whatever it lists, and the only content check is `ok == true`. I ran the same seed (seed_legacy_057_repo, ledger stage committed and git-committed) and the rerun is NOT empty: data.planDigest sha256:d452f491… with effects rekey sqlite:progress.db run row, rewrite .gitignore, write .canon/migrate-backup/, rebuild scenario index, and steps starting 'canon migrate: plan: rename 0 record file(s)…'; the test is green anyway. Fix: assert the rerun's steps say 'nothing to migrate' and data.effects is empty (seed the .gitignore lines and progress rows so stage 1 has nothing), or assert `changed:false`. Blast radius: the F2 rerun/idempotency claim (second run reports nothing, writes nothing) is checked by no test.",
+  "worktree_dirty": false
+}
