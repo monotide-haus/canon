@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "generatedAt": "2026-12-20T06:31:58Z",
-  "commit": "c922fc9fc44b763dab6b143a3e33faef1face4b0",
+  "generatedAt": "2026-12-20T20:32:03Z",
+  "commit": "910046392d82632efb437121d08f126b98e770ac",
   "generatedBy": {
     "name": "canon-gen-status",
     "version": "1.0.0"
@@ -1909,9 +1909,9 @@
       {
         "id": "workflows",
         "status": "proposed",
-        "scenarios": 58,
-        "evidenced": 58,
-        "reviewed": 50,
+        "scenarios": 64,
+        "evidenced": 64,
+        "reviewed": 56,
         "divergent": 0,
         "openBlockers": 0,
         "changes": [
@@ -1926,6 +1926,12 @@
             "brief": ".canon/changes/canon-0-59-workflow-gates/brief.md",
             "ticket": null,
             "approvedAt": "2026-12-19T10:51:35Z"
+          },
+          {
+            "change": "canon-0-61-extends-covers-always",
+            "brief": ".canon/changes/canon-0-61-extends-covers-always/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-20T18:38:42Z"
           }
         ]
       }
