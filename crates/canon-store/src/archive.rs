@@ -1191,6 +1191,7 @@ mod tests {
             round: 1,
             verdict: PlanVerdict::Approve,
             digest: format!("sha256:{}", "a".repeat(64)),
+            escalation: None,
         };
         let chore = |at: i64| {
             Review::for_change(

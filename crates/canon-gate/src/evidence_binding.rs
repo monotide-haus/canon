@@ -322,6 +322,7 @@ mod tests {
                 risk_tiers: BTreeMap::new(),
                 spec_coverage: None,
                 evidence_binding: binding,
+                reviews: None,
                 diagnostics: Vec::new(),
             },
             evidence,

@@ -396,6 +396,7 @@ mod tests {
                     disallow_dangling_references: false,
                 }),
                 evidence_binding: None,
+                reviews: None,
                 diagnostics: Vec::new(),
             },
             evidence,

@@ -879,6 +879,7 @@ mod tests {
             risk_tiers: std::collections::BTreeMap::default(),
             spec_coverage: None,
             evidence_binding: None,
+            reviews: None,
             diagnostics: Vec::new(),
         }
     }

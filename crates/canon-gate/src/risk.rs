@@ -960,6 +960,7 @@ mod tests {
                 risk_tiers,
                 spec_coverage: None,
                 evidence_binding: None,
+                reviews: None,
                 diagnostics: Vec::new(),
             },
             evidence,

@@ -1,0 +1,252 @@
+//! `review-round-cap` (0.61): a review round past the policy's `reviews.max_rounds` needs an escalation.
+//!
+//! Rounds are counted per change and per stage. The plan stage's rounds are the rounds of the change's plan reviews and
+//! of its plan-stage findings together; the code stage's are the rounds of its code-stage findings. A finding's stage is
+//! the `stage` it stores, or, for a finding written before 0.61, the one [`stage_of`] derives from its `review_id` the way
+//! `canon findings create` decides it: `plan` when it names a plan review, active or archived, `code` otherwise.
+//!
+//! An escalated record (a plan review with `plan.escalation`, a finding with `escalation`) at round R covers every
+//! over-cap round of its change and stage up to and including R. Each over-cap round no escalated record covers is one
+//! violation, subject `<change>#<stage>.<round>`. A malformed `reviews:` section is one violation, subject `reviews`.
+//!
+//! Only open changes are judged: a change whose latest `change_state` decision is `deferred` or `dropped` is not. Whether
+//! a change shipped is read from its subjects' move history and its brief's git history, which canon-gate does not read:
+//! `canon-cli` drops the violations of a shipped change ([`violation_change`] names the change of each) and judges a change
+//! it cannot tell about as open.
+//!
+//! Without `reviews:` the check reports nothing and reads no review history.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use canon_model::{ChangeId, Finding, FindingStage, Review, ReviewId};
+
+use crate::context::{GateCheck, GateContext};
+use crate::failure_class::{FailureClass, Violation};
+use crate::policy::ReviewsPolicy;
+
+/// The subject of the violation a malformed `reviews:` section gives.
+pub const SECTION_SUBJECT: &str = "reviews";
+
+/// The ids of the plan reviews among `reviews`.
+pub fn plan_review_ids<'a>(reviews: impl IntoIterator<Item = &'a Review>) -> BTreeSet<ReviewId> {
+    reviews
+        .into_iter()
+        .filter(|review| review.is_plan())
+        .filter_map(|review| review.review_id)
+        .collect()
+}
+
+/// The stage of `finding`: the one it stores, else `plan` when its `review_id` is one of `plan_ids` and `code` otherwise.
+pub fn stage_of(finding: &Finding, plan_ids: &BTreeSet<ReviewId>) -> FindingStage {
+    finding.stage.unwrap_or_else(|| {
+        if finding
+            .review_id
+            .is_some_and(|review_id| plan_ids.contains(&review_id))
+        {
+            FindingStage::Plan
+        } else {
+            FindingStage::Code
+        }
+    })
+}
+
+/// The highest round recorded in `stage` of `change`: the plan reviews among `reviews` (plan stage only) and the findings
+/// among `findings` whose stage is `stage`. `None` when the stage has no record.
+pub fn highest_round<'a>(
+    change: &ChangeId,
+    stage: FindingStage,
+    reviews: impl IntoIterator<Item = &'a Review>,
+    findings: impl IntoIterator<Item = &'a Finding>,
+    plan_ids: &BTreeSet<ReviewId>,
+) -> Option<u32> {
+    let review_rounds = reviews
+        .into_iter()
+        .filter(|_| stage == FindingStage::Plan)
+        .filter(|review| review.change_id.as_ref() == Some(change))
+        .filter_map(|review| review.plan.as_ref().map(|plan| plan.round));
+    let finding_rounds = findings
+        .into_iter()
+        .filter(|finding| &finding.change_id == change && stage_of(finding, plan_ids) == stage)
+        .map(|finding| finding.round);
+    review_rounds.chain(finding_rounds).max()
+}
+
+/// The change a `review-round-cap` violation names, from its subject `<change>#<stage>.<round>`; `None` for the
+/// violation of a malformed section and for any other class.
+pub fn violation_change(violation: &Violation) -> Option<ChangeId> {
+    if violation.class != FailureClass::ReviewRoundCap {
+        return None;
+    }
+    let (change, _) = violation.subject.split_once('#')?;
+    ChangeId::parse(change).ok()
+}
+
+/// `review-round-cap` (module doc).
+#[derive(Debug)]
+pub struct ReviewRoundCapCheck;
+
+impl GateCheck for ReviewRoundCapCheck {
+    fn name(&self) -> &'static str {
+        "review-round-cap"
+    }
+
+    fn run(&self, ctx: &GateContext) -> Vec<Violation> {
+        violations(ctx, None)
+    }
+}
+
+/// The violations of the changes in `changes` alone, and the one of a malformed section: what the ship guard of a
+/// subject adds for the changes it answers for.
+pub fn change_violations(ctx: &GateContext, changes: &[ChangeId]) -> Vec<Violation> {
+    violations(ctx, Some(changes))
+}
+
+/// One record that holds a round of a change in a stage.
+struct Held {
+    round: u32,
+    escalated: bool,
+    label: String,
+}
+
+fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
+    let max_rounds = match &ctx.policy.reviews {
+        None => return Vec::new(),
+        Some(ReviewsPolicy::Invalid { detail }) => {
+            return vec![Violation::new(
+                FailureClass::ReviewRoundCap,
+                SECTION_SUBJECT,
+                format!("policy.yaml's `reviews` section is unusable ({detail}); refusing rather than treating it as no cap"),
+            )]
+        }
+        Some(ReviewsPolicy::Active { max_rounds }) => *max_rounds,
+    };
+    let judged = |change: &ChangeId| {
+        only.is_none_or(|changes| changes.contains(change)) && !ctx.set_aside.is_closed(change)
+    };
+    let reviews: Vec<&Review> = crate::history::review_history(ctx).collect();
+    let plan_ids = plan_review_ids(reviews.iter().copied());
+    let mut held: BTreeMap<(ChangeId, FindingStage), Vec<Held>> = BTreeMap::new();
+    for review in &reviews {
+        let (Some(change), Some(plan)) = (&review.change_id, &review.plan) else {
+            continue;
+        };
+        if !judged(change) {
+            continue;
+        }
+        let label = match review.review_id {
+            Some(id) => format!("plan review {id} by `{}`", review.reviewer),
+            None => format!("plan review by `{}`", review.reviewer),
+        };
+        held.entry((change.clone(), FindingStage::Plan))
+            .or_default()
+            .push(Held {
+                round: plan.round,
+                escalated: plan.escalation.is_some(),
+                label,
+            });
+    }
+    for finding in &ctx.findings {
+        if !judged(&finding.change_id) {
+            continue;
+        }
+        held.entry((finding.change_id.clone(), stage_of(finding, &plan_ids)))
+            .or_default()
+            .push(Held {
+                round: finding.round,
+                escalated: finding.escalation.is_some(),
+                label: format!(
+                    "finding {}_{}_{}",
+                    finding.change_id.as_str(),
+                    finding.round,
+                    finding.seq
+                ),
+            });
+    }
+    let mut out = Vec::new();
+    for ((change, stage), records) in held {
+        let covered = records
+            .iter()
+            .filter(|record| record.escalated)
+            .map(|record| record.round)
+            .max()
+            .unwrap_or(0);
+        let mut uncovered: BTreeMap<u32, BTreeSet<&str>> = BTreeMap::new();
+        for record in &records {
+            if record.round > max_rounds && record.round > covered {
+                uncovered
+                    .entry(record.round)
+                    .or_default()
+                    .insert(record.label.as_str());
+            }
+        }
+        for (round, labels) in uncovered {
+            out.push(Violation::new(
+                FailureClass::ReviewRoundCap,
+                format!("{}#{}.{round}", change.as_str(), stage.as_str()),
+                format!(
+                    "{} round {round} of change `{}` is past the policy's cap of {max_rounds} (reviews.max_rounds) and no escalated record at round {round} or later covers it ({}); the team rule sends the open blockers to the human after round {max_rounds}: record the next {} round with `--escalation <guillotine#<n>|MEM-<id>|https://…>` naming the human's decision",
+                    stage.as_str(),
+                    change.as_str(),
+                    labels.into_iter().collect::<Vec<_>>().join(", "),
+                    stage.as_str(),
+                ),
+            ));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use canon_model::{Actor, Envelope, FindingSeverity, RecordKind, RoleId};
+
+    use super::*;
+
+    fn finding(round: u32, seq: u32) -> Finding {
+        Finding::new(
+            Envelope::new(
+                1,
+                RecordKind::Finding,
+                chrono::Utc::now(),
+                Actor::new("r", RoleId::parse("reviewer").unwrap()),
+            ),
+            ChangeId::parse("c").unwrap(),
+            round,
+            seq,
+            FindingSeverity::Note,
+            "r",
+            "s",
+        )
+    }
+
+    #[test]
+    fn a_stored_stage_wins_and_a_missing_one_is_derived_from_the_review() {
+        let plan_id = ReviewId::new();
+        let plan_ids = BTreeSet::from([plan_id]);
+        assert_eq!(
+            stage_of(&finding(1, 1).raised_in_review(plan_id), &plan_ids),
+            FindingStage::Plan
+        );
+        assert_eq!(stage_of(&finding(1, 1), &plan_ids), FindingStage::Code);
+        assert_eq!(
+            stage_of(
+                &finding(1, 1)
+                    .raised_in_review(plan_id)
+                    .in_stage(FindingStage::Code),
+                &plan_ids
+            ),
+            FindingStage::Code
+        );
+    }
+
+    #[test]
+    fn the_change_of_a_violation_is_read_from_its_subject() {
+        let violation = Violation::new(FailureClass::ReviewRoundCap, "add-login#code.4", "d");
+        assert_eq!(
+            violation_change(&violation),
+            Some(ChangeId::parse("add-login").unwrap())
+        );
+        let section = Violation::new(FailureClass::ReviewRoundCap, SECTION_SUBJECT, "d");
+        assert_eq!(violation_change(&section), None);
+    }
+}

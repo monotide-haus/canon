@@ -725,6 +725,7 @@ mod tests {
             risk_tiers: BTreeMap::new(),
             spec_coverage,
             evidence_binding: None,
+            reviews: None,
             diagnostics: Vec::new(),
         }
     }
@@ -2149,6 +2150,7 @@ mod tests {
             round: 1,
             verdict: PlanVerdict::Approve,
             digest: format!("sha256:{}", "a".repeat(64)),
+            escalation: None,
         };
         let plan_review = Review::for_plan(
             envelope(),

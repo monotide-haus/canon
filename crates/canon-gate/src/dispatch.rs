@@ -58,6 +58,8 @@ pub fn check_set(release: bool) -> Vec<Box<dyn GateCheck>> {
         Box::new(ChangeStateChainCheck),
         Box::new(ScenarioStateCheck),
         Box::new(crate::review_gate::FindingIdConflictCheck),
+        // Silent unless `policy.yaml` declares `reviews:` (0.61).
+        Box::new(crate::review_round_cap::ReviewRoundCapCheck),
         Box::new(StalenessCheck),
         Box::new(TestTargetCheck),
         Box::new(TrustLadderCheck),
@@ -120,9 +122,10 @@ mod tests {
         assert!(checks.iter().any(|c| c.name() == "change-state-chain"));
         assert!(checks.iter().any(|c| c.name() == "scenario-state"));
         assert!(checks.iter().any(|c| c.name() == "finding-id-conflict"));
+        assert!(checks.iter().any(|c| c.name() == "review-round-cap"));
         assert!(checks.iter().any(|c| c.name() == "test-targets"));
         assert!(checks.iter().any(|c| c.name() == "dsse-approval-envelopes"));
-        assert_eq!(checks.len(), 15);
+        assert_eq!(checks.len(), 16);
     }
 
     #[test]
@@ -133,7 +136,7 @@ mod tests {
             "a release profile must never drop the always-on trust-ladder check"
         );
         assert!(checks.iter().any(|c| c.name() == "release-trust-required"));
-        assert_eq!(checks.len(), 16);
+        assert_eq!(checks.len(), 17);
     }
 
     #[test]

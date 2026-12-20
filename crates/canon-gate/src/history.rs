@@ -20,13 +20,17 @@
 //!   (it reads [`canon_store::git_tier::GitTier::read_history`] itself).
 //! - `canon tasks done` (canon-cli): a task row counts every record bound
 //!   to the task by verdict and scans every note it carries.
+//! - `review-round-cap` ([`crate::review_round_cap`], 0.61): a plan review a
+//!   reviewer's next one archived still holds its round, and it still makes a
+//!   finding written before 0.61 that names it a plan-stage finding
+//!   ([`review_history`]). Read only when the policy sets `reviews:`.
 //!
 //! Every other rule reads fields on the latest record, or a record the
 //! archive keeps in the ledger because a rule reads it unfolded (a flagged
 //! overlay, a `reviewed` lifecycle tag, a brief override, an approval at
 //! the current evidence generation; see [`canon_store::archive`]).
 
-use canon_model::{validate_evidence_batch, EvidenceRecord, RecordKind, Scenario};
+use canon_model::{validate_evidence_batch, EvidenceRecord, RecordKind, Review, Scenario};
 use canon_store::tier::{Tier, TierQuery};
 
 use crate::context::GateContext;
@@ -120,5 +124,32 @@ pub(crate) fn read_archive(ctx: &GateContext) -> Vec<EvidenceRecord> {
     records
         .into_iter()
         .filter(|record| !record.is_audit())
+        .collect()
+}
+
+/// Every review the ledger (`ctx.reviews`) and the archive hold, ledger first. The archive is read the first time a rule
+/// asks and held by the context; a repo with no archive, or one that cannot be read, contributes none (as
+/// [`archived_evidence`]).
+pub fn review_history(ctx: &GateContext) -> impl Iterator<Item = &Review> {
+    ctx.reviews.iter().chain(archived_reviews(ctx))
+}
+
+/// The archive's reviews alone, read once per context.
+pub fn archived_reviews(ctx: &GateContext) -> &[Review] {
+    ctx.archived_review_list()
+}
+
+/// What [`archived_reviews`] caches: the archive's review records that read as reviews.
+pub(crate) fn read_archived_reviews(ctx: &GateContext) -> Vec<Review> {
+    let Some(archive) = canon_store::git_tier::GitTier::new(&ctx.ctx.ledger_root).archive_tier()
+    else {
+        return Vec::new();
+    };
+    let Ok(read) = archive.read(&TierQuery::kind(RecordKind::Review)) else {
+        return Vec::new();
+    };
+    read.records
+        .into_iter()
+        .filter_map(|raw| serde_json::from_value::<Review>(raw.0).ok())
         .collect()
 }

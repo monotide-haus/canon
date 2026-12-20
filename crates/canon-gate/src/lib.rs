@@ -67,6 +67,7 @@ pub mod promote;
 pub mod proof;
 pub mod report;
 pub mod review_gate;
+pub mod review_round_cap;
 pub mod risk;
 pub mod scenario_lifecycle;
 pub mod selftest;
@@ -106,7 +107,7 @@ pub use policy::{
     allowed_signers_path, AllowedSignersError, AuditRate, BindingMode, BindingStrength,
     EvidenceBinding, FromPolicyValue, PolicyDiagnostic, PolicyField, PolicyResolution,
     PolicyResolveError, ProofMode, RequireAudit, RequireCiRun, RequireProof, RequireReview,
-    RiskTierRule, SpecCoverage, StalenessMode, StalenessPolicy,
+    ReviewsPolicy, RiskTierRule, SpecCoverage, StalenessMode, StalenessPolicy,
 };
 pub use policy_keys::PolicyKeysCheck;
 pub use promote::{
@@ -117,6 +118,7 @@ pub use report::{GateFailureClass, GateReport, GateViolation};
 pub use review_gate::{
     duplicate_finding_ids, review_advisories, FindingIdConflictCheck, ReviewAdvisory,
 };
+pub use review_round_cap::ReviewRoundCapCheck;
 pub use risk::{
     artifact_changed_paths, collect_advisories, ArtifactPathsError, DsseEnvelopeCheck,
     GateAdvisory, RiskApprovalCheck,
