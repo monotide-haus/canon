@@ -37306,6 +37306,13 @@
           "StepProgress": {
             "description": "One step of a change's progress.",
             "properties": {
+              "coveredBy": {
+                "description": "The workflow (`<id>@<version>`) that extends this one and settled the step on its own track, which this\nworkflow's own events have not touched: `status`, `event`, `verifiedBy` and the roles are that track's.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -39297,6 +39304,13 @@
           "StepProgress": {
             "description": "One step of a change's progress.",
             "properties": {
+              "coveredBy": {
+                "description": "The workflow (`<id>@<version>`) that extends this one and settled the step on its own track, which this\nworkflow's own events have not touched: `status`, `event`, `verifiedBy` and the roles are that track's.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -40199,6 +40213,13 @@
           "StepProgress": {
             "description": "One step of a change's progress.",
             "properties": {
+              "coveredBy": {
+                "description": "The workflow (`<id>@<version>`) that extends this one and settled the step on its own track, which this\nworkflow's own events have not touched: `status`, `event`, `verifiedBy` and the roles are that track's.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -40915,6 +40936,13 @@
           "StepProgress": {
             "description": "One step of a change's progress.",
             "properties": {
+              "coveredBy": {
+                "description": "The workflow (`<id>@<version>`) that extends this one and settled the step on its own track, which this\nworkflow's own events have not touched: `status`, `event`, `verifiedBy` and the roles are that track's.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -42412,6 +42440,13 @@
           "StepProgress": {
             "description": "One step of a change's progress.",
             "properties": {
+              "coveredBy": {
+                "description": "The workflow (`<id>@<version>`) that extends this one and settled the step on its own track, which this\nworkflow's own events have not touched: `status`, `event`, `verifiedBy` and the roles are that track's.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -44078,6 +44113,13 @@
           "StepProgress": {
             "description": "One step of a change's progress.",
             "properties": {
+              "coveredBy": {
+                "description": "The workflow (`<id>@<version>`) that extends this one and settled the step on its own track, which this\nworkflow's own events have not touched: `status`, `event`, `verifiedBy` and the roles are that track's.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -44789,6 +44831,13 @@
           "StepProgress": {
             "description": "One step of a change's progress.",
             "properties": {
+              "coveredBy": {
+                "description": "The workflow (`<id>@<version>`) that extends this one and settled the step on its own track, which this\nworkflow's own events have not touched: `status`, `event`, `verifiedBy` and the roles are that track's.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -46372,6 +46421,13 @@
           "StepProgress": {
             "description": "One step of a change's progress.",
             "properties": {
+              "coveredBy": {
+                "description": "The workflow (`<id>@<version>`) that extends this one and settled the step on its own track, which this\nworkflow's own events have not touched: `status`, `event`, `verifiedBy` and the roles are that track's.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -46950,6 +47006,13 @@
           "StepProgress": {
             "description": "One step of a change's progress.",
             "properties": {
+              "coveredBy": {
+                "description": "The workflow (`<id>@<version>`) that extends this one and settled the step on its own track, which this\nworkflow's own events have not touched: `status`, `event`, `verifiedBy` and the roles are that track's.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -47728,6 +47791,13 @@
           "StepProgress": {
             "description": "One step of a change's progress.",
             "properties": {
+              "coveredBy": {
+                "description": "The workflow (`<id>@<version>`) that extends this one and settled the step on its own track, which this\nworkflow's own events have not touched: `status`, `event`, `verifiedBy` and the roles are that track's.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -48452,6 +48522,13 @@
           "StepProgress": {
             "description": "One step of a change's progress.",
             "properties": {
+              "coveredBy": {
+                "description": "The workflow (`<id>@<version>`) that extends this one and settled the step on its own track, which this\nworkflow's own events have not touched: `status`, `event`, `verifiedBy` and the roles are that track's.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
