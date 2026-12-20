@@ -43,7 +43,7 @@ use canon_store::partition::{content_digest, resolve_name};
 use canon_store::sqlite_tier::SqliteTier;
 use canon_store::storage::StorageConfig;
 use canon_store::tier::{RowRekey, StoredRow};
-use chrono::{DateTime, TimeZone as _, Utc};
+use chrono::{TimeZone as _, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
