@@ -272,6 +272,12 @@ pub(crate) static TABLES: Tables = Tables {
                     description: "`--introduced-rev` names the commit that introduced the defect: the value `self` is refused (to record a defect found in one's own work, set `--actor`).",
                     rejects: &["canon findings create --change add-login --round 1 --seq 2 --severity note --actor alice --summary \"Token is logged\" --introduced-rev self"],
                 },
+                Validator {
+                    arguments: &["escalation"],
+                    code: "FINDING_ARGUMENT_INVALID",
+                    description: "`--escalation` names the human's decision an over-cap round rests on: one line, `guillotine#<digits>`, `MEM-<id>` or an `https://` URL (reason `ESCALATION_SHAPE`); whether it lifts the round reads the policy's `reviews.max_rounds` (`ESCALATION_UNNEEDED`).",
+                    rejects: &["canon findings create --change add-login --round 4 --seq 1 --severity note --actor alice --summary \"Token is logged\" --escalation x", "canon findings create --change add-login --round 4 --seq 1 --severity note --actor alice --summary \"Token is logged\" --escalation \"guillotine#\""],
+                },
             ],
         ),
         (

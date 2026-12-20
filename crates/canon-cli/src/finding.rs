@@ -285,8 +285,8 @@
 
 use canon_ingest::task_rows::first_row_line_break;
 use canon_model::{
-    Actor, ChangeId, Envelope, Finding, FindingDisposition, FindingSeverity, RawRecord, RecordKind,
-    ReviewId, RoleId, ScenarioId, SessionId, Sha,
+    Actor, ChangeId, Envelope, Finding, FindingDisposition, FindingSeverity, FindingStage,
+    RawRecord, RecordKind, ReviewId, RoleId, ScenarioId, SessionId, Sha,
 };
 use canon_store::fold::fold_latest_by_key;
 use canon_store::git_tier::GitTier;
@@ -484,6 +484,8 @@ pub struct FindingArgs {
     /// `--review` (0.30): the review this finding came out of, checked
     /// against the ledger and the archive.
     pub review_id: Option<ReviewId>,
+    /// `--escalation` (0.61): the human's decision an over-cap round rests on, stored only when it lifts the round.
+    pub escalation: Option<String>,
     /// Where in the tree, as `path/to/file.rs` or ranged `path/to/file.rs:120-134`. Refused when it
     /// carries a line separator; ranged citations resolve against `--rev` to populate `file_quote` (0.58a F3).
     pub file_ref: Option<String>,
@@ -698,7 +700,8 @@ pub(crate) fn check_add(args: &crate::cli::finding::FindingAddArgs) -> Result<()
         return Err(crate::cli_error::refused("FINDING_INTRODUCED_REQUIRED", format!("a new {} finding needs --introduced-rev <rev> (the commit that introduced the defect) or --introduced-unknown (it is not known); a note needs neither", severity_slug(args.severity))).hint(atip::Hint::text("pass --introduced-rev <rev> when the introducing commit was established, else --introduced-unknown; never guess a commit"))
             .field("/severity"));
     }
-    Ok(())
+    // 0.61: the shape of `--escalation`; whether it lifts anything reads the policy, after the state checks.
+    crate::round_cap::check_shape(args.escalation.as_deref(), "FINDING_ARGUMENT_INVALID")
 }
 
 /// `canon findings create` (module doc). Returns the process exit code.
@@ -722,6 +725,11 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
             return crate::read_cause::config_error(error.to_string())
                 .emit("canon findings create", args.json);
         }
+    };
+    // The review round cap (0.61): read before any ledger state, and refused when it cannot be read.
+    let cap = match crate::round_cap::read_cap(&repo) {
+        Ok(cap) => cap,
+        Err(refusal) => return refusal.emit("canon findings create", args.json),
     };
 
     // The arguments alone were checked by `crate::validators::check` before this ran (`canon findings create`).
@@ -827,6 +835,33 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     if let Some((workflow, step)) = &tag {
         finding = finding.with_workflow_tag(workflow, step);
     }
+    // The stage (0.61), decided once: `plan` when --review names a plan review, active or archived, `code` otherwise.
+    // The same read refuses a review id no review carries (0.30).
+    let stage = match args.review_id {
+        None => FindingStage::Code,
+        Some(review_id) => match review_is_plan(&ledger_root, review_id) {
+            Ok(Some(true)) => FindingStage::Plan,
+            Ok(Some(false)) => FindingStage::Code,
+            Ok(None) => {
+                return crate::cli_error::refused("FINDING_REVIEW_NOT_FOUND", format!("no review in the ledger or the archive carries review id `{review_id}`; a finding points only at a review that exists")).hint(atip::Hint::text("pass the review id `canon reviews scenario` or `canon reviews change` printed (`canon query --kind review --json` shows the ids), or leave --review out"))
+                    .field("/review")
+                    .emit("canon findings create", args.json);
+            }
+            Err(e) => {
+                return crate::read_cause::repo_error(e.to_string())
+                    .emit("canon findings create", args.json);
+            }
+        },
+    };
+    finding = finding.in_stage(stage);
+    if let Some(escalation) = crate::round_cap::stored_escalation(
+        cap,
+        args.round,
+        args.escalation.as_deref(),
+        &args.actor_id,
+    ) {
+        finding = finding.escalated(escalation);
+    }
 
     let body = serde_json::to_value(&finding).expect("a Finding always serializes");
     let natural_key = match resolve_partition(RecordKind::Finding, &body) {
@@ -840,20 +875,6 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         }
     };
 
-    if let Some(review_id) = args.review_id {
-        match review_exists(&ledger_root, review_id) {
-            Ok(true) => {}
-            Ok(false) => {
-                return crate::cli_error::refused("FINDING_REVIEW_NOT_FOUND", format!("no review in the ledger or the archive carries review id `{review_id}`; a finding points only at a review that exists")).hint(atip::Hint::text("pass the review id `canon reviews scenario` or `canon reviews change` printed (`canon query --kind review --json` shows the ids), or leave --review out"))
-                    .field("/review")
-                    .emit("canon findings create", args.json);
-            }
-            Err(e) => {
-                return crate::read_cause::repo_error(e.to_string())
-                    .emit("canon findings create", args.json);
-            }
-        }
-    }
     let staging = GitTier::new(evidence_staging_dir(&ledger_root));
     let committed = GitTier::new(&ledger_root);
     // An identical add repeated (same key, same content, whoever the clock
@@ -912,6 +933,32 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
             return crate::read_cause::repo_error(e.to_string())
                 .emit("canon findings create", args.json);
         }
+    }
+    // The cap, the backward rule and the escalation (0.61), after the repeat and the occupied seq; the rounds are read
+    // only under a cap. Staged findings count, so a batch is judged in its order.
+    let state = match cap {
+        Some(_) => match crate::round_cap::RoundState::read(&ledger_root) {
+            Ok(state) => Some(state),
+            Err(e) => {
+                return crate::read_cause::repo_error(e.to_string())
+                    .emit("canon findings create", args.json);
+            }
+        },
+        None => None,
+    };
+    if let Err(refusal) = crate::round_cap::check(
+        &crate::round_cap::Ask {
+            change: &args.change_id,
+            stage,
+            round: args.round,
+            cap,
+            escalation: args.escalation.as_deref(),
+            argument_code: "FINDING_ARGUMENT_INVALID",
+            digest: None,
+        },
+        state.as_ref(),
+    ) {
+        return refusal.emit("canon findings create", args.json);
     }
 
     let (staging_dir, ledger_dir) = (evidence_staging_dir(&ledger_root), ledger_root.as_path());
@@ -1396,6 +1443,14 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
     // The scenarios it is about carry over: a close takes no list of its
     // own, and dropping them would widen the re-verification to the suite.
     transitioned = transitioned.with_scenario_ids(existing.scenario_ids.iter().cloned());
+    // The stage and the escalation carry over (0.61): a closed over-cap finding never reads as unescalated, and its
+    // stage is the one it was written with. A finding written before 0.61 carries neither, and its close carries none.
+    if let Some(stage) = existing.stage {
+        transitioned = transitioned.in_stage(stage);
+    }
+    if let Some(escalation) = &existing.escalation {
+        transitioned = transitioned.escalated(escalation.clone());
+    }
     // The tag is this version's own (0.58): the step the close was made in, never the finding's.
     if let Some((workflow, step)) = &tag {
         transitioned = transitioned.with_workflow_tag(workflow, step);
@@ -1803,20 +1858,26 @@ fn highest_seq(
 }
 
 /// Whether a review in the ledger or the archive carries `review_id` in its
-/// body (0.30): the one place `--review` is checked. The archive is read
-/// because the next review of the same scenario by the same reviewer moves
-/// the earlier one there, and its id still names the review a finding came
-/// out of. A review the tiers report as a violation carries no body to read
-/// an id from and is not matched.
-fn review_exists(
+/// body (0.30), and if so whether it is a plan review (0.61, a finding's
+/// stage): `None` when none carries it. The one place `--review` is checked.
+/// The archive is read because the next review of the same scenario (or
+/// plan) by the same reviewer moves the earlier one there, and its id still
+/// names the review a finding came out of. A review the tiers report as a
+/// violation carries no body to read an id from and is not matched.
+fn review_is_plan(
     ledger_root: &Path,
     review_id: ReviewId,
-) -> Result<bool, canon_store::tier::StoreError> {
+) -> Result<Option<bool>, canon_store::tier::StoreError> {
     let wanted = review_id.to_string();
     let history = GitTier::new(ledger_root).read_history(RecordKind::Review)?;
-    Ok(history.records.iter().any(|raw| {
-        raw.0.get("review_id").and_then(serde_json::Value::as_str) == Some(wanted.as_str())
-    }))
+    Ok(history
+        .records
+        .iter()
+        .filter(|raw| {
+            raw.0.get("review_id").and_then(serde_json::Value::as_str) == Some(wanted.as_str())
+        })
+        .map(|raw| raw.0.get("plan").is_some())
+        .reduce(|any, plan| any || plan))
 }
 
 /// Which tier, if either, already carries a readable finding at
@@ -2266,6 +2327,7 @@ mod tests {
             introduced_rev: None,
             introduced_unknown: true,
             review_id: None,
+            escalation: None,
             file_ref: None,
             pointer: None,
             scenario_ids: Vec::new(),

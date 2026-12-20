@@ -318,11 +318,20 @@ pub fn run_check(
         })
         .flat_map(|s| crate::reverify::chore_violations(&repo, &gate_context, &code_tree, s))
         .collect::<Vec<_>>();
-    // An approval that no longer holds fails closed (0.22 D3); a policy never approved is only an advisory below.
-    let report = GateReport::from_violations(
+    // `review-round-cap` judges open changes only (0.61): the ones that shipped are taken out here, because whether a
+    // change shipped is read from history canon-gate does not read.
+    let checked = crate::round_cap::without_shipped(
+        &repo,
+        &gate_context,
         checks
             .iter()
             .flat_map(|check| check.run(&gate_context))
+            .collect(),
+    );
+    // An approval that no longer holds fails closed (0.22 D3); a policy never approved is only an advisory below.
+    let report = GateReport::from_violations(
+        checked
+            .into_iter()
             .chain(unrefreshable)
             .chain(reverify)
             .chain(crate::policy_approval::violation(&repo))

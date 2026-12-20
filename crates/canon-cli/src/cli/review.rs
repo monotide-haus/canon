@@ -55,6 +55,9 @@ pub struct ReviewBriefArgs {
     /// The digest of the brief the reviewer read, as `<change>=<sha256:digest>` (`canon briefs get <change> --body` prints it). A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused
     #[arg(long = "digest", value_name = "DIGEST")]
     pub digest: String,
+    /// The human's decision that lets a round past the policy's review round cap (`reviews.max_rounds`) be written: one line, `guillotine#<digits>`, `MEM-<id>` or an `https://` URL. Stored with the actor as `plan.escalation`; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded is refused with or without it
+    #[arg(long, value_name = "REF")]
+    pub escalation: Option<String>,
     /// The reviewing session (recorded as actor.session_id), a separate process from the planner's: `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). One of them is required, and a value that differs from the harness's is refused. A delegated approval is refused (SELF_REVIEW) when this session or the actor wrote the brief. A reviewer started as a child process inherits the parent's harness variable: clear it (`env -u PI_SESSION_ID`) and pass --session
     #[arg(long = "session", env = "CANON_SESSION", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
     pub session_id: Option<canon_model::SessionId>,
