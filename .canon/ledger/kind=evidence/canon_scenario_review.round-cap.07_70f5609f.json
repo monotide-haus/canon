@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a28f33-0e19-76b3-bc9c-9c532c65713f"
+  },
+  "at": "2026-12-20T14:32:58.649976Z",
+  "attachments": [
+    {
+      "case": "review_round_cap_07_escalated_over_cap_rounds_and_closed_changes_pass_review_round_cap",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "8b9800577a6009cd7b1946d0916a075af700389e268edc1d6119557e4a2eb5c8"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "d1801610dfe967783c95307810f0b61a95d86184",
+  "digest": "sha256:5ca49b2bc2920de4c3825805977e08fbfbd5220ba6be6a390fb2074b12b3b9c4",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "8a3d8089ad08b7a8512608f915bc8534a2edfa3a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 7,
+  "scenario_id": "review.round-cap.07",
+  "schema": 3,
+  "staging_id": "f8f1a919",
+  "verification": "faithful",
+  "worktree_dirty": false
+}
