@@ -2,9 +2,10 @@
 //! create` check about `--round` and `--escalation`, and the shipped-change exemption of the gate's `review-round-cap`.
 //!
 //! The checks run in one order for both commands: the arguments (the shape of `--escalation`, a validator), the policy
-//! ([`read_cap`]), the identical-repeat path of the command (`unchanged`), then the cap (`OVER_CAP`), then the backward
-//! rule (`BACKWARD`), then whether the escalation lifted anything (`ESCALATION_UNNEEDED`). Without `reviews:` only the
-//! last runs, and no review state is read for the cap.
+//! ([`read_cap`]), whether the escalation lifts anything ([`check_escalation_needed`], `ESCALATION_UNNEEDED`: it reads the
+//! policy and the arguments alone, so it comes before the identical-repeat path and a repeat never hides it), the
+//! identical-repeat path of the command (`unchanged`), then the cap (`OVER_CAP`), then the backward rule (`BACKWARD`).
+//! Without `reviews:` no review state is read for the cap.
 //!
 //! Rounds count per change and per stage. The plan stage is the plan reviews of the change and its plan-stage findings
 //! together, one set that both commands read ([`RoundState`]), so a plan finding filed under a later round makes an
@@ -13,8 +14,10 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use canon_gate::policy::{PolicyDiagnostic, PolicyResolution, ReviewsPolicy};
-use canon_gate::review_round_cap::{highest_round, plan_review_ids, violation_change};
+use canon_gate::policy::PolicyResolution;
+use canon_gate::review_round_cap::{
+    highest_round, plan_review_ids, violation_change, CapUnreadable,
+};
 use canon_gate::{FailureClass, GateContext, Violation};
 use canon_model::{ChangeId, Escalation, Finding, FindingStage, RecordKind, Review, ReviewId};
 use canon_store::git_tier::GitTier;
@@ -47,43 +50,55 @@ pub fn check_shape(escalation: Option<&str>, code: &'static str) -> Result<(), C
 
 /// The cap `.canon/policy.yaml` sets: `None` when the file is absent or has no `reviews:` section. A file that does not
 /// parse, and a malformed `reviews:` section, are `CONFIG_INVALID` with reason `POLICY`: a cap check never runs against a
-/// cap canon could not read, and an unparsable file never turns the cap off.
+/// cap canon could not read, and an unparsable file never turns the cap off. The judgement is the gate's own
+/// ([`canon_gate::review_round_cap::cap`]).
 pub fn read_cap(repo: &Path) -> Result<Option<u32>, CliError> {
     let policy = PolicyResolution::resolve(repo, &canon_policy::SchemaRegistry::load());
-    let unusable = |detail: String, field: Option<&str>| {
-        let error = crate::cli_error::refused("CONFIG_INVALID", detail)
+    let unusable = |detail: String| {
+        crate::cli_error::refused("CONFIG_INVALID", detail)
             .reason("POLICY")
             .hint(atip::Hint::text(
                 "fix .canon/policy.yaml so it parses and `reviews` is `{ max_rounds: <n> }` with n of 1 or more (or remove the section), then run the command again",
-            ));
-        match field {
-            Some(field) => error.field(field),
-            None => error,
+            ))
+    };
+    canon_gate::review_round_cap::cap(&policy).map_err(|unreadable| match unreadable {
+        CapUnreadable::Policy(detail) => unusable(format!(
+            "{detail}; canon cannot tell whether it caps review rounds (reviews.max_rounds), so nothing was written"
+        )),
+        CapUnreadable::Section(detail) => unusable(format!(
+            "the `reviews` section of .canon/policy.yaml is unusable ({detail}); a round is never checked against a cap canon could not read, so nothing was written"
+        ))
+        .field("/reviews"),
+    })
+}
+
+/// `ESCALATION_UNNEEDED` under `code` (the command's argument code) when `--escalation` is given for a round the cap does
+/// not refuse: within it, or with no cap. It reads the policy and the arguments alone, so it runs before the
+/// identical-repeat path: a repeat of a stored record never hides an escalation that lifts nothing.
+pub fn check_escalation_needed(
+    cap: Option<u32>,
+    round: u32,
+    escalation: Option<&str>,
+    code: &'static str,
+) -> Result<(), CliError> {
+    if escalation.is_none() || cap.is_some_and(|max| round > max) {
+        return Ok(());
+    }
+    let why = match cap {
+        Some(max) => {
+            format!("round {round} is within the policy's cap of {max} (reviews.max_rounds)")
+        }
+        None => {
+            "the policy sets no review round cap (no `reviews:` in .canon/policy.yaml)".to_string()
         }
     };
-    if let Some(detail) = policy
-        .diagnostics
-        .iter()
-        .find_map(|diagnostic| match diagnostic {
-            PolicyDiagnostic::Malformed { path, detail } => {
-                Some(format!("{}: {detail}", path.display()))
-            }
-            _ => None,
-        })
-    {
-        return Err(unusable(
-            format!("{detail}; canon cannot tell whether it caps review rounds (reviews.max_rounds), so nothing was written"),
-            None,
-        ));
-    }
-    match policy.reviews {
-        None => Ok(None),
-        Some(ReviewsPolicy::Active { max_rounds }) => Ok(Some(max_rounds)),
-        Some(ReviewsPolicy::Invalid { detail }) => Err(unusable(
-            format!("the `reviews` section of .canon/policy.yaml is unusable ({detail}); a round is never checked against a cap canon could not read, so nothing was written"),
-            Some("/reviews"),
-        )),
-    }
+    Err(crate::cli_error::refused(
+        code,
+        format!("--escalation lifts only a round past the cap, and {why}; an escalation is recorded only when it lifted something, so nothing was written"),
+    )
+    .reason("ESCALATION_UNNEEDED")
+    .field("/escalation")
+    .hint(atip::Hint::text("drop --escalation and run the command again")))
 }
 
 /// The escalation a write stores: the given reference with its actor, only when the round is past the cap (an
@@ -111,25 +126,60 @@ pub struct RoundState {
 }
 
 impl RoundState {
-    /// Read the state under `ledger_root`. A record that does not read is not counted, as the gate does not count it.
-    pub fn read(ledger_root: &Path) -> Result<Self, canon_store::tier::StoreError> {
-        let reviews: Vec<Review> = GitTier::new(ledger_root)
-            .read_history(RecordKind::Review)?
-            .records
-            .into_iter()
-            .filter_map(|raw| serde_json::from_value(raw.0).ok())
-            .collect();
+    /// Read the state under `ledger_root`. The rounds are never judged on part of the history: a record the read reports
+    /// as a violation, one that does not read as a review or a finding, or a store entry the store refuses to read (a
+    /// symlink, a misplaced file) refuses the write (`RECORD_CORRUPT`); a store that cannot be read at all (permissions,
+    /// I/O) is the read error of the repository.
+    pub fn read(ledger_root: &Path) -> Result<Self, CliError> {
+        let corrupt = |subject: &str, detail: &str| {
+            crate::cli_error::refused(
+                "RECORD_CORRUPT",
+                format!("{subject}: {detail}; the review rounds of a change are never judged on part of its history, so nothing was written"),
+            )
+            .hint(atip::Hint::text(
+                "inspect the record named in the error and restore a well-formed one, then run the command again",
+            ))
+        };
+        let unreadable = |error: canon_store::tier::StoreError| match error {
+            canon_store::tier::StoreError::Policy(detail) => corrupt("the ledger", &detail),
+            canon_store::tier::StoreError::Layout(violation) => {
+                corrupt(&violation.subject, &violation.detail)
+            }
+            other => crate::read_cause::repo_error(other.to_string()),
+        };
+        let read = GitTier::new(ledger_root)
+            .read_history(RecordKind::Review)
+            .map_err(unreadable)?;
+        if let Some(violation) = read.violations.first() {
+            return Err(corrupt(&violation.subject, &violation.detail));
+        }
+        let mut reviews = Vec::with_capacity(read.records.len());
+        for raw in read.records {
+            match serde_json::from_value::<Review>(raw.0) {
+                Ok(review) => reviews.push(review),
+                Err(e) => {
+                    return Err(corrupt(
+                        "a review record",
+                        &format!("does not read as a review: {e}"),
+                    ))
+                }
+            }
+        }
         let mut findings = Vec::new();
         for root in [
             crate::gate::evidence_staging_dir(ledger_root),
             ledger_root.to_path_buf(),
         ] {
-            for raw in GitTier::new(root)
-                .read(&TierQuery::kind(RecordKind::Finding))?
-                .records
-            {
-                if let Ok(finding) = Finding::from_body(&raw.0) {
-                    findings.push(finding);
+            let read = GitTier::new(root)
+                .read(&TierQuery::kind(RecordKind::Finding))
+                .map_err(unreadable)?;
+            if let Some(violation) = read.violations.first() {
+                return Err(corrupt(&violation.subject, &violation.detail));
+            }
+            for raw in read.records {
+                match Finding::from_body(&raw.0) {
+                    Ok(finding) => findings.push(finding),
+                    Err(violation) => return Err(corrupt(&violation.subject, &violation.detail)),
                 }
             }
         }
@@ -165,14 +215,12 @@ pub struct Ask<'a> {
     pub round: u32,
     pub cap: Option<u32>,
     pub escalation: Option<&'a str>,
-    /// `REVIEW_ARGUMENT_INVALID` or `FINDING_ARGUMENT_INVALID`: the command's own argument code.
-    pub argument_code: &'static str,
     /// The brief digest a plan review binds; `None` for a finding.
     pub digest: Option<&'a str>,
 }
 
-/// The cap, the backward rule and the escalation check, in that order (module doc). `state` is read only when `cap` is
-/// set (`None` otherwise).
+/// The cap and the backward rule, in that order (module doc), after the identical-repeat path so a retried write stays
+/// `unchanged`. `state` is read only when `cap` is set (`None` otherwise).
 pub fn check(ask: &Ask<'_>, state: Option<&RoundState>) -> Result<(), CliError> {
     let id = ask.change.as_str();
     let stage = ask.stage.as_str();
@@ -234,22 +282,6 @@ pub fn check(ask: &Ask<'_>, state: Option<&RoundState>) -> Result<(), CliError> 
                 allowed(highest)
             ))));
         }
-    }
-    if ask.escalation.is_some() && ask.cap.is_none_or(|max| round <= max) {
-        let why = match ask.cap {
-            Some(max) => {
-                format!("round {round} is within the policy's cap of {max} (reviews.max_rounds)")
-            }
-            None => "the policy sets no review round cap (no `reviews:` in .canon/policy.yaml)"
-                .to_string(),
-        };
-        return Err(crate::cli_error::refused(
-            ask.argument_code,
-            format!("--escalation lifts only a round past the cap, and {why}; an escalation is recorded only when it lifted something, so nothing was written"),
-        )
-        .reason("ESCALATION_UNNEEDED")
-        .field("/escalation")
-        .hint(atip::Hint::text("drop --escalation and run the command again")));
     }
     Ok(())
 }

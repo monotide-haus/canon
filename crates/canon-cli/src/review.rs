@@ -912,8 +912,17 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Err(error) => return error.emit(COMMAND, args.json),
     };
     let repo = resolve_repo_root(repo);
-    // The review round cap (0.61): read before any state, and refused when it cannot be read.
-    let cap = match crate::round_cap::read_cap(&repo) {
+    // The review round cap (0.61): read before any state, and refused when it cannot be read. An escalation the cap does
+    // not call for is refused here, from the policy and the arguments alone, so a repeat never hides it.
+    let cap = match crate::round_cap::read_cap(&repo).and_then(|cap| {
+        crate::round_cap::check_escalation_needed(
+            cap,
+            args.round,
+            args.escalation.as_deref(),
+            "REVIEW_ARGUMENT_INVALID",
+        )
+        .map(|()| cap)
+    }) {
         Ok(cap) => cap,
         Err(error) => return error.emit(COMMAND, args.json),
     };
@@ -1069,12 +1078,12 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         );
         return 0;
     }
-    // The cap, the backward rule and the escalation (0.61), after the identical repeat; the rounds are read only under
-    // a cap. The plan stage is the plan reviews and the plan-stage findings together.
+    // The cap and the backward rule (0.61), after the identical repeat; the rounds are read only under a cap. The plan
+    // stage is the plan reviews and the plan-stage findings together.
     let state = match cap {
         Some(_) => match crate::round_cap::RoundState::read(ledger_root) {
             Ok(state) => Some(state),
-            Err(e) => return crate::read_cause::repo_error(e.to_string()).emit(COMMAND, args.json),
+            Err(error) => return error.emit(COMMAND, args.json),
         },
         None => None,
     };
@@ -1085,7 +1094,6 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             round: args.round,
             cap,
             escalation: args.escalation.as_deref(),
-            argument_code: "REVIEW_ARGUMENT_INVALID",
             digest: Some(&digest),
         },
         state.as_ref(),

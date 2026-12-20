@@ -726,8 +726,17 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
                 .emit("canon findings create", args.json);
         }
     };
-    // The review round cap (0.61): read before any ledger state, and refused when it cannot be read.
-    let cap = match crate::round_cap::read_cap(&repo) {
+    // The review round cap (0.61): read before any ledger state, and refused when it cannot be read. An escalation the
+    // cap does not call for is refused here, from the policy and the arguments alone, so a repeat never hides it.
+    let cap = match crate::round_cap::read_cap(&repo).and_then(|cap| {
+        crate::round_cap::check_escalation_needed(
+            cap,
+            args.round,
+            args.escalation.as_deref(),
+            "FINDING_ARGUMENT_INVALID",
+        )
+        .map(|()| cap)
+    }) {
         Ok(cap) => cap,
         Err(refusal) => return refusal.emit("canon findings create", args.json),
     };
@@ -934,15 +943,12 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
                 .emit("canon findings create", args.json);
         }
     }
-    // The cap, the backward rule and the escalation (0.61), after the repeat and the occupied seq; the rounds are read
-    // only under a cap. Staged findings count, so a batch is judged in its order.
+    // The cap and the backward rule (0.61), after the repeat and the occupied seq; the rounds are read only under a cap.
+    // Staged findings count, so a batch is judged in its order.
     let state = match cap {
         Some(_) => match crate::round_cap::RoundState::read(&ledger_root) {
             Ok(state) => Some(state),
-            Err(e) => {
-                return crate::read_cause::repo_error(e.to_string())
-                    .emit("canon findings create", args.json);
-            }
+            Err(refusal) => return refusal.emit("canon findings create", args.json),
         },
         None => None,
     };
@@ -953,7 +959,6 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
             round: args.round,
             cap,
             escalation: args.escalation.as_deref(),
-            argument_code: "FINDING_ARGUMENT_INVALID",
             digest: None,
         },
         state.as_ref(),
@@ -1863,21 +1868,33 @@ fn highest_seq(
 /// The archive is read because the next review of the same scenario (or
 /// plan) by the same reviewer moves the earlier one there, and its id still
 /// names the review a finding came out of. A review the tiers report as a
-/// violation carries no body to read an id from and is not matched.
+/// violation carries no body to read an id from and is not matched. Whether it
+/// is a plan review is the gate's judgement
+/// ([`canon_gate::review_round_cap::plan_review_ids`], `Review::is_plan`), so a
+/// `"plan": null` body is a code-stage review here as there.
 fn review_is_plan(
     ledger_root: &Path,
     review_id: ReviewId,
 ) -> Result<Option<bool>, canon_store::tier::StoreError> {
     let wanted = review_id.to_string();
     let history = GitTier::new(ledger_root).read_history(RecordKind::Review)?;
-    Ok(history
+    let carrying: Vec<&RawRecord> = history
         .records
         .iter()
         .filter(|raw| {
             raw.0.get("review_id").and_then(serde_json::Value::as_str) == Some(wanted.as_str())
         })
-        .map(|raw| raw.0.get("plan").is_some())
-        .reduce(|any, plan| any || plan))
+        .collect();
+    if carrying.is_empty() {
+        return Ok(None);
+    }
+    let reviews: Vec<canon_model::Review> = carrying
+        .into_iter()
+        .filter_map(|raw| serde_json::from_value(raw.0.clone()).ok())
+        .collect();
+    Ok(Some(
+        canon_gate::review_round_cap::plan_review_ids(&reviews).contains(&review_id),
+    ))
 }
 
 /// Which tier, if either, already carries a readable finding at
@@ -3037,5 +3054,35 @@ mod tests {
             ),
             2
         );
+    }
+
+    /// PR 323 AR-4: a review whose body says `"plan": null` is not a plan review (the gate's `Review::is_plan`), so a
+    /// finding naming it is a code-stage finding, as the gate derives it.
+    #[test]
+    fn a_review_whose_plan_is_null_is_not_a_plan_review() {
+        let dir = tempfile::tempdir().unwrap();
+        let ledger = dir.path().join(".canon/ledger");
+        let review_id = ReviewId::new();
+        let review = canon_model::Review::for_change(
+            Envelope::new(
+                1,
+                RecordKind::Review,
+                Utc::now(),
+                Actor::new("r", RoleId::parse("reviewer").unwrap()),
+            ),
+            canon_model::ProjectId::parse("root").unwrap(),
+            ChangeId::parse("c").unwrap(),
+            "r",
+            "head",
+            canon_model::ProvenanceRef::OriginalSpecRef(".canon/changes/c/brief.md".into()),
+        )
+        .with_review_id(review_id);
+        let mut body = serde_json::to_value(&review).unwrap();
+        body["plan"] = serde_json::Value::Null;
+        GitTier::new(&ledger)
+            .write(&RawWrite(RawRecord(body)))
+            .unwrap();
+        assert_eq!(review_is_plan(&ledger, review_id).unwrap(), Some(false));
+        assert_eq!(review_is_plan(&ledger, ReviewId::new()).unwrap(), None);
     }
 }
