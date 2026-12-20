@@ -1,0 +1,33 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-20T18:05:03.303237Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-extends-covers-always",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:f5f9c0bc6a0919cb5229380a5e199c78e9f65bdf33d4b0f1fdc884dc029ec01b",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "fn check_handoff(\n    ctx: &Context,\n    change: &ChangeId,\n    effective: &Effective,\n    step: &Step,\n    from: Option<&str>,\n) -> Result<(), CliError> {\n    let senders: BTreeSet<(String, String)> = ctx\n        .defs\n        .effective\n        .values()\n        .flat_map(|e| {\n            e.steps\n                .iter()\n                .filter(|&s| {\n                    s.hands_to\n                        .iter()\n                        .any(|h| h.workflow == effective.workflow && h.step == step.id)\n                })\n                .map(|s| (e.workflow.clone(), s.id.clone()))\n        })\n        .collect();\n    let listed = senders\n        .iter()\n        .map(|(w, s)| format!(\"{w}:{s}\"))\n        .collect::<Vec<_>>()\n        .join(\", \");\n    if senders.is_empty() {\n        if let Some(from) = from {\n            return Err(super::define::refusal(\"WORKFLOW_HANDOFF_INVALID\", \"WORKFLOW_HANDOFF_WRONG_SOURCE\", format!(\"--from `{from}`: step `{}` of `{}` receives no handoff (no step names it in `handsTo`)\", step.id, effective.workflow)).field(\"/from\").hint(atip::Hint::text(\"drop --from\")));\n        }\n        return Ok(());\n    }\n    let first_done = !ctx.events.iter().any(|e| {\n        e.change_id == *change\n            && e.event == WorkflowEventKind::Done\n            && e.workflow.as_deref() == Some(effective.workflow.as_str())\n            && e.step.as_deref() == Some(step.id.as_str())\n    });\n    let Some(from) = from else {\n        if first_done {\n            return Err(super::define::refusal(\"WORKFLOW_HANDOFF_REQUIRED\", \"WORKFLOW_HANDOFF_MISSING\", format!(\"step `{}` of `{}` receives a handoff from {listed}; its first `done` in change `{}` must name the handing `done` event with --from\", step.id, effective.workflow, change.as_str())).field(\"/from\").hint(atip::Hint::text(\"pass --from <event-id>: the handing step's current `done` (`canon workflows status <handing change>` prints it)\")));",
+    "prefix": "ndoff checks of a `done` (F10).\n",
+    "suffix": "\n        }\n        return Ok(())"
+  },
+  "file_ref": "crates/canon-cli/src/workflow/write.rs:736-777",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "resolution_sha": "98db268757ca877797557b7d57e15cac278ff682",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAA96DNN82S2Y77J2229Q0JE",
+  "reviewed_sha": "8d37b5431ad4ce30e5b324a4bac90ff1ceb5dbe8",
+  "reviewer": "brief-reviewer-322",
+  "round": 1,
+  "schema": 3,
+  "seq": 7,
+  "severity": "should_fix",
+  "summary": "Coverage lets a handsTo receiving step skip its handoff: check_handoff matches senders on h.workflow == effective.workflow, so a done of the receiving step recorded under the child has no senders and no --from is required (and --from is refused as WRONG_SOURCE), yet the step now counts for the parent. Exclude steps that receive a handoff from coverage (or make senders cover descendants) and add a scenario.",
+  "worktree_dirty": false
+}
