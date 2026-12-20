@@ -1,0 +1,29 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-324",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T23:23:55.901219Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-policy-approval-keep",
+  "code_tree": "ae53bbefae4d04b3794edb290326e313a11117a9",
+  "digest": "sha256:1e169de7bfa07492e67449ee71bc8bebcd28bf478d5cfd3a115f1fd8d63a26cd",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "    CodeInfo::of(\"POLICY_APPROVAL_CORRUPT\", Condition::Corrupt, \"`.canon/policy.approval.json` cannot be parsed, so the policy in force cannot be checked against its approval; shipping or reopening a subject is refused, and `--override-reason` does not waive it\", \"Restore or repair `.canon/policy.approval.json`, or have the human run `canon policy approve` again.\", &[]),\n    CodeInfo::of(\"POLICY_APPROVAL_DENIED\", Condition::Denied, \"`.canon/policy.approval.json` exists but this user may not read it, so the policy in force cannot be checked against its approval; shipping or reopening a subject is refused, and `--override-reason` does not waive it\", \"Make `.canon/policy.approval.json` readable by this user, then run the command again.\", &[]),\n    CodeInfo::of(\"POLICY_APPROVAL_FAILED\", Condition::Failed, \"the policy approval could not be written: the write of `.canon/policy.approval.json` failed\", \"Check that .canon is writable, then have the human run `canon policy approve` again.\", &[]),\n    CodeInfo::of(\"POLICY_APPROVAL_STALE\", Condition::Stale, \"`.canon/policy.yaml` differs from the bytes a human approved; shipping or reopening a subject refuses until it is re-approved or restored, and `--override-reason` does not waive it\", \"Restore `.canon/policy.yaml` to the approved bytes, or have the human run `canon policy approve` again.\", &[]),\n    CodeInfo::of(\"POLICY_APPROVAL_UNAVAILABLE\", Condition::Unavailable, \"`.canon/policy.approval.json` exists but the system failed the read in a way a repeat can pass (an I/O error, an interrupted or timed-out call), so the policy in force cannot be checked against its approval; shipping or reopening a subject is refused, and `--override-reason` does not waive it\", \"Wait a moment, then run the command again.\", &[]),",
+    "prefix": "LUGIN_SYNC_INCOMPLETE_REASONS),\n",
+    "suffix": "\n    CodeInfo::of(\"POLICY_DENIED"
+  },
+  "file_ref": "crates/canon-cli/src/cli_error.rs:814-818",
+  "kind": "finding",
+  "review_id": "01MAAW89WR9FGXWC4FR4HVG7AN",
+  "reviewed_sha": "2998c0eb2ea703cdbbe7e08248374d51d01c153d",
+  "reviewer": "brief-reviewer-324",
+  "round": 3,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "summary": "P3 The registry text of POLICY_APPROVAL_CORRUPT, _DENIED and _UNAVAILABLE says only that shipping or reopening a subject is refused; once briefs approve emits them, canon schema and the generated docs would describe them wrongly, so add \"or approving a brief\" to the three meanings and fixes and list that in the docs step.",
+  "worktree_dirty": false
+}
