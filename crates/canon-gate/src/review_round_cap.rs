@@ -12,7 +12,9 @@
 //! cap is set cannot be told, so the check never reads it as none.
 //!
 //! Rounds are never judged on part of the history: an archived review record that cannot be read, or a review or finding
-//! record of the ledger that does not read, is a violation of its own, subject the record or directory.
+//! record of the ledger that does not read, is a violation. A ledger record another check already names (a blocking record
+//! problem, a layout problem under `spec_coverage`, an unreadable finding under `block_on_findings`) is left to it, so each
+//! bad record is named once; the archive, which no other check reads, is always named here.
 //!
 //! Only open changes are judged: a change whose latest `change_state` decision is `deferred` or `dropped` is not. Whether
 //! a change shipped is read from its subjects' move history and its brief's git history, which canon-gate does not read:
@@ -177,7 +179,10 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
         .chain(
             ctx.corpus_violations
                 .iter()
-                .filter(|(kind, _)| matches!(kind, RecordKind::Review | RecordKind::Finding))
+                .filter(|(kind, violation)| {
+                    matches!(kind, RecordKind::Review | RecordKind::Finding)
+                        && !crate::spec_coverage::names_read_problem(ctx, *kind, violation)
+                })
                 .map(|(kind, violation)| {
                     Violation::new(
                         FailureClass::ReviewRoundCap,
