@@ -3166,8 +3166,8 @@ mod tests {
         let written = ledger.join(&receipt.location);
         let linked = written.with_file_name("linked.json");
         std::os::unix::fs::symlink(&written, &linked).unwrap();
-        let refusal =
-            review_is_plan(&ledger, review_id).expect_err("a store entry the store refuses to read");
+        let refusal = review_is_plan(&ledger, review_id)
+            .expect_err("a store entry the store refuses to read");
         assert_eq!(refusal.code(), "RECORD_CORRUPT");
     }
 }
