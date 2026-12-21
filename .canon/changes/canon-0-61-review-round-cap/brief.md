@@ -143,4 +143,4 @@ Step 1: The starter policy that `canon init` writes (`policy_level.rs`) includes
 - The design-review exception (rubric 4.0.0 improvement rounds); design reviews do not go through canon findings rounds.
 - Turning the cap on in existing repositories, including this one.
 
-Approved: journey 2026-12-20T12:33:54Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MA9PT0293Q8F9PTF9KENXA2H)" (delegated to orchestrator architecture-owner under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MA9PT0293Q8F9PTF9KENXA2H) (code tree ebd3fdab464338934cae319672b73a44b36bcccf) (brief sha256:3722ee69029d019ad73ea1607b57c7ef4b5f768b60918d4541f44a1a61f3b015)
+Approved: journey 2026-12-21T19:01:22Z (approval) — "clean plan review: round 4 approve, no open blocker (review 01MACZGSTGQ2HGMB84XCHQCHTB)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MACZGSTGQ2HGMB84XCHQCHTB) (code tree b4ca47d65907a0c457702c2093db042fd037c228) (brief sha256:b6f46851ef3ff5a1a62fafb68a3c938cce2942440436bf4d09e4faf786f57e21)
