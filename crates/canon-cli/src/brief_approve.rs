@@ -7,8 +7,9 @@
 //! ([`crate::policy_approval`]; skipped when the repo has no policy file). An
 //! approval of the policy's current digest is kept byte for byte, whoever
 //! approves the brief (0.61, #324), and an approval file that does not read
-//! refuses the call (`POLICY_APPROVAL_CORRUPT`, `_DENIED`, `_UNAVAILABLE` at
-//! `/policyApproval`) before anything is written. `<when>` is the UTC time to the second, RFC 3339: the
+//! refuses the call (`POLICY_APPROVAL_CORRUPT`, `_DENIED`, `_UNAVAILABLE`, the
+//! message naming the file, which is no input of the call and so no `field`)
+//! before anything is written. `<when>` is the UTC time to the second, RFC 3339: the
 //! chore re-verification rule (0.22 D2) reads it. The digest covers the brief with every `Approved:` line
 //! removed ([`crate::brief::brief_digest`]), so any later edit to the
 //! brief makes every reader say `BRIEF_APPROVAL_STALE`.
@@ -221,7 +222,8 @@ fn hint_for(code: &str) -> &'static str {
         "BRIEF_NOT_FOUND" => "check that the change has a brief.md, then run `canon briefs approve` again",
         "RELAY_DIGEST_STALE" => "run `canon briefs get <change> --body` again, put the brief and its digest in front of the human, ask again, and relay the digest of what they saw",
         "POLICY_APPROVAL_FAILED" => "check that .canon/policy.yaml is readable and writable, then run `canon briefs approve` again",
-        "POLICY_APPROVAL_CORRUPT" | "POLICY_APPROVAL_DENIED" => "restore .canon/policy.approval.json from git, or have a person run `canon policy approve --approver <human> --note \"<words>\"`, then run `canon briefs approve` again",
+        "POLICY_APPROVAL_CORRUPT" => "restore .canon/policy.approval.json from git, or have a person run `canon policy approve --approver <human> --note \"<words>\"`, then run `canon briefs approve` again",
+        "POLICY_APPROVAL_DENIED" => "give this user read permission on .canon/policy.approval.json again, or restore .canon/policy.approval.json from git, or have a person run `canon policy approve --approver <human> --note \"<words>\"`, then run `canon briefs approve` again",
         "POLICY_APPROVAL_UNAVAILABLE" => "the system failed the read of .canon/policy.approval.json in a way a repeat can pass: wait a moment, then run `canon briefs approve` again",
         _ => "check that the change's brief.md is writable, then run `canon briefs approve` again",
     }
@@ -871,12 +873,15 @@ fn approve_checked(
 
 /// The error of a call with several ids when any is refused (0.31): the first refused id's own code and reason, with an
 /// `error.details` entry for each refused id (spec 7.2.2); no `data`, and nothing was written. The refusal of an approval
-/// file that does not read (0.61) keeps its field (`/policyApproval`) and its own hint in each entry.
+/// file that does not read (0.61, [`unreadable_approval`]) keeps its own code and hint in each entry.
 fn refused_many(refused: Vec<(String, CliError)>) -> CliError {
     let hint = "fix what each refused id names (`canon briefs check` lists blocker findings, a missing brief needs `canon changes create`, an unclosed fence needs closing, a deferred or dropped change takes no approval), then ask the human to approve again";
     let named = |id: &str, e: &CliError| {
         let message = format!("`{id}`: {}", e.message());
-        if e.field_pointer() == Some(POLICY_APPROVAL_FIELD) {
+        if matches!(
+            e.code(),
+            "POLICY_APPROVAL_CORRUPT" | "POLICY_APPROVAL_DENIED" | "POLICY_APPROVAL_UNAVAILABLE"
+        ) {
             return crate::cli_error::with_message(e, message);
         }
         let error = crate::cli_error::refused(e.code(), message).hint(atip::Hint::text(hint));
@@ -1120,11 +1125,9 @@ fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
     }
 }
 
-/// The field of the refusal of an approval file that does not read ([`unreadable_approval`]).
-const POLICY_APPROVAL_FIELD: &str = "/policyApproval";
-
-/// The refusal of a `.canon/policy.approval.json` that does not read, by cause (the codes `canon subjects move` gives it), at
-/// `/policyApproval`: a brief approval cannot tell whether the record covers the policy in force, and never replaces it.
+/// The refusal of a `.canon/policy.approval.json` that does not read, by cause (the codes `canon subjects move` gives it): a brief
+/// approval cannot tell whether the record covers the policy in force, and never replaces it. The message names the file; the
+/// refusal has no `field`, because the file is no part of the call's input (ATIP-0002 1.1).
 fn unreadable_approval(detail: &str) -> CliError {
     let code = crate::read_cause::policy_approval_code_of_text(detail);
     crate::cli_error::failed(
@@ -1134,7 +1137,6 @@ fn unreadable_approval(detail: &str) -> CliError {
             canon_model::paths::POLICY_APPROVAL_FILE
         ),
     )
-    .field(POLICY_APPROVAL_FIELD)
     .hint(atip::Hint::text(hint_for(code)))
 }
 

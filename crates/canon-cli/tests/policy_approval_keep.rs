@@ -365,8 +365,8 @@ fn format_approvals_03_an_approval_of_the_current_policy_digest_is_kept_by_every
 }
 
 /// format.approvals.04 (F1, failure path): an approval file that is not JSON, and one that breaks its schema, refuse a single-id direct
-/// `briefs approve` with `POLICY_APPROVAL_CORRUPT` at `/policyApproval`, exit 2, every time, writing nothing; a call with several ids
-/// reports it for each, with the field and the restore hint in every entry.
+/// `briefs approve` with `POLICY_APPROVAL_CORRUPT`, exit 2, every time, writing nothing: the message names the file and there is no
+/// `field` (the file is no input of the call); a call with several ids reports it for each, with the restore hint in every entry.
 #[test]
 fn format_approvals_04_an_approval_file_that_does_not_read_refuses_the_brief_approval_and_writes_nothing(
 ) {
@@ -407,10 +407,7 @@ fn format_approvals_04_an_approval_file_that_does_not_read_refuses_the_brief_app
                 error["code"], "POLICY_APPROVAL_CORRUPT",
                 "{broken} {attempt}: {error}"
             );
-            assert_eq!(
-                error["field"], "/policyApproval",
-                "{broken} {attempt}: {error}"
-            );
+            assert_names_the_file(error);
             assert_eq!(state(), before, "{broken} {attempt}: nothing is written");
         }
         let out = run(
@@ -437,11 +434,24 @@ fn format_approvals_04_an_approval_file_that_does_not_read_refuses_the_brief_app
         assert_eq!(details.len(), 2, "{error}");
         for refusal in std::iter::once(error).chain(details) {
             assert_eq!(refusal["code"], "POLICY_APPROVAL_CORRUPT", "{error}");
-            assert_eq!(refusal["field"], "/policyApproval", "{error}");
+            assert_names_the_file(refusal);
             assert_restore_hint(refusal);
         }
         assert_eq!(state(), before, "{broken}: nothing is written");
     }
+}
+
+/// A refusal over an approval file that does not read names the file in its message and carries no `field`: the file is no part of
+/// the call's input (ATIP-0002 1.1).
+fn assert_names_the_file(refusal: &Value) {
+    assert!(refusal.get("field").is_none(), "{refusal}");
+    assert!(
+        refusal["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains(APPROVAL),
+        "{refusal}"
+    );
 }
 
 /// The hint of a refusal over an approval file that does not read: restore it from git, or have a person approve the policy.
@@ -504,7 +514,7 @@ fn format_approvals_04_an_unreadable_approval_comes_before_held_keys_and_a_deleg
     assert_eq!(out.status.code(), Some(2), "{}", text(&out));
     let error = &json(&out)["error"];
     assert_eq!(error["code"], "POLICY_APPROVAL_CORRUPT", "{error}");
-    assert_eq!(error["field"], "/policyApproval", "{error}");
+    assert_names_the_file(error);
     assert_eq!(state(), before, "held keys or not, nothing is written");
 
     let out = run(
@@ -531,7 +541,8 @@ fn format_approvals_04_an_unreadable_approval_comes_before_held_keys_and_a_deleg
 }
 
 /// format.approvals.04 (F1, failure path): an approval file this user may not read refuses a single-id direct approval with
-/// `POLICY_APPROVAL_DENIED` at `/policyApproval`, exit 2, and nothing is written. Skipped where the mode does not stop the read (root).
+/// `POLICY_APPROVAL_DENIED`, exit 2, its hint naming read permission, and nothing is written. Skipped where the mode does not stop the
+/// read (root).
 #[test]
 fn format_approvals_04_an_approval_file_this_user_may_not_read_is_policy_approval_denied() {
     let dir = repo(false);
@@ -558,8 +569,15 @@ fn format_approvals_04_an_approval_file_this_user_may_not_read_is_policy_approva
     assert_eq!(out.status.code(), Some(2), "{}", text(&out));
     let error = &json(&out)["error"];
     assert_eq!(error["code"], "POLICY_APPROVAL_DENIED", "{error}");
-    assert_eq!(error["field"], "/policyApproval", "{error}");
+    assert_names_the_file(error);
     assert_restore_hint(error);
+    assert!(
+        error["hint"]["text"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("read permission"),
+        "{error}"
+    );
     assert_eq!(std::fs::read(&file).unwrap(), kept);
     assert_eq!(
         (
