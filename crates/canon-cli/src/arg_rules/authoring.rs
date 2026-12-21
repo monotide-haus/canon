@@ -155,6 +155,12 @@ pub(crate) static TABLES: Tables = Tables {
                     description: "A plan review names the reviewer's own session: `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set), since a delegated approval compares it with the sessions that wrote the brief (`SELF_REVIEW`); a `--session` that differs from the harness's is refused.",
                     rejects: &["canon reviews brief add-login --actor alice --round 1 --verdict approve --digest add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"],
                 },
+                Validator {
+                    arguments: &["escalation"],
+                    code: "REVIEW_ARGUMENT_INVALID",
+                    description: "`--escalation` names the human's decision an over-cap round rests on: one line, `guillotine#<digits>`, `MEM-<id>` or an `https://` URL (reason `ESCALATION_SHAPE`); whether it lifts the round reads the policy's `reviews.max_rounds` (`ESCALATION_UNNEEDED`).",
+                    rejects: &["canon reviews brief add-login --actor alice --session s1 --round 4 --verdict revise --digest add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --escalation x"],
+                },
             ],
         ),
         (

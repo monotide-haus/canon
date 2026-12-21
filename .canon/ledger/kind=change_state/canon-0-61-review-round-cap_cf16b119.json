@@ -1,0 +1,21 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "architecture-owner",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-20T12:33:54.652827Z",
+  "authority": "delegation:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2#orchestrator",
+  "brief_digest": "sha256:3722ee69029d019ad73ea1607b57c7ef4b5f768b60918d4541f44a1a61f3b015",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:6e37e3a7d22b9ca8c5463f1d64771039ead0d075c093e2a4a702efd9775c4732",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 3 approve, no open blocker (review 01MA9PT0293Q8F9PTF9KENXA2H)",
+  "review_id": "01MA9PT0293Q8F9PTF9KENXA2H",
+  "schema": 3,
+  "state": "approved",
+  "words": "clean plan review: round 3 approve, no open blocker (review 01MA9PT0293Q8F9PTF9KENXA2H)"
+}

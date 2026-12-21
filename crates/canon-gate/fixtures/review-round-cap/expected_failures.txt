@@ -1,0 +1,3 @@
+# With `reviews: { max_rounds: 3 }`, an open change holds unescalated code-stage findings at rounds 4 and 5.
+review-round-cap selftest-round-cap#code.4
+review-round-cap selftest-round-cap#code.5

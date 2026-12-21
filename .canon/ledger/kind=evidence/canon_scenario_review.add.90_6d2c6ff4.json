@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a28f33-0e19-76b3-bc9c-9c532c65713f"
+  },
+  "at": "2026-12-20T17:23:46.574233Z",
+  "attachments": [
+    {
+      "case": "a_lost_review_blob_with_a_matching_working_tree_is_a_vault_advisory",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "5f6da703bff7554ab213daa91755c9fde26f1435dce7870905e1b3ccd916113e"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "518401b5b8650dd8f111bb4a1bd33ab19f9002dd",
+  "digest": "sha256:2d0bece5795e34180864631d37eb6d2950c2d92d97f61f93d3188ea9ba4af06e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "d748d920904dc4b9a6d84014684f8dc333cad755",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 932,
+  "scenario_id": "review.add.90",
+  "schema": 3,
+  "staging_id": "07ee3354",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

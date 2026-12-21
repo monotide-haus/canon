@@ -1,0 +1,330 @@
+//! The review round cap at write time (0.61, `reviews.max_rounds`): what `canon reviews brief` and `canon findings
+//! create` check about `--round` and `--escalation`, and the shipped-change exemption of the gate's `review-round-cap`.
+//!
+//! The checks run in one order for both commands: the arguments (the shape of `--escalation`, a validator), the policy
+//! ([`read_cap`]), whether the escalation lifts anything ([`check_escalation_needed`], `ESCALATION_UNNEEDED`: it reads the
+//! policy and the arguments alone, so it comes before the identical-repeat path and a repeat never hides it), the
+//! identical-repeat path of the command (`unchanged`), then the cap (`OVER_CAP`), then the backward rule (`BACKWARD`).
+//! Without `reviews:` no review state is read for the cap.
+//!
+//! Rounds count per change and per stage. The plan stage is the plan reviews of the change and its plan-stage findings
+//! together, one set that both commands read ([`RoundState`]), so a plan finding filed under a later round makes an
+//! earlier plan review backward in the same way for both. A backward round is never lifted by an escalation.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use canon_gate::policy::PolicyResolution;
+use canon_gate::review_round_cap::{
+    highest_round, plan_review_ids, violation_change, CapUnreadable,
+};
+use canon_gate::{FailureClass, GateContext, Violation};
+use canon_model::{ChangeId, Escalation, Finding, FindingStage, RecordKind, Review, ReviewId};
+use canon_store::git_tier::GitTier;
+use canon_store::tier::{Tier, TierQuery};
+
+use crate::cli_error::CliError;
+
+/// The three shapes `--escalation` takes, as a hint and a help text name them.
+pub const ESCALATION_SHAPES: &str = "guillotine#<digits>, MEM-<id> or https://<url>";
+
+/// The refusal of an `--escalation` that is blank, more than one line, or none of the three shapes, under `code` (the
+/// command's argument code), reason `ESCALATION_SHAPE`.
+pub fn check_shape(escalation: Option<&str>, code: &'static str) -> Result<(), CliError> {
+    let Some(reference) = escalation else {
+        return Ok(());
+    };
+    if Escalation::well_formed(reference) {
+        return Ok(());
+    }
+    Err(crate::cli_error::refused(
+        code,
+        format!("--escalation `{reference}` is not a reference to the human's decision: it is one line in one of the shapes {ESCALATION_SHAPES}"),
+    )
+    .reason("ESCALATION_SHAPE")
+    .field("/escalation")
+    .hint(atip::Hint::text(format!(
+        "pass the guillotine ticket, the memory id or the URL of the human's decision as {ESCALATION_SHAPES}"
+    ))))
+}
+
+/// The cap `.canon/policy.yaml` sets: `None` when the file is absent or has no `reviews:` section. A file that does not
+/// parse, and a malformed `reviews:` section, are `CONFIG_INVALID` with reason `POLICY`: a cap check never runs against a
+/// cap canon could not read, and an unparsable file never turns the cap off. The judgement is the gate's own
+/// ([`canon_gate::review_round_cap::cap`]).
+pub fn read_cap(repo: &Path) -> Result<Option<u32>, CliError> {
+    let policy = PolicyResolution::resolve(repo, &canon_policy::SchemaRegistry::load());
+    let unusable = |detail: String| {
+        crate::cli_error::refused("CONFIG_INVALID", detail)
+            .reason("POLICY")
+            .hint(atip::Hint::text(
+                "fix .canon/policy.yaml so it parses and `reviews` is `{ max_rounds: <n> }` with n of 1 or more (or remove the section), then run the command again",
+            ))
+    };
+    canon_gate::review_round_cap::cap(&policy).map_err(|unreadable| match unreadable {
+        CapUnreadable::Policy(detail) => unusable(format!(
+            "{detail}; canon cannot tell whether it caps review rounds (reviews.max_rounds), so nothing was written"
+        )),
+        CapUnreadable::Section(detail) => unusable(format!(
+            "the `reviews` section of .canon/policy.yaml is unusable ({detail}); a round is never checked against a cap canon could not read, so nothing was written"
+        ))
+        .field("/reviews"),
+    })
+}
+
+/// `ESCALATION_UNNEEDED` under `code` (the command's argument code) when `--escalation` is given for a round the cap does
+/// not refuse: within it, or with no cap. It reads the policy and the arguments alone, so it runs before the
+/// identical-repeat path: a repeat of a stored record never hides an escalation that lifts nothing.
+pub fn check_escalation_needed(
+    cap: Option<u32>,
+    round: u32,
+    escalation: Option<&str>,
+    code: &'static str,
+) -> Result<(), CliError> {
+    if escalation.is_none() || cap.is_some_and(|max| round > max) {
+        return Ok(());
+    }
+    let why = match cap {
+        Some(max) => {
+            format!("round {round} is within the policy's cap of {max} (reviews.max_rounds)")
+        }
+        None => {
+            "the policy sets no review round cap (no `reviews:` in .canon/policy.yaml)".to_string()
+        }
+    };
+    Err(crate::cli_error::refused(
+        code,
+        format!("--escalation lifts only a round past the cap, and {why}; an escalation is recorded only when it lifted something, so nothing was written"),
+    )
+    .reason("ESCALATION_UNNEEDED")
+    .field("/escalation")
+    .hint(atip::Hint::text("drop --escalation and run the command again")))
+}
+
+/// The escalation a write stores: the given reference with its actor, only when the round is past the cap (an
+/// escalation is recorded only when it lifted something).
+pub fn stored_escalation(
+    cap: Option<u32>,
+    round: u32,
+    reference: Option<&str>,
+    actor: &str,
+) -> Option<Escalation> {
+    let reference = reference?;
+    cap.filter(|max| round > *max).map(|_| Escalation {
+        reference: reference.to_string(),
+        actor: actor.to_string(),
+    })
+}
+
+/// The refusal of a round-taking write that stands on a review or finding record that does not read (`RECORD_CORRUPT`):
+/// the rounds, or the stage of a finding, cannot be told from what is left, so nothing is written.
+pub fn record_corrupt(message: &str) -> CliError {
+    crate::cli_error::refused("RECORD_CORRUPT", message.to_string()).hint(atip::Hint::text(
+        "inspect the record named in the error and restore a well-formed one, then run the command again",
+    ))
+}
+
+/// What a change's rounds stand on: every review the ledger and the archive hold, and the findings the staging area and
+/// the ledger hold (the set `canon findings create` reads for the next free seq), staged ones included. A staged finding
+/// that does not read is left out only when the write promotes right after it (`promote_follows`): it is not history, the
+/// gate's promote never commits it, and where that promote refuses the staged set the write stops on its established
+/// refusal (`FINDING_INCOMPLETE`, reason `PROMOTION_INVALID`). When no promote follows (`write.promote: manual`,
+/// `--no-promote`, a plan review), nothing else would judge it before the rounds are, so it is refused like a committed one.
+#[derive(Debug)]
+pub struct RoundState {
+    reviews: Vec<Review>,
+    findings: Vec<Finding>,
+    plan_ids: BTreeSet<ReviewId>,
+}
+
+impl RoundState {
+    /// Read the state under `ledger_root`. The rounds are never judged on part of the history: a record the read reports
+    /// as a violation, one that does not read as a review or a finding, or a store entry the store refuses to read (a
+    /// symlink, a misplaced file) refuses the write (`RECORD_CORRUPT`); a store that cannot be read at all (permissions,
+    /// I/O) is the read error of the repository. A staged finding that does not read is skipped when `promote_follows`
+    /// (type doc).
+    pub fn read(ledger_root: &Path, promote_follows: bool) -> Result<Self, CliError> {
+        let corrupt = |subject: &str, detail: &str| {
+            record_corrupt(&format!("{subject}: {detail}; the review rounds of a change are never judged on part of its history, so nothing was written"))
+        };
+        let unreadable = |error: canon_store::tier::StoreError| match error {
+            canon_store::tier::StoreError::Policy(detail) => corrupt("the ledger", &detail),
+            canon_store::tier::StoreError::Layout(violation) => {
+                corrupt(&violation.subject, &violation.detail)
+            }
+            other => crate::read_cause::repo_error(other.to_string()),
+        };
+        let read = GitTier::new(ledger_root)
+            .read_history(RecordKind::Review)
+            .map_err(unreadable)?;
+        if let Some(violation) = read.violations.first() {
+            return Err(corrupt(&violation.subject, &violation.detail));
+        }
+        let mut reviews = Vec::with_capacity(read.records.len());
+        for raw in read.records {
+            match serde_json::from_value::<Review>(raw.0) {
+                Ok(review) => reviews.push(review),
+                Err(e) => {
+                    return Err(corrupt(
+                        "a review record",
+                        &format!("does not read as a review: {e}"),
+                    ))
+                }
+            }
+        }
+        let mut findings = Vec::new();
+        let staging = crate::gate::evidence_staging_dir(ledger_root);
+        for (root, judged) in [
+            (staging, !promote_follows),
+            (ledger_root.to_path_buf(), true),
+        ] {
+            let read = GitTier::new(root)
+                .read(&TierQuery::kind(RecordKind::Finding))
+                .map_err(unreadable)?;
+            if let (true, Some(violation)) = (judged, read.violations.first()) {
+                return Err(corrupt(&violation.subject, &violation.detail));
+            }
+            for raw in read.records {
+                match Finding::from_body(&raw.0) {
+                    Ok(finding) => findings.push(finding),
+                    Err(violation) if judged => {
+                        return Err(corrupt(&violation.subject, &violation.detail))
+                    }
+                    Err(_) => {}
+                }
+            }
+        }
+        let plan_ids = plan_review_ids(&reviews);
+        Ok(Self {
+            reviews,
+            findings,
+            plan_ids,
+        })
+    }
+
+    fn highest(&self, change: &ChangeId, stage: FindingStage) -> Option<u32> {
+        highest_round(change, stage, &self.reviews, &self.findings, &self.plan_ids)
+    }
+
+    /// The digests the plan reviews of `change` at `round` bound.
+    fn plan_digests_at(&self, change: &ChangeId, round: u32) -> BTreeSet<&str> {
+        self.reviews
+            .iter()
+            .filter(|review| review.change_id.as_ref() == Some(change))
+            .filter_map(|review| review.plan.as_ref())
+            .filter(|plan| plan.round == round)
+            .map(|plan| plan.digest.as_str())
+            .collect()
+    }
+}
+
+/// What one write asks of the cap: the change, the stage and the round it writes, the cap, and `--escalation`.
+#[derive(Debug)]
+pub struct Ask<'a> {
+    pub change: &'a ChangeId,
+    pub stage: FindingStage,
+    pub round: u32,
+    pub cap: Option<u32>,
+    pub escalation: Option<&'a str>,
+    /// The brief digest a plan review binds; `None` for a finding.
+    pub digest: Option<&'a str>,
+}
+
+/// The cap and the backward rule, in that order (module doc), after the identical-repeat path so a retried write stays
+/// `unchanged`. `state` is read only when `cap` is set (`None` otherwise).
+pub fn check(ask: &Ask<'_>, state: Option<&RoundState>) -> Result<(), CliError> {
+    let id = ask.change.as_str();
+    let stage = ask.stage.as_str();
+    let round = ask.round;
+    if let (Some(max), Some(state)) = (ask.cap, state) {
+        let highest = state.highest(ask.change, ask.stage);
+        // The highest round recorded in the stage when `round` is below it, or repeats it where a plan review may not.
+        let backward_of = highest.filter(|&highest| match ask.digest {
+            // A plan review may repeat the highest round only for a digest already reviewed at it, or when no plan
+            // review holds that round yet (a plan finding opened it): an edited brief is the next round.
+            Some(digest) => {
+                round < highest
+                    || (round == highest && {
+                        let digests = state.plan_digests_at(ask.change, highest);
+                        !digests.is_empty() && !digests.contains(digest)
+                    })
+            }
+            None => round < highest,
+        });
+        // The rounds an escalated write of the stage may take: the highest recorded one (a plan review only for a digest
+        // already reviewed at it) or the next.
+        let allowed = |highest: u32| {
+            let next = highest.saturating_add(1);
+            if ask.digest.is_some() {
+                format!("round {next} (or round {highest} for a digest already reviewed at it)")
+            } else {
+                format!("round {highest} or {next}")
+            }
+        };
+        if round > max && ask.escalation.is_none() {
+            // Over the cap and backward too: OVER_CAP is reported (F2 Step 3), and its hint names a round the escalated
+            // write can take, never this one, which the next call would refuse as backward.
+            let record = match backward_of {
+                Some(highest) => format!(
+                    "{stage} round {highest} is already recorded, so an escalated write uses round {highest} or above: record {} with `--escalation <ref>`",
+                    allowed(highest)
+                ),
+                None => format!("record round {round} with `--escalation <ref>`"),
+            };
+            return Err(crate::cli_error::refused(
+                "REVIEW_ROUND_CONFLICT",
+                format!("{stage} round {round} of change `{id}` is past the policy's cap of {max} review rounds per stage (reviews.max_rounds); nothing was written"),
+            )
+            .reason("OVER_CAP")
+            .field("/round")
+            .hint(atip::Hint::text(format!(
+                "the team rule stops at round {max} and sends the open P0/P1 findings to the human: escalate to the human, then {record} naming the decision ({ESCALATION_SHAPES})"
+            ))));
+        }
+        if let Some(highest) = backward_of {
+            return Err(crate::cli_error::refused(
+                "REVIEW_ROUND_CONFLICT",
+                format!("{stage} round {round} of change `{id}` is lower than its highest {stage} round recorded, {highest}; rounds never go back, so nothing was written"),
+            )
+            .reason("BACKWARD")
+            .field("/round")
+            .hint(atip::Hint::text(format!(
+                "record {}; an escalation does not lift a backward round",
+                allowed(highest)
+            ))));
+        }
+    }
+    Ok(())
+}
+
+/// `violations` less the `review-round-cap` violations of a change that shipped (the gate's open-change rule, which needs
+/// the subjects' move history and the brief's git history canon-gate does not read). A change canon cannot tell about
+/// (`Shipped::Unknown`) is judged: it keeps its violations.
+pub fn without_shipped(
+    repo: &Path,
+    ctx: &GateContext,
+    violations: Vec<Violation>,
+) -> Vec<Violation> {
+    let candidates: BTreeSet<ChangeId> = violations.iter().filter_map(violation_change).collect();
+    if candidates.is_empty() {
+        return violations;
+    }
+    let shipped = crate::change_state::shipped_among(repo, ctx, &candidates);
+    violations
+        .into_iter()
+        .filter(|violation| {
+            violation.class != FailureClass::ReviewRoundCap
+                || violation_change(violation).is_none_or(|change| !shipped.contains(&change))
+        })
+        .collect()
+}
+
+/// The `review-round-cap` violations of `changes` the ship guard adds (F4): the gate's own rule for those changes, less
+/// the ones of a change that shipped. Not waivable: the escalation is the way through.
+pub fn ship_violations(repo: &Path, ctx: &GateContext, changes: &[ChangeId]) -> Vec<Violation> {
+    without_shipped(
+        repo,
+        ctx,
+        canon_gate::review_round_cap::change_violations(ctx, changes),
+    )
+}

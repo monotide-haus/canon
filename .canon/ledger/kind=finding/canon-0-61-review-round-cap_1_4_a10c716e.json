@@ -1,0 +1,33 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-20T11:23:41.257167Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:3937f8a6d1e7c7567fd97c12e6624ac2c1dca8e3e5d72f6ba97c83863127e334",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "    match staging.write(&RawWrite(RawRecord(body))) {",
+    "prefix": "   {\n        return code;\n    }\n",
+    "suffix": "\n        Ok(receipt) => {\n      "
+  },
+  "file_ref": "crates/canon-cli/src/finding.rs:928",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "resolution_sha": "afff2359154a2622767e58bc405c03451d1246cb",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MA9J43FVKNX20CMYRXHVGSJ8",
+  "reviewed_sha": "d0cdfb8cc923a3c56ce2f5403d19b3fe1caec20e",
+  "reviewer": "brief-reviewer-061",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "blocker",
+  "summary": "findings create writes to staging unless write.promote is auto (finding.rs:928, write_mode.rs:84-105), so a BACKWARD check that reads the highest finding round from the ledger misses a staged round-2 finding and the F3 acceptance (round 1 after a round-2 finding is refused) fails in a default repository, and an --input batch (input.rs:414) of round 2 then round 1 passes; rewrite F3 Step 1 to count staged and committed findings as highest_seq does (finding.rs:1787) and state that the gate sees committed ones only",
+  "worktree_dirty": false
+}

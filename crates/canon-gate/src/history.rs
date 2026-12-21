@@ -20,13 +20,17 @@
 //!   (it reads [`canon_store::git_tier::GitTier::read_history`] itself).
 //! - `canon tasks done` (canon-cli): a task row counts every record bound
 //!   to the task by verdict and scans every note it carries.
+//! - `review-round-cap` ([`crate::review_round_cap`], 0.61): a plan review a
+//!   reviewer's next one archived still holds its round, and it still makes a
+//!   finding written before 0.61 that names it a plan-stage finding
+//!   ([`review_history`]). Read only when the policy sets `reviews:`.
 //!
 //! Every other rule reads fields on the latest record, or a record the
 //! archive keeps in the ledger because a rule reads it unfolded (a flagged
 //! overlay, a `reviewed` lifecycle tag, a brief override, an approval at
 //! the current evidence generation; see [`canon_store::archive`]).
 
-use canon_model::{validate_evidence_batch, EvidenceRecord, RecordKind, Scenario};
+use canon_model::{validate_evidence_batch, EvidenceRecord, RecordKind, Review, Scenario};
 use canon_store::tier::{Tier, TierQuery};
 
 use crate::context::GateContext;
@@ -121,4 +125,87 @@ pub(crate) fn read_archive(ctx: &GateContext) -> Vec<EvidenceRecord> {
         .into_iter()
         .filter(|record| !record.is_audit())
         .collect()
+}
+
+/// Every review the ledger (`ctx.reviews`) and the archive hold, ledger first. The archive is read the first time a rule
+/// asks and held by the context; what of it cannot be read is [`unreadable_archived_reviews`], never silently none.
+pub fn review_history(ctx: &GateContext) -> impl Iterator<Item = &Review> {
+    ctx.reviews.iter().chain(archived_reviews(ctx))
+}
+
+/// The archive's reviews alone, read once per context.
+pub fn archived_reviews(ctx: &GateContext) -> &[Review] {
+    &ctx.archived_review_list().reviews
+}
+
+/// What of the archive's reviews could not be read (0.61): the archive's review directory when the read itself failed,
+/// each record the read reports as a violation, and each record that does not read as a review. A rule that judges
+/// review history fails closed on any of them ([`crate::review_round_cap`]).
+pub fn unreadable_archived_reviews(ctx: &GateContext) -> &[Unreadable] {
+    &ctx.archived_review_list().unreadable
+}
+
+/// One archived review record, or the archive's review directory, that could not be read: what it is and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unreadable {
+    pub subject: String,
+    pub detail: String,
+}
+
+/// What [`archived_reviews`] and [`unreadable_archived_reviews`] cache.
+#[derive(Debug, Default)]
+pub(crate) struct ArchivedReviews {
+    reviews: Vec<Review>,
+    unreadable: Vec<Unreadable>,
+}
+
+/// Read the archive's review records: the ones that read as reviews, and every problem the read met.
+pub(crate) fn read_archived_reviews(ctx: &GateContext) -> ArchivedReviews {
+    let Some(root) = canon_store::archive::archive_root_of(&ctx.ctx.ledger_root) else {
+        return ArchivedReviews::default();
+    };
+    let read = match canon_store::git_tier::GitTier::new(&root)
+        .read(&TierQuery::kind(RecordKind::Review))
+    {
+        Ok(read) => read,
+        Err(e) => {
+            return ArchivedReviews {
+                reviews: Vec::new(),
+                unreadable: vec![Unreadable {
+                    subject: root.join("kind=review").display().to_string(),
+                    detail: e.to_string(),
+                }],
+            }
+        }
+    };
+    let mut unreadable: Vec<Unreadable> = read
+        .violations
+        .into_iter()
+        .map(|violation| Unreadable {
+            subject: violation.subject,
+            detail: violation.detail,
+        })
+        .collect();
+    let mut reviews = Vec::new();
+    for raw in read.records {
+        let id = raw
+            .0
+            .get("review_id")
+            .and_then(serde_json::Value::as_str)
+            .map_or_else(|| "without a review_id".to_string(), str::to_string);
+        match serde_json::from_value::<Review>(raw.0) {
+            Ok(review) => reviews.push(review),
+            Err(e) => unreadable.push(Unreadable {
+                subject: format!(
+                    "{} (archived review {id})",
+                    root.join("kind=review").display()
+                ),
+                detail: format!("does not read as a review: {e}"),
+            }),
+        }
+    }
+    ArchivedReviews {
+        reviews,
+        unreadable,
+    }
 }

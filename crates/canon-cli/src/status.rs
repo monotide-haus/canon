@@ -2400,6 +2400,29 @@ fn subject_steps(
     if next.len() > before || !may_advance {
         return;
     }
+    // A review round past the policy's cap with no escalation refuses the ship and no override waives it (0.61): name the
+    // escalation instead of a move the guard refuses.
+    if status == SubjectStatus::Verifying {
+        let capped = crate::round_cap::ship_violations(
+            &ctx.ctx.repo,
+            ctx,
+            &subject_change_ids(ctx, subject),
+        );
+        if let Some(first) = capped.first() {
+            next.push(NextStep {
+                actor: StepActor::Agent,
+                role: Some(Role::Orchestrator),
+                command: "canon gate check".to_string(),
+                why: format!(
+                    "{id}: {} review-round-cap violation(s) (first: {}): `canon subjects move {id} --to shipped` refuses them and no override waives them; escalate the open P0/P1 findings to the human, then record the next round of that stage with `--escalation <ref>` ({})",
+                    capped.len(),
+                    first.subject,
+                    crate::round_cap::ESCALATION_SHAPES
+                ),
+            });
+            return;
+        }
+    }
     if let Some(to) = next_status(status) {
         let to = subject_status_name(to);
         let reviewed = if summary.review_due {

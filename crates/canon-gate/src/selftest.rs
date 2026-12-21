@@ -671,6 +671,32 @@ fn build_finding_id_conflict(dir: &Path) {
     tier.write(&second).expect("write second colliding finding");
 }
 
+fn build_review_round_cap(dir: &Path) {
+    write_policy_yaml(dir, "reviews:\n  max_rounds: 3\n");
+    let change_id = ChangeId::parse("selftest-round-cap").expect("valid ChangeId");
+    let tier = GitTier::new(ledger_root(dir));
+    for round in [4, 5] {
+        let finding = Finding::new(
+            Envelope::new(
+                1,
+                RecordKind::Finding,
+                Utc::now(),
+                Actor::new(
+                    "reviewer-a",
+                    RoleId::parse("reviewer").expect("valid RoleId"),
+                ),
+            ),
+            change_id.clone(),
+            round,
+            1,
+            FindingSeverity::Note,
+            "reviewer-a",
+            "an over-cap code round with no escalation",
+        );
+        tier.write(&finding).expect("write over-cap finding");
+    }
+}
+
 // ── runners: reduce one fixture's build to its actual `(class, subject)` set ──
 
 fn run_check_fixture(build: fn(&Path), now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
@@ -769,6 +795,9 @@ fn run_approval_signature_invalid(now: DateTime<Utc>) -> BTreeSet<(FailureClass,
 fn run_finding_id_conflict(now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
     run_check_fixture(build_finding_id_conflict, now)
 }
+fn run_review_round_cap(now: DateTime<Utc>) -> BTreeSet<(FailureClass, String)> {
+    run_check_fixture(build_review_round_cap, now)
+}
 
 fn fixtures() -> Vec<Fixture> {
     vec![
@@ -856,6 +885,11 @@ fn fixtures() -> Vec<Fixture> {
             class: FailureClass::FindingIdConflict,
             run: run_finding_id_conflict,
             expected: include_str!("../fixtures/finding-id-conflict/expected_failures.txt"),
+        },
+        Fixture {
+            class: FailureClass::ReviewRoundCap,
+            run: run_review_round_cap,
+            expected: include_str!("../fixtures/review-round-cap/expected_failures.txt"),
         },
     ]
 }

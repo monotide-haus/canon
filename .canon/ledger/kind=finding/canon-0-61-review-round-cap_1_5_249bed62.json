@@ -1,0 +1,33 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-20T11:24:10.972034Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:0443c45aab7fca4470c550531aa9eb4541965732fd7b088a313bf49571991338",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "==**A repository that sets `reviews.max_rounds` in `.canon/policy.yaml` cannot record a plan review or a finding in a round past the cap, or in a round lower than one already recorded for the change, unless the write names the escalation that allowed it. `canon gate check` reports any such record that has no escalation.**==",
+    "prefix": "ts policy.\n\n## Desired outcome\n\n",
+    "suffix": "\n\n- A repository without the key"
+  },
+  "file_ref": ".canon/changes/canon-0-61-review-round-cap/brief.md:31",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "resolution_sha": "afff2359154a2622767e58bc405c03451d1246cb",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MA9J43FVKNX20CMYRXHVGSJ8",
+  "reviewed_sha": "d0cdfb8cc923a3c56ce2f5403d19b3fe1caec20e",
+  "reviewer": "brief-reviewer-061",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "summary": "the key sentence says canon gate check reports any such record, past the cap or backward, with no escalation, but F4 Step 2 judges only round > M and a backward round cannot be judged afterwards (the write-time check is not atomic, finding.rs:1822-1830); rewrite it to say the gate reports a record past the cap with no escalation and a backward round is refused at write time only",
+  "worktree_dirty": false
+}

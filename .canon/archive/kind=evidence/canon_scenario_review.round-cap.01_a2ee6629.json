@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a28f33-0e19-76b3-bc9c-9c532c65713f"
+  },
+  "at": "2026-12-20T14:31:00.924721Z",
+  "attachments": [
+    {
+      "case": "review_round_cap_01_a_cap_in_policy_is_read_and_enforced_and_without_it_rounds_are_unlimited",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "8b9800577a6009cd7b1946d0916a075af700389e268edc1d6119557e4a2eb5c8"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "d1801610dfe967783c95307810f0b61a95d86184",
+  "digest": "sha256:f1d84d06cc75c4872a0cdf263c7961a6c14c47427023912b19f6e5fb00134666",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "8a3d8089ad08b7a8512608f915bc8534a2edfa3a",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1,
+  "scenario_id": "review.round-cap.01",
+  "schema": 3,
+  "staging_id": "2cc6aec0",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

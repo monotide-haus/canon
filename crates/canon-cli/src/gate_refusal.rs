@@ -8,8 +8,9 @@
 //!
 //! A class is a reason only where the next action differs inside one code (spec 7.6, the contract author's rule) and a transition raises it:
 //! `SUBJECT_INVALID` has the reasons `FALSE_SUCCESS` (fix the behavior and record a newer audit: `subjects move --to shipped` raises it for a scenario
-//! whose latest audit is refuted), `MALFORMED_EVIDENCE` (a record the gate fails closed on: fix or remove it) and `OPEN_BLOCKER` (close the blocker
-//! finding), the three classes `subjects move` raises under it. The other three classes that map to it (`trust-below-required`, `flagged`,
+//! whose latest audit is refuted), `MALFORMED_EVIDENCE` (a record the gate fails closed on: fix or remove it), `OPEN_BLOCKER` (close the blocker
+//! finding) and `REVIEW_ROUND_CAP` (escalate to the human and record a later round with `--escalation`), the four classes `subjects move` raises
+//! under it. The other three classes that map to it (`trust-below-required`, `flagged`,
 //! `fabricated-evidence`) are reported by `gate check` as data and raised by no transition, so they have no reason until one does. The classes that
 //! name their own code (`SUBJECT_APPROVAL_REQUIRED`, `EVIDENCE_STALE`, `LAYOUT_MIGRATION_REQUIRED`) carry none, and promotion has one situation and
 //! no reason.
@@ -37,11 +38,12 @@ pub fn subject_code(class: FailureClass) -> &'static str {
         | FailureClass::Flagged
         | FailureClass::FabricatedEvidence
         | FailureClass::OpenBlocker
-        | FailureClass::FalseSuccess => "SUBJECT_INVALID",
+        | FailureClass::FalseSuccess
+        | FailureClass::ReviewRoundCap => "SUBJECT_INVALID",
     }
 }
 
-/// The reason of a refusal of a status transition for a violation of `class`: the three classes a transition raises under `SUBJECT_INVALID` are
+/// The reason of a refusal of a status transition for a violation of `class`: the classes a transition raises under `SUBJECT_INVALID` are
 /// told apart by what to fix; a class that has its own code, or that no transition raises, has none (module doc).
 pub fn subject_reason(class: FailureClass) -> Option<&'static str> {
     match class {
@@ -54,6 +56,7 @@ pub fn subject_reason(class: FailureClass) -> Option<&'static str> {
         | FailureClass::ApprovalSignatureInvalid
         | FailureClass::FindingIdConflict => Some("MALFORMED_EVIDENCE"),
         FailureClass::OpenBlocker => Some("OPEN_BLOCKER"),
+        FailureClass::ReviewRoundCap => Some("REVIEW_ROUND_CAP"),
         FailureClass::TrustBelowRequired
         | FailureClass::Flagged
         | FailureClass::FabricatedEvidence => None,

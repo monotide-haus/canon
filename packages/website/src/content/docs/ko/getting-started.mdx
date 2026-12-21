@@ -105,7 +105,9 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
      시나리오가, 완료를 주장한 subject의 작업에는 독립 리뷰가
      필요합니다. 이것이 기본 `strict` 수준입니다. `--policy standard`는
      리뷰를, `--policy light`는 failure 케이스까지 빼고, 수준을 올릴 때
-     주석을 풀면 되도록 주석 줄로 남겨 둡니다. 첫 줄
+     주석을 풀면 되도록 주석 줄로 남겨 둡니다. 모든 수준이
+     `reviews: { max_rounds: 3 }`도 씁니다. 한 단계의 리뷰가 세 라운드를
+     넘으면 다음 라운드에는 사람에게 올린 escalation이 필요합니다. 첫 줄
      `# canon policy level: <level>`이 수준을 밝히고 `canon status`가
      보여 줍니다. gate가 이 정책으로 작업을 채점하므로 사람이 승인합니다.
      서브젝트의 brief를 승인하는 같은 답변으로 함께 승인하며, 에이전트가

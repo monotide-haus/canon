@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-061",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T11:16:14.006844Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:815a14af0e862bf3bb8ad73c26cade43cad4ba4960f34ade6aaa21a47a98ff1d",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- The CLI spec, the error code registry (`cli_error.rs`, `schema_codes.rs`), conformance expectations and the policy schema are regenerated. `cargo clippy --workspace --all-targets -D warnings`, the touched test files and `canon gate check` on this repository pass.",
+    "prefix": "its policy digest is unchanged.\n",
+    "suffix": "\n\n## Questions and assumptions\n\n"
+  },
+  "file_ref": ".canon/changes/canon-0-61-review-round-cap/brief.md:103",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MA9J43FVKNX20CMYRXHVGSJ8",
+  "reviewed_sha": "d0cdfb8cc923a3c56ce2f5403d19b3fe1caec20e",
+  "reviewer": "brief-reviewer-061",
+  "round": 1,
+  "schema": 3,
+  "seq": 13,
+  "severity": "should_fix",
+  "summary": "the regenerated-artifacts list is incomplete: escalation is a new field of Finding and PlanReview (schemas/finding.schema.json, review.schema.json, fixtures, skip-when-absent so old record digests hold), FailureClass has two length-17 lists (failure_class.rs:125-209), gate_refusal.rs:22-66 and tests/atip_reasons.rs need a row, the gate selftest needs a fixture, arg_rules (evidence.rs:305) needs --escalation, canon-policy.md:111-155 shows the starter text and tests/init.rs:485-492 pins it; list them in Acceptance",
+  "worktree_dirty": false
+}

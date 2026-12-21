@@ -51,6 +51,17 @@
       "description": "PRIVATE, with [`Finding::disposition`] the reader (type doc):\nhalf of the biconditional, and a `pub` half is a one-line route\naround every constructor that upholds it.",
       "$ref": "#/$defs/FindingDisposition"
     },
+    "escalation": {
+      "description": "The escalation an over-cap round rests on (0.61, `--escalation`): set only on a finding whose round is past the\npolicy's `reviews.max_rounds`. A close carries it, so a closed over-cap finding never reads as unescalated.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Escalation"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "file_quote": {
       "description": "TextQuoteSelector lines extracted from a ranged `--file-ref` at the reviewed revision (0.58a F3).",
       "anyOf": [
@@ -192,6 +203,17 @@
     "severity": {
       "$ref": "#/$defs/FindingSeverity"
     },
+    "stage": {
+      "description": "The review stage of the finding (0.61), decided when it is written ([`FindingStage`]); a close carries it.\nAbsent on a finding written before 0.61, whose stage a reader derives from `review_id` the same way.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FindingStage"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "step": {
       "description": "The step of `workflow` (0.58, `--step`).",
       "type": [
@@ -274,6 +296,24 @@
       "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
       "type": "string"
     },
+    "Escalation": {
+      "description": "The human decision a review round past the policy's cap rests on (0.61, `--escalation`): the reference the writing\nactor claims for it (`guillotine#<digits>`, a memory id `MEM-<id>`, or an `https://` URL) and that actor. canon stores\nthe claim as made and never judges what it points at: it is a recorded claim, not a human act.",
+      "type": "object",
+      "properties": {
+        "actor": {
+          "description": "The actor that wrote the record and claims the escalation.",
+          "type": "string"
+        },
+        "ref": {
+          "description": "The reference, one line in one of the three shapes [`Escalation::well_formed`] accepts.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "actor"
+      ]
+    },
     "FindingDisposition": {
       "description": "What became of a [`Finding`]. `Open` is raised-and-outstanding;\n`Fixed` is closed BY A COMMIT (and is the only disposition that\ncarries a [`Finding::resolution_sha`]); `Rejected` is closed by the\nreviewer withdrawing or the author declining, with no commit\ninvolved; `Deferred` is acknowledged and postponed. There is\ndeliberately no `FixOfFix` variant — see [`Finding`]'s own doc for\nwhy that relationship is DERIVED by join and can never be stored.",
       "type": "string",
@@ -291,6 +331,14 @@
         "blocker",
         "should_fix",
         "note"
+      ]
+    },
+    "FindingStage": {
+      "description": "The review stage a [`Finding`] belongs to (0.61): `plan` when its `review_id` names a plan review, active or\narchived, and `code` otherwise, `review_id` absent included. Decided once when the finding is written; a close\ncarries it. Rounds are counted per change and per stage, so a code review starts at its own round 1.",
+      "type": "string",
+      "enum": [
+        "plan",
+        "code"
       ]
     },
     "RecordActivity": {

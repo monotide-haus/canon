@@ -487,7 +487,9 @@ fn authoring_init_30_default_init_writes_the_strict_starter_under_a_level_line()
             "spec_coverage:",
             "  require_evidence: true",
             "  require_cases: [failure]",
-            "  require_review: {}"
+            "  require_review: {}",
+            "reviews:",
+            "  max_rounds: 3"
         ]
     );
     assert_eq!(status_level(dir.path()), "strict");
@@ -518,7 +520,12 @@ fn authoring_init_31_light_starter_requires_evidence_only() {
     );
     assert_eq!(
         policy_keys(dir.path()),
-        ["spec_coverage:", "  require_evidence: true"]
+        [
+            "spec_coverage:",
+            "  require_evidence: true",
+            "reviews:",
+            "  max_rounds: 3"
+        ]
     );
     for line in [
         "  # require_cases: [failure]",
@@ -576,7 +583,9 @@ fn authoring_init_32_standard_starter_adds_a_failure_case() {
         [
             "spec_coverage:",
             "  require_evidence: true",
-            "  require_cases: [failure]"
+            "  require_cases: [failure]",
+            "reviews:",
+            "  max_rounds: 3"
         ]
     );
     for line in ["  # strict:\n", "  # require_review: {}\n"] {

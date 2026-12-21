@@ -87,6 +87,18 @@
       ],
       "default": null
     },
+    "reviews": {
+      "description": "The review round cap (0.61); parsed into [`ReviewsSection`]. Kept as YAML, `null` included, so `reviews: null`\nis a malformed section and never reads as absent.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReviewsSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "risk_approvals": {
       "description": "The earlier spelling of `approval`.",
       "anyOf": [
@@ -532,6 +544,22 @@
         }
       },
       "additionalProperties": false
+    },
+    "ReviewsSection": {
+      "description": "`reviews:` (0.61). Strict: an unknown key, a missing `max_rounds` or one that is not a whole number of at least 1 is\na malformed section, which the gate reports and the two round-taking write commands refuse.",
+      "type": "object",
+      "properties": {
+        "max_rounds": {
+          "description": "The highest review round a change may record in one stage (plan, code) without an escalation, 1 or more.\nUntyped so a `0`, a negative number, a fraction and a string are each refused by name.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "max_rounds"
+      ]
     },
     "RiskTierSection": {
       "description": "One `risk_tiers` entry. The gate's wildcard matcher treats `*` as spanning any characters, `/` included.",

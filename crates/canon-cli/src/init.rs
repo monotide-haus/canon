@@ -1412,7 +1412,8 @@ spec_coverage:
         assert_eq!(
             starter_policy(PolicyLevel::Strict),
             format!(
-                "# canon policy level: strict\n{PRE_LEVEL_STARTER}{}",
+                "# canon policy level: strict\n{PRE_LEVEL_STARTER}{}{}",
+                crate::policy_level::REVIEWS_SECTION,
                 crate::policy_level::DELEGATION_DOC
             )
         );

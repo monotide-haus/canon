@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-061",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T12:30:37.336596Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:50df756767e861297d05c47f09312d8fb32ba7734de7aa8eab9ce5d971a9f17c",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "Step 1: Each finding stores its stage, `stage: plan` or `stage: code`, decided once at write time. If `--review` names a plan review, active or archived (a plan review is archived when the same reviewer records the next one), the finding is in the plan stage. Otherwise, and also when `--review` is absent, it is in the code stage. The gate reads the stored stage. A finding written by an older canon has no `stage`; the gate derives it the same way, reading archived reviews as well as active ones. The cap and the backward rule count rounds per change and per stage, so a code review starts at its own round 1 after three plan rounds. The plan stage's rounds are the rounds of its plan reviews and of its plan-stage findings together.",
+    "prefix": "# F3 Finding rounds and stages\n\n",
+    "suffix": "\n\nStep 1a: Finding ids and the `"
+  },
+  "file_ref": ".canon/changes/canon-0-61-review-round-cap/brief.md:78",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MA9PT0293Q8F9PTF9KENXA2H",
+  "reviewed_sha": "cc0d3c2004fbc755613e8a55b9ef0e11d631cf20",
+  "reviewer": "brief-reviewer-061",
+  "round": 3,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "summary": "F3 Step 1 has the gate read archived reviews for findings without stage, but GateContext loads no review history (context.rs:144; the CLI uses read_history, finding.rs:1816), so a history loader is new work, and Step 5 makes findings close carry escalation but not stage, so a closed version again depends on that derivation; name the loader and have close carry stage",
+  "worktree_dirty": false
+}
