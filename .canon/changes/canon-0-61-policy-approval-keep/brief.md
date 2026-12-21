@@ -89,4 +89,4 @@ Step 2 (failure): A crash between the change_state record and the policy approva
 - Stopping brief approvals from co-approving a changed policy.
 - Any change to the policy approval file format or to `canon policy approve`.
 
-Approved: journey 2026-12-21T12:27:13Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MAAW89WR9FGXWC4FR4HVG7AN)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAAW89WR9FGXWC4FR4HVG7AN) (code tree ae53bbefae4d04b3794edb290326e313a11117a9) (brief sha256:adf2e53f1341aabe179bb7a8e90b2e6bc579a50bb887276a25b0c99c19c616c4)
+Approved: journey 2026-12-21T18:49:24Z (approval) — "clean plan review: round 4 approve, no open blocker (review 01MACYPGMZXWSD3KZRWPXGD3RB)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MACYPGMZXWSD3KZRWPXGD3RB) (code tree 978a8b2e8066ebdd97520904c58968d8fbc3c506) (brief sha256:90b283627b6b746ca37daa4cba0e2b3fc813e1976f0c53af19ec8491e0568b60)
