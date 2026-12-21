@@ -2,6 +2,34 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.61.0 (2026-12-22)
+
+A review round cap with escalation, inherited workflow steps recorded once, and brief approvals that keep the policy approval (`canon-0-61-review-round-cap`, `canon-0-61-extends-covers-always`, `canon-0-61-policy-approval-keep`, #323, #325, #346).
+
+### Added
+
+- `reviews: { max_rounds: <n> }` in `.canon/policy.yaml` caps the review rounds of each change, per stage: the plan stage counts plan reviews and plan-stage findings together, the code stage counts code-stage findings. With a cap set, `canon reviews brief` and `canon findings create` refuse a round past the cap with `REVIEW_ROUND_CONFLICT` reason `OVER_CAP`, and a round lower than one already recorded in the stage with reason `BACKWARD` (exit 2, field `/round`). `--escalation <ref>` names the human decision that lets an over-cap round through and is stored with its actor; an escalation on a round within the cap, or with no cap, is `ESCALATION_UNNEEDED`, and one that is blank, on more than one line or of an unknown shape is `ESCALATION_SHAPE` (`REVIEW_ARGUMENT_INVALID` or `FINDING_ARGUMENT_INVALID`). A malformed `reviews:` section, or a `policy.yaml` that does not parse, refuses both commands with `CONFIG_INVALID` reason `POLICY` (#323).
+- A finding stores its `stage` (`plan` or `code`) and, past the cap, its `escalation`; a plan review stores `plan.escalation`. `canon findings close` carries the escalation into the closed version. A finding written before 0.61 has its stage derived from the review it names, archived reviews included (#323).
+- The gate check `review-round-cap`, the eleventh failure class: one violation per open change, stage and round past the cap that no escalated record at that round or later covers, subject `<change>#plan.<round>` or `<change>#code.<round>`. A malformed `reviews:` section or a `policy.yaml` that does not parse is one violation, subject `reviews`, and a review or finding record that cannot be read is one violation naming it. Deferred, dropped and shipped changes are not judged. `canon subjects move --to shipped` refuses a subject whose change holds one (`SUBJECT_INVALID`, reason `REVIEW_ROUND_CAP`), and `--override-reason` does not waive it (#323).
+- `canon context` shows `policy.reviews`, `canon status` names the escalation step instead of the ship step for a verifying subject with an open `review-round-cap` violation, and the delegation hints show `--escalation` once the next round is past the cap (#323).
+- `canon init` writes `reviews: { max_rounds: 3 }` into the starter policy at every level (#323).
+
+### Changed
+
+- A workflow that extends another covers the parent's steps it inherits unchanged. When a change follows both, a step the child settled on its own records (`done` with its verifications passed, or `skipped` where the parent allows the skip) counts as settled for the parent as long as the parent's own records have not touched it. Coverage follows the exact versions the child is composed of; a step the child overrides, removes or adds, a step that receives a hand-off in the parent, and a child whose definition does not resolve cover nothing. `canon workflows status`, `canon gate check`, the ship guard and the write-time order checks read the same coverage: `canon workflows status` shows `coveredBy` and `via <id>@<version>`, and the gate's unsettled-step messages name the descendant a step may be recorded under. The record format does not change (#325).
+- The ATIP `--deep` L2 check runs on a fixture repository without a review round cap, so its domain probes can send `round` at the upper bound of its range (#345).
+- CI dependencies: the shared `monotide-haus/ci` preset is at v1.3.1 and `taiki-e/install-action` at v2.91.5 (#291, #302).
+
+### Fixed
+
+- `canon briefs approve` keeps an existing approval of the current policy digest. When `.canon/policy.approval.json` already approves the policy as it is now, a direct or relayed brief approval writes only the brief's approval and leaves the policy approval byte for byte, whoever approves the brief. It co-approves the policy as before when the policy has no approval or its approval names another digest. An approval file that does not read refuses the call and writes nothing: `POLICY_APPROVAL_CORRUPT` (not JSON, a schema violation, a missing quote, an unknown format), `POLICY_APPROVAL_DENIED` (the system refuses the read) or `POLICY_APPROVAL_UNAVAILABLE` (a read a repeat may pass), exit 2, field `/policyApproval`. The text output says "policy approval recorded too" only when the call wrote it. The dashboard's approve answers the same way (409 for `POLICY_APPROVAL_CORRUPT`) (#346).
+
+### Upgrade notes
+
+- `canon init` now writes `reviews: { max_rounds: 3 }` into a new repository's `.canon/policy.yaml`, so a new repository refuses a fourth plan or code round of a change unless `--escalation` names the decision that allowed it.
+- Existing repositories get no cap: 0.61.0 does not change their `policy.yaml`, and `canon migrate` does not add the key. To turn the cap on, add a `reviews:` section and approve the changed policy again (`canon policy approve`). The gate then judges open changes only: a change that already holds rounds past the cap fails `review-round-cap` until one escalated record at the highest such round or later covers them.
+- Changes that recorded the steps a child workflow inherits under both the child and the parent need nothing: the parent's own records still decide every step they touched.
+
 ## 0.60.1 (2026-12-20)
 
 `canon migrate` fixes found while moving repositories to 0.60 (`canon-0-60-1-migrate-fixes`, #318).
