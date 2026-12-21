@@ -366,7 +366,7 @@ fn format_approvals_03_an_approval_of_the_current_policy_digest_is_kept_by_every
 
 /// format.approvals.04 (F1, failure path): an approval file that is not JSON, and one that breaks its schema, refuse a single-id direct
 /// `briefs approve` with `POLICY_APPROVAL_CORRUPT` at `/policyApproval`, exit 2, every time, writing nothing; a call with several ids
-/// reports it for each.
+/// reports it for each, with the field and the restore hint in every entry.
 #[test]
 fn format_approvals_04_an_approval_file_that_does_not_read_refuses_the_brief_approval_and_writes_nothing(
 ) {
@@ -435,18 +435,145 @@ fn format_approvals_04_an_approval_file_that_does_not_read_refuses_the_brief_app
         );
         let details = error["details"].as_array().expect("one detail per id");
         assert_eq!(details.len(), 2, "{error}");
-        assert!(
-            details
-                .iter()
-                .all(|d| d["code"] == "POLICY_APPROVAL_CORRUPT"),
-            "{error}"
-        );
+        for refusal in std::iter::once(error).chain(details) {
+            assert_eq!(refusal["code"], "POLICY_APPROVAL_CORRUPT", "{error}");
+            assert_eq!(refusal["field"], "/policyApproval", "{error}");
+            assert_restore_hint(refusal);
+        }
         assert_eq!(state(), before, "{broken}: nothing is written");
     }
 }
 
+/// The hint of a refusal over an approval file that does not read: restore it from git, or have a person approve the policy.
+fn assert_restore_hint(refusal: &Value) {
+    let hint = refusal["hint"]["text"].as_str().unwrap_or_default();
+    assert!(
+        hint.contains("restore .canon/policy.approval.json from git")
+            && hint.contains("canon policy approve"),
+        "{refusal}"
+    );
+}
+
+/// format.approvals.04 (F1, failure path): an approval file that does not read refuses a direct approval ahead of the policy keys held
+/// back (a policy that declares `delegation` holds that key while its approval does not read), and a delegated call over it is still
+/// refused by the delegation check (`DELEGATION_REQUIRED`, `POLICY_UNAPPROVED`); neither writes anything.
+#[test]
+fn format_approvals_04_an_unreadable_approval_comes_before_held_keys_and_a_delegated_call_meets_the_delegation_check(
+) {
+    let dir = repo(true);
+    let r = dir.path();
+    ok(
+        r,
+        &["policy", "approve", "--approver", "journey", "--note", "ok"],
+    );
+    create_change(r, "a");
+    create_change(r, "b");
+    let shown = format!("a={}", digest(r, "a"));
+    ok(
+        r,
+        &[
+            "reviews",
+            "brief",
+            "a",
+            "--as",
+            "reviewer",
+            "--actor",
+            "r3",
+            "--session",
+            "s-r3",
+            "--round",
+            "1",
+            "--verdict",
+            "approve",
+            "--digest",
+            &shown,
+            "--json",
+        ],
+    );
+    std::fs::write(r.join(APPROVAL), "{not json").unwrap();
+    let state = || {
+        (
+            std::fs::read(r.join(APPROVAL)).unwrap(),
+            tree(&r.join(".canon/changes")),
+            tree(&r.join(".canon/ledger")),
+        )
+    };
+    let before = state();
+
+    let out = direct(r, "b", "secretariat", "go", true);
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    let error = &json(&out)["error"];
+    assert_eq!(error["code"], "POLICY_APPROVAL_CORRUPT", "{error}");
+    assert_eq!(error["field"], "/policyApproval", "{error}");
+    assert_eq!(state(), before, "held keys or not, nothing is written");
+
+    let out = run(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--as",
+            "orchestrator",
+            "--actor",
+            "o2",
+            "--session",
+            "s2",
+            "--delegated",
+            "--json",
+        ],
+    );
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    let error = &json(&out)["error"];
+    assert_eq!(error["code"], "DELEGATION_REQUIRED", "{error}");
+    assert_eq!(error["reason"], "POLICY_UNAPPROVED", "{error}");
+    assert_eq!(state(), before, "a delegated call writes nothing");
+}
+
+/// format.approvals.04 (F1, failure path): an approval file this user may not read refuses a single-id direct approval with
+/// `POLICY_APPROVAL_DENIED` at `/policyApproval`, exit 2, and nothing is written. Skipped where the mode does not stop the read (root).
+#[test]
+fn format_approvals_04_an_approval_file_this_user_may_not_read_is_policy_approval_denied() {
+    let dir = repo(false);
+    let r = dir.path();
+    ok(
+        r,
+        &["policy", "approve", "--approver", "journey", "--note", "ok"],
+    );
+    create_change(r, "b");
+    let file = r.join(APPROVAL);
+    let kept = std::fs::read(&file).unwrap();
+    let before = (
+        std::fs::read(brief_path(r, "b")).unwrap(),
+        tree(&r.join(".canon/ledger")),
+    );
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&file).is_ok() {
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        eprintln!("skipping: the approval file reads despite mode 0000 (running as root)");
+        return;
+    }
+    let out = direct(r, "b", "secretariat", "go", true);
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    let error = &json(&out)["error"];
+    assert_eq!(error["code"], "POLICY_APPROVAL_DENIED", "{error}");
+    assert_eq!(error["field"], "/policyApproval", "{error}");
+    assert_restore_hint(error);
+    assert_eq!(std::fs::read(&file).unwrap(), kept);
+    assert_eq!(
+        (
+            std::fs::read(brief_path(r, "b")).unwrap(),
+            tree(&r.join(".canon/ledger")),
+        ),
+        before,
+        "nothing is written"
+    );
+}
+
 /// format.approvals.05 (F2): with no approval file a direct approval writes it with the brief's approver and prints the policy clause;
-/// after the policy changes, a relayed approval rewrites it for the new digest with the relay fields.
+/// after the policy changes, a relayed approval rewrites it for the new digest with the relay fields, and after another change the
+/// same relayed approval repeated still co-approves the policy (it is not `unchanged`) without a second change_state record.
 #[test]
 fn format_approvals_05_a_policy_with_no_approval_or_one_of_another_digest_is_approved_with_the_brief(
 ) {
@@ -500,6 +627,29 @@ fn format_approvals_05_a_policy_with_no_approval_or_one_of_another_digest_is_app
         "{rewritten}"
     );
     assert_eq!(rewritten["quoted_from"]["exact"], "yes", "{rewritten}");
+
+    let mut changed = std::fs::read_to_string(&policy).unwrap();
+    changed.push_str("# read once more\n");
+    std::fs::write(&policy, changed).unwrap();
+    assert_ne!(rewritten["policy_digest"], policy_digest(r).as_str());
+    let records_before = records(r, "change_state");
+    let out = relayed(r, "c", "journey", "yes");
+    assert!(out.status.success(), "{}", text(&out));
+    let line = approve_line(&out);
+    assert!(!line.contains("unchanged"), "{line}");
+    assert!(line.ends_with("; policy approval recorded too"), "{line}");
+    let repeated = approval(r);
+    assert_eq!(
+        repeated["policy_digest"],
+        policy_digest(r).as_str(),
+        "a repeat on a changed policy co-approves it: {repeated}"
+    );
+    assert_eq!(repeated["approved_by"], "journey", "{repeated}");
+    assert_eq!(
+        records(r, "change_state"),
+        records_before,
+        "the repeat appends no change_state record"
+    );
 }
 
 /// format.approvals.06 (F2, failure path): on an unapproved policy, a crash after the change_state target, and one after the policy

@@ -870,12 +870,16 @@ fn approve_checked(
 }
 
 /// The error of a call with several ids when any is refused (0.31): the first refused id's own code and reason, with an
-/// `error.details` entry for each refused id (spec 7.2.2); no `data`, and nothing was written.
+/// `error.details` entry for each refused id (spec 7.2.2); no `data`, and nothing was written. The refusal of an approval
+/// file that does not read (0.61) keeps its field (`/policyApproval`) and its own hint in each entry.
 fn refused_many(refused: Vec<(String, CliError)>) -> CliError {
     let hint = "fix what each refused id names (`canon briefs check` lists blocker findings, a missing brief needs `canon changes create`, an unclosed fence needs closing, a deferred or dropped change takes no approval), then ask the human to approve again";
     let named = |id: &str, e: &CliError| {
-        let error = crate::cli_error::refused(e.code(), format!("`{id}`: {}", e.message()))
-            .hint(atip::Hint::text(hint));
+        let message = format!("`{id}`: {}", e.message());
+        if e.field_pointer() == Some(POLICY_APPROVAL_FIELD) {
+            return crate::cli_error::with_message(e, message);
+        }
+        let error = crate::cli_error::refused(e.code(), message).hint(atip::Hint::text(hint));
         match e.reason_name() {
             Some(reason) => error.reason(reason),
             None => error,
@@ -1116,6 +1120,9 @@ fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
     }
 }
 
+/// The field of the refusal of an approval file that does not read ([`unreadable_approval`]).
+const POLICY_APPROVAL_FIELD: &str = "/policyApproval";
+
 /// The refusal of a `.canon/policy.approval.json` that does not read, by cause (the codes `canon subjects move` gives it), at
 /// `/policyApproval`: a brief approval cannot tell whether the record covers the policy in force, and never replaces it.
 fn unreadable_approval(detail: &str) -> CliError {
@@ -1127,7 +1134,7 @@ fn unreadable_approval(detail: &str) -> CliError {
             canon_model::paths::POLICY_APPROVAL_FILE
         ),
     )
-    .field("/policyApproval")
+    .field(POLICY_APPROVAL_FIELD)
     .hint(atip::Hint::text(hint_for(code)))
 }
 
