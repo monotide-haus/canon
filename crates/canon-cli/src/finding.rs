@@ -1871,12 +1871,19 @@ fn highest_seq(
 /// cannot be searched for the id) may be the one named: when no readable record
 /// carries the id and one does not read, the stage cannot be told, so the write
 /// refuses (`RECORD_CORRUPT`) rather than guessing `code` or calling the review
-/// missing. A store that cannot be read is the repository's read error.
+/// missing. A store entry the store refuses to read (a symlink, a misplaced
+/// file) is such a record too (`RECORD_CORRUPT`, as [`crate::round_cap`] judges
+/// it); a store that cannot be read at all is the repository's read error.
 fn review_is_plan(ledger_root: &Path, review_id: ReviewId) -> Result<Option<bool>, CliError> {
     let wanted = review_id.to_string();
     let history = GitTier::new(ledger_root)
         .read_history(RecordKind::Review)
-        .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
+        .map_err(|e| {
+            crate::round_cap::store_unreadable(
+                e,
+                "whether the finding belongs to the plan stage cannot be told, so nothing was written",
+            )
+        })?;
     let carrying: Vec<&RawRecord> = history
         .records
         .iter()
@@ -3130,6 +3137,37 @@ mod tests {
             .write(&RawWrite(RawRecord(body)))
             .unwrap();
         let refusal = review_is_plan(&ledger, review_id).expect_err("a review that does not read");
+        assert_eq!(refusal.code(), "RECORD_CORRUPT");
+    }
+
+    /// PR 323 R3-3: a review store entry the store refuses to read (here a symlink) is judged as `RECORD_CORRUPT`, as the
+    /// round checks of `crate::round_cap` judge it, not as the repository's read error.
+    #[cfg(unix)]
+    #[test]
+    fn a_review_store_entry_the_store_refuses_is_record_corrupt() {
+        let dir = tempfile::tempdir().unwrap();
+        let ledger = dir.path().join(".canon/ledger");
+        let review_id = ReviewId::new();
+        let review = canon_model::Review::for_change(
+            Envelope::new(
+                1,
+                RecordKind::Review,
+                Utc::now(),
+                Actor::new("r", RoleId::parse("reviewer").unwrap()),
+            ),
+            canon_model::ProjectId::parse("root").unwrap(),
+            ChangeId::parse("c").unwrap(),
+            "r",
+            "head",
+            canon_model::ProvenanceRef::OriginalSpecRef(".canon/changes/c/brief.md".into()),
+        )
+        .with_review_id(review_id);
+        let receipt = GitTier::new(&ledger).write(&review).unwrap();
+        let written = ledger.join(&receipt.location);
+        let linked = written.with_file_name("linked.json");
+        std::os::unix::fs::symlink(&written, &linked).unwrap();
+        let refusal =
+            review_is_plan(&ledger, review_id).expect_err("a store entry the store refuses to read");
         assert_eq!(refusal.code(), "RECORD_CORRUPT");
     }
 }

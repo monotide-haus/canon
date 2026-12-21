@@ -124,6 +124,22 @@ pub fn record_corrupt(message: &str) -> CliError {
     ))
 }
 
+/// The refusal of a round-taking write whose read of a store fails: an entry the store refuses to read (a symlink, a
+/// misplaced file) is a record that does not read (`RECORD_CORRUPT`, with `consequence` after its detail); a store that
+/// cannot be read at all (permissions, I/O) is the read error of the repository.
+pub fn store_unreadable(error: canon_store::tier::StoreError, consequence: &str) -> CliError {
+    match error {
+        canon_store::tier::StoreError::Policy(detail) => {
+            record_corrupt(&format!("the ledger: {detail}; {consequence}"))
+        }
+        canon_store::tier::StoreError::Layout(violation) => record_corrupt(&format!(
+            "{}: {}; {consequence}",
+            violation.subject, violation.detail
+        )),
+        other => crate::read_cause::repo_error(other.to_string()),
+    }
+}
+
 /// What a change's rounds stand on: every review the ledger and the archive hold, and the findings the staging area and
 /// the ledger hold (the set `canon findings create` reads for the next free seq), staged ones included. A staged finding
 /// that does not read is left out only when the write promotes right after it (`promote_follows`): it is not history, the
@@ -144,16 +160,13 @@ impl RoundState {
     /// I/O) is the read error of the repository. A staged finding that does not read is skipped when `promote_follows`
     /// (type doc).
     pub fn read(ledger_root: &Path, promote_follows: bool) -> Result<Self, CliError> {
+        const CONSEQUENCE: &str =
+            "the review rounds of a change are never judged on part of its history, so nothing was written";
         let corrupt = |subject: &str, detail: &str| {
-            record_corrupt(&format!("{subject}: {detail}; the review rounds of a change are never judged on part of its history, so nothing was written"))
+            record_corrupt(&format!("{subject}: {detail}; {CONSEQUENCE}"))
         };
-        let unreadable = |error: canon_store::tier::StoreError| match error {
-            canon_store::tier::StoreError::Policy(detail) => corrupt("the ledger", &detail),
-            canon_store::tier::StoreError::Layout(violation) => {
-                corrupt(&violation.subject, &violation.detail)
-            }
-            other => crate::read_cause::repo_error(other.to_string()),
-        };
+        let unreadable =
+            |error: canon_store::tier::StoreError| store_unreadable(error, CONSEQUENCE);
         let read = GitTier::new(ledger_root)
             .read_history(RecordKind::Review)
             .map_err(unreadable)?;
