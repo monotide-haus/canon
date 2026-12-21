@@ -36,10 +36,10 @@ Feature: format approvals
   @case:failure
   @flow:canon-0-61-policy-approval-keep.F1
   @format.approvals.04
-  Scenario: A direct brief approval refuses with POLICY_APPROVAL_CORRUPT at /policyApproval and writes nothing when the policy approval file is not valid JSON or breaks its schema
+  Scenario: A direct brief approval refuses with POLICY_APPROVAL_CORRUPT naming the file and writes nothing when the policy approval file is not valid JSON or breaks its schema
     Given a .canon/policy.approval.json that is not valid JSON, and one that breaks its schema
     When a single-id direct canon briefs approve runs, again, and through the dashboard approve path
-    Then each refuses with POLICY_APPROVAL_CORRUPT at /policyApproval (the dashboard with 409) and the approval file, the brief and the ledger are unchanged
+    Then each refuses with POLICY_APPROVAL_CORRUPT and no error.field, the message naming the file (the dashboard with 409) and the approval file, the brief and the ledger are unchanged
 
   # canon: {"schema":1,"at":"2026-12-21T12:55:50Z","actor":{"agent_id":"canon-owner","role":"planner","session_id":"ses_0f16c844a5d5661f26f85870"}}
   @subject:record-format
