@@ -170,6 +170,28 @@ For `c-demo#1.1`, close the finding with `canon findings close c-demo_1_1 --disp
 
 `should-fix` and `note` findings never block.
 
+### Review round cap
+
+`reviews: { max_rounds: <n> }` in `.canon/policy.yaml` caps the review
+rounds of each change, per stage: the plan stage counts plan reviews
+(`canon reviews brief`) and plan-stage findings together, the code stage
+counts code-stage findings. `canon reviews brief` and `canon findings
+create` refuse a round past the cap (`REVIEW_ROUND_CONFLICT`, reason
+`OVER_CAP`) and a round lower than one already recorded (`BACKWARD`).
+Past the cap the open P0/P1 findings go to the human, and the next round is
+recorded with `--escalation <ref>` naming that decision
+(`guillotine#<digits>`, `MEM-<id>` or an `https://` URL); an escalation on a
+round within the cap is refused (`ESCALATION_UNNEEDED`). Without
+`reviews:` no round is capped.
+
+`canon gate check` reports each over-cap round no escalated record covers
+as `review-round-cap`, subject `<change>#plan.<round>` or
+`<change>#code.<round>`; a malformed `reviews:` section or a policy that does
+not parse is one violation, subject `reviews`. Deferred and dropped changes
+and changes that already shipped are not judged. `canon subjects move
+--to shipped` refuses a subject whose change holds one, and
+`--override-reason` does not waive it.
+
 A subject moved past these checks with `canon subjects move
 --override-reason` (see [CLI reference](/cli/)) keeps the exact gaps
 its waiver recorded visible as advisories after the violations, without

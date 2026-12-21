@@ -569,6 +569,84 @@ fn first_approval(repo: &Path, change: &ChangeId) -> FirstApproval {
     }
 }
 
+/// Every stored version of every subject (ledger and archive), reduced to what [`shipped`] reads, or why they cannot be
+/// read.
+fn subject_versions(ctx: &GateContext) -> Result<Vec<Version>, String> {
+    let read = GitTier::new(&ctx.ctx.ledger_root)
+        .read_history(RecordKind::Subject)
+        .map_err(|e| format!("the subjects' move history cannot be read: {e}"))?;
+    if !read.violations.is_empty() {
+        return Err("a stored subject version does not read".to_string());
+    }
+    read.records
+        .into_iter()
+        .map(|raw| {
+            serde_json::from_value::<Subject>(raw.0)
+                .map(|subject| Version::of(&subject))
+                .map_err(|e| format!("a stored subject version does not read: {e}"))
+        })
+        .collect()
+}
+
+/// The `change_state` history of `change`, oldest first, or why it cannot be read.
+fn change_decisions(ctx: &GateContext, change: &ChangeId) -> Result<Decisions, String> {
+    let read = GitTier::new(&ctx.ctx.ledger_root)
+        .read_history(RecordKind::ChangeState)
+        .map_err(|e| format!("the change's decision history cannot be read: {e}"))?;
+    if !read.violations.is_empty() {
+        return Err("a stored change_state record does not read".to_string());
+    }
+    let mut decisions = Decisions::new();
+    for raw in read.records {
+        let state = serde_json::from_value::<ChangeState>(raw.0)
+            .map_err(|e| format!("a stored change_state record does not read: {e}"))?;
+        if &state.change_id == change {
+            decisions.push((state.envelope.at, state.state));
+        }
+    }
+    decisions.sort_by_key(|(at, _)| *at);
+    Ok(decisions)
+}
+
+/// Whether `change` shipped, as [`shipped`] judges it from the repository's own history.
+fn ship_state(
+    repo: &Path,
+    ctx: &GateContext,
+    versions: &Result<Vec<Version>, String>,
+    change: &ChangeId,
+) -> Shipped {
+    match versions {
+        Ok(versions) => shipped(
+            versions,
+            change,
+            || change_decisions(ctx, change),
+            || first_approval(repo, change),
+        ),
+        Err(why) => Shipped::Unknown(why.clone()),
+    }
+}
+
+/// The changes among `candidates` that shipped (0.61, the open-change rule of `review-round-cap`). A change canon
+/// cannot tell about ([`Shipped::Unknown`]) is not among them: it is judged as open, so an unreadable history never lets
+/// an over-cap round through.
+pub fn shipped_among(
+    repo: &Path,
+    ctx: &GateContext,
+    candidates: &BTreeSet<ChangeId>,
+) -> BTreeSet<ChangeId> {
+    let versions = subject_versions(ctx);
+    candidates
+        .iter()
+        .filter(|change| {
+            matches!(
+                ship_state(repo, ctx, &versions, change),
+                Shipped::Yes { .. }
+            )
+        })
+        .cloned()
+        .collect()
+}
+
 /// `Err` (`CHANGE_CONFLICT`, reason `SHIPPED`) when `change` shipped or canon cannot tell that it did not.
 fn refuse_shipped(repo: &Path, ctx: &GateContext, change: &ChangeId) -> Result<(), CliError> {
     let id = change.as_str();
@@ -576,44 +654,7 @@ fn refuse_shipped(repo: &Path, ctx: &GateContext, change: &ChangeId) -> Result<(
         crate::cli_error::refused("CHANGE_CONFLICT", format!("cannot tell whether change `{id}` shipped, so it is treated as shipped: {why}"))
             .reason("SHIPPED").hint(atip::Hint::text("a shipped change is not closed; if the history is only short (a shallow clone), run `git fetch --unshallow` and call again, otherwise write a new change that removes the behavior (`canon changes create --id <slug> --subject <id> --title <title>`, naming this change in its `Source:`)"))
     };
-    let read = GitTier::new(&ctx.ctx.ledger_root)
-        .read_history(RecordKind::Subject)
-        .map_err(|e| unreadable(format!("the subjects' move history cannot be read: {e}")))?;
-    if !read.violations.is_empty() {
-        return Err(unreadable(
-            "a stored subject version does not read".to_string(),
-        ));
-    }
-    let mut versions = Vec::new();
-    for raw in read.records {
-        match serde_json::from_value::<Subject>(raw.0) {
-            Ok(subject) => versions.push(Version::of(&subject)),
-            Err(e) => {
-                return Err(unreadable(format!(
-                    "a stored subject version does not read: {e}"
-                )))
-            }
-        }
-    }
-    let decisions = || -> Result<Decisions, String> {
-        let read = GitTier::new(&ctx.ctx.ledger_root)
-            .read_history(RecordKind::ChangeState)
-            .map_err(|e| format!("the change's decision history cannot be read: {e}"))?;
-        if !read.violations.is_empty() {
-            return Err("a stored change_state record does not read".to_string());
-        }
-        let mut decisions = Decisions::new();
-        for raw in read.records {
-            let state = serde_json::from_value::<ChangeState>(raw.0)
-                .map_err(|e| format!("a stored change_state record does not read: {e}"))?;
-            if &state.change_id == change {
-                decisions.push((state.envelope.at, state.state));
-            }
-        }
-        decisions.sort_by_key(|(at, _)| *at);
-        Ok(decisions)
-    };
-    match shipped(&versions, change, decisions, || first_approval(repo, change)) {
+    match ship_state(repo, ctx, &subject_versions(ctx), change) {
         Shipped::No => Ok(()),
         Shipped::Yes { subject, at } => Err(crate::cli_error::refused(
             "CHANGE_CONFLICT",

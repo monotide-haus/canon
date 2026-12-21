@@ -1449,6 +1449,12 @@ pub fn run_move(
                 "verifying → shipped: ",
             ));
             blocking.extend(proof_violations(ctx, subject_id, "verifying → shipped: "));
+            // 0.61: an over-cap review round with no escalation, on a change the subject answers for. Not waivable.
+            blocking.extend(crate::round_cap::ship_violations(
+                &repo,
+                ctx,
+                &subject_change_ids(ctx, &subject),
+            ));
             blocking.extend(crate::workflow::commands::ship_violations(
                 &repo,
                 ctx,
@@ -1850,6 +1856,7 @@ pub(crate) fn shipped_gate_gaps(
     ));
     gaps.extend(proof_violations(ctx, &subject.subject_id, ""));
     let changes = subject_change_ids(ctx, subject);
+    gaps.extend(crate::round_cap::ship_violations(repo, ctx, &changes));
     let governing = crate::brief::governing(
         repo,
         ctx,

@@ -836,6 +836,8 @@ pub struct PlanArgs {
     pub verdict: canon_model::PlanVerdict,
     /// `--digest`, as given: `<change>=sha256:<hex>`.
     pub digest: String,
+    /// `--escalation` (0.61): the human's decision an over-cap round rests on, stored only when it lifts the round.
+    pub escalation: Option<String>,
     pub session_id: Option<SessionId>,
     pub reviewer_provider: Option<String>,
     pub reviewer_model: Option<String>,
@@ -884,6 +886,12 @@ pub(crate) fn plan_digest_of(change: &ChangeId, given: &str) -> Result<String, C
     })
 }
 
+/// `reviews brief --escalation`'s shape (0.61), a validator: one line in one of the three shapes. Whether it lifts
+/// anything reads the policy, so [`run_brief`] judges that after the state checks.
+pub(crate) fn check_escalation(escalation: Option<&str>) -> Result<(), CliError> {
+    crate::round_cap::check_shape(escalation, "REVIEW_ARGUMENT_INVALID")
+}
+
 /// `canon reviews brief` (module doc, 0.46): one plan review of `change`'s brief, bound to the digest the reviewer read. The brief must exist and be
 /// open (`BRIEF_NOT_FOUND`, `CHANGE_CONFLICT`), the digest must be the brief's now (`RELAY_DIGEST_STALE`); every refusal writes nothing. The review's
 /// provenance is the brief's own path (the thing reviewed), its `pin` the commit at `HEAD`, and it records no pins, code tree or dirty flag.
@@ -904,6 +912,20 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Err(error) => return error.emit(COMMAND, args.json),
     };
     let repo = resolve_repo_root(repo);
+    // The review round cap (0.61): read before any state, and refused when it cannot be read. An escalation the cap does
+    // not call for is refused here, from the policy and the arguments alone, so a repeat never hides it.
+    let cap = match crate::round_cap::read_cap(&repo).and_then(|cap| {
+        crate::round_cap::check_escalation_needed(
+            cap,
+            args.round,
+            args.escalation.as_deref(),
+            "REVIEW_ARGUMENT_INVALID",
+        )
+        .map(|()| cap)
+    }) {
+        Ok(cap) => cap,
+        Err(error) => return error.emit(COMMAND, args.json),
+    };
     if let Err(error) = crate::artifacts::storage_of(&repo) {
         return error.emit(COMMAND, args.json);
     }
@@ -987,6 +1009,12 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             round: args.round,
             verdict: args.verdict,
             digest: digest.clone(),
+            escalation: crate::round_cap::stored_escalation(
+                cap,
+                args.round,
+                args.escalation.as_deref(),
+                &args.actor_id,
+            ),
         },
     )
     .with_review_id(ReviewId::new());
@@ -1049,6 +1077,29 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             &report(entry, stored_id),
         );
         return 0;
+    }
+    // The cap and the backward rule (0.61), after the identical repeat; the rounds are read only under a cap. The plan
+    // stage is the plan reviews and the plan-stage findings together.
+    let state = match cap {
+        // No finding promote follows a plan review, so a staged finding that does not read refuses it.
+        Some(_) => match crate::round_cap::RoundState::read(ledger_root, false) {
+            Ok(state) => Some(state),
+            Err(error) => return error.emit(COMMAND, args.json),
+        },
+        None => None,
+    };
+    if let Err(error) = crate::round_cap::check(
+        &crate::round_cap::Ask {
+            change: &checked.change,
+            stage: canon_model::FindingStage::Plan,
+            round: args.round,
+            cap,
+            escalation: args.escalation.as_deref(),
+            digest: Some(&digest),
+        },
+        state.as_ref(),
+    ) {
+        return error.emit(COMMAND, args.json);
     }
     if let Err(error) = ensure_review_dir(ledger_root) {
         return error.emit(COMMAND, args.json);

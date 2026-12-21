@@ -925,9 +925,16 @@ fn atip_inputorder_09_an_integer_spelling_the_contract_does_not_know_is_invalid_
         );
     }
     assert_eq!(tree(repo), before);
-    // 1.0 and 1e3 are the integers 1 and 1000
-    for (round, id) in [("1.0", "add-login_1_40"), ("1e3", "add-login_1000_40")] {
-        let doc = format!(r#"{{"round":{round},{rest}}}"#);
+    // 1.0 and 1e3 are the integers 1 and 1000; round 1000 is past the starter policy's review round cap (0.61), so it names an escalation
+    for (round, extra, id) in [
+        ("1.0", "", "add-login_1_40"),
+        (
+            "1e3",
+            r#","escalation":"guillotine#1""#,
+            "add-login_1000_40",
+        ),
+    ] {
+        let doc = format!(r#"{{"round":{round},{rest}{extra}}}"#);
         let out = canon(repo, &["findings", "create", "--input", &doc, "--json"]);
         let body = json_of(&out);
         assert_eq!(

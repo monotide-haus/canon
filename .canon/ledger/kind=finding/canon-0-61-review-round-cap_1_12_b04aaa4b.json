@@ -1,0 +1,33 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-20T11:27:36.921581Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:22bf0ae51974e3a22e80cb3381fcc8fd5fa2e7591ab89d319f70dd29e2dbe4df",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "        why: format!(\"`{id}`: the plan review does not clear the brief for the delegated approval ({}: {}); fix the brief for each blocker finding (`canon findings list {id}`), close the findings, run `canon briefs check {id}`, then an independent reviewer in a new session records round {} with `canon reviews brief {id}`; if P0 or P1 findings remain after round 3, stop and report to the owner\", unmet.reason, unmet.message, next_round(ctx, change)),",
+    "prefix": "at!(\"canon briefs check {id}\"),\n",
+    "suffix": "\n        actor: StepActor::Agent"
+  },
+  "file_ref": "crates/canon-cli/src/delegation.rs:1120",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "resolution_sha": "afff2359154a2622767e58bc405c03451d1246cb",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MA9J43FVKNX20CMYRXHVGSJ8",
+  "reviewed_sha": "d0cdfb8cc923a3c56ce2f5403d19b3fe1caec20e",
+  "reviewer": "brief-reviewer-061",
+  "round": 1,
+  "schema": 3,
+  "seq": 12,
+  "severity": "should_fix",
+  "summary": "the delegation refusals print --round {next_round} (max+1, delegation.rs:645-652) with no --escalation at lines 1085, 1113 and 1120, so at the cap the command canon tells the reviewer to run is refused OVER_CAP; rewrite so the hint adds --escalation <ref> when next_round exceeds the cap and add a scenario for it",
+  "worktree_dirty": false
+}

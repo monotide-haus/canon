@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-20T15:39:02.511571Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "d1801610dfe967783c95307810f0b61a95d86184",
+  "digest": "sha256:fb89beeed118e3be92e23081978f0a5821e37b254d35f4724b60e7ff8c4ae21a",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "pub fn without_shipped(\n    repo: &Path,\n    ctx: &GateContext,\n    violations: Vec<Violation>,\n) -> Vec<Violation> {\n    let candidates: BTreeSet<ChangeId> = violations.iter().filter_map(violation_change).collect();\n    if candidates.is_empty() {\n        return violations;\n    }\n    let shipped = crate::change_state::shipped_among(repo, ctx, &candidates);\n    violations\n        .into_iter()\n        .filter(|violation| {\n            violation.class != FailureClass::ReviewRoundCap\n                || violation_change(violation).is_none_or(|change| !shipped.contains(&change))\n        })\n        .collect()",
+    "prefix": "udged: it keeps its violations.\n",
+    "suffix": "\n}\n\n/// The `review-round-cap` v"
+  },
+  "file_ref": "crates/canon-cli/src/round_cap.rs:246-262",
+  "kind": "finding",
+  "resolution_code_tree": "92ca2748814c1a7d88ee246cb4f0d732b4ffe86e",
+  "resolution_sha": "aeb3b1ee22b428c3399476c50e735c879cad0002",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "f5765a362bc538c281fbf99d01b25979e0ff563b",
+  "reviewer": "scenario-reviewer-061",
+  "round": 1,
+  "scenario_ids": [
+    "review.round-cap.07"
+  ],
+  "schema": 3,
+  "seq": 20,
+  "severity": "note",
+  "summary": "Finding 3_1's rule that a change canon cannot tell about (Shipped::Unknown) is judged open, so an unreadable ship history never hides an over-cap round, is untested: no test calls without_shipped or shipped_among with an unreadable subject version or change_state record (test 07 covers only Shipped::Yes and the dropped change). Probe: a malformed subject version in the ledger keeps both review-round-cap violations of an approved change that a readable shipped version would have removed. Add a test with an unreadable record next to a shipped change",
+  "worktree_dirty": false
+}

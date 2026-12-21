@@ -67,8 +67,8 @@ use canon_model::files::policy_yaml::{
     EvidenceBindingSection as RawEvidenceBinding, ExperimentalSection as RawExperimental,
     FlatOrCel as RawField, PolicyYaml as RawPolicy, RequireAuditSection as RawRequireAudit,
     RequireCiRunSection as RawRequireCiRun, RequireProofSection as RawRequireProof,
-    RequireReviewSection as RawRequireReview, RiskTierSection as RawRiskTierRule,
-    SpecCoverageSection as RawSpecCoverage, TrustLevel,
+    RequireReviewSection as RawRequireReview, ReviewsSection as RawReviews,
+    RiskTierSection as RawRiskTierRule, SpecCoverageSection as RawSpecCoverage, TrustLevel,
 };
 
 /// `policy.yaml`'s fixed on-disk location relative to a repo root
@@ -79,7 +79,7 @@ pub const POLICY_YAML_RELATIVE_PATH: &str = canon_model::paths::POLICY_FILE;
 // Every top-level `policy.yaml` key some canon reader consumes is
 // [`KNOWN_TOP_LEVEL_KEYS`] (canon-model, beside the type the schema is generated from); anything else is a
 // [`PolicyDiagnostic::UnknownKey`]. The readers: `RawPolicy` (`schema`, `trust_required`, `trust_sample`, `staleness`,
-// `risk_routing`, `risk_tiers`, `spec_coverage`, `experimental`), [`allowed_signers_path`] (`approval`, plus its
+// `risk_routing`, `risk_tiers`, `spec_coverage`, `experimental`, `reviews`), [`allowed_signers_path`] (`approval`, plus its
 // compatibility aliases `risk_approvals` and `allowed_signers`), `canon-cli`'s retention (`query.allow_sensitive`),
 // adapter authorization (`adapter_capabilities`), chore scopes (`code_scopes`) and approval delegation (`delegation`).
 // A new reader adds its key to the canon-model type.
@@ -954,6 +954,57 @@ fn resolve_require_proof(raw: serde_yaml::Value) -> Result<RequireProof, String>
     Ok(RequireProof { scope, mode })
 }
 
+/// `policy.yaml`'s optional `reviews:` section (0.61), resolved. `None` on [`PolicyResolution::reviews`] means the
+/// section is absent: no round is capped, and neither the gate nor a write command reads any review state for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReviewsPolicy {
+    /// A well-formed section: a change records at most `max_rounds` rounds in each stage without an escalation.
+    Active { max_rounds: u32 },
+    /// Present but unusable — see [`PolicyDiagnostic::InvalidSection`]. `crate::review_round_cap` reports it once,
+    /// and the write commands that take a round refuse, rather than read it as "no cap".
+    Invalid { detail: String },
+}
+
+/// Parse the `reviews:` section, poisoning it (never dropping it) when it is present and broken, as
+/// [`resolve_spec_coverage`] does: `reviews: null`, `reviews: {}`, an unknown key, and a `max_rounds` that is not a
+/// whole number of at least 1 are each `Some(Invalid)` with an [`PolicyDiagnostic::InvalidSection`].
+fn resolve_reviews(
+    raw: Option<serde_yaml::Value>,
+    diagnostics: &mut Vec<PolicyDiagnostic>,
+) -> Option<ReviewsPolicy> {
+    let raw = raw?;
+    let resolved = if raw.is_mapping() {
+        serde_yaml::from_value::<RawReviews>(raw)
+            .map_err(|e| format!("`reviews`: {e}"))
+            .and_then(|parsed| {
+                parsed
+                    .max_rounds
+                    .as_u64()
+                    .filter(|n| *n >= 1)
+                    .and_then(|n| u32::try_from(n).ok())
+                    .ok_or_else(|| {
+                        format!(
+                            "`reviews.max_rounds` must be a whole number of at least 1, got {}",
+                            serde_yaml::to_string(&parsed.max_rounds)
+                                .map_or_else(|_| "?".to_string(), |text| text.trim().to_string())
+                        )
+                    })
+            })
+    } else {
+        Err("`reviews` must be a mapping with `max_rounds` (for example `reviews: { max_rounds: 3 }`)".to_string())
+    };
+    Some(match resolved {
+        Ok(max_rounds) => ReviewsPolicy::Active { max_rounds },
+        Err(detail) => {
+            diagnostics.push(PolicyDiagnostic::InvalidSection {
+                section: "reviews",
+                detail: detail.clone(),
+            });
+            ReviewsPolicy::Invalid { detail }
+        }
+    })
+}
+
 /// How `experimental.evidence_binding` treats a scenario whose latest
 /// evidence is weaker than `strength` (experimental, OFF by default).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1229,6 +1280,8 @@ pub struct PolicyResolution {
     pub spec_coverage: Option<SpecCoverage>,
     /// `experimental.evidence_binding` (OFF by default). `None` = absent.
     pub evidence_binding: Option<EvidenceBinding>,
+    /// `reviews:` (0.61), the review round cap. `None` = absent: no round is capped.
+    pub reviews: Option<ReviewsPolicy>,
     /// Every load/compile problem `resolve()` encountered — see
     /// [`PolicyDiagnostic`].
     pub diagnostics: Vec<PolicyDiagnostic>,
@@ -1305,6 +1358,7 @@ impl PolicyResolution {
         // unaffected by `SchemaUnavailable`.
         let spec_coverage = resolve_spec_coverage(raw.spec_coverage, &mut diagnostics);
         let evidence_binding = resolve_evidence_binding(raw.experimental, &mut diagnostics);
+        let reviews = resolve_reviews(raw.reviews, &mut diagnostics);
 
         Self {
             trust_required,
@@ -1314,6 +1368,7 @@ impl PolicyResolution {
             risk_tiers,
             spec_coverage,
             evidence_binding,
+            reviews,
             diagnostics,
         }
     }
@@ -2493,7 +2548,7 @@ trust_required:
             .to_string();
         assert_eq!(
             rendered,
-            "spec_coverag: unknown top-level key (known keys: adapter_capabilities, allowed_signers, approval, code_scopes, delegation, experimental, query, risk_approvals, \
+            "spec_coverag: unknown top-level key (known keys: adapter_capabilities, allowed_signers, approval, code_scopes, delegation, experimental, query, reviews, risk_approvals, \
              risk_routing, risk_tiers, schema, spec_coverage, staleness, trust_required, trust_sample) — the gate refuses rather than ignoring it"
         );
     }

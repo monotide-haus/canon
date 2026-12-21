@@ -10,19 +10,52 @@ appears, it is a CEL expression evaluated against the target record.
 
 `.canon/policy.yaml` accepts exactly these top-level keys:
 `adapter_capabilities`, `allowed_signers`, `approval`, `code_scopes`,
-`delegation`, `experimental`, `query`, `risk_approvals`, `risk_routing`,
-`risk_tiers`, `schema`, `spec_coverage`, `staleness`, `trust_required`,
-`trust_sample`
+`delegation`, `experimental`, `query`, `reviews`, `risk_approvals`,
+`risk_routing`, `risk_tiers`, `schema`, `spec_coverage`, `staleness`,
+`trust_required`, `trust_sample`
 (`risk_approvals` and a top-level `allowed_signers` are compatibility
 aliases for `approval.allowed_signers`). Any other key, usually a typo,
 is a policy diagnostic, and `canon gate check` fails on it:
 
 ```
-uncovered-cell spec_coverag — `spec_coverag` is not a known top-level policy.yaml key (known keys: adapter_capabilities, allowed_signers, approval, code_scopes, delegation, experimental, query, risk_approvals, risk_routing, risk_tiers, schema, spec_coverage, staleness, trust_required, trust_sample); fix it or remove it — an unknown key is never silently ignored
+uncovered-cell spec_coverag — `spec_coverag` is not a known top-level policy.yaml key (known keys: adapter_capabilities, allowed_signers, approval, code_scopes, delegation, experimental, query, reviews, risk_approvals, risk_routing, risk_tiers, schema, spec_coverage, staleness, trust_required, trust_sample); fix it or remove it — an unknown key is never silently ignored
 ```
 
 The known keys still resolve normally, and `canon context` lists the
 diagnostic and reports `clean: false`.
+
+### `reviews:` (0.61)
+
+The review round cap: a change records at most `max_rounds` review rounds in each stage, and a later round needs an
+escalation to the human. The team rule is three rounds per stage, then the open P0/P1 findings go to the human.
+
+```yaml
+reviews:
+  max_rounds: 3   # an integer of at least 1; the one key of the section
+```
+
+- Rounds count per change and per stage. The plan stage is the change's plan reviews (`canon reviews brief --round`)
+  and its plan-stage findings together; the code stage is its code-stage findings. A finding's `stage` is stored when it
+  is written: `plan` when `--review` names a plan review (active or archived), `code` otherwise. A code review starts at
+  its own round 1 after three plan rounds.
+- `canon reviews brief` and `canon findings create` refuse a round past the cap with `REVIEW_ROUND_CONFLICT` reason
+  `OVER_CAP`, and a round lower than the highest one recorded in the stage (staged findings included) with reason
+  `BACKWARD`. A plan review may repeat the highest plan round only for a brief digest already reviewed at it; a finding
+  may always repeat it. Nothing is written.
+- `--escalation <ref>` lets an over-cap round through and is stored with the actor (`plan.escalation` on the plan
+  review, `escalation` on the finding; `canon findings close` keeps it). `ref` is one line: `guillotine#<digits>`,
+  `MEM-<id>` or an `https://` URL; canon stores the claim and does not judge what it points at. Any other shape is
+  `ESCALATION_SHAPE`; an escalation for a round within the cap, or without a cap, is `ESCALATION_UNNEEDED`. A backward
+  round is never lifted.
+- `canon gate check` reports `review-round-cap` for each over-cap round of an open change (not deferred, dropped or
+  shipped) that no escalated record at that round or later covers, subject `<change>#plan.<round>` or
+  `<change>#code.<round>`. `canon subjects move --to shipped` refuses it (`SUBJECT_INVALID`, reason `REVIEW_ROUND_CAP`),
+  and a status override does not waive it.
+- A malformed section (`reviews: null`, `reviews: {}`, `max_rounds` that is not a whole number of at least 1, an unknown
+  key) is one `review-round-cap` violation, and the two write commands refuse with `CONFIG_INVALID` reason `POLICY`, as
+  they do for a `policy.yaml` that does not parse.
+- Without the section nothing is capped and no round is checked. The write commands read the working-tree policy
+  whatever its approval state.
 
 ### `delegation:` (0.46)
 
@@ -129,7 +162,12 @@ spec_coverage:
   require_evidence: true    # every scenario needs evidence
   require_cases: [failure]  # every feature surface needs a @case:failure scenario
   require_review: {}        # verifying/shipped subjects need an independent review
+
+reviews:
+  max_rounds: 3             # at most three review rounds per stage without an escalation
 ```
+
+Every level writes `reviews: { max_rounds: 3 }` (0.61). `canon migrate` never adds it to an existing policy.
 
 The first line names the level. The file carries comments explaining
 each field, and a `light` or `standard` starter carries the next levels'

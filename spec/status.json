@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "generatedAt": "2026-12-20T20:32:03Z",
-  "commit": "910046392d82632efb437121d08f126b98e770ac",
+  "generatedAt": "2026-12-20T23:39:30Z",
+  "commit": "8f36d4c6937b479f58e3e0cdf531232b163939d0",
   "generatedBy": {
     "name": "canon-gen-status",
     "version": "1.0.0"
@@ -1558,9 +1558,9 @@
       {
         "id": "review-attestation",
         "status": "verifying",
-        "scenarios": 48,
-        "evidenced": 48,
-        "reviewed": 48,
+        "scenarios": 58,
+        "evidenced": 58,
+        "reviewed": 58,
         "divergent": 0,
         "openBlockers": 0,
         "changes": [
@@ -1605,6 +1605,12 @@
             "brief": ".canon/changes/canon-0-58-fixes/brief.md",
             "ticket": null,
             "approvedAt": "2026-12-18T18:53:22Z"
+          },
+          {
+            "change": "canon-0-61-review-round-cap",
+            "brief": ".canon/changes/canon-0-61-review-round-cap/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-20T12:33:54Z"
           }
         ]
       },

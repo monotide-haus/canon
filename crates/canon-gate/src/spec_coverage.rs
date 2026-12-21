@@ -111,6 +111,26 @@ pub fn judges_corpus(ctx: &GateContext) -> bool {
     }
 }
 
+/// Whether `canon gate check` already names the ledger read problem `violation` of a record of `kind`: this check names a
+/// layout problem while the section judges the corpus, and the review check names every unreadable finding under
+/// `require_review.block_on_findings` ([`review_gate::malformed_findings`]). The `review-round-cap` check names only the
+/// review and finding read problems nothing else names, so each bad record is named once.
+pub fn names_read_problem(
+    ctx: &GateContext,
+    kind: canon_model::RecordKind,
+    violation: &canon_model::EvidenceViolation,
+) -> bool {
+    if !judges_corpus(ctx) {
+        return false;
+    }
+    let findings_blocked = matches!(
+        &ctx.policy.spec_coverage,
+        Some(SpecCoverage::Active { require_review: Some(review), .. }) if review.block_on_findings
+    );
+    (kind == canon_model::RecordKind::Finding && findings_blocked)
+        || canon_store::partition::is_layout_violation(violation)
+}
+
 /// The spec-corpus coverage check. Silent unless `policy.yaml` declares
 /// a `spec_coverage:` section (module doc).
 #[derive(Debug)]
@@ -725,6 +745,7 @@ mod tests {
             risk_tiers: BTreeMap::new(),
             spec_coverage,
             evidence_binding: None,
+            reviews: None,
             diagnostics: Vec::new(),
         }
     }
@@ -772,6 +793,7 @@ mod tests {
             findings: corpus.findings,
             violations: Vec::new(),
             corpus_violations: Vec::new(),
+            review_record_violations: Vec::new(),
             tombstoned_scenarios: BTreeSet::default(),
             change_states: Vec::new(),
             scenario_states: Vec::new(),
@@ -2149,6 +2171,7 @@ mod tests {
             round: 1,
             verdict: PlanVerdict::Approve,
             digest: format!("sha256:{}", "a".repeat(64)),
+            escalation: None,
         };
         let plan_review = Review::for_plan(
             envelope(),

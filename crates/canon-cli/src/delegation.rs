@@ -641,14 +641,66 @@ fn plan_reviews<'a>(ctx: &'a GateContext, change: &ChangeId, digest: &str) -> Ve
     reviews
 }
 
-/// The round a reviewer's next plan review of `change` is: one after the highest round recorded for it, 1 for the first.
+/// The round a reviewer's next plan review of `change` is. Without `reviews:` it is as before 0.61: one after the highest plan
+/// review round recorded for it, 1 for the first. Under a review round cap it is the lowest one `canon reviews brief` takes for a
+/// brief no plan review bound yet (`round_cap::check`): the plan stage's rounds are its plan reviews, archived ones included, and
+/// its plan-stage findings together, so it is 1 for the first, the highest plan round recorded when only plan-stage findings hold
+/// it (no plan review does yet), else one after it.
 pub fn next_round(ctx: &GateContext, change: &ChangeId) -> u32 {
-    ctx.reviews
-        .iter()
-        .filter(|review| review.change_id.as_ref() == Some(change))
-        .filter_map(|review| review.plan.as_ref().map(|plan| plan.round))
-        .max()
-        .map_or(1, |round| round + 1)
+    if ctx.policy.reviews.is_none() {
+        return ctx
+            .reviews
+            .iter()
+            .filter(|review| review.change_id.as_ref() == Some(change))
+            .filter_map(|review| review.plan.as_ref().map(|plan| plan.round))
+            .max()
+            .map_or(1, |round| round + 1);
+    }
+    let reviews: Vec<&Review> = canon_gate::history::review_history(ctx).collect();
+    let plan_ids = canon_gate::review_round_cap::plan_review_ids(reviews.iter().copied());
+    let Some(highest) = canon_gate::review_round_cap::highest_round(
+        change,
+        canon_model::FindingStage::Plan,
+        reviews.iter().copied(),
+        &ctx.findings,
+        &plan_ids,
+    ) else {
+        return 1;
+    };
+    let reviewed_at_highest = reviews.iter().any(|review| {
+        review.change_id.as_ref() == Some(change)
+            && review
+                .plan
+                .as_ref()
+                .is_some_and(|plan| plan.round == highest)
+    });
+    if reviewed_at_highest {
+        highest + 1
+    } else {
+        highest
+    }
+}
+
+/// The round after which the open P0/P1 plan findings go to the owner: the policy's review round cap (`reviews.max_rounds`), else the
+/// team rule's 3.
+fn last_round(ctx: &GateContext) -> u32 {
+    match ctx.policy.reviews {
+        Some(canon_gate::ReviewsPolicy::Active { max_rounds }) => max_rounds,
+        _ => 3,
+    }
+}
+
+/// The `--round` of the next plan review of `change` as the hints print it, with `--escalation <ref>` when the round is past the
+/// policy's review round cap (0.61), and the sentence that says why (empty within the cap).
+fn next_round_call(ctx: &GateContext, change: &ChangeId) -> (String, String) {
+    let round = next_round(ctx, change);
+    match ctx.policy.reviews {
+        Some(canon_gate::ReviewsPolicy::Active { max_rounds }) if round > max_rounds => (
+            format!("--round {round} --escalation <ref>"),
+            format!("; round {round} is past the policy's cap of {max_rounds} review rounds (reviews.max_rounds): the team rule sends the open P0/P1 findings to the human after round {max_rounds}, so the round needs an escalation to the human, recorded with `--escalation <ref>` ({})", crate::round_cap::ESCALATION_SHAPES),
+        ),
+        _ => (format!("--round {round}"), String::new()),
+    }
 }
 
 /// The open blocker findings of `reviews` (the plan reviews of one brief digest): the latest version of each finding of any of them that is a
@@ -1080,9 +1132,10 @@ pub fn steps(
         return Vec::new();
     };
     if unmet.reason == "SELF_REVIEW" {
+        let (round, cap) = next_round_call(ctx, change);
         return vec![NextStep {
             command: format!("canon briefs get {id} --body"),
-            why: format!("`{id}`: {}; an independent reviewer, whose actor and session wrote no version of the brief, reads it, then records `canon reviews brief {id} --actor <reviewer id> --session <its session> --round {} --verdict approve|revise --digest {id}=<the digest shown>`", unmet.message, next_round(ctx, change)),
+            why: format!("`{id}`: {}; an independent reviewer, whose actor and session wrote no version of the brief, reads it, then records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise --digest {id}=<the digest shown>`{cap}", unmet.message),
             actor: StepActor::Agent,
             role: Some(Role::Reviewer),
         }];
@@ -1110,14 +1163,21 @@ pub fn steps(
     if unmet.reason == "NO_REVIEW" {
         return vec![NextStep {
             command: format!("canon briefs get {id} --body"),
-            why: format!("`{id}`: the policy delegates the approval of the brief (delegation) to an independent plan review, and no review is bound to the brief as it is now: a reviewer in a separate session reads it, then records `canon reviews brief {id} --actor <reviewer id> --session <its session> --round {} --verdict approve|revise --digest {id}=<the digest shown>` and each finding with `canon findings create --change {id} --review <review id> --severity blocker|should-fix|note` (P0 and P1 are blocker, P2 should-fix, P3 note)", next_round(ctx, change)),
+            why: {
+                let (round, cap) = next_round_call(ctx, change);
+                format!("`{id}`: the policy delegates the approval of the brief (delegation) to an independent plan review, and no review is bound to the brief as it is now: a reviewer in a separate session reads it, then records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise --digest {id}=<the digest shown>` and each finding with `canon findings create --change {id} --review <review id> --severity blocker|should-fix|note` (P0 and P1 are blocker, P2 should-fix, P3 note){cap}")
+            },
             actor: StepActor::Agent,
             role: Some(Role::Reviewer),
         }];
     }
     vec![NextStep {
         command: format!("canon briefs check {id}"),
-        why: format!("`{id}`: the plan review does not clear the brief for the delegated approval ({}: {}); fix the brief for each blocker finding (`canon findings list {id}`), close the findings, run `canon briefs check {id}`, then an independent reviewer in a new session records round {} with `canon reviews brief {id}`; if P0 or P1 findings remain after round 3, stop and report to the owner", unmet.reason, unmet.message, next_round(ctx, change)),
+        why: {
+            let (round, cap) = next_round_call(ctx, change);
+            let last = last_round(ctx);
+            format!("`{id}`: the plan review does not clear the brief for the delegated approval ({}: {}); fix the brief for each blocker finding (`canon findings list {id}`), close the findings, run `canon briefs check {id}`, then an independent reviewer in a new session records the next round with `canon reviews brief {id} {round}`; if P0 or P1 findings remain after round {last}, stop and report to the owner{cap}", unmet.reason, unmet.message)
+        },
         actor: StepActor::Agent,
         role: Some(Role::Planner),
     }]

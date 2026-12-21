@@ -281,6 +281,24 @@
         "checks"
       ]
     },
+    "Escalation": {
+      "description": "The human decision a review round past the policy's cap rests on (0.61, `--escalation`): the reference the writing\nactor claims for it (`guillotine#<digits>`, a memory id `MEM-<id>`, or an `https://` URL) and that actor. canon stores\nthe claim as made and never judges what it points at: it is a recorded claim, not a human act.",
+      "type": "object",
+      "properties": {
+        "actor": {
+          "description": "The actor that wrote the record and claims the escalation.",
+          "type": "string"
+        },
+        "ref": {
+          "description": "The reference, one line in one of the three shapes [`Escalation::well_formed`] accepts.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "actor"
+      ]
+    },
     "EvidencePin": {
       "description": "One pinned evidence record (0.15–0.22): its ledger natural key (the\n`task_id`, else the `scenario_id`, it is filed under) and its 12-hex\ncontent digest, together the record's ledger file stem `<key>__<digest>`.",
       "type": "object",
@@ -333,6 +351,17 @@
         "digest": {
           "description": "`sha256:` and 64 lowercase hex characters.",
           "type": "string"
+        },
+        "escalation": {
+          "description": "The escalation an over-cap round rests on (0.61, `--escalation`): set only on a review whose round is past the\npolicy's `reviews.max_rounds`, and absent on every other review, so those reserialize byte-identically.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Escalation"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "round": {
           "description": "The review's round, from 1: the planner's next brief after a `revise` is round 2.",

@@ -297,6 +297,14 @@ pub enum EvidenceBindingSurface {
     },
 }
 
+/// `reviews:` (0.61), keyed like `policy.yaml` (`max_rounds`). Untagged like [`SpecCoverageSurface`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(untagged)]
+pub enum ReviewsSurface {
+    Active { max_rounds: u32 },
+    Invalid { invalid: String },
+}
+
 /// `canon_gate::PolicyResolution`'s own fields, summarized field-by-field
 /// via [`PolicyFieldSurface`] — one Rust field per `PolicyResolution` field,
 /// so the mapping between "what the gate resolved" and "what context shows"
@@ -317,6 +325,9 @@ pub struct PolicySurface {
     /// default).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub evidence_binding: Option<EvidenceBindingSurface>,
+    /// `reviews:` (0.61), the review round cap. Skipped when absent (no round is capped).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reviews: Option<ReviewsSurface>,
     /// `PolicyResolution::is_clean()` — whether `policy.yaml` loaded with
     /// zero problems for this repo.
     pub clean: bool,
@@ -1087,6 +1098,14 @@ fn summarize_policy(policy: &PolicyResolution) -> PolicySurface {
                     }
                 }
             }),
+        reviews: policy.reviews.as_ref().map(|reviews| match reviews {
+            canon_gate::ReviewsPolicy::Active { max_rounds } => ReviewsSurface::Active {
+                max_rounds: *max_rounds,
+            },
+            canon_gate::ReviewsPolicy::Invalid { detail } => ReviewsSurface::Invalid {
+                invalid: detail.clone(),
+            },
+        }),
         clean: policy.is_clean(),
         diagnostics: policy.diagnostics.iter().map(ToString::to_string).collect(),
     }
@@ -1330,6 +1349,16 @@ pub fn render_outline(surface: &ContextReport, fields: Option<&[String]>) -> Str
                 "  experimental.evidence_binding: {}",
                 section.outline()
             );
+        }
+        match &surface.policy.reviews {
+            Some(ReviewsSurface::Active { max_rounds }) => {
+                let _ = writeln!(out, "  reviews: max_rounds={max_rounds}");
+            }
+            Some(ReviewsSurface::Invalid { invalid }) => {
+                let _ = writeln!(out, "  reviews: <invalid: {invalid}>");
+            }
+            // Absent like `experimental.evidence_binding`: no line, and no round is capped.
+            None => {}
         }
         let _ = writeln!(out, "  clean: {}", surface.policy.clean);
         let _ = writeln!(out, "  diagnostics ({}):", surface.policy.diagnostics.len());

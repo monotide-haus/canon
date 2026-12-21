@@ -122,13 +122,16 @@ pub enum FailureClass {
     /// Two or more distinct findings (different `Finding::identity_key()`) share the
     /// same `(change_id, round, seq)` id in the active ledger (`finding-id-conflict`).
     FindingIdConflict,
+    /// An open change holds a review round past the policy's `reviews.max_rounds` in one stage (plan, code) that no
+    /// escalated record at that round or later covers, or the `reviews:` section is malformed (0.61, `review-round-cap`).
+    ReviewRoundCap,
 }
 
 impl FailureClass {
-    /// All seventeen classes, in [`FAILURE_CLASSES`]'s own order — the one
+    /// All eighteen classes, in [`FAILURE_CLASSES`]'s own order — the one
     /// iteration point [`FAILURE_CLASSES`] and
     /// [`FailureClass::from_str_exact`] both walk.
-    pub const ALL: [FailureClass; 17] = [
+    pub const ALL: [FailureClass; 18] = [
         FailureClass::UncoveredCell,
         FailureClass::UnreviewedPromotion,
         FailureClass::TrustBelowRequired,
@@ -146,6 +149,7 @@ impl FailureClass {
         FailureClass::ApprovalEnvelopeMalformed,
         FailureClass::ApprovalSignatureInvalid,
         FailureClass::FindingIdConflict,
+        FailureClass::ReviewRoundCap,
     ];
 
     /// The stable, grep-able wire string. Matches
@@ -171,6 +175,7 @@ impl FailureClass {
             FailureClass::ApprovalEnvelopeMalformed => "approval-envelope-malformed",
             FailureClass::ApprovalSignatureInvalid => "approval-signature-invalid",
             FailureClass::FindingIdConflict => "finding-id-conflict",
+            FailureClass::ReviewRoundCap => "review-round-cap",
         }
     }
 
@@ -188,7 +193,7 @@ impl FailureClass {
 /// enum, is what a shell hook or a fixture's `expected_failures.txt`
 /// greps against (static-gate.md §3.1's rationale for a plain string
 /// list over an `Enum`).
-pub const FAILURE_CLASSES: [&str; 17] = [
+pub const FAILURE_CLASSES: [&str; 18] = [
     "uncovered-cell",
     "unreviewed-promotion",
     "trust-below-required",
@@ -206,6 +211,7 @@ pub const FAILURE_CLASSES: [&str; 17] = [
     "approval-envelope-malformed",
     "approval-signature-invalid",
     "finding-id-conflict",
+    "review-round-cap",
 ];
 /// subject, detail)` + its `.line()` wire-format renderer exactly
 /// (static-gate.md §3.1).
@@ -308,7 +314,7 @@ mod tests {
     }
 
     #[test]
-    fn all_has_exactly_seventeen_classes_no_duplicates() {
+    fn all_has_exactly_eighteen_classes_no_duplicates() {
         let mut seen = std::collections::HashSet::new();
         for class in FailureClass::ALL {
             assert!(
@@ -317,6 +323,6 @@ mod tests {
                 class.as_str()
             );
         }
-        assert_eq!(seen.len(), 17);
+        assert_eq!(seen.len(), 18);
     }
 }

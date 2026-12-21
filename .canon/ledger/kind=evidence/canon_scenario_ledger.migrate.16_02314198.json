@@ -1,0 +1,42 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a28f33-0e19-76b3-bc9c-9c532c65713f"
+  },
+  "at": "2026-12-20T16:49:45.260533Z",
+  "attachments": [
+    {
+      "case": "ledger_migrate_16_one_run_renames_the_ledger_and_rewrites_the_briefs",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "5f6da703bff7554ab213daa91755c9fde26f1435dce7870905e1b3ccd916113e"
+    },
+    {
+      "case": "ledger_migrate_16_a_review_keeps_its_review_id_through_canon_migrate",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "5f6da703bff7554ab213daa91755c9fde26f1435dce7870905e1b3ccd916113e"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "518401b5b8650dd8f111bb4a1bd33ab19f9002dd",
+  "digest": "sha256:8c88a5dbe561dfb4ea2ebaba7bff17f35788d8248aba23051be4382f16be4ce9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "target/nextest/default/junit.xml"
+  },
+  "evidence_sha": "d748d920904dc4b9a6d84014684f8dc333cad755",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1020,
+  "scenario_id": "ledger.migrate.16",
+  "schema": 3,
+  "staging_id": "b01ea662",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-061",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T11:18:12.699384Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:74ed045fa2ff97013ae7eed5b83142e77e2d9af0d74fc986530e6aeec2679f5a",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "Step 1: `.canon/policy.yaml` takes a new top-level section `reviews:` with one key, `max_rounds`, an integer of at least 1. `reviews` is added to `KNOWN_TOP_LEVEL_KEYS` in sorted order. `crates/canon-model/schemas/policy-yaml.schema.json` is generated again. `canon/skills/reference/canon-policy.md` lists the key.",
+    "prefix": " detail\n\n### F1 The policy key\n\n",
+    "suffix": "\n\nStep 2: `PolicyResolution` res"
+  },
+  "file_ref": ".canon/changes/canon-0-61-review-round-cap/brief.md:49",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MA9J43FVKNX20CMYRXHVGSJ8",
+  "reviewed_sha": "d0cdfb8cc923a3c56ce2f5403d19b3fe1caec20e",
+  "reviewer": "brief-reviewer-061",
+  "round": 1,
+  "schema": 3,
+  "seq": 17,
+  "severity": "note",
+  "summary": "a policy with reviews: is an unknown top-level key (policy-keys, policy.rs:1438) for any older canon, and the global canon here is 0.58, so repositories created by 0.61 init go red on older binaries; also the cap check should load the ledger only when the cap is set, since findings create now needs a full GateContext load; say both in the brief",
+  "worktree_dirty": false
+}

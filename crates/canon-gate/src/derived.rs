@@ -297,6 +297,7 @@ pub struct Derived {
     pub(crate) verdicts: OnceLock<BTreeMap<CellKey, LedgerEntry>>,
     pub(crate) validations: OnceLock<BTreeMap<CellKey, LedgerEntry>>,
     archive: OnceLock<Archive>,
+    archived_reviews: OnceLock<crate::history::ArchivedReviews>,
     staleness: OnceLock<crate::staleness::Staleness>,
 }
 
@@ -431,6 +432,14 @@ impl GateContext {
 
     pub(crate) fn archive(&self) -> &Archive {
         self.derived.archive.get_or_init(|| Archive::build(self))
+    }
+
+    /// The reviews the archive holds and what of it cannot be read (0.61), read the first time a rule asks
+    /// ([`crate::history::archived_reviews`], [`crate::history::unreadable_archived_reviews`]).
+    pub(crate) fn archived_review_list(&self) -> &crate::history::ArchivedReviews {
+        self.derived
+            .archived_reviews
+            .get_or_init(|| crate::history::read_archived_reviews(self))
     }
 
     /// What [`crate::staleness::StalenessCheck`] reports for this context under `staleness.mode`: the cells it

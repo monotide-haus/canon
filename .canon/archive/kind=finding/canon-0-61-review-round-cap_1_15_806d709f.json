@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-061",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T11:17:08.859207Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "ebd3fdab464338934cae319672b73a44b36bcccf",
+  "digest": "sha256:e783ff264bd4cf2bdecddfa584be75160dd560b7f7e97bd570202d6b027dd2e0",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "2. Assumption: plan rounds count across every digest of a change's brief, as `next_round` counts them. An edit after approval is the same stage, not a new one.",
+    "prefix": "ecision the escalation records.\n",
+    "suffix": "\n3. Assumption: the cap is opt-i"
+  },
+  "file_ref": ".canon/changes/canon-0-61-review-round-cap/brief.md:108",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MA9J43FVKNX20CMYRXHVGSJ8",
+  "reviewed_sha": "d0cdfb8cc923a3c56ce2f5403d19b3fe1caec20e",
+  "reviewer": "brief-reviewer-061",
+  "round": 1,
+  "schema": 3,
+  "seq": 15,
+  "severity": "note",
+  "summary": "Q2 counts rounds across every digest including after an approve verdict, so a legitimate edit of an approved brief costs a human escalation at round 4; say so or count from the last approve; also the F1 acceptance the resolved cap is 3 names no observable surface because canon policy get prints no sections, so use the refusal or add the cap to status or context",
+  "worktree_dirty": false
+}
