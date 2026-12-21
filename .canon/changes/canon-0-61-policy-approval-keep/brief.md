@@ -88,3 +88,5 @@ Step 2 (failure): A crash between the change_state record and the policy approva
 - Telling human approvers from agents, or refusing `--approver secretariat`.
 - Stopping brief approvals from co-approving a changed policy.
 - Any change to the policy approval file format or to `canon policy approve`.
+
+Approved: journey 2026-12-21T12:27:13Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MAAW89WR9FGXWC4FR4HVG7AN)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAAW89WR9FGXWC4FR4HVG7AN) (code tree ae53bbefae4d04b3794edb290326e313a11117a9) (brief sha256:adf2e53f1341aabe179bb7a8e90b2e6bc579a50bb887276a25b0c99c19c616c4)
