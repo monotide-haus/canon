@@ -51,7 +51,7 @@ Step 1: `.canon/policy.yaml` takes a new top-level section `reviews:` with one k
 
 Step 2: `PolicyResolution` resolves the section in the same pattern as `spec_coverage`. An absent section means no cap. A valid section yields the cap. A malformed section yields an invalid-section diagnostic, which the gate reports once as a `review-round-cap` violation. Malformed means `reviews: null`, `reviews: {}`, `max_rounds` of 0, negative, fractional or a string, or an unknown key under `reviews`.
 
-Step 3 (failure): `canon reviews brief` and `canon findings create` are refused with `CONFIG_INVALID` reason `POLICY` when the `reviews:` section is malformed (field `/reviews`) or when `.canon/policy.yaml` does not parse at all. A cap check never runs against a cap it could not read, and an unparsable file never silently turns the cap off.
+Step 3 (failure): `canon reviews brief` and `canon findings create` are refused with `CONFIG_INVALID` reason `POLICY` when the `reviews:` section is malformed (the refusal carries no `error.field`: `.canon/policy.yaml` is not part of the call's input, so the message names the `reviews` section) or when `.canon/policy.yaml` does not parse at all. A cap check never runs against a cap it could not read, and an unparsable file never silently turns the cap off.
 
 Step 4: Commands read the cap only when the policy holds `reviews:`. They load no extra ledger state when the key is absent.
 
