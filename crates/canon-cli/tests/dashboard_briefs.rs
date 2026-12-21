@@ -1647,3 +1647,57 @@ fn report_dashboard_02_a_missing_repo_is_refused_and_not_created() {
         .contains("--repo"));
     assert!(!missing.exists(), "the refused repo was created");
 }
+
+/// Every file under `dir` with its bytes, in path order.
+fn files_under(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut out = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for path in rd.flatten().map(|e| e.path()) {
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                let bytes = std::fs::read(&path).unwrap();
+                out.push((path, bytes));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// format.approvals.04 (F1, failure path), the dashboard's approve path: a policy approval file that does not read answers 409 with
+/// `POLICY_APPROVAL_CORRUPT` at `/policyApproval`, as `canon briefs approve` refuses, and the approval file, the brief and the ledger
+/// are left as they were.
+#[test]
+fn format_approvals_04_the_dashboard_answers_409_policy_approval_corrupt_and_writes_nothing() {
+    let dir = repo_with_briefs();
+    let repo = dir.path();
+    std::fs::write(repo.join(".canon/policy.approval.json"), "{not json").unwrap();
+    let live = serve(repo);
+    let request = approval_request(&live, "ready");
+    let before = (
+        policy_approval(repo),
+        std::fs::read(brief_path(repo, "ready")).unwrap(),
+        files_under(&repo.join(".canon/ledger")),
+    );
+    for attempt in ["first", "repeat"] {
+        let reply = post_approval(&live, &request);
+        assert_eq!(reply.code, 409, "{attempt}: {}", reply.body);
+        let error = &reply.json()["error"];
+        assert_eq!(
+            error["code"], "POLICY_APPROVAL_CORRUPT",
+            "{attempt}: {error}"
+        );
+        assert_eq!(error["field"], "/policyApproval", "{attempt}: {error}");
+        let after = (
+            policy_approval(repo),
+            std::fs::read(brief_path(repo, "ready")).unwrap(),
+            files_under(&repo.join(".canon/ledger")),
+        );
+        assert_eq!(after, before, "{attempt}: nothing is written");
+    }
+}

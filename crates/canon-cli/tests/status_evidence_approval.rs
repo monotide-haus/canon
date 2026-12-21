@@ -444,7 +444,7 @@ fn format_files_05_status_warns_on_a_broken_relay_file_and_approve_without_a_ref
 
 /// format.files.11 (F5, failure path): `canon briefs approve` approving a policy that breaks
 /// `policy-yaml.schema.json` is refused with `POLICY_INVALID` before anything is written; a policy whose bytes are
-/// approved already is not checked.
+/// approved already is not checked, and its approval is kept byte for byte (0.61).
 #[test]
 fn format_files_11_briefs_approve_refuses_an_unapproved_policy_that_breaks_its_schema() {
     let dir = repo();
@@ -483,6 +483,11 @@ fn format_files_11_briefs_approve_refuses_an_unapproved_policy_that_breaks_its_s
     std::fs::write(&approval_file, approved.to_string()).unwrap();
     let out = run(repo, &human);
     assert!(out.status.success(), "{}", json(&out));
+    assert_eq!(
+        std::fs::read(&approval_file).unwrap(),
+        approved.to_string().as_bytes(),
+        "an approval of the policy's current bytes is kept byte for byte"
+    );
 }
 
 /// One scenario of `demo` with a JUnit report of 12 tests, 2 of them failed, bound to its evidence.

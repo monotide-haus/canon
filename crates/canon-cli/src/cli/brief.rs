@@ -94,7 +94,7 @@ pub struct BriefApproveArgs {
     /// With --delegated, the approving session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief
     #[arg(long = "session", env = "CANON_SESSION", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
     pub session_id: Option<canon_model::SessionId>,
-    /// Optional idempotency key for the co-approved `policy assignment` preservation event
+    /// Optional idempotency key for the `policy assignment` preservation event of the policy approval the call records with the brief's: only when the policy has no approval or one of another digest (an approval of the current digest is kept, and no event is written)
     #[arg(long, value_name = "KEY", value_parser = crate::cli::trimmed)]
     pub idempotency_key: Option<String>,
     /// The changes to approve, one answer for all, none written unless every one is approvable (default: the repo's only live change)

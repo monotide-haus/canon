@@ -1,0 +1,566 @@
+//! `canon briefs approve` keeps a policy approval of the current policy digest and co-approves a policy that has none or one of another
+//! digest (0.61 `canon-0-61-policy-approval-keep`, #324), against the built `canon` binary: scenarios `format.approvals.03-06`. The tests
+//! read machine values (codes, fields, exit values, bytes, record counts) and the policy clause of the approval line.
+//!
+//! Tests are named by scenario id (`format_approvals_03_…` proves `format.approvals.03`). The dashboard half of `format.approvals.04`
+//! is in `dashboard_briefs.rs`, next to the server it starts.
+
+#[path = "support/hermetic.rs"]
+mod hermetic;
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use serde_json::Value;
+use tempfile::TempDir;
+
+type Files = Vec<(String, Vec<u8>)>;
+
+/// The policy approval file, the record a brief approval must keep or co-approve.
+const APPROVAL: &str = ".canon/policy.approval.json";
+
+fn git_seed(repo: &Path) {
+    for args in [
+        &["init", "-q", "-b", "main"][..],
+        &["config", "user.name", "t"],
+        &["config", "user.email", "t@example.com"],
+        &["commit", "-q", "--allow-empty", "-m", "x"],
+    ] {
+        let out = Command::new("git")
+            .args(args)
+            .current_dir(repo)
+            .output()
+            .expect("spawn git");
+        assert!(out.status.success(), "git {args:?}");
+    }
+}
+
+fn run_env(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> Output {
+    hermetic::canon()
+        .args(args)
+        .envs(env.iter().copied())
+        .current_dir(repo)
+        .output()
+        .expect("spawn canon binary")
+}
+
+fn run(repo: &Path, args: &[&str]) -> Output {
+    run_env(repo, args, &[])
+}
+
+fn text(o: &Output) -> String {
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    )
+}
+
+fn ok(repo: &Path, args: &[&str]) -> Output {
+    let out = run(repo, args);
+    assert!(out.status.success(), "{args:?}: {}", text(&out));
+    out
+}
+
+fn json(o: &Output) -> Value {
+    serde_json::from_slice(&o.stdout)
+        .unwrap_or_else(|e| panic!("stdout is not JSON ({e}): {}", text(o)))
+}
+
+/// The line `canon briefs approve` prints for one id, with its policy clause.
+fn approve_line(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stdout)
+        .lines()
+        .find(|line| line.starts_with("canon briefs approve: "))
+        .unwrap_or_else(|| panic!("no approval line: {}", text(o)))
+        .to_string()
+}
+
+fn brief() -> &'static str {
+    "# Change\n\n\
+## Intent\n\nChange\n\nVisitors lose their cart when they switch devices.\n\n\
+## Desired outcome\n\nA visitor who signs in sees the saved cart. ==**The cart follows the account.**==\n\n\
+## User flow\n\n1. F1 The visitor sees the form → submits credentials → lands on the catalog. ==**Only a valid sign-in opens a session.**==\n\n\
+## Step detail\n\n### F1 Submit\n\nThe server issues the session. ==**The password is never logged.**==\n\n\
+## Acceptance\n\n- F1: valid credentials open the catalog and set a session cookie. ==**F1 is the happy path.**==\n\n\
+## Questions and assumptions\n\nNone.\n\n\
+## Out of scope\n\nSocial sign-in.\n"
+}
+
+fn brief_path(repo: &Path, change: &str) -> PathBuf {
+    repo.join(format!(".canon/changes/{change}/brief.md"))
+}
+
+fn digest(repo: &Path, change: &str) -> String {
+    json(&ok(repo, &["briefs", "get", change, "--body", "--json"]))["data"]["digest"]
+        .as_str()
+        .expect("a digest")
+        .to_string()
+}
+
+fn tree(dir: &Path) -> Files {
+    fn walk(dir: &Path, out: &mut Files) {
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
+        let mut entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
+        entries.sort();
+        for p in entries {
+            if p.is_dir() {
+                walk(&p, out);
+            } else {
+                out.push((p.display().to_string(), std::fs::read(&p).unwrap()));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(dir, &mut out);
+    out
+}
+
+/// The ledger records of `kind`, wherever their partition puts them.
+fn records(repo: &Path, kind: &str) -> usize {
+    let marker = format!("/kind={kind}/");
+    tree(&repo.join(".canon/ledger"))
+        .iter()
+        .filter(|(path, _)| {
+            path.contains(&marker) && !path.contains("/_staging/") && path.ends_with(".json")
+        })
+        .count()
+}
+
+fn approval(repo: &Path) -> Value {
+    serde_json::from_slice(&std::fs::read(repo.join(APPROVAL)).unwrap()).unwrap()
+}
+
+fn policy_digest(repo: &Path) -> String {
+    canon_cli::policy_approval::policy_digest(
+        &std::fs::read(repo.join(".canon/policy.yaml")).unwrap(),
+    )
+}
+
+/// A git work tree with `canon init` and the subject `s`; `delegation` puts a `brief-approve` delegation to the orchestrator, by
+/// `journey`, in the policy.
+fn repo(delegation: bool) -> TempDir {
+    let dir = TempDir::new().unwrap();
+    let r = dir.path();
+    git_seed(r);
+    ok(r, &["init", "--no-harness", "--no-agents-md"]);
+    ok(
+        r,
+        &[
+            "subjects", "create", "--id", "s", "--domain", "dev", "--title", "S",
+        ],
+    );
+    if delegation {
+        let path = r.join(".canon/policy.yaml");
+        let current = std::fs::read_to_string(&path).unwrap();
+        let base = current.split("\ndelegation:").next().unwrap().trim_end();
+        std::fs::write(
+            &path,
+            format!("{base}\n\ndelegation:\n  - approver: journey\n    to: orchestrator\n    acts: [brief-approve]\n    requires: clean-plan-review\n"),
+        )
+        .unwrap();
+    }
+    dir
+}
+
+/// The change `change`, created and attributed by `a1` in session `s1`, with a clean brief.
+fn create_change(r: &Path, change: &str) {
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            change,
+            "--subject",
+            "s",
+            "--title",
+            change,
+            "--actor",
+            "a1",
+            "--session",
+            "s1",
+            "--json",
+        ],
+    );
+    std::fs::write(brief_path(r, change), brief()).unwrap();
+    ok(
+        r,
+        &[
+            "briefs",
+            "attribute",
+            change,
+            "--actor",
+            "a1",
+            "--session",
+            "s1",
+            "--json",
+        ],
+    );
+}
+
+fn direct(r: &Path, change: &str, by: &str, note: &str, json: bool) -> Output {
+    let mut args = vec![
+        "briefs",
+        "approve",
+        change,
+        "--approver",
+        by,
+        "--note",
+        note,
+    ];
+    if json {
+        args.push("--json");
+    }
+    run(r, &args)
+}
+
+/// The relayed approval of `change` for `by`, asked in chat (`guillotine:1`), recorded by the planner `plan-1`.
+fn relayed(r: &Path, change: &str, by: &str, note: &str) -> Output {
+    let shown = format!("{change}={}", digest(r, change));
+    run(
+        r,
+        &[
+            "briefs",
+            "approve",
+            change,
+            "--approver",
+            by,
+            "--note",
+            note,
+            "--relayed-via",
+            "chat",
+            "--relay-ref",
+            "guillotine:1",
+            "--as",
+            "planner",
+            "--actor",
+            "plan-1",
+            "--digest",
+            &shown,
+        ],
+    )
+}
+
+/// format.approvals.03 (F1): on a policy approved by `journey` for its current digest, a direct approval by `secretariat`, a relayed one
+/// and a delegated one each record the brief approval and leave the policy approval byte for byte as it was; the direct and relayed
+/// lines carry no policy clause and the delegated one its own; a repeat is `unchanged`; a read-only approval file refuses nothing.
+#[test]
+fn format_approvals_03_an_approval_of_the_current_policy_digest_is_kept_by_every_brief_approval() {
+    let dir = repo(true);
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "policy",
+            "approve",
+            "--approver",
+            "journey",
+            "--note",
+            "guillotine #1024",
+        ],
+    );
+    for change in ["a", "b", "c"] {
+        create_change(r, change);
+    }
+    let kept = std::fs::read(r.join(APPROVAL)).unwrap();
+    assert_eq!(approval(r)["approved_by"], "journey");
+    assert_eq!(approval(r)["policy_digest"], policy_digest(r).as_str());
+
+    let out = direct(r, "b", "secretariat", "go", false);
+    assert!(out.status.success(), "{}", text(&out));
+    let line = approve_line(&out);
+    assert!(line.contains("approved by `secretariat`"), "{line}");
+    assert!(
+        !line.contains("policy"),
+        "a kept policy approval is not mentioned: {line}"
+    );
+    assert_eq!(std::fs::read(r.join(APPROVAL)).unwrap(), kept, "direct");
+
+    let ledger = tree(&r.join(".canon/ledger"));
+    let out = direct(r, "b", "secretariat", "go", false);
+    assert!(out.status.success(), "{}", text(&out));
+    let line = approve_line(&out);
+    assert!(line.contains("already approved, unchanged"), "{line}");
+    assert!(!line.contains("policy"), "{line}");
+    assert_eq!(
+        tree(&r.join(".canon/ledger")),
+        ledger,
+        "a repeat writes nothing"
+    );
+    assert_eq!(std::fs::read(r.join(APPROVAL)).unwrap(), kept, "repeat");
+
+    let out = relayed(r, "c", "secretariat", "go");
+    assert!(out.status.success(), "{}", text(&out));
+    let line = approve_line(&out);
+    assert!(line.contains("approved by `secretariat`"), "{line}");
+    assert!(
+        !line.contains("policy"),
+        "a kept policy approval is not mentioned: {line}"
+    );
+    assert_eq!(std::fs::read(r.join(APPROVAL)).unwrap(), kept, "relayed");
+
+    let shown = format!("a={}", digest(r, "a"));
+    ok(
+        r,
+        &[
+            "reviews",
+            "brief",
+            "a",
+            "--as",
+            "reviewer",
+            "--actor",
+            "r3",
+            "--session",
+            "s-r3",
+            "--round",
+            "1",
+            "--verdict",
+            "approve",
+            "--digest",
+            &shown,
+            "--json",
+        ],
+    );
+    let out = run(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--as",
+            "orchestrator",
+            "--actor",
+            "o2",
+            "--session",
+            "s2",
+            "--delegated",
+        ],
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    let line = approve_line(&out);
+    assert!(
+        line.ends_with("; a delegated approval records no policy approval"),
+        "{line}"
+    );
+    assert_eq!(std::fs::read(r.join(APPROVAL)).unwrap(), kept, "delegated");
+    for change in ["a", "b", "c"] {
+        assert!(
+            std::fs::read_to_string(brief_path(r, change))
+                .unwrap()
+                .contains("\nApproved: "),
+            "{change} is approved"
+        );
+    }
+
+    let file = r.join(APPROVAL);
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o444)).unwrap();
+    let out = direct(r, "b", "secretariat", "go again", true);
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(json(&out)["data"]["policyApproved"], true, "{}", text(&out));
+    assert_eq!(std::fs::read(&file).unwrap(), kept, "read-only");
+}
+
+/// format.approvals.04 (F1, failure path): an approval file that is not JSON, and one that breaks its schema, refuse a single-id direct
+/// `briefs approve` with `POLICY_APPROVAL_CORRUPT` at `/policyApproval`, exit 2, every time, writing nothing; a call with several ids
+/// reports it for each.
+#[test]
+fn format_approvals_04_an_approval_file_that_does_not_read_refuses_the_brief_approval_and_writes_nothing(
+) {
+    let dir = repo(false);
+    let r = dir.path();
+    ok(
+        r,
+        &["policy", "approve", "--approver", "journey", "--note", "ok"],
+    );
+    create_change(r, "b");
+    create_change(r, "c");
+    let schema_breaking = serde_json::json!({
+        "policy_digest": policy_digest(r),
+        "approved_at": "2026-12-21T00:00:00Z",
+        "note": null
+    })
+    .to_string();
+    for broken in ["{not json", schema_breaking.as_str()] {
+        std::fs::write(r.join(APPROVAL), broken).unwrap();
+        let state = || {
+            (
+                std::fs::read(r.join(APPROVAL)).unwrap(),
+                std::fs::read(brief_path(r, "b")).unwrap(),
+                tree(&r.join(".canon/ledger")),
+            )
+        };
+        let before = state();
+        for attempt in ["first", "repeat"] {
+            let out = direct(r, "b", "secretariat", "go", true);
+            assert_eq!(
+                out.status.code(),
+                Some(2),
+                "{broken} {attempt}: {}",
+                text(&out)
+            );
+            let error = &json(&out)["error"];
+            assert_eq!(
+                error["code"], "POLICY_APPROVAL_CORRUPT",
+                "{broken} {attempt}: {error}"
+            );
+            assert_eq!(
+                error["field"], "/policyApproval",
+                "{broken} {attempt}: {error}"
+            );
+            assert_eq!(state(), before, "{broken} {attempt}: nothing is written");
+        }
+        let out = run(
+            r,
+            &[
+                "briefs",
+                "approve",
+                "b",
+                "c",
+                "--approver",
+                "secretariat",
+                "--note",
+                "go",
+                "--json",
+            ],
+        );
+        assert_eq!(out.status.code(), Some(2), "{broken}: {}", text(&out));
+        let error = &json(&out)["error"];
+        assert_eq!(
+            error["code"], "POLICY_APPROVAL_CORRUPT",
+            "{broken}: {error}"
+        );
+        let details = error["details"].as_array().expect("one detail per id");
+        assert_eq!(details.len(), 2, "{error}");
+        assert!(
+            details
+                .iter()
+                .all(|d| d["code"] == "POLICY_APPROVAL_CORRUPT"),
+            "{error}"
+        );
+        assert_eq!(state(), before, "{broken}: nothing is written");
+    }
+}
+
+/// format.approvals.05 (F2): with no approval file a direct approval writes it with the brief's approver and prints the policy clause;
+/// after the policy changes, a relayed approval rewrites it for the new digest with the relay fields.
+#[test]
+fn format_approvals_05_a_policy_with_no_approval_or_one_of_another_digest_is_approved_with_the_brief(
+) {
+    let dir = repo(false);
+    let r = dir.path();
+    create_change(r, "b");
+    create_change(r, "c");
+    assert!(!r.join(APPROVAL).exists());
+
+    let out = direct(r, "b", "Ana", "go", false);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        approve_line(&out).ends_with("; policy approval recorded too"),
+        "{}",
+        text(&out)
+    );
+    let written = approval(r);
+    assert_eq!(written["approved_by"], "Ana", "{written}");
+    assert_eq!(written["note"], "go", "{written}");
+    assert_eq!(
+        written["policy_digest"],
+        policy_digest(r).as_str(),
+        "{written}"
+    );
+
+    let policy = r.join(".canon/policy.yaml");
+    let mut changed = std::fs::read_to_string(&policy).unwrap();
+    changed.push_str("# read again after the first approval\n");
+    std::fs::write(&policy, changed).unwrap();
+    assert_ne!(written["policy_digest"], policy_digest(r).as_str());
+
+    let out = relayed(r, "c", "journey", "yes");
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        approve_line(&out).ends_with("; policy approval recorded too"),
+        "{}",
+        text(&out)
+    );
+    let rewritten = approval(r);
+    assert_eq!(
+        rewritten["policy_digest"],
+        policy_digest(r).as_str(),
+        "{rewritten}"
+    );
+    assert_eq!(rewritten["approved_by"], "journey", "{rewritten}");
+    assert_eq!(rewritten["on_behalf_of"], "journey", "{rewritten}");
+    assert_eq!(rewritten["relay"]["tool"], "chat", "{rewritten}");
+    assert_eq!(rewritten["relay"]["actor"], "plan-1", "{rewritten}");
+    assert_eq!(
+        rewritten["quoted_from"]["source"], "guillotine:1",
+        "{rewritten}"
+    );
+    assert_eq!(rewritten["quoted_from"]["exact"], "yes", "{rewritten}");
+}
+
+/// format.approvals.06 (F2, failure path): on an unapproved policy, a crash after the change_state target, and one after the policy
+/// target, are reconciled by the next run into one change_state record, one policy approval (one `policy assignment` event) and the
+/// `Approved:` line.
+#[test]
+fn format_approvals_06_a_crash_around_the_policy_target_is_reconciled_into_one_record_of_each() {
+    for (target, policy_written) in [("after-target-0", false), ("after-target-1", true)] {
+        let dir = repo(false);
+        let r = dir.path();
+        create_change(r, "b");
+        let events = records(r, "preservation_event");
+        let crashed = run_env(
+            r,
+            &[
+                "briefs",
+                "approve",
+                "b",
+                "--approver",
+                "Ana",
+                "--note",
+                "go",
+                "--json",
+            ],
+            &[("CANON_TEST_FAIL_OP_AT", target)],
+        );
+        assert!(!crashed.status.success(), "{target}: {}", text(&crashed));
+        assert_eq!(records(r, "change_state"), 1, "{target}");
+        assert_eq!(r.join(APPROVAL).exists(), policy_written, "{target}");
+        assert!(
+            !std::fs::read_to_string(brief_path(r, "b"))
+                .unwrap()
+                .contains("\nApproved: "),
+            "{target}: the crash came before the line"
+        );
+
+        let out = direct(r, "b", "Ana", "go", true);
+        assert!(out.status.success(), "{target}: {}", text(&out));
+        assert_eq!(json(&out)["data"]["policyApproved"], true, "{target}");
+        assert_eq!(
+            records(r, "change_state"),
+            1,
+            "{target}: one change_state record"
+        );
+        assert_eq!(
+            records(r, "preservation_event"),
+            events + 1,
+            "{target}: one policy approval event"
+        );
+        let written = approval(r);
+        assert_eq!(written["approved_by"], "Ana", "{target}: {written}");
+        assert_eq!(
+            written["policy_digest"],
+            policy_digest(r).as_str(),
+            "{target}"
+        );
+        assert!(
+            std::fs::read_to_string(brief_path(r, "b"))
+                .unwrap()
+                .contains("\nApproved: Ana "),
+            "{target}: the display line"
+        );
+    }
+}
