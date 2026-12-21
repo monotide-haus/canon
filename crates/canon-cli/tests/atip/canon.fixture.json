@@ -18,6 +18,12 @@
     ],
     [
       "sh",
+      "-eu",
+      "-c",
+      "# The strict starter policy with no review round cap (`reviews:`), written before `init`, which leaves an existing policy alone: L1.domains sends `round` at its bounds (1 and 4294967295), and a cap refuses the upper one at /round (REVIEW_ROUND_CONFLICT, OVER_CAP), a policy refusal no domain bound may meet.\nmkdir -p .canon && printf '%s\\n' '# canon policy level: strict' 'spec_coverage:' '  require_evidence: true' '  require_cases: [failure]' '  require_review: {}' > .canon/policy.yaml"
+    ],
+    [
+      "sh",
       "-c",
       "mkdir -p packages/dashboard/dist && echo '{\"name\":\"@canon-dev/dashboard\"}' > packages/dashboard/package.json && echo '<!doctype html><title>stub</title>' > packages/dashboard/dist/index.html"
     ],
