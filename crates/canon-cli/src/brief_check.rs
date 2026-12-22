@@ -3407,17 +3407,22 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
             guidance: guidance(&checked.language, key),
         })
         .collect();
+    // Who gave the approval is what its record says: the `Approved:` line of the brief only shows it, and may be gone or edited.
+    let (relay, delegated) = match &ev.approval {
+        crate::brief::Approval::Bound { line }
+        | crate::brief::Approval::Unbound { line }
+        | crate::brief::Approval::Changed { line, .. } => crate::change_state::approved_head(
+            &repo,
+            &checked.change,
+        )
+        .map_or((None, None), |head| {
+            let delegated = crate::brief::delegation_from_record(&head, Some(line));
+            (head.relay, delegated)
+        }),
+        crate::brief::Approval::Missing | crate::brief::Approval::Reopened { .. } => (None, None),
+    };
     if json {
-        let approval_line = match &ev.approval {
-            crate::brief::Approval::Bound { line }
-            | crate::brief::Approval::Unbound { line }
-            | crate::brief::Approval::Changed { line, .. } => Some(line.as_str()),
-            crate::brief::Approval::Missing | crate::brief::Approval::Reopened { .. } => None,
-        };
-        let relay = approval_line.and_then(crate::relay::parse_marker);
-        let approval = approval_line
-            .and_then(crate::delegation::parse_marker)
-            .map(|delegation| ApprovalView { delegation });
+        let approval = delegated.map(|delegation| ApprovalView { delegation });
         let body = BriefShowReport {
             id: checked.change.as_str(),
             change: checked.change.as_str(),
@@ -3436,16 +3441,11 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
             "canon briefs get: {} — {state} ({} blocker(s), {} advisory(ies))",
             checked.brief, counts.blockers, counts.advisories
         );
-        if let crate::brief::Approval::Bound { line }
-        | crate::brief::Approval::Unbound { line }
-        | crate::brief::Approval::Changed { line, .. } = &ev.approval
-        {
-            if let Some(relay) = crate::relay::parse_marker(line) {
-                println!("  approval: {}", crate::relay::describe(&relay));
-            }
-            if let Some(delegation) = crate::delegation::parse_marker(line) {
-                println!("  approval: {}", crate::delegation::describe(&delegation));
-            }
+        if let Some(relay) = &relay {
+            println!("  approval: {}", crate::relay::describe(relay));
+        }
+        if let Some(delegated) = &delegated {
+            println!("  approval: {}", crate::delegation::describe(delegated));
         }
         for entry in &delegation {
             println!(

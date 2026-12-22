@@ -441,11 +441,7 @@ fn gate_approver_reading_04_a_revise_or_an_open_blocker_warns_and_does_not_stop_
         r,
         &["findings", "list", "--change", "a", "--open", "--json"],
     ));
-    assert_eq!(
-        open["data"]["findings"].as_array().unwrap().len(),
-        1,
-        "{open}"
-    );
+    assert_eq!(open["data"]["items"].as_array().unwrap().len(), 1, "{open}");
 }
 
 #[test]

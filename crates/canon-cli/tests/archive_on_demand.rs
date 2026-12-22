@@ -14,7 +14,7 @@ use canon_model::{
     Actor, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId, RecordActivity, RecordKind,
     RoleId, ScenarioId, SessionId,
 };
-use canon_store::git_tier::{reads_under, GitTier};
+use canon_store::git_tier::{reads_under, FileStamp, GitTier};
 use canon_store::tier::Tier as _;
 use chrono::{Duration, Utc};
 use clap::Parser as _;
@@ -117,6 +117,22 @@ fn archived(repo: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// Give every archived record the age it has in a repository in use: a file written in the last seconds
+/// ([`FileStamp::SETTLE`]) is read again each time, whoever asks.
+fn settle(repo: &Path) {
+    let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
+    for kind in std::fs::read_dir(repo.join(".canon/archive")).unwrap() {
+        for record in std::fs::read_dir(kind.unwrap().path()).unwrap() {
+            std::fs::File::options()
+                .write(true)
+                .open(record.unwrap().path())
+                .unwrap()
+                .set_modified(written)
+                .unwrap();
+        }
+    }
+}
+
 /// The archived record files `canon <args>` reads, run in this process.
 fn archive_reads(repo: &Path, args: &[&str]) -> (ExitCode, usize) {
     let mut line = vec!["canon"];
@@ -179,6 +195,7 @@ fn recording_a_finding_opens_no_archived_record() {
 #[test]
 fn the_gate_reads_each_archived_record_once() {
     let dir = repo();
+    settle(dir.path());
     let files: usize = std::fs::read_dir(dir.path().join(".canon/archive"))
         .unwrap()
         .map(|kind| std::fs::read_dir(kind.unwrap().path()).unwrap().count())
