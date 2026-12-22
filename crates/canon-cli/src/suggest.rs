@@ -126,14 +126,18 @@ pub fn options(root: &clap::Command, path: &[String], word: &str) -> Vec<String>
 }
 
 /// The option of `node` that the unknown option `word` names as `canon schema` and an `--input` document do
-/// (`--workflowRole` for `--workflow-role`), as it is typed; `None` for any other word.
+/// (`--workflowRole` for `--workflow-role`), as it is typed; `None` for any other word, one spelled as the option itself
+/// (refused for where it stands, past `--`) included.
 pub fn schema_named(node: &clap::Command, word: &str) -> Option<String> {
-    let flag = atip::id::flag_name(word.strip_prefix("--")?);
-    node.get_arguments()
-        .filter(|a| !a.is_hide_set())
-        .filter_map(|a| a.get_long())
-        .any(|long| long == flag)
-        .then(|| format!("--{flag}"))
+    let name = word.strip_prefix("--")?;
+    let flag = atip::id::flag_name(name);
+    (flag != name
+        && node
+            .get_arguments()
+            .filter(|a| !a.is_hide_set())
+            .filter_map(|a| a.get_long())
+            .any(|long| long == flag))
+    .then(|| format!("--{flag}"))
 }
 
 /// Every `--long` option of `node`, in declaration order, without clap's own help and version.
