@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "PinPlanR1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T14:08:32.606117992Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-62-design-ref-pin",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:dc02338cf8bd9f80da75d30d6c968b018c38614c58ccd2ad9457a18aa165c797",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- Editing a pinned citation keeps the approval and any plan review. A new pin that fails is only an advisory; removing the citation draws nothing.",
+    "prefix": "missing commit is not reported.\n",
+    "suffix": "\n- Before approval, a plan revie"
+  },
+  "file_ref": ".canon/changes/canon-0-62-design-ref-pin/brief.md:83",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAF18YGDDSJAN3ZYVW365A6B",
+  "reviewed_sha": "c6f4ec36e090fa237d6da088cd18f9038831cdaf",
+  "reviewer": "PinPlanR1",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "F5 and Assumed: after approval, replacing a good pin with an unmerged commit only advises, and deleting just `@commit` (or the whole citation) draws nothing even when the unpinned path or anchor exists only on the branch; a plan review also stands after the pin is swapped. Nobody can tell which design was approved, so the issue's gate holds only at the moment of approval. The reason given for not recording the cited commit (it would put Materials into the contract) is not right: the approved brief-contract-digest brief records the touches read at approval without binding them into the digest. Smallest fix: record the pins read by the approving review and the approval the same way and advise when they differ or are gone; or state under Out of scope that a citation changed or unpinned after approval is not detected, and correct the reason.",
+  "worktree_dirty": false
+}
