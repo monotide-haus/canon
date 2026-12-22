@@ -209,8 +209,10 @@ impl GateCheck for LedgerCheck {
     }
 
     fn run(&self, ctx: &GateContext) -> Vec<Violation> {
-        ctx.violations
-            .iter()
+        // The gate's history rules read the archived evidence too: read first, it is judged here from memory instead of
+        // from the disk a second time.
+        ctx.archive();
+        ctx.every_violation()
             .map(|violation| match violation.class {
                 // A file named by the 0.29 rule: its own code, its detail already carries the `canon migrate` hint.
                 canon_model::FailureClass::OldLayout => Violation::new(
