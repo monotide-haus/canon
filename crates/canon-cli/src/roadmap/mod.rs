@@ -28,7 +28,7 @@ pub enum RoadmapHealth {
     Missing,
 }
 
-/// Health state of `spec/status.json`.
+/// Health state of the status snapshot `roadmap.status_path` names; `disabled` when it names none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum StatusHealth {

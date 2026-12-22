@@ -120,13 +120,14 @@ pub fn list(repo: &Path) -> Reply {
             .collect();
     live.sort_by(|a, b| a.0.as_str().cmp(b.0.as_str()));
 
+    let states = crate::change_state::local_states(repo);
     let mut briefs = Vec::new();
     let mut relayed = Vec::new();
     let mut delegated = Vec::new();
     let mut unreadable = Vec::new();
     for (change, path) in live {
         // A closed change needs no approval, and the page would be offering one the approval core refuses.
-        if crate::change_state::closed_refusal(repo, &change).is_some() {
+        if crate::change_state::closed_refusal(&states, &change).is_some() {
             continue;
         }
         let bytes = match std::fs::read(&path) {
@@ -146,7 +147,7 @@ pub fn list(repo: &Path) -> Reply {
             });
             continue;
         };
-        let approval = approval_in(repo, &change, &text);
+        let approval = approval_in(&states, &change, &text);
         let line = match &approval {
             crate::brief::Approval::Bound { line }
             | crate::brief::Approval::Unbound { line }
@@ -154,7 +155,7 @@ pub fn list(repo: &Path) -> Reply {
             | crate::brief::Approval::Reopened { line, .. } => Some(line.as_str()),
             crate::brief::Approval::Missing => None,
         };
-        let head = crate::change_state::approved_head(repo, &change);
+        let head = crate::change_state::approved_head(&states, &change);
         let relay = match head.as_ref() {
             Some(h) => h.relay.clone(),
             None => line.and_then(crate::relay::parse_marker),

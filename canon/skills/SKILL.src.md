@@ -74,6 +74,8 @@ a feature, a one-line request included. A human is needed once per scope:
      (`DELEGATION_REQUIRED` names the condition that is not met, and nothing is written). The `Approved:` line
      then carries `(delegated to <role> <actor> under policy <digest> after review <id>)`. A delegation gives
      no other authority: `canon policy approve` stays the human's.
+     Under `requires: approver-reading` (0.61.3) no plan review is needed: the orchestrator reads the brief
+     and approves it with the same call plus `--note "<its own words>"`; the brief's author still cannot.
   Never edit the policy to make the gate pass: a policy that differs from
   the approved one fails closed (`POLICY_APPROVAL_STALE`, not
   waivable); stop and ask the human. A brief edited after its

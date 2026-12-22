@@ -122,3 +122,5 @@ examples/platformer/reports/
 .canon/index/
 # canon's crash-safe migration journal and pre-migration backups -- local, never committed.
 .canon/migrate/
+# the status snapshot `scripts/gen_status.py` generates -- derived, never committed.
+spec/status.json

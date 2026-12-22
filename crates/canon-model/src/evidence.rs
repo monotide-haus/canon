@@ -289,14 +289,15 @@ fn parse_evidence(candidate: &RawRecord) -> Result<EvidenceRecord, EvidenceViola
 /// loop: every candidate is validated independently; one malformed
 /// record is reported and skipped, never aborting the batch (task 4.3's
 /// "a batch of five records with one malformed entry processes the
-/// other four without aborting").
-pub fn validate_evidence_batch(
-    candidates: &[RawRecord],
+/// other four without aborting"). The candidates may be shared
+/// (`Arc<RawRecord>`): nothing here needs to own one.
+pub fn validate_evidence_batch<R: std::borrow::Borrow<RawRecord>>(
+    candidates: &[R],
 ) -> (Vec<EvidenceRecord>, Vec<EvidenceViolation>) {
     let mut accepted = Vec::new();
     let mut violations = Vec::new();
     for candidate in candidates {
-        match parse_evidence(candidate) {
+        match parse_evidence(candidate.borrow()) {
             Ok(record) => accepted.push(record),
             Err(violation) => violations.push(violation),
         }

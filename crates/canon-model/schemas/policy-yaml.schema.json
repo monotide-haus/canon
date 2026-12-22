@@ -251,7 +251,7 @@
           }
         },
         "requires": {
-          "description": "The condition: `clean-plan-review`.",
+          "description": "The condition: `clean-plan-review`, or `approver-reading` for the approver's own reading with no plan review (0.61.3).",
           "type": "string"
         },
         "to": {

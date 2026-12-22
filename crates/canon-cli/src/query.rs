@@ -660,9 +660,7 @@ pub fn run(
         let archived = canon_store::tier::Tier::read(&archive, &query)?;
         result.records.extend(archived.records);
         result.violations.extend(archived.violations);
-        result
-            .records
-            .sort_by_cached_key(|raw| canon_store::partition::record_order(kind, raw));
+        canon_store::partition::sort_records(kind, &mut result.records);
     }
     if let Some(corrupt) = result
         .violations
