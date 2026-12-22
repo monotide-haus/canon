@@ -179,7 +179,7 @@ usage: canon retrieve --for-role <ROLE> (--regime <KEY> | --domain <NAME>) [--su
 canon retrieve --for-role reviewer --domain dev --top 20 --json
 ```
 ```text
-# Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only
+# Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only
 usage: canon roadmap check [--strict]
 ```
 ```bash

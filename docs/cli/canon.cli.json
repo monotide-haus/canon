@@ -414,7 +414,7 @@
           },
           {
             "collection": "roadmap",
-            "summary": "Validate declarative roadmap (spec/roadmap.json v2) and repository status snapshot (spec/status.json v3)"
+            "summary": "Validate the declarative roadmap (spec/roadmap.json v2) and, when `roadmap.status_path` names one, a status snapshot (v3)"
           },
           {
             "collection": "skills",
@@ -835,7 +835,7 @@
             "effect": "read",
             "on": "collection",
             "operation": "roadmap.check",
-            "summary": "Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only"
+            "summary": "Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only"
           },
           {
             "effect": "write",
@@ -31350,7 +31350,7 @@
             "schemaRef": "#/schemas/RoadmapCheckReport"
           }
         ],
-        "summary": "Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only",
+        "summary": "Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only",
         "x-canon": {
           "roles": "all"
         }
@@ -31453,7 +31453,7 @@
             "type": "object"
           },
           "StatusHealth": {
-            "description": "Health state of `spec/status.json`.",
+            "description": "Health state of the status snapshot `roadmap.status_path` names; `disabled` when it names none.",
             "enum": [
               "fresh",
               "stale",
@@ -37326,7 +37326,7 @@
             "description": "`spec_coverage`, keyed like `policy.yaml`. Serialized untagged: an\nactive section is its fields; a present-but-unusable one is\n`{\"invalid\": \"<detail>\"}`."
           },
           "StatusHealth": {
-            "description": "Health state of `spec/status.json`.",
+            "description": "Health state of the status snapshot `roadmap.status_path` names; `disabled` when it names none.",
             "enum": [
               "fresh",
               "stale",
@@ -49577,10 +49577,10 @@
             "effect": "read",
             "on": "collection",
             "operation": "roadmap.check",
-            "summary": "Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only"
+            "summary": "Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only"
           }
         ],
-        "summary": "Validate declarative roadmap (spec/roadmap.json v2) and repository status snapshot (spec/status.json v3)"
+        "summary": "Validate the declarative roadmap (spec/roadmap.json v2) and, when `roadmap.status_path` names one, a status snapshot (v3)"
       }
     },
     {
