@@ -89,3 +89,5 @@ Assumptions:
 - Proving who a writer is. A host that knows its sessions decides from its own records.
 - `workflows skip`, which names no role.
 - Any outside catalog of roles or agents.
+
+Approved: journey 2026-12-22T14:17:56Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAF1FNHPYFY0CGZ6X303GMQS)" (delegated to orchestrator abyss under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAF1FNHPYFY0CGZ6X303GMQS) (code tree 2edcd2fb0ebceea09a7369f68bd5760effe2b8ad) (brief sha256:a548d7b36018d5e512747b4b535503f9cf932ca600fc34376e196491f96b6eb8)
