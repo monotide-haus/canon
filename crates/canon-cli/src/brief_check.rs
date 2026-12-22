@@ -3275,10 +3275,7 @@ pub fn check_text(
     // The phase of a brief that carries an `Approved:` line needs the subjects: without a `held` ledger one is loaded for
     // it, once, and what follows is answered from the records it holds.
     let ledger = std::cell::OnceCell::new();
-    let loaded = held.or_else(|| {
-        field(text, "Approved:")
-            .and_then(|_| ledger_in(repo, &ledger))
-    });
+    let loaded = held.or_else(|| field(text, "Approved:").and_then(|_| ledger_in(repo, &ledger)));
     let phase = phase_of(loaded, &change, text);
     let flows = match (phase, loaded) {
         (Phase::Building, Some(ctx)) if !is_chore(text) => Some(

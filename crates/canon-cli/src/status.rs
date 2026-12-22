@@ -1857,13 +1857,9 @@ fn brief_with_findings(
             subject.status,
             SubjectStatus::Building | SubjectStatus::Verifying | SubjectStatus::Shipped
         );
-        if let Some((counts, rules)) = crate::brief_check::status_report(
-            repo,
-            ctx,
-            &derived.flow_scenarios,
-            change,
-            building,
-        ) {
+        if let Some((counts, rules)) =
+            crate::brief_check::status_report(repo, ctx, &derived.flow_scenarios, change, building)
+        {
             brief.findings = Some(counts);
             brief.advisory_rules = rules;
         }

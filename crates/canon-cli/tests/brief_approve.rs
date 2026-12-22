@@ -474,14 +474,24 @@ fn assert_stands(repo: &Path) {
 
 /// Evidence is refused, and the refusal and both forms of `canon status` name exactly `sections`.
 fn assert_voided(repo: &Path, sections: &[&str]) {
+    assert_refused_stale(&run(repo, &ATTEST), sections);
+    assert_status_stale(repo, sections);
+}
+
+/// `out` is a refusal of the changed contract, naming `sections`.
+fn assert_refused_stale(out: &Output, sections: &[&str]) {
     let named = sections.join(", ");
-    let refused = run(repo, &ATTEST);
-    assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(out));
     assert!(
-        stderr(&refused).contains(&format!("(BRIEF_APPROVAL_STALE): {named}")),
+        stderr(out).contains(&format!("(BRIEF_APPROVAL_STALE): {named}")),
         "{}",
-        stderr(&refused)
+        stderr(out)
     );
+}
+
+/// Both forms of `canon status` name exactly `sections`.
+fn assert_status_stale(repo: &Path, sections: &[&str]) {
+    let named = sections.join(", ");
     let status = status_text(repo);
     assert!(
         status.contains(&format!("(BRIEF_APPROVAL_STALE): {named}")),
@@ -735,17 +745,23 @@ fn brief_contract_11_restored_text_restores_the_approval() {
     assert_stands(repo);
 }
 
-/// brief.contract.12
+/// brief.contract.12: a brief with a `Source:` line points at an external plan, so its own `tasks.md` is no longer read
+/// and `--task` names no task before any brief is judged. The refusal is asked of the ship guard, which needs no task.
 #[test]
 fn brief_contract_12_a_source_line_added_in_a_section_voids_the_approval() {
     let dir = approved_repo(&en_brief(""));
     let repo = dir.path();
+    for to in ["specced", "building", "verifying"] {
+        ok(repo, &["subjects", "move", "demo", "--to", to]);
+    }
     edit(
         repo,
         "## Acceptance\n\n",
         "## Acceptance\n\nSource: a later request\n\n",
     );
-    assert_voided(repo, &["Acceptance"]);
+    let shipped = run(repo, &["subjects", "move", "demo", "--to", "shipped"]);
+    assert_refused_stale(&shipped, &["Acceptance"]);
+    assert_status_stale(repo, &["Acceptance"]);
 }
 
 /// brief.contract.13

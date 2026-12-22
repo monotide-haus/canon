@@ -1345,9 +1345,7 @@ pub(crate) fn held_touches(
         return approval
             .brief_digest
             .as_deref()
-            .and_then(|recorded| {
-                judge.touches_read(recorded, approval.brief_read.as_ref(), text)
-            })
+            .and_then(|recorded| judge.touches_read(recorded, approval.brief_read.as_ref(), text))
             .map_or(Held::Nothing, Held::Read);
     }
     let mut approving: Vec<&Review> = reviews
