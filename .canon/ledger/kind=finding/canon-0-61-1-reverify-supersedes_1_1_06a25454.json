@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-328",
+    "role": "reviewer",
+    "session_id": "01a29c24-0fbd-7676-803a-30ddd9eb44df"
+  },
+  "at": "2026-12-22T05:13:45.042658660Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-1-reverify-supersedes",
+  "code_tree": "35f74a64e3e26d3f2251dffd34a472aa4ebf0756",
+  "digest": "sha256:a82853178629bd94408e2d74b3bc10a7272b6caecd754bb00c4e5c21a9cccc7c",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "Progress already treats the latest passing verify of a role as the one that counts: `replay_tracks` keeps one entry per workflow role and a later pass replaces it. The gate's artifact re-check does not: it keeps every passing verify since the step's last `done` in a list and re-hashes each one. An earlier verify whose artifact was legitimately revised and re-verified by the same role therefore stays a violation forever. The gate must re-check the verifications that settle the step now, the same set progress counts.",
+    "prefix": "ventCall::Verify`).\n\n## Intent\n\n",
+    "suffix": "\n\n## Desired outcome\n\n==**After "
+  },
+  "file_ref": ".canon/changes/canon-0-61-1-reverify-supersedes/brief.md:27",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAE2F5GP4FQ6G6Z64HZ3DMGX",
+  "reviewed_sha": "3fb27adcaf29d3554e227b6ab261ad97d54e69e3",
+  "reviewer": "plan-reviewer-328",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2 [contract] Intent says the gate must re-check 'the same set progress counts', but the keep-one-per-role rule is not that set under `verify.mode: any` with several roles. `replay_tracks` (progress.rs:183-216) counts only the latest pass overall there (`Track.verified`; `verified_roles` is read only in mode all), while the Desired outcome keeps and re-checks every role's latest pass. Case: roles A,B, mode any; A passes D1, A's artifact changes, B passes. Progress counts B only; the gate still reports stale-evidence on A's event with no exit short of A re-verifying, which is the reported symptom across roles. Settle it in the brief: either key by role only in mode all and by one key (latest pass overall) in mode any, so the gate set equals the progress set, or keep per-role in both modes and reword Intent to say so, with an acceptance item for mode any with two roles that pins the chosen answer. Blast radius: `canon status`/`workflows status` never re-hash artifacts (verify_at_gate is called only from commands.rs gate paths), so only gate output moves.",
+  "worktree_dirty": false
+}
