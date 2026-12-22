@@ -60,7 +60,7 @@ Step 1: The dashboard moves from Vite 7 to 8 and gains React 19.2, Tailwind 4.3,
 
 Step 2: ==**The type check reads rhei-ui's source and still checks every dashboard file.**== It needs the ES2023 library, the automatic JSX runtime and `allowImportingTsExtensions`.
 
-Step 3: The default rhei-ui theme, Ledger, replaces the hand-written colours and follows the system's light or dark setting.
+Step 3: The rhei-ui theme Tide replaces the hand-written colours and follows the system's light or dark setting.
 
 Step 4: Tables, banner and empty state then become rhei-ui parts. The stylesheet covers only the parts in use, and CI fails when that list is stale.
 
@@ -115,7 +115,7 @@ Step 3: A waiver covers a whole file and names its rule, an open issue and an ex
 
 ## Questions and assumptions
 
-1. Assumption: both use Ledger, and the website keeps its fonts.
+1. Assumption: both use Tide, the shipped theme nearest to the website's present cool grey; the default, Ledger, turns it brown. The website keeps its fonts.
 2. Assumption: growth is accepted. A five-part trial without the font imports built 919,103 bytes of JavaScript and 125,913 of CSS, so the binary should grow about 0.3 MB.
 3. Assumption: no text is reworded to satisfy the lint; the 9 dash findings in generated CLI pages stay as warnings.
 4. Assumption: in CI, only the colour rules, the build and the tests block the pull request.
