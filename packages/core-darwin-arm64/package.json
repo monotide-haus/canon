@@ -1,6 +1,6 @@
 {
   "name": "@monotide/canon-core-darwin-arm64",
-  "version": "0.61.3",
+  "version": "0.61.4",
   "description": "canon CLI binary for macOS arm64 (macOS 15.0 or later)",
   "license": "MIT",
   "type": "module",

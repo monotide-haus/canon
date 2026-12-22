@@ -2,6 +2,20 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.61.4 (2026-12-23)
+
+A command reads each record kind once (`canon-0-61-4-read-once`, #364). In a repository with about 18,000 record files `canon status` took two minutes, nearly all of it canon's own computing; the numbers before and after are in #364.
+
+### Fixed
+
+- `canon status`, and every command that names the next step after a write, read, copied and sorted the same records again for each subject and each change. They now read each record kind once. The answers are the same.
+- Each item of a batch (`--input` with a list) worked out the next steps of the whole repository, and the batch threw them away. It no longer does.
+- Reading a record kind hashed every record to put them in order. Now only records with the same time and the same name are hashed; the order is the same.
+
+### Changed
+
+- An item of a batch answer no longer carries `waitingOn` and `nextOmitted`. The guide has said since 0.49 that an item holds its report alone.
+
 ## 0.61.3 (2026-12-23)
 
 Commands that ask about one change no longer open the archive (`canon-0-61-3-archive-on-demand`, #374), and a delegated approver can approve a brief on their own reading (`canon-0-61-3-approver-reading`).
