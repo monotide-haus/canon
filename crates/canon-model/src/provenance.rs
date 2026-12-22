@@ -76,7 +76,7 @@ impl EvidenceJudgmentKind {
 /// W3C Web Annotation TextQuoteSelector for a relayed human decision (F2).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct QuotedFrom {
-    /// Where the human said the words (`session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`).
+    /// Where the human said the words (`GT-<number>`, `session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`).
     pub source: String,
     /// The question tool used to ask the human (`ask`, `AskUserQuestion`, `chat`, ...).
     pub via: String,
@@ -118,11 +118,23 @@ pub struct RecordPointer {
     pub path: String,
 }
 
+/// Whether `s` is a decision ticket as tools and records write it: `GT-` and a number with no leading zero
+/// (`^GT-[1-9][0-9]*$`).
+pub fn is_ticket_reference(s: &str) -> bool {
+    s.strip_prefix("GT-").is_some_and(|number| {
+        !number.starts_with('0') && !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())
+    })
+}
+
 /// Validate a relayed decision source (`quoted_from.source`, `--relay-ref`) per 0.58a F2:
+/// - `GT-<number>`, a decision ticket ([`is_ticket_reference`]);
 /// - `session:<session id>#<positive decimal turn>` where `<session id>` passes [`SessionId::parse`];
 /// - `<scheme>:<id>` matching `^[a-z][a-z0-9-]*:[^\s]+$` for any lowercase scheme other than `session`, `http`, `https`;
 /// - an absolute `https://` URL without whitespace (plain `http://` is refused).
 pub fn validate_quote_source(s: &str) -> Result<(), &'static str> {
+    if is_ticket_reference(s) {
+        return Ok(());
+    }
     if s.is_empty() || s.chars().any(char::is_whitespace) {
         return Err("source must be non-empty and contain no whitespace");
     }
@@ -153,7 +165,7 @@ pub fn validate_quote_source(s: &str) -> Result<(), &'static str> {
         return Err("plain http URLs and non-absolute https URLs are refused; use `https://...`");
     }
     let Some((scheme, id)) = s.split_once(':') else {
-        return Err("source must be `session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`");
+        return Err("source must be `GT-<number>`, `session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`");
     };
     if id.is_empty() {
         return Err("source identifier after `:` must be non-empty");
@@ -218,6 +230,8 @@ mod tests {
 
     #[test]
     fn quote_source_grammar_accepts_valid_forms() {
+        validate_quote_source("GT-1").unwrap();
+        validate_quote_source("GT-1263").unwrap();
         validate_quote_source("session:ses_abc123#1").unwrap();
         validate_quote_source("session:01a28251-6f7e-75e2-aa39-016765fd34a6#42").unwrap();
         validate_quote_source("issue:123").unwrap();
@@ -243,6 +257,17 @@ mod tests {
         assert!(validate_quote_source("Issue:123").is_err());
         assert!(validate_quote_source("issue:").is_err());
         assert!(validate_quote_source("issue:123 456").is_err());
+        for ticket in [
+            "GT-",
+            "GT-0",
+            "GT-012",
+            "GT-12x",
+            "GT 1263",
+            "gt-1263",
+            "guillotine#1263",
+        ] {
+            assert!(validate_quote_source(ticket).is_err(), "{ticket}");
+        }
     }
 
     #[test]

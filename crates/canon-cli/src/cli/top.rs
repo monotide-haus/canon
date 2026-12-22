@@ -53,8 +53,8 @@ pub struct MigrateArgs {
     /// With --commit, record the human's answer to a plan that re-binds `Approved:` lines on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may commit such a plan only with it
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub relayed_via: Option<String>,
-    /// With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed commits that re-bind `Approved:` lines
-    #[arg(long, value_name = "REF", value_parser = crate::cli::trimmed)]
+    /// With --relayed-via, where the human answered (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed commits that re-bind `Approved:` lines
+    #[arg(long, value_name = "REF", value_parser = crate::relay::parse_relay_ref)]
     pub relay_ref: Option<String>,
     /// With --relayed-via, the agent's actor id (default: the CANON_ACTOR environment variable)
     #[arg(long, env = "CANON_ACTOR", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]

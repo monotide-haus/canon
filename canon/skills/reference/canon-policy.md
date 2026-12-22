@@ -44,8 +44,9 @@ reviews:
   `BACKWARD`. A plan review may repeat the highest plan round only for a brief digest already reviewed at it; a finding
   may always repeat it. Nothing is written.
 - `--escalation <ref>` lets an over-cap round through and is stored with the actor (`plan.escalation` on the plan
-  review, `escalation` on the finding; `canon findings close` keeps it). `ref` is one line: `guillotine#<digits>`,
-  `MEM-<id>` or an `https://` URL; canon stores the claim and does not judge what it points at. Any other shape is
+  review, `escalation` on the finding; `canon findings close` keeps it). `ref` is one line: the decision ticket
+  `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL (the `guillotine#<digits>` of an older
+  record is still read); canon stores the claim and does not judge what it points at. Any other shape is
   `ESCALATION_SHAPE`; an escalation for a round within the cap, or without a cap, is `ESCALATION_UNNEEDED`. A backward
   round is never lifted.
 - `canon gate check` reports `review-round-cap` for each over-cap round of an open change (not deferred, dropped or
@@ -232,7 +233,7 @@ loop). `canon briefs approve` records both in one call. `canon policy
 approve` is a human's decision: with a role declared (`--as` or `CANON_ROLE`)
 it is refused with `ACTOR_DENIED` (exit 2, not retryable) unless it records the
 answer the human gave in the conversation: show them `.canon/policy.yaml`, ask,
-and on an explicit approval run it (the steps are in `canon skills get role-planner`) with `--relayed-via <tool>`, `--relay-ref <source>`, `--actor`,
+and on an explicit approval run it (the steps are in `canon skills get role-planner`) with `--relayed-via <tool>`, `--relay-ref <source>` (`GT-<number>` when the answer was given on a decision ticket), `--actor`,
 `--approver` and `--note` (their name and words); the file then carries `on_behalf_of` and `quoted_from` (plus `relay`
 with role, actor, tool). The human may run it themselves, for a policy-only change
 or after the brief answer, supplying `--approver` and `--note`. It

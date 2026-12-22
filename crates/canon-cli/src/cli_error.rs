@@ -364,7 +364,7 @@ const INPUT_INVALID_REASONS: &[ReasonInfo] = &[
     ReasonInfo { reason: "NOT_OBJECT", meaning: "the document, or an item of a batch, is JSON but not an object", fix: "Pass an object, or an array of objects." },
     ReasonInfo { reason: "POINTER_TARGET_LEGACY", meaning: "`--pointer` names an older-generation record that carries no JCS `digest`", fix: "Point `--pointer` at a newest-generation committed record that carries a `digest`." },
     ReasonInfo { reason: "POINTER_UNRESOLVED", meaning: "`--pointer` names a record path or RFC 6901 JSON Pointer that does not resolve to a committed record member", fix: "Pass `<committed-record-path>#<json-pointer>` pointing at an existing member of a committed record." },
-    ReasonInfo { reason: "QUOTE_INVALID", meaning: "`--relay-ref` does not match the decision source grammar (`session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL)", fix: "Pass a valid `--relay-ref` source (`session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`)." },
+    ReasonInfo { reason: "QUOTE_INVALID", meaning: "`--relay-ref` does not match the decision source grammar (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL)", fix: "Pass a valid `--relay-ref` source (`GT-<number>`, `session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`)." },
     ReasonInfo { reason: "QUOTE_REQUIRED", meaning: "a relayed decision (`--relayed-via`) is missing `--relay-ref` or has blank quoted words (`--note` / `--reason`)", fix: "Pass `--relay-ref <source>` and the human's verbatim non-blank words." },
     ReasonInfo { reason: "STDIN_TTY", meaning: "`--input -` reads stdin and stdin is a terminal", fix: "Pipe the document in, or pass it inline or as a file." },
     ReasonInfo { reason: "SYNTAX", meaning: "the command line does not parse: an unexpected operand, a flag given twice or without its value, `--input` given twice or without a value, or `--input -` beside another option that reads stdin", fix: "Correct the command line; `canon schema <command> --json` lists the command's arguments." },
@@ -655,18 +655,18 @@ const REPORT_CHECK_FAILED_REASONS: &[ReasonInfo] = &[ReasonInfo {
 }];
 
 const REVIEW_ARGUMENT_INVALID_REASONS: &[ReasonInfo] = &[
-    ReasonInfo { reason: "ESCALATION_SHAPE", meaning: "`reviews brief --escalation` is blank, more than one line, or none of `guillotine#<digits>`, `MEM-<id>` and an `https://` URL; nothing was written", fix: "Pass the reference of the human's decision in one of the three shapes." },
+    ReasonInfo { reason: "ESCALATION_SHAPE", meaning: "`reviews brief --escalation` is blank, more than one line, or none of `GT-<number>`, `MEM-<id>`, an `https://` URL and the `guillotine#<digits>` an older record holds; nothing was written", fix: "Pass the reference of the human's decision in one of the three shapes." },
     ReasonInfo { reason: "ESCALATION_UNNEEDED", meaning: "`reviews brief --escalation` was given for a round within the policy's `reviews.max_rounds`, or the policy sets no cap: an escalation is recorded only when it lifts a round past the cap; nothing was written", fix: "Drop --escalation and run the command again." },
 ];
 
 const FINDING_ARGUMENT_INVALID_REASONS: &[ReasonInfo] = &[
-    ReasonInfo { reason: "ESCALATION_SHAPE", meaning: "`findings create --escalation` is blank, more than one line, or none of `guillotine#<digits>`, `MEM-<id>` and an `https://` URL; nothing was written", fix: "Pass the reference of the human's decision in one of the three shapes." },
+    ReasonInfo { reason: "ESCALATION_SHAPE", meaning: "`findings create --escalation` is blank, more than one line, or none of `GT-<number>`, `MEM-<id>`, an `https://` URL and the `guillotine#<digits>` an older record holds; nothing was written", fix: "Pass the reference of the human's decision in one of the three shapes." },
     ReasonInfo { reason: "ESCALATION_UNNEEDED", meaning: "`findings create --escalation` was given for a round within the policy's `reviews.max_rounds`, or the policy sets no cap: an escalation is recorded only when it lifts a round past the cap; nothing was written", fix: "Drop --escalation and run the command again." },
 ];
 
 const REVIEW_ROUND_CONFLICT_REASONS: &[ReasonInfo] = &[
     ReasonInfo { reason: "BACKWARD", meaning: "the round is lower than the highest round already recorded for the change in its stage (plan reviews and plan-stage findings, or code-stage findings, staged ones included), or a plan review repeats the highest plan round for a brief digest no plan review of that round bound; an escalation does not lift it", fix: "Record the round the message names: the highest one again (a finding, or a plan review of a digest already reviewed at it) or the next one." },
-    ReasonInfo { reason: "OVER_CAP", meaning: "the round is past the policy's `reviews.max_rounds` for its stage and the call names no escalation; the team rule sends the open blockers to the human after the last round", fix: "Escalate to the human, then record the round again with `--escalation <ref>` naming the decision (`guillotine#<digits>`, `MEM-<id>` or an `https://` URL)." },
+    ReasonInfo { reason: "OVER_CAP", meaning: "the round is past the policy's `reviews.max_rounds` for its stage and the call names no escalation; the team rule sends the open blockers to the human after the last round", fix: "Escalate to the human, then record the round again with `--escalation <ref>` naming the decision (`GT-<number>`, `MEM-<id>` or an `https://` URL)." },
 ];
 
 const REVIEW_DENIED_REASONS: &[ReasonInfo] = &[

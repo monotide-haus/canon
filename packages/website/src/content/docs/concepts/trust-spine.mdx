@@ -188,7 +188,7 @@ create` refuse a round past the cap (`REVIEW_ROUND_CONFLICT`, reason
 `OVER_CAP`) and a round lower than one already recorded (`BACKWARD`).
 Past the cap the open P0/P1 findings go to the human, and the next round is
 recorded with `--escalation <ref>` naming that decision
-(`guillotine#<digits>`, `MEM-<id>` or an `https://` URL); an escalation on a
+(`GT-<number>`, `MEM-<id>` or an `https://` URL); an escalation on a
 round within the cap is refused (`ESCALATION_UNNEEDED`). Without
 `reviews:` no round is capped.
 

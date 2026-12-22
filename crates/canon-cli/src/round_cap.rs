@@ -30,10 +30,16 @@ use canon_store::tier::{Tier, TierQuery};
 
 use crate::cli_error::CliError;
 
-/// The three shapes `--escalation` takes, as a hint and a help text name them.
-pub const ESCALATION_SHAPES: &str = "guillotine#<digits>, MEM-<id> or https://<url>";
+/// The shapes `--escalation` takes, as a hint and a help text name them. An older record's ticket spelling is accepted too
+/// ([`Escalation::well_formed`]) and is not named here.
+pub const ESCALATION_SHAPES: &str = "GT-<number>, MEM-<id> or https://<url>";
 
-/// The refusal of an `--escalation` that is blank, more than one line, or none of the three shapes, under `code` (the
+/// The value parser of `--escalation`: a ticket typed `gt-<number>` is recorded as `GT-<number>`; nothing is trimmed.
+pub(crate) fn parse_escalation(text: &str) -> Result<String, std::convert::Infallible> {
+    Ok(crate::relay::spell_ticket(text))
+}
+
+/// The refusal of an `--escalation` that is blank, more than one line, or of no shape [`Escalation::well_formed`] accepts, under `code` (the
 /// command's argument code), reason `ESCALATION_SHAPE`.
 pub fn check_shape(escalation: Option<&str>, code: &'static str) -> Result<(), CliError> {
     let Some(reference) = escalation else {
@@ -49,7 +55,7 @@ pub fn check_shape(escalation: Option<&str>, code: &'static str) -> Result<(), C
     .reason("ESCALATION_SHAPE")
     .field("/escalation")
     .hint(atip::Hint::text(format!(
-        "pass the guillotine ticket, the memory id or the URL of the human's decision as {ESCALATION_SHAPES}"
+        "pass the decision ticket, the memory id or the URL of the human's decision as {ESCALATION_SHAPES}"
     ))))
 }
 
@@ -405,6 +411,19 @@ pub fn ship_violations(repo: &Path, ctx: &GateContext, changes: &[ChangeId]) -> 
 mod tests {
     use super::store_unreadable;
     use canon_store::tier::StoreError;
+
+    /// Both commands that declare `--escalation` read it through [`super::parse_escalation`].
+    #[test]
+    fn both_commands_with_escalation_take_a_small_gt_as_the_ticket() {
+        for (given, recorded) in [("gt-1263", "GT-1263"), (" gt-1263", " gt-1263")] {
+            assert_eq!(
+                crate::cli::tests_support::values_of("escalation", given),
+                ["findings create", "reviews brief"]
+                    .map(|command| (command.to_string(), recorded.to_string())),
+                "{given}"
+            );
+        }
+    }
 
     fn code_of(detail: &str) -> String {
         store_unreadable(

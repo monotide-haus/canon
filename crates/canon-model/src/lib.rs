@@ -61,9 +61,9 @@ pub use ids::{
 };
 pub use jcs::{canonicalize_value, is_valid_jcs_digest, record_jcs_digest};
 pub use provenance::{
-    decision_authority, delegation_authority, is_valid_authority, policy_authority,
-    validate_quote_source, ApprovalMeaning, EvidenceJudgmentKind, QuotedFrom, RecordPointer,
-    TextQuote, UNAPPROVED_POLICY_AUTHORITY, UNRECORDED_AUTHORITY,
+    decision_authority, delegation_authority, is_ticket_reference, is_valid_authority,
+    policy_authority, validate_quote_source, ApprovalMeaning, EvidenceJudgmentKind, QuotedFrom,
+    RecordPointer, TextQuote, UNAPPROVED_POLICY_AUTHORITY, UNRECORDED_AUTHORITY,
 };
 pub use records::{
     ApprovalRelay, AuditResult, BriefOverride, Change, ChangeDecision, ChangeState, ChangeStatus,

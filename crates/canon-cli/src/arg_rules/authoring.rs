@@ -72,7 +72,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Validator {
                     arguments: &["relayed-via", "relay-ref"],
                     code: "INPUT_INVALID",
-                    description: "A relayed approval names where the human answered with `--relay-ref <source>` (`session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL).",
+                    description: "A relayed approval names where the human answered with `--relay-ref <source>` (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL).",
                     rejects: &[
                         "canon briefs approve add-login --approver alice --note ok --relayed-via ask --as implementer --actor impl --digest add-login=sha256:0123456789abcdef",
                         "canon briefs approve add-login --approver alice --note ok --relayed-via ask --relay-ref not-a-source --as implementer --actor impl --digest add-login=sha256:0123456789abcdef",
@@ -158,7 +158,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Validator {
                     arguments: &["escalation"],
                     code: "REVIEW_ARGUMENT_INVALID",
-                    description: "`--escalation` names the human's decision an over-cap round rests on: one line, `guillotine#<digits>`, `MEM-<id>` or an `https://` URL (reason `ESCALATION_SHAPE`); whether it lifts the round reads the policy's `reviews.max_rounds` (`ESCALATION_UNNEEDED`).",
+                    description: "`--escalation` names the human's decision an over-cap round rests on: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL (reason `ESCALATION_SHAPE`); whether it lifts the round reads the policy's `reviews.max_rounds` (`ESCALATION_UNNEEDED`).",
                     rejects: &["canon reviews brief add-login --actor alice --session s1 --round 4 --verdict revise --digest add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --escalation x"],
                 },
             ],

@@ -372,7 +372,7 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
                 FailureClass::ReviewRoundCap,
                 format!("{}#{}.{round}", change.as_str(), stage.as_str()),
                 format!(
-                    "{} round {round} of change `{}` is past {} and no escalated record at round {round} or later covers it ({}); the team rule sends the open blockers to the human after round {}: record the next {} round with `--escalation <guillotine#<n>|MEM-<id>|https://…>` naming the human's decision",
+                    "{} round {round} of change `{}` is past {} and no escalated record at round {round} or later covers it ({}); the team rule sends the open blockers to the human after round {}: record the next {} round with `--escalation <GT-<number>|MEM-<id>|https://…>` naming the human's decision",
                     stage.as_str(),
                     change.as_str(),
                     limit.named(""),

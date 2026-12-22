@@ -159,8 +159,8 @@ pub struct DivergenceAcceptArgs {
     /// Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may run the call only with it, and then --approver and --note are required
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub relayed_via: Option<String>,
-    /// With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed decisions
-    #[arg(long, value_name = "REF", value_parser = crate::cli::trimmed)]
+    /// With --relayed-via, where the human answered (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed decisions
+    #[arg(long, value_name = "REF", value_parser = crate::relay::parse_relay_ref)]
     pub relay_ref: Option<String>,
     /// With --relayed-via, who the human is
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]

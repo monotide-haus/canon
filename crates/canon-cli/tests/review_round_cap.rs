@@ -1542,3 +1542,184 @@ fn review_round_cap_17_an_unreadable_old_version_of_a_finding_is_reported_and_re
     assert_eq!(refusal(&out).1, "RECORD_CORRUPT", "{}", text(&out));
     assert_eq!(store(r), before);
 }
+
+// ── The ticket spelling `GT-<number>` (0.61.5 `canon-0-61-5-ticket-notation`, `review.ticket-ref.*`) ──
+
+/// A repository whose plan stage reached the cap, so round 4 of either command needs an escalation.
+fn at_cap() -> TempDir {
+    let dir = repo();
+    for round in 1..=3 {
+        reviewed(&review(dir.path(), CHANGE, "r1", round, &[]));
+    }
+    dir
+}
+
+/// The `plan.escalation` of the round-4 plan review and the `escalation` of the round-4 finding, both written with `given`.
+fn escalations_written_with(repo: &Path, given: &str) -> (Value, Value) {
+    let id = reviewed(&review(repo, CHANGE, "r1", 4, &["--escalation", given]));
+    let out = finding(repo, CHANGE, 4, 1, &["--escalation", given]);
+    assert!(out.status.success(), "{}", text(&out));
+    let review = reviews(repo)
+        .into_iter()
+        .find(|review| review["review_id"] == id.as_str())
+        .expect("the round-4 review");
+    (
+        review["plan"]["escalation"].clone(),
+        committed_finding(repo, CHANGE, 4, 1)["escalation"].clone(),
+    )
+}
+
+fn assert_recorded(repo: &Path, given: &str, recorded: &str) {
+    assert_eq!(
+        escalations_written_with(repo, given),
+        (
+            json!({"ref": recorded, "actor": "r1"}),
+            json!({"ref": recorded, "actor": "rev-f"})
+        ),
+        "{given}"
+    );
+}
+
+/// review.ticket-ref.01: `reviews brief` and `findings create` past the cap take `--escalation GT-1263` and record it.
+#[test]
+fn review_ticket_ref_01_a_round_past_the_cap_is_written_with_a_gt_ticket_by_both_commands() {
+    let dir = at_cap();
+    assert_recorded(dir.path(), "GT-1263", "GT-1263");
+    assert!(cap_subjects(dir.path()).is_empty());
+}
+
+/// review.ticket-ref.02: `gt-1263` is taken by both commands, from an option or an `--input` document, and recorded `GT-1263`.
+#[test]
+fn review_ticket_ref_02_a_small_gt_ticket_is_recorded_in_capitals() {
+    let dir = at_cap();
+    let r = dir.path();
+    assert_recorded(r, "gt-1263", "GT-1263");
+    let doc = format!(
+        r#"{{"change":"{CHANGE}","round":4,"seq":2,"severity":"note","actor":"rev-f","summary":"a note","escalation":"gt-7"}}"#
+    );
+    ok(r, &["findings", "create", "--input", &doc, "--json"]);
+    assert_eq!(
+        committed_finding(r, CHANGE, 4, 2)["escalation"]["ref"],
+        "GT-7"
+    );
+}
+
+/// review.ticket-ref.03: a memory id, an `https://` address and the older `guillotine#1263` are taken as before.
+#[test]
+fn review_ticket_ref_03_the_older_escalation_shapes_are_recorded_as_given() {
+    for given in [
+        "guillotine#1263",
+        "MEM-A-1",
+        "https://example.com/decision/1",
+    ] {
+        let dir = at_cap();
+        assert_recorded(dir.path(), given, given);
+    }
+}
+
+/// review.ticket-ref.04: a malformed ticket is refused by both commands with `ESCALATION_SHAPE`, the refusal names
+/// `GT-<number>`, and nothing is written.
+#[test]
+fn review_ticket_ref_04_a_malformed_ticket_escalation_is_refused_and_nothing_is_written() {
+    let dir = at_cap();
+    let r = dir.path();
+    let before = store(r);
+    for given in ["GT-", "GT-0", "GT-012", "GT-12x", "GT 1263", "gt-0"] {
+        for (out, code) in [
+            (
+                review(r, CHANGE, "r1", 4, &["--escalation", given]),
+                "REVIEW_ARGUMENT_INVALID",
+            ),
+            (
+                finding(r, CHANGE, 4, 1, &["--escalation", given]),
+                "FINDING_ARGUMENT_INVALID",
+            ),
+        ] {
+            assert_eq!(
+                refusal(&out),
+                (
+                    Some(2),
+                    code.into(),
+                    "ESCALATION_SHAPE".into(),
+                    "/escalation".into()
+                ),
+                "{given}: {}",
+                text(&out)
+            );
+            let message = json_of(&out)["error"]["message"].to_string();
+            assert!(message.contains("GT-<number>"), "{given}: {message}");
+        }
+    }
+    assert_eq!(store(r), before, "nothing was written");
+}
+
+/// review.ticket-ref.09: closing a finding escalated with `guillotine#1263` keeps that reference as written.
+#[test]
+fn review_ticket_ref_09_closing_a_finding_keeps_an_older_ticket_reference() {
+    let dir = at_cap();
+    let r = dir.path();
+    let out = finding(r, CHANGE, 4, 1, &["--escalation", "guillotine#1263"]);
+    assert!(out.status.success(), "{}", text(&out));
+    ok(
+        r,
+        &[
+            "findings",
+            "close",
+            &format!("{CHANGE}_4_1"),
+            "--disposition",
+            "rejected",
+            "--reason",
+            "works as designed",
+        ],
+    );
+    let closed = committed_finding(r, CHANGE, 4, 1);
+    assert_eq!(
+        (&closed["disposition"], &closed["escalation"]["ref"]),
+        (&json!("rejected"), &json!("guillotine#1263")),
+        "{closed}"
+    );
+}
+
+/// review.ticket-ref.10: `gate check`, `status` and `briefs get` read a repository that holds only older spellings, report no
+/// invalid record and rewrite nothing.
+#[test]
+fn review_ticket_ref_10_records_with_older_spellings_read_without_being_rewritten() {
+    let dir = at_cap();
+    let r = dir.path();
+    let out = finding(r, CHANGE, 4, 1, &["--escalation", "guillotine#1263"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let bound = format!("{CHANGE}={}", digest(r, CHANGE));
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            CHANGE,
+            "--approver",
+            "Ana",
+            "--note",
+            "Approved.",
+            "--relayed-via",
+            "ask",
+            "--relay-ref",
+            "guillotine:1263",
+            "--as",
+            "planner",
+            "--actor",
+            "plan-1",
+            "--digest",
+            &bound,
+        ],
+    );
+    let before = store(r);
+
+    assert!(cap_subjects(r).is_empty());
+    let invalid: Vec<Value> = violations(r)
+        .into_iter()
+        .filter(|v| v["class"].as_str().unwrap().starts_with("record-"))
+        .collect();
+    assert!(invalid.is_empty(), "{invalid:?}");
+    ok(r, &["status", "--json"]);
+    ok(r, &["briefs", "get", CHANGE, "--body", "--json"]);
+    assert_eq!(store(r), before, "no record is rewritten");
+}
