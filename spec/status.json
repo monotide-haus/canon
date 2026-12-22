@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "generatedAt": "2026-12-20T23:39:30Z",
-  "commit": "8f36d4c6937b479f58e3e0cdf531232b163939d0",
+  "generatedAt": "2026-12-22T04:07:53Z",
+  "commit": "90849edf18ff11e4802daf59accbdb8b429dcd0b",
   "generatedBy": {
     "name": "canon-gen-status",
     "version": "1.0.0"
@@ -1610,7 +1610,7 @@
             "change": "canon-0-61-review-round-cap",
             "brief": ".canon/changes/canon-0-61-review-round-cap/brief.md",
             "ticket": null,
-            "approvedAt": "2026-12-20T12:33:54Z"
+            "approvedAt": "2026-12-21T19:01:22Z"
           }
         ]
       },
