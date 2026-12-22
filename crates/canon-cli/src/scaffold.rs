@@ -405,11 +405,10 @@ impl Planner {
             None => None,
             Some(flow) => {
                 // A deferred or dropped change (`canon changes defer|drop`) takes no new flow-tagged scenario (0.42).
-                if let Some(error) = spec
-                    .change
-                    .as_ref()
-                    .and_then(|change| crate::change_state::closed_refusal(&self.repo_root, change))
-                {
+                if let Some(error) = spec.change.as_ref().and_then(|change| {
+                    let states = crate::change_state::local_states(&self.repo_root);
+                    crate::change_state::closed_refusal(&states, change)
+                }) {
                     return Err(error.field("/change"));
                 }
                 let key = (

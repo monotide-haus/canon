@@ -2761,7 +2761,8 @@ pub fn check_text(
     };
     // 0.58b F4: authoritative approval comes solely from `change_state` `approved` records
     // (`brief::approval_in`), never from a hand-added `Approved:` display line alone.
-    let approval = crate::brief::approval_in(repo, &change, text);
+    let states = crate::change_state::local_states(repo);
+    let approval = crate::brief::approval_in(&states, &change, text);
     let refs = Refs::load(repo, path, approval.approved())?;
     let mut evaluation = evaluate_with_approval(
         text,
@@ -2877,7 +2878,12 @@ pub fn parse_sections(text: &str) -> Vec<BriefSection> {
 /// empty when it has no canon brief, or a legacy one, or when the
 /// scenarios the flow rules read cannot be (the guard's own
 /// spec-root check names that).
-pub fn guard_blockers(repo: &Path, change: &ChangeId) -> Vec<Finding> {
+/// `states` are the ledger's `change_state` records.
+pub fn guard_blockers(
+    repo: &Path,
+    states: &[canon_model::ChangeState],
+    change: &ChangeId,
+) -> Vec<Finding> {
     let Some(path) = crate::brief::canon_brief(repo, change) else {
         return Vec::new();
     };
@@ -2886,9 +2892,9 @@ pub fn guard_blockers(repo: &Path, change: &ChangeId) -> Vec<Finding> {
     };
     let language = crate::language::for_brief(repo, &text)
         .unwrap_or_else(|_| crate::language::resolve(None, &crate::language::Tally::default()));
-    let approval = crate::brief::approval_in(repo, change, &text);
+    let approval = crate::brief::approval_in(states, change, &text);
     let flows = flow_scenarios(repo, change).ok();
-    let refs = refs_soft(repo, change, &path, &text);
+    let refs = refs_soft(repo, &path, approval.approved());
     let mut findings = evaluate_with_approval(
         &text,
         &language,
@@ -2903,8 +2909,7 @@ pub fn guard_blockers(repo: &Path, change: &ChangeId) -> Vec<Finding> {
 
 /// The `briefs.require_refs` setting for a caller that cannot refuse (the ship guard, `canon status`): a setting that cannot be read
 /// checks nothing here, and `canon briefs check` and `canon briefs approve` refuse it with `CONFIG_INVALID`.
-fn refs_soft(repo: &Path, change: &ChangeId, path: &Path, text: &str) -> Option<Refs> {
-    let approved = crate::brief::approval_in(repo, change, text).approved();
+fn refs_soft(repo: &Path, path: &Path, approved: bool) -> Option<Refs> {
     Refs::load(repo, path, approved).ok().flatten()
 }
 
@@ -2912,21 +2917,23 @@ fn refs_soft(repo: &Path, change: &ChangeId, path: &Path, text: &str) -> Option<
 /// advisory rule ids found (the one with the most findings first, ties by
 /// rule id: what the planner's polish step names). `None` for a legacy
 /// brief (read as before, nothing shown) or no brief.
+/// `states` are the ledger's `change_state` records.
 pub fn status_report(
     repo: &Path,
+    states: &[canon_model::ChangeState],
     change: &ChangeId,
     building: bool,
 ) -> Option<(Counts, Vec<String>)> {
     let path = crate::brief::canon_brief(repo, change)?;
     let text = std::fs::read_to_string(&path).ok()?;
     let language = crate::language::for_brief(repo, &text).ok()?;
-    let approval = crate::brief::approval_in(repo, change, &text);
+    let approval = crate::brief::approval_in(states, change, &text);
     let flows = if building && approval.approved() {
         flow_scenarios(repo, change).ok()
     } else {
         None
     };
-    let refs = refs_soft(repo, change, &path, &text);
+    let refs = refs_soft(repo, &path, approval.approved());
     let mut evaluation = evaluate_with_approval(
         &text,
         &language,

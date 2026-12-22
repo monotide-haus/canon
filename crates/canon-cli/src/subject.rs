@@ -834,7 +834,8 @@ fn unadopt_change(
     }
     let resolved = resolve_repo_root(repo);
     if let Some(brief) = crate::brief::canon_brief(&resolved, change_id) {
-        let approved = crate::change_state::has_any_approved(&resolved, change_id);
+        let states = crate::change_state::local_states(&resolved);
+        let approved = crate::change_state::has_any_approved(&states, change_id);
         if approved {
             return Ok(UnadoptOutcome::Refused(
                 "APPROVED_BRIEF",
@@ -1422,6 +1423,10 @@ pub fn run_move(
         .into_iter()
         .collect();
 
+    // The brief checks below run only for a ship or a reopen, which loaded the context.
+    let states: &[canon_model::ChangeState] = gate_context
+        .as_ref()
+        .map_or_default(|ctx| ctx.change_states.as_slice());
     let code_tree = crate::reverify::CodeTreeMemo::lazy();
     // With several briefs to approve, the one call that answers them all.
     let mut approve_call: Option<String> = None;
@@ -1437,7 +1442,7 @@ pub fn run_move(
                 .into_iter()
                 .map(|root| root.violation("verifying → shipped: ")),
         );
-        blocking.extend(brief_check_violations(&repo, subject_id, &judged));
+        blocking.extend(brief_check_violations(&repo, states, subject_id, &judged));
         if let Some(ctx) = &gate_context {
             blocking.extend(crate::reverify::chore_violations(
                 &repo, ctx, &code_tree, &subject,
@@ -1467,7 +1472,7 @@ pub fn run_move(
         }
     }
     if reopens {
-        let gap = reopen_violation(&repo, &subject, &judged);
+        let gap = reopen_violation(&repo, states, &subject, &judged);
         approve_call = gap.as_ref().and_then(|gap| gap.call.clone());
         blocking.extend(gap.map(|gap| gap.violation));
     }
@@ -1495,7 +1500,7 @@ pub fn run_move(
         }
     }
     let brief_gap = if ships {
-        brief_violation(&repo, &subject, &judged)
+        brief_violation(&repo, states, &subject, &judged)
     } else {
         None
     };
@@ -2062,13 +2067,14 @@ fn divergent_cells(
 /// change with no such brief, a pre-0.19 brief, or no blocker.
 fn brief_check_violations(
     repo: &Path,
+    states: &[canon_model::ChangeState],
     subject_id: &SubjectId,
     judged: &[ChangeId],
 ) -> Vec<Violation> {
     judged
         .iter()
         .filter_map(|change| {
-            let findings = crate::brief_check::guard_blockers(repo, change);
+            let findings = crate::brief_check::guard_blockers(repo, states, change);
             if findings.is_empty() {
                 return None;
             }
@@ -2094,8 +2100,20 @@ fn brief_check_violations(
 /// enforced (nothing to answer) prints an advisory instead. `None` when
 /// every brief is approved or not enforced, or the subject needs none.
 /// `judged` is [`crate::brief::Governing::judged`].
-fn brief_violation(repo: &Path, subject: &Subject, judged: &[ChangeId]) -> Option<BriefGap> {
-    brief_gap(repo, subject, judged, "verifying → shipped", "shipping")
+fn brief_violation(
+    repo: &Path,
+    states: &[canon_model::ChangeState],
+    subject: &Subject,
+    judged: &[ChangeId],
+) -> Option<BriefGap> {
+    brief_gap(
+        repo,
+        states,
+        subject,
+        judged,
+        "verifying → shipped",
+        "shipping",
+    )
 }
 
 /// The reopen check (0.18 D3, 0.31): `shipped → verifying` needs every
@@ -2103,8 +2121,20 @@ fn brief_violation(repo: &Path, subject: &Subject, judged: &[ChangeId]) -> Optio
 /// answer. Otherwise it refuses with the same `unreviewed-promotion` the
 /// ship guard prints, naming every brief to approve; `--override-reason`
 /// does not waive it.
-fn reopen_violation(repo: &Path, subject: &Subject, judged: &[ChangeId]) -> Option<BriefGap> {
-    brief_gap(repo, subject, judged, "shipped → verifying", "reopening")
+fn reopen_violation(
+    repo: &Path,
+    states: &[canon_model::ChangeState],
+    subject: &Subject,
+    judged: &[ChangeId],
+) -> Option<BriefGap> {
+    brief_gap(
+        repo,
+        states,
+        subject,
+        judged,
+        "shipped → verifying",
+        "reopening",
+    )
 }
 
 /// What the brief check found: the violation, and, with several briefs to
@@ -2118,6 +2148,7 @@ struct BriefGap {
 /// it): [`brief_violation`] and [`reopen_violation`].
 fn brief_gap(
     repo: &Path,
+    states: &[canon_model::ChangeState],
     subject: &Subject,
     judged: &[ChangeId],
     transition: &str,
@@ -2126,14 +2157,14 @@ fn brief_gap(
     let id = subject.subject_id.as_str();
     // No adopted change at all: one status with no change, an advisory only.
     let briefs: Vec<crate::brief::BriefStatus> = if judged.is_empty() {
-        crate::brief::brief_of(repo, subject, &[])
+        crate::brief::brief_of(repo, states, subject, &[])
             .into_iter()
             .collect()
     } else {
         judged
             .iter()
             .filter_map(|change| {
-                crate::brief::brief_of(repo, subject, std::slice::from_ref(change))
+                crate::brief::brief_of(repo, states, subject, std::slice::from_ref(change))
             })
             .collect()
     };

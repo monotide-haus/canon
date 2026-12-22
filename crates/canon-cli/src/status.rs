@@ -589,7 +589,7 @@ fn evidence_totals(
 }
 
 /// [`SubjectSummary::approval`]: the newest approved `change_state` record among the subject's approved briefs (0.58b F4).
-fn latest_approval(repo: &Path, briefs: &[BriefStatus]) -> Option<SubjectApproval> {
+fn latest_approval(ctx: &GateContext, briefs: &[BriefStatus]) -> Option<SubjectApproval> {
     let who_when = |line: &str| {
         let (head, _) = line.split_once(" — \"")?;
         let head = head.trim_end();
@@ -614,7 +614,7 @@ fn latest_approval(repo: &Path, briefs: &[BriefStatus]) -> Option<SubjectApprova
                 .change
                 .as_deref()
                 .and_then(|c| canon_model::ChangeId::parse(c).ok())
-                .and_then(|id| crate::change_state::approved_head(repo, &id));
+                .and_then(|id| crate::change_state::approved_head(&ctx.change_states, &id));
             if let Some(record) = head {
                 let by = record.approver.clone();
                 let when = record
@@ -1633,7 +1633,14 @@ fn summarize(
     // The subject answers for its tagged, approved and chore changes (0.31);
     // a pending draft is shown, never judged.
     let governing = crate::brief::governing(repo, ctx, derived.flow_changes, subject, &changes);
-    let one = |change: &ChangeId| brief_with_findings(repo, subject, std::slice::from_ref(change));
+    let one = |change: &ChangeId| {
+        brief_with_findings(
+            repo,
+            &ctx.change_states,
+            subject,
+            std::slice::from_ref(change),
+        )
+    };
     let mut briefs: Vec<BriefStatus> = governing
         .governed
         .iter()
@@ -1641,7 +1648,7 @@ fn summarize(
             let mut brief = one(change)?;
             brief.reason = Some(*reason);
             brief.tree_unchanged =
-                crate::reverify::tree_unchanged(repo, &derived.code_tree, change);
+                crate::reverify::tree_unchanged(repo, ctx, &derived.code_tree, change);
             brief.workflow = crate::workflow::commands::summary(&derived.workflows, change);
             Some(brief)
         })
@@ -1663,7 +1670,7 @@ fn summarize(
     }
     // No governing change: the newest adopted change awaits its first approval.
     briefs.extend(if changes.is_empty() {
-        crate::brief::brief_of(repo, subject, &[])
+        crate::brief::brief_of(repo, &ctx.change_states, subject, &[])
     } else {
         governing.awaiting.as_ref().and_then(one)
     });
@@ -1679,7 +1686,7 @@ fn summarize(
         .flat_map(|(change, _)| flow_steps(ctx, joins, repo, change, distinct_actor))
         .collect();
     let evidence = evidence_totals(repo, &counted, derived);
-    let approval = latest_approval(repo, &briefs);
+    let approval = latest_approval(ctx, &briefs);
     SubjectSummary {
         evidence,
         approval,
@@ -1829,16 +1836,19 @@ fn flow_steps(
 /// does not exist yet.
 fn brief_with_findings(
     repo: &Path,
+    states: &[canon_model::ChangeState],
     subject: &Subject,
     changes: &[ChangeId],
 ) -> Option<BriefStatus> {
-    let mut brief = crate::brief::brief_of(repo, subject, changes)?;
+    let mut brief = crate::brief::brief_of(repo, states, subject, changes)?;
     if let (true, Some(change)) = (brief.brief_exists, changes.last()) {
         let building = matches!(
             subject.status,
             SubjectStatus::Building | SubjectStatus::Verifying | SubjectStatus::Shipped
         );
-        if let Some((counts, rules)) = crate::brief_check::status_report(repo, change, building) {
+        if let Some((counts, rules)) =
+            crate::brief_check::status_report(repo, states, change, building)
+        {
             brief.findings = Some(counts);
             brief.advisory_rules = rules;
         }
