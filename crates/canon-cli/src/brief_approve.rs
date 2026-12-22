@@ -415,8 +415,10 @@ fn check_one(
             &checked.change,
             &crate::delegation::BriefFacts::of(&text),
             call.role,
-            &call.actor,
-            &call.session,
+            crate::delegation::Who {
+                actor: &call.actor,
+                session: &call.session,
+            },
             call.note.as_deref(),
         )?),
         None => None,

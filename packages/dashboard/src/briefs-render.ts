@@ -538,7 +538,9 @@ export function renderRelayed(relayed: RelayedBrief[]): VNode | null {
 
 /** "delegated by Journey to orchestrator `impl-1` after plan review 01J…": who delegated, who approved, and what it rests on. */
 export function delegationText(delegation: DelegatedBrief["delegation"]): string {
-  const after = delegation.reviewId ? `plan review ${delegation.reviewId}` : "its own reading of the brief";
+  const after = delegation.reviewId
+    ? `plan review ${delegation.reviewId}`
+    : "its own reading of the brief";
   return `delegated by ${delegation.approver} to ${delegation.role} \`${delegation.actor}\` after ${after}`;
 }
 

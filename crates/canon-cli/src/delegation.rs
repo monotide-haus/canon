@@ -1081,7 +1081,7 @@ pub struct Granted {
     pub concerns: Vec<String>,
 }
 
-/// [`check`] for `canon briefs approve --delegated` as `role` and `actor`, with the `note` the call gave: what the `Approved:` line
+/// [`check`] for `canon briefs approve --delegated` as `role` and `who`, with the `note` the call gave: what the `Approved:` line
 /// records, or the refusal. The note is the approver's under `requires: approver-reading` and refused under `clean-plan-review`, whose
 /// words are canon's.
 pub fn evaluate(
@@ -1090,12 +1090,10 @@ pub fn evaluate(
     change: &ChangeId,
     brief: &BriefFacts,
     role: Role,
-    actor: &str,
-    session: &str,
+    who: Who<'_>,
     note: Option<&str>,
 ) -> Result<Granted, CliError> {
     let grant = standing.grant_for(role);
-    let who = Who { actor, session };
     let met = check(ctx, standing, change, brief, grant, Some(who))
         .map_err(|unmet| unmet.error(change))?;
     let grant = grant.expect("`check` refuses a missing entry");
@@ -1137,7 +1135,7 @@ pub fn evaluate(
         delegation: ApprovalDelegation {
             approver: grant.approver.clone(),
             role: role.as_str().to_string(),
-            actor: actor.to_string(),
+            actor: who.actor.to_string(),
             policy_digest: standing.policy_digest.clone().unwrap_or_default(),
             requires: grant.requires,
             review_id: met.review.map(|review| review.review_id),

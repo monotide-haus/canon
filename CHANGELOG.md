@@ -2,6 +2,24 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.61.3 (2026-12-23)
+
+Commands that ask about one change no longer open the archive (`canon-0-61-3-archive-on-demand`, #374), and a delegated approver can approve a brief on their own reading (`canon-0-61-3-approver-reading`).
+
+### Added
+
+- `requires: approver-reading` in a `delegation:` entry of the policy. The approver reads the brief and approves it with `canon briefs approve <change> --delegated --note "<their words>"`, with no plan review. When a plan review of the brief says `revise`, or a blocker of one is open, the approval goes through and warns with `BRIEF_APPROVED_OVER_REVIEW`. An actor or a session that wrote the brief is refused, as before. `clean-plan-review` keeps its meaning.
+- `requires` in the JSON answers about a delegated approval says what the approval rests on. `reviewId` is present only when that is a plan review.
+
+### Fixed
+
+- Every command checked every archived record before it answered. Now `canon gate check`, `canon status` and `canon artifacts prune` do, and a rule that judges history reads the archived records it judges. `canon gate check` fails on the same damage with the same message.
+- The 0.61.2 entry said that the next release reads each ledger record once per command (#364). That is a later release; this one is about the archive.
+
+### Upgrade notes
+
+- canon before 0.61.3 treats `requires: approver-reading` as an invalid entry, which gives no authority. Upgrade every host that works in the repository first, then change the policy and approve it with `canon policy approve`.
+
 ## 0.61.2 (2026-12-22)
 
 Commands that compute the code tree no longer read every file of the repository (`canon-0-61-2-write-cost`, #336, #362).
