@@ -18,10 +18,12 @@ Commands that ask about one change no longer open the archive (`canon-0-61-3-arc
 - An `AGENTS.md` block that only differs in wording from the one this canon writes is no longer reported as state from before 0.49. `canon status`, `canon gate check` and `canon context` warned with `LEGACY_STATE_FOUND` and put `canon migrate` first after any release that reworded the block. A block that names a removed command is reported as before, and `canon migrate` still refreshes either.
 - The 0.61.2 entry names one difference; there is a second. With `core.autocrlf` and `core.safecrlf` both on, git refused to compute the code tree of a clean work tree with LF files. canon now answers.
 - The 0.61.2 entry said that the next release reads each ledger record once per command (#364). That is a later release; this one is about the archive.
+- `canon roadmap check` and `canon gate check` no longer judge `spec/status.json` unless `canon.yaml` names it in `roadmap.status_path`. Before, a repository with that file was judged on it by default, and every new record made the file stale.
 
 ### Upgrade notes
 
 - canon before 0.61.3 treats `requires: approver-reading` as an invalid entry, which gives no authority. Upgrade every host that works in the repository first, then change the policy and approve it with `canon policy approve`.
+- A repository that wants the status file judged writes `roadmap: { status_path: spec/status.json }` in `canon.yaml`. A repository that wrote `status_path: null` to turn the check off can leave it.
 
 ## 0.61.2 (2026-12-22)
 

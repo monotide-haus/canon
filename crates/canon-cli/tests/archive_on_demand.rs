@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Output};
 
 use canon_model::{
-    Actor, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId, RecordActivity, RecordKind,
-    RoleId, ScenarioId, SessionId,
+    Actor, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId, ProvenanceRef, RecordActivity,
+    RecordKind, Review, RoleId, ScenarioId, SessionId,
 };
 use canon_store::git_tier::{reads_under, FileStamp, GitTier};
 use canon_store::tier::Tier as _;
@@ -117,6 +117,31 @@ fn archived(repo: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// Review the scenario twice, so the archive holds the older review.
+fn archive_a_review(repo: &Path) {
+    let ledger = GitTier::new(repo.join(".canon/ledger"));
+    for offset in [-20, -10] {
+        let actor = Actor::new("rev-1", RoleId::parse("reviewer").unwrap())
+            .with_session(SessionId::parse("s-rev").unwrap());
+        let review = Review::new(
+            Envelope::current(
+                RecordKind::Review,
+                Utc::now() + Duration::seconds(offset),
+                actor,
+            )
+            .with_activity(RecordActivity::ScenarioReview),
+            ProjectId::parse("demo").unwrap(),
+            ScenarioId::parse(SCENARIO).unwrap(),
+            "rev-1",
+            "0".repeat(40),
+            ProvenanceRef::OriginalSpecRef("docs/prd.md".into()),
+        );
+        ledger.write(&review).unwrap();
+    }
+    let archived = std::fs::read_dir(repo.join(".canon/archive/kind=review")).unwrap();
+    assert_eq!(archived.count(), 1, "the older review is archived");
+}
+
 /// Give every archived record the age it has in a repository in use: a file written in the last seconds
 /// ([`FileStamp::SETTLE`]) is read again each time, whoever asks.
 fn settle(repo: &Path) {
@@ -195,6 +220,12 @@ fn recording_a_finding_opens_no_archived_record() {
 #[test]
 fn the_gate_reads_each_archived_record_once() {
     let dir = repo();
+    archive_a_review(dir.path());
+    let policy = std::fs::read_to_string(dir.path().join(".canon/policy.yaml")).unwrap();
+    assert!(
+        policy.contains("\nreviews:"),
+        "the review round cap reads the archived reviews: {policy}"
+    );
     settle(dir.path());
     let files: usize = std::fs::read_dir(dir.path().join(".canon/archive"))
         .unwrap()
@@ -215,6 +246,18 @@ fn a_damaged_archive_still_fails_the_gate_and_is_counted_by_status() {
     assert_eq!(gate.status.code(), Some(1));
     let text = String::from_utf8_lossy(&gate.stdout);
     assert!(text.contains("record-digest-mismatch"), "{text}");
+
+    for args in [&["artifacts", "prune"][..], &["artifacts", "prune", "--commit"]] {
+        let mut args = args.to_vec();
+        let digest = format!("sha256:{}", "0".repeat(64));
+        if args.contains(&"--commit") {
+            args.extend(["--plan-digest", &digest]);
+        }
+        let prune = canon(r, &args);
+        let text = String::from_utf8_lossy(&prune.stdout);
+        assert_eq!(prune.status.code(), Some(2), "{args:?}: {text}");
+        assert!(!text.contains("PLAN_STALE"), "{args:?}: {text}");
+    }
 
     let status = canon(r, &["status"]);
     let text = String::from_utf8_lossy(&status.stdout);

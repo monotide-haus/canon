@@ -69,7 +69,7 @@ Feature: gate approver-reading
   Scenario: The approval shows the words of the approver and what it rests on, and one that rests on a review reads as before
     Given a brief approved under requires: approver-reading and one approved under requires: clean-plan-review
     When canon briefs get runs on both, the Approved: line of the first is removed and the brief read again, and the same approval runs twice more
-    Then the first shows the approver's words, requires approver-reading and no reviewId, with and without the line, the second shows requires clean-plan-review and the review's id, and the last repeat changes nothing
+    Then the Approved: line of the first holds the approver's words, canon briefs get shows its requires approver-reading and no reviewId with and without the line, the second shows requires clean-plan-review and the review's id, and the last repeat changes nothing
 
   # canon: {"schema":1,"at":"2026-12-22T16:32:06Z","actor":{"agent_id":"canon-owner"}}
   @subject:gate-trust-spine

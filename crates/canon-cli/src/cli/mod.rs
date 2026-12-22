@@ -321,7 +321,7 @@ pub enum Command {
         #[command(subcommand)]
         action: WorkflowCommand,
     },
-    /// Validate declarative roadmap (spec/roadmap.json v2) and repository status snapshot (spec/status.json v3)
+    /// Validate the declarative roadmap (spec/roadmap.json v2) and, when `roadmap.status_path` names one, a status snapshot (v3)
     #[command(
         name = "roadmap",
         after_help = "Examples:\n  canon roadmap check\n  canon roadmap check --strict --json"
