@@ -1,0 +1,22 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "secretariat",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-22T21:34:14.225605Z",
+  "authority": "delegation:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2#orchestrator",
+  "brief_digest": "sha256:351bace60a9168d3800abd190a9d950aa98e296b20f207c2207ee20f984aa1dc",
+  "change_id": "ui-on-rhei-ui",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:06f644af5885160601701f25cd6927e67cf30ef76572644f64c406e4692b6715",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 3 approve, no open blocker (review 01MAFTQ33BB5GG46EYNPEKC2RF)",
+  "review_id": "01MAFTQ33BB5GG46EYNPEKC2RF",
+  "schema": 3,
+  "state": "approved",
+  "supersedes": "sha256:3a933aabf53c6742c7a009687e6f5df5c095942f4d65613d675e905ea71eee90",
+  "words": "clean plan review: round 3 approve, no open blocker (review 01MAFTQ33BB5GG46EYNPEKC2RF)"
+}
