@@ -330,6 +330,7 @@ mod tests {
     use canon_model::Review;
     use canon_model::{Envelope, EvidenceVerdict, ProvenanceRef, RoleId};
     use canon_policy::SchemaRegistry;
+    use canon_store::git_tier::GitTier;
     use canon_store::tier::Tier;
     use chrono::Utc;
     use tempfile::TempDir;
