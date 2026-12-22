@@ -102,6 +102,7 @@ closed each closed finding and under which role (`closedBy`, `closedRole`).
 about. After a `fixed` close, fresh evidence for those scenarios alone
 re-verifies the fix; a finding naming none asks every evidenced scenario of
 the subject, as before. `findings close` copies the list.
+The one exception is a blocker of a brief review: see `open-blocker` below.
 
 Both stage a candidate. Under `write: { promote: auto }` (what
 `canon init` writes) the same run promotes it and the success line names
@@ -483,6 +484,17 @@ subject's `change_ids` (`canon subjects adopt`). The subject string is
 ```
 open-blocker c-demo#1.1 — open blocker finding by `reviewer-2` on change `c-demo` (subject `demo-subject`): unbounded subprocess wait; fix it and `canon findings close <change>_<n>_<n> --disposition fixed`, or have a reviewer close it as rejected or deferred
 ```
+
+A blocker closed `fixed` stays reported until newer evidence covers the
+scenarios it names, or every evidenced one when it names none. A blocker
+that a brief review raised (`--review` names a `canon reviews brief` record
+of the same change) and that names no scenario is settled by new evidence or
+by a brief review: the latest one of the brief's text as it is now, with
+`--verdict approve`, of a later round than the finding and the review that
+raised it, by a reviewer and a session that wrote no version of the brief.
+Until then the violation names `canon reviews brief` and the round to
+record. Before the change ships, an edit of the brief or a later `revise`
+brings the report back; after it ships, neither does.
 
 Findings on changes no in-scope subject has adopted do not block.
 

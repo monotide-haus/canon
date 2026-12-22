@@ -29,7 +29,7 @@ Every violation carries one of these stable, grep-able strings:
 | `flagged` | The human-only `flagged` overlay is set — never green regardless of passing evidence. |
 | `unevidenced-flip` | `canon tasks done <n> --parent <change>` was asked to flip a checkbox with no matching, non-`Divergent` evidence record. |
 | `fabricated-evidence` | An evidence note contains a blocklisted marker (`"would pass"`, `"TBD"`, `"n/a"`) standing as a whole word — never inside a path, a file name, a URL or a longer word, so `pack.json/atlas` is not `n/a` — or a bare `verified` claim with no attached command result. `canon evidence add` refuses such a note before writing (refused with `fabricated-evidence`, `EVIDENCE_NOTE_INVALID`, exit 2). |
-| `open-blocker` | With `spec_coverage.require_review` set (and `block_on_findings`, the default), a Finding whose latest version is severity `blocker`, disposition `open`, on a change an in-scope subject adopted — or closed `fixed` while an evidenced scenario of the subject has no evidence recorded after the close (re-verification). Subject string `<change_id>#<round>.<seq>`. See `canon-review`. |
+| `open-blocker` | With `spec_coverage.require_review` set (and `block_on_findings`, the default), a Finding whose latest version is severity `blocker`, disposition `open`, on a change an in-scope subject adopted — or closed `fixed` while an evidenced scenario of the subject has no evidence recorded after the close (re-verification). A `fixed` blocker that a brief review raised and that names no scenario is also settled by a later approving brief review. Subject string `<change_id>#<round>.<seq>`. See `canon-review`. |
 | `false-success` | The latest audit record (`canon evidence audit`) of a scenario says `refuted`: an external evaluator found a counterexample to the claimed success. Always on, regardless of policy or sampling, and takes precedence over any declared faithful verdict; only a newer audit (`confirmed` or `indeterminate`) clears it. The detail names the evaluator, its version, its sha256 and the counterexample paths. |
 | `review-round-cap` | With `reviews.max_rounds` set (0.61), an open change (not deferred, dropped or shipped) holds a review round past the cap in a stage, plan (plan reviews and plan-stage findings) or code (code-stage findings), that no escalated record (`--escalation`) at that round or later covers. One violation per change, stage and round, subject `<change>#plan.<round>` or `<change>#code.<round>`; a malformed `reviews:` section or a `policy.yaml` that does not parse is one violation, subject `reviews`; a review or finding record that cannot be read (an archived one always, a ledger one no other check names) is one violation, subject the record. The ship guard refuses it, counting every unreadable, tampered or misnamed review or finding record, and a status override does not waive it. See `canon-policy`. |
 
@@ -287,7 +287,10 @@ names them with the per-scenario command (`canon evidence add --project
 <root-id> --scenario <id> --report <format>:<path>` plus `--class`, `--role` and `--ref`). Otherwise the
 refusal names the scenarios and the batch command: `canon evidence add-all --project <root-id>
 --report <format>:<path> --class test-run --role
-implementer --ref "<test command>"`. Reviews pin what the evidence says
+implementer --ref "<test command>"`. A blocker of a brief review (`--review` names a
+`canon reviews brief` record of the same change) that names no scenario is about the brief's text, so a later
+approving brief review settles it too, and the refusal names that review instead of scenarios
+(`canon-review`). Reviews pin what the evidence says
 (its verdict and the identity of its checks), not which record it is, so
 recording the suite again with the same verdicts from the same cases leaves
 every scenario review current. A chore instead needs one change-level
