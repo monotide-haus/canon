@@ -633,7 +633,7 @@ fn a_chore_review_goes_stale_when_the_brief_changes_and_a_feature_change_is_refu
 /// A chore brief with its contract sections and `invariant`, approved at `approved`; `materials` is outside the contract.
 fn sectioned_chore(approved: DateTime<Utc>, invariant: &str, materials: &str) -> String {
     format!(
-        "---\nkind: chore\n---\n\n# Bump the client\n\n## Intent\n\nThe client has a security fix.\n\n## Category\n\ndependency\n\n## Invariants\n\n- {invariant}\n\n## Checks\n\n- The suite runs again.\n\n{materials}Approved: Journey {} — \"go\"\n",
+        "---\nkind: chore\n---\n\n# Bump the client\n\n## Intent\n\nThe client has a security fix.\n\n## Category\n\ndependency\n\n## Invariants\n\n- {invariant}\n\n## Checks\n\n- The suite runs again.\n\n## Out of scope\n\nThe client's other releases.\n\n{materials}Approved: Journey {} — \"go\"\n",
         approved.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
     )
 }

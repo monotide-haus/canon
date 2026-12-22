@@ -13,8 +13,8 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use canon_model::{
-    Actor, ChangeId, Envelope, PlanReview, PlanVerdict, ProjectId, ProvenanceRef, RecordKind,
-    Review, ReviewId, RoleId,
+    Actor, ChangeId, Envelope, PlanReview, PlanVerdict, ProjectId, ProvenanceRef, RecordActivity,
+    RecordKind, Review, ReviewId, RoleId,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
@@ -728,7 +728,8 @@ fn brief_contract_45_a_round_canon_0_61_recorded_may_be_repeated_for_the_same_co
             RecordKind::Review,
             Utc::now(),
             Actor::new("r0", RoleId::parse("reviewer").unwrap()),
-        ),
+        )
+        .with_activity(RecordActivity::PlanReview),
         ProjectId::parse("demo").unwrap(),
         ChangeId::parse(CHANGE).unwrap(),
         "r0",
