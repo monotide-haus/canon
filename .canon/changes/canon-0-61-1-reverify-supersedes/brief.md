@@ -1,75 +1,58 @@
 ---
 kind: feature
 touches: []
-waive:
-  - rule: "prose.code-citation"
-    section: "intent"
-    reason: "function names, record fields and command names are the exact contract surface this change specifies"
-  - rule: "prose.code-citation"
-    section: "outcome"
-    reason: "function names, record fields and command names are the exact contract surface this change specifies"
-  - rule: "prose.code-citation"
-    section: "detail"
-    reason: "function names, record fields and command names are the exact contract surface this change specifies"
-  - rule: "prose.code-citation"
-    section: "acceptance"
-    reason: "function names, record fields and command names are the exact contract surface this change specifies"
-  - rule: "prose.code-citation"
-    section: "questions"
-    reason: "function names, record fields and command names are the exact contract surface this change specifies"
 ---
-# A later passing verify supersedes the earlier one at gate check, as progress counts it
+# A later passing verify supersedes the earlier one at gate check, as workflow progress counts it
 
-Source: `monotide-haus/canon#328` (2026-12-21, two cases in a consumer repository on canon 0.60.0). A step of a workflow was verified twice by the same workflow role: the first `workflows verify` recorded the digest of an artifact receipt, the receipt was committed later with different bytes, and the role verified again against the current file. `canon gate check` still reports `stale-evidence` on the first verify event, so the change can never become clean: the ledger is append-only and the only exits are rewriting the receipt back (which makes the second verify stale) or deleting the first event file. Base `0bfbf8708`. Files read: `crates/canon-cli/src/workflow/commands.rs` (`event_integrity_violations`, the `active_verify_events` map and the artifact re-check loop), `crates/canon-cli/src/workflow/progress.rs` (`replay_tracks`, `Track.verified_roles`), `crates/canon-cli/src/workflow/write.rs` (`write_event`, `EventCall::Verify`).
+Source: `monotide-haus/canon#328` (2026-12-21, two cases in a consumer repository on canon 0.60.0).
 
 ## Intent
 
-Progress already counts only the verifications that settle a step now: `replay_tracks` keeps the latest passing verify of the step (`verified`), and under `verify.mode: all` the latest pass of each workflow role (`verified_roles`). The gate's artifact re-check does not: it keeps every passing verify since the step's last `done` in a list and re-hashes each one. An earlier verify whose artifact was legitimately revised and verified again therefore stays a violation forever. The gate must re-check the same set progress counts.
+A workflow step can be verified more than once. In both reported cases a role verified a step against an artifact receipt, the receipt was committed later with different bytes, and the role verified the step again against the current file. `canon workflows status` then shows the step verified by the latest pass. `canon gate check` still reports `stale-evidence` on the first verify, because it re-checks every passing verify since the step was last marked done. The ledger is append-only, so the change can never become clean: the only exits are rewriting the receipt back, which makes the second verify stale, or deleting the first event file by hand. The gate must re-check the same verifications that `canon workflows status` counts.
 
 ## Desired outcome
 
-==**After a step is verified again with a pass, `canon gate check` re-checks only the verifications progress counts: under `verify.mode: all` the latest pass of each workflow role, otherwise the latest pass of the step. A superseded pass no longer yields `stale-evidence` or `malformed-evidence`, and a stale or malformed counted pass still does.**==
+==**After a step is verified again with a pass, `canon gate check` re-checks only the verifications that settle the step now. A superseded pass no longer yields `stale-evidence` or `malformed-evidence`, and a stale or malformed pass that still counts does.**==
 
-- Under `verify.mode: all`, the latest pass of each other role of the step is kept and re-checked, as today.
-- Under any other mode, with or without a verifier role list and whatever `--workflow-role` each pass carries, the latest pass of the step supersedes every earlier one.
-- A `done`, `skip` or failing verify of the step clears the set, as today.
+- Under `verify.mode: all`, each workflow role's latest pass counts, as `canon workflows status` shows it. Another role's latest pass is kept and re-checked, as today.
+- Under any other mode, the latest pass of the step counts, whatever `--workflow-role` each pass carries and whether or not the step lists verifier roles.
+- A new `done`, a `skip` or a failing verify of the step clears the counted passes, as today.
 - No new command and no change to the record format: superseding is a reading of the existing events.
-- A later pass that records no evidence (where the step's verify evidence is optional) supersedes an earlier pass that recorded an artifact digest, so that artifact is no longer re-hashed. This is accepted: it is the pass progress counts.
-- The 0.61.1 CHANGELOG entry says that a ledger whose only violation was a superseded stale verify becomes clean.
+- A later pass that records no evidence, where the step's verify evidence is optional, supersedes an earlier pass that recorded an artifact. That artifact is then no longer re-checked. This is accepted, because the later pass is the one that settles the step.
+- The 0.61.1 changelog says that a ledger whose only violation was a superseded stale verify becomes clean on upgrade.
 
 ## User flow
 
-- F1: A role re-verifies a step after its artifact changed, and gate check counts only the new verification.
+- F1: A role verifies a step again after its artifact changed, and `canon gate check` counts only the verification that settles the step now.
 
 ## Step detail
 
-### F1 The gate re-checks the passes progress counts
+### F1 The gate re-checks the passes that settle the step
 
-Step 1: In `event_integrity_violations`, a passing verify of a step replaces the earlier passing verify that has the same key in the set the artifact re-check reads, instead of being added beside it. The key is the event's workflow role under `verify.mode: all` (an absent and an empty role are the same key) and one key for the whole step under any other mode. The order is the events' `seq` order the function already walks.
+Step 1: The user records `canon workflows verify` with a pass for a step that already has a passing verify since its last `done`. Under `verify.mode: all` the new pass replaces the earlier pass of the same workflow role; a pass without a role and a pass with an empty role are the same role. Under any other mode the new pass replaces the earlier pass of the step. Passes are ordered by their event sequence.
 
-Step 2: The artifact re-check of verify evidence runs over that set, so the step contributes at most one re-checked verify per key: the latest pass since the step's last `done`.
+Step 2: `canon gate check` re-checks the artifact evidence of the counted passes only. A step contributes at most one re-checked pass per role under `verify.mode: all`, and one under any other mode.
 
-Step 3 (failure): When a counted pass records a digest that no longer matches its artifact on disk, gate check reports `stale-evidence` on that event, as today; a malformed artifact reports `malformed-evidence`, as today. A superseded pass is reported for neither.
+Step 3 (failure): When a counted pass recorded an artifact whose bytes changed since, gate check reports `stale-evidence` on that event, as today. When the artifact no longer has the keys the step requires, it reports `malformed-evidence`, as today. A superseded pass is reported for neither.
 
-Step 4 (failure): The independence checks that run on every verify event (`WORKFLOW_SELF_VERIFY`, `WORKFLOW_VERIFY_SESSION_COLLISION`) still run on superseded events; superseding affects only the artifact re-check.
+Step 4 (failure): The checks that a verification came from another session and actor than the step's `done` (`WORKFLOW_SELF_VERIFY`), and that roles under `verify.mode: all` used distinct sessions (`WORKFLOW_VERIFY_SESSION_COLLISION`), still apply to every verify event, superseded ones included. Superseding changes only which artifacts are re-checked.
 
 ## Acceptance
 
-- Default mode, artifact verify evidence: role A passes with digest D1, the artifact changes to D2, role A passes again with D2. `canon gate check` reports no `stale-evidence` for the step.
+- Default mode, artifact verify evidence: role A passes with artifact bytes D1, the artifact changes to D2, role A passes again with D2. `canon gate check` reports no `stale-evidence` for the step.
 - Same, then the artifact changes to D3 without a new verify: gate check reports `stale-evidence` on the second verify event only.
-- Same as the first, but the second pass writes an artifact that breaks the step's `requiredKeys` after it is recorded: gate check reports `malformed-evidence` on the second event only.
-- Default mode with roles A and B in the verifier list: A passes (D1), the artifact changes, B passes from another session (D2). Gate check reports nothing for A's event, as progress counts only B's pass.
-- `verify.mode: all` with roles A and B, each verifying from its own session: A passes (artifact a1), B passes (artifact b1), a1 changes, A passes again from a third session. Gate check reports nothing for either of A's events or B's event; when b1 then changes, it reports `stale-evidence` on B's event only.
-- A step without a verifier role list: a pass with `--workflow-role x` and a later pass with no role, the first stale: no `stale-evidence`.
+- Same as the first case, but after the second pass the artifact loses a key the step requires: gate check reports `malformed-evidence` on the second event only.
+- Default mode with roles A and B in the verifier list: A passes with D1, the artifact changes, B passes from another session with D2. Gate check reports nothing for A's event.
+- `verify.mode: all` with roles A and B, each verifying from its own session: A passes on artifact a1, B passes on artifact b1, a1 changes, A passes again from a third session. Gate check reports nothing for A's first event, A's second event or B's event. When b1 then changes, it reports `stale-evidence` on B's event only.
+- A step without a verifier role list: a pass with `--workflow-role x` and a later pass with no role, the first one stale: gate check reports no `stale-evidence`.
 - A superseded pass recorded by the session that marked the step done still yields `WORKFLOW_SELF_VERIFY`.
-- The same ledgers through `canon gate check --diff <range> --change <slug>` give the same answers.
-- A failing verify or a new `done` after the passes clears them, as today (existing tests keep passing).
+- `canon gate check --diff <range> --change <slug>` gives the same answers on the same ledgers.
+- A failing verify or a new `done` after the passes clears them, as today.
 
 ## Questions and assumptions
 
-- Assumption: under `verify.mode: all` an absent `workflow_role` and an empty one are the same role, as `replay_tracks` treats them.
-- Assumption: superseding follows progress, not the actor or the session: under `verify.mode: all` the seat is the role, so a different person of the same role verifying again takes the seat; under any other mode one pass settles the step, so the latest pass is the one that counts.
+- Assumption: superseding follows what `canon workflows status` counts, not the actor or the session. Under `verify.mode: all` the seat is the role, so another person of the same role verifying again takes the seat. Under any other mode one pass settles the step, so the latest pass counts.
 
 ## Out of scope
 
-- `#327` (supersede a verify without a new verify), `#348` (two clones assign the same `seq`), and `#349` (binding a workflow role to the writer).
+- `#327` (retiring a verify without a new verify), `#348` (two clones give the same event sequence number) and `#349` (binding a workflow role to the writer).
