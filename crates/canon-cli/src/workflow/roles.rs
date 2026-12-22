@@ -51,10 +51,11 @@ pub struct RoleRule {
 impl RoleRule {
     fn fits_canon_role(&self, writer: &Actor) -> bool {
         self.canon_roles.is_empty()
-            || writer
-                .role
-                .as_ref()
-                .is_some_and(|role| self.canon_roles.iter().any(|allowed| allowed == role.as_str()))
+            || writer.role.as_ref().is_some_and(|role| {
+                self.canon_roles
+                    .iter()
+                    .any(|allowed| allowed == role.as_str())
+            })
     }
 
     fn fits_actor(&self, writer: &Actor) -> bool {
@@ -306,7 +307,10 @@ pub fn compose(
             }
         }
         rules.roles.push(own);
-        if rules.canon_roles(role).is_some_and(|common| common.is_empty()) {
+        if rules
+            .canon_roles(role)
+            .is_some_and(|common| common.is_empty())
+        {
             problems.push((
                 format!("{at}/as"),
                 format!(
@@ -652,20 +656,18 @@ impl<'c> Judged<'c> {
             .hint(atip::Hint::text(format!(
                 "have the {role} record it: `{command}`"
             )));
-            return Err(
-                if broken.iter().all(|rule| rule.fits_canon_role(writer)) {
-                    refusal.field("/actor")
-                } else {
-                    refusal.field("/as").expected(
-                        effective
-                            .rules
-                            .canon_roles(role)
-                            .into_iter()
-                            .flatten()
-                            .map(str::to_string),
-                    )
-                },
-            );
+            return Err(if broken.iter().all(|rule| rule.fits_canon_role(writer)) {
+                refusal.field("/actor")
+            } else {
+                refusal.field("/as").expected(
+                    effective
+                        .rules
+                        .canon_roles(role)
+                        .into_iter()
+                        .flatten()
+                        .map(str::to_string),
+                )
+            });
         }
         for group in self.groups.iter().filter(|group| group.holds(role)) {
             let holding: Vec<(&Held<'_>, Shared<'_>)> = self
@@ -785,8 +787,7 @@ impl<'c> Judged<'c> {
                 cost: String::new(),
             };
         }
-        let reopens =
-            super::progress::reopened_by_done(held.effective, self.events, held.step());
+        let reopens = super::progress::reopened_by_done(held.effective, self.events, held.step());
         let mut cost = String::new();
         if !reopens.is_empty() {
             cost.push_str(&format!("; the new `done` reopens {}", reopens.join(", ")));

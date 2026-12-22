@@ -434,11 +434,7 @@ fn workflow_roles_02_check_refuses_a_malformed_rule_at_its_pointer() {
         ("as: implementer", "as: []", "/roles/implementer/as"),
         ("rev-.*", "rev-(", "/roles/reviewer/actor"),
         ("- [implementer, owner]", "- [implementer]", "/separate/0"),
-        (
-            "- [implementer, owner]",
-            "- [owner, owner]",
-            "/separate/0",
-        ),
+        ("- [implementer, owner]", "- [owner, owner]", "/separate/0"),
         (
             "- [implementer, owner]",
             "- [implementer, ownr]",
@@ -689,14 +685,7 @@ fn workflow_roles_10_replaced_and_reopened_records_hold_no_role() {
     // The coordinator's own `ship` as implementer is what this replaces.
     assert_ok(&done(r, COORDINATOR, RULED_WF, "ship", "owner", &[]));
     // Its `ship` as owner is what this reopens.
-    let rebuilt = assert_ok(&done(
-        r,
-        COORDINATOR,
-        RULED_WF,
-        "build",
-        "implementer",
-        &[],
-    ));
+    let rebuilt = assert_ok(&done(r, COORDINATOR, RULED_WF, "build", "implementer", &[]));
     assert_eq!(rebuilt["data"]["reopened"], json!(["ship"]), "{rebuilt}");
     assert_eq!(gate(r, SEPARATION), [""; 0]);
 }
