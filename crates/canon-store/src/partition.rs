@@ -530,7 +530,9 @@ mod tests {
     #[test]
     fn sort_records_orders_ties_by_the_digest() {
         let finding = |at: &str, seq: u32, note: &str| {
-            RawRecord(json!({"kind": "finding", "change_id": "x", "round": 1, "seq": seq, "at": at, "note": note}))
+            RawRecord(
+                json!({"kind": "finding", "change_id": "x", "round": 1, "seq": seq, "at": at, "note": note}),
+            )
         };
         let records = vec![
             finding("2026-01-02T00:00:00Z", 1, "a"),
@@ -549,7 +551,6 @@ mod tests {
             assert_eq!(bodies(&sorted), bodies(&expected));
         }
     }
-
 
     #[test]
     fn finding_name_is_change_round_seq_unpadded() {
