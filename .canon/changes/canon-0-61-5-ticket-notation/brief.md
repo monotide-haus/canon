@@ -72,3 +72,5 @@ Assumed:
 - Rewriting older records.
 - The numbers of issues and pull requests, which keep their `#`.
 - The spelling on the ticket service's pages and in its messages.
+
+Approved: journey 2026-12-22T20:25:20Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAFNSSD5WQ27XQNC3ZRGYDZF)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAFNSSD5WQ27XQNC3ZRGYDZF) (code tree 037a7bdfad0621742e2f1f662909fb0350d3ba30) (brief sha256:22746db4c99f0b7ced839d2032c7ced6d63560f476a7ff49a5d410446af553fa)
