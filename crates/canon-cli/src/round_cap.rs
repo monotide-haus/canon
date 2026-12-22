@@ -125,9 +125,18 @@ pub fn record_corrupt(message: &str) -> CliError {
 
 /// The refusal of a round-taking write whose read of a store fails: an entry the store refuses to read (a symlink, a
 /// misplaced file) is a record that does not read (`RECORD_CORRUPT`, with `consequence` after its detail); a store that
-/// cannot be read at all (permissions, I/O) is the read error of the repository.
+/// cannot be read at all (permissions, I/O, also when the store reports it as a failed scan) is the read error of the
+/// repository.
 pub fn store_unreadable(error: canon_store::tier::StoreError, consequence: &str) -> CliError {
     match error {
+        canon_store::tier::StoreError::Policy(detail)
+            if matches!(
+                crate::read_cause::of_text(&detail),
+                crate::read_cause::Cause::Denied | crate::read_cause::Cause::Unavailable
+            ) =>
+        {
+            crate::read_cause::repo_error(format!("the ledger: {detail}"))
+        }
         canon_store::tier::StoreError::Policy(detail) => {
             record_corrupt(&format!("the ledger: {detail}; {consequence}"))
         }
@@ -339,4 +348,33 @@ pub fn ship_violations(repo: &Path, ctx: &GateContext, changes: &[ChangeId]) -> 
         ctx,
         canon_gate::review_round_cap::change_violations(ctx, changes),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::store_unreadable;
+    use canon_store::tier::StoreError;
+
+    fn code_of(detail: &str) -> String {
+        store_unreadable(StoreError::Policy(detail.to_string()), "nothing was written")
+            .code()
+            .to_string()
+    }
+
+    #[test]
+    fn a_review_store_scan_the_system_refuses_or_fails_is_a_repository_read_error_not_a_corrupt_record() {
+        assert_eq!(
+            code_of("failed to scan `.canon/ledger/kind=review`: IO error for operation on .canon/ledger/kind=review: Permission denied (os error 13)"),
+            "REPO_DENIED"
+        );
+        #[cfg(unix)]
+        assert_eq!(
+            code_of("failed to scan `.canon/archive/kind=review`: IO error for operation on .canon/archive/kind=review: Input/output error (os error 5)"),
+            "REPO_UNAVAILABLE"
+        );
+        assert_eq!(
+            code_of("`.canon/ledger/kind=review/x.json` is a symlink; the store does not follow links"),
+            "RECORD_CORRUPT"
+        );
+    }
 }
