@@ -1048,6 +1048,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
         code_tree: crate::reverify::CodeTreeMemo::lazy(),
         flow_changes: &flow_changes,
         workflows: crate::workflow::record::Workflows::lazy(repo, ctx.records(), &flow_changes),
+        flow_scenarios: crate::brief_check::FlowScenarios::lazy(repo, &ctx.scenario_states),
         junit_evidence: junit_index(&ctx),
         junit_totals: std::cell::RefCell::new(BTreeMap::new()),
         unreadable: std::cell::RefCell::new(BTreeSet::new()),
@@ -1111,7 +1112,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     // every count below would describe specs the files no longer say, so
     // the step that unblocks it is the only step. A root still on the
     // pre-0.17 layout is never read: `canon migrate` moves it (0.17 D1).
-    let unrefreshable = crate::inventory::unrefreshable_roots(repo);
+    let unrefreshable = crate::inventory::unrefreshable_roots(repo, ctx.records());
     if !unrefreshable.is_empty() {
         let quote = |roots: &[&crate::inventory::UnrefreshableRoot]| {
             roots
@@ -1569,6 +1570,7 @@ struct Derived<'a> {
     code_tree: crate::reverify::CodeTreeMemo,
     flow_changes: &'a crate::brief_check::FlowChangesIndex,
     workflows: crate::workflow::record::Workflows<'a>,
+    flow_scenarios: crate::brief_check::FlowScenarios<'a>,
     /// The JUnit reports the latest evidence of each scenario binds ([`junit_index`]).
     junit_evidence: BTreeMap<(String, String), JunitEvidence>,
     /// `(tests, failures)` per report digest, read once per run; `None` for a report that cannot be read.
@@ -1634,12 +1636,7 @@ fn summarize(
     // a pending draft is shown, never judged.
     let governing = crate::brief::governing(repo, ctx, derived.flow_changes, subject, &changes);
     let one = |change: &ChangeId| {
-        brief_with_findings(
-            repo,
-            &ctx.change_states,
-            subject,
-            std::slice::from_ref(change),
-        )
+        brief_with_findings(repo, ctx, derived, subject, std::slice::from_ref(change))
     };
     let mut briefs: Vec<BriefStatus> = governing
         .governed
@@ -1683,7 +1680,7 @@ fn summarize(
         .governed
         .iter()
         .filter(|(_, reason)| *reason == crate::brief::Reason::Tagged)
-        .flat_map(|(change, _)| flow_steps(ctx, joins, repo, change, distinct_actor))
+        .flat_map(|(change, _)| flow_steps(ctx, joins, repo, derived, change, distinct_actor))
         .collect();
     let evidence = evidence_totals(repo, &counted, derived);
     let approval = latest_approval(ctx, &briefs);
@@ -1762,13 +1759,14 @@ fn summarize(
 }
 
 /// [`SubjectSummary::flow`]: each step of `change`'s brief, joined to its
-/// scenarios through [`crate::brief_check::flow_scenarios`] (the one
+/// scenarios through [`crate::brief_check::FlowScenarios`] (the one
 /// `@flow:` lookup the brief rules also read) and to their evidence and
 /// review state through the gate's own joins.
 fn flow_steps(
     ctx: &GateContext,
     joins: &Joins,
     repo: &Path,
+    derived: &Derived<'_>,
     change: &ChangeId,
     distinct_actor: bool,
 ) -> Vec<FlowStep> {
@@ -1776,7 +1774,8 @@ fn flow_steps(
     if ids.is_empty() {
         return Vec::new();
     }
-    let index = crate::brief_check::flow_scenarios(repo, change).unwrap_or_default();
+    // With a spec root that cannot be read, no step has a scenario.
+    let index = derived.flow_scenarios.of(change).ok();
     // The first record per id wins, as the linear search it replaces did.
     let mut known: BTreeMap<&str, &Scenario> = BTreeMap::new();
     for scenario in latest_scenarios(ctx) {
@@ -1787,7 +1786,7 @@ fn flow_steps(
     ids.into_iter()
         .map(|id| {
             let scenarios: Vec<FlowScenarioState> = index
-                .get(&id)
+                .and_then(|index| index.get(&id))
                 .into_iter()
                 .flatten()
                 .map(|found| {
@@ -1836,19 +1835,24 @@ fn flow_steps(
 /// does not exist yet.
 fn brief_with_findings(
     repo: &Path,
-    states: &[canon_model::ChangeState],
+    ctx: &GateContext,
+    derived: &Derived<'_>,
     subject: &Subject,
     changes: &[ChangeId],
 ) -> Option<BriefStatus> {
-    let mut brief = crate::brief::brief_of(repo, states, subject, changes)?;
+    let mut brief = crate::brief::brief_of(repo, &ctx.change_states, subject, changes)?;
     if let (true, Some(change)) = (brief.brief_exists, changes.last()) {
         let building = matches!(
             subject.status,
             SubjectStatus::Building | SubjectStatus::Verifying | SubjectStatus::Shipped
         );
-        if let Some((counts, rules)) =
-            crate::brief_check::status_report(repo, states, change, building)
-        {
+        if let Some((counts, rules)) = crate::brief_check::status_report(
+            repo,
+            &ctx.change_states,
+            &derived.flow_scenarios,
+            change,
+            building,
+        ) {
             brief.findings = Some(counts);
             brief.advisory_rules = rules;
         }

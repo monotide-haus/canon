@@ -1387,7 +1387,11 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         }
     };
     if let (Some(project), Some(scenario)) = (&args.project_id, &args.scenario_id) {
-        if let Some(error) = crate::scenario_state::closed_refusal(&repo, project, scenario) {
+        if let Some(error) = crate::scenario_state::closed_refusal(
+            &gate_context.scenario_states,
+            project,
+            scenario,
+        ) {
             return error.emit(&args.full(), args.json);
         }
     }

@@ -303,7 +303,7 @@ pub fn run_check(
     let checks = canon_gate::check_set(release);
     // An index the `.feature` edits are not in grades specs that no longer
     // exist (0.16 M6): fail closed, one violation per unrefreshable root.
-    let unrefreshable = crate::inventory::unrefreshable_roots(&repo)
+    let unrefreshable = crate::inventory::unrefreshable_roots(&repo, gate_context.records())
         .into_iter()
         .map(|root| root.violation(""));
     // A chore approved on a subject asks for the suite again (0.22 D2): a

@@ -1423,7 +1423,7 @@ pub fn run_move(
         .into_iter()
         .collect();
 
-    // The brief checks below run only for a ship or a reopen, which loaded the context.
+    // The brief checks of a reopen and a ship run only with the context loaded.
     let states: &[canon_model::ChangeState] = gate_context
         .as_ref()
         .map_or_default(|ctx| ctx.change_states.as_slice());
@@ -1437,13 +1437,13 @@ pub fn run_move(
     // The same decision `canon gate check` fails on (0.16 M6): shipping on
     // an index the `.feature` edits are not in would ship ungraded specs.
     if ships {
-        blocking.extend(
-            crate::inventory::unrefreshable_roots(&repo)
-                .into_iter()
-                .map(|root| root.violation("verifying → shipped: ")),
-        );
-        blocking.extend(brief_check_violations(&repo, states, subject_id, &judged));
         if let Some(ctx) = &gate_context {
+            blocking.extend(
+                crate::inventory::unrefreshable_roots(&repo, ctx.records())
+                    .into_iter()
+                    .map(|root| root.violation("verifying → shipped: ")),
+            );
+            blocking.extend(brief_check_violations(&repo, ctx, subject_id, &judged));
             blocking.extend(crate::reverify::chore_violations(
                 &repo, ctx, &code_tree, &subject,
             ));
@@ -2067,14 +2067,16 @@ fn divergent_cells(
 /// change with no such brief, a pre-0.19 brief, or no blocker.
 fn brief_check_violations(
     repo: &Path,
-    states: &[canon_model::ChangeState],
+    ctx: &GateContext,
     subject_id: &SubjectId,
     judged: &[ChangeId],
 ) -> Vec<Violation> {
+    let flows = crate::brief_check::FlowScenarios::lazy(repo, &ctx.scenario_states);
     judged
         .iter()
         .filter_map(|change| {
-            let findings = crate::brief_check::guard_blockers(repo, states, change);
+            let findings =
+                crate::brief_check::guard_blockers(repo, &ctx.change_states, &flows, change);
             if findings.is_empty() {
                 return None;
             }

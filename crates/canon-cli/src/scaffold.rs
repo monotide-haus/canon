@@ -383,6 +383,9 @@ struct Planner {
     corpus: Vec<BTreeSet<String>>,
     /// The flow's tag value, or the refusal: the brief is old-format (`true`) or the flow cannot be resolved.
     flows: HashMap<FlowKey, Result<String, (bool, String)>>,
+    /// The ledger's decisions on changes and scenarios, read when the first item asks: a run writes `.feature` files only.
+    change_states: std::cell::OnceCell<Vec<canon_model::ChangeState>>,
+    scenario_states: std::cell::OnceCell<Vec<canon_model::ScenarioState>>,
 }
 
 impl Planner {
@@ -396,6 +399,8 @@ impl Planner {
             roots,
             corpus,
             flows: HashMap::new(),
+            change_states: std::cell::OnceCell::new(),
+            scenario_states: std::cell::OnceCell::new(),
         })
     }
 
@@ -406,8 +411,10 @@ impl Planner {
             Some(flow) => {
                 // A deferred or dropped change (`canon changes defer|drop`) takes no new flow-tagged scenario (0.42).
                 if let Some(error) = spec.change.as_ref().and_then(|change| {
-                    let states = crate::change_state::local_states(&self.repo_root);
-                    crate::change_state::closed_refusal(&states, change)
+                    let states = self
+                        .change_states
+                        .get_or_init(|| crate::change_state::local_states(&self.repo_root));
+                    crate::change_state::closed_refusal(states, change)
                 }) {
                     return Err(error.field("/change"));
                 }
@@ -507,9 +514,10 @@ impl Planner {
 
         for (root, tags) in self.roots.iter().zip(&self.corpus) {
             if path_under_root(&feature_path, &root.root) {
-                if let Some(err) =
-                    crate::scenario_state::closed_refusal(&self.repo_root, &root.id, tag)
-                {
+                let states = self
+                    .scenario_states
+                    .get_or_init(|| crate::scenario_state::local_states(&self.repo_root));
+                if let Some(err) = crate::scenario_state::closed_refusal(states, &root.id, tag) {
                     return Err(err.field("/id"));
                 }
             }
