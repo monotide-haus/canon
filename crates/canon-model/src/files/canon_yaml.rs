@@ -58,9 +58,9 @@ pub struct RoadmapSection {
     /// Repository-relative path to the roadmap JSON document (default `spec/roadmap.json`).
     #[serde(default = "default_roadmap_path")]
     pub path: PathBuf,
-    /// Repository-relative path to the status snapshot JSON document (default `Some("spec/status.json")`).
-    /// Explicit `null` disables status verification while keeping roadmap verification active.
-    #[serde(default = "default_roadmap_status_path")]
+    /// Repository-relative path to a status snapshot JSON document to verify (default `null`: none is verified, 0.61.3).
+    /// A repository that tracks one names it here, for example `spec/status.json`.
+    #[serde(default)]
     pub status_path: Option<PathBuf>,
     /// Maximum allowed age window in hours for `status.generatedAt` (default `48`, minimum `1`).
     #[serde(default = "default_max_status_age_hours")]
@@ -78,7 +78,7 @@ impl Default for RoadmapSection {
     fn default() -> Self {
         Self {
             path: default_roadmap_path(),
-            status_path: default_roadmap_status_path(),
+            status_path: None,
             max_status_age_hours: default_max_status_age_hours(),
             require_present: false,
             status_self_files: default_status_self_files(),
@@ -89,11 +89,6 @@ impl Default for RoadmapSection {
 /// Default roadmap document path (`spec/roadmap.json`).
 pub fn default_roadmap_path() -> PathBuf {
     PathBuf::from("spec/roadmap.json")
-}
-
-/// Default status snapshot path (`Some("spec/status.json")`).
-pub fn default_roadmap_status_path() -> Option<PathBuf> {
-    Some(PathBuf::from("spec/status.json"))
 }
 
 /// Default maximum age window in hours (`48`).
