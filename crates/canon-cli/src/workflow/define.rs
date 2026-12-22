@@ -1601,9 +1601,9 @@ fn separate_required_branches(effective: &Effective) -> Vec<(&Step, Vec<Branch<'
             .iter()
             .filter(|(_, held, required)| {
                 !required.is_empty()
-                    && judged.iter().any(|(_, other, others)| {
-                        !others.is_empty() && held.is_disjoint(other)
-                    })
+                    && judged
+                        .iter()
+                        .any(|(_, other, others)| !others.is_empty() && held.is_disjoint(other))
             })
             .map(|(start, _, required)| (*start, required.clone()))
             .collect();

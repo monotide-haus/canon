@@ -428,7 +428,8 @@ pub(crate) fn usage_parts(error: &clap::Error, root: &clap::Command) -> (String,
         hint = "`--kind` takes `run` or `trajectory`; `session` and `event` are removed, and `canon migrate` deletes the records of those kinds an older canon stored: `canon purge --kind run --before <date>`".to_string();
     }
     if let Some(option) = schema_named {
-        hint = format!("{option} is the option to type: the word typed is its `--input` key; {hint}");
+        hint =
+            format!("{option} is the option to type: the word typed is its `--input` key; {hint}");
     }
     (joined, usage.hint(atip::Hint::text(hint)))
 }
