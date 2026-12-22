@@ -4,7 +4,7 @@ touches: []
 ---
 # A caller with its own JWT exchanges it for a records repository token
 
-Source: `rhodeve/pelago` pull request 1186, architecture spec section `#vcs-canon-peltide`; guillotine 1148, option a (provisional approval, 2026-12-22).
+Source: the architecture specification of the first consumer, an installation that runs its own jobs, and the owner's decision of 2026-12-22 to let its runner exchange its own token.
 
 ## Intent
 
@@ -86,7 +86,7 @@ UPSTREAM_UNAVAILABLE                the JWKS address cannot be read
 
 Step 2 (failure): A JWT never makes, archives or changes a repository.
 
-Step 3 (failure): Beside `github-actions`, a token of an issuer no `jwt` entry names is judged as a GitHub Actions token.
+Step 3 (failure): The table is for `jwt` entries. Beside `github-actions`, a token of any other issuer is judged as a GitHub Actions token and gets the answers of today.
 
 ## Acceptance
 
@@ -103,17 +103,22 @@ Step 3 (failure): Beside `github-actions`, a token of an issuer no `jwt` entry n
 - F2: The install guide shows the entry and the exchange, with no consumer's names.
 - F3: Each listed case answers its code, and Forgejo holds no new token.
 - F3: Another organization's repository is refused, and so is a same-named repository `enable` did not make.
-- F3: While one issuer's address is unreachable, a GitHub Actions job still gets its token.
+- F3: While one issuer's address hangs or is unreachable, a GitHub Actions job and a caller of another issuer get their tokens without waiting for it.
 
 ## Questions and assumptions
 
 - Assumption: `owners` also limits JWT callers. A new organization is added there and the server restarted, because `canon remote enable` already requires it.
-- Assumption: the request keeps its `<organization>:<name>` form. The organization part is only compared with the claim.
+- Assumption: the request keeps its `<organization>:<name>` form. The organization part is only compared with the claim, so a relay names the organization in the request.
 - Assumption: a JWT reaches every records repository of its organization, and a land value lands in any of them. The issuer decides who gets one.
+- Assumption: each listed issuer is trusted for every organization in `owners`. An operator who serves organizations that do not trust one issuer runs a second server.
+- Assumption: a JWT can be exchanged again until it expires, and each exchange gives a new token. Removing a key from the JWKS stops new exchanges and does not revoke tokens already issued.
 - Assumption: the JWKS address may be plain http inside an installation. The operator secures that path.
 - Assumption: keys are read from that address without issuer discovery, so the issuer may be any string.
 
 ## Out of scope
+
+- Records kept in an organization other than the product repository's owner: the CLI asks for `<product owner>:<name>`, so a token for another organization is of no use to it.
+- A warning before the stored token expires: `canon remote login` keeps no expiry for it, so the caller exchanges again after the server's token lifetime.
 
 The consumer spec also expects these:
 
