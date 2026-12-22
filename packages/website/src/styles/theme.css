@@ -62,6 +62,10 @@ header.header {
   color: var(--sl-color-gray-1);
 }
 
+.sl-menu-button:has(~ :popover-open) {
+  background-color: var(--sidebar-accent);
+}
+
 #starlight__search .pagefind-ui__search-input,
 mobile-starlight-toc .toggle {
   border-color: var(--sl-color-gray-4);
@@ -85,6 +89,10 @@ starlight-lang-select select {
 
 .sidebar-content a {
   border-radius: var(--radius-sm);
+}
+
+.sidebar-content a:not([aria-current="page"], :hover) {
+  color: color-mix(in oklab, var(--sidebar-foreground) 80%, var(--sidebar));
 }
 
 .sidebar-content a[aria-current="page"],

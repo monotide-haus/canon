@@ -251,16 +251,10 @@ body.lp {
   color: var(--muted-foreground);
 }
 
-/* A stop: one deep red for the Merge blocked badge, the failed dot and the gate
-   step. Mixed in HSL, which keeps the saturation a mix in oklch drains from the
-   theme's pale dark-scheme red. */
-.pr-badge,
-.is-fail .check-dot,
-.is-gate .tl-badge {
-  background: color-mix(in hsl, var(--destructive) 52%, var(--destructive-foreground));
-}
-
+/* The one filled stop: a deep red that carries text. Mixed in HSL, which keeps
+   the saturation a mix in oklch drains from the theme's pale dark-scheme red. */
 .pr-badge {
+  background: color-mix(in hsl, var(--destructive) 52%, var(--destructive-foreground));
   display: inline-flex;
   align-items: center;
   height: calc(52 * var(--u));
@@ -305,6 +299,10 @@ body.lp {
   background: var(--success);
 }
 
+.is-fail .check-dot {
+  background: var(--destructive);
+}
+
 .check-name {
   font-weight: 600;
   white-space: nowrap;
@@ -338,7 +336,7 @@ body.lp {
 }
 
 .check-d > summary:hover {
-  background: var(--accent);
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
 }
 
 .check-d[open] .check-chev {
@@ -513,8 +511,9 @@ body.lp {
 }
 
 .is-gate .tl-badge {
-  color: var(--foreground);
-  border-color: transparent;
+  color: var(--destructive);
+  border-color: color-mix(in oklab, var(--destructive) 55%, transparent);
+  background: var(--destructive-soft);
 }
 
 .tl-body {
@@ -835,7 +834,7 @@ body.lp {
 }
 
 .docs-list a:hover {
-  background: var(--accent);
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
 }
 
 .docs-list a:hover .docs-title {

@@ -193,8 +193,8 @@ components:
     rounded: "{rounded.round}"
     size: "40px"
   timeline-badge-gate:
-    backgroundColor: "color-mix(in hsl, {colors.destructive} 52%, {colors.destructive-foreground})"
-    textColor: "{colors.foreground}"
+    backgroundColor: "{colors.destructive-soft}"
+    textColor: "{colors.destructive}"
   matrix-panel:
     backgroundColor: "{colors.card}"
     textColor: "{colors.muted-foreground}"
@@ -217,7 +217,7 @@ components:
     textColor: "{colors.foreground}"
     padding: "16px 22px"
   docs-list-row-hover:
-    backgroundColor: "{colors.accent}"
+    backgroundColor: "color-mix(in oklab, {colors.foreground} 7%, transparent)"
   nav-link:
     textColor: "{colors.muted-foreground}"
   nav-link-hover:
@@ -270,7 +270,7 @@ canon has no colour of its own. Every colour on the site is a role of the Tide t
 - **Docs:** Starlight's switch (light, dark, auto) decides. `ThemeProvider.astro` inlines `scheme-class.js` after Starlight's own head script, which sets the `dark` class from `data-theme` before the first paint and follows every later change. Expressive Code's two themes follow the same class (github-light-default, github-dark-default).
 
 ### Primary
-- **Gate Red** (destructive): the failing check's dot, the Merge blocked badge and the gate event's badge, all three filled with one deep red (`destructive` mixed 52% with `destructive-foreground` in HSL) under `foreground` text; the ring in the badge pulse; and danger asides (`destructive-soft` ground, `destructive-ink` title). It is the one verdict on the first viewport.
+- **Gate Red** (destructive): the failing check's dot (`destructive`); the Merge blocked badge, the one filled stop, in a deep red (`destructive` mixed 52% with `destructive-foreground` in HSL) under `foreground` text; the gate event's badge (`destructive` icon on `destructive-soft`); the ring in the badge pulse; and danger asides (`destructive-soft` ground, `destructive-ink` title). It is the one verdict on the first viewport.
 - **Passed Green** (success): passed check dots, "Yes" capability cells, the check marks in what canon proves, the Copy button's copied state, and tip aside titles (`success-ink`).
 - **Pending Amber** (warning): "Partial" capability cells, the ring a check dot resolves from, and caution asides (`warning-soft` ground, `warning-ink` title). Its hue stands well apart from Gate Red.
 - **Waiting Grey** (`muted-foreground` at 60%): the dot of a check that has not run (deploy).
@@ -281,7 +281,7 @@ canon has no colour of its own. Every colour on the site is a role of the Tide t
 - **Muted** (muted): the docs' table header, aside, card and search ground; inline code.
 - **Sidebar** (sidebar): the docs sidebar; `sidebar-accent` fills the current page.
 - **Secondary** (secondary): the Copy button's fill.
-- **Accent** (accent): hover washes on docs-list rows and the gate row.
+- **Hover wash** (`foreground` at 7%): docs-list rows and the gate row.
 - **Canon Row Tint** (foreground mixed 6% into card): the canon row in the comparison table.
 - **Border** (border): panel edges, header rules and row dividers. There is one line tone.
 - **Control Edge** (input): the edge of something to press or type in, the theme's control edge (Starlight's `--sl-color-gray-4`); `muted-foreground` on hover.
@@ -368,12 +368,12 @@ The hero's signature: a pull request `agent/feat-cart → main` with four checks
 - **Container:** Card ground, 1px Border edge, hero-panel radius, clipped.
 - **Branch line:** Mona Sans 650 with a stroked arrow icon between head and base, a 1px rule below.
 - **Merge blocked badge:** deep Gate Red fill with `foreground` 600 text, hero-field radius; the word is the state.
-- **Check rows:** a status dot (Passed Green, Gate Red, or Waiting Grey), the check name in 600, an em dash, and the summary in secondary text; a chevron at the end. Rows are separated by a 1px rule. Only the canon gate row is a real `<details>` that toggles; its hover is an Accent wash and its chevron rotates 180° when open. The other chevrons are markers only.
+- **Check rows:** a status dot (Passed Green, Gate Red, or Waiting Grey), the check name in 600, an em dash, and the summary in secondary text. Rows are separated by a 1px rule. Only the canon gate row is a real `<details>` that toggles; its hover is the Hover wash, and it alone has a chevron, which rotates 180° when open.
 - **Expanded log:** an inset well inside the row (Ground, 1px Border, hero-log radius), Geist Mono log lines with hanging indent, ending in `exit 1`.
 
 ### Timeline Item
 The loop rendered as a pull-request timeline of six events.
-- **Badge:** a 40px circle on Card with a 1px border and a 16px stroked icon (1.4 stroke) in secondary text. The gate event's badge is filled with the deep Gate Red and its icon turns `foreground`.
+- **Badge:** a 40px circle on Card with a 1px border and a 16px stroked icon (1.4 stroke) in secondary text. The gate event's badge has a `destructive` icon on `destructive-soft`, with a `destructive` border at 55%.
 - **Thread:** a 2px Border line joining one badge to the next, rounded 1px, beside the text.
 - **Body:** Title-role name linking its doc (underline on hover), then secondary-text lines at 62ch.
 
