@@ -4,7 +4,8 @@
 //!
 //! - `check` reads only: it validates every definition and the scale file, printing one line per problem with its file
 //!   and JSON Pointer (`WORKFLOW_CHECK_FAILED`, exit 1), then reports each version's lock state; a well-formed
-//!   definition that is not locked is `WORKFLOW_UNLOCKED`, one whose bytes changed `WORKFLOW_CHANGED` (exit 2).
+//!   definition that is not locked is `WORKFLOW_UNLOCKED`, one whose bytes changed `WORKFLOW_CHANGED` (exit 2). What a
+//!   locked version is only warned about goes to `data.warnings` and `meta.warnings` and changes no exit status.
 //! - `show` prints a version as written, or with `--effective` its steps after composition.
 //! - `status` prints where a change stands: its scale judgement, each followed workflow's steps, its events and tags.
 
@@ -45,7 +46,7 @@ pub struct VersionState {
     pub locked_digest: Option<String>,
 }
 
-/// `canon workflows check`: the problems, and each version's lock state.
+/// `canon workflows check`: the problems, the warnings, and each version's lock state.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkflowCheckReport {
@@ -58,6 +59,8 @@ pub struct WorkflowCheckReport {
     pub versions: Vec<VersionState>,
     /// Every problem, with its file and JSON Pointer.
     pub problems: Vec<Problem>,
+    /// What a version locked as it stands is reported for, with its file and JSON Pointer: nothing is refused.
+    pub warnings: Vec<Problem>,
 }
 
 impl crate::reports::Report for WorkflowCheckReport {}
@@ -87,6 +90,7 @@ pub fn check_report(defs: &Definitions) -> WorkflowCheckReport {
         steps: defs.effective.values().map(|e| e.steps.len()).sum(),
         versions: version_states(defs),
         problems: defs.problems.clone(),
+        warnings: defs.warnings.clone(),
     }
 }
 
@@ -112,6 +116,12 @@ pub fn run_check(repo: &Path, json: bool) -> u8 {
     }
     for problem in &report.problems {
         crate::say!(json, "{}", problem.line());
+    }
+    for warning in &report.warnings {
+        crate::json_out::warn(
+            "WORKFLOW_BRANCHES_REQUIRED",
+            format!("canon workflows check: warning: {}", warning.line()),
+        );
     }
     for version in &report.versions {
         if version.lock != "locked" {

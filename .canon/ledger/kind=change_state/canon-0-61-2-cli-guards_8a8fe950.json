@@ -1,0 +1,21 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "secretariat",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-22T12:09:55.927141431Z",
+  "authority": "delegation:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2#orchestrator",
+  "brief_digest": "sha256:67334ad13ac745086998944ba5ac24f0014e522cb07cc29e0f587e928985e258",
+  "change_id": "canon-0-61-2-cli-guards",
+  "code_tree": "3b81b2600c6bc8ff9553eedb205af69936d935bc",
+  "digest": "sha256:7076b5d9ad5720395ea7d17955fd79304899101df329a28734ca622f1242beaf",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 2 approve, no open blocker (review 01MAETCT0EKW77HSWAA3MZC4MV)",
+  "review_id": "01MAETCT0EKW77HSWAA3MZC4MV",
+  "schema": 3,
+  "state": "approved",
+  "words": "clean plan review: round 2 approve, no open blocker (review 01MAETCT0EKW77HSWAA3MZC4MV)"
+}

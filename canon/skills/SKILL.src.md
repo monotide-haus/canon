@@ -257,7 +257,8 @@ A role is guidance, not enforcement: `--role` on `evidence add` and
   the root's `x-canon.rolesForm` says so once. `canon schema <collection> --json` lists a collection's
   operations; `canon schema <operation> --json` (an id such as `findings.close`) is the call surface of one operation and nothing
   else: `arguments` (each a shared argument's name, or an object with `name`, `help`, `valueType`, a typed
-  `default`, `possibleValues`, `domain`, `repeatable`, and `cli` holding `position` (an operand), `valueName`, `short`, `env`), `constraints`
+  `default`, `possibleValues`, `domain`, `repeatable`, and `cli` holding `position` (an operand), `valueName`, `short`, `env`; an option's
+  `x-canon.option` is how it is typed, `--workflow-role` for `workflowRole`, and the paging arguments listed by name only are typed as named), `constraints`
   (`atMostOne`, `requires`, `forbids`), `errors`, `outputs`, `input` and `examples` (input documents, not command lines).
   A member at its default is absent. `--json` is always accepted, `--input` on every operation,
   `--fields` when an output has `fields`, and the codes `INPUT_INVALID` (with its `reason`),
