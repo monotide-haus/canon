@@ -1,0 +1,44 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-22T17:16:17.615170399Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-spec-backfill",
+    "canon-0-30-ledger-naming",
+    "canon-0-31-brief-format",
+    "canon-0-31-loop",
+    "canon-0-33-atip-l0",
+    "canon-0-47-storage-local-mode",
+    "ui-on-rhei-ui"
+  ],
+  "digest": "sha256:2c486cbd42abc6cc09e4e0c1a8633a214b4e6fff0702e4e4e8c1f1a3882f281f",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "reopen": {
+    "actor": {
+      "agent_id": "impl-0-49",
+      "role": "implementer",
+      "session_id": "s-0-49-impl"
+    },
+    "change": "canon-0-47-storage-local-mode",
+    "reason": "canon-0-49-atip-2: its scenarios move to the atip/2 codes, error.field pointers and registry members in the crate bump (brief approved via 단두대 #135)"
+  },
+  "schema": 2,
+  "status": "verifying",
+  "status_reason": {
+    "actor": {
+      "agent_id": "impl-0-49",
+      "role": "implementer",
+      "session_id": "s-0-49-impl"
+    },
+    "reason": "canon-0-49-atip-2: its scenarios move to the atip/2 codes, error.field pointers and registry members in the crate bump (brief approved via 단두대 #135)"
+  },
+  "subject_id": "report-generation",
+  "summary": "",
+  "title": "Report: generated-never-edited markdown and its drift gate"
+}
