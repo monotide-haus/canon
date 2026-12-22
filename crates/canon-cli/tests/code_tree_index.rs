@@ -9,6 +9,11 @@ use std::time::{Duration, SystemTime};
 use canon_cli::git_rev::{code_tree, TreeDiffer};
 use tempfile::TempDir;
 
+/// The name of a state and the step that makes it.
+type Named = (&'static str, fn(&Path));
+/// A conversion rule, and the file's bytes on disk, as committed, and after an edit.
+type Conversion<'a> = (&'a str, &'a [u8], &'a [u8], &'a [u8]);
+
 fn run(repo: &Path, envs: &[(&str, &Path)], args: &[&str]) -> Result<Vec<u8>, String> {
     let out = Command::new("git")
         .current_dir(repo)
@@ -461,7 +466,7 @@ fn a_conversion_that_the_index_does_not_know() {
 
     // A filter named by a tracked file, by an ignored one, by `.git/info` and by the user's file.
     let filter = |r: &Path| git(r, &["config", "filter.up.clean", "tr a-z A-Z"]);
-    let named: [(&str, fn(&Path)); 4] = [
+    let named: [Named; 4] = [
         ("tracked", |r| {
             write(r, ".gitattributes", "in/*.rs filter=up\n");
         }),
@@ -513,7 +518,7 @@ fn a_line_ending_setting_that_is_gone() {
 fn a_conversion_that_kept_the_size_and_is_gone_names_the_committed_blob() {
     // Two letters of two bytes each, in UTF-16LE and in UTF-8.
     let utf16 = [0x36_u8, 0x04, 0x36, 0x04];
-    let cases: [(&str, &[u8], &[u8], &[u8]); 2] = [
+    let cases: [Conversion; 2] = [
         (
             "filter=up",
             b"// filtered\n",
