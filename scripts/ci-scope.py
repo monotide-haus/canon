@@ -51,8 +51,8 @@ IGNORED_META_NAMES = frozenset(
 )
 
 # Non-Rust paths covered exclusively by their dedicated JS/Bun jobs and never
-# read by Rust tests. Note: `packages/website/**` is NOT listed here because
-# `docs_generated.rs` checks `packages/website/src/content/docs/**/cli.mdx`.
+# read by Rust tests. `packages/website/` is one too, except its pages under
+# `src/content/`, which `docs_generated.rs` and other Rust tests read.
 NON_RUST_ONLY_PATHS = (
     "packages/cli/",
     "packages/dashboard/",
@@ -75,6 +75,7 @@ ATIP_EXTRA_PATHS = (
 LAUNCHER_PATHS = (
     "packages/cli/",
     "packages/dashboard/",
+    "packages/website/",
     "package.json",
     "bun.lock",
     "bunfig.toml",
@@ -86,6 +87,13 @@ LAUNCHER_PATHS = (
 
 DASHBOARD_PATHS = (
     "packages/dashboard/",
+    "package.json",
+    "bun.lock",
+    ".github/workflows/test.yml",
+)
+
+WEBSITE_PATHS = (
+    "packages/website/",
     "package.json",
     "bun.lock",
     ".github/workflows/test.yml",
@@ -139,6 +147,8 @@ def _is_ignored_meta(path: str) -> bool:
 
 
 def _is_non_rust_only(path: str) -> bool:
+    if path.startswith("packages/website/"):
+        return not path.startswith("packages/website/src/content/")
     return _matches(path, NON_RUST_ONLY_PATHS) or _is_package_manifest(path)
 
 
@@ -252,6 +262,7 @@ def decide(
             atip_changed=True,
             launcher_changed=True,
             dashboard_changed=True,
+            website_changed=True,
             platformer_changed=True,
             audit_changed=True,
         )
@@ -319,6 +330,7 @@ def decide(
 
     launcher_changed = any(_matches(path, LAUNCHER_PATHS) or _is_package_manifest(path) for path in files)
     dashboard_changed = any(_matches(path, DASHBOARD_PATHS) for path in files)
+    website_changed = any(_matches(path, WEBSITE_PATHS) for path in files)
     platformer_changed = any(_matches(path, PLATFORMER_PATHS) for path in files)
     audit_changed = any(_matches(path, AUDIT_PATHS) or _is_package_manifest(path) for path in files)
 
@@ -330,6 +342,7 @@ def decide(
         atip_changed=atip_changed,
         launcher_changed=launcher_changed,
         dashboard_changed=dashboard_changed,
+        website_changed=website_changed,
         platformer_changed=platformer_changed,
         audit_changed=audit_changed,
     )
@@ -344,6 +357,7 @@ def _format_result(
     atip_changed: bool,
     launcher_changed: bool,
     dashboard_changed: bool,
+    website_changed: bool,
     platformer_changed: bool,
     audit_changed: bool,
 ) -> dict[str, object]:
@@ -361,6 +375,7 @@ def _format_result(
         "atip_changed": atip_changed,
         "launcher_changed": launcher_changed,
         "dashboard_changed": dashboard_changed,
+        "website_changed": website_changed,
         "platformer_changed": platformer_changed,
         "audit_changed": audit_changed,
     }
@@ -382,6 +397,7 @@ def main(argv: list[str] | None = None) -> int:
             atip_changed=True,
             launcher_changed=True,
             dashboard_changed=True,
+            website_changed=True,
             platformer_changed=True,
             audit_changed=True,
         )
@@ -398,7 +414,7 @@ def main(argv: list[str] | None = None) -> int:
         f"unit_duckdb={result['unit_duckdb']} "
         f"changed_tests={result['changed_tests']!r} "
         f"atip={result['atip_changed']} launcher={result['launcher_changed']} "
-        f"dashboard={result['dashboard_changed']} platformer={result['platformer_changed']} "
+        f"dashboard={result['dashboard_changed']} website={result['website_changed']} platformer={result['platformer_changed']} "
         f"audit={result['audit_changed']}"
     )
 
@@ -414,6 +430,7 @@ def main(argv: list[str] | None = None) -> int:
             handle.write(f"atip_changed={'true' if result['atip_changed'] else 'false'}\n")
             handle.write(f"launcher_changed={'true' if result['launcher_changed'] else 'false'}\n")
             handle.write(f"dashboard_changed={'true' if result['dashboard_changed'] else 'false'}\n")
+            handle.write(f"website_changed={'true' if result['website_changed'] else 'false'}\n")
             handle.write(f"platformer_changed={'true' if result['platformer_changed'] else 'false'}\n")
             handle.write(f"audit_changed={'true' if result['audit_changed'] else 'false'}\n")
     return 0

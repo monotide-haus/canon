@@ -1,0 +1,67 @@
+/* Starlight's own colour, shadow and font names, each set to a rhei-ui role
+   (themes/tide.css). The roles change with `.dark`; only the veil and the
+   shadows, drawn with the black `--stage`, also change their strength there.
+   Nothing else goes in this file: design-waivers.json waives it. */
+
+:root,
+::backdrop {
+  --sl-font: var(--f-sans);
+  --sl-font-mono: var(--f-mono);
+
+  --sl-color-white: var(--foreground);
+  --sl-color-gray-1: var(--foreground);
+  --sl-color-gray-2: var(--muted-foreground);
+  --sl-color-gray-3: var(--muted-foreground);
+  --sl-color-gray-4: var(--input);
+  --sl-color-gray-5: var(--border);
+  --sl-color-gray-6: var(--muted);
+  --sl-color-gray-7: var(--muted);
+  --sl-color-black: var(--background);
+
+  --sl-color-accent-low: var(--secondary);
+  --sl-color-accent: var(--muted-foreground);
+  --sl-color-accent-high: var(--foreground);
+
+  --sl-color-text: var(--foreground);
+  --sl-color-text-accent: var(--foreground);
+  --sl-color-text-invert: var(--background);
+  --sl-color-bg: var(--background);
+  --sl-color-bg-nav: var(--background);
+  --sl-color-bg-sidebar: var(--sidebar);
+  --sl-color-bg-inline-code: var(--muted);
+  --sl-color-bg-accent: var(--primary);
+  --sl-color-hairline-light: var(--border);
+  --sl-color-hairline: var(--border);
+  --sl-color-hairline-shade: var(--border);
+
+  --sl-color-green: var(--success);
+  --sl-color-green-low: var(--success-soft);
+  --sl-color-green-high: var(--success-ink);
+  --sl-color-orange: var(--warning);
+  --sl-color-orange-low: var(--warning-soft);
+  --sl-color-orange-high: var(--warning-ink);
+  --sl-color-red: var(--destructive);
+  --sl-color-red-low: var(--destructive-soft);
+  --sl-color-red-high: var(--destructive-ink);
+  --sl-color-blue: var(--muted-foreground);
+  --sl-color-blue-low: var(--muted);
+  --sl-color-blue-high: var(--foreground);
+  --sl-color-purple: var(--muted-foreground);
+  --sl-color-purple-low: var(--muted);
+  --sl-color-purple-high: var(--foreground);
+
+  --sl-color-backdrop-overlay: color-mix(in oklab, var(--stage) 45%, transparent);
+
+  --sl-shadow-sm: 0 1px 2px color-mix(in oklab, var(--stage) 8%, transparent);
+  --sl-shadow-md: 0 8px 24px color-mix(in oklab, var(--stage) 12%, transparent);
+  --sl-shadow-lg: 0 16px 40px color-mix(in oklab, var(--stage) 16%, transparent);
+}
+
+.dark,
+.dark ::backdrop {
+  --sl-color-backdrop-overlay: color-mix(in oklab, var(--stage) 72%, transparent);
+
+  --sl-shadow-sm: 0 1px 2px color-mix(in oklab, var(--stage) 40%, transparent);
+  --sl-shadow-md: 0 8px 24px color-mix(in oklab, var(--stage) 50%, transparent);
+  --sl-shadow-lg: 0 16px 40px color-mix(in oklab, var(--stage) 60%, transparent);
+}

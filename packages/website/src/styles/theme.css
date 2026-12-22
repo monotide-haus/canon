@@ -1,134 +1,15 @@
-/* canon docs — Checks Panel, applied to Starlight through its documented
-   custom properties plus a few element overrides. Tokens: tokens.css.
-   Dark is the designed world; light stays available and readable. Lines are
-   horizontal rules and panel edges only. */
+/* canon docs — Checks Panel: element overrides on Starlight. Colours are rhei-ui
+   roles, directly or through Starlight's names (starlight.css). Tokens:
+   tokens.css. Lines are horizontal rules and panel edges only. */
 
 @import "./tokens.css";
 
-/* ---------- Palette ---------- */
-
-:root {
-  --sl-font: var(--f-sans);
-  --sl-font-mono: var(--f-mono);
-
-  --sl-color-white: #f0f6fc;
-  --sl-color-gray-1: #e6edf3;
-  --sl-color-gray-2: #d1d9e0;
-  --sl-color-gray-3: #9198a1;
-  --sl-color-gray-4: #6e7681;
-  --sl-color-gray-5: #30363d;
-  --sl-color-gray-6: #151b23;
-  --sl-color-black: #0d1117;
-
-  --sl-color-accent-low: #262c36;
-  --sl-color-accent: #9198a1;
-  --sl-color-accent-high: #f0f6fc;
-
-  --sl-color-text: #d1d9e0;
-  --sl-color-text-accent: #f0f6fc;
-  --sl-color-text-invert: #0d1117;
-  --sl-color-bg: #0d1117;
-  --sl-color-bg-nav: #0d1117;
-  --sl-color-bg-sidebar: #0d1117;
-  --sl-color-bg-inline-code: #1d242d;
-  --sl-color-bg-accent: #f0f6fc;
-  --sl-color-hairline-light: #30363d;
-  --sl-color-hairline: #232a32;
-  --sl-color-hairline-shade: #010409;
-
-  --sl-color-green: var(--c-pass);
-  --sl-color-green-low: #12261b;
-  --sl-color-green-high: #aff5b4;
-  --sl-color-orange: var(--c-pending);
-  --sl-color-orange-low: #2b2111;
-  --sl-color-orange-high: #f8e3a1;
-  --sl-color-red: var(--c-fail);
-  --sl-color-red-low: #2a1416;
-  --sl-color-red-high: #ffc1bc;
-  --sl-color-blue: #9198a1;
-  --sl-color-blue-low: #1b222c;
-  --sl-color-blue-high: #e6edf3;
-  --sl-color-purple: #9198a1;
-  --sl-color-purple-low: #1b222c;
-  --sl-color-purple-high: #e6edf3;
-
-  --sl-color-backdrop-overlay: rgba(1, 4, 9, 0.72);
-
-  --sl-shadow-sm: 0 1px 2px rgba(1, 4, 9, 0.4);
-  --sl-shadow-md: 0 8px 24px rgba(1, 4, 9, 0.5);
-  --sl-shadow-lg: 0 16px 40px rgba(1, 4, 9, 0.6);
-
-  --docs-panel: #151b23;
-  --docs-inset: #0a0d12;
-  --docs-rule: #30363d;
-  --docs-rule-soft: #232a32;
-  --docs-link-line: #59636e;
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-
-  --sl-color-white: #1f2328;
-  --sl-color-gray-1: #1f2328;
-  --sl-color-gray-2: #31373d;
-  --sl-color-gray-3: #59636e;
-  --sl-color-gray-4: #818b98;
-  --sl-color-gray-5: #d1d9e0;
-  --sl-color-gray-6: #eff2f5;
-  --sl-color-gray-7: #f6f8fa;
-  --sl-color-black: #ffffff;
-
-  --sl-color-accent-low: #eef1f4;
-  --sl-color-accent: #59636e;
-  --sl-color-accent-high: #1f2328;
-
-  --sl-color-text: #1f2328;
-  --sl-color-text-accent: #1f2328;
-  --sl-color-text-invert: #ffffff;
-  --sl-color-bg: #ffffff;
-  --sl-color-bg-nav: #ffffff;
-  --sl-color-bg-sidebar: #ffffff;
-  --sl-color-bg-inline-code: #eff2f5;
-  --sl-color-bg-accent: #1f2328;
-  --sl-color-hairline-light: #d1d9e0;
-  --sl-color-hairline: #d1d9e0;
-  --sl-color-hairline-shade: #d1d9e0;
-
-  --sl-color-green: #1a7f37;
-  --sl-color-green-low: #dafbe1;
-  --sl-color-green-high: #116329;
-  --sl-color-orange: #9a6700;
-  --sl-color-orange-low: #fff8c5;
-  --sl-color-orange-high: #7d4e00;
-  --sl-color-red: #cf222e;
-  --sl-color-red-low: #ffebe9;
-  --sl-color-red-high: #a40e26;
-  --sl-color-blue: #59636e;
-  --sl-color-blue-low: #f6f8fa;
-  --sl-color-blue-high: #1f2328;
-  --sl-color-purple: #59636e;
-  --sl-color-purple-low: #f6f8fa;
-  --sl-color-purple-high: #1f2328;
-
-  --sl-color-backdrop-overlay: rgba(31, 35, 40, 0.45);
-
-  --sl-shadow-sm: 0 1px 2px rgba(31, 35, 40, 0.08);
-  --sl-shadow-md: 0 8px 24px rgba(31, 35, 40, 0.12);
-  --sl-shadow-lg: 0 16px 40px rgba(31, 35, 40, 0.16);
-
-  --docs-panel: #f6f8fa;
-  --docs-inset: #f6f8fa;
-  --docs-rule: #d1d9e0;
-  --docs-rule-soft: #e4e8ec;
-  --docs-link-line: #818b98;
-}
-
 ::selection {
-  background: rgba(145, 152, 161, 0.35);
+  background: color-mix(in oklab, var(--muted-foreground) 35%, transparent);
 }
 
 :focus-visible {
-  outline-color: var(--sl-color-white);
+  outline-color: var(--ring);
 }
 
 body {
@@ -149,7 +30,7 @@ body {
 /* ---------- Header ---------- */
 
 header.header {
-  border-bottom: 1px solid var(--docs-rule);
+  border-bottom: 1px solid var(--border);
 }
 
 .site-title {
@@ -159,16 +40,31 @@ header.header {
   color: var(--sl-color-white);
 }
 
-site-search button[data-open-modal] {
-  background: var(--docs-panel);
-  border: 1px solid var(--docs-rule);
-  border-radius: var(--radius-sm);
-  color: var(--sl-color-gray-3);
+/* From Starlight's breakpoint up the search button is a field, and its edge is
+   what identifies it. Below, it and the menu button are two plain icon buttons. */
+@media (min-width: 50rem) {
+  site-search button[data-open-modal] {
+    background: var(--muted);
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: var(--radius-sm);
+    color: var(--sl-color-gray-3);
+  }
+
+  site-search button[data-open-modal]:hover {
+    border-color: var(--sl-color-gray-3);
+    color: var(--sl-color-white);
+  }
 }
 
-site-search button[data-open-modal]:hover {
+.sl-menu-button {
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--sl-color-gray-1);
+}
+
+#starlight__search .pagefind-ui__search-input,
+mobile-starlight-toc .toggle {
   border-color: var(--sl-color-gray-4);
-  color: var(--sl-color-white);
 }
 
 site-search kbd {
@@ -194,7 +90,7 @@ starlight-lang-select select {
 .sidebar-content a[aria-current="page"],
 .sidebar-content a[aria-current="page"]:hover,
 .sidebar-content a[aria-current="page"]:focus {
-  background: var(--sl-color-accent-low);
+  background: var(--sidebar-accent);
   color: var(--sl-color-white);
   font-weight: 600;
 }
@@ -208,7 +104,7 @@ starlight-lang-select select {
 /* ---------- Page title and headings ---------- */
 
 .content-panel {
-  border-top-color: var(--docs-rule-soft);
+  border-top-color: var(--border);
 }
 
 h1#_top {
@@ -229,13 +125,13 @@ h1#_top {
 .sl-markdown-content h2:not(.sl-heading-wrapper > h2) {
   margin-top: 2.75rem;
   padding-bottom: 0.4rem;
-  border-bottom: 1px solid var(--docs-rule-soft);
+  border-bottom: 1px solid var(--border);
 }
 
 .sl-markdown-content a:not(:where(.not-content *)) {
   color: var(--sl-color-text-accent);
   text-decoration: underline;
-  text-decoration-color: var(--docs-link-line);
+  text-decoration-color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
 }
@@ -261,7 +157,7 @@ h1#_top {
 .sl-markdown-content table {
   border-collapse: separate;
   border-spacing: 0;
-  border: 1px solid var(--docs-rule);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   font-size: 0.9rem;
   line-height: 1.55;
@@ -270,15 +166,15 @@ h1#_top {
 .sl-markdown-content :is(th, td) {
   padding: 0.6rem 0.85rem;
   border: 0;
-  border-bottom: 1px solid var(--docs-rule-soft);
+  border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
 
 .sl-markdown-content thead th {
-  background: var(--docs-panel);
+  background: var(--muted);
   font-weight: 650;
   color: var(--sl-color-white);
-  border-bottom-color: var(--docs-rule);
+  border-bottom-color: var(--border);
 }
 
 .sl-markdown-content thead th:first-child {
@@ -298,13 +194,13 @@ h1#_top {
 }
 
 .sl-markdown-content hr {
-  border-top: 1px solid var(--docs-rule);
+  border-top: 1px solid var(--border);
 }
 
 .sl-markdown-content blockquote {
   border-inline-start: 0;
   padding: 0.75rem 1rem;
-  background: var(--docs-panel);
+  background: var(--muted);
   border-radius: var(--radius-sm);
   color: var(--sl-color-gray-2);
 }
@@ -322,9 +218,9 @@ h1#_top {
 /* ---------- Asides: a bordered panel, the state in its title ---------- */
 
 .starlight-aside {
-  border: 1px solid var(--docs-rule);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--docs-panel);
+  background: var(--muted);
 }
 
 .starlight-aside__title {
@@ -333,7 +229,7 @@ h1#_top {
 
 .starlight-aside--note,
 .starlight-aside--tip {
-  border-color: var(--docs-rule);
+  border-color: var(--border);
 }
 
 .starlight-aside--note .starlight-aside__title,
@@ -343,40 +239,40 @@ h1#_top {
 
 .starlight-aside--tip .starlight-aside__title,
 .starlight-aside--tip .starlight-aside__icon {
-  color: var(--sl-color-green);
+  color: var(--sl-color-green-high);
 }
 
 .starlight-aside--caution {
-  border-color: color-mix(in srgb, var(--sl-color-orange) 45%, var(--docs-rule));
-  background: var(--sl-color-orange-low);
+  border-color: color-mix(in oklab, var(--sl-color-orange) 45%, var(--border));
+  background: color-mix(in oklab, var(--sl-color-orange-low) 50%, var(--sl-color-bg));
 }
 
 .starlight-aside--caution .starlight-aside__title,
 .starlight-aside--caution .starlight-aside__icon {
-  color: var(--sl-color-orange);
+  color: var(--sl-color-orange-high);
 }
 
 .starlight-aside--danger {
-  border-color: color-mix(in srgb, var(--sl-color-red) 45%, var(--docs-rule));
-  background: var(--sl-color-red-low);
+  border-color: color-mix(in oklab, var(--sl-color-red) 45%, var(--border));
+  background: color-mix(in oklab, var(--sl-color-red-low) 50%, var(--sl-color-bg));
 }
 
 .starlight-aside--danger .starlight-aside__title,
 .starlight-aside--danger .starlight-aside__icon {
-  color: var(--sl-color-red);
+  color: var(--sl-color-red-high);
 }
 
 /* ---------- Cards and steps ---------- */
 
 .card {
-  border: 1px solid var(--docs-rule);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--docs-panel);
+  background: var(--muted);
   box-shadow: none;
 }
 
 .card .icon {
-  border: 1px solid var(--docs-rule);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--sl-color-bg);
   color: var(--sl-color-white);
@@ -389,15 +285,15 @@ h1#_top {
 
 .sl-steps > li::before {
   border-radius: 50%;
-  background: var(--docs-panel);
-  border: 1px solid var(--docs-rule);
+  background: var(--muted);
+  border: 1px solid var(--border);
   color: var(--sl-color-white);
   font-family: var(--sl-font);
   font-weight: 650;
 }
 
 .sl-steps > li::after {
-  background: var(--docs-rule-soft);
+  background: var(--border);
   width: 2px;
   border-radius: 1px;
 }
@@ -415,15 +311,15 @@ starlight-toc a[aria-current="true"]:hover {
 }
 
 .pagination-links a {
-  border: 1px solid var(--docs-rule);
+  border: 1px solid var(--sl-color-gray-4);
   border-radius: var(--radius-md);
   box-shadow: none;
   background: var(--sl-color-bg);
 }
 
 .pagination-links a:hover {
-  border-color: var(--sl-color-gray-4);
-  background: var(--docs-panel);
+  border-color: var(--sl-color-gray-3);
+  background: var(--muted);
 }
 
 .pagination-links .link-title {

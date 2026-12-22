@@ -22,36 +22,41 @@ export default defineConfig({
           href: "https://github.com/monotide-haus/canon",
         },
       ],
-      customCss: ["./src/styles/theme.css"],
+      // rhei-ui's colour roles, Starlight's names set to them, then the element overrides.
+      customCss: [
+        "@rhodeve/rhei-ui/themes/tide.css",
+        "./src/styles/starlight.css",
+        "./src/styles/theme.css",
+      ],
+      components: {
+        ThemeProvider: "./src/components/ThemeProvider.astro",
+      },
       expressiveCode: {
-        // Code sits in the same inset log field as the landing's checks panel;
-        // light mode gets GitHub's light palette so it stays readable.
-        themes: ["github-dark-default", "github-light-default"],
+        // GitHub's syntax palettes on role-coloured frames. They follow the same
+        // `.dark` class as the roles: light on `:root`, dark on `.dark`.
+        themes: ["github-light-default", "github-dark-default"],
+        themeCssSelector: (theme) => theme.type === "dark" && ".dark",
+        useDarkModeMediaQuery: false,
         styleOverrides: {
           borderRadius: "10px",
           borderWidth: "1px",
-          borderColor: ({ theme }) => (theme.type === "dark" ? "#30363d" : "#d1d9e0"),
-          codeBackground: ({ theme }) => (theme.type === "dark" ? "#0a0d12" : "#f6f8fa"),
+          borderColor: "var(--border)",
+          codeBackground: "var(--card)",
           codeFontFamily: "'Geist Mono Variable', ui-monospace, Menlo, monospace",
           codeFontSize: "0.875rem",
           codeLineHeight: "1.7",
           uiFontFamily: "'Mona Sans Variable', system-ui, sans-serif",
           frames: {
             frameBoxShadowCssValue: "none",
-            editorTabBarBackground: ({ theme }) => (theme.type === "dark" ? "#151b23" : "#ffffff"),
-            editorActiveTabBackground: ({ theme }) =>
-              theme.type === "dark" ? "#0a0d12" : "#f6f8fa",
+            editorTabBarBackground: "var(--card)",
+            editorActiveTabBackground: "var(--card)",
             editorActiveTabIndicatorTopColor: "transparent",
             editorActiveTabIndicatorBottomColor: "transparent",
-            editorTabBarBorderBottomColor: ({ theme }) =>
-              theme.type === "dark" ? "#30363d" : "#d1d9e0",
-            terminalBackground: ({ theme }) => (theme.type === "dark" ? "#0a0d12" : "#f6f8fa"),
-            terminalTitlebarBackground: ({ theme }) =>
-              theme.type === "dark" ? "#151b23" : "#ffffff",
-            terminalTitlebarBorderBottomColor: ({ theme }) =>
-              theme.type === "dark" ? "#30363d" : "#d1d9e0",
-            terminalTitlebarForeground: ({ theme }) =>
-              theme.type === "dark" ? "#9198a1" : "#59636e",
+            editorTabBarBorderBottomColor: "var(--border)",
+            terminalBackground: "var(--card)",
+            terminalTitlebarBackground: "var(--card)",
+            terminalTitlebarBorderBottomColor: "var(--border)",
+            terminalTitlebarForeground: "var(--muted-foreground)",
             terminalTitlebarDotsOpacity: "0",
           },
         },

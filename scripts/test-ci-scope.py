@@ -192,6 +192,13 @@ class ScopeSelectionTests(unittest.TestCase):
         self.assertTrue(got["launcher_changed"])
         self.assertTrue(got["dashboard_changed"])
 
+    def test_website_change_enables_website_and_launcher_and_skips_rust(self) -> None:
+        got = self.decide(["packages/website/src/styles/theme.css"])
+        self.assertFalse(got["rust_changed"])
+        self.assertTrue(got["launcher_changed"])
+        self.assertTrue(got["website_changed"])
+        self.assertFalse(got["dashboard_changed"])
+
     def test_platformer_only_change_selects_platformer_and_audit(self) -> None:
         got = self.decide(["examples/platformer/src/main.ts"])
         self.assertFalse(got["rust_changed"])

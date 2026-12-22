@@ -1,623 +1,133 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-09T05:28:08+00:00",
+  "generatedAt": "2026-12-22T21:31:41+00:00",
   "title": "Design System: canon",
   "extensions": {
     "colorMeta": {
-      "ground": {
+      "background": {
         "role": "neutral",
         "displayName": "Ground",
-        "canonical": "#0d1117",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
+        "canonical": "var(--background)"
       },
-      "inset": {
+      "foreground": {
         "role": "neutral",
-        "displayName": "Log Inset",
-        "canonical": "#0e1218",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
+        "displayName": "Text",
+        "canonical": "var(--foreground)"
       },
-      "panel": {
+      "card": {
         "role": "neutral",
-        "displayName": "Panel",
-        "canonical": "#11161b",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
+        "displayName": "Card",
+        "canonical": "var(--card)"
       },
-      "raise": {
+      "muted": {
         "role": "neutral",
-        "displayName": "Raise",
-        "canonical": "#1d242d",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
+        "displayName": "Muted",
+        "canonical": "var(--muted)"
       },
-      "raise-hover": {
+      "muted-foreground": {
         "role": "neutral",
-        "displayName": "Raise Hover",
-        "canonical": "#262e38",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
+        "displayName": "Secondary Text",
+        "canonical": "var(--muted-foreground)"
       },
-      "canon-row": {
+      "secondary": {
         "role": "neutral",
-        "displayName": "Canon Row Tint",
-        "canonical": "#1b222c",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
+        "displayName": "Secondary",
+        "canonical": "var(--secondary)"
       },
-      "docs-panel": {
+      "accent": {
         "role": "neutral",
-        "displayName": "Docs Panel",
-        "canonical": "#151b23",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "docs-inset": {
-        "role": "neutral",
-        "displayName": "Docs Inset",
-        "canonical": "#0a0d12",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "docs-current": {
-        "role": "neutral",
-        "displayName": "Current Page",
-        "canonical": "#262c36",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "shade": {
-        "role": "neutral",
-        "displayName": "Shade",
-        "canonical": "#010409",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
+        "displayName": "Accent",
+        "canonical": "var(--accent)"
       },
       "border": {
         "role": "neutral",
         "displayName": "Border",
-        "canonical": "#30363d",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
+        "canonical": "var(--border)"
       },
-      "border-soft": {
+      "input": {
         "role": "neutral",
-        "displayName": "Soft Border",
-        "canonical": "#232a32",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
+        "displayName": "Control Edge",
+        "canonical": "var(--input)"
       },
-      "pr-border": {
+      "ring": {
         "role": "neutral",
-        "displayName": "PR Border",
-        "canonical": "#272d35",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
+        "displayName": "Focus",
+        "canonical": "var(--ring)"
       },
-      "pr-border-soft": {
+      "primary": {
         "role": "neutral",
-        "displayName": "PR Soft Border",
-        "canonical": "#1e242c",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
+        "displayName": "Primary",
+        "canonical": "var(--primary)"
       },
-      "text": {
+      "primary-foreground": {
         "role": "neutral",
-        "displayName": "Text",
-        "canonical": "#e6edf3",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
+        "displayName": "Primary Foreground",
+        "canonical": "var(--primary-foreground)"
       },
-      "text-bright": {
+      "sidebar": {
         "role": "neutral",
-        "displayName": "Bright Text",
-        "canonical": "#f0f6fc",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
+        "displayName": "Sidebar",
+        "canonical": "var(--sidebar)"
       },
-      "text-soft": {
+      "sidebar-primary": {
         "role": "neutral",
-        "displayName": "Soft Text",
-        "canonical": "#d1d9e0",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
+        "displayName": "Current Page",
+        "canonical": "var(--sidebar-primary)"
       },
-      "log-text": {
-        "role": "neutral",
-        "displayName": "Log Text",
-        "canonical": "#d1dbe5",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "text-2": {
-        "role": "neutral",
-        "displayName": "Secondary Text",
-        "canonical": "#9198a1",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "text-3": {
-        "role": "neutral",
-        "displayName": "Tertiary Text",
-        "canonical": "#6e7681",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "link-line": {
-        "role": "neutral",
-        "displayName": "Link Underline",
-        "canonical": "#59636e",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "pass": {
+      "success": {
         "role": "primary",
         "displayName": "Passed Green",
-        "canonical": "#4ac26b",
-        "tonalRamp": [
-          "#12261b",
-          "#116329",
-          "#1a7f37",
-          "#4ac26b",
-          "#7fd58f",
-          "#aff5b4",
-          "#c9f8cc",
-          "#dafbe1"
-        ]
+        "canonical": "var(--success)"
       },
-      "fail": {
+      "success-soft": {
         "role": "primary",
-        "displayName": "Gate Red",
-        "canonical": "#f0514a",
-        "tonalRamp": [
-          "#2a1416",
-          "#a40e26",
-          "#a8282b",
-          "#cf222e",
-          "#f0514a",
-          "#ff8f88",
-          "#ffc1bc",
-          "#ffebe9"
-        ]
+        "displayName": "Green Wash",
+        "canonical": "var(--success-soft)"
       },
-      "fail-fill": {
+      "success-ink": {
         "role": "primary",
-        "displayName": "Blocked Fill",
-        "canonical": "#a8282b",
-        "tonalRamp": [
-          "#2a1416",
-          "#a40e26",
-          "#a8282b",
-          "#cf222e",
-          "#f0514a",
-          "#ff8f88",
-          "#ffc1bc",
-          "#ffebe9"
-        ]
+        "displayName": "Green Ink",
+        "canonical": "var(--success-ink)"
       },
-      "pending": {
+      "warning": {
         "role": "primary",
         "displayName": "Pending Amber",
-        "canonical": "#d29922",
-        "tonalRamp": [
-          "#2b2111",
-          "#7d4e00",
-          "#9a6700",
-          "#bf8700",
-          "#d29922",
-          "#e8bf5c",
-          "#f8e3a1",
-          "#fff8c5"
-        ]
+        "canonical": "var(--warning)"
       },
-      "wait": {
-        "role": "primary",
-        "displayName": "Waiting Grey",
-        "canonical": "#6e7681",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "fail-low": {
-        "role": "primary",
-        "displayName": "Red Wash",
-        "canonical": "#2a1416",
-        "tonalRamp": [
-          "#2a1416",
-          "#a40e26",
-          "#a8282b",
-          "#cf222e",
-          "#f0514a",
-          "#ff8f88",
-          "#ffc1bc",
-          "#ffebe9"
-        ]
-      },
-      "pending-low": {
+      "warning-soft": {
         "role": "primary",
         "displayName": "Amber Wash",
-        "canonical": "#2b2111",
-        "tonalRamp": [
-          "#2b2111",
-          "#7d4e00",
-          "#9a6700",
-          "#bf8700",
-          "#d29922",
-          "#e8bf5c",
-          "#f8e3a1",
-          "#fff8c5"
-        ]
+        "canonical": "var(--warning-soft)"
       },
-      "light-ground": {
-        "role": "neutral",
-        "displayName": "Light Ground",
-        "canonical": "#ffffff",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "light-panel": {
-        "role": "neutral",
-        "displayName": "Light Panel",
-        "canonical": "#f6f8fa",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "light-inline-code": {
-        "role": "neutral",
-        "displayName": "Light Inline Code",
-        "canonical": "#eff2f5",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "light-border": {
-        "role": "neutral",
-        "displayName": "Light Border",
-        "canonical": "#d1d9e0",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "light-border-soft": {
-        "role": "neutral",
-        "displayName": "Light Soft Border",
-        "canonical": "#e4e8ec",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "light-text": {
-        "role": "neutral",
-        "displayName": "Light Text",
-        "canonical": "#1f2328",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "light-text-2": {
-        "role": "neutral",
-        "displayName": "Light Secondary Text",
-        "canonical": "#59636e",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "light-text-3": {
-        "role": "neutral",
-        "displayName": "Light Tertiary Text",
-        "canonical": "#818b98",
-        "tonalRamp": [
-          "#010409",
-          "#0d1117",
-          "#151b23",
-          "#262e38",
-          "#59636e",
-          "#9198a1",
-          "#d1d9e0",
-          "#f0f6fc"
-        ]
-      },
-      "light-pass": {
+      "warning-ink": {
         "role": "primary",
-        "displayName": "Light Pass",
-        "canonical": "#1a7f37",
-        "tonalRamp": [
-          "#12261b",
-          "#116329",
-          "#1a7f37",
-          "#4ac26b",
-          "#7fd58f",
-          "#aff5b4",
-          "#c9f8cc",
-          "#dafbe1"
-        ]
+        "displayName": "Amber Ink",
+        "canonical": "var(--warning-ink)"
       },
-      "light-fail": {
+      "destructive": {
         "role": "primary",
-        "displayName": "Light Fail",
-        "canonical": "#cf222e",
-        "tonalRamp": [
-          "#2a1416",
-          "#a40e26",
-          "#a8282b",
-          "#cf222e",
-          "#f0514a",
-          "#ff8f88",
-          "#ffc1bc",
-          "#ffebe9"
-        ]
+        "displayName": "Gate Red",
+        "canonical": "var(--destructive)"
       },
-      "light-pending": {
+      "destructive-foreground": {
         "role": "primary",
-        "displayName": "Light Pending",
-        "canonical": "#9a6700",
-        "tonalRamp": [
-          "#2b2111",
-          "#7d4e00",
-          "#9a6700",
-          "#bf8700",
-          "#d29922",
-          "#e8bf5c",
-          "#f8e3a1",
-          "#fff8c5"
-        ]
+        "displayName": "On Gate Red",
+        "canonical": "var(--destructive-foreground)"
       },
-      "light-fail-low": {
+      "destructive-soft": {
         "role": "primary",
-        "displayName": "Light Red Wash",
-        "canonical": "#ffebe9",
-        "tonalRamp": [
-          "#2a1416",
-          "#a40e26",
-          "#a8282b",
-          "#cf222e",
-          "#f0514a",
-          "#ff8f88",
-          "#ffc1bc",
-          "#ffebe9"
-        ]
+        "displayName": "Red Wash",
+        "canonical": "var(--destructive-soft)"
       },
-      "light-pending-low": {
+      "destructive-ink": {
         "role": "primary",
-        "displayName": "Light Amber Wash",
-        "canonical": "#fff8c5",
-        "tonalRamp": [
-          "#2b2111",
-          "#7d4e00",
-          "#9a6700",
-          "#bf8700",
-          "#d29922",
-          "#e8bf5c",
-          "#f8e3a1",
-          "#fff8c5"
-        ]
+        "displayName": "Red Ink",
+        "canonical": "var(--destructive-ink)"
+      },
+      "stage": {
+        "role": "neutral",
+        "displayName": "Stage",
+        "canonical": "var(--stage)"
       }
     },
     "typographyMeta": {
@@ -701,33 +211,33 @@
     "shadows": [
       {
         "name": "sticky-column-edge",
-        "value": "10px 0 14px -10px rgba(1, 4, 9, 0.9)",
+        "value": "10px 0 14px -10px color-mix(in oklab, var(--stage) 90%, transparent)",
         "purpose": "Comparison sticky first column at 1099px and below, so scrolled cells pass beneath it."
       },
       {
         "name": "copy-ring",
-        "value": "0 0 0 1px #0e1318",
+        "value": "0 0 0 1px var(--background)",
         "purpose": "The Copy button's 1px outer ring inside the command field."
       },
       {
         "name": "badge-pulse",
-        "value": "0 0 0 calc(12 * var(--u)) rgba(240, 81, 74, 0)",
-        "purpose": "Merge blocked badge answer: expands from rgba(240, 81, 74, 0.55) at 0 spread, once, during the opening motion."
+        "value": "0 0 0 calc(12 * var(--u)) transparent",
+        "purpose": "Merge blocked badge answer: expands from the deep Gate Red at 0 spread, once, during the opening motion."
       },
       {
         "name": "docs-sm",
-        "value": "0 1px 2px rgba(1, 4, 9, 0.4)",
-        "purpose": "Starlight --sl-shadow-sm (dark); light theme uses rgba(31, 35, 40, 0.08)."
+        "value": "0 1px 2px color-mix(in oklab, var(--stage) 40%, transparent)",
+        "purpose": "Starlight --sl-shadow-sm (dark); light uses 8% of Stage."
       },
       {
         "name": "docs-md",
-        "value": "0 8px 24px rgba(1, 4, 9, 0.5)",
-        "purpose": "Starlight --sl-shadow-md (dark); light theme uses rgba(31, 35, 40, 0.12)."
+        "value": "0 8px 24px color-mix(in oklab, var(--stage) 50%, transparent)",
+        "purpose": "Starlight --sl-shadow-md (dark); light uses 12% of Stage."
       },
       {
         "name": "docs-lg",
-        "value": "0 16px 40px rgba(1, 4, 9, 0.6)",
-        "purpose": "Starlight --sl-shadow-lg for the search dialog (dark); light theme uses rgba(31, 35, 40, 0.16)."
+        "value": "0 16px 40px color-mix(in oklab, var(--stage) 60%, transparent)",
+        "purpose": "Starlight --sl-shadow-lg for the search dialog (dark); light uses 16% of Stage."
       }
     ],
     "motion": [
@@ -802,7 +312,7 @@
       "refersTo": "command-field",
       "description": "The primary action: the install command as a terminal line in a panel field, with a divider and a Copy button that turns green when copied.",
       "html": "<div class=\"ds-cmd\"><code class=\"ds-cmd-text\"><span aria-hidden=\"true\">$ </span>bunx @monotide/canon init</code><button type=\"button\" class=\"ds-cmd-copy\" aria-label=\"Copy install command\"><svg viewBox=\"0 0 27 29\" width=\"15\" height=\"16\" aria-hidden=\"true\"><path d=\"M7.5 20.5h-3a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3H16a3 3 0 0 1 3 3v3\"/><rect x=\"7.5\" y=\"7\" width=\"18\" height=\"20.5\" rx=\"3\"/></svg><span>Copy</span></button></div>",
-      "css": ".ds-cmd { display: grid; grid-template-columns: 1fr auto; align-items: stretch; height: 60px; max-width: 460px; background: var(--c-panel, #11161b); border: 1px solid #353d47; border-radius: 8px; } .ds-cmd-text { display: flex; align-items: center; min-width: 0; padding-inline: 18px; font-family: var(--f-mono, \"Geist Mono Variable\", ui-monospace, Menlo, monospace); font-size: 15px; color: #c6d8ec; white-space: pre; overflow-x: auto; scrollbar-width: none; } .ds-cmd-copy { position: relative; display: inline-flex; align-items: center; gap: 8px; align-self: center; margin: 0 10px 0 11px; height: 40px; padding: 0 14px 0 12px; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); font-size: 15px; font-weight: 500; color: var(--c-text, #e6edf3); background: #1a2027; border: 1px solid #2c333b; border-radius: var(--radius-sm, 6px); box-shadow: 0 0 0 1px #0e1318; cursor: pointer; transition: background-color 160ms ease-out, border-color 160ms ease-out; } .ds-cmd-copy::before { content: \"\"; position: absolute; left: -12px; top: -11px; bottom: -11px; width: 1px; background: #20272f; } .ds-cmd-copy svg { fill: none; stroke: currentColor; stroke-width: 2; } .ds-cmd-copy:hover { background: var(--c-raise-hover, #262e38); border-color: #3d444d; } .ds-cmd-copy:focus-visible { outline: 2px solid var(--c-text, #e6edf3); outline-offset: 3px; } .ds-cmd-copy:active { color: var(--c-pass, #4ac26b); border-color: var(--c-pass, #4ac26b); }"
+      "css": ".ds-cmd { display: grid; grid-template-columns: 1fr auto; align-items: stretch; height: 60px; max-width: 460px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; } .ds-cmd-text { display: flex; align-items: center; min-width: 0; padding-inline: 18px; font-family: var(--f-mono, \"Geist Mono Variable\", ui-monospace, Menlo, monospace); font-size: 15px; color: var(--foreground); white-space: pre; overflow-x: auto; scrollbar-width: none; } .ds-cmd-copy { position: relative; display: inline-flex; align-items: center; gap: 8px; align-self: center; margin: 0 10px 0 11px; height: 40px; padding: 0 14px 0 12px; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); font-size: 15px; font-weight: 500; color: var(--foreground); background: var(--secondary); border: 1px solid var(--input); border-radius: var(--radius-sm, 6px); box-shadow: 0 0 0 1px var(--background); cursor: pointer; transition: background-color 160ms ease-out, border-color 160ms ease-out; } .ds-cmd-copy::before { content: \"\"; position: absolute; left: -12px; top: -11px; bottom: -11px; width: 1px; background: var(--border); } .ds-cmd-copy svg { fill: none; stroke: currentColor; stroke-width: 2; } .ds-cmd-copy:hover { background: color-mix(in oklab, var(--secondary), var(--foreground) 8%); border-color: var(--muted-foreground); } .ds-cmd-copy:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; } .ds-cmd-copy:active { color: var(--success); border-color: var(--success); }"
     },
     {
       "name": "PR Panel",
@@ -810,7 +320,7 @@
       "refersTo": "pr-panel",
       "description": "The hero signature: branch line, Merge blocked badge, check rows with status dot and word, and the canon gate row expanded with its log.",
       "html": "<figure class=\"ds-pr\"><div class=\"ds-pr-head\"><p class=\"ds-pr-branch\"><span>agent/feat-cart</span><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" role=\"img\" aria-label=\"→\"><path d=\"M2.5 8h10M9 4.5 12.5 8 9 11.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><span>main</span></p><span class=\"ds-pr-badge\">Merge blocked</span></div><ul class=\"ds-pr-checks\"><li class=\"ds-check ds-pass\"><div class=\"ds-check-row\"><span class=\"ds-dot\" aria-hidden=\"true\"></span><span class=\"ds-check-name\">cargo test</span><span class=\"ds-check-sep\" aria-hidden=\"true\">—</span><span class=\"ds-check-sum\">passed</span></div></li><li class=\"ds-check ds-fail\"><details open><summary class=\"ds-check-row\"><span class=\"ds-dot\" aria-hidden=\"true\"></span><span class=\"ds-check-name\">canon gate check</span><span class=\"ds-check-sep\" aria-hidden=\"true\">—</span><span class=\"ds-check-sum\">2 scenarios lack evidence</span><svg class=\"ds-chev\" viewBox=\"0 0 20 12\" width=\"15\" height=\"9\" aria-hidden=\"true\"><path d=\"M1.25 1.5 10 10.25l8.75-8.75\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></summary><pre class=\"ds-log\"><code>uncovered-cell cart.add.04 — spec scenario has no evidence record\nexit 1</code></pre></details></li><li class=\"ds-check\"><div class=\"ds-check-row\"><span class=\"ds-dot\" aria-hidden=\"true\"></span><span class=\"ds-check-name\">deploy</span><span class=\"ds-check-sep\" aria-hidden=\"true\">—</span><span class=\"ds-check-sum\">waiting</span></div></li></ul></figure>",
-      "css": ".ds-pr { margin: 0; max-width: 560px; background: var(--c-panel, #11161b); border: 1px solid #313943; border-radius: var(--radius-md, 10px); overflow: hidden; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); color: var(--c-text, #e6edf3); } .ds-pr-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; min-height: 64px; padding: 14px 16px; border-bottom: 1px solid #272d35; } .ds-pr-branch { display: flex; align-items: center; gap: 12px; margin: 0; font-weight: 650; font-size: 17px; letter-spacing: -0.01em; } .ds-pr-branch svg { color: #c9d1d9; } .ds-pr-badge { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; font-weight: 600; font-size: 15px; color: #fff; background: var(--c-fail-fill, #a8282b); border-radius: var(--radius-sm, 6px); } .ds-pr-checks { margin: 0; padding: 0; list-style: none; } .ds-check + .ds-check { border-top: 1px solid #272d35; } .ds-check-row { display: flex; align-items: center; min-height: 56px; padding: 14px 16px; font-size: 15.5px; line-height: 1.2; list-style: none; } .ds-check-row::-webkit-details-marker { display: none; } summary.ds-check-row { cursor: pointer; } summary.ds-check-row:hover { background: rgba(230, 237, 243, 0.03); } summary.ds-check-row:focus-visible { outline: 2px solid var(--c-text, #e6edf3); outline-offset: -2px; } .ds-dot { flex: none; width: 14px; height: 14px; margin-right: 12px; border-radius: 50%; background: var(--c-wait, #6e7681); } .ds-pass .ds-dot { background: var(--c-pass, #4ac26b); } .ds-fail .ds-dot { background: var(--c-fail, #f0514a); } .ds-check-name { font-weight: 600; white-space: nowrap; } .ds-check-sep { margin-inline: 8px; color: var(--c-text-2, #9198a1); } .ds-check-sum { color: #a9b4c0; padding-right: 10px; } .ds-chev { margin-left: auto; color: #c8d8ec; transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1); } details[open] .ds-chev { transform: rotate(180deg); color: #f2f6fa; } .ds-log { margin: 0 12px 14px; padding: 12px 14px; background: var(--c-inset, #0e1218); border: 1px solid #1e242c; border-radius: var(--radius-sm, 6px); font-family: var(--f-mono, \"Geist Mono Variable\", ui-monospace, Menlo, monospace); font-size: 12.5px; line-height: 1.65; color: #d1dbe5; white-space: pre-wrap; overflow-wrap: anywhere; }"
+      "css": ".ds-pr { margin: 0; max-width: 560px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md, 10px); overflow: hidden; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); color: var(--foreground); } .ds-pr-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; min-height: 64px; padding: 14px 16px; border-bottom: 1px solid var(--border); } .ds-pr-branch { display: flex; align-items: center; gap: 12px; margin: 0; font-weight: 650; font-size: 17px; letter-spacing: -0.01em; } .ds-pr-branch svg { color: var(--muted-foreground); } .ds-pr-badge { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; font-weight: 600; font-size: 15px; color: var(--foreground); background: color-mix(in hsl, var(--destructive) 52%, var(--destructive-foreground)); border-radius: var(--radius-sm, 6px); } .ds-pr-checks { margin: 0; padding: 0; list-style: none; } .ds-check + .ds-check { border-top: 1px solid var(--border); } .ds-check-row { display: flex; align-items: center; min-height: 56px; padding: 14px 16px; font-size: 15.5px; line-height: 1.2; list-style: none; } .ds-check-row::-webkit-details-marker { display: none; } summary.ds-check-row { cursor: pointer; } summary.ds-check-row:hover { background: var(--accent); } summary.ds-check-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; } .ds-dot { flex: none; width: 14px; height: 14px; margin-right: 12px; border-radius: 50%; background: color-mix(in oklab, var(--muted-foreground) 60%, transparent); } .ds-pass .ds-dot { background: var(--success); } .ds-fail .ds-dot { background: color-mix(in hsl, var(--destructive) 52%, var(--destructive-foreground)); } .ds-check-name { font-weight: 600; white-space: nowrap; } .ds-check-sep { margin-inline: 8px; color: var(--muted-foreground); } .ds-check-sum { color: var(--muted-foreground); padding-right: 10px; } .ds-chev { margin-left: auto; color: var(--muted-foreground); transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1); } details[open] .ds-chev { transform: rotate(180deg); color: var(--foreground); } .ds-log { margin: 0 12px 14px; padding: 12px 14px; background: var(--background); border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); font-family: var(--f-mono, \"Geist Mono Variable\", ui-monospace, Menlo, monospace); font-size: 12.5px; line-height: 1.65; color: var(--foreground); white-space: pre-wrap; overflow-wrap: anywhere; }"
     },
     {
       "name": "Timeline Item",
@@ -818,7 +328,7 @@
       "refersTo": "timeline-badge",
       "description": "One event in the loop rendered as a pull-request timeline: circular badge with a stroked icon, a 2px thread to the next event, and a linked name; the gate event turns red.",
       "html": "<ol class=\"ds-tl\"><li class=\"ds-tl-item\"><span class=\"ds-tl-badge\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\" width=\"18\" height=\"18\"><path d=\"M5 3.25v9.5L12.5 8z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/></svg></span><div class=\"ds-tl-body\"><h3 class=\"ds-tl-name\"><a href=\"#\">run</a></h3><p>Session adapters write one root run per session plus one child run per subagent.</p></div></li><li class=\"ds-tl-item ds-is-gate\"><span class=\"ds-tl-badge\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\" width=\"18\" height=\"18\"><path d=\"M8 1.75 13 3.5v4.25c0 3-2.1 5.4-5 6.5-2.9-1.1-5-3.5-5-6.5V3.5zM5.75 8 7.25 9.5 10.25 6.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><div class=\"ds-tl-body\"><h3 class=\"ds-tl-name\"><a href=\"#\">gate</a></h3><p>Fails closed — the row stays unflipped — on missing, malformed, or fabricated evidence.</p><p>Exit 0 clean, 1 gate-red, 2 usage/load failure.</p></div></li></ol>",
-      "css": ".ds-tl { margin: 0; padding: 0; list-style: none; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); color: var(--c-text, #e6edf3); } .ds-tl-item { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 20px; padding-bottom: 36px; } .ds-tl-item:not(:last-child)::before { content: \"\"; position: absolute; left: 19px; top: 44px; bottom: 4px; width: 2px; border-radius: 1px; background: var(--c-border-soft, #232a32); } .ds-tl-badge { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--c-panel, #11161b); border: 1px solid var(--c-border, #30363d); color: var(--c-text-2, #9198a1); } .ds-is-gate .ds-tl-badge { color: var(--c-fail, #f0514a); border-color: rgba(240, 81, 74, 0.55); background: #1c1215; } .ds-tl-body { padding-top: 7px; } .ds-tl-name { margin: 0 0 6px; font-weight: 650; font-size: 21px; line-height: 1.25; letter-spacing: -0.01em; } .ds-tl-name a { color: inherit; text-decoration: none; text-underline-offset: 0.2em; } .ds-tl-name a:hover { text-decoration: underline; text-decoration-thickness: 1px; } .ds-tl-name a:focus-visible { outline: 2px solid var(--c-text, #e6edf3); outline-offset: 3px; border-radius: 4px; } .ds-tl-body p { margin: 0; max-width: 62ch; color: var(--c-text-2, #9198a1); font-size: 17px; line-height: 1.6; }"
+      "css": ".ds-tl { margin: 0; padding: 0; list-style: none; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); color: var(--foreground); } .ds-tl-item { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 20px; padding-bottom: 36px; } .ds-tl-item:not(:last-child)::before { content: \"\"; position: absolute; left: 19px; top: 44px; bottom: 4px; width: 2px; border-radius: 1px; background: var(--border); } .ds-tl-badge { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--card); border: 1px solid var(--border); color: var(--muted-foreground); } .ds-is-gate .ds-tl-badge { color: var(--foreground); border-color: transparent; background: color-mix(in hsl, var(--destructive) 52%, var(--destructive-foreground)); } .ds-tl-body { padding-top: 7px; } .ds-tl-name { margin: 0 0 6px; font-weight: 650; font-size: 21px; line-height: 1.25; letter-spacing: -0.01em; } .ds-tl-name a { color: inherit; text-decoration: none; text-underline-offset: 0.2em; } .ds-tl-name a:hover { text-decoration: underline; text-decoration-thickness: 1px; } .ds-tl-name a:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 4px; } .ds-tl-body p { margin: 0; max-width: 62ch; color: var(--muted-foreground); font-size: 17px; line-height: 1.6; }"
     },
     {
       "name": "Capability Matrix",
@@ -826,7 +336,7 @@
       "refersTo": "matrix-panel",
       "description": "A real table in a labelled scroll region with a sticky first column; each cell states its verdict as icon plus word with a sourced note; the canon row is a full tint.",
       "html": "<div class=\"ds-cmp\" role=\"region\" aria-label=\"Capability matrix\" tabindex=\"0\"><table class=\"ds-cmp-table\"><thead><tr><th scope=\"col\" class=\"ds-cmp-corner\">Tool</th><th scope=\"col\">Sandboxed execution</th><th scope=\"col\">Per-scenario evidence record</th></tr></thead><tbody><tr><th scope=\"row\">OpenHands</th><td class=\"ds-yes\"><span class=\"ds-state\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"6.75\"/><path d=\"M4.5 8.25 7 10.75l4.5-5\"/></svg>Yes</span><a class=\"ds-note\" href=\"#\">Docker sandbox recommended; process mode has no isolation</a></td><td class=\"ds-partial\"><span class=\"ds-state\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"6.75\"/><path d=\"M8 3.25a4.75 4.75 0 0 1 0 9.5z\"/></svg>Partial</span><a class=\"ds-note\" href=\"#\">An optional QA plugin posts a per-PR report with a PASS/FAIL verdict</a></td></tr><tr class=\"ds-is-canon\"><th scope=\"row\">canon</th><td class=\"ds-no\"><span class=\"ds-state\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"6.75\"/><path d=\"M5.5 5.5l5 5M10.5 5.5l-5 5\"/></svg>No</span><a class=\"ds-note\" href=\"#\">Sandboxing is left to the external provider</a></td><td class=\"ds-yes\"><span class=\"ds-state\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"6.75\"/><path d=\"M4.5 8.25 7 10.75l4.5-5\"/></svg>Yes</span><a class=\"ds-note\" href=\"#\">An attributed evidence record per scenario, in the ledger</a></td></tr></tbody></table></div>",
-      "css": ".ds-cmp { overflow-x: auto; background: var(--c-panel, #11161b); border: 1px solid var(--c-border, #30363d); border-radius: var(--radius-md, 10px); overscroll-behavior-x: contain; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); color: var(--c-text, #e6edf3); } .ds-cmp:focus-visible { outline: 2px solid var(--c-text, #e6edf3); outline-offset: 3px; } .ds-cmp-table { width: 100%; min-width: 560px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 14px; line-height: 1.45; } .ds-cmp-table th, .ds-cmp-table td { padding: 16px 14px 18px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--c-border-soft, #232a32); } .ds-cmp-table tbody tr:last-child > * { border-bottom: 0; } .ds-cmp-table thead th { padding-block: 16px; font-weight: 600; font-size: 13.5px; line-height: 1.35; color: var(--c-text-2, #9198a1); vertical-align: bottom; border-bottom-color: var(--c-border, #30363d); } .ds-cmp-table th[scope=\"row\"], .ds-cmp-corner { position: sticky; left: 0; z-index: 1; width: 128px; padding-left: 16px; background: var(--c-panel, #11161b); box-shadow: 10px 0 14px -10px rgba(1, 4, 9, 0.9); } .ds-cmp-table th[scope=\"row\"] { font-weight: 650; font-size: 16px; line-height: 1.3; } .ds-cmp-table tr.ds-is-canon > * { background: var(--c-canon-row, #1b222c); } .ds-state { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 6px; font-weight: 600; font-size: 14px; line-height: 1.3; } .ds-state svg { flex: none; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; } .ds-yes .ds-state { color: var(--c-pass, #4ac26b); } .ds-partial .ds-state { color: var(--c-pending, #d29922); } .ds-partial .ds-state path { fill: currentColor; stroke: none; } .ds-no .ds-state { color: var(--c-text-2, #9198a1); } .ds-note { display: block; color: var(--c-text-2, #9198a1); text-decoration: underline dotted; text-decoration-color: #4a535e; text-underline-offset: 3px; } .ds-note:hover { color: var(--c-text, #e6edf3); text-decoration-style: solid; text-decoration-color: currentColor; } .ds-note:focus-visible { outline: 2px solid var(--c-text, #e6edf3); outline-offset: 3px; border-radius: 4px; }"
+      "css": ".ds-cmp { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md, 10px); overscroll-behavior-x: contain; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); color: var(--foreground); } .ds-cmp:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; } .ds-cmp-table { width: 100%; min-width: 560px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 14px; line-height: 1.45; } .ds-cmp-table th, .ds-cmp-table td { padding: 16px 14px 18px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); } .ds-cmp-table tbody tr:last-child > * { border-bottom: 0; } .ds-cmp-table thead th { padding-block: 16px; font-weight: 600; font-size: 13.5px; line-height: 1.35; color: var(--muted-foreground); vertical-align: bottom; border-bottom-color: var(--border); } .ds-cmp-table th[scope=\"row\"], .ds-cmp-corner { position: sticky; left: 0; z-index: 1; width: 128px; padding-left: 16px; background: var(--card); box-shadow: 10px 0 14px -10px color-mix(in oklab, var(--stage) 90%, transparent); } .ds-cmp-table th[scope=\"row\"] { font-weight: 650; font-size: 16px; line-height: 1.3; } .ds-cmp-table tr.ds-is-canon > * { background: color-mix(in oklab, var(--foreground) 6%, var(--card)); } .ds-state { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 6px; font-weight: 600; font-size: 14px; line-height: 1.3; } .ds-state svg { flex: none; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; } .ds-yes .ds-state { color: var(--success); } .ds-partial .ds-state { color: var(--warning); } .ds-partial .ds-state path { fill: currentColor; stroke: none; } .ds-no .ds-state { color: var(--muted-foreground); } .ds-note { display: block; color: var(--muted-foreground); text-decoration: underline dotted; text-decoration-color: color-mix(in oklab, var(--muted-foreground) 60%, transparent); text-underline-offset: 3px; } .ds-note:hover { color: var(--foreground); text-decoration-style: solid; text-decoration-color: currentColor; } .ds-note:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 4px; }"
     },
     {
       "name": "Terminal Panel",
@@ -834,7 +344,7 @@
       "refersTo": "terminal",
       "description": "A run log in an inset well: Geist Mono, unwrapped lines, comments in secondary grey.",
       "html": "<pre class=\"ds-term\"><code><span class=\"ds-ln\">bunx @monotide/canon demo-init      <span class=\"ds-cm\"># scaffolds a throwaway evidence loop</span></span><span class=\"ds-ln\">bunx @monotide/canon gate check     <span class=\"ds-cm\"># RED</span></span><span class=\"ds-ln\">bunx @monotide/canon demo-review    <span class=\"ds-cm\"># records the reviewer's evidence</span></span><span class=\"ds-ln\">bunx @monotide/canon gate check     <span class=\"ds-cm\"># GREEN</span></span><span class=\"ds-ln\"><span class=\"ds-cm\"># canon gate check: clean (0 violations)</span></span></code></pre>",
-      "css": ".ds-term { margin: 0; padding: 20px 22px; background: var(--c-inset, #0e1218); border: 1px solid var(--c-border, #30363d); border-radius: var(--radius-md, 10px); font-family: var(--f-mono, \"Geist Mono Variable\", ui-monospace, Menlo, monospace); font-size: 14px; line-height: 1.7; color: #d1dbe5; overflow-x: auto; } .ds-term:focus-visible { outline: 2px solid var(--c-text, #e6edf3); outline-offset: 3px; } .ds-ln { display: block; white-space: pre; } .ds-cm { color: var(--c-text-2, #9198a1); }"
+      "css": ".ds-term { margin: 0; padding: 20px 22px; background: var(--background); border: 1px solid var(--border); border-radius: var(--radius-md, 10px); font-family: var(--f-mono, \"Geist Mono Variable\", ui-monospace, Menlo, monospace); font-size: 14px; line-height: 1.7; color: var(--foreground); overflow-x: auto; } .ds-term:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; } .ds-ln { display: block; white-space: pre; } .ds-cm { color: var(--muted-foreground); }"
     },
     {
       "name": "Check-Summary Panel",
@@ -842,7 +352,7 @@
       "refersTo": "summary-panel",
       "description": "What canon proves and what it does not, as two check summaries: a lead line under a rule, then icon rows.",
       "html": "<div class=\"ds-sum\"><div class=\"ds-sum-col ds-yes\"><p class=\"ds-sum-lead\">Canon strongly verifies:</p><ul class=\"ds-sum-list\"><li><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"M3.5 8.5 6.5 11.5l6-7\"/></svg>that policy-required evidence exists</li><li><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"M3.5 8.5 6.5 11.5l6-7\"/></svg>who recorded it</li></ul></div><div class=\"ds-sum-col ds-not\"><p class=\"ds-sum-lead\">Canon does not prove:</p><ul class=\"ds-sum-list\"><li><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"5.75\"/><path d=\"M4 12 12 4\"/></svg>whether a test actually verifies the requirement</li></ul></div></div>",
-      "css": ".ds-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); color: var(--c-text, #e6edf3); } .ds-sum-col { background: var(--c-panel, #11161b); border: 1px solid var(--c-border, #30363d); border-radius: var(--radius-md, 10px); overflow: hidden; } .ds-sum-lead { margin: 0; padding: 18px 22px; font-weight: 650; font-size: 17px; border-bottom: 1px solid var(--c-border, #30363d); } .ds-sum-list { margin: 0; padding: 0; list-style: none; } .ds-sum-list li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 14px; padding: 14px 22px; line-height: 1.5; font-size: 17px; } .ds-sum-list li + li { border-top: 1px solid var(--c-border-soft, #232a32); } .ds-sum-list svg { margin-top: 4px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .ds-yes svg { color: var(--c-pass, #4ac26b); } .ds-not svg { color: var(--c-text-2, #9198a1); } .ds-not li { color: #c4ccd5; }"
+      "css": ".ds-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); color: var(--foreground); } .ds-sum-col { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md, 10px); overflow: hidden; } .ds-sum-lead { margin: 0; padding: 18px 22px; font-weight: 650; font-size: 17px; border-bottom: 1px solid var(--border); } .ds-sum-list { margin: 0; padding: 0; list-style: none; } .ds-sum-list li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 14px; padding: 14px 22px; line-height: 1.5; font-size: 17px; } .ds-sum-list li + li { border-top: 1px solid var(--border); } .ds-sum-list svg { margin-top: 4px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .ds-yes svg { color: var(--success); } .ds-not svg { color: var(--muted-foreground); } .ds-not li { color: var(--muted-foreground); }"
     },
     {
       "name": "Docs File List",
@@ -850,7 +360,7 @@
       "refersTo": "docs-list-row",
       "description": "The docs index as a repository file list: title, description, chevron per row; rows fill with Raise on hover.",
       "html": "<ul class=\"ds-files\"><li><a href=\"#\"><span class=\"ds-files-title\">Getting Started</span><span class=\"ds-files-desc\">Install canon, scaffold canon.yaml, and run your first gate check.</span><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"M6 3.5 10.5 8 6 12.5\"/></svg></a></li><li><a href=\"#\"><span class=\"ds-files-title\">Trust Spine</span><span class=\"ds-files-desc\">How canon gate turns task completion from self-reported to evidence-gated, and reads the nine stable failure classes.</span><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"M6 3.5 10.5 8 6 12.5\"/></svg></a></li></ul>",
-      "css": ".ds-files { margin: 0; padding: 0; list-style: none; background: var(--c-panel, #11161b); border: 1px solid var(--c-border, #30363d); border-radius: var(--radius-md, 10px); overflow: hidden; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); color: var(--c-text, #e6edf3); } .ds-files li + li { border-top: 1px solid var(--c-border-soft, #232a32); } .ds-files a { display: grid; grid-template-columns: minmax(140px, 3fr) minmax(0, 8fr) 16px; gap: 8px 28px; align-items: baseline; padding: 16px 22px; color: inherit; text-decoration: none; transition: background-color 140ms ease-out; } .ds-files a:hover { background: var(--c-raise, #1d242d); } .ds-files a:hover .ds-files-title { text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; } .ds-files a:focus-visible { outline: 2px solid var(--c-text, #e6edf3); outline-offset: -2px; } .ds-files-title { font-weight: 650; font-size: 17px; } .ds-files-desc { font-size: 15.5px; line-height: 1.5; color: var(--c-text-2, #9198a1); } .ds-files svg { align-self: center; fill: none; stroke: var(--c-text-2, #9198a1); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }"
+      "css": ".ds-files { margin: 0; padding: 0; list-style: none; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md, 10px); overflow: hidden; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); color: var(--foreground); } .ds-files li + li { border-top: 1px solid var(--border); } .ds-files a { display: grid; grid-template-columns: minmax(140px, 3fr) minmax(0, 8fr) 16px; gap: 8px 28px; align-items: baseline; padding: 16px 22px; color: inherit; text-decoration: none; transition: background-color 140ms ease-out; } .ds-files a:hover { background: var(--accent); } .ds-files a:hover .ds-files-title { text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; } .ds-files a:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; } .ds-files-title { font-weight: 650; font-size: 17px; } .ds-files-desc { font-size: 15.5px; line-height: 1.5; color: var(--muted-foreground); } .ds-files svg { align-self: center; fill: none; stroke: var(--muted-foreground); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }"
     },
     {
       "name": "Site Navigation",
@@ -858,7 +368,7 @@
       "refersTo": "nav-link",
       "description": "Wordmark at top left, Docs / CLI / Concepts / GitHub at top right in Soft Text; hover brightens and underlines.",
       "html": "<header class=\"ds-head\"><a class=\"ds-wordmark\" href=\"#\">canon</a><nav class=\"ds-nav\" aria-label=\"Main\"><a href=\"#\">Docs</a><a href=\"#\">CLI</a><a href=\"#\">Concepts</a><a href=\"#\">GitHub</a></nav></header>",
-      "css": ".ds-head { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; padding: 22px 0 0; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); } .ds-wordmark { font-weight: 700; font-size: 28px; line-height: 1; letter-spacing: -0.03em; color: var(--c-text, #e6edf3); text-decoration: none; } .ds-nav { display: flex; gap: 20px; font-size: 16px; line-height: 1; } .ds-nav a { color: #d1d9e0; text-decoration: none; text-underline-offset: 0.3em; } .ds-nav a:hover { color: var(--c-text, #e6edf3); text-decoration: underline; text-decoration-thickness: 1px; } .ds-head a:focus-visible { outline: 2px solid var(--c-text, #e6edf3); outline-offset: 3px; border-radius: 4px; }"
+      "css": ".ds-head { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; padding: 22px 0 0; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); } .ds-wordmark { font-weight: 700; font-size: 28px; line-height: 1; letter-spacing: -0.03em; color: var(--foreground); text-decoration: none; } .ds-nav { display: flex; gap: 20px; font-size: 16px; line-height: 1; } .ds-nav a { color: var(--muted-foreground); text-decoration: none; text-underline-offset: 0.3em; } .ds-nav a:hover { color: var(--foreground); text-decoration: underline; text-decoration-thickness: 1px; } .ds-head a:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 4px; }"
     },
     {
       "name": "Docs Aside",
@@ -866,14 +376,14 @@
       "refersTo": "docs-aside",
       "description": "A Starlight aside as a bordered panel; the state lives in the title colour and word; caution and danger add their wash.",
       "html": "<div class=\"ds-aside-stack\"><aside class=\"ds-aside ds-tip\"><p class=\"ds-aside-title\">Tip</p><p><code class=\"ds-code\">local</code> (git) and <code class=\"ds-code\">progress</code> (sqlite, <code class=\"ds-code\">canon init</code>'s default) both need zero network.</p></aside><aside class=\"ds-aside ds-caution\"><p class=\"ds-aside-title\">Caution</p><p>Experimental (0.11.0, off by default): evidence binding to artifacts and JUnit/Cucumber reports.</p></aside></div>",
-      "css": ".ds-aside-stack { display: grid; gap: 16px; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); } .ds-aside { padding: 1rem; border: 1px solid #30363d; border-radius: var(--radius-md, 10px); background: #151b23; color: #d1d9e0; line-height: 1.7; } .ds-aside p { margin: 0; } .ds-aside .ds-aside-title { margin-bottom: 0.4rem; font-weight: 650; } .ds-tip .ds-aside-title { color: var(--c-pass, #4ac26b); } .ds-caution { border-color: color-mix(in srgb, var(--c-pending, #d29922) 45%, #30363d); background: #2b2111; } .ds-caution .ds-aside-title { color: var(--c-pending, #d29922); } .ds-code { padding: 0.1em 0.35em; border-radius: 5px; background: var(--c-raise, #1d242d); font-family: var(--f-mono, \"Geist Mono Variable\", ui-monospace, Menlo, monospace); font-size: 0.875em; color: #f0f6fc; }"
+      "css": ".ds-aside-stack { display: grid; gap: 16px; font-family: var(--f-sans, \"Mona Sans Variable\", system-ui, sans-serif); } .ds-aside { padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-md, 10px); background: var(--muted); color: var(--foreground); line-height: 1.7; } .ds-aside p { margin: 0; } .ds-aside .ds-aside-title { margin-bottom: 0.4rem; font-weight: 650; } .ds-tip .ds-aside-title { color: var(--success-ink); } .ds-caution { border-color: color-mix(in srgb, var(--warning) 45%, var(--border)); background: color-mix(in oklab, var(--warning-soft) 50%, var(--background)); } .ds-caution .ds-aside-title { color: var(--warning-ink); } .ds-code { padding: 0.1em 0.35em; border-radius: 5px; background: var(--muted); font-family: var(--f-mono, \"Geist Mono Variable\", ui-monospace, Menlo, monospace); font-size: 0.875em; color: var(--foreground); }"
     }
   ],
   "narrative": {
     "northStar": "The Checks Panel",
-    "overview": "**Creative North Star: \"The Checks Panel\"**\n\ncanon is drawn as the screen its audience already trusts: a pull request whose checks block the merge. The landing page and the docs share one GitHub-dark ground, panels with 1px edges, rows divided by horizontal rules, and state colours that always arrive with a word. Nothing is decorated; every surface is a panel, a row, a log, or a table, and the composition borrows its authority from the tooling engineers already read every day.\n\nDensity is that of a code-review screen, not a marketing page. The first viewport is a fixed composition (a three-line statement and an install command on the left, the pull-request panel on the right) scaled as one frame; everything after it is fluid sections of panels and tables at a comfortable reading measure. Emphasis comes from weight and from the single red verdict, never from a brand colour: the system has no accent hue of its own, only the colours of check states.\n\nThe docs (Starlight) are the same world in reading mode: the same ground, panel, rule, and text values mapped onto Starlight's custom properties, code frames styled as the inset log field, and a readable GitHub-light theme kept available. The rejected Grid Manual world (warm paper, orange signal, twelve vertical column hairlines) does not survive anywhere.",
+    "overview": "**Creative North Star: \"The Checks Panel\"**\n\ncanon is drawn as the screen its audience already trusts: a pull request whose checks block the merge. The landing page and the docs share one set of rhei-ui colour roles, panels with 1px edges, rows divided by horizontal rules, and state colours that always arrive with a word. Nothing is decorated; every surface is a panel, a row, a log, or a table, and the composition borrows its authority from the tooling engineers already read every day.\n\nDensity is that of a code-review screen, not a marketing page. The first viewport is a fixed composition (a three-line statement and an install command on the left, the pull-request panel on the right) scaled as one frame; everything after it is fluid sections of panels and tables at a comfortable reading measure. Emphasis comes from weight and from the single red verdict, never from a brand colour: the system has no accent hue of its own, only the colours of check states.\n\nThe docs (Starlight) are the same world in reading mode: Starlight's custom properties set to the same roles, code frames coloured by them, and light or dark as the reader's Starlight switch says. The landing page is dark only. The rejected Grid Manual world (warm paper, orange signal, twelve vertical column hairlines) does not survive anywhere.",
     "keyCharacteristics": [
-      "GitHub-dark ground with tonal panels a few steps lighter; depth by tone and 1px edges, not shadow.",
+      "Tide's neutrals: a cool slate page, cards and muted panels a step off it; depth by tone and 1px edges, not shadow.",
       "Horizontal row dividers and panel edges only; no vertical grid hairlines.",
       "Check-state colours (pass, fail, pending, waiting) are the only hues, and each is paired with a word or an icon.",
       "Mona Sans bold for statements and UI; Geist Mono for commands, logs, and code.",
@@ -882,13 +392,18 @@
     ],
     "rules": [
       {
+        "name": "The Role Only Rule",
+        "body": "No colour literal and no colour name of canon's own, in any style or script. A new need is met by a role or a `color-mix` of roles; `rhei lint` (`bun run check`) fails on `color-oklch` and `global-roles-only`.",
+        "section": "colors"
+      },
+      {
         "name": "The Word Beside the Colour Rule",
         "body": "A state colour never stands alone. Every dot, ring, or tint sits beside its word (\"passed\", \"waiting\", \"Merge blocked\", \"Yes\", \"Partial\", \"No\", \"Not documented\") or a distinct icon shape, so the panel reads the same in greyscale.",
         "section": "colors"
       },
       {
         "name": "The No Brand Accent Rule",
-        "body": "There is no accent hue. Links, focus, and the current page use the text and grey steps; red, green, and amber appear only where they report a check state.",
+        "body": "canon adds no accent hue. Links and the current page use the text and grey roles; red, green, and amber appear only where they report a check state; the theme's teal marks focus.",
         "section": "colors"
       },
       {
@@ -928,7 +443,7 @@
       "**Do** keep the comparison a real `<table>` in a labelled scroll region with a sticky first column at every width.",
       "**Do** express first-viewport sizes in `--u` units so the composition scales as one frame down to 1100px, and stack at 1099px and below.",
       "**Do** keep motion to the one orchestrated sequence (checks resolve on 300ms steps with a 520ms ease-out-expo pop, the gate log arrives, the badge pulses once) and only under `prefers-reduced-motion: no-preference`; every word is visible from the first frame.",
-      "**Do** mirror landing tokens into Starlight through its custom properties, and keep the docs light theme on GitHub's light palette."
+      "**Do** colour with rhei-ui roles, and map any new Starlight name in `starlight.css`; `bun run check` fails on a colour literal."
     ],
     "donts": [
       "**Don't** draw vertical grid hairlines or column rules; the rejected Grid Manual world is gone (The Rows Not Columns Rule).",
@@ -936,7 +451,8 @@
       "**Don't** mark a highlighted row with a coloured side stripe; tint the whole row.",
       "**Don't** reflow the comparison into cards on small screens.",
       "**Don't** use Geist Mono for headings or decorative labels.",
-      "**Don't** separate surfaces with drop shadows; use a tone step and a 1px edge."
+      "**Don't** separate surfaces with drop shadows; use a tone step and a 1px edge.",
+      "**Don't** write a hex, `rgb()`, `hsl()` or `oklch()` value, or name a colour variable of canon's own."
     ]
   }
 }
