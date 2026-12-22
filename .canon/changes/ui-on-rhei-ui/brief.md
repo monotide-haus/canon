@@ -1,6 +1,6 @@
 ---
 kind: feature
-touches: [contact]
+touches: []
 waive:
   - rule: "prose.code-citation"
     section: "detail"
@@ -50,7 +50,7 @@ Decisions:
 - F3: An approver reads the waiting briefs, selects some, answers and approves; they leave the list.
 - F4: A user whose data cannot load sees why, and no half-filled panel.
 - F5: A reader opens the website in light or dark and reads the same content.
-- F6: A contributor adds a colour of their own, and the lint fails.
+- F6: A contributor adds a colour of their own, and the colour rules fail.
 
 ## Step detail
 
@@ -66,11 +66,9 @@ Step 4: Tables, banner and empty state then become rhei-ui parts. The stylesheet
 
 Step 5: Tables show every value whole and scroll sideways under a fixed note. Order, header tooltips, their visible cue and "yes"/"no" stay. An empty value reads `-`.
 
-Step 6: Where the lint forbids a dash, notes change punctuation only.
+Step 6 (failure): rhei-ui's own words would follow the browser's language, so the dashboard fixes them to English.
 
-Step 7 (failure): rhei-ui's own words would follow the browser's language, so the dashboard fixes them to English.
-
-Step 8: The dashboard uses system faces. (failure) A repository check fails when its build output holds a `woff`, `woff2`, `ttf` or `otf` file.
+Step 7: The dashboard uses system faces. (failure) A repository check fails when its build output holds a `woff`, `woff2`, `ttf` or `otf` file.
 
 ### F2 Links
 
@@ -100,27 +98,27 @@ Step 3: The website's design document follows. Generated CLI reference pages are
 
 Step 1: The adopted release's `rhei lint` runs on both, and the colour rules report 0.
 
-Step 2: Every other finding is fixed or waived with a rule id, a file, a reason naming an open issue, and an expiry at most 180 days away.
+Step 2: Only the two colour rules, the build and the tests stop a pull request. Every other finding, rules on dashes and wording included, and a waiver past its expiry are shown as warnings.
 
-Step 3: A waiver covers a whole file, so `global-component-token` is waived only for the `--sl-*` file, because those names are Starlight's interface. No selector hides a declaration.
+Step 3: A waiver covers a whole file and names its rule, an open issue and an expiry at most 180 days away. `global-component-token` is waived only for the `--sl-*` file, because those names are Starlight's interface. No selector hides a declaration.
 
 ## Acceptance
 
-==**Both packages build, the dashboard's tests pass without losing a checked behaviour, and both lint with 0 colour findings and nothing unwaived.**== The pull request gives the built size before and after, fonts apart, and the released binary's size before and after.
+==**Both packages build, the dashboard's tests pass without losing a checked behaviour, and both lint with 0 colour findings.**== The pull request lists the warnings that remain, the built size before and after, fonts apart, and the released binary's size before and after.
 
 - F1: six panels show rows and notes in both schemes. Failure: in a Korean browser the text is English, no request leaves the app, and a font file in the build output fails the check.
 - F2: Panels, Briefs, Panels under `canon dashboard` ends on the live snapshot.
 - F3: two briefs are approved with one answer. Failure: `<script>` in a brief shows as text, and Approve waits for an answer.
 - F4: a missing snapshot shows reason and fix. Failure: a load error shows in the banner.
 - F5: the site builds and the docs switch schemes. Failure: a generated page differing from the generator is rejected.
-- F6: the lint passes. Failure: a new colour literal or an expired waiver fails it.
+- F6: the colour rules report 0. Failure: a new colour literal fails the check, while a dash or an expired waiver only warns.
 
 ## Questions and assumptions
 
 1. Assumption: both use Ledger, and the website keeps its fonts.
 2. Assumption: growth is accepted. A five-part trial without the font imports built 919,103 bytes of JavaScript and 125,913 of CSS, so the binary should grow about 0.3 MB.
-3. Assumption: the 9 dash findings in generated CLI pages are waived, since fixing them rewords CLI help.
-4. Assumption: a lint failure in CI blocks the pull request.
+3. Assumption: no text is reworded to satisfy the lint; the 9 dash findings in generated CLI pages stay as warnings.
+4. Assumption: in CI, only the colour rules, the build and the tests block the pull request.
 
 ## Out of scope
 
