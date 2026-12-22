@@ -8,7 +8,7 @@ A command reads each record kind once (`canon-0-61-4-read-once`, #364). In a rep
 
 ### Fixed
 
-- `canon status`, and every command that names the next step after a write, read, copied and sorted the same records again for each subject and each change. They now read each record kind once. The answers are the same.
+- `canon status`, and every command that names the next step after a write, read, copied and sorted the same records again for each subject and each change. They now read each record kind once. The answers are the same, apart from the two differences under Changed.
 - Each item of a batch (`--input` with a list) worked out the next steps of the whole repository, and the batch threw them away. It no longer does.
 - Reading a record kind hashed every record to put them in order. Now only records with the same time and the same name are hashed; the order is the same.
 
