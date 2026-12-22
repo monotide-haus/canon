@@ -82,3 +82,5 @@ F2:
 - Enforced exclusive branches (`#329`), and a deadlock made by `requires` alone.
 - A positional operand typed as an option, and other misspellings.
 - The time a write takes: `#336` and `#362`.
+
+Approved: journey 2026-12-22T12:09:55Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAETCT0EKW77HSWAA3MZC4MV)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAETCT0EKW77HSWAA3MZC4MV) (code tree 3b81b2600c6bc8ff9553eedb205af69936d935bc) (brief sha256:67334ad13ac745086998944ba5ac24f0014e522cb07cc29e0f587e928985e258)
