@@ -50197,7 +50197,7 @@
               },
               {
                 "fix": "Fix the policy file the message names, then run the command again.",
-                "meaning": "`.canon/policy.yaml` is present but unusable: its `adapter_capabilities` section, or the `approval.allowed_signers` setting a `strategies rollback` reads (or the allowed-signers file it names), is malformed; or, for `reviews brief` and `findings create`, the file does not parse or its `reviews` section is malformed (`field` `/reviews`), so canon cannot read the review round cap",
+                "meaning": "`.canon/policy.yaml` is present but unusable: its `adapter_capabilities` section, or the `approval.allowed_signers` setting a `strategies rollback` reads (or the allowed-signers file it names), is malformed; or, for `reviews brief` and `findings create`, the file does not parse or its `reviews` section is malformed (the message names the section), so canon cannot read the review round cap",
                 "reason": "POLICY"
               },
               {
