@@ -466,8 +466,13 @@ fn roadmap_status_freshness_02_stale_broken_drifted_and_bad_config_fail_closed()
     let stale_doc = parse_json(&stale);
     assert_eq!(stale_doc["data"]["statusHealth"], "stale");
     assert!(codes_of(&stale_doc).contains(&"ROADMAP_STATUS_STALE".to_string()));
-    let gate_stale = run_canon(root, &["gate", "check", "--json"]);
-    assert!(!gate_stale.status.success());
+    let gate_says = |code: &str| {
+        let gate = run_canon(root, &["gate", "check", "--json"]);
+        let text = String::from_utf8_lossy(&gate.stdout);
+        assert!(!gate.status.success(), "{text}");
+        assert!(text.contains(code), "{code}: {text}");
+    };
+    gate_says("ROADMAP_STATUS_STALE");
 
     // 2) Squash commit with generatedAt > +5m future skew is STALE.
     let fake_sha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -498,6 +503,7 @@ fn roadmap_status_freshness_02_stale_broken_drifted_and_bad_config_fail_closed()
     let drift_doc = parse_json(&drift);
     assert_eq!(drift_doc["data"]["statusHealth"], "stale");
     assert!(codes_of(&drift_doc).contains(&"ROADMAP_STATUS_DRIFT".to_string()));
+    gate_says("ROADMAP_STATUS_DRIFT");
 
     // 4) Broken schema (wrong schemaVersion + unknown non-x- key) -> ROADMAP_STATUS_INVALID / broken.
     std::fs::write(
@@ -510,6 +516,7 @@ fn roadmap_status_freshness_02_stale_broken_drifted_and_bad_config_fail_closed()
     let broken_doc = parse_json(&broken);
     assert_eq!(broken_doc["data"]["statusHealth"], "broken");
     assert!(codes_of(&broken_doc).contains(&"ROADMAP_STATUS_INVALID".to_string()));
+    gate_says("ROADMAP_STATUS_INVALID");
 
     // 5) Misconfigured canon.yaml `roadmap:` fails closed in `canon gate check` (never silent disable).
     std::fs::write(

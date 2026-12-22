@@ -404,6 +404,7 @@ fn gate_approver_reading_04_a_revise_or_an_open_blocker_warns_and_does_not_stop_
         warnings(&json(&out), "BRIEF_APPROVED_OVER_REVIEW"),
         Vec::<String>::new()
     );
+    assert_eq!(brief_state(clean.path())["state"], "approved");
 
     let dir = reading();
     let r = dir.path();
