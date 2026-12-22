@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Output};
 
 use canon_model::{
-    Actor, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId, RecordActivity, RecordKind, RoleId,
-    ScenarioId, SessionId,
+    Actor, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId, RecordActivity, RecordKind,
+    RoleId, ScenarioId, SessionId,
 };
 use canon_store::git_tier::{reads_under, GitTier};
 use canon_store::tier::Tier as _;
@@ -64,11 +64,22 @@ fn repo() -> TempDir {
     setup(r, &["init", "--no-harness", "--no-agents-md"]);
     setup(
         r,
-        &["subjects", "create", "--id", "shop", "--domain", "dev", "--title", "shop"],
+        &[
+            "subjects", "create", "--id", "shop", "--domain", "dev", "--title", "shop",
+        ],
     );
     setup(
         r,
-        &["changes", "create", "--id", CHANGE, "--subject", "shop", "--title", "Save a cart"],
+        &[
+            "changes",
+            "create",
+            "--id",
+            CHANGE,
+            "--subject",
+            "shop",
+            "--title",
+            "Save a cart",
+        ],
     );
     let ledger = GitTier::new(r.join(".canon/ledger"));
     for offset in [-30, -20, -10] {
@@ -89,7 +100,11 @@ fn repo() -> TempDir {
         .with_project_id(ProjectId::parse("demo").unwrap());
         ledger.write(&record).unwrap();
     }
-    assert_eq!(archived(r).len(), 2, "the two older attestations are archived");
+    assert_eq!(
+        archived(r).len(),
+        2,
+        "the two older attestations are archived"
+    );
     dir
 }
 
@@ -137,8 +152,20 @@ fn recording_a_finding_opens_no_archived_record() {
     let (_, reads) = archive_reads(
         dir.path(),
         &[
-            "findings", "create", "--change", CHANGE, "--severity", "note", "--round", "1", "--seq",
-            "1", "--actor", "rev-1", "--summary", "x",
+            "findings",
+            "create",
+            "--change",
+            CHANGE,
+            "--severity",
+            "note",
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--actor",
+            "rev-1",
+            "--summary",
+            "x",
         ],
     );
     assert_eq!(reads, 0, "neither for the record nor for the next step");

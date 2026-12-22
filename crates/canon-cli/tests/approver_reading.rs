@@ -213,8 +213,22 @@ fn review(r: &Path, verdict: &str) -> String {
     let out = ok(
         r,
         &[
-            "reviews", "brief", "a", "--as", "reviewer", "--actor", "r3", "--session", "s-r3",
-            "--round", "1", "--verdict", verdict, "--digest", &bound, "--json",
+            "reviews",
+            "brief",
+            "a",
+            "--as",
+            "reviewer",
+            "--actor",
+            "r3",
+            "--session",
+            "s-r3",
+            "--round",
+            "1",
+            "--verdict",
+            verdict,
+            "--digest",
+            &bound,
+            "--json",
         ],
     );
     json(&out)["data"]["reviewId"].as_str().unwrap().to_string()
@@ -317,14 +331,35 @@ fn gate_approver_reading_03_one_call_approves_with_no_plan_review_and_evidence_i
     ok(
         r,
         &[
-            "features", "create", "--id", "shop.cart", "--title", "Cart", "--actor", "u",
+            "features",
+            "create",
+            "--id",
+            "shop.cart",
+            "--title",
+            "Cart",
+            "--actor",
+            "u",
         ],
     );
     ok(
         r,
         &[
-            "scenarios", "create", "--id", "shop.cart.01", "--title", "It is saved", "--subject",
-            "s", "--case", "happy", "--change", "a", "--flow", "F1", "--actor", "u",
+            "scenarios",
+            "create",
+            "--id",
+            "shop.cart.01",
+            "--title",
+            "It is saved",
+            "--subject",
+            "s",
+            "--case",
+            "happy",
+            "--change",
+            "a",
+            "--flow",
+            "F1",
+            "--actor",
+            "u",
         ],
     );
     for step in ["specced", "building"] {
@@ -334,9 +369,22 @@ fn gate_approver_reading_03_one_call_approves_with_no_plan_review_and_evidence_i
         run(
             r,
             &[
-                "evidence", "add", "--project", "root", "--scenario", "shop.cart.01", "--class",
-                "test-run", "--ref", "run", "--role", "implementer", "--actor", "impl",
-                "--promote", "--json",
+                "evidence",
+                "add",
+                "--project",
+                "root",
+                "--scenario",
+                "shop.cart.01",
+                "--class",
+                "test-run",
+                "--ref",
+                "run",
+                "--role",
+                "implementer",
+                "--actor",
+                "impl",
+                "--promote",
+                "--json",
             ],
         )
     };
@@ -363,9 +411,24 @@ fn gate_approver_reading_04_a_revise_or_an_open_blocker_warns_and_does_not_stop_
     ok(
         r,
         &[
-            "findings", "create", "--change", "a", "--review", &id, "--severity", "blocker",
-            "--round", "1", "--seq", "1", "--actor", "r3", "--summary", "no failure path",
-            "--introduced-unknown", "--json",
+            "findings",
+            "create",
+            "--change",
+            "a",
+            "--review",
+            &id,
+            "--severity",
+            "blocker",
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--actor",
+            "r3",
+            "--summary",
+            "no failure path",
+            "--introduced-unknown",
+            "--json",
         ],
     );
     let out = approve(r);
@@ -375,7 +438,11 @@ fn gate_approver_reading_04_a_revise_or_an_open_blocker_warns_and_does_not_stop_
     assert!(said.iter().any(|one| one.contains("a_1_1")), "{said:?}");
     assert_eq!(brief_state(r)["state"], "approved");
     let open = json(&ok(r, &["findings", "list", "a", "--open", "--json"]));
-    assert_eq!(open["data"]["findings"].as_array().unwrap().len(), 1, "{open}");
+    assert_eq!(
+        open["data"]["findings"].as_array().unwrap().len(),
+        1,
+        "{open}"
+    );
 }
 
 #[test]
@@ -434,7 +501,12 @@ fn gate_approver_reading_06_the_author_a_missing_note_and_a_brief_outside_the_sc
         "DELEGATION_REQUIRED",
         "SELF_APPROVAL",
     );
-    refused(r, |r| approve_as(r, "o2", "s2", None), "APPROVAL_INVALID", "");
+    refused(
+        r,
+        |r| approve_as(r, "o2", "s2", None),
+        "APPROVAL_INVALID",
+        "",
+    );
     refused(
         r,
         |r| approve_as(r, "o2", "s2", Some("  ")),
