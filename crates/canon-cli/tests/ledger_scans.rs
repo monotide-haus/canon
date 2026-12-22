@@ -175,6 +175,8 @@ fn repo() -> TempDir {
             "note",
             "--summary",
             "a note",
+            "--actor",
+            "impl-1",
             "--workflow",
             "delivery@1.0.0",
             "--step",
