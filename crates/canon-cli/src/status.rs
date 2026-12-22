@@ -108,7 +108,9 @@ use std::path::{Path, PathBuf};
 use canon_gate::audit;
 use canon_gate::policy::subject_status_name;
 use canon_gate::review_gate::active_require_review;
-use canon_gate::review_gate::{open_blockers, review_gap, ReviewGapKind};
+use canon_gate::review_gate::{
+    brief_review_step, open_blockers, review_gap, BriefStep, ReviewGapKind,
+};
 use canon_gate::spec_coverage::{
     case_gaps, latest_scenarios, latest_subjects, subject_change_ids, subject_scenarios,
 };
@@ -377,10 +379,17 @@ pub struct SubjectSummary {
     /// `spec_coverage.require_ci_run` violation adds its reason:
     /// `<n> <class>: <reason> (first: <subject>)` (0.40), and for any
     /// other subject whose status that policy's scope covers, it is the
-    /// only source. Status then names the reopen command (shipped) or
-    /// the CI record to make. Omitted when empty.
+    /// only source. Status then names the reopen command (shipped; the
+    /// brief review alone when nothing else is missing) or the CI record to
+    /// make. Omitted when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub red: Vec<String>,
+    /// Whether a red `shipped` subject has to be reopened: something other than a brief review is missing. Not part of the report.
+    #[serde(skip)]
+    pub reopens: bool,
+    /// The blockers closed `fixed` that wait for a brief review (0.61.4): the next step's input, not part of the report.
+    #[serde(skip)]
+    pub brief_waits: Vec<crate::reverify::BriefWait>,
     /// How many of the subject's counted `@proof:live` scenarios still wait for live evidence (0.56): their newest declared evidence is
     /// not `live` with an environment, or they have none yet. Read whatever the policy says. Omitted when none waits.
     #[serde(skip_serializing_if = "is_zero")]
@@ -960,6 +969,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     } else {
         crate::set_aside::attach(&mut ctx);
     }
+    crate::brief_findings::attach(&mut ctx);
     if ctx.set_aside.history_unavailable() {
         warnings.push(Warning::new(
             "CHANGE_HISTORY_MISSING",
@@ -1642,6 +1652,22 @@ fn summarize(
     });
     let stale_reviews = gap_count(ReviewGapKind::Stale);
     let red = gate_red(repo, ctx, derived, subject);
+    let mut brief_waits = if matches!(
+        subject.status,
+        SubjectStatus::Building | SubjectStatus::Verifying | SubjectStatus::Shipped
+    ) {
+        crate::reverify::brief_waits(ctx, subject)
+    } else {
+        Vec::new()
+    };
+    // A shipped subject's gate reports what its policy scope covers and its waiver does not.
+    if subject.status == SubjectStatus::Shipped {
+        brief_waits.retain(|wait| {
+            red.iter()
+                .any(|v| brief_review_step(v).is_some() && v.subject == wait.finding)
+        });
+    }
+    let reopens = red.iter().any(|v| brief_review_step(v).is_none());
 
     // The subject answers for its tagged, approved and chore changes (0.31);
     // a pending draft is shown, never judged.
@@ -1720,7 +1746,9 @@ fn summarize(
             .iter()
             .map(|c| c.as_str().to_string())
             .collect(),
-        red,
+        red: red_phrases(red),
+        reopens,
+        brief_waits,
         live_proof_waiting: canon_gate::proof::live_waiting(ctx, &subject.subject_id).len(),
         flow,
         reverify: if matches!(
@@ -1874,15 +1902,14 @@ fn brief_with_findings(
 /// What makes a subject's gate red ([`SubjectSummary::red`]): for a `shipped` subject the ship guard's own
 /// gaps ([`crate::subject::shipped_gate_gaps`]), for any other subject `spec_coverage.require_ci_run`'s and `require_proof`'s
 /// violations when the policy's scope covers its status ([`canon_gate::ci_run::subject_violations`], the rule
-/// `gate check` applies), grouped by failure class (and, for `require_ci_run`, its reason) in the order the
-/// guard reports them.
+/// `gate check` applies).
 fn gate_red(
     repo: &Path,
     ctx: &GateContext,
     derived: &Derived<'_>,
     subject: &Subject,
-) -> Vec<String> {
-    let violations = if subject.status == SubjectStatus::Shipped {
+) -> Vec<canon_gate::Violation> {
+    if subject.status == SubjectStatus::Shipped {
         crate::subject::shipped_gate_gaps(
             repo,
             ctx,
@@ -1904,7 +1931,12 @@ fn gate_red(
             subject.status,
         ));
         violations
-    };
+    }
+}
+
+/// [`gate_red`]'s violations grouped by failure class (and, for `require_ci_run`, its reason), one phrase each, in the order
+/// the guard reports them.
+fn red_phrases(violations: Vec<canon_gate::Violation>) -> Vec<String> {
     let mut classes: Vec<(&'static str, Option<String>, usize, String)> = Vec::new();
     for violation in violations {
         let class = violation.class.as_str();
@@ -2071,6 +2103,38 @@ fn awaits_brief(summary: &SubjectSummary) -> bool {
     !blocking(summary).is_empty()
 }
 
+/// The step the blockers closed `fixed` that wait for a brief review need (0.61.4), one per command: the text is the one `canon gate
+/// check` reports, and one review settles every such blocker of a change.
+fn brief_review_steps(id: &str, summary: &SubjectSummary) -> Vec<NextStep> {
+    let mut groups: Vec<(&BriefStep, Vec<&str>)> = Vec::new();
+    for wait in &summary.brief_waits {
+        match groups
+            .iter_mut()
+            .find(|(step, _)| step.command == wait.step.command)
+        {
+            Some((_, findings)) => findings.push(wait.finding.as_str()),
+            None => groups.push((&wait.step, vec![wait.finding.as_str()])),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(step, findings)| NextStep {
+            actor: StepActor::Agent,
+            role: Some(if step.planner {
+                Role::Planner
+            } else {
+                Role::Reviewer
+            }),
+            command: step.command.clone(),
+            why: format!(
+                "{id}: blocker finding(s) {} closed `fixed` wait for a brief review: {}",
+                findings.join(", "),
+                step.text
+            ),
+        })
+        .collect()
+}
+
 /// What every subject's `next:` rules ([`subject_steps`]) read alike.
 #[derive(Clone, Copy)]
 struct StepInputs<'a> {
@@ -2102,6 +2166,16 @@ fn subject_steps(
     let id = subject.subject_id.as_str();
     let status = subject.status;
 
+    // A blocker of a brief review closed `fixed` keeps the gate red whatever else the subject waits for, its brief's approval included.
+    next.extend(brief_review_steps(id, summary));
+    // The same review, asked for by a delegation, is not listed twice.
+    let listed = |step: &NextStep| {
+        summary
+            .brief_waits
+            .iter()
+            .any(|wait| wait.step.command == step.command)
+    };
+
     // A pending draft blocks nothing: its subject keeps building, attesting
     // and shipping for the scope it answers for. While `canon briefs check` has
     // blockers the draft is the planner's to write; once clean, the human is
@@ -2122,7 +2196,11 @@ fn subject_steps(
             // Advisories never block the human's answer: the planner's
             // polish step comes first, the human step stays after it.
             next.extend(polish_step(id, brief, true));
-            next.extend(delegation_steps(ctx, brief));
+            next.extend(
+                delegation_steps(ctx, brief)
+                    .into_iter()
+                    .filter(|step| !listed(step)),
+            );
             next.push(NextStep {
                 actor: StepActor::Human,
                 role: None,
@@ -2168,7 +2246,11 @@ fn subject_steps(
         }
         for brief in &waiting {
             next.extend(polish_step(id, brief, false));
-            next.extend(delegation_steps(ctx, brief));
+            next.extend(
+                delegation_steps(ctx, brief)
+                    .into_iter()
+                    .filter(|step| !listed(step)),
+            );
         }
         let places = waiting
             .iter()
@@ -2225,8 +2307,9 @@ fn subject_steps(
     }
 
     // A shipped subject whose gate went red (0.18 D3) is reopened first:
-    // every gap below is follow-up work inside its approved change.
-    if status == SubjectStatus::Shipped && !summary.red.is_empty() {
+    // every gap below is follow-up work inside its approved change. One that
+    // waits for a brief review alone has no such work: the review clears it.
+    if status == SubjectStatus::Shipped && summary.reopens {
         let tasks = match summary.briefs.last().and_then(|brief| brief.change.as_deref()) {
             Some(change) => format!("keep the follow-up in its approved change `{change}` (never `canon changes create`)"),
             None => "keep the follow-up in its change".to_string(),
@@ -2439,7 +2522,7 @@ fn subject_steps(
 
     // Every gap rule above was silent: the subject may move on (shipped
     // and retired have nowhere to go), unless a policy gap blocks it.
-    if next.len() > before || !may_advance {
+    if next.len() > before || !summary.brief_waits.is_empty() || !may_advance {
         return;
     }
     // A review round past the policy's cap with no escalation refuses the ship and no override waives it (0.61): name the
@@ -2788,6 +2871,12 @@ pub fn render(report: &StatusReport) -> String {
                     let _ = writeln!(out, "      gate: red — {}; record the whole suite from CI (`canon evidence add-all --from-ci`, see the canon-gate skill)", s.red.join(", "));
                 } else if awaits_brief(s) {
                     let _ = writeln!(out, "      gate: red — {}; reopening is refused until the brief above is approved (answer it, or remove its `@flow:` tags, after which `canon subjects unadopt` can take the change back)", s.red.join(", "));
+                } else if !s.reopens {
+                    let _ = writeln!(
+                        out,
+                        "      gate: red — {}; a brief review clears it (see `next:`)",
+                        s.red.join(", ")
+                    );
                 } else {
                     let _ = writeln!(
                         out,

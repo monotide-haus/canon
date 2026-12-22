@@ -176,6 +176,12 @@ open-blocker c-demo#1.1 — open blocker finding by `reviewer-2` on change `c-de
 
 For `c-demo#1.1`, close the finding with `canon findings close c-demo_1_1 --disposition fixed --resolution-rev <rev>`.
 
+A blocker closed `fixed` stays reported until newer evidence covers the
+scenarios it names, or every evidenced one when it names none. A blocker that
+a brief review raised (`--review` names a `canon reviews brief` record) and
+that names no scenario is also settled by a later approving brief review of
+the brief as it is now, by a reviewer who did not write it.
+
 `should-fix` and `note` findings never block.
 
 ### Review round cap

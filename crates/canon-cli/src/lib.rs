@@ -13,6 +13,7 @@ pub mod authors;
 pub mod brief;
 pub mod brief_approve;
 pub mod brief_check;
+pub mod brief_findings;
 pub mod brief_refs;
 pub mod brief_template;
 pub mod call;

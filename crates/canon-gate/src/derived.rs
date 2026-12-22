@@ -31,7 +31,7 @@
 //! to see a later write loads another context.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use canon_model::{
     ChangeId, DivergenceStatus, EvidenceJudgmentKind, EvidenceRecord, EvidenceViolation, ProjectId,
@@ -45,6 +45,7 @@ use crate::context::GateContext;
 use crate::failure_class::Violation;
 use crate::ledger::{CellKey, LedgerEntry};
 use crate::policy::StalenessMode;
+use crate::review_gate::BriefReview;
 
 /// The three values the store's supersession rule orders a record by: its
 /// `at`, its envelope `schema`, and the digest of its JSON body (module doc of
@@ -304,6 +305,9 @@ pub struct Derived {
     pub(crate) validations: OnceLock<BTreeMap<CellKey, LedgerEntry>>,
     archive: OnceLock<Archive>,
     archived_reviews: OnceLock<crate::history::ArchivedReviews>,
+    /// What [`GateContext::judge_brief_review`] said of each blocker closed `fixed` it was asked about, by the finding's
+    /// position in `ctx.findings`: asked at most once per finding, and only for one that evidence has not settled.
+    pub(crate) brief_reviews: Mutex<HashMap<usize, Option<BriefReview>>>,
     staleness: OnceLock<crate::staleness::Staleness>,
     /// Read from the disk, not from a corpus vector.
     deferred: OnceLock<Vec<EvidenceViolation>>,
@@ -344,6 +348,7 @@ impl GateContext {
     pub fn invalidate_reviews(&mut self) {
         self.derived.reviews = OnceLock::new();
         self.derived.current_reviews = OnceLock::new();
+        self.derived.brief_reviews = Mutex::default();
     }
 
     /// Forget what derives from `self.evidence`, after it changed.

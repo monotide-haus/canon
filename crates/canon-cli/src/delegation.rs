@@ -690,11 +690,14 @@ pub struct Met {
     pub concerns: Vec<String>,
 }
 
-/// The plan reviews of `change` bound to `digest` (the brief's now), newest last: by round, then by the time they were recorded.
-fn plan_reviews<'a>(ctx: &'a GateContext, change: &ChangeId, digest: &str) -> Vec<&'a Review> {
-    let mut reviews: Vec<&Review> = ctx
-        .reviews
-        .iter()
+/// The plan reviews of `change` among `reviews` that are bound to `digest`, newest last: by round, then by the time they were recorded.
+pub(crate) fn plan_reviews<'a>(
+    reviews: impl IntoIterator<Item = &'a Review>,
+    change: &ChangeId,
+    digest: &str,
+) -> Vec<&'a Review> {
+    let mut reviews: Vec<&Review> = reviews
+        .into_iter()
         .filter(|review| {
             review.change_id.as_ref() == Some(change)
                 && review
@@ -761,10 +764,14 @@ fn last_round(ctx: &GateContext) -> u32 {
     }
 }
 
-/// The `--round` of the next plan review of `change` as the hints print it, with `--escalation <ref>` when the round is past the
-/// policy's review round cap (0.61), and the sentence that says why (empty within the cap).
+/// The `--round` of the next plan review of `change` as the hints print it ([`round_call`]).
 fn next_round_call(ctx: &GateContext, change: &ChangeId) -> (String, String) {
-    let round = next_round(ctx, change);
+    round_call(ctx, next_round(ctx, change))
+}
+
+/// `--round <round>` as the hints print it, with `--escalation <ref>` when the round is past the policy's review round cap (0.61),
+/// and the sentence that says why (empty within the cap).
+pub(crate) fn round_call(ctx: &GateContext, round: u32) -> (String, String) {
     match ctx.policy.reviews {
         Some(canon_gate::ReviewsPolicy::Active { max_rounds }) if round > max_rounds => (
             format!("--round {round} --escalation <ref>"),
@@ -968,7 +975,7 @@ pub fn check(
         };
         return Err(Unmet::new("SELF_APPROVAL", Some(field), format!("the approving {by} wrote the brief: {}; the author is a third party to the approval", record.describe())));
     }
-    let reviews = plan_reviews(ctx, change, digest);
+    let reviews = plan_reviews(&ctx.reviews, change, digest);
     if grant.requires == Requires::ApproverReading {
         return Ok(Met {
             review: None,
@@ -1003,20 +1010,7 @@ pub fn check(
     {
         return Err(unmet("SAME_ACTOR", Some("/actor"), format!("the plan review, round {} by `{}`, is by the actor approving (`{actor}`); the reviewer must be another actor", plan.round, latest.reviewer)));
     }
-    let reviewer_session = latest
-        .envelope
-        .actor
-        .session_id
-        .as_ref()
-        .map(canon_model::SessionId::as_str);
-    if let Some(record) = crate::authors::matching(
-        &authors,
-        &[
-            latest.reviewer.as_str(),
-            latest.envelope.actor.agent_id.as_str(),
-        ],
-        reviewer_session.as_slice(),
-    ) {
+    if let Some(record) = crate::authors::of_reviewer(&authors, latest) {
         return Err(unmet("SELF_REVIEW", None, format!("the plan review {}, round {} by `{}`, is by an author of the brief: {}; an author does not review their own brief", review_id.as_deref().unwrap_or("(unrecorded)"), plan.round, latest.reviewer, record.describe())));
     }
     let open = open_blockers(ctx, change, &reviews);
