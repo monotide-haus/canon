@@ -356,6 +356,17 @@ Check, lock and show workflow definitions (workflow/1, scale/1), and record a ch
 | `canon workflows waive` | `<change-id>` | `--trigger <ID>`, `--workflow-role <NAME>`, `--rationale <TEXT>`, `--actor <ACTOR_ID>` | 쓰기: Record an authorized waiver for a `workflows.triggers` entry on a change (a workflow_event); refused when the trigger is unknown, has empty `waive_roles`, or `--workflow-role` is not permitted | `canon workflows waive add-login --trigger ui-surface --workflow-role reviewer --rationale "non-visual copy edit" --actor reviewer-1 --session 7b2e10 --json` |
 {/* canon:generated cli-workflows end */}
 
+workflow 버전은 자기 역할을 누가 기록할 수 있는지 정할 수 있다.
+
+```yaml
+roles:
+  implementer: { as: implementer, actor: "impl-.*" }
+separate:
+  - [implementer, owner]
+```
+
+`roles`는 workflow 역할을 기록자가 선언한 canon 역할(`--as`)과 actor id에 묶는다. `separate`에는 한 change에서 같은 actor나 같은 session이 함께 맡을 수 없는 역할을 적는다. 다른 버전을 `extends`하는 버전은 부모의 규칙을 그대로 물려받고, 좁힐 수만 있다. 규칙에 어긋나는 기록은 `canon workflows done`과 `canon workflows verify`가 `WORKFLOW_ROLE_DENIED`(이유 `WORKFLOW_WRITER_MISMATCH` 또는 `WORKFLOW_ROLE_SEPARATION`)로 거절하고, 허용된 기록자가 실행할 명령을 보여 준다. 이미 저장된 기록이 규칙에 어긋나면 허용된 기록자가 그 단계를 다시 기록할 때까지 `canon gate check`와 `shipped`로 옮기는 명령이 보고한다. 이 규칙은 기록자가 선언한 값을 비교할 뿐, 실제로 누가 기록했는지는 증명하지 않는다.
+
 ### `canon roadmap`
 
 {/* canon:generated cli-roadmap begin */}

@@ -5,7 +5,8 @@
 //! - `check` reads only: it validates every definition and the scale file, printing one line per problem with its file
 //!   and JSON Pointer (`WORKFLOW_CHECK_FAILED`, exit 1), then reports each version's lock state; a well-formed
 //!   definition that is not locked is `WORKFLOW_UNLOCKED`, one whose bytes changed `WORKFLOW_CHANGED` (exit 2).
-//! - `show` prints a version as written, or with `--effective` its steps after composition.
+//! - `show` prints a version as written, or with `--effective` its steps after composition and the rules on who may
+//!   write its roles.
 //! - `status` prints where a change stands: its scale judgement, each followed workflow's steps, its events and tags.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,6 +23,7 @@ use super::artifact::ArtifactGateError;
 use super::define::{Definitions, LockState, Problem, Step, LOCK_FILE};
 use super::progress::{StepStatus, WorkflowProgress};
 use super::record::{Context, Tag, Workflows, TAGGED_KINDS};
+use super::roles::{RoleRule, SeparateGroup};
 use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -186,12 +188,22 @@ pub struct WorkflowShowReport {
     /// With `--effective`, the effective steps, every default and composition applied.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub steps: Option<Vec<Step>>,
+    /// With `--effective`, who may write the workflow roles: the rules of every version of `chain`, each with the version
+    /// it comes from.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<RoleRule>,
+    /// With `--effective`, the groups of workflow roles no actor or session may hold two of in one change, likewise.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub separate: Vec<SeparateGroup>,
     /// Without `--effective`, the file's step entries as written.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub entries: Option<Vec<canon_model::files::workflow::StepEntry>>,
 }
 
-impl crate::reports::Report for WorkflowShowReport {}
+impl crate::reports::Report for WorkflowShowReport {
+    /// 1.1 (0.62): the optional `roles` and `separate`.
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 /// `canon workflows show <ID> [--effective]`.
 pub fn run_show(repo: &Path, workflow: &str, effective: bool, json: bool) -> u8 {
@@ -220,6 +232,9 @@ pub fn run_show(repo: &Path, workflow: &str, effective: bool, json: bool) -> u8 
     } else {
         (None, version.def.as_ref().map(|d| d.steps.clone()))
     };
+    let (roles, separate) = resolved
+        .filter(|_| effective)
+        .map_or_default(|e| (e.rules.roles.clone(), e.rules.separate.clone()));
     let report = WorkflowShowReport {
         workflow: workflow.to_string(),
         file: version.file.clone(),
@@ -228,6 +243,8 @@ pub fn run_show(repo: &Path, workflow: &str, effective: bool, json: bool) -> u8 
         extends: version.def.as_ref().and_then(|d| d.extends.clone()),
         chain: resolved.map_or_else(|| vec![workflow.to_string()], |e| e.chain.clone()),
         steps,
+        roles,
+        separate,
         entries,
     };
     if json {
@@ -246,6 +263,21 @@ pub fn run_show(repo: &Path, workflow: &str, effective: bool, json: bool) -> u8 
     if effective {
         for step in resolved.map_or_default(|e| e.steps.as_slice()) {
             print_step(step);
+        }
+        for rule in &report.roles {
+            println!(
+                "  roles.{}: {}  (from {})",
+                rule.role,
+                rule.asks(),
+                rule.defined_in
+            );
+        }
+        for group in &report.separate {
+            println!(
+                "  separate: {}  (from {})",
+                group.roles.join(", "),
+                group.defined_in
+            );
         }
     } else if let Some(def) = &version.def {
         for entry in &def.steps {
@@ -1319,6 +1351,11 @@ pub fn ship_violations(
         &judged_events,
         prefix,
     ));
+    out.extend(super::roles::violations(
+        wf_ctx,
+        |change| judged.contains(change) && !gate_ctx.set_aside.is_closed(change),
+        prefix,
+    ));
     let empty_forced = BTreeSet::new();
     for change in judged {
         if gate_ctx.set_aside.is_closed(change) {
@@ -1339,8 +1376,9 @@ pub fn ship_violations(
 /// What `canon gate check` enforces for workflows: definition and `.canon/workflows.lock` integrity (whenever
 /// `workflows.root` is configured or any record names a workflow), ledger event integrity (duplicate `seq`,
 /// trigger waiver authorization, unapproved `skip` of non-skippable steps, self-`verify`, cross-role session
-/// collision, missing required evidence, artifact digest/`requiredKeys`), and full step completion for
-/// every active change of a `shipped` subject that follows a workflow.
+/// collision, missing required evidence, artifact digest/`requiredKeys`), the `roles` and `separate` rules of the
+/// versions each open change has events under ([`super::roles::violations`]), and full step completion for every
+/// active change of a `shipped` subject that follows a workflow.
 pub fn gate_violations(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
@@ -1428,6 +1466,11 @@ pub fn gate_violations_with_scope(
     if defs.configured {
         let flows = FlowChangesIndex::lazy();
         let wf_ctx = Context::new(repo, defs, events, records, &flows);
+        out.extend(super::roles::violations(
+            &wf_ctx,
+            |change| !gate_ctx.set_aside.is_closed(change),
+            "",
+        ));
         // Collect per-change requirements: (require_unconditional, forced_all_workflows).
         let mut scoped: BTreeMap<ChangeId, (bool, BTreeSet<String>)> = BTreeMap::new();
         let mut explicit_valid = false;

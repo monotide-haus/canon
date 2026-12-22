@@ -27,9 +27,23 @@
         "type": "string"
       }
     },
+    "roles": {
+      "description": "Who may write each workflow role, by role name: a `done` or `verify` that names the role must fit its rule. With `extends`, the rules of every version of the chain hold together.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/WriterRule"
+      }
+    },
     "schema": {
       "description": "Always `workflow/1`.",
       "$ref": "#/$defs/WorkflowFormat"
+    },
+    "separate": {
+      "description": "Groups of workflow roles: no actor or session may hold two roles of a group in one change. With `extends`, the groups of every version of the chain add up.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RoleGroup"
+      }
     },
     "steps": {
       "description": "The steps in canonical order, never sorted. In a workflow with `extends`, the entries that add, override or\nremove steps of the parent.",
@@ -118,6 +132,14 @@
         "step",
         "output"
       ]
+    },
+    "RoleGroup": {
+      "description": "Two or more workflow roles kept apart in a change.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RoleName"
+      },
+      "minItems": 2
     },
     "RoleName": {
       "description": "One workflow role name in a list.",
@@ -349,6 +371,56 @@
       "type": "string",
       "enum": [
         "workflow/1"
+      ]
+    },
+    "WriterRule": {
+      "description": "Who may write a workflow role: a writer fits every key given, and any one value of a key. At least one key is given.",
+      "type": "object",
+      "properties": {
+        "actor": {
+          "description": "Regular expressions, each matched against the whole actor id (`--actor`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WriterValues"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "as": {
+          "description": "The canon roles (`--as`, `CANON_ROLE`) a writer may declare: `planner`, `implementer`, `reviewer`, `orchestrator`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WriterValues"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "WriterValue": {
+      "description": "One value of a writer rule in a list.",
+      "type": "string",
+      "minLength": 1
+    },
+    "WriterValues": {
+      "description": "One value of a writer rule, or a non-empty list of them.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WriterValue"
+          },
+          "minItems": 1
+        }
       ]
     }
   }
