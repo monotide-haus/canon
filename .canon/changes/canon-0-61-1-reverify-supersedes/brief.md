@@ -56,3 +56,5 @@ Step 4 (failure): The checks that a verification came from another session and a
 ## Out of scope
 
 - `#327` (retiring a verify without a new verify), `#348` (two clones give the same event sequence number) and `#349` (binding a workflow role to the writer).
+
+Approved: journey 2026-12-22T05:58:35Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MAE41RQFGN86WYHPYJX270N9)" (delegated to orchestrator journey/pit-wall-SEN.mac under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAE41RQFGN86WYHPYJX270N9) (code tree 35f74a64e3e26d3f2251dffd34a472aa4ebf0756) (brief sha256:900cae1f7ae63f4aa0d1d918a43c4ff3fbaf46864ce85d72d21b5d0d77e70cdc)
