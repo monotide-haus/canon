@@ -120,3 +120,54 @@ impl Snapshot {
         Ok(std::iter::once(ledger).chain(self.archive(kind)?))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use canon_model::{Actor, Change, ChangeId, ChangeStatus, Envelope};
+
+    use super::*;
+    use crate::tier::Tier as _;
+
+    fn change(id: &str) -> Change {
+        Change::new(
+            Envelope::current(
+                RecordKind::Change,
+                chrono::Utc::now(),
+                Actor::new_unattributed("t"),
+            ),
+            ChangeId::parse(id).unwrap(),
+            "S2",
+            "draft",
+            ChangeStatus::Proposed,
+        )
+    }
+
+    fn walks_of(root: &Path) -> usize {
+        crate::git_tier::scans_on_this_thread()
+            .get(&root.join("kind=change"))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// A snapshot answers every question about a kind from one walk and never shows a later write; the snapshot a caller takes
+    /// after its write does.
+    #[test]
+    fn a_kind_is_walked_once_and_a_later_write_needs_a_new_snapshot() {
+        let dir = tempfile::tempdir().unwrap();
+        let ledger = dir.path().join(".canon/ledger");
+        let tier = GitTier::new(&ledger);
+        tier.write(&change("first")).unwrap();
+
+        let before = walks_of(&ledger);
+        let records = Snapshot::new(&ledger);
+        assert_eq!(walks_of(&ledger), before, "nothing is read yet");
+        assert_eq!(records.ledger(RecordKind::Change).unwrap().records.len(), 1);
+        tier.write(&change("second")).unwrap();
+        let after_write = walks_of(&ledger);
+        assert_eq!(records.ledger(RecordKind::Change).unwrap().records.len(), 1);
+        assert_eq!(walks_of(&ledger), after_write, "the second question walks nothing");
+
+        let next = Snapshot::new(&ledger);
+        assert_eq!(next.ledger(RecordKind::Change).unwrap().records.len(), 2);
+    }
+}

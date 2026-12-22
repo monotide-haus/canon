@@ -29,7 +29,6 @@ use canon_store::snapshot::Snapshot;
 use canon_store::storage::LEDGER_ROOT;
 use canon_store::tier::StoreError;
 use chrono::{DateTime, Utc};
-use serde::Deserialize as _;
 
 use crate::derived::Derived;
 use crate::policy::PolicyResolution;
