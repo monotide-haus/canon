@@ -15,6 +15,7 @@ A command reads each record kind once (`canon-0-61-4-read-once`, #364). In a rep
 ### Changed
 
 - An item of a batch answer no longer carries `waitingOn` and `nextOmitted`. The guide has said since 0.49 that an item holds its report alone.
+- `inputs` of `canon status --json` lists fewer files. A brief whose text decides nothing, because the change is approved or one of its flows has scenarios, is no longer read, so it is not in `inputs.files` and an edit of it alone does not move `inputs.digest`.
 
 ## 0.61.3 (2026-12-23)
 
