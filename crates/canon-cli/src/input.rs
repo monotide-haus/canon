@@ -374,7 +374,10 @@ struct Child {
 /// One `canon … --json` child run with no stdin; `remote_child`: the child of a remote-mode batch, which pushes nothing.
 fn spawn(exe: &std::path::Path, argv: &[String], remote_child: bool) -> Child {
     let mut command = std::process::Command::new(exe);
-    command.args(argv).stdin(Stdio::null());
+    command
+        .args(argv)
+        .stdin(Stdio::null())
+        .env(crate::next::BATCH_CHILD_ENV, "1");
     if remote_child {
         command.env(crate::remote::BATCH_CHILD_ENV, "1");
     }

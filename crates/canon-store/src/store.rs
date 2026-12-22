@@ -190,10 +190,7 @@ impl Store {
     /// Every record of `query.kind` (and at or after `query.since`) from the store its kind lives in, in `at` order.
     pub fn query(&self, query: &TierQuery) -> Result<TierReadResult, StoreError> {
         let mut result = self.tier(placement(query.kind))?.read(query)?;
-        let kind = query.kind;
-        result
-            .records
-            .sort_by_cached_key(|raw| crate::partition::record_order(kind, raw));
+        crate::partition::sort_records(query.kind, &mut result.records);
         Ok(result)
     }
 

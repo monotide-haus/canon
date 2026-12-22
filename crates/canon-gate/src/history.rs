@@ -17,7 +17,7 @@
 //!   newest evidence that carries one, which an earlier record can be.
 //! - `release-trust-required` ([`crate::trust::ReleaseTrustCheck`]): every
 //!   class-tagged record is held to the required trust, superseded or not
-//!   (it reads [`canon_store::git_tier::GitTier::read_history`] itself).
+//!   (it reads the raw bodies of [`crate::GateContext::records`] itself).
 //! - `canon tasks done` (canon-cli): a task row counts every record bound
 //!   to the task by verdict and scans every note it carries.
 //! - `review-round-cap` ([`crate::review_round_cap`], 0.61): a plan review a
@@ -44,7 +44,7 @@ use canon_model::{
     Scenario,
 };
 use canon_store::git_tier::GitTier;
-use canon_store::tier::{Tier, TierQuery};
+use serde::Deserialize as _;
 
 use crate::context::GateContext;
 
@@ -126,10 +126,7 @@ pub fn scenario_history<'a>(ctx: &'a GateContext, scenario: &Scenario) -> Vec<&'
 /// What [`archived_evidence`] caches: read the archive and drop what the
 /// ledger would have refused or classed as audit.
 pub(crate) fn read_archive(ctx: &GateContext) -> Vec<EvidenceRecord> {
-    let Some(archive) = GitTier::new(&ctx.ctx.ledger_root).archive_tier() else {
-        return Vec::new();
-    };
-    let Ok(read) = archive.read(&TierQuery::kind(RecordKind::Evidence)) else {
+    let Ok(Some(read)) = ctx.records().archive(RecordKind::Evidence) else {
         return Vec::new();
     };
     let (records, _violations) = validate_evidence_batch(&read.records);
@@ -143,12 +140,14 @@ pub(crate) fn read_archive(ctx: &GateContext) -> Vec<EvidenceRecord> {
 /// namespaced overlay whose digest does not. An archive that cannot be scanned (an unreadable directory, a symlink) is a
 /// problem itself, never a clean scan: its records are history some rules judge.
 pub(crate) fn read_deferred_violations(ctx: &GateContext) -> Vec<EvidenceViolation> {
-    let ledger_root = &ctx.ctx.ledger_root;
+    let records = ctx.records();
     let mut found = Vec::new();
-    if let Some(root) =
-        canon_store::archive::archive_root_of(ledger_root).filter(|root| root.is_dir())
+    if let Some(root) = records
+        .archive_tier()
+        .map(GitTier::root)
+        .filter(|root| root.is_dir())
     {
-        match GitTier::new(&root).unreadable_records() {
+        match records.archive_unreadable() {
             Ok(problems) => found.extend(problems.into_iter().filter(|problem| {
                 matches!(
                     problem.class,
@@ -162,7 +161,7 @@ pub(crate) fn read_deferred_violations(ctx: &GateContext) -> Vec<EvidenceViolati
             )),
         }
     }
-    if let Ok(problems) = GitTier::new(ledger_root).verify_overlay_digests() {
+    if let Ok(problems) = records.ledger_tier().verify_overlay_digests() {
         found.extend(problems);
     }
     found
@@ -205,10 +204,9 @@ pub(crate) fn read_archived_reviews(ctx: &GateContext) -> ArchivedReviews {
     let Some(root) = canon_store::archive::archive_root_of(&ctx.ctx.ledger_root) else {
         return ArchivedReviews::default();
     };
-    let read = match canon_store::git_tier::GitTier::new(&root)
-        .read(&TierQuery::kind(RecordKind::Review))
-    {
-        Ok(read) => read,
+    let read = match ctx.records().archive(RecordKind::Review) {
+        Ok(Some(read)) => read,
+        Ok(None) => return ArchivedReviews::default(),
         Err(e) => {
             return ArchivedReviews {
                 reviews: Vec::new(),
@@ -221,20 +219,20 @@ pub(crate) fn read_archived_reviews(ctx: &GateContext) -> ArchivedReviews {
     };
     let mut unreadable: Vec<Unreadable> = read
         .violations
-        .into_iter()
+        .iter()
         .map(|violation| Unreadable {
-            subject: violation.subject,
-            detail: violation.detail,
+            subject: violation.subject.clone(),
+            detail: violation.detail.clone(),
         })
         .collect();
     let mut reviews = Vec::new();
-    for raw in read.records {
+    for raw in &read.records {
         let id = raw
             .0
             .get("review_id")
             .and_then(serde_json::Value::as_str)
             .map_or_else(|| "without a review_id".to_string(), str::to_string);
-        match serde_json::from_value::<Review>(raw.0) {
+        match Review::deserialize(&raw.0) {
             Ok(review) => reviews.push(review),
             Err(e) => unreadable.push(Unreadable {
                 subject: format!(

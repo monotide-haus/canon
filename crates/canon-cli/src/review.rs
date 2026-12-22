@@ -933,7 +933,8 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Ok(checked) => checked,
         Err(error) => return error.emit(COMMAND, args.json),
     };
-    if let Some(error) = crate::change_state::closed_refusal(&repo, &checked.change) {
+    let states = crate::change_state::local_states(&repo);
+    if let Some(error) = crate::change_state::closed_refusal(&states, &checked.change) {
         return error.emit(COMMAND, args.json);
     }
     let path = repo.join(&checked.brief);

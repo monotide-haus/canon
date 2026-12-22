@@ -258,11 +258,11 @@ fn chore_approvals(repo: &Path, ctx: &GateContext, subject: &Subject) -> Vec<Cho
         .filter_map(|change| {
             let text = std::fs::read_to_string(crate::brief::canon_brief(repo, &change)?).ok()?;
             if !crate::brief_check::is_chore(&text)
-                || !crate::brief::approval_in(repo, &change, &text).approved()
+                || !crate::brief::approval_in(&ctx.change_states, &change, &text).approved()
             {
                 return None;
             }
-            let head = crate::change_state::approved_head(repo, &change)?;
+            let head = crate::change_state::approved_head(&ctx.change_states, &change)?;
             Some(ChoreApproval {
                 change,
                 at: head.envelope.at,
@@ -373,18 +373,23 @@ impl CodeTreeMemo {
 /// Whether `change` is an approved chore whose approval recorded the code tree
 /// that is the current code tree (0.37): `canon status` says so on the chore's
 /// line. The tree is computed only for an approval that recorded one.
-pub fn tree_unchanged(repo: &Path, code_tree: &CodeTreeMemo, change: &ChangeId) -> bool {
+pub fn tree_unchanged(
+    repo: &Path,
+    ctx: &GateContext,
+    code_tree: &CodeTreeMemo,
+    change: &ChangeId,
+) -> bool {
     let Some(text) =
         crate::brief::canon_brief(repo, change).and_then(|path| std::fs::read_to_string(path).ok())
     else {
         return false;
     };
     if !crate::brief_check::is_chore(&text)
-        || !crate::brief::approval_in(repo, change, &text).approved()
+        || !crate::brief::approval_in(&ctx.change_states, change, &text).approved()
     {
         return false;
     }
-    let Some(head) = crate::change_state::approved_head(repo, change) else {
+    let Some(head) = crate::change_state::approved_head(&ctx.change_states, change) else {
         return false;
     };
     let Some(recorded) = head.code_tree.as_deref() else {

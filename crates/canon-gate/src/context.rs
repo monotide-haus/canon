@@ -25,9 +25,9 @@ use canon_model::{
     RecordKind, Review, Scenario, Subject,
 };
 use canon_policy::SchemaRegistry;
-use canon_store::git_tier::GitTier;
+use canon_store::snapshot::Snapshot;
 use canon_store::storage::LEDGER_ROOT;
-use canon_store::tier::{StoreError, Tier, TierQuery};
+use canon_store::tier::StoreError;
 use chrono::{DateTime, Utc};
 
 use crate::derived::Derived;
@@ -47,7 +47,7 @@ pub struct GateCtx {
     /// The repo root `policy.yaml` resolves against
     /// ([`PolicyResolution::resolve`]).
     pub repo: PathBuf,
-    /// The [`GitTier`] root evidence records are read from.
+    /// The [`canon_store::git_tier::GitTier`] root evidence records are read from.
     pub ledger_root: PathBuf,
 }
 
@@ -72,7 +72,7 @@ impl GateCtx {
 /// Every piece an S5 wave-2 [`GateCheck`] needs, loaded once per gate
 /// run.
 /// `evidence` is every well-formed [`EvidenceRecord`]
-/// [`GateCtx::ledger_root`]'s [`GitTier`] holds; `violations` is
+/// [`GateCtx::ledger_root`]'s [`canon_store::git_tier::GitTier`] holds; `violations` is
 /// everything the tier's own layout check or
 /// [`canon_model::validate_evidence_batch`] rejected along the way —
 /// §7's "malformed evidence is no evidence": skipped, counted, never a
@@ -190,7 +190,7 @@ impl GateContext {
     /// ([`PolicyResolution::resolve`]) and read the evidence corpus
     /// plus the three spec-corpus kinds
     /// ([`GateContext::scenarios`]/[`GateContext::divergences`]/
-    /// [`GateContext::subjects`]) off `ctx.ledger_root`'s [`GitTier`]
+    /// [`GateContext::subjects`]) off `ctx.ledger_root`'s [`canon_store::git_tier::GitTier`]
     /// (canon-store, S2). Fails only on a [`StoreError`] the tier
     /// itself cannot recover from (e.g. an unreadable ledger root) —
     /// per-record malformed content is never an `Err` here, it lands
@@ -216,39 +216,43 @@ impl GateContext {
     ) -> Result<Self, GateContextError> {
         let policy = PolicyResolution::resolve(&ctx.repo, registry);
 
-        let tier = GitTier::new(&ctx.ledger_root);
-        let read = tier.read(&TierQuery::kind(RecordKind::Evidence))?;
-        let (records, validation_violations) = validate_evidence_batch(&read.records);
+        let records = Snapshot::new(&ctx.ledger_root);
+        let read = records.ledger(RecordKind::Evidence)?;
+        let (accepted, validation_violations) = validate_evidence_batch(&read.records);
         let (audits, evidence): (Vec<EvidenceRecord>, Vec<EvidenceRecord>) =
-            records.into_iter().partition(EvidenceRecord::is_audit);
+            accepted.into_iter().partition(EvidenceRecord::is_audit);
 
-        let mut violations = read.violations;
+        let mut violations = read.violations.clone();
         violations.extend(validation_violations);
 
         let mut corpus_violations = Vec::new();
         let (scenarios, tombstoned_scenarios) = without_removed(read_corpus_kind(
-            &tier,
+            &records,
             RecordKind::Scenario,
             &mut corpus_violations,
         )?);
-        let divergences = read_corpus_kind(&tier, RecordKind::Divergence, &mut corpus_violations)?;
-        let subjects = read_corpus_kind(&tier, RecordKind::Subject, &mut corpus_violations)?;
-        let changes = read_corpus_kind(&tier, RecordKind::Change, &mut corpus_violations)?;
-        let reviews = read_corpus_kind(&tier, RecordKind::Review, &mut corpus_violations)?;
-        let findings = read_corpus_kind(&tier, RecordKind::Finding, &mut corpus_violations)?;
+        let divergences =
+            read_corpus_kind(&records, RecordKind::Divergence, &mut corpus_violations)?;
+        let subjects = read_corpus_kind(&records, RecordKind::Subject, &mut corpus_violations)?;
+        let changes = read_corpus_kind(&records, RecordKind::Change, &mut corpus_violations)?;
+        let reviews = read_corpus_kind(&records, RecordKind::Review, &mut corpus_violations)?;
+        let findings = read_corpus_kind(&records, RecordKind::Finding, &mut corpus_violations)?;
         let change_states: Vec<canon_model::ChangeState> =
-            read_corpus_kind(&tier, RecordKind::ChangeState, &mut corpus_violations)?;
+            read_corpus_kind(&records, RecordKind::ChangeState, &mut corpus_violations)?;
         let scenario_states: Vec<canon_model::ScenarioState> =
-            read_corpus_kind(&tier, RecordKind::ScenarioState, &mut corpus_violations)?;
+            read_corpus_kind(&records, RecordKind::ScenarioState, &mut corpus_violations)?;
         let strategy_items: Vec<canon_model::StrategyItem> =
-            read_corpus_kind(&tier, RecordKind::StrategyItem, &mut corpus_violations)?;
-        let preservation_events: Vec<canon_model::PreservationEvent> =
-            read_corpus_kind(&tier, RecordKind::PreservationEvent, &mut corpus_violations)?;
+            read_corpus_kind(&records, RecordKind::StrategyItem, &mut corpus_violations)?;
+        let preservation_events: Vec<canon_model::PreservationEvent> = read_corpus_kind(
+            &records,
+            RecordKind::PreservationEvent,
+            &mut corpus_violations,
+        )?;
         let set_aside = crate::set_aside::SetAside::from_states(&change_states);
 
         // A file named by the 0.29 rule or failing 0.58a strict envelope/digest checks is
         // reported whatever kind it is (F1/F2): never silently skipped.
-        violations.extend(tier.legacy_kind_dir_violations()?);
+        violations.extend(records.ledger_tier().legacy_kind_dir_violations()?);
         let (blocking_corpus, corpus_violations): (Vec<_>, Vec<_>) =
             corpus_violations.into_iter().partition(|(_, violation)| {
                 matches!(
@@ -274,15 +278,15 @@ impl GateContext {
             RecordKind::Trajectory,
             RecordKind::WorkflowEvent,
         ] {
-            if let Ok(extra_read) = tier.read(&TierQuery::kind(extra_kind)) {
-                for v in extra_read.violations {
+            if let Ok(extra_read) = records.ledger(extra_kind) {
+                for v in &extra_read.violations {
                     if matches!(
                         v.class,
                         canon_model::FailureClass::RecordDigestMismatch
                             | canon_model::FailureClass::RecordMalformed
                             | canon_model::FailureClass::OldLayout
                     ) {
-                        violations.push(v);
+                        violations.push(v.clone());
                     }
                 }
             }
@@ -309,7 +313,7 @@ impl GateContext {
             corpus_violations,
             review_record_violations,
             code_tree: None,
-            derived: Derived::default(),
+            derived: Derived::over(records),
             now,
         })
     }
@@ -326,7 +330,7 @@ impl GateContext {
     }
 }
 
-/// Read one spec-corpus kind off `tier`, deserializing each row into
+/// Read one spec-corpus kind off the ledger side of `records`, deserializing each row into
 /// `T`. A row that fails to deserialize is recorded in
 /// `corpus_violations` and SKIPPED — never an `Err`, mirroring
 /// `validate_evidence_batch`'s "malformed evidence is no evidence"
@@ -335,19 +339,19 @@ impl GateContext {
 /// one), so this is deserialization plus the tier's own layout check,
 /// not a semantic validation pass.
 fn read_corpus_kind<T: serde::de::DeserializeOwned>(
-    tier: &GitTier,
+    records: &Snapshot,
     kind: RecordKind,
     corpus_violations: &mut Vec<(RecordKind, EvidenceViolation)>,
 ) -> Result<Vec<T>, GateContextError> {
-    let read = tier.read(&TierQuery::kind(kind))?;
+    let read = records.ledger(kind)?;
     corpus_violations.extend(
         read.violations
-            .into_iter()
-            .map(|violation| (kind, violation)),
+            .iter()
+            .map(|violation| (kind, violation.clone())),
     );
     let mut out = Vec::with_capacity(read.records.len());
-    for raw in read.records {
-        match serde_json::from_value::<T>(raw.0) {
+    for raw in &read.records {
+        match T::deserialize(&raw.0) {
             Ok(record) => out.push(record),
             // `RawRecord` is a bare body with no path, so the subject is
             // the kind itself. The tier's own `validate_body` already
@@ -429,6 +433,8 @@ pub trait GateCheck: Send + Sync {
 mod tests {
     use std::path::Path;
 
+    use canon_store::git_tier::GitTier;
+    use canon_store::tier::Tier as _;
     use tempfile::TempDir;
 
     use super::*;

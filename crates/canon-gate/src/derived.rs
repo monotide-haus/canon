@@ -25,7 +25,10 @@
 //! The corpus vectors on [`GateContext`] are `pub`. Code that changes one
 //! after a derived value was read (a command that grades "the corpus with
 //! this record added") MUST call [`GateContext::invalidate_derived`] after the
-//! change, or later reads answer for the old corpus.
+//! change, or later reads answer for the old corpus. The records as the disk
+//! holds them ([`GateContext::records`]) derive from no corpus vector and
+//! outlive that call: a context shows one state of the disk, and code that has
+//! to see a later write loads another context.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, OnceLock};
@@ -35,6 +38,7 @@ use canon_model::{
     ScenarioId, SubjectId,
 };
 use canon_store::fold::fold_latest_by_key;
+use canon_store::snapshot::Snapshot;
 use chrono::{DateTime, Utc};
 
 use crate::context::GateContext;
@@ -286,6 +290,8 @@ type AcceptanceKey = (ProjectId, ScenarioId, Option<String>, EvidenceJudgmentKin
 /// Everything a [`GateContext`] derives from its corpus (module doc).
 #[derive(Debug, Default)]
 pub struct Derived {
+    /// The store's own records, read once per kind ([`GateContext::records`]).
+    records: OnceLock<Snapshot>,
     scenarios: OnceLock<ScenarioFold>,
     subjects: OnceLock<Vec<usize>>,
     changes: OnceLock<ChangeFold>,
@@ -307,11 +313,30 @@ pub struct Derived {
     deferred: OnceLock<Vec<EvidenceViolation>>,
 }
 
+impl Derived {
+    /// Nothing derived yet, over records already being read.
+    pub(crate) fn over(records: Snapshot) -> Self {
+        Self {
+            records: OnceLock::from(records),
+            ..Self::default()
+        }
+    }
+}
+
 impl GateContext {
+    /// The records of the ledger and the archive this context was loaded from, each kind read at most once: what a
+    /// rule reads that the corpus vectors do not hold (a raw body, a superseded version, a kind no vector carries).
+    pub fn records(&self) -> &Snapshot {
+        self.derived
+            .records
+            .get_or_init(|| Snapshot::new(&self.ctx.ledger_root))
+    }
+
     /// Forget every derived value. REQUIRED after changing a corpus vector of
     /// a context whose derived values may already have been read (module doc).
     pub fn invalidate_derived(&mut self) {
         self.derived = Derived {
+            records: std::mem::take(&mut self.derived.records),
             deferred: std::mem::take(&mut self.derived.deferred),
             ..Derived::default()
         };
