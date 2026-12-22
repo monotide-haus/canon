@@ -599,7 +599,7 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
             backup_dir: None,
             index_records_written: None,
             index: None,
-            left_reviews: pins.map(|report| report.left).unwrap_or_default(),
+            left_reviews: pins.map_or_default(|report| report.left),
             plan: safe_plan.preview(),
         };
         if json {
