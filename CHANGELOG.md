@@ -2,6 +2,18 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.61.1 (2026-12-22)
+
+`canon gate check` no longer reports a workflow verification that a later one replaced (`canon-0-61-1-reverify-supersedes`, #328, #359).
+
+### Fixed
+
+- After a step is verified again with a pass, `canon gate check` re-checks the artifacts of the passes that settle the step now, the ones `canon workflows status` counts. Under `verify.mode: all` that is each workflow role's latest pass; under any other mode it is the step's latest pass, whichever role recorded it. Before, every passing verify since the step's last `done` was re-checked, so a role that verified again after its artifact changed kept a `stale-evidence` violation that no command could clear. A pass that still counts is reported as before when its artifact changed (`stale-evidence`) or lost a key the step requires (`malformed-evidence`). The checks for self-verification and for shared sessions still read every verify event (#328).
+
+### Upgrade notes
+
+- A ledger whose only violations were `stale-evidence` or `malformed-evidence` on a superseded verify is clean after the upgrade. Nothing needs to be rewritten or recorded again.
+
 ## 0.61.0 (2026-12-22)
 
 A review round cap with escalation, inherited workflow steps recorded once, and brief approvals that keep the policy approval (`canon-0-61-review-round-cap`, `canon-0-61-extends-covers-always`, `canon-0-61-policy-approval-keep`, #323, #325, #346).
