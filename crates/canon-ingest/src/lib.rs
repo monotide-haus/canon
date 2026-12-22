@@ -38,6 +38,7 @@ pub mod artifact_adapter;
 pub mod artifact_adapters;
 pub mod artifact_registry;
 pub mod brief;
+pub mod contract;
 pub mod digest;
 pub mod markdown;
 pub mod plan_adapter;
