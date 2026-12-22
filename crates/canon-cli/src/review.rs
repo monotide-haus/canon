@@ -1312,7 +1312,7 @@ fn store_refusal(e: &canon_gate::artifact_store::ArtifactStoreError, message: St
 
 #[cfg(test)]
 mod tests {
-    use canon_model::{EvidenceRecord, EvidenceVerdict, Scenario, SpecDigest};
+    use canon_model::{EvidenceRecord, EvidenceVerdict, Scenario};
     use canon_store::storage::Attachments;
     use canon_store::tier::TierQuery;
     use tempfile::TempDir;
