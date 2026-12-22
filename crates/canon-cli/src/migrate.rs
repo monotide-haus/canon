@@ -47,7 +47,10 @@
 //! # Refusals (exit `2`, nothing written)
 //! A `canon.yaml` canon cannot read; uncommitted changes (untracked files
 //! included) under a path it moves; a destination that already exists; a
-//! `canon.yaml` edit it cannot make safely.
+//! `canon.yaml` edit it cannot make safely; a clone that leaves out the history
+//! a review written before 0.15 can only be judged against (shallow, fetching
+//! only some branches, or filtered; [`crate::migrate_pins`]). Every old review
+//! is judged before the plan is printed, so a preview and a commit refuse alike.
 //!
 //! # A stopped run is finished by the next
 //! `canon.yaml` is written atomically, after the moves. The next
@@ -161,13 +164,17 @@ pub struct MigrateReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<crate::inventory::InventorySyncReport<'static>>")]
     pub index: Option<serde_json::Value>,
+    /// Reviews written before 0.23 that the run leaves as they are, so they do not count: each with its scenario,
+    /// reviewer, time and why.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub left_reviews: Vec<migrate_pins::LeftReview>,
     #[serde(flatten)]
     pub plan: safety::Preview,
 }
 
 impl Report for MigrateReport {
-    /// 1.1: the plan is `atip::plan::Preview` (`planDigest` is `sha256:` and 64 hex digits).
-    const SCHEMA_VERSION: &'static str = "1.1";
+    /// 1.1: the plan is `atip::plan::Preview` (`planDigest` is `sha256:` and 64 hex digits). 1.2: `leftReviews`.
+    const SCHEMA_VERSION: &'static str = "1.2";
 }
 
 /// What `plan` and the ledger and review steps would do, as plan effects
@@ -468,6 +475,31 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
     // 0.60.1 #314: this run does the earlier-format steps, and the ledger stage is a run of its own after it.
     let second_run = has_pre_058b_work && second_run_follows(&repo);
     let index_changes = index_changes(&repo, &plan, &names);
+    // The old reviews are judged before a line of the plan is printed: a clone that lacks the history to judge one
+    // refuses the whole run. A repo that is renamed first is judged in its renamed state: a scratch copy of the ledger
+    // holds the files under their new names.
+    let old_world = names.old_evidence();
+    let pins = match migrate_pins::run_in(
+        &repo,
+        world.as_ref().map(migrate_names::Scratch::ledger_root),
+        &old_world,
+        false,
+    ) {
+        Err(migrate_pins::MigratePinsError::HistoryMissing(missing)) => {
+            return crate::cli_error::refused("MIGRATION_CONFLICT", missing.to_string())
+                .reason("HISTORY_MISSING")
+                .hint(atip::Hint::text(migrate_pins::MissingHistory::HINT))
+                .emit("canon migrate", json);
+        }
+        Err(e @ migrate_pins::MigratePinsError::History(_)) => {
+            return preview_refusal(
+                e.to_string(),
+                "check that `git` runs in the repository (`git fsck`), then run `canon migrate` again; nothing was changed",
+            )
+            .emit("canon migrate", json);
+        }
+        pins => pins,
+    };
     print_plan(
         &repo,
         &plan,
@@ -480,8 +512,7 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
         index_changes,
         &mut log,
     );
-    // The read-only steps after the file moves: the compaction and the review pins. A repo that is renamed
-    // first is judged in its renamed state: a scratch copy of the ledger holds the files under their new names.
+    // The read-only compaction step after the file moves, judged on the same renamed state.
     let ledger_lines = match crate::ledger::migrate_lines(view, true) {
         Ok(lines) => lines,
         Err(e) => return e.emit("canon migrate", json),
@@ -490,13 +521,6 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
         Ok(effects) => effects,
         Err(e) => return e.emit("canon migrate", json),
     };
-    let old_world = names.old_evidence();
-    let pins = migrate_pins::run_in(
-        &repo,
-        world.as_ref().map(migrate_names::Scratch::ledger_root),
-        &old_world,
-        false,
-    );
     let mut listed = effects(
         &repo,
         &plan,
@@ -575,6 +599,7 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
             backup_dir: None,
             index_records_written: None,
             index: None,
+            left_reviews: pins.map(|report| report.left).unwrap_or_default(),
             plan: safe_plan.preview(),
         };
         if json {
@@ -876,6 +901,7 @@ fn run_remote(
             backup_dir: None,
             index_records_written: None,
             index: None,
+            left_reviews: Vec::new(),
             plan: safe_plan.preview(),
         };
         if json {
@@ -905,6 +931,7 @@ fn run_remote(
             backup_dir: None,
             index_records_written: None,
             index: None,
+            left_reviews: Vec::new(),
             plan: committed,
         };
         if second_run {
@@ -1696,16 +1723,17 @@ fn rebuild_index(
                 Some(stop) => Err(stop.to_string()),
                 None => crate::migrate_pins::run_in(repo, None, old_world, true).map_err(|e| e.to_string()),
             };
-            match pinned {
+            let left_reviews = match pinned {
                 Ok(report) => {
                     for line in report.lines(false) {
                         log.line(line);
                     }
+                    report.left
                 }
                 Err(e) => {
                     return stopped("PINS", format!("the files moved and the index was rebuilt, but the reviews were not pinned to what their evidence says: {e}"), "fix what the message names, then run `canon migrate` again; it finishes the reviews").emit("canon migrate", json);
                 }
-            }
+            };
             // What the migrate left, for `canon migrate-revert` to tell a later change from the migrate's own.
             if let Some(dir) = backup_dir.as_deref().filter(|_| seal) {
                 if let Err(e) = migrate_names::seal(repo, &repo.join(dir)).and_then(|()| migrate_progress::seal(repo, &repo.join(dir))) {
@@ -1716,7 +1744,7 @@ fn rebuild_index(
                 log.line(second_run_line());
             }
             if json {
-                let report = MigrateReport { steps: log.into_lines(), backup_dir, index_records_written: Some(outcome.total_written()), index: None, plan };
+                let report = MigrateReport { steps: log.into_lines(), backup_dir, index_records_written: Some(outcome.total_written()), index: None, left_reviews, plan };
                 if second_run {
                     crate::json_out::data_with_next("migrate", &report, &second_run_next());
                 } else {
@@ -1729,7 +1757,7 @@ fn rebuild_index(
             crate::say_raw!(json, "{}", crate::inventory::format_human(&outcome));
             crate::incomplete::read_status("read what `canon migrate` changed before it stopped (what changed stays changed; the originals are in .canon/migrate-backup/)");
             crate::cli_error::failed("MIGRATION_INCOMPLETE", "the files moved, but the scenario index rebuild found the problems; fix them, then run `canon inventory sync`").reason("INDEX").hint(atip::Hint::text("run `canon inventory sync` and fix what it reports"))
-                .emit_with_data("canon migrate", json, &MigrateReport { steps: log.into_lines(), backup_dir, index_records_written: None, index: Some(serde_json::to_value(crate::inventory::format_json(&outcome)).expect("a report serializes")), plan })
+                .emit_with_data("canon migrate", json, &MigrateReport { steps: log.into_lines(), backup_dir, index_records_written: None, index: Some(serde_json::to_value(crate::inventory::format_json(&outcome)).expect("a report serializes")), left_reviews: Vec::new(), plan })
         }
         Err(e) => {
             stopped("INDEX", format!("the files moved, but the scenario index was not rebuilt: {e}; run `canon inventory sync`"), "run `canon inventory sync` and fix what it reports").emit("canon migrate", json)

@@ -829,7 +829,7 @@ pub fn feature_file_scan(path: &Path) -> Option<std::sync::Arc<FeatureFileScan>>
 /// `former_roots` (where `canon migrate` moved it from). A root outside
 /// the repo has no history to read and is left out, and so is a former
 /// root outside it; an unusable `specs:` section leaves everything out,
-/// so every pre-0.15 review stays undecidable rather than misjudged. Read
+/// so every pre-0.15 review stays unchecked (not pinned) rather than misjudged. Read
 /// only by `canon migrate`'s review pinning ([`crate::migrate_pins`]).
 pub(crate) fn spec_sources(repo: &Path) -> SpecSources {
     let mut sources = SpecSources::default();

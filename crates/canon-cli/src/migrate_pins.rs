@@ -126,19 +126,26 @@ pub struct MissingHistory {
     pub commands: Vec<String>,
 }
 
+impl MissingHistory {
+    /// The refusal's hint. Its second half is the way through for a clone
+    /// nothing can complete: without git data the reviews cannot be checked,
+    /// so the run leaves them instead of refusing.
+    pub const HINT: &'static str = "complete the clone with the commands the message lists, or migrate from a fresh full clone; with no remote, or a remote that is itself shallow or partial, nothing completes the history: move the checkout's `.git` out of the checkout, run `canon migrate`, apply its plan with `canon migrate --commit --plan-digest <digest>` and move `.git` back, which leaves these reviews unchecked, so they do not count until each scenario is reviewed again (`canon reviews scenario`)";
+}
+
 impl std::fmt::Display for MissingHistory {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let scenarios: Vec<&str> = self.scenarios.iter().map(String::as_str).collect();
         write!(
             f,
-            "cannot check {} review(s) written before canon 0.15, because this clone lacks the history they reviewed; scenario(s): {}. Complete the clone, then run `canon migrate` again:",
+            "cannot check {} review(s) written before canon 0.15, because this clone lacks the history they reviewed; scenario(s): {}. Nothing was written. Complete the clone, then run `canon migrate` again:",
             self.reviews,
             scenarios.join(", ")
         )?;
         for command in &self.commands {
             write!(f, "\n  {command}")?;
         }
-        f.write_str("\nA fresh full clone (`git clone` without `--depth`, `--filter` or `--single-branch`) works too. With no remote, or a remote that is itself shallow or partial, nothing completes the history: move the checkout's `.git` out of the checkout, run `canon migrate` and commit its plan, then move `.git` back. canon then cannot check these reviews: they stay as they are and do not count, and each scenario needs a new review (`canon reviews scenario`). Nothing was written")
+        f.write_str("\nA fresh full clone (`git clone` without `--depth`, `--filter` or `--single-branch`) works too.")
     }
 }
 

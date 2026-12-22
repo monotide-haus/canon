@@ -835,12 +835,15 @@ canon skills-install
    scripts and the `AGENTS.md` block between its markers,
    compacts the ledger (moves every superseded version to `.canon/archive`,
    as `canon ledger compact` does), re-pins the reviews written before 0.23
-   (which do not count until then; the gate, `status` and `subjects move`
-   print one advisory naming it) and replaces an old full skill with the
+   that it can show are still current (the others stay, are listed and do not
+   count until reviewed again; the gate, `status` and `subjects move` print one
+   advisory naming them) and replaces an old full skill with the
    stub. It backs up every file it rewrites under
    `.canon/migrate-backup/<timestamp>/` (local, git-ignored; `canon migrate-revert` restores from it), is safe to run again (a second run
    finds nothing to move) and refuses uncommitted changes under a path it
-   moves: commit first. In CI run it with full history (`fetch-depth: 0`).
+   moves: commit first. It also refuses a clone that lacks the history an old
+   review is judged against and names the fetch that completes it. In CI run
+   it with full history (`fetch-depth: 0`).
 3. `canon skills-install` refreshes the stub and the scripts for the selected
    harnesses; `canon skills-check` reports a skill written by another canon
    version (exit 1, `SKILLS_CHECK_FAILED`), `canon skills-doctor` explains it.

@@ -415,7 +415,7 @@ The scenario is reviewed when at least one of those latest reviews:
 2. still matches its pins — the scenario record's current
    `scenario_digest` (or `source_digest` for a file pin), and the verdict and
    checks of its latest evidence per role — when it has pins; reviews
-   written before 0.23 count only after `canon migrate` (below);
+   written before 0.23 do not count unless `canon migrate` rewrote them (below);
 3. passes `distinct_actor`, when that is on.
 
 ### Reviews written before 0.23 pinning
@@ -423,15 +423,15 @@ The scenario is reviewed when at least one of those latest reviews:
 A review written before 0.23 pins something the gate no longer compares: a
 0.15–0.22 review pins evidence record files, and a review written before
 0.15 has no pins, only `pin`, the commit it reviewed. Such a review does not
-count until `canon migrate` rewrites it to what the evidence says (see
-`canon-gate`). A review that was current under the rule it was written under
-becomes a current review; one that was stale stays stale, and its scenario
-needs a new `canon reviews scenario`, which pins what it saw and replaces the
-reviewer's earlier one. The gate, `canon status` and `canon subjects move`
-print one advisory naming how many scenarios are waiting for `canon
-migrate`. In CI, check out full history (`fetch-depth: 0`) for the job that
-runs `canon migrate`, or a pre-0.15 review whose commit is missing is pinned
-as the scenario stands instead of being checked.
+count. `canon migrate` rewrites it to what the evidence says only if it can
+show it is still current (see `canon-gate`); it leaves every other one as it
+is and lists it, and that scenario needs a new `canon reviews scenario`, which
+pins what it saw and replaces the same reviewer's earlier one. The gate,
+`canon status` and `canon subjects move` print one advisory naming how many
+scenarios are waiting. `canon migrate` refuses a clone that lacks the history
+a pre-0.15 review is judged against (shallow, one branch, or filtered) and
+names the command that completes it; in CI, check out full history
+(`fetch-depth: 0`) for the job that runs it.
 
 ### `unreviewed-promotion`
 
