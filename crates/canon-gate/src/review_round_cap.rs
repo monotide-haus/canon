@@ -23,14 +23,20 @@
 //! it cannot tell about as open.
 //!
 //! Without `reviews:` (and with a policy that parses) the check reports nothing and reads no review history.
+//!
+//! `reviews.since` (0.61.5) gives the cap a start time. A round's time is when its record was first written, a superseded
+//! version included. The limit of a stage ([`Limit`]) is then the larger of the cap and one past its highest round
+//! recorded before the start, so an earlier round is never past it, and a stage that had reached the cap ends one round
+//! later. The gate, the ship guard, the write commands and the delegation hints all take the limit from here.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use canon_model::{ChangeId, Finding, FindingStage, RecordKind, Review, ReviewId};
+use chrono::SecondsFormat;
 
 use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
-use crate::policy::{PolicyDiagnostic, PolicyResolution, ReviewsPolicy};
+use crate::policy::{PolicyDiagnostic, PolicyResolution, ReviewCap, ReviewsPolicy};
 
 /// The subject of the violation a malformed `reviews:` section gives.
 pub const SECTION_SUBJECT: &str = "reviews";
@@ -47,7 +53,7 @@ pub enum CapUnreadable {
 /// The cap `policy` sets, the one judgement the gate, the ship guard and the two round-taking write commands share:
 /// `Ok(None)` when the policy parses and has no `reviews:` (or there is no policy file), `Err` when the file does not
 /// parse or the section is malformed. An unparsable file never turns the cap off.
-pub fn cap(policy: &PolicyResolution) -> Result<Option<u32>, CapUnreadable> {
+pub fn cap(policy: &PolicyResolution) -> Result<Option<ReviewCap>, CapUnreadable> {
     if let Some(detail) = policy
         .diagnostics
         .iter()
@@ -62,9 +68,94 @@ pub fn cap(policy: &PolicyResolution) -> Result<Option<u32>, CapUnreadable> {
     }
     match &policy.reviews {
         None => Ok(None),
-        Some(ReviewsPolicy::Active { max_rounds }) => Ok(Some(*max_rounds)),
+        Some(ReviewsPolicy::Active(cap)) => Ok(Some(*cap)),
         Some(ReviewsPolicy::Invalid { detail }) => Err(CapUnreadable::Section(detail.clone())),
     }
+}
+
+/// The last round a stage of a change may record without an escalation, and how it was reached.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limit {
+    pub round: u32,
+    cap: ReviewCap,
+    /// The highest round recorded before the cap's start time.
+    earlier: Option<u32>,
+}
+
+impl Limit {
+    /// The limit of `cap` for a stage whose highest round recorded before its start time is `earlier`.
+    pub fn new(cap: ReviewCap, earlier: Option<u32>) -> Self {
+        Self {
+            round: cap
+                .max_rounds
+                .max(earlier.map_or(0, |round| round.saturating_add(1))),
+            cap,
+            earlier,
+        }
+    }
+
+    /// The limit as a message names it, with `unit` after its number (`" review rounds"`, or nothing).
+    pub fn named(&self, unit: &str) -> String {
+        let ReviewCap { max_rounds, since } = self.cap;
+        let Some(since) = since else {
+            return format!("the policy's cap of {max_rounds}{unit} (reviews.max_rounds)");
+        };
+        let since = since.to_rfc3339_opts(SecondsFormat::AutoSi, true);
+        match self.earlier {
+            Some(earlier) if self.round > max_rounds => format!(
+                "the limit of {}{unit}, one past round {earlier}, the highest recorded before reviews.since {since} (reviews.max_rounds is {max_rounds})",
+                self.round
+            ),
+            _ => format!("the policy's cap of {max_rounds}{unit} (reviews.max_rounds, for rounds since reviews.since {since})"),
+        }
+    }
+}
+
+/// The limit of `stage` of `change` under `cap`. `reviews` and `findings` are every version on record, superseded ones
+/// included: any version written before the start time shows that its round was.
+pub fn limit<'a>(
+    cap: ReviewCap,
+    change: &ChangeId,
+    stage: FindingStage,
+    reviews: impl IntoIterator<Item = &'a Review>,
+    findings: impl IntoIterator<Item = &'a Finding>,
+    plan_ids: &BTreeSet<ReviewId>,
+) -> Limit {
+    let earlier = cap.since.and_then(|since| {
+        highest_round(
+            change,
+            stage,
+            reviews
+                .into_iter()
+                .filter(|review| review.envelope.at < since),
+            findings
+                .into_iter()
+                .filter(|finding| finding.envelope.at < since),
+            plan_ids,
+        )
+    });
+    Limit::new(cap, earlier)
+}
+
+/// [`limit`] on the records of `ctx`: the archive's finding versions are read only when the cap has a start time.
+pub fn limit_in(
+    ctx: &GateContext,
+    cap: ReviewCap,
+    change: &ChangeId,
+    stage: FindingStage,
+    plan_ids: &BTreeSet<ReviewId>,
+) -> Limit {
+    let superseded = cap
+        .since
+        .map_or(&[][..], |_| crate::history::archived_findings(ctx));
+    limit(
+        cap,
+        change,
+        stage,
+        crate::history::review_history(ctx),
+        ctx.findings.iter().chain(superseded),
+        plan_ids,
+    )
 }
 
 /// The ids of the plan reviews among `reviews`.
@@ -149,7 +240,7 @@ struct Held {
 }
 
 fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
-    let max_rounds = match cap(&ctx.policy) {
+    let cap = match cap(&ctx.policy) {
         Ok(None) => return Vec::new(),
         Err(CapUnreadable::Policy(detail)) => {
             return vec![Violation::new(
@@ -165,20 +256,30 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
                 format!("policy.yaml's `reviews` section is unusable ({detail}); refusing rather than treating it as no cap"),
             )]
         }
-        Ok(Some(max_rounds)) => max_rounds,
+        Ok(Some(cap)) => cap,
     };
     // A record the rounds could stand on that does not read: the rounds are not judged on what is left. The full gate names a
     // ledger record another check already names through that check alone (each bad record once); the ship guard reads no
     // other check's output, so for it (`only`) every such record is a `review-round-cap` violation, the blocking ones
     // (tampered, malformed, old layout) included.
     let ship_guard = only.is_some();
+    // An old version of a finding tells when its round was recorded, which only a start time asks.
+    let superseded_findings = cap
+        .since
+        .map_or(&[][..], |_| crate::history::unreadable_archived_findings(ctx));
     let mut out: Vec<Violation> = crate::history::unreadable_archived_reviews(ctx)
         .iter()
-        .map(|unreadable| {
+        .map(|unreadable| ("review", unreadable))
+        .chain(
+            superseded_findings
+                .iter()
+                .map(|unreadable| ("finding", unreadable)),
+        )
+        .map(|(kind, unreadable)| {
             Violation::new(
                 FailureClass::ReviewRoundCap,
                 unreadable.subject.clone(),
-                format!("an archived review cannot be read ({}); review rounds are never judged on part of the history, so fix or restore it", unreadable.detail),
+                format!("an archived {kind} cannot be read ({}); review rounds are never judged on part of the history, so fix or restore it", unreadable.detail),
             )
         })
         .chain(
@@ -246,6 +347,11 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
             });
     }
     for ((change, stage), records) in held {
+        // Most stages never pass the cap itself, so their earlier rounds are not asked for.
+        if records.iter().all(|record| record.round <= cap.max_rounds) {
+            continue;
+        }
+        let limit = limit_in(ctx, cap, &change, stage, &plan_ids);
         let covered = records
             .iter()
             .filter(|record| record.escalated)
@@ -254,7 +360,7 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
             .unwrap_or(0);
         let mut uncovered: BTreeMap<u32, BTreeSet<&str>> = BTreeMap::new();
         for record in &records {
-            if record.round > max_rounds && record.round > covered {
+            if record.round > limit.round && record.round > covered {
                 uncovered
                     .entry(record.round)
                     .or_default()
@@ -266,10 +372,12 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
                 FailureClass::ReviewRoundCap,
                 format!("{}#{}.{round}", change.as_str(), stage.as_str()),
                 format!(
-                    "{} round {round} of change `{}` is past the policy's cap of {max_rounds} (reviews.max_rounds) and no escalated record at round {round} or later covers it ({}); the team rule sends the open blockers to the human after round {max_rounds}: record the next {} round with `--escalation <guillotine#<n>|MEM-<id>|https://…>` naming the human's decision",
+                    "{} round {round} of change `{}` is past {} and no escalated record at round {round} or later covers it ({}); the team rule sends the open blockers to the human after round {}: record the next {} round with `--escalation <guillotine#<n>|MEM-<id>|https://…>` naming the human's decision",
                     stage.as_str(),
                     change.as_str(),
+                    limit.named(""),
                     labels.into_iter().collect::<Vec<_>>().join(", "),
+                    limit.round,
                     stage.as_str(),
                 ),
             ));

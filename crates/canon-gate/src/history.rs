@@ -23,7 +23,8 @@
 //! - `review-round-cap` ([`crate::review_round_cap`], 0.61): a plan review a
 //!   reviewer's next one archived still holds its round, and it still makes a
 //!   finding written before 0.61 that names it a plan-stage finding
-//!   ([`review_history`]). Read only when the policy sets `reviews:`.
+//!   ([`review_history`]). Read only when the policy sets `reviews:`. With a start time (`reviews.since`) it also reads the
+//!   finding versions a close superseded, since a round's time is that of its first record ([`archived_findings`]).
 //! - The integrity of the archived records themselves
 //!   ([`crate::GateContext::deferred_violations`]): `gate check` fails on a
 //!   record that was changed after it was written, `canon status` counts
@@ -36,8 +37,8 @@
 //! the current evidence generation; see [`canon_store::archive`]).
 
 use canon_model::{
-    validate_evidence_batch, EvidenceRecord, EvidenceViolation, FailureClass, RecordKind, Review,
-    Scenario,
+    validate_evidence_batch, EvidenceRecord, EvidenceViolation, FailureClass, Finding, RecordKind,
+    Review, Scenario,
 };
 use canon_store::git_tier::GitTier;
 use serde::Deserialize as _;
@@ -171,7 +172,7 @@ pub fn review_history(ctx: &GateContext) -> impl Iterator<Item = &Review> {
 
 /// The archive's reviews alone, read once per context.
 pub fn archived_reviews(ctx: &GateContext) -> &[Review] {
-    &ctx.archived_review_list().reviews
+    &ctx.archived_review_list().records
 }
 
 /// What of the archive's reviews could not be read (0.61): the archive's review directory when the read itself failed,
@@ -181,33 +182,91 @@ pub fn unreadable_archived_reviews(ctx: &GateContext) -> &[Unreadable] {
     &ctx.archived_review_list().unreadable
 }
 
-/// One archived review record, or the archive's review directory, that could not be read: what it is and why.
+/// Every finding version the archive holds, read once per context: the versions a close superseded. Only a review round cap
+/// with a start time asks ([`crate::review_round_cap`]): a round's time is when its record was first written.
+pub fn archived_findings(ctx: &GateContext) -> &[Finding] {
+    &ctx.archived_finding_list().records
+}
+
+/// [`unreadable_archived_reviews`] for the archive's findings.
+pub fn unreadable_archived_findings(ctx: &GateContext) -> &[Unreadable] {
+    &ctx.archived_finding_list().unreadable
+}
+
+/// One archived record, or the archive's directory of its kind, that could not be read: what it is and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unreadable {
     pub subject: String,
     pub detail: String,
 }
 
-/// What [`archived_reviews`] and [`unreadable_archived_reviews`] cache.
-#[derive(Debug, Default)]
-pub(crate) struct ArchivedReviews {
-    reviews: Vec<Review>,
+/// The archive's records of one kind: the ones that read as a `T`, and every problem the read met.
+#[derive(Debug)]
+pub(crate) struct Archived<T> {
+    records: Vec<T>,
     unreadable: Vec<Unreadable>,
 }
 
-/// Read the archive's review records: the ones that read as reviews, and every problem the read met.
-pub(crate) fn read_archived_reviews(ctx: &GateContext) -> ArchivedReviews {
+impl<T> Default for Archived<T> {
+    fn default() -> Self {
+        Self {
+            records: Vec::new(),
+            unreadable: Vec::new(),
+        }
+    }
+}
+
+pub(crate) fn read_archived_reviews(ctx: &GateContext) -> Archived<Review> {
+    read_archived(ctx, RecordKind::Review, |body| {
+        Review::deserialize(body).map_err(|e| {
+            let id = body
+                .get("review_id")
+                .and_then(serde_json::Value::as_str)
+                .map_or_else(|| "without a review_id".to_string(), str::to_string);
+            (id, format!("does not read as a review: {e}"))
+        })
+    })
+}
+
+pub(crate) fn read_archived_findings(ctx: &GateContext) -> Archived<Finding> {
+    read_archived(ctx, RecordKind::Finding, |body| {
+        Finding::from_body(body).map_err(|violation| {
+            let field = |name: &str| {
+                body.get(name).map_or_else(
+                    || "?".to_string(),
+                    |value| {
+                        value
+                            .as_str()
+                            .map_or_else(|| value.to_string(), str::to_string)
+                    },
+                )
+            };
+            (
+                format!("{}_{}_{}", field("change_id"), field("round"), field("seq")),
+                format!("does not read as a finding: {}", violation.detail),
+            )
+        })
+    })
+}
+
+/// Read the archive's records of `kind` through `parse`, whose error is the record's own id and what is wrong with it.
+fn read_archived<T>(
+    ctx: &GateContext,
+    kind: RecordKind,
+    parse: impl Fn(&serde_json::Value) -> Result<T, (String, String)>,
+) -> Archived<T> {
     let Some(root) = canon_store::archive::archive_root_of(&ctx.ctx.ledger_root) else {
-        return ArchivedReviews::default();
+        return Archived::default();
     };
-    let read = match ctx.records().archive(RecordKind::Review) {
+    let directory = root.join(format!("kind={}", kind.as_str()));
+    let read = match ctx.records().archive(kind) {
         Ok(Some(read)) => read,
-        Ok(None) => return ArchivedReviews::default(),
+        Ok(None) => return Archived::default(),
         Err(e) => {
-            return ArchivedReviews {
-                reviews: Vec::new(),
+            return Archived {
+                records: Vec::new(),
                 unreadable: vec![Unreadable {
-                    subject: root.join("kind=review").display().to_string(),
+                    subject: directory.display().to_string(),
                     detail: e.to_string(),
                 }],
             }
@@ -221,26 +280,18 @@ pub(crate) fn read_archived_reviews(ctx: &GateContext) -> ArchivedReviews {
             detail: violation.detail.clone(),
         })
         .collect();
-    let mut reviews = Vec::new();
+    let mut records = Vec::new();
     for raw in &read.records {
-        let id = raw
-            .0
-            .get("review_id")
-            .and_then(serde_json::Value::as_str)
-            .map_or_else(|| "without a review_id".to_string(), str::to_string);
-        match Review::deserialize(&raw.0) {
-            Ok(review) => reviews.push(review),
-            Err(e) => unreadable.push(Unreadable {
-                subject: format!(
-                    "{} (archived review {id})",
-                    root.join("kind=review").display()
-                ),
-                detail: format!("does not read as a review: {e}"),
+        match parse(&raw.0) {
+            Ok(record) => records.push(record),
+            Err((id, detail)) => unreadable.push(Unreadable {
+                subject: format!("{} (archived {} {id})", directory.display(), kind.as_str()),
+                detail,
             }),
         }
     }
-    ArchivedReviews {
-        reviews,
+    Archived {
+        records,
         unreadable,
     }
 }

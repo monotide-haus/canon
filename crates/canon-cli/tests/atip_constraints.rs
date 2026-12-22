@@ -482,17 +482,17 @@ fn atip_constraints_06_the_time_pattern_admits_everything_the_parser_accepts() {
     for (pattern, parse) in [
         (
             canon_cli::arg_rules::TIMESTAMP,
-            canon_cli::timestamp::parse
+            canon_model::timestamp::parse
                 as fn(
                     &str,
                 ) -> Result<
                     chrono::DateTime<chrono::Utc>,
-                    canon_cli::timestamp::TimestampError,
+                    canon_model::timestamp::TimestampError,
                 >,
         ),
         (
             canon_cli::arg_rules::DATE_TIME,
-            canon_cli::timestamp::parse_date_time,
+            canon_model::timestamp::parse_date_time,
         ),
     ] {
         time_pattern_is_the_shape(pattern, parse);
@@ -501,7 +501,7 @@ fn atip_constraints_06_the_time_pattern_admits_everything_the_parser_accepts() {
 
 fn time_pattern_is_the_shape(
     pattern: &str,
-    parse: fn(&str) -> Result<chrono::DateTime<chrono::Utc>, canon_cli::timestamp::TimestampError>,
+    parse: fn(&str) -> Result<chrono::DateTime<chrono::Utc>, canon_model::timestamp::TimestampError>,
 ) {
     assert_eq!(atip::domain::pattern_problem(pattern), None);
     let alphabet: Vec<char> = "0123456789-:TtZz+ .\u{2212}\u{a0}\n".chars().collect();
@@ -572,7 +572,7 @@ fn time_pattern_is_the_shape(
         }
         // What the pattern admits and the parser refuses is a date or a time that does not exist, which the refusal says does not exist (a `Missing`, not a spelling).
         if let (true, Err(error)) = (admitted, &parsed) {
-            if !matches!(error, canon_cli::timestamp::TimestampError::Missing { .. }) {
+            if !matches!(error, canon_model::timestamp::TimestampError::Missing { .. }) {
                 problems.push(format!(
                     "the pattern admits {candidate:?} and the parser refuses its spelling"
                 ));

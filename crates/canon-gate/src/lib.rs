@@ -107,7 +107,7 @@ pub use policy::{
     allowed_signers_path, AllowedSignersError, AuditRate, BindingMode, BindingStrength,
     EvidenceBinding, FromPolicyValue, PolicyDiagnostic, PolicyField, PolicyResolution,
     PolicyResolveError, ProofMode, RequireAudit, RequireCiRun, RequireProof, RequireReview,
-    ReviewsPolicy, RiskTierRule, SpecCoverage, StalenessMode, StalenessPolicy,
+    ReviewCap, ReviewsPolicy, RiskTierRule, SpecCoverage, StalenessMode, StalenessPolicy,
 };
 pub use policy_keys::PolicyKeysCheck;
 pub use promote::{

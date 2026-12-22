@@ -1,4 +1,5 @@
-//! The review round cap (0.61 `canon-0-61-review-round-cap`, scenarios `review.round-cap.01-10`) against the built `canon` binary:
+//! The review round cap (0.61 `canon-0-61-review-round-cap`, scenarios `review.round-cap.01-10`) and its start time
+//! (0.61.5 `canon-0-61-4-review-cap-since`, scenarios `review.round-cap.11-17`) against the built `canon` binary:
 //! `reviews.max_rounds` in `.canon/policy.yaml`, the round checks of `canon reviews brief` and `canon findings create`, the stored
 //! finding `stage` and `--escalation`, the `review-round-cap` gate check and ship guard, and the starter policy. The tests read machine
 //! fields (codes, reasons, fields, exit values, stored records, violation subjects), never the wording of a message.
@@ -1207,4 +1208,313 @@ fn an_unreadable_staged_finding_refuses_a_write_no_promote_follows() {
     let promoted = finding(r, CHANGE, 1, 2, &["--promote"]);
     assert!(promoted.status.success(), "{}", text(&promoted));
     assert!(file.exists(), "the damaged record stays staged");
+}
+
+// ── the start time (`reviews.since`) ──
+
+/// The time now, as a policy writes it. Every record written before the call is earlier.
+fn now() -> String {
+    Utc::now().to_rfc3339_opts(SecondsFormat::Micros, true)
+}
+
+/// Cap rounds at 3 from `since` on, whatever the policy says about reviews now.
+fn cap_since(repo: &Path, since: &str) {
+    let text = policy(repo);
+    let base = text.find("reviews:\n").map_or(text.as_str(), |at| &text[..at]);
+    set_policy(repo, &format!("{base}\n{CAP}  since: {since}\n"));
+}
+
+/// Rounds recorded while the policy had no cap, one code-stage finding each.
+fn recorded(repo: &Path, change: &str, rounds: &[u32]) {
+    for round in rounds {
+        let out = finding(repo, change, *round, 1, &[]);
+        assert!(out.status.success(), "{}", text(&out));
+    }
+}
+
+/// review.round-cap.11: plan rounds 4 to 7 recorded before the start time fail the capped gate without it and pass with it, a later
+/// start clears a reported round, and `canon init` writes none.
+#[test]
+fn review_round_cap_11_rounds_recorded_before_the_start_time_never_break_the_cap() {
+    let dir = repo();
+    let r = dir.path();
+    assert!(!policy(r).contains("since:"), "{}", policy(r));
+    uncap(r);
+    for round in 4..=7 {
+        reviewed(&review(r, CHANGE, "r1", round, &[]));
+    }
+    recap(r);
+    let old = [
+        "add-login#plan.4",
+        "add-login#plan.5",
+        "add-login#plan.6",
+        "add-login#plan.7",
+    ];
+    assert_eq!(cap_subjects(r), old);
+    let start = now();
+    cap_since(r, &start);
+    assert!(cap_subjects(r).is_empty());
+
+    // Rounds 8 and 9 are recorded after the start with no cap in force: 8 is the limit, 9 is past it until the start moves.
+    let capped = policy(r);
+    set_policy(r, &capped.replace(CAP, "").replace(&format!("  since: {start}\n"), ""));
+    for round in [8, 9] {
+        reviewed(&review(r, CHANGE, "r1", round, &[]));
+    }
+    set_policy(r, &capped);
+    assert_eq!(cap_subjects(r), ["add-login#plan.9"]);
+    cap_since(r, &now());
+    assert!(cap_subjects(r).is_empty());
+}
+
+/// review.round-cap.12: a start time that is no time, does not exist, has no offset or lies ahead makes the section unusable: one
+/// violation and two refused writes. An edit of it on an approved policy fails the gate until a human approves the policy again.
+#[test]
+fn review_round_cap_12_an_unusable_start_time_is_one_violation_and_refuses_both_writes() {
+    let dir = repo();
+    let r = dir.path();
+    let bound = digest(r, CHANGE);
+    let before = store(r);
+    let tomorrow = (Utc::now() + chrono::Duration::days(1))
+        .format("%Y-%m-%d")
+        .to_string();
+    for since in [
+        "soon",
+        "2026-02-30",
+        "2026-01-01T10:00:00",
+        &tomorrow,
+        "null",
+        "2026",
+    ] {
+        cap_since(r, since);
+        assert_eq!(cap_subjects(r), ["reviews"], "{since}");
+        for out in [
+            review_of(r, CHANGE, &bound, "r1", 1, &[]),
+            finding(r, CHANGE, 1, 1, &[]),
+        ] {
+            let (exit, code, reason, _) = refusal(&out);
+            assert_eq!(
+                (exit, code.as_str(), reason.as_str()),
+                (Some(2), "CONFIG_INVALID", "POLICY"),
+                "{since}: {}",
+                text(&out)
+            );
+        }
+    }
+    assert_eq!(store(r), before, "nothing was written");
+
+    let approve = || {
+        ok(
+            r,
+            &["policy", "approve", "--approver", "Ana", "--note", "read it"],
+        );
+    };
+    cap_since(r, "2026-01-01");
+    approve();
+    let approved = violations(r);
+    cap_since(r, "2026-01-02");
+    assert_ne!(violations(r), approved, "an edited policy fails the gate");
+    approve();
+    assert_eq!(violations(r), approved);
+}
+
+/// review.round-cap.13: with a cap of 3, stages at round 2, 3 and 5 before the start time end at 3, 4 and 6, and round 7 of the last
+/// is written with an escalation.
+#[test]
+fn review_round_cap_13_a_stage_ends_at_the_cap_or_one_past_its_highest_earlier_round() {
+    let dir = repo();
+    let r = dir.path();
+    uncap(r);
+    for change in ["at-three", "at-five"] {
+        create_change(r, change);
+    }
+    recorded(r, CHANGE, &[1, 2]);
+    recorded(r, "at-three", &[3]);
+    recorded(r, "at-five", &[4, 5]);
+    cap_since(r, &now());
+    for (change, limit) in [(CHANGE, 3), ("at-three", 4), ("at-five", 6)] {
+        let last = finding(r, change, limit, 1, &[]);
+        assert!(last.status.success(), "{change}: {}", text(&last));
+        assert_eq!(
+            refusal(&finding(r, change, limit + 1, 1, &[])).2,
+            "OVER_CAP",
+            "{change}"
+        );
+    }
+    let escalated = finding(r, "at-five", 7, 1, &["--escalation", "guillotine#7"]);
+    assert!(escalated.status.success(), "{}", text(&escalated));
+    assert_eq!(
+        committed_finding(r, "at-five", 7, 1)["escalation"]["ref"],
+        "guillotine#7"
+    );
+    assert!(cap_subjects(r).is_empty());
+}
+
+/// review.round-cap.14: in a stage that reached round 5 before the start time, round 7 without an escalation is refused naming the limit
+/// 6, round 4 is backward and an escalation on round 6 lifts nothing, in both stages; a new change ends at 3; closing an old finding
+/// changes no limit and makes no violation.
+#[test]
+fn review_round_cap_14_rounds_past_the_limit_backward_rounds_and_unneeded_escalations_are_refused()
+{
+    let dir = repo();
+    let r = dir.path();
+    uncap(r);
+    create_change(r, "fresh");
+    recorded(r, CHANGE, &[5]);
+    reviewed(&review(r, CHANGE, "r1", 5, &[]));
+    cap_since(r, &now());
+    let before = store(r);
+    let over = finding(r, CHANGE, 7, 1, &[]);
+    assert_eq!(refusal(&over).2, "OVER_CAP", "{}", text(&over));
+    assert!(
+        json_of(&over)["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("limit of 6 "),
+        "{}",
+        text(&over)
+    );
+    assert_eq!(refusal(&finding(r, CHANGE, 4, 1, &[])).2, "BACKWARD");
+    assert_eq!(refusal(&review(r, CHANGE, "r2", 7, &[])).2, "OVER_CAP");
+    for out in [
+        finding(r, CHANGE, 6, 1, &["--escalation", "guillotine#1"]),
+        review(r, CHANGE, "r2", 6, &["--escalation", "guillotine#1"]),
+    ] {
+        assert_eq!(refusal(&out).2, "ESCALATION_UNNEEDED", "{}", text(&out));
+    }
+    assert_eq!(refusal(&finding(r, "fresh", 4, 1, &[])).2, "OVER_CAP");
+    assert_eq!(store(r), before, "nothing was written");
+
+    ok(
+        r,
+        &[
+            "findings",
+            "close",
+            "add-login_5_1",
+            "--disposition",
+            "fixed",
+            "--as",
+            "reviewer",
+        ],
+    );
+    assert_eq!(refusal(&finding(r, CHANGE, 7, 1, &[])).2, "OVER_CAP");
+    let last = finding(r, CHANGE, 6, 1, &[]);
+    assert!(last.status.success(), "{}", text(&last));
+    assert!(cap_subjects(r).is_empty());
+}
+
+/// review.round-cap.15: the delegation hint of a stage that reached round 5 before the start time asks for no escalation at round 6 and
+/// for one at round 7, and `canon context` shows the start time beside the cap.
+#[test]
+fn review_round_cap_15_the_delegation_hint_and_the_context_follow_the_start_time() {
+    let dir = repo();
+    let r = dir.path();
+    uncap(r);
+    reviewed(&review(r, CHANGE, "r1", 5, &[]));
+    let since = now();
+    let policy_text = policy(r);
+    set_policy(r, &format!("{policy_text}{DELEGATION}\n{CAP}  since: {since}\n"));
+    ok(
+        r,
+        &["policy", "approve", "--approver", "Ana", "--note", "read it"],
+    );
+    let hint = || {
+        text(&run(
+            r,
+            &["briefs", "get", CHANGE, "--as", "reviewer", "--json"],
+        ))
+    };
+    let edit = |line: &str| {
+        let path = brief_path(r, CHANGE);
+        let body = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(&path, body.replace("Social sign-in.", line)).unwrap();
+        attribute(r, CHANGE);
+    };
+    edit("Social sign-in and more.");
+    let six = hint();
+    assert!(
+        six.contains("--round 6 ") && !six.contains("--round 6 --escalation"),
+        "{six}"
+    );
+    reviewed(&review(r, CHANGE, "r1", 6, &[]));
+    let path = brief_path(r, CHANGE);
+    let body = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, body.replace("and more.", "and even more.")).unwrap();
+    attribute(r, CHANGE);
+    let seven = hint();
+    assert!(seven.contains("--round 7 --escalation"), "{seven}");
+
+    let context = json_of(&ok(r, &["context", "--json"]));
+    assert_eq!(
+        context["data"]["policy"]["reviews"],
+        json!({"max_rounds": 3, "since": since}),
+        "{context}"
+    );
+}
+
+/// review.round-cap.16: a new change's round 4, recorded after the start time while the policy had no cap, is reported and blocks
+/// shipping.
+#[test]
+fn review_round_cap_16_a_round_past_the_cap_recorded_since_the_start_is_reported_and_blocks_shipping()
+{
+    let dir = repo();
+    let r = dir.path();
+    let start = now();
+    uncap(r);
+    recorded(r, CHANGE, &[4]);
+    cap_since(r, &start);
+    assert_eq!(cap_subjects(r), ["add-login#code.4"]);
+    plant_subject(r, "demo", "verifying", Utc::now(), &[CHANGE]);
+    let ship = run(
+        r,
+        &["subjects", "move", "demo", "--to", "shipped", "--json"],
+    );
+    assert_eq!(ship.status.code(), Some(2), "{}", text(&ship));
+    assert!(
+        reasons(&ship)
+            .iter()
+            .any(|reason| reason == "REVIEW_ROUND_CAP"),
+        "{}",
+        text(&ship)
+    );
+}
+
+/// review.round-cap.17: an old version of a finding that cannot be read is reported under a start time and refuses the next round;
+/// it is never skipped. Without a start time the cap does not read it.
+#[test]
+fn review_round_cap_17_an_unreadable_old_version_of_a_finding_is_reported_and_refuses_the_write() {
+    let dir = repo();
+    let r = dir.path();
+    recorded(r, CHANGE, &[1]);
+    ok(
+        r,
+        &[
+            "findings",
+            "close",
+            "add-login_1_1",
+            "--disposition",
+            "fixed",
+            "--as",
+            "reviewer",
+        ],
+    );
+    let archive = r.join(".canon/archive/kind=finding");
+    let old = std::fs::read_dir(&archive)
+        .expect("the close archived the first version")
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .expect("an archived finding");
+    std::fs::write(&old, "{").unwrap();
+    assert!(cap_subjects(r).is_empty(), "a cap alone does not read it");
+    cap_since(r, &now());
+    let subjects = cap_subjects(r);
+    assert!(
+        subjects.len() == 1 && subjects[0].contains("add-login"),
+        "{subjects:?}"
+    );
+    let before = store(r);
+    let out = finding(r, CHANGE, 2, 1, &[]);
+    assert_eq!(refusal(&out).1, "RECORD_CORRUPT", "{}", text(&out));
+    assert_eq!(store(r), before);
 }

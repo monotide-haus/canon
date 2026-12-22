@@ -31,7 +31,8 @@ escalation to the human. The team rule is three rounds per stage, then the open 
 
 ```yaml
 reviews:
-  max_rounds: 3   # an integer of at least 1; the one key of the section
+  max_rounds: 3        # an integer of at least 1; required
+  since: 2026-12-22    # optional (0.61.5): the cap's start time
 ```
 
 - Rounds count per change and per stage. The plan stage is the change's plan reviews (`canon reviews brief --round`)
@@ -51,8 +52,16 @@ reviews:
   shipped) that no escalated record at that round or later covers, subject `<change>#plan.<round>` or
   `<change>#code.<round>`. `canon subjects move --to shipped` refuses it (`SUBJECT_INVALID`, reason `REVIEW_ROUND_CAP`),
   and a status override does not waive it.
-- A malformed section (`reviews: null`, `reviews: {}`, `max_rounds` that is not a whole number of at least 1, an unknown
-  key) is one `review-round-cap` violation, and the two write commands refuse with `CONFIG_INVALID` reason `POLICY`, as
+- `since` gives the cap a start time, for a repository that sets a cap after it has recorded rounds. It takes a date (00:00
+  UTC of that day) or an RFC 3339 time with `Z` or an offset. Only a round recorded at or after it can break the cap.
+  The limit of a stage is then the larger of `max_rounds` and one past the highest round recorded before the start: with a
+  cap of 3, a stage at round 2 ends at 3, one at 3 ends at 4 and one at 5 ends at 6. The write commands, the gate and the
+  delegation hints all use that limit, and each refusal says how it was reached. A round's time is when its record was
+  first written, as its writer recorded it; closing a finding does not move it. Moving `since` later gives every stage a
+  new last round, and like every policy edit it needs the human's approval again. `canon init` does not write it. A canon
+  before 0.61.5 reads the key as a malformed section.
+- A malformed section (`reviews: null`, `reviews: {}`, `max_rounds` that is not a whole number of at least 1, a `since`
+  that names no time or a time later than now, an unknown key) is one `review-round-cap` violation, and the two write commands refuse with `CONFIG_INVALID` reason `POLICY`, as
   they do for a `policy.yaml` that does not parse.
 - Without the section nothing is capped and no round is checked. The write commands read the working-tree policy
   whatever its approval state.
