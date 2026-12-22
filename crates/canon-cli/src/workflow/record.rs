@@ -164,7 +164,7 @@ impl<'a> Context<'a> {
                                 })
                                 .collect()
                         });
-                    rows.sort_by_cached_key(|raw| canon_store::partition::record_order(kind, raw));
+                    canon_store::partition::sort_records(kind, &mut rows);
                     rows.into_iter().filter_map(move |raw| {
                         TaggedRecord::read(kind, raw, &self.repo, self.flows)
                     })
@@ -372,9 +372,7 @@ pub fn read_events(repo: &Path, records: &Snapshot) -> Result<Vec<WorkflowEvent>
         .ledger(RecordKind::WorkflowEvent)
         .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
     let mut rows: Vec<&RawRecord> = read.records.iter().map(AsRef::as_ref).collect();
-    rows.sort_by_cached_key(|raw| {
-        canon_store::partition::record_order(RecordKind::WorkflowEvent, raw)
-    });
+    canon_store::partition::sort_records(RecordKind::WorkflowEvent, &mut rows);
     rows.into_iter()
         .map(|raw| {
             WorkflowEvent::deserialize(&raw.0).map_err(|e| {
