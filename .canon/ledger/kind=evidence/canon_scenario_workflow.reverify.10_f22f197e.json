@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-impl-328",
+    "role": "implementer",
+    "session_id": "01a29c56-9374-7573-8602-3a0192dd35f8"
+  },
+  "at": "2026-12-22T06:40:16.765173146Z",
+  "attachments": [
+    {
+      "case": "workflow_reverify_10_failing_verify_and_new_done_clear_the_passes",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "914b6d6f96bc7fed1d53397167679b104ff6f9543f2688343278aeb3844f0d15"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "d7d23b813a39c4797d578571aebebb4a09697893",
+  "digest": "sha256:c039d77698089ca046fb2d0078a7d9ba9979ec70e55322fb1fa723f2a57a0cc9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli --locked -E 'test(/workflow_reverify_/)' at d35c369f8"
+  },
+  "evidence_sha": "d35c369f8c535433701d35327127b2e2eef97474",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 10,
+  "scenario_id": "workflow.reverify.10",
+  "schema": 3,
+  "staging_id": "23cadcbc",
+  "verification": "faithful",
+  "worktree_dirty": false
+}
