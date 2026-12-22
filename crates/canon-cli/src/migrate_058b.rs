@@ -2040,7 +2040,7 @@ fn validate_relay_args(relay: &RelayArgs) -> Result<(), CliError> {
     if !quoted.is_well_formed() {
         return Err(refused(
             "INPUT_INVALID",
-            format!("malformed `--relay-ref` `{rref}` for `--relayed-via {via}`"),
+            format!("malformed `--relay-ref` `{rref}` for `--relayed-via {via}`: it is `GT-<number>`, `session:<id>#<turn>`, `<scheme>:<id>` or an `https://` URL"),
         )
         .reason("QUOTE_INVALID")
         .field("/relayRef"));

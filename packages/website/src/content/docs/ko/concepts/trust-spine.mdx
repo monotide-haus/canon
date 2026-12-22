@@ -42,7 +42,7 @@ description: canon gate가 태스크 완료를 자가 보고에서 증거 기반
 | `approval-envelope-malformed` | 저장된 DSSE 승인 봉투의 구조가 깨졌거나 `payloadType`이 틀림. |
 | `approval-signature-invalid` | 저장된 DSSE 승인 봉투가 Ed25519 서명, 서명자, 키, 의미, 연산 결속 검사 중 하나를 통과하지 못함. |
 | `finding-id-conflict` | 서로 다른 finding 둘 이상이 레저에서 같은 `(change, round, seq)` id를 가짐. |
-| `review-round-cap` | `reviews.max_rounds`가 설정된 경우, 열린 change(deferred·dropped가 아니고 출시되지 않은 것)의 한 단계, 즉 plan(plan 리뷰와 plan 단계 finding) 또는 code(code 단계 finding)에 상한을 넘는 리뷰 라운드가 있고 그 라운드나 그 뒤 라운드의 escalation 기록(`--escalation`)이 그것을 덮지 않음. change·단계·라운드마다 위반 하나이며 subject는 `<change>#plan.<round>` 또는 `<change>#code.<round>`입니다. 형식이 잘못된 `reviews:` 섹션이나 파싱되지 않는 `policy.yaml`은 subject `reviews`인 위반 하나이고, 읽을 수 없는 리뷰·finding 레코드(아카이브의 것은 항상, 레저의 것은 다른 검사가 지목하지 않을 때)는 그 레코드를 subject로 하는 위반 하나입니다. 출시 가드가 이를 거부하며, 상태 override로도 면제되지 않습니다. |
+| `review-round-cap` | `reviews.max_rounds`가 설정된 경우, 열린 change(deferred·dropped가 아니고 출시되지 않은 것)의 한 단계, 즉 plan(plan 리뷰와 plan 단계 finding) 또는 code(code 단계 finding)에 한도(상한, `reviews.since`가 있으면 그 전 라운드보다 하나 뒤까지)를 넘는 리뷰 라운드가 있고 그 라운드나 그 뒤 라운드의 escalation 기록(`--escalation`)이 그것을 덮지 않음. change·단계·라운드마다 위반 하나이며 subject는 `<change>#plan.<round>` 또는 `<change>#code.<round>`입니다. 형식이 잘못된 `reviews:` 섹션이나 파싱되지 않는 `policy.yaml`은 subject `reviews`인 위반 하나이고, 읽을 수 없는 리뷰·finding 레코드(아카이브의 것은 항상, 레저의 것은 다른 검사가 지목하지 않을 때)는 그 레코드를 subject로 하는 위반 하나입니다. 출시 가드가 이를 거부하며, 상태 override로도 면제되지 않습니다. |
 
 ## 스펙 커버리지: 해야 할 일 목록
 
@@ -180,9 +180,15 @@ brief`)와 plan 단계 finding을 함께 세고, code 단계는 code 단계 find
 라운드(`REVIEW_ROUND_CONFLICT`, reason `OVER_CAP`)와 이미 기록된 라운드보다
 낮은 라운드(`BACKWARD`)를 거부합니다. 상한을 넘으면 열린 P0/P1 finding은
 사람에게 올라가고, 다음 라운드는 그 결정을 가리키는 `--escalation <ref>`
-(`guillotine#<digits>`, `MEM-<id>`, `https://` URL)와 함께 기록합니다.
+(`GT-<number>`, `MEM-<id>`, `https://` URL)와 함께 기록합니다.
 상한 안의 라운드에 붙인 escalation은 거부됩니다(`ESCALATION_UNNEEDED`).
 `reviews:`가 없으면 라운드 상한도 없습니다.
+
+`reviews.since`는 상한의 시작 시각입니다. 이미 라운드를 기록해 온 저장소가
+상한을 켤 때 씁니다. 날짜(그날 00:00 UTC)나 RFC 3339 시각을 받으며, 지금보다
+뒤일 수 없습니다. 그 시각부터 기록한 라운드만 상한을 어길 수 있습니다. 단계의
+한도는 `max_rounds`와 시작 전 가장 높은 라운드에 1을 더한 값 중 큰 쪽입니다.
+상한이 3이면 5라운드까지 간 단계는 6라운드에서 끝납니다.
 
 `canon gate check`는 escalation 기록이 덮지 않은 상한 초과 라운드마다
 `review-round-cap`을 보고하며, subject는 `<change>#plan.<round>` 또는

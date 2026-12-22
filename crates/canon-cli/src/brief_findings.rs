@@ -111,7 +111,7 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
         let steps: Vec<&str> = first.iter().map(|(_, words)| words.as_str()).collect();
         text.push_str(&format!("first, {}; then ", steps.join("; then ")));
     }
-    let (round, cap) = crate::delegation::round_call(ctx, settling_round(ctx, change));
+    let (round, cap) = crate::delegation::round_call(ctx, change, settling_round(ctx, change));
     text.push_str(&format!("an independent reviewer, whose actor and session wrote no version of the brief, reads it with `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise --digest {id}=<the digest shown>`; an approve settles the finding{cap}"));
     let planner = !first.is_empty();
     let command = first.into_iter().next().map_or_else(

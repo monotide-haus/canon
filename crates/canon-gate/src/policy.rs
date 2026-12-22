@@ -954,20 +954,29 @@ fn resolve_require_proof(raw: serde_yaml::Value) -> Result<RequireProof, String>
     Ok(RequireProof { scope, mode })
 }
 
+/// The review round cap `reviews:` sets: at most `max_rounds` rounds in each stage of a change without an escalation, and,
+/// with `since` (0.61.5), only rounds recorded at or after that time judged ([`crate::review_round_cap::Limit`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReviewCap {
+    pub max_rounds: u32,
+    pub since: Option<DateTime<Utc>>,
+}
+
 /// `policy.yaml`'s optional `reviews:` section (0.61), resolved. `None` on [`PolicyResolution::reviews`] means the
 /// section is absent: no round is capped, and neither the gate nor a write command reads any review state for it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReviewsPolicy {
-    /// A well-formed section: a change records at most `max_rounds` rounds in each stage without an escalation.
-    Active { max_rounds: u32 },
+    /// A well-formed section.
+    Active(ReviewCap),
     /// Present but unusable — see [`PolicyDiagnostic::InvalidSection`]. `crate::review_round_cap` reports it once,
     /// and the write commands that take a round refuse, rather than read it as "no cap".
     Invalid { detail: String },
 }
 
 /// Parse the `reviews:` section, poisoning it (never dropping it) when it is present and broken, as
-/// [`resolve_spec_coverage`] does: `reviews: null`, `reviews: {}`, an unknown key, and a `max_rounds` that is not a
-/// whole number of at least 1 are each `Some(Invalid)` with an [`PolicyDiagnostic::InvalidSection`].
+/// [`resolve_spec_coverage`] does: `reviews: null`, `reviews: {}`, an unknown key, a `max_rounds` that is not a whole
+/// number of at least 1, and a `since` that names no time or one later than now are each `Some(Invalid)` with an
+/// [`PolicyDiagnostic::InvalidSection`]. A cap that starts later would cap nothing while the policy looks capped.
 fn resolve_reviews(
     raw: Option<serde_yaml::Value>,
     diagnostics: &mut Vec<PolicyDiagnostic>,
@@ -977,7 +986,11 @@ fn resolve_reviews(
         serde_yaml::from_value::<RawReviews>(raw)
             .map_err(|e| format!("`reviews`: {e}"))
             .and_then(|parsed| {
-                parsed
+                let written = |value: &serde_yaml::Value| {
+                    serde_yaml::to_string(value)
+                        .map_or_else(|_| "?".to_string(), |text| text.trim().to_string())
+                };
+                let max_rounds = parsed
                     .max_rounds
                     .as_u64()
                     .filter(|n| *n >= 1)
@@ -985,16 +998,35 @@ fn resolve_reviews(
                     .ok_or_else(|| {
                         format!(
                             "`reviews.max_rounds` must be a whole number of at least 1, got {}",
-                            serde_yaml::to_string(&parsed.max_rounds)
-                                .map_or_else(|_| "?".to_string(), |text| text.trim().to_string())
+                            written(&parsed.max_rounds)
                         )
+                    })?;
+                let since = parsed
+                    .since
+                    .map(|value| {
+                        let refused = |why: &str| {
+                            format!("`reviews.since` {why}, got {}", written(&value))
+                        };
+                        let time = value
+                            .as_str()
+                            .ok_or_else(|| refused("must be a date `YYYY-MM-DD` or a date-time `YYYY-MM-DDTHH:MM:SSZ`"))
+                            .and_then(|text| {
+                                canon_model::timestamp::parse(text)
+                                    .map_err(|e| refused(&format!("is no time of RFC 3339 ({e})")))
+                            })?;
+                        if time > Utc::now() {
+                            return Err(refused("must not be later than now"));
+                        }
+                        Ok(time)
                     })
+                    .transpose()?;
+                Ok(ReviewCap { max_rounds, since })
             })
     } else {
         Err("`reviews` must be a mapping with `max_rounds` (for example `reviews: { max_rounds: 3 }`)".to_string())
     };
     Some(match resolved {
-        Ok(max_rounds) => ReviewsPolicy::Active { max_rounds },
+        Ok(cap) => ReviewsPolicy::Active(cap),
         Err(detail) => {
             diagnostics.push(PolicyDiagnostic::InvalidSection {
                 section: "reviews",

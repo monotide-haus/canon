@@ -877,7 +877,7 @@ fn approval_binding(
         )
         .into());
     }
-    let at = crate::timestamp::parse_date_time(&args.approval_at).map_err(|error| {
+    let at = canon_model::timestamp::parse_date_time(&args.approval_at).map_err(|error| {
         ArgRefusal::at(
             "--approval-at",
             format!("--approval-at is not an RFC 3339 date-time: {error}"),
@@ -1571,7 +1571,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             .approval_role
             .as_ref()
             .expect("approval_requested implies --approval-role");
-        let approval_at = crate::timestamp::parse_date_time(
+        let approval_at = canon_model::timestamp::parse_date_time(
             args.approval_at
                 .as_ref()
                 .expect("approval_requested implies --approval-at"),
@@ -2526,7 +2526,7 @@ pub(crate) fn check_approval(args: &crate::cli::evidence::EvidenceAddArgs) -> Re
     if args
         .approval_at
         .as_deref()
-        .and_then(|value| crate::timestamp::parse_date_time(value).ok())
+        .and_then(|value| canon_model::timestamp::parse_date_time(value).ok())
         .is_none()
     {
         return refuse(

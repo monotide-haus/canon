@@ -860,13 +860,23 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         },
     };
     finding = finding.in_stage(stage);
-    if let Some(escalation) = crate::round_cap::stored_escalation(
+    let ask = crate::round_cap::Ask {
+        change: &args.change_id,
+        stage,
+        round: args.round,
         cap,
-        args.round,
-        args.escalation.as_deref(),
+        escalation: args.escalation.as_deref(),
+        digest: None,
+    };
+    match crate::round_cap::escalation_to_store(
+        &ask,
         &args.actor_id,
+        "FINDING_ARGUMENT_INVALID",
+        |cap| crate::round_cap::RoundState::read(&ledger_root, cap, promote),
     ) {
-        finding = finding.escalated(escalation);
+        Ok(Some(escalation)) => finding = finding.escalated(escalation),
+        Ok(None) => {}
+        Err(refusal) => return refusal.emit("canon findings create", args.json),
     }
 
     let body = serde_json::to_value(&finding).expect("a Finding always serializes");
@@ -943,23 +953,13 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     // The cap and the backward rule (0.61), after the repeat and the occupied seq; the rounds are read only under a cap.
     // Staged findings count, so a batch is judged in its order.
     let state = match cap {
-        Some(_) => match crate::round_cap::RoundState::read(&ledger_root, promote) {
+        Some(cap) => match crate::round_cap::RoundState::read(&ledger_root, cap, promote) {
             Ok(state) => Some(state),
             Err(refusal) => return refusal.emit("canon findings create", args.json),
         },
         None => None,
     };
-    if let Err(refusal) = crate::round_cap::check(
-        &crate::round_cap::Ask {
-            change: &args.change_id,
-            stage,
-            round: args.round,
-            cap,
-            escalation: args.escalation.as_deref(),
-            digest: None,
-        },
-        state.as_ref(),
-    ) {
+    if let Err(refusal) = crate::round_cap::check(&ask, state.as_ref()) {
         return refusal.emit("canon findings create", args.json);
     }
 

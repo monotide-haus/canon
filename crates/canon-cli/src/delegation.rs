@@ -755,27 +755,39 @@ pub fn next_round(ctx: &GateContext, change: &ChangeId) -> u32 {
     }
 }
 
-/// The round after which the open P0/P1 plan findings go to the owner: the policy's review round cap (`reviews.max_rounds`), else the
-/// team rule's 3.
-fn last_round(ctx: &GateContext) -> u32 {
-    match ctx.policy.reviews {
-        Some(canon_gate::ReviewsPolicy::Active { max_rounds }) => max_rounds,
-        _ => 3,
-    }
+/// The limit of the plan stage of `change` under the policy's review round cap ([`canon_gate::review_round_cap::Limit`]); `None` without one.
+fn plan_limit(ctx: &GateContext, change: &ChangeId) -> Option<canon_gate::review_round_cap::Limit> {
+    let Some(canon_gate::ReviewsPolicy::Active(cap)) = ctx.policy.reviews else {
+        return None;
+    };
+    let plan_ids =
+        canon_gate::review_round_cap::plan_review_ids(canon_gate::history::review_history(ctx));
+    Some(canon_gate::review_round_cap::limit_in(
+        ctx,
+        cap,
+        change,
+        canon_model::FindingStage::Plan,
+        &plan_ids,
+    ))
+}
+
+/// The round after which the open P0/P1 plan findings of `change` go to the owner: the limit of its plan stage, else the team rule's 3.
+fn last_round(ctx: &GateContext, change: &ChangeId) -> u32 {
+    plan_limit(ctx, change).map_or(3, |limit| limit.round)
 }
 
 /// The `--round` of the next plan review of `change` as the hints print it ([`round_call`]).
 fn next_round_call(ctx: &GateContext, change: &ChangeId) -> (String, String) {
-    round_call(ctx, next_round(ctx, change))
+    round_call(ctx, change, next_round(ctx, change))
 }
 
-/// `--round <round>` as the hints print it, with `--escalation <ref>` when the round is past the policy's review round cap (0.61),
-/// and the sentence that says why (empty within the cap).
-pub(crate) fn round_call(ctx: &GateContext, round: u32) -> (String, String) {
-    match ctx.policy.reviews {
-        Some(canon_gate::ReviewsPolicy::Active { max_rounds }) if round > max_rounds => (
+/// `--round <round>` as the hints print it, with `--escalation <ref>` when the round is past the limit of the plan stage of `change`
+/// (0.61), and the sentence that says why (empty within it).
+pub(crate) fn round_call(ctx: &GateContext, change: &ChangeId, round: u32) -> (String, String) {
+    match plan_limit(ctx, change) {
+        Some(limit) if round > limit.round => (
             format!("--round {round} --escalation <ref>"),
-            format!("; round {round} is past the policy's cap of {max_rounds} review rounds (reviews.max_rounds): the team rule sends the open P0/P1 findings to the human after round {max_rounds}, so the round needs an escalation to the human, recorded with `--escalation <ref>` ({})", crate::round_cap::ESCALATION_SHAPES),
+            format!("; round {round} is past {}: the team rule sends the open P0/P1 findings to the human after round {}, so the round needs an escalation to the human, recorded with `--escalation <ref>` ({})", limit.named(" review rounds"), limit.round, crate::round_cap::ESCALATION_SHAPES),
         ),
         _ => (format!("--round {round}"), String::new()),
     }
@@ -1323,7 +1335,7 @@ pub fn steps(
         command: format!("canon briefs check {id}"),
         why: {
             let (round, cap) = next_round_call(ctx, change);
-            let last = last_round(ctx);
+            let last = last_round(ctx, change);
             format!("`{id}`: the plan review does not clear the brief for the delegated approval ({}: {}); fix the brief for each blocker finding (`canon findings list {id}`), close the findings, run `canon briefs check {id}`, then an independent reviewer in a new session records the next round with `canon reviews brief {id} {round}`; if P0 or P1 findings remain after round {last}, stop and report to the owner{cap}", unmet.reason, unmet.message)
         },
         actor: StepActor::Agent,
