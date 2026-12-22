@@ -1,0 +1,27 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "DigestPlanR2",
+    "role": "reviewer",
+    "session_id": "01a29da4-90ab-7333-8a41-e6d86a34995a"
+  },
+  "at": "2026-12-22T12:18:34.846571741Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-62-brief-contract-digest",
+  "code_tree": "3b81b2600c6bc8ff9553eedb205af69936d935bc",
+  "digest": "sha256:0aa57b7d27c02e93c63b2b4ed0872f27e298cc8ab434422bfb0c23e18a317982",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-62-brief-contract-digest/brief.md",
+  "introduced_by": "f2f4dd7e210300478542a79b3f3ac72c3b691050",
+  "kind": "finding",
+  "review_id": "01MAEV020BFC7DP2PF6TY9507T",
+  "reviewed_sha": "f2f4dd7e210300478542a79b3f3ac72c3b691050",
+  "reviewer": "DigestPlanR2",
+  "round": 3,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "F5 shortening dropped 'code symbols': the list is now file names, paths, dotted, snake-case, camel-case and parenthesised names, so a path written with '::' or '->' and no other mark (Store::open) is named by none of them, although today's check flags it in a code span. 'Only a plain-text camel-case word without parentheses passes' suggests it still counts; say so. Blast radius: canon's own Rust briefs.",
+  "worktree_dirty": false
+}
