@@ -515,34 +515,66 @@ digest and, per role, the verdict and the identity of the checks the latest
 evidence bound (`ReviewPins.checks`). Reviews written before 0.23 pin
 something the gate no longer compares: 0.15–0.22 reviews pin evidence
 record files, and reviews written before 0.15 pin only `pin`, the commit
-they reviewed. Such a review does not count until `canon migrate` rewrites
-it; the gate says so:
+they reviewed. Such a review does not count. `canon migrate` rewrites it
+only if it can show the review is still current; otherwise the scenario needs
+a new review (`canon reviews scenario`). The gate says so:
 
 ```
-unreviewed-promotion gate.check.15 — review by `canon-reviewer-g1` predates 0.23 review pinning (it pins evidence records, or nothing): `canon migrate` rewrites it to what the evidence says, and a review that is not migrated does not count
+unreviewed-promotion gate.check.15 — review by `canon-reviewer-g1` predates 0.23 review pinning (it pins evidence records, or nothing) and does not count: `canon migrate` rewrites it only if it can show the review is still current; a review counts only while what it saw is current — review it again (`canon reviews scenario`, or `canon reviews change` for a chore)
 ```
 
 One advisory line counts the scenarios whose review is not migrated.
-`canon migrate` converts each review (and accepted divergence) that was
+`canon migrate` converts each review (and accepted divergence) that is
 current under the rule it was written under, in place, keeping its
-reviewer, actor, session and artifacts; one that was already stale stays
-stale and its scenario needs a new review.
+reviewer, actor, session and artifacts.
 
 - **0.15–0.22 reviews** are current when the spec pin matches and the
   latest evidence record per role is the one the review pinned.
-- **pre-0.15 reviews** are current when the scenario's digest at the pinned
-  commit (read with `git`, normalized as `canon inventory sync` computes
-  `scenario_digest`) equals its current digest and no declared evidence is
-  newer than the review. When the scenario lived in another `.feature`
+- **pre-0.15 reviews** are current when no declared evidence is newer than
+  the review and the scenario's digest at the pinned commit (read with
+  `git`, normalized as `canon inventory sync` computes `scenario_digest`)
+  equals its current digest. When the scenario lived in another `.feature`
   file at that commit, the spec root's files at that commit are searched
   for its id, then the files under each of the root's `former_roots`
   (where `canon migrate` moved it from). Only the root's own directories
-  are searched, never another root's. A pin that is not a commit in this
-  clone, or a scenario no file holds at that commit, is undecidable: the
-  review is pinned as the scenario stands (it counted unchecked before
-  0.23), and the migration says how many. In CI, check out full history
-  (`actions/checkout` with `fetch-depth: 0`) for the job that runs
-  `canon migrate` to check them.
+  are searched, never another root's.
+
+Every other old review stays as it is and does not count. The preview and
+the commit list each one with its scenario, reviewer, time and reason
+(`data.leftReviews` with `--json`), and a later `canon migrate` judges it
+again:
+
+| Reason | When |
+| --- | --- |
+| scenario changed (`scenario-changed`) | the spec it saw is not the spec now |
+| newer evidence (`newer-evidence`) | evidence was recorded after it (for a 0.15–0.22 review: the latest record is not the one it pinned) |
+| cannot check (`cannot-check`) | a complete clone does not have the commit; the review names no commit id; no feature file at that commit holds the scenario; the folder is not a git checkout |
+
+A missing commit is named. If it exists somewhere else, run
+`git fetch <remote> <commit>` and preview again.
+
+**A clone that lacks the history** an old review is judged against is refused,
+preview and commit alike, before anything is written
+(`MIGRATION_CONFLICT`, reason `HISTORY_MISSING`). The refusal names the
+scenarios and every command that applies, and a fresh full clone works too:
+
+| The clone | Command |
+| --- | --- |
+| is shallow and lacks a review's commit | `git fetch --unshallow` |
+| fetches only some branches and lacks the commit | `git remote set-branches <remote> '*'`, then `git fetch <remote>` |
+| has the commit but not all its files (blob or tree filter) | `git fetch --refetch --no-filter <remote>` |
+
+With no remote, or a remote that is itself shallow or partial, nothing
+completes the history. Move the checkout's `.git` out of the checkout, run
+`canon migrate`, apply its plan with `--commit --plan-digest`, and move
+`.git` back: canon cannot check those reviews then, so they stay as they are,
+do not count, and each scenario needs a new review.
+
+History is needed only where it decides something: newer evidence settles a
+review without git, and an old review of a scenario that another review
+already covers is left as it is. In CI, check out full history
+(`actions/checkout` with `fetch-depth: 0`) for the job that runs
+`canon migrate`.
 
 A review of a scenario no feature file declares any more is left alone.
 

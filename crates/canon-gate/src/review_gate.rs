@@ -29,7 +29,7 @@
 //!   stale review, and the detail names whether the spec, the evidence, or
 //!   both changed. A review pinned before 0.23 (to evidence record ids, or
 //!   to nothing) is not comparable: it is stale until `canon migrate`
-//!   rewrites it.
+//!   rewrites it, which it does only for one it can show is still current.
 //! - with `distinct_actor`, have a `reviewer` and an envelope actor that
 //!   both differ from every actor on that scenario's evidence records, and
 //!   when its envelope carries a `session_id`, that session must differ
@@ -462,7 +462,7 @@ pub fn current_reviews(ctx: &GateContext) -> Vec<&Review> {
 
 /// The scenarios whose in-effect review predates 0.23 review pinning (it
 /// pins evidence record ids, or nothing), sorted. The gate does not count
-/// such a review; `canon migrate` rewrites it.
+/// such a review; `canon migrate` rewrites it if it can show it is still current.
 pub fn unmigrated_review_scenarios(ctx: &GateContext) -> Vec<String> {
     let live: BTreeSet<(&canon_model::ProjectId, &canon_model::ScenarioId)> = latest_scenarios(ctx)
         .into_iter()
@@ -515,7 +515,7 @@ pub fn unmigrated_review_note(ctx: &GateContext) -> Option<String> {
         String::new()
     };
     Some(format!(
-        "{} scenario(s) have a review that predates 0.23 review pinning ({shown}{more}); such a review does not count until `canon migrate` rewrites it to what the evidence says",
+        "{} scenario(s) have a review that predates 0.23 review pinning ({shown}{more}); such a review does not count. `canon migrate` rewrites it only if it can show the review is still current; otherwise review the scenario again (`canon reviews scenario`)",
         ids.len()
     ))
 }
@@ -631,7 +631,7 @@ pub fn review_gap(
         let unmigrated = who(&|d| d.unmigrated);
         if !unmigrated.is_empty() {
             parts.push(format!(
-                "review by {unmigrated} predates 0.23 review pinning (it pins evidence records, or nothing): `canon migrate` rewrites it to what the evidence says, and a review that is not migrated does not count"
+                "review by {unmigrated} predates 0.23 review pinning (it pins evidence records, or nothing) and does not count: `canon migrate` rewrites it only if it can show the review is still current"
             ));
         }
         let moved = stale

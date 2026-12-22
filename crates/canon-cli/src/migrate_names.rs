@@ -1656,6 +1656,7 @@ pub fn run_revert(
             backup_dir: Some(relative),
             index_records_written: None,
             index: None,
+            left_reviews: Vec::new(),
             plan: safe_plan.preview(),
         };
         if json {
@@ -1698,6 +1699,7 @@ pub fn run_revert(
                 backup_dir: Some(relative),
                 index_records_written: None,
                 index: None,
+                left_reviews: Vec::new(),
                 plan: committed,
             },
         );

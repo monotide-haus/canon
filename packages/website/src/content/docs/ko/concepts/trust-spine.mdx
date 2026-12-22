@@ -136,11 +136,14 @@ subject가 `require_review.scope`에 있는 모든 시나리오(`spec_coverage.s
 또는 둘 다를 명시한 `unreviewed-promotion`이 됩니다. `signed` 리뷰만 인정되며,
 `--review-outcome indeterminate`나 `unavailable`로 기록된 리뷰어 실행은 공백이고,
 리뷰어별 최신 리뷰가 이깁니다. 0.23 이전에 쓴 리뷰는 증거 레코드 파일(0.15 이전에는 리뷰한 커밋만)을 고정하고
-있어서, `canon migrate`가 증거가 지금 말하는 내용으로 다시 쓰기 전까지는 인정되지
-않습니다. migrate는 당시 유효했던 리뷰는 유지하고 낡은 리뷰는 낡은 채로 둡니다.
-`gate check`는 아직 리뷰를 기다리는 시나리오 수를 알리는 advisory 한 줄을
-출력합니다. CI에서는 `canon migrate`를 실행하는 job의 체크아웃을 전체
-히스토리(`actions/checkout`의 `fetch-depth: 0`)로 받으세요. 옵션 없이 실행하면
+있어서 인정되지 않습니다. `canon migrate`는 아직 유효하다고 확인할 수 있는 리뷰만 증거가 지금 말하는
+내용으로 다시 쓰고, 나머지는 이유(시나리오 변경, 더 새로운 증거, 확인 불가)와 함께 나열합니다. 그 시나리오는
+새 리뷰가 필요합니다. `gate check`는 아직 리뷰를 기다리는 시나리오 수를 알리는 advisory 한 줄을
+출력합니다. 리뷰를 판정할 히스토리가 없는 클론(shallow, 브랜치 하나, 필터)은 아무것도 쓰지 않고 거절하며
+히스토리를 채우는 fetch 명령을 알려 줍니다. CI에서는 `canon migrate`를 실행하는 job의 체크아웃을 전체
+히스토리(`actions/checkout`의 `fetch-depth: 0`)로 받으세요. 원격이 없거나 원격도 shallow 또는 partial이면
+`.git`을 체크아웃 밖으로 옮기고 `canon migrate`를 실행해 그 계획을 적용한 뒤 `.git`을 되돌리세요. 그 리뷰는
+확인하지 못한 채 남으므로 새 리뷰가 필요합니다. 옵션 없이 실행하면
 미리보기와 `planDigest`만 출력하고, `--commit --plan-digest`가 그 계획을 그대로
 적용합니다. 0.28의 `migrate`는 리뷰 pin 외에도 0.27 설치의 훅 명령과 canon
 스크립트를 0.28 철자로 고치고 전체 스킬 프로젝션을 스텁으로 교체합니다.

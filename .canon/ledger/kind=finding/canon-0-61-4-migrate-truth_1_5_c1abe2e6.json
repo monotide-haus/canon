@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "MigratePlanR1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T14:03:08.905902649Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-4-migrate-truth",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:1425d554f5c8f1a74e479968e4c74c8ab2f996dbc12598f6e19f51191986df0b",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-61-4-migrate-truth/brief.md F3",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAF0XTB4MWYW4SBSDBZT6ADP",
+  "reviewed_sha": "221048476bb5382736fd9f113728975c28fd7b05",
+  "reviewer": "MigratePlanR1",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "'A file git ignores is neither listed nor counted' does not say which repository ignores it. In remote mode the product repository ignores all of .canon/ while the records are commits of the records repository, and the ledger migration runs there; judged by the product repository the record would list nothing and count nothing. Smallest fix: 'ignored by the git repository the records are committed to', with a remote-mode acceptance line.",
+  "worktree_dirty": false
+}

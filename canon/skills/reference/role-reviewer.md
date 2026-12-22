@@ -340,8 +340,9 @@ A review of code that is not committed yet is allowed: the record carries
 `codeTree` and `worktreeDirty: true`, and the commit made from that working
 tree has the same `codeTree`, so the review survives the commit; only its
 pins (above) make it stale, never the commit or the code tree. Reviews
-written before 0.23 do not count until `canon migrate` re-pins them (an
-advisory names it); that is the orchestrator's step, not yours.
+written before 0.23 do not count; `canon migrate` re-pins only those it can
+show are still current (the orchestrator's step), and the others need a new
+review (an advisory names them).
 
 Run `gate check` once, before `reviews scenario`: its `unreviewed-promotion`
 violations are the subjects and scenarios that need your review. Do not loop
