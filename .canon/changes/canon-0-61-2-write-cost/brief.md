@@ -45,3 +45,5 @@ infra
 - Reading each ledger record kind once per command: the next change, `canon-0-61-3-ledger-rescan`.
 - Releasing the repository write lock before the next steps are computed.
 - Refreshing the repository's own index.
+
+Approved: journey 2026-12-22T11:11:48Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAEPZK2TVSB1VFMV8XKQDVDY)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAEPZK2TVSB1VFMV8XKQDVDY) (code tree 21d70c4ee194a2bd4344b313d12135ffc3cb5226) (brief sha256:efc3508b21ade2ff0f636dc06f5e0507be3d0783861350b7ce9a533569a646ad)
