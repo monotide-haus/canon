@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-324-r3",
+    "role": "reviewer",
+    "session_id": "01a29bb5-b4f3-72d0-817f-60165c132dd0"
+  },
+  "at": "2026-12-22T04:23:46.450733068Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-policy-approval-keep",
+  "code_tree": "795d7269de710abcee2a141decd9d5014a1d8556",
+  "digest": "sha256:d8cb0ce5e71df859b3377d2f5d217f50534b24572b37e79ef225c02f2b94a72f",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "6a1467ee1685d984ba7f3a248a5d547825d49d7e",
+  "reviewer": "scenario-reviewer-324-r3",
+  "round": 3,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "P2 [process] canon gate check at 6a1467ee1 (before these reviews) reports 9 violations; the one that belongs to this change is open-blocker canon-0-61-policy-approval-keep#1.1: closed fixed 2026-12-20T23:10:10Z but 32 evidenced scenarios (format.approvals.01, .02, format.compat.01 and 29 more) have no evidence recorded after it; the evidence of 03-06 at 6f2fe8f59 covers only those four. Brief Acceptance requires canon gate check to pass. Before ship, record evidence for the subject again with canon evidence add-all --project canon --report junit:target/nextest/default/junit.xml --role implementer from a full run; the 04 stale-review line is cleared by this round; the five stale-evidence lines (release052, remote.release051.35, 305 commits behind HEAD) and the spec/status.json drift (reviewed 35 vs 36 until these reviews, then status snapshot) are not this change but the release commit must refresh them.",
+  "worktree_dirty": false
+}
