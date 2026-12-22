@@ -1,4 +1,4 @@
-canon 0.60.1
+canon 0.61.0
 policy: .canon/policy.yaml
   spec_coverage: require_evidence=false scope=<every scenario>
   require_cases: failure

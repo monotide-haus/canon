@@ -1,0 +1,29 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-324",
+    "role": "reviewer"
+  },
+  "at": "2026-12-20T23:19:01.573438Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-policy-approval-keep",
+  "code_tree": "ae53bbefae4d04b3794edb290326e313a11117a9",
+  "digest": "sha256:f6686800b0c77efb3a486db589f6a2a73611c688d9ef24a38bc45690b085444e",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- Docs updated: `canon/skills/reference/canon-gate.md` and `canon-subject.md` (the co-approval sentences), the module doc of `brief_approve.rs`, the `--idempotency-key` help, and a `CHANGELOG` note. Regenerated: the CLI spec, the docs blocks and the conformance expectations if they change.",
+    "prefix": "ile is byte for byte unchanged.\n",
+    "suffix": "\n- `just lint`, the touched test"
+  },
+  "file_ref": ".canon/changes/canon-0-61-policy-approval-keep/brief.md:76",
+  "kind": "finding",
+  "review_id": "01MAAVTKG33MH35F1A46WCVYVR",
+  "reviewed_sha": "c444669f2a9d73099feb88878ab4a942ffc0aaeb",
+  "reviewer": "brief-reviewer-324",
+  "round": 2,
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "summary": "P3 The docs list asks for a CHANGELOG note, but CHANGELOG.md is written by release commits only (git log: release: 0.60.1, 0.60.0, 0.59.0) and the preceding feature #325 did not touch it; AGENTS.md only names its generated blocks (just docs). Drop the CHANGELOG item or say the release PR carries the upgrade note.",
+  "worktree_dirty": false
+}

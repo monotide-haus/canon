@@ -599,8 +599,10 @@ warn, and a command that writes and judges it is refused
 - **`approve`** records the human's answer: it writes
   `Approved: <who> <when> — "<words>" (code tree <id>) (brief sha256:<digest>)`
   into the brief (the code tree, 0.37, is the work tree's as it is now and is
-  left out outside git or with no commit) and records the policy approval in the same call. It refuses
-  (exit 2) while the check has structure blockers. Edit the brief
+  left out outside git or with no commit) and, when the policy has no approval or one of another
+  digest, records the policy approval in the same call; an approval of the current policy is kept as it
+  is. It refuses (exit 2) while the check has structure blockers, and when `.canon/policy.approval.json`
+  does not read (`POLICY_APPROVAL_CORRUPT`, nothing written). Edit the brief
   afterwards and every reader says `BRIEF_APPROVAL_STALE` until a
   human answers again and `approve` runs again. Run it only from the
   human's answer, with their words as `--note`.

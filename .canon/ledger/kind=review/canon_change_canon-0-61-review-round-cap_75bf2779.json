@@ -1,0 +1,28 @@
+{
+  "activity": "plan-review",
+  "actor": {
+    "agent_id": "plan-reviewer-324",
+    "role": "reviewer",
+    "session_id": "01a29924-e089-707f-b0f8-7d90b7e717a3"
+  },
+  "at": "2026-12-21T18:58:43.152754Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-review-round-cap",
+  "digest": "sha256:8d6da7a21ea6d34590713bb859df212e6981b97226bd2e9582d63c0d85d80c7d",
+  "kind": "review",
+  "pin": "77f47961e52b389c52703737efeb05a08d6a34a4",
+  "plan": {
+    "digest": "sha256:b6f46851ef3ff5a1a62fafb68a3c938cce2942440436bf4d09e4faf786f57e21",
+    "round": 4,
+    "verdict": "approve"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-61-review-round-cap/brief.md"
+  },
+  "review_id": "01MACZGSTGQ2HGMB84XCHQCHTB",
+  "reviewer": "plan-reviewer-324",
+  "reviewer_harness": "omp",
+  "reviewer_model": "a4z-claude/claude-sonnet-5-5",
+  "schema": 3
+}

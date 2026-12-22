@@ -1,0 +1,36 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "prep-release-061"
+  },
+  "at": "2026-12-21T19:06:39.949378243Z",
+  "attachments": [
+    {
+      "path": "ev-ci-run-50853296866-jobs.json",
+      "sha256": "7023cd8a06ec1265193ad9d47937265d8d8bf76fcf221e77a5a55c1ea60e44f9"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "73cba8f939a8216959b4ca0d37a20bb9cea05695",
+  "digest": "sha256:e37eaef8bf9b0c759328780c04c567729cd71e454fb07567783d6cee7501ea17",
+  "evidence": {
+    "kind": "command-run",
+    "ref": "https://github.com/monotide-haus/canon/actions/runs/50853296866 (Test on main at 0bfbf8708: job 156955695192 canon-only conditions partition 2/2, job 156955695132 corpus-size cost shape) and python3 scripts/start-cost.py --build dev at 210c6b4dd on forca-canon-e77bf8d8 (log /workspace/rel061/logs/ev/start-cost-dev.log)"
+  },
+  "evidence_note": {
+    "command_result": "partition 2/2: success 17:03:57Z -> 17:16:17Z (no-network step 7 min 9 s, 2091/2091 passed); partition 1/2 stopped at canon gate check on ROADMAP_STATUS_STALE (status snapshot 8f36d4c69), so its dev start-cost step did not run on the runner\nrelease 190,616,198 / 250,000,000 on the runner; dev 361,164,736 / 500,000,000 on the sandbox",
+    "summary": "the offline partition that ran finished in 12 min 20 s and the release callgrind check passed on GitHub's runner; the dev count was measured on the sandbox because partition 1 stopped at the stale status snapshot this release refreshes"
+  },
+  "evidence_sha": "210c6b4dd6e9bd09e52c1f2293c16557e464e153",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 22,
+  "scenario_id": "perf.release052.05",
+  "schema": 3,
+  "staging_id": "0e2b4880",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

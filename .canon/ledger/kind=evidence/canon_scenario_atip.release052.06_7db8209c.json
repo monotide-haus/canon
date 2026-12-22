@@ -1,0 +1,36 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "prep-release-061"
+  },
+  "at": "2026-12-21T19:02:11.679555187Z",
+  "attachments": [
+    {
+      "path": "ev-atip-deep-061.json",
+      "sha256": "ee87649c2ef918d40a20f62f9fc8bcce177d35906843074e3942ad8882ca3f68"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "73cba8f939a8216959b4ca0d37a20bb9cea05695",
+  "digest": "sha256:29dfb35fd42f3306b06cae5627ddad48e673a29b6358e49219ef1d96c02fc291",
+  "evidence": {
+    "kind": "command-run",
+    "ref": "atip check --bin <remote-fake debug build> --level L2 --jobs 4 --deep --fixture crates/canon-cli/tests/atip/canon.fixture.json --json, checker 0.10.1 (tools/atip-check), at 210c6b4dd on forca-canon-e77bf8d8 (log /workspace/rel061/logs/ev/atip-deep.log), and test.yml atip --deep L2 on main at 0bfbf8708 (https://github.com/monotide-haus/canon/actions/runs/50853296866/job/156955694613)"
+  },
+  "evidence_note": {
+    "command_result": "atip exit 0 (494 s on the sandbox at 210c6b4dd; data.passed true; checks {\"pass\":65,\"unsupported\":3}); L0.no-echo: pass; the main job passed at 0bfbf8708",
+    "summary": "atip-check 0.10.1 at L2 --deep passes; L0.no-echo passes"
+  },
+  "evidence_sha": "210c6b4dd6e9bd09e52c1f2293c16557e464e153",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 26,
+  "scenario_id": "atip.release052.06",
+  "schema": 3,
+  "staging_id": "e5355148",
+  "verification": "faithful",
+  "worktree_dirty": true
+}
