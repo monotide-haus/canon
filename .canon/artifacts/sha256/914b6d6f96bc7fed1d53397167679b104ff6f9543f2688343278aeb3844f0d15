@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="10" skipped="0" failures="0" errors="0" uuid="cdb8b8ef-39fc-4cc3-95e5-48ddf2bd276e" timestamp="2026-12-22T06:38:18.480+00:00" time="17.184">
+    <testsuite name="canon-cli::workflow_reverify_supersedes" tests="10" skipped="0" errors="0" failures="0">
+        <testcase name="workflow_reverify_08_superseded_pass_from_the_done_session_is_still_a_self_verify" classname="canon-cli::workflow_reverify_supersedes" timestamp="2026-12-22T06:38:18.489+00:00" time="10.739"/>
+        <testcase name="workflow_reverify_01_default_mode_reverify_leaves_no_stale_evidence" classname="canon-cli::workflow_reverify_supersedes" timestamp="2026-12-22T06:38:18.490+00:00" time="11.283"/>
+        <testcase name="workflow_reverify_02_artifact_change_after_the_counted_pass_is_stale_on_it_only" classname="canon-cli::workflow_reverify_supersedes" timestamp="2026-12-22T06:38:18.489+00:00" time="11.310"/>
+        <testcase name="workflow_reverify_03_missing_key_after_the_counted_pass_is_malformed_on_it_only" classname="canon-cli::workflow_reverify_supersedes" timestamp="2026-12-22T06:38:18.489+00:00" time="11.726"/>
+        <testcase name="workflow_reverify_06_all_mode_other_roles_pass_is_still_rechecked" classname="canon-cli::workflow_reverify_supersedes" timestamp="2026-12-22T06:38:18.489+00:00" time="11.847"/>
+        <testcase name="workflow_reverify_05_all_mode_a_role_reverifying_replaces_its_own_pass_only" classname="canon-cli::workflow_reverify_supersedes" timestamp="2026-12-22T06:38:18.489+00:00" time="12.100"/>
+        <testcase name="workflow_reverify_07_latest_pass_counts_whatever_workflow_role_each_pass_carries" classname="canon-cli::workflow_reverify_supersedes" timestamp="2026-12-22T06:38:18.490+00:00" time="12.480"/>
+        <testcase name="workflow_reverify_04_default_mode_later_pass_of_another_role_supersedes" classname="canon-cli::workflow_reverify_supersedes" timestamp="2026-12-22T06:38:18.490+00:00" time="12.802"/>
+        <testcase name="workflow_reverify_09_diff_gate_gives_the_same_answers" classname="canon-cli::workflow_reverify_supersedes" timestamp="2026-12-22T06:38:18.490+00:00" time="16.739"/>
+        <testcase name="workflow_reverify_10_failing_verify_and_new_done_clear_the_passes" classname="canon-cli::workflow_reverify_supersedes" timestamp="2026-12-22T06:38:18.489+00:00" time="17.167"/>
+    </testsuite>
+</testsuites>

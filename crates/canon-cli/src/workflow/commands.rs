@@ -854,7 +854,9 @@ fn event_integrity_violations(
         let mut pass_verifiers: BTreeMap<(String, String), BTreeMap<String, (String, String)>> =
             BTreeMap::new();
         let mut active_done_events: BTreeMap<(String, String), &WorkflowEvent> = BTreeMap::new();
-        let mut active_verify_events: BTreeMap<(String, String), Vec<&WorkflowEvent>> =
+        // The passing verifies that settle each step now, as `workflow::progress` counts them: the latest pass
+        // per workflow role under `verify.mode: all` (an absent role is the empty one), the latest pass otherwise.
+        let mut active_verify_events: BTreeMap<(String, String), BTreeMap<&str, &WorkflowEvent>> =
             BTreeMap::new();
         for event in change_events {
             if let Some(trigger_id) = event.waived_trigger.as_deref() {
@@ -1037,10 +1039,15 @@ fn event_integrity_violations(
                             }
                         }
                     }
+                    let seat = if step.verify_mode() == VerifyMode::All {
+                        event.workflow_role.as_deref().unwrap_or_default()
+                    } else {
+                        ""
+                    };
                     active_verify_events
                         .entry(step_key)
                         .or_default()
-                        .push(event);
+                        .insert(seat, event);
                 }
                 WorkflowEventKind::Verify => {
                     last_done.remove(&step_key);
@@ -1092,7 +1099,7 @@ fn event_integrity_violations(
             if verify_ev.kind != "artifact" {
                 continue;
             }
-            for ve in verify_events {
+            for ve in verify_events.into_values() {
                 if verify_ev.required || ve.evidence.is_some() {
                     if let Err(err) = super::artifact::verify_at_gate(
                         repo,

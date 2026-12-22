@@ -1,0 +1,21 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "journey/pit-wall-SEN.mac",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-22T05:58:35.314482Z",
+  "authority": "delegation:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2#orchestrator",
+  "brief_digest": "sha256:900cae1f7ae63f4aa0d1d918a43c4ff3fbaf46864ce85d72d21b5d0d77e70cdc",
+  "change_id": "canon-0-61-1-reverify-supersedes",
+  "code_tree": "35f74a64e3e26d3f2251dffd34a472aa4ebf0756",
+  "digest": "sha256:9cdfa4b33de90ae4970c249c8d0a012d43f63bb64d5757c02cced12dec50e9f4",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 3 approve, no open blocker (review 01MAE41RQFGN86WYHPYJX270N9)",
+  "review_id": "01MAE41RQFGN86WYHPYJX270N9",
+  "schema": 3,
+  "state": "approved",
+  "words": "clean plan review: round 3 approve, no open blocker (review 01MAE41RQFGN86WYHPYJX270N9)"
+}

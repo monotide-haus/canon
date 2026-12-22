@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "generatedAt": "2026-12-22T07:13:12Z",
-  "commit": "1cbf35f35bf65697ecb6de5ea45cade212b9804a",
+  "generatedAt": "2026-12-22T07:47:37Z",
+  "commit": "ac845724e1a20a810126edfe2acf1852fddb2076",
   "generatedBy": {
     "name": "canon-gen-status",
     "version": "1.0.0"
@@ -1921,9 +1921,9 @@
       {
         "id": "workflows",
         "status": "proposed",
-        "scenarios": 64,
-        "evidenced": 64,
-        "reviewed": 56,
+        "scenarios": 74,
+        "evidenced": 74,
+        "reviewed": 66,
         "divergent": 0,
         "openBlockers": 0,
         "changes": [
@@ -1944,6 +1944,12 @@
             "brief": ".canon/changes/canon-0-61-extends-covers-always/brief.md",
             "ticket": null,
             "approvedAt": "2026-12-20T18:38:42Z"
+          },
+          {
+            "change": "canon-0-61-1-reverify-supersedes",
+            "brief": ".canon/changes/canon-0-61-1-reverify-supersedes/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-22T05:58:35Z"
           }
         ]
       }

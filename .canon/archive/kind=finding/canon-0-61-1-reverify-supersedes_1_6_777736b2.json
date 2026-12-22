@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-328",
+    "role": "reviewer",
+    "session_id": "01a29c24-0fbd-7676-803a-30ddd9eb44df"
+  },
+  "at": "2026-12-22T05:19:30.065458014Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-1-reverify-supersedes",
+  "code_tree": "35f74a64e3e26d3f2251dffd34a472aa4ebf0756",
+  "digest": "sha256:98536b72dac35efff0a83e1a6968eef17db5c85afb08a35d60fa3deccada07ad",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "## Out of scope",
+    "prefix": "re-verifying is the same seat.\n\n",
+    "suffix": "\n\n- `#327` (supersede a verify w"
+  },
+  "file_ref": ".canon/changes/canon-0-61-1-reverify-supersedes/brief.md:67",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAE2F5GP4FQ6G6Z64HZ3DMGX",
+  "reviewed_sha": "3fb27adcaf29d3554e227b6ab261ad97d54e69e3",
+  "reviewer": "plan-reviewer-328",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P3 [docs] The brief does not say the release carries a CHANGELOG entry (every release in CHANGELOG.md has one, 0.60.1 included) or an upgrade note. This change loosens a gate: ledgers that already hold a superseded stale verify turn from red to clean without any record being rewritten, and a role's re-verify against changed bytes now clears the earlier one. Name the 0.61.1 CHANGELOG entry and that upgrade note in the brief, or in the release step that owns them. `briefs check` reports 0 blockers and 8 advisories (sentence length and key sentence only).",
+  "worktree_dirty": false
+}
