@@ -1,0 +1,39 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer",
+    "session_id": "prep-release-061"
+  },
+  "at": "2026-12-21T19:08:00.167926619Z",
+  "attachments": [
+    {
+      "case": "remote_release051_35_the_local_mode_suite_runs_with_no_route_out",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "ev-junit-no-network-061.xml",
+      "sha256": "a2858a241298c62bfeb461a0a77e7f68cc9f351ca3e94843e2d985d76699532b"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "73cba8f939a8216959b4ca0d37a20bb9cea05695",
+  "digest": "sha256:d1508056373b44e42f8d80c26d00cc26b1f40865dd67a3fb034bfe32cd186a3a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --offline (test.yml SKIPS filter), cargo test --workspace --doc and cargo nextest run -p canon-cli --test no_network --run-ignored only, each in a network namespace with only loopback (unshare --user --net, as test.yml canon-only conditions), at 210c6b4dd on forca-canon-e77bf8d8 (logs /workspace/rel061/logs/ev/netns-suite.log, netns-no-network.log), the four DuckDB tests outside it (duckdb-fresh-home.log); main partition 2/2 at 0bfbf8708 (https://github.com/monotide-haus/canon/actions/runs/50853296866/job/156955695192)"
+  },
+  "evidence_note": {
+    "command_result": "nextest: 4153 tests run: 4152 passed, 1 failed (roadmap_dogfood_01: ROADMAP_STATUS_STALE, spec/status.json at 8f36d4c69 until the release status commit), 30 skipped; no_network 1/1 passed; DuckDB 4/4 passed",
+    "summary": "the workspace suite passed with no route out except roadmap_dogfood_01, which fails on the stale status snapshot and not on the network; no_network passed in a namespace set up the same way; the four DuckDB tests passed outside it"
+  },
+  "evidence_sha": "210c6b4dd6e9bd09e52c1f2293c16557e464e153",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 278,
+  "scenario_id": "remote.release051.35",
+  "schema": 3,
+  "staging_id": "5471ce42",
+  "verification": "faithful",
+  "worktree_dirty": true
+}
