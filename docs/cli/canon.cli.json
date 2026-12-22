@@ -105,7 +105,7 @@
             "cli": {
               "valueName": "TEXT"
             },
-            "help": "The human's own words. Required unless --delegated",
+            "help": "The human's own words. Required unless --delegated; with it, the approver's own words, required when the policy's entry takes the approver's own reading (`requires: approver-reading`) and refused otherwise",
             "name": "note"
           },
           {
@@ -414,7 +414,7 @@
           },
           {
             "collection": "roadmap",
-            "summary": "Validate declarative roadmap (spec/roadmap.json v2) and repository status snapshot (spec/status.json v3)"
+            "summary": "Validate the declarative roadmap (spec/roadmap.json v2) and, when `roadmap.status_path` names one, a status snapshot (v3)"
           },
           {
             "collection": "skills",
@@ -835,7 +835,7 @@
             "effect": "read",
             "on": "collection",
             "operation": "roadmap.check",
-            "summary": "Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only"
+            "summary": "Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only"
           },
           {
             "effect": "write",
@@ -2535,12 +2535,12 @@
             "domain": {
               "pattern": "^[^=]+=sha256:[^\u0000]*$"
             },
-            "help": "With --relayed-via, the digest `canon briefs get --body` showed the human, as `<change>=<sha256:digest>`, once per change; a brief whose digest differs is refused",
+            "help": "The digest `canon briefs get --body` showed: the human with --relayed-via (required), the approver with --delegated (optional), as `<change>=<sha256:digest>`, once per change; a brief whose digest differs is refused",
             "name": "digest",
             "repeatable": true
           },
           {
-            "help": "Approve under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a human's answer: the declared role (--as or CANON_ROLE) must hold a `brief-approve` entry, and the latest plan review of each brief (`canon reviews brief`) must be an `approve` by another actor with no open blocker finding. Takes no --approver, --note, --relayed-via or --digest; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written",
+            "help": "Approve under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a human's answer: the declared role (--as or CANON_ROLE) must hold a `brief-approve` entry. Under `requires: clean-plan-review` the latest plan review of each brief (`canon reviews brief`) must be an `approve` by another actor with no open blocker finding; under `requires: approver-reading` your own reading is enough, said with --note. Takes no --approver, --relayed-via or --relay-ref; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written",
             "name": "delegated",
             "valueType": "boolean"
           },
@@ -2598,7 +2598,6 @@
           {
             "forbid": [
               "approver",
-              "note",
               "relayedVia",
               "relayRef"
             ],
@@ -2758,7 +2757,7 @@
               "note"
             ],
             "code": "APPROVAL_INVALID",
-            "description": "The human's own words (`--note`) are one line and, written by the human without `--relayed-via`, not blank once trimmed (a blank answer under `--relayed-via` is the relayed validator's, `INPUT_INVALID`; the name, `--approver`, is the domain of its own)."
+            "description": "The approver's own words (`--note`) are one line and, without `--relayed-via`, not blank once trimmed (a blank answer under `--relayed-via` is the relayed validator's, `INPUT_INVALID`; the name, `--approver`, is the domain of its own)."
           },
           {
             "arguments": [
@@ -3102,7 +3101,7 @@
         ],
         "schemas": {
           "ApprovalDelegation": {
-            "description": "`delegated to <role> <actor> under policy <digest> after review <id>`, what an `Approved:` line records of a delegation.",
+            "description": "`delegated to <role> <actor> under policy <digest> after review <id>` (or `after own reading`), what an `Approved:` line records of a\ndelegation.",
             "properties": {
               "actor": {
                 "description": "The agent that recorded it.",
@@ -3116,9 +3115,16 @@
                 "description": "The digest of the approved policy the entry stood in (`sha256:<hex>`).",
                 "type": "string"
               },
+              "requires": {
+                "$ref": "#/schemas/Requires",
+                "description": "What the approval rests on: a clean plan review, or the approver's own reading of the brief (0.61.3)."
+              },
               "reviewId": {
-                "description": "The plan review the approval rests on.",
-                "type": "string"
+                "description": "The plan review the approval rests on; absent when it rests on the approver's own reading.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "role": {
                 "description": "The role the approval was given as.",
@@ -3130,7 +3136,7 @@
               "role",
               "actor",
               "policyDigest",
-              "reviewId"
+              "requires"
             ],
             "type": "object"
           },
@@ -3464,11 +3470,11 @@
                 "type": "array"
               },
               "delegated": {
-                "description": "Approve under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a human's answer: the declared role (--as or CANON_ROLE) must hold a `brief-approve` entry, and the latest plan review of each brief (`canon reviews brief`) must be an `approve` by another actor with no open blocker finding. Takes no --approver, --note, --relayed-via or --digest; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written",
+                "description": "Approve under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a human's answer: the declared role (--as or CANON_ROLE) must hold a `brief-approve` entry. Under `requires: clean-plan-review` the latest plan review of each brief (`canon reviews brief`) must be an `approve` by another actor with no open blocker finding; under `requires: approver-reading` your own reading is enough, said with --note. Takes no --approver, --relayed-via or --relay-ref; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written",
                 "type": "boolean"
               },
               "digest": {
-                "description": "With --relayed-via, the digest `canon briefs get --body` showed the human, as `<change>=<sha256:digest>`, once per change; a brief whose digest differs is refused",
+                "description": "The digest `canon briefs get --body` showed: the human with --relayed-via (required), the approver with --delegated (optional), as `<change>=<sha256:digest>`, once per change; a brief whose digest differs is refused",
                 "items": {
                   "pattern": "^[^=]+=sha256:[^\u0000]*$",
                   "type": "string"
@@ -3481,7 +3487,7 @@
                 "type": "string"
               },
               "note": {
-                "description": "The human's own words. Required unless --delegated",
+                "description": "The human's own words. Required unless --delegated; with it, the approver's own words, required when the policy's entry takes the approver's own reading (`requires: approver-reading`) and refused otherwise",
                 "type": "string"
               },
               "relayRef": {
@@ -3598,6 +3604,21 @@
               "tool"
             ],
             "type": "object"
+          },
+          "Requires": {
+            "description": "What an entry requires of a brief before its role may approve it.",
+            "oneOf": [
+              {
+                "const": "clean-plan-review",
+                "description": "The latest plan review of the brief is an approve by another actor, with no open blocker.",
+                "type": "string"
+              },
+              {
+                "const": "approver-reading",
+                "description": "The approver read the brief itself and says so in its own words; no plan review is needed (0.61.3).",
+                "type": "string"
+              }
+            ]
           }
         }
       }
@@ -4436,7 +4457,7 @@
         "operation": "briefs.get",
         "schemas": {
           "ApprovalDelegation": {
-            "description": "`delegated to <role> <actor> under policy <digest> after review <id>`, what an `Approved:` line records of a delegation.",
+            "description": "`delegated to <role> <actor> under policy <digest> after review <id>` (or `after own reading`), what an `Approved:` line records of a\ndelegation.",
             "properties": {
               "actor": {
                 "description": "The agent that recorded it.",
@@ -4450,9 +4471,16 @@
                 "description": "The digest of the approved policy the entry stood in (`sha256:<hex>`).",
                 "type": "string"
               },
+              "requires": {
+                "$ref": "#/schemas/Requires",
+                "description": "What the approval rests on: a clean plan review, or the approver's own reading of the brief (0.61.3)."
+              },
               "reviewId": {
-                "description": "The plan review the approval rests on.",
-                "type": "string"
+                "description": "The plan review the approval rests on; absent when it rests on the approver's own reading.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "role": {
                 "description": "The role the approval was given as.",
@@ -4464,7 +4492,7 @@
               "role",
               "actor",
               "policyDigest",
-              "reviewId"
+              "requires"
             ],
             "type": "object"
           },
@@ -4529,7 +4557,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Set when the brief's approval was given under the policy's delegation (0.46): who delegated, the role and actor that approved, the policy and the plan review."
+                "description": "Set when the brief's approval was given under the policy's delegation (0.46): who delegated, the role and actor that approved, the policy, and the plan review or the own reading it rests on."
               },
               "brief": {
                 "type": "string"
@@ -4541,7 +4569,7 @@
                 "$ref": "#/schemas/Counts"
               },
               "delegation": {
-                "description": "One entry per valid `delegation:` entry of the policy (0.46): the role it gives the approval to, whether the brief may be approved under it now, why not, and the plan review read.",
+                "description": "One entry per valid `delegation:` entry of the policy (0.46): the role it gives the approval to, what it requires, whether the brief may be approved under it now, why not, and the plan review read.",
                 "items": {
                   "$ref": "#/schemas/Entry"
                 },
@@ -4639,8 +4667,12 @@
                 "description": "Whether the brief may be approved under the entry now.",
                 "type": "boolean"
               },
+              "requires": {
+                "$ref": "#/schemas/Requires",
+                "description": "What the entry requires: a clean plan review, or the approver's own reading (0.61.3)."
+              },
               "reviewId": {
-                "description": "The plan review the condition read, `null` before one exists.",
+                "description": "The plan review the condition read, `null` before one exists and when the entry takes the approver's own reading.",
                 "type": [
                   "string",
                   "null"
@@ -4660,6 +4692,7 @@
             },
             "required": [
               "to",
+              "requires",
               "ready",
               "unmet",
               "reviewId"
@@ -4697,6 +4730,21 @@
               "id"
             ],
             "type": "object"
+          },
+          "Requires": {
+            "description": "What an entry requires of a brief before its role may approve it.",
+            "oneOf": [
+              {
+                "const": "clean-plan-review",
+                "description": "The latest plan review of the brief is an approve by another actor, with no open blocker.",
+                "type": "string"
+              },
+              {
+                "const": "approver-reading",
+                "description": "The approver read the brief itself and says so in its own words; no plan review is needed (0.61.3).",
+                "type": "string"
+              }
+            ]
           },
           "Step": {
             "description": "One next step of `canon briefs get`.",
@@ -31302,7 +31350,7 @@
             "schemaRef": "#/schemas/RoadmapCheckReport"
           }
         ],
-        "summary": "Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only",
+        "summary": "Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only",
         "x-canon": {
           "roles": "all"
         }
@@ -31405,7 +31453,7 @@
             "type": "object"
           },
           "StatusHealth": {
-            "description": "Health state of `spec/status.json`.",
+            "description": "Health state of the status snapshot `roadmap.status_path` names; `disabled` when it names none.",
             "enum": [
               "fresh",
               "stale",
@@ -36336,7 +36384,7 @@
         "operation": "status",
         "schemas": {
           "ApprovalDelegation": {
-            "description": "`delegated to <role> <actor> under policy <digest> after review <id>`, what an `Approved:` line records of a delegation.",
+            "description": "`delegated to <role> <actor> under policy <digest> after review <id>` (or `after own reading`), what an `Approved:` line records of a\ndelegation.",
             "properties": {
               "actor": {
                 "description": "The agent that recorded it.",
@@ -36350,9 +36398,16 @@
                 "description": "The digest of the approved policy the entry stood in (`sha256:<hex>`).",
                 "type": "string"
               },
+              "requires": {
+                "$ref": "#/schemas/Requires",
+                "description": "What the approval rests on: a clean plan review, or the approver's own reading of the brief (0.61.3)."
+              },
               "reviewId": {
-                "description": "The plan review the approval rests on.",
-                "type": "string"
+                "description": "The plan review the approval rests on; absent when it rests on the approver's own reading.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "role": {
                 "description": "The role the approval was given as.",
@@ -36364,7 +36419,7 @@
               "role",
               "actor",
               "policyDigest",
-              "reviewId"
+              "requires"
             ],
             "type": "object"
           },
@@ -37017,6 +37072,21 @@
             ],
             "type": "object"
           },
+          "Requires": {
+            "description": "What an entry requires of a brief before its role may approve it.",
+            "oneOf": [
+              {
+                "const": "clean-plan-review",
+                "description": "The latest plan review of the brief is an approve by another actor, with no open blocker.",
+                "type": "string"
+              },
+              {
+                "const": "approver-reading",
+                "description": "The approver read the brief itself and says so in its own words; no plan review is needed (0.61.3).",
+                "type": "string"
+              }
+            ]
+          },
           "RetiredSummary": {
             "description": "References pointing at intentionally retired or superseded scenarios (kept out of `dangling`).",
             "properties": {
@@ -37256,7 +37326,7 @@
             "description": "`spec_coverage`, keyed like `policy.yaml`. Serialized untagged: an\nactive section is its fields; a present-but-unusable one is\n`{\"invalid\": \"<detail>\"}`."
           },
           "StatusHealth": {
-            "description": "Health state of `spec/status.json`.",
+            "description": "Health state of the status snapshot `roadmap.status_path` names; `disabled` when it names none.",
             "enum": [
               "fresh",
               "stale",
@@ -49507,10 +49577,10 @@
             "effect": "read",
             "on": "collection",
             "operation": "roadmap.check",
-            "summary": "Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only"
+            "summary": "Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only"
           }
         ],
-        "summary": "Validate declarative roadmap (spec/roadmap.json v2) and repository status snapshot (spec/status.json v3)"
+        "summary": "Validate the declarative roadmap (spec/roadmap.json v2) and, when `roadmap.status_path` names one, a status snapshot (v3)"
       }
     },
     {
@@ -52775,6 +52845,11 @@
             "meaning": "a change was adopted into a building, verifying or shipped subject while its brief is not approved; the subject's existing scenarios keep accepting evidence, but scenarios tagged for the change wait for the approval"
           },
           {
+            "code": "BRIEF_APPROVED_OVER_REVIEW",
+            "fix": "Close the finding with `canon findings close` once it is dealt with, or fix the brief, which then needs a new approval.",
+            "meaning": "a brief was approved under a delegation that takes the approver's own reading (`requires: approver-reading`) while the latest plan review of the brief says revise or a blocker finding of one is open; the approval stands and the finding stays open"
+          },
+          {
             "code": "BRIEF_DRAFT_PENDING",
             "fix": "Tag a scenario for the draft change or have the human approve its brief if it belongs to this transition; otherwise ignore the note.",
             "meaning": "a subject transition ran while a change of the subject is a pending draft (never approved, not a chore, no scenario tagged for it), so the transition does not judge that change"
@@ -53071,7 +53146,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.61.2"
+    "version": "0.61.4"
   },
   "contract": "atip/2",
   "contractVersion": "2.0",

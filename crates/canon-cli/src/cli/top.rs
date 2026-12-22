@@ -153,7 +153,7 @@ pub struct QueryArgs {
     #[arg(long, value_parser = crate::query::kind_parser(), value_name = "KIND")]
     pub kind: RecordKind,
     /// Only records with at >= <since>: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`)
-    #[arg(long, value_parser = crate::timestamp::shape_only, value_name = "TIMESTAMP")]
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
     pub since: Option<DateTime<Utc>>,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
@@ -222,10 +222,10 @@ pub struct ExportArgs {
     #[arg(long, value_parser = crate::query::kind_parser(), value_name = "KIND")]
     pub kind: RecordKind,
     /// Only records strictly before this time: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`)
-    #[arg(long, value_parser = crate::timestamp::shape_only, value_name = "TIMESTAMP")]
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
     pub before: Option<DateTime<Utc>>,
     /// Only records at or after this time: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`)
-    #[arg(long, value_parser = crate::timestamp::shape_only, value_name = "TIMESTAMP")]
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
     pub after: Option<DateTime<Utc>>,
     /// Write the manifest to this file (mode 0600) instead of stdout
     #[arg(short = 'o', long = "output", value_name = "FILE")]
@@ -252,7 +252,7 @@ pub struct PurgeArgs {
     #[arg(long, value_parser = crate::query::purge_kind_parser(), value_name = "KIND")]
     pub kind: canon_model::envelope::RecordKind,
     /// Remove records strictly before this time: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`)
-    #[arg(long, value_parser = crate::timestamp::shape_only, value_name = "TIMESTAMP")]
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
     pub before: DateTime<Utc>,
     #[command(flatten)]
     pub safety: crate::cli::SafetyArgs,

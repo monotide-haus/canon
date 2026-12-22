@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "CapPlanR1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T14:13:02.130872124Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-4-review-cap-since",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:8881bf9e0ece95cdd8974506c9f1a101dfb0fff5447fc7f2df0212cb6169e2f0",
+  "disposition": "fixed",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "F2 key sentence now reads 'the limit is the larger of the cap and one past the highest round recorded before the start time', with examples 3, 4 and 6 and assumption 1 to match",
+  "resolution_code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "resolution_sha": "21b8c5549fb9fb5e686f7988e52f0870f0eb3ede",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAF19FYMCZ13XA17PFXKKCYK",
+  "reviewed_sha": "9889d7ebd8d3458760152a422aa211867abb222e",
+  "reviewer": "CapPlanR1",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "F2 limit (highest earlier round + max_rounds): a stage at round 2 before the start time can reach round 5, and a stage already at 5 gets rounds 6 to 8 with no escalation, though the team rule stops a stage at 3; assumption 1 weighs only comparing raw numbers and restarting at 1. A tighter rule stops no old change at once and still clears all 28 violations: limit = max(max_rounds, highest earlier round + 1), so 2 gives 3, 3 gives 4, 5 gives 6. Smallest fix: adopt it in the F2 key sentence, its examples and the 'use up none of the allowance' line, or state '2 reaches 5' in F2 so the approver decides it knowingly. Also touched: this repository's open code stages with one earlier round would get limit 4.",
+  "worktree_dirty": false
+}

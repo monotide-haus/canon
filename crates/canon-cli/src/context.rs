@@ -297,12 +297,19 @@ pub enum EvidenceBindingSurface {
     },
 }
 
-/// `reviews:` (0.61), keyed like `policy.yaml` (`max_rounds`). Untagged like [`SpecCoverageSurface`].
+/// `reviews:` (0.61), keyed like `policy.yaml` (`max_rounds`, `since`). Untagged like [`SpecCoverageSurface`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum ReviewsSurface {
-    Active { max_rounds: u32 },
-    Invalid { invalid: String },
+    Active {
+        max_rounds: u32,
+        /// The cap's start time (0.61.5), in UTC. Skipped when the policy sets none.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        since: Option<String>,
+    },
+    Invalid {
+        invalid: String,
+    },
 }
 
 /// `canon_gate::PolicyResolution`'s own fields, summarized field-by-field
@@ -1099,8 +1106,11 @@ fn summarize_policy(policy: &PolicyResolution) -> PolicySurface {
                 }
             }),
         reviews: policy.reviews.as_ref().map(|reviews| match reviews {
-            canon_gate::ReviewsPolicy::Active { max_rounds } => ReviewsSurface::Active {
-                max_rounds: *max_rounds,
+            canon_gate::ReviewsPolicy::Active(cap) => ReviewsSurface::Active {
+                max_rounds: cap.max_rounds,
+                since: cap
+                    .since
+                    .map(|since| since.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true)),
             },
             canon_gate::ReviewsPolicy::Invalid { detail } => ReviewsSurface::Invalid {
                 invalid: detail.clone(),
@@ -1351,8 +1361,11 @@ pub fn render_outline(surface: &ContextReport, fields: Option<&[String]>) -> Str
             );
         }
         match &surface.policy.reviews {
-            Some(ReviewsSurface::Active { max_rounds }) => {
-                let _ = writeln!(out, "  reviews: max_rounds={max_rounds}");
+            Some(ReviewsSurface::Active { max_rounds, since }) => {
+                let since = since
+                    .as_ref()
+                    .map_or_else(String::new, |since| format!(" since={since}"));
+                let _ = writeln!(out, "  reviews: max_rounds={max_rounds}{since}");
             }
             Some(ReviewsSurface::Invalid { invalid }) => {
                 let _ = writeln!(out, "  reviews: <invalid: {invalid}>");

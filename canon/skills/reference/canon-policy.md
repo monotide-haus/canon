@@ -31,7 +31,8 @@ escalation to the human. The team rule is three rounds per stage, then the open 
 
 ```yaml
 reviews:
-  max_rounds: 3   # an integer of at least 1; the one key of the section
+  max_rounds: 3        # an integer of at least 1; required
+  since: 2026-12-22    # optional (0.61.5): the cap's start time
 ```
 
 - Rounds count per change and per stage. The plan stage is the change's plan reviews (`canon reviews brief --round`)
@@ -51,8 +52,16 @@ reviews:
   shipped) that no escalated record at that round or later covers, subject `<change>#plan.<round>` or
   `<change>#code.<round>`. `canon subjects move --to shipped` refuses it (`SUBJECT_INVALID`, reason `REVIEW_ROUND_CAP`),
   and a status override does not waive it.
-- A malformed section (`reviews: null`, `reviews: {}`, `max_rounds` that is not a whole number of at least 1, an unknown
-  key) is one `review-round-cap` violation, and the two write commands refuse with `CONFIG_INVALID` reason `POLICY`, as
+- `since` gives the cap a start time, for a repository that sets a cap after it has recorded rounds. It takes a date (00:00
+  UTC of that day) or an RFC 3339 time with `Z` or an offset. Only a round recorded at or after it can break the cap.
+  The limit of a stage is then the larger of `max_rounds` and one past the highest round recorded before the start: with a
+  cap of 3, a stage at round 2 ends at 3, one at 3 ends at 4 and one at 5 ends at 6. The write commands, the gate and the
+  delegation hints all use that limit, and each refusal says how it was reached. A round's time is when its record was
+  first written, as its writer recorded it; closing a finding does not move it. Moving `since` later gives every stage a
+  new last round, and like every policy edit it needs the human's approval again. `canon init` does not write it. A canon
+  before 0.61.5 reads the key as a malformed section.
+- A malformed section (`reviews: null`, `reviews: {}`, `max_rounds` that is not a whole number of at least 1, a `since`
+  that names no time or a time later than now, an unknown key) is one `review-round-cap` violation, and the two write commands refuse with `CONFIG_INVALID` reason `POLICY`, as
   they do for a `policy.yaml` that does not parse.
 - Without the section nothing is capped and no round is checked. The write commands read the working-tree policy
   whatever its approval state.
@@ -67,7 +76,7 @@ delegation:
   - approver: Alex Rivera       # who delegates: the <who> of the delegated Approved: line
     to: orchestrator            # one canon role (planner, implementer, reviewer, orchestrator)
     acts: [brief-approve]       # the one act of this release
-    requires: clean-plan-review # the one condition of this release; the key is required
+    requires: clean-plan-review # or approver-reading (0.61.3); the key is required
     untouched: [deletion, contact, hands, money]  # optional (0.53): the brief's `touches` holds none of these
     kinds: [feature, chore]     # optional (0.53): the brief's kind
     when: {cel: '"payments" in record.subject_ids'}  # optional (0.53): over the brief's `Change` record
@@ -84,6 +93,26 @@ for one role, a key that is not a list, or a scope key with a wrong value) gives
 so the delegation stops until a human runs `canon policy approve`; `canon briefs approve` never approves a changed `delegation:`
 along with a brief (`policyHeld` names it). `canon init` writes no entry, only a commented example. To withdraw a
 delegation, delete the entry and run `canon policy approve`; an `Approved:` line already written stays.
+
+### `requires: approver-reading` (0.61.3)
+
+Under this value the approver's own reading of the brief is enough: no plan review is needed, and one call approves.
+
+```bash
+canon briefs get add-login --body
+canon briefs approve add-login --as orchestrator --actor lead-1 --session lead-session --delegated --note "Read it. It matches the design." --digest add-login=sha256:0123456789abcdef
+```
+
+- `--note` holds the approver's own words and is required (`APPROVAL_INVALID` without it). Under `clean-plan-review` the words are
+  canon's, and `--note` is refused.
+- A plan review is still taken when a team wants one. When the latest one of the brief as it is now says `revise`, or a blocker finding
+  of one is open, the approval goes through and warns with `BRIEF_APPROVED_OVER_REVIEW`; the finding stays open.
+- The scope, the approved policy and the author records are judged as under `clean-plan-review`: the actor and the session that wrote
+  any version of the brief are refused (`SELF_APPROVAL`).
+- The `Approved:` line says `after own reading` where it otherwise names the review. In JSON, `requires` says which condition the
+  approval rests on, and `reviewId` is present only with a review.
+- canon before 0.61.3 reads the value as an invalid entry, which gives no authority. Upgrade every host that works in the repository
+  first, then change the policy and approve it.
 
 ### The scope of a `delegation:` entry (0.53)
 

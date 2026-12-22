@@ -88,7 +88,7 @@ const RAISE: &str = "  # To raise the level, uncomment what the next level adds 
 pub const REVIEWS_SECTION: &str = "\n# A change records at most this many review rounds in each stage (plan, code). A later round needs an\n# escalation to the human (`--escalation <ref>` on `canon reviews brief` and `canon findings create`).\nreviews:\n  max_rounds: 3\n";
 
 /// The `delegation:` example every starter policy ends with, commented out (0.46): canon writes no entry, the owner does, and approves the policy.
-pub const DELEGATION_DOC: &str = "\n# To let an agent role approve briefs while you are away, uncomment this and run `canon policy approve --approver <who>`:\n# delegation:\n#   - approver: <your name>          # who delegates; written into the delegated `Approved:` line\n#     to: orchestrator               # one canon role\n#     acts: [brief-approve]          # the one act of this release\n#     requires: clean-plan-review    # the latest plan review of the brief is an approve with no open blocker\n#     # Optional (0.53), all of them must hold for a brief; a brief outside them goes to a human:\n#     untouched: [deletion, contact, hands, money]  # the brief's frontmatter `touches` holds none of these (a brief with no `touches` is outside)\n#     kinds: [feature, chore]        # the brief's kind\n#     when: {cel: '\"my-subject\" in record.subject_ids'}  # over the brief's Change record: only record.change_id and record.subject_ids\n";
+pub const DELEGATION_DOC: &str = "\n# To let an agent role approve briefs while you are away, uncomment this and run `canon policy approve --approver <who>`:\n# delegation:\n#   - approver: <your name>          # who delegates; written into the delegated `Approved:` line\n#     to: orchestrator               # one canon role\n#     acts: [brief-approve]          # the one act of this release\n#     requires: clean-plan-review    # the latest plan review of the brief is an approve with no open blocker;\n#                                    # `approver-reading`: the role reads the brief itself and gives its words, with no plan review\n#     # Optional (0.53), all of them must hold for a brief; a brief outside them goes to a human:\n#     untouched: [deletion, contact, hands, money]  # the brief's frontmatter `touches` holds none of these (a brief with no `touches` is outside)\n#     kinds: [feature, chore]        # the brief's kind\n#     when: {cel: '\"my-subject\" in record.subject_ids'}  # over the brief's Change record: only record.change_id and record.subject_ids\n";
 
 /// Comment every line of `text` out (`  # ` after the indent).
 fn commented(text: &str) -> String {
@@ -235,7 +235,10 @@ mod tests {
             assert_eq!(level_from_sections(&policy), Some(level), "{text}");
             assert_eq!(
                 policy.reviews,
-                Some(canon_gate::ReviewsPolicy::Active { max_rounds: 3 }),
+                Some(canon_gate::ReviewsPolicy::Active(canon_gate::ReviewCap {
+                    max_rounds: 3,
+                    since: None
+                })),
                 "{level:?}"
             );
             assert_eq!(detect(dir.path(), &policy), Some(level.as_str()));

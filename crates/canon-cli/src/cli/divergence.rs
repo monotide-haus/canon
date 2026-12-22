@@ -23,7 +23,7 @@ pub struct DivergenceAddArgs {
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub reason: Option<String>,
     /// When a deferral lapses: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`); required with `--state deferred`
-    #[arg(long, value_parser = crate::timestamp::shape_only, value_name = "TIMESTAMP")]
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
     pub expiry: Option<DateTime<Utc>>,
     /// The review round this version belongs to (1-based)
     #[arg(long, default_value_t = 1, value_name = "N")]
@@ -113,7 +113,7 @@ pub struct DivergenceDeferArgs {
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub reason: String,
     /// When the deferral lapses: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`)
-    #[arg(long, value_parser = crate::timestamp::shape_only, value_name = "TIMESTAMP")]
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
     pub expiry: DateTime<Utc>,
     /// The role this record is attributed to (default: the role declared with --as / CANON_ROLE)
     #[arg(long, value_parser = crate::retrieve::parse_role, value_name = "ROLE")]
@@ -139,7 +139,7 @@ pub struct DivergenceAcceptArgs {
     #[arg(long, value_name = "TEXT")]
     pub tracking: String,
     /// When the acceptance stops holding: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`); none means it holds until new evidence
-    #[arg(long, value_parser = crate::timestamp::shape_only, value_name = "TIMESTAMP")]
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
     pub expiry: Option<DateTime<Utc>>,
     /// The reviewer recording this (recorded as the divergence's reviewer and actor)
     #[arg(long = "actor", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
@@ -179,7 +179,7 @@ pub struct DivergenceListArgs {
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
     /// Governs Deferred expiry; an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`); defaults to now
-    #[arg(long, value_parser = crate::timestamp::shape_only, value_name = "TIMESTAMP")]
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
     pub as_of: Option<DateTime<Utc>>,
     #[arg(from_global)]
     pub json: bool,

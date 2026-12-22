@@ -1,6 +1,6 @@
 {
   "name": "@monotide/canon-core-win32-x64",
-  "version": "0.61.2",
+  "version": "0.61.4",
   "description": "canon CLI binary for windows x64 (static C runtime, no Visual C++ redistributable needed)",
   "license": "MIT",
   "type": "module",
