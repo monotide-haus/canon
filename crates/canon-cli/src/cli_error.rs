@@ -1033,6 +1033,7 @@ const WARNINGS: &[WarningInfo] = &[
     WarningInfo { code: "TASK_REIMPORT_INCOMPLETE", meaning: "a task was flipped but its change did not re-import cleanly, so the task status record may disagree with the plan", fix: "Run `canon ingest-plans` to see why the change did not import." },
     WarningInfo { code: "TASK_STATUS_NOT_REFRESHED", meaning: "a task was flipped but its status record was not refreshed, so `canon query --kind task` may not match the plan", fix: "Run `canon ingest-plans` so the task records match the plan." },
     WarningInfo { code: "UNKNOWN_ROLE_IGNORED", meaning: "`CANON_ROLE` holds a value that is not a role and was ignored, because the command (`schema`, `context`, `skills get`) does not depend on the role", fix: "Set CANON_ROLE to planner, implementer, reviewer or orchestrator, or unset it." },
+    WarningInfo { code: "WORKFLOW_BRANCHES_REQUIRED", meaning: "a workflow version locked as it stands splits a step into separate branches that each hold a required step, so a change cannot take one of them alone: canon asks for every step. The message names the step, the branches and their required steps; the version is used as before", fix: "In a new version file, make a branch skippable or join the branches, then run `canon workflows lock`." },
 ];
 
 /// Extract the 0.58a `RECORD_CORRUPT` reason token from a `RecordMalformed` violation detail.
