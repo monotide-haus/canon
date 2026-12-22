@@ -11,7 +11,7 @@
     },
     "packages/cli": {
       "name": "@monotide/canon",
-      "version": "0.61.0",
+      "version": "0.61.1",
       "bin": {
         "canon": "./bin.js",
       },
@@ -28,23 +28,23 @@
     },
     "packages/core-darwin-arm64": {
       "name": "@monotide/canon-core-darwin-arm64",
-      "version": "0.61.0",
+      "version": "0.61.1",
     },
     "packages/core-linux-arm64": {
       "name": "@monotide/canon-core-linux-arm64",
-      "version": "0.61.0",
+      "version": "0.61.1",
     },
     "packages/core-linux-x64": {
       "name": "@monotide/canon-core-linux-x64",
-      "version": "0.61.0",
+      "version": "0.61.1",
     },
     "packages/core-win32-x64": {
       "name": "@monotide/canon-core-win32-x64",
-      "version": "0.61.0",
+      "version": "0.61.1",
     },
     "packages/dashboard": {
       "name": "@canon-dev/dashboard",
-      "version": "0.61.0",
+      "version": "0.61.1",
       "dependencies": {
         "@duckdb/duckdb-wasm": "1.32.0",
         "apache-arrow": "17.0.0",
@@ -58,7 +58,7 @@
     },
     "packages/website": {
       "name": "@canon/website",
-      "version": "0.61.0",
+      "version": "0.61.1",
       "dependencies": {
         "@astrojs/starlight": "^0.43.2",
         "@fontsource-variable/geist-mono": "^5.3.0",
