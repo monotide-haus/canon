@@ -263,38 +263,45 @@ pub fn approval_in(repo: &Path, change: &ChangeId, text: &str) -> Approval {
 }
 
 /// Reconstruct [`crate::delegation::ApprovalDelegation`] from an authoritative `ChangeState`
-/// record without depending on the display-only `Approved:` line in `brief.md` (0.58b F4).
+/// record without depending on the display-only `Approved:` line in `brief.md` (0.58b F4). A record
+/// with a delegation's authority and no plan review rests on the approver's own reading (0.61.3).
 pub(crate) fn delegation_from_record(
     head: &canon_model::ChangeState,
     fallback_line: Option<&str>,
 ) -> Option<crate::delegation::ApprovalDelegation> {
-    let review_id = head.review_id.as_ref()?;
-    let (policy_digest, auth_role) = head
+    use crate::delegation::Requires;
+    let authority = head
         .envelope
         .authority
         .as_deref()
         .and_then(|a| a.strip_prefix("delegation:"))
-        .and_then(|rest| rest.split_once('#'))
-        .map_or_else(
-            || {
-                let parsed = fallback_line.and_then(crate::delegation::parse_marker);
-                (
-                    parsed.map_or_default(|d| d.policy_digest),
-                    head.envelope
-                        .actor
-                        .role
-                        .as_ref()
-                        .map_or_else(String::new, |r| r.as_str().to_string()),
-                )
-            },
-            |(dig, role)| (dig.to_string(), role.to_string()),
-        );
+        .and_then(|rest| rest.split_once('#'));
+    let requires = match (&head.review_id, authority) {
+        (Some(_), _) => Requires::CleanPlanReview,
+        (None, Some(_)) => Requires::ApproverReading,
+        (None, None) => return None,
+    };
+    let (policy_digest, role) = authority.map_or_else(
+        || {
+            let parsed = fallback_line.and_then(crate::delegation::parse_marker);
+            (
+                parsed.map_or_default(|d| d.policy_digest),
+                head.envelope
+                    .actor
+                    .role
+                    .as_ref()
+                    .map_or_else(String::new, |r| r.as_str().to_string()),
+            )
+        },
+        |(digest, role)| (digest.to_string(), role.to_string()),
+    );
     Some(crate::delegation::ApprovalDelegation {
         approver: head.approver.clone(),
-        role: auth_role,
+        role,
         actor: head.envelope.actor.agent_id.clone(),
         policy_digest,
-        review_id: review_id.to_string(),
+        requires,
+        review_id: head.review_id.as_ref().map(ToString::to_string),
     })
 }
 

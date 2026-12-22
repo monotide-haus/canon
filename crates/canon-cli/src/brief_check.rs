@@ -3222,10 +3222,10 @@ pub struct BriefShowReport<'a> {
     /// Set when an agent recorded the brief's approval for the human (0.32).
     #[serde(skip_serializing_if = "Option::is_none")]
     relay: Option<canon_model::ApprovalRelay>,
-    /// Set when the brief's approval was given under the policy's delegation (0.46): who delegated, the role and actor that approved, the policy and the plan review.
+    /// Set when the brief's approval was given under the policy's delegation (0.46): who delegated, the role and actor that approved, the policy, and the plan review or the own reading it rests on.
     #[serde(skip_serializing_if = "Option::is_none")]
     approval: Option<ApprovalView>,
-    /// One entry per valid `delegation:` entry of the policy (0.46): the role it gives the approval to, whether the brief may be approved under it now, why not, and the plan review read.
+    /// One entry per valid `delegation:` entry of the policy (0.46): the role it gives the approval to, what it requires, whether the brief may be approved under it now, why not, and the plan review read.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     delegation: Vec<crate::delegation::Entry>,
 }
@@ -3257,11 +3257,11 @@ fn delegation_view(repo: &Path, checked: &Checked) -> (Vec<Step>, Vec<crate::del
         && !ev.legacy
         && crate::brief_approve::approval_blockers(&ev.findings).is_empty();
     let steps = if waiting {
+        // With an entry ready every step is an approval, whatever role the entry names; else the reviewer's is the plan review.
+        let approves = entries.iter().any(|entry| entry.ready);
         crate::delegation::steps(&ctx, &standing, &checked.change, &checked.brief)
             .into_iter()
             .map(|step| {
-                // By the step's role: the reviewer's step is the plan review (even when the entry delegates to the reviewer role, the approval itself is `briefs approve`).
-                let approves = step.command.starts_with("canon briefs approve");
                 let kind = match step.role {
                     Some(crate::role::Role::Reviewer) if !approves => "review",
                     Some(crate::role::Role::Planner) if !approves => "revise",

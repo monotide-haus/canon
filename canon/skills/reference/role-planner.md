@@ -456,6 +456,8 @@ brief does not wait for a human: an independent reviewer records a plan review (
 --disposition fixed`, or `rejected --reason "<why>"` for a finding you do not accept), and a new independent reviewer records the
 next round. The earlier round no longer counts once the brief changes. After round 3 with P0 or P1 findings still open, stop and
 report to the owner. The orchestrator then approves with `canon briefs approve <slug> --as orchestrator --actor <id> --delegated`.
+When the entry says `requires: approver-reading` (0.61.3), no plan review is needed: another session with the delegated role reads the
+brief and approves it with the same call and its own `--note`.
 
 Write the brief's frontmatter `touches` (0.53) from what the brief says: a list of `deletion` (it deletes or retires data, or a
 feature, command, option or record kind users used; a chore that removes an internal source file is not that), `contact` (it

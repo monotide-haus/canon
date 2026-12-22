@@ -29,7 +29,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Rule::at_least_one(&["approver", "delegated"]),
                 Rule::at_least_one(&["note", "delegated"]),
                 Rule::requires("relay-ref", &["relayed-via"]),
-                Rule::forbids("delegated", &["approver", "note", "relayed-via", "relay-ref"]),
+                Rule::forbids("delegated", &["approver", "relayed-via", "relay-ref"]),
             ],
         ),
         ("changes defer", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
@@ -81,7 +81,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Validator {
                     arguments: &["note"],
                     code: "APPROVAL_INVALID",
-                    description: "The human's own words (`--note`) are one line and, written by the human without `--relayed-via`, not blank once trimmed (a blank answer under `--relayed-via` is the relayed validator's, `INPUT_INVALID`; the name, `--approver`, is the domain of its own).",
+                    description: "The approver's own words (`--note`) are one line and, without `--relayed-via`, not blank once trimmed (a blank answer under `--relayed-via` is the relayed validator's, `INPUT_INVALID`; the name, `--approver`, is the domain of its own).",
                     rejects: &["canon briefs approve add-login --approver alice --note \" \""],
                 },
                 Validator {

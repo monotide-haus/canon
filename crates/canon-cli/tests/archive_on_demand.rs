@@ -132,6 +132,24 @@ fn asking_about_one_change_opens_no_archived_record() {
 }
 
 #[test]
+fn recording_a_finding_opens_no_archived_record() {
+    let dir = repo();
+    let (_, reads) = archive_reads(
+        dir.path(),
+        &[
+            "findings", "create", "--change", CHANGE, "--severity", "note", "--round", "1", "--seq",
+            "1", "--actor", "rev-1", "--summary", "x",
+        ],
+    );
+    assert_eq!(reads, 0, "neither for the record nor for the next step");
+    assert!(
+        dir.path().join(".canon/ledger/kind=finding").is_dir()
+            || dir.path().join(".canon/staging").is_dir(),
+        "the finding is written"
+    );
+}
+
+#[test]
 fn the_gate_reads_each_archived_record_once() {
     let dir = repo();
     let (_, reads) = archive_reads(dir.path(), &["gate", "check"]);
