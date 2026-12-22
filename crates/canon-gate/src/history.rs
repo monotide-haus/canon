@@ -24,13 +24,22 @@
 //!   reviewer's next one archived still holds its round, and it still makes a
 //!   finding written before 0.61 that names it a plan-stage finding
 //!   ([`review_history`]). Read only when the policy sets `reviews:`.
+//! - The integrity of the archived records themselves
+//!   ([`crate::GateContext::deferred_violations`]): `gate check` fails on a
+//!   record that was changed after it was written, `canon status` counts
+//!   them and `canon artifacts prune` refuses to plan over one. No other
+//!   command asks.
 //!
 //! Every other rule reads fields on the latest record, or a record the
 //! archive keeps in the ledger because a rule reads it unfolded (a flagged
 //! overlay, a `reviewed` lifecycle tag, a brief override, an approval at
 //! the current evidence generation; see [`canon_store::archive`]).
 
-use canon_model::{validate_evidence_batch, EvidenceRecord, RecordKind, Review, Scenario};
+use canon_model::{
+    validate_evidence_batch, EvidenceRecord, EvidenceViolation, FailureClass, RecordKind, Review,
+    Scenario,
+};
+use canon_store::git_tier::GitTier;
 use canon_store::tier::{Tier, TierQuery};
 
 use crate::context::GateContext;
@@ -74,9 +83,9 @@ pub fn evidence_history(ctx: &GateContext) -> EvidenceHistory<'_> {
 
 /// The archive's declared evidence records alone, read once per context. A
 /// repo with no archive, or an archive that cannot be read, contributes
-/// none: the gate's own load already reported what the ledger could not give
-/// it, and a rule that reads history must never fail where the ledger read
-/// succeeded.
+/// none: `gate check` reports what cannot be read
+/// ([`read_deferred_violations`]), and a rule that reads history must never
+/// fail where the ledger read succeeded.
 pub fn archived_evidence(ctx: &GateContext) -> &[EvidenceRecord] {
     &ctx.archive().records
 }
@@ -113,8 +122,7 @@ pub fn scenario_history<'a>(ctx: &'a GateContext, scenario: &Scenario) -> Vec<&'
 /// What [`archived_evidence`] caches: read the archive and drop what the
 /// ledger would have refused or classed as audit.
 pub(crate) fn read_archive(ctx: &GateContext) -> Vec<EvidenceRecord> {
-    let Some(archive) = canon_store::git_tier::GitTier::new(&ctx.ctx.ledger_root).archive_tier()
-    else {
+    let Some(archive) = GitTier::new(&ctx.ctx.ledger_root).archive_tier() else {
         return Vec::new();
     };
     let Ok(read) = archive.read(&TierQuery::kind(RecordKind::Evidence)) else {
@@ -125,6 +133,35 @@ pub(crate) fn read_archive(ctx: &GateContext) -> Vec<EvidenceRecord> {
         .into_iter()
         .filter(|record| !record.is_audit())
         .collect()
+}
+
+/// What [`GateContext::deferred_violations`] caches: every archived record whose digest or envelope does not hold, then every
+/// namespaced overlay whose digest does not. An archive that cannot be scanned (an unreadable directory, a symlink) is a
+/// problem itself, never a clean scan: its records are history some rules judge.
+pub(crate) fn read_deferred_violations(ctx: &GateContext) -> Vec<EvidenceViolation> {
+    let ledger_root = &ctx.ctx.ledger_root;
+    let mut found = Vec::new();
+    if let Some(root) =
+        canon_store::archive::archive_root_of(ledger_root).filter(|root| root.is_dir())
+    {
+        match GitTier::new(&root).unreadable_records() {
+            Ok(problems) => found.extend(problems.into_iter().filter(|problem| {
+                matches!(
+                    problem.class,
+                    FailureClass::RecordDigestMismatch | FailureClass::RecordMalformed
+                )
+            })),
+            Err(e) => found.push(EvidenceViolation::new(
+                FailureClass::RecordMalformed,
+                root.display().to_string(),
+                format!("the archive cannot be scanned: {e}"),
+            )),
+        }
+    }
+    if let Ok(problems) = GitTier::new(ledger_root).verify_overlay_digests() {
+        found.extend(problems);
+    }
+    found
 }
 
 /// Every review the ledger (`ctx.reviews`) and the archive hold, ledger first. The archive is read the first time a rule

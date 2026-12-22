@@ -82,6 +82,5 @@ skills:
 
 roadmap:
   path: spec/roadmap.json
-  status_path: spec/status.json
-  max_status_age_hours: 48
+  status_path: null
   require_present: true

@@ -4,7 +4,7 @@ use clap::{Args, Subcommand};
 
 #[derive(Debug, Subcommand)]
 pub enum RoadmapCommand {
-    /// Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only
+    /// Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only
     Check(RoadmapCheckArgs),
 }
 

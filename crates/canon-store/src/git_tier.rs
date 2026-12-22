@@ -250,31 +250,80 @@ type FileMemo =
     std::sync::Mutex<std::collections::HashMap<(PathBuf, RecordKind), (FileStamp, Loaded)>>;
 static FILE_MEMO: std::sync::LazyLock<FileMemo> = std::sync::LazyLock::new(Default::default);
 
+/// How many record files this process has read, and their bytes, by the directory that holds them ([`reads_under`]).
+static READS: std::sync::LazyLock<std::sync::Mutex<std::collections::BTreeMap<PathBuf, Reads>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Record files read from disk: each read counts, a file served from the per-process cache does not.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Reads {
+    pub files: usize,
+    pub bytes: u64,
+}
+
+/// What this process has read of the record files under `root`. The cost of a command on a large repository is the files it
+/// opens, so the tests that hold a command to the records it needs read it here instead of a clock.
+pub fn reads_under(root: &Path) -> Reads {
+    READS
+        .lock()
+        .expect("read count lock poisoned")
+        .iter()
+        .filter(|(dir, _)| dir.starts_with(root))
+        .fold(Reads::default(), |sum, (_, reads)| Reads {
+            files: sum.files + reads.files,
+            bytes: sum.bytes + reads.bytes,
+        })
+}
+
+/// The bytes of one record file, counted.
+fn read_counted(absolute: &Path) -> std::io::Result<Vec<u8>> {
+    let bytes = crate::eio::read(absolute)?;
+    if let Some(dir) = absolute.parent() {
+        let read = bytes.len() as u64;
+        let mut reads = READS.lock().expect("read count lock poisoned");
+        if let Some(count) = reads.get_mut(dir) {
+            count.files += 1;
+            count.bytes += read;
+        } else {
+            reads.insert(
+                dir.to_path_buf(),
+                Reads {
+                    files: 1,
+                    bytes: read,
+                },
+            );
+        }
+    }
+    Ok(bytes)
+}
+
 /// One file read and validated, uncached.
 fn read_validated(
     kind: RecordKind,
     candidate: &Candidate,
 ) -> Result<Result<RawRecord, EvidenceViolation>, StoreError> {
-    let bytes = crate::eio::read(&candidate.absolute)?;
+    let bytes = read_counted(&candidate.absolute)?;
     Ok(validate_file(kind, &candidate.relative, &bytes))
 }
 
+/// The file as this process read it before, when it has not changed since.
+fn remembered(kind: RecordKind, candidate: &Candidate) -> Option<Loaded> {
+    let stamp = candidate.stamp?;
+    let memo = FILE_MEMO.lock().expect("file memo lock poisoned");
+    let (seen, loaded) = memo.get(&(candidate.absolute.clone(), kind))?;
+    (*seen == stamp).then(|| loaded.clone())
+}
+
 fn load_candidate(kind: RecordKind, candidate: &Candidate) -> Result<Loaded, StoreError> {
-    let key = (candidate.absolute.clone(), kind);
-    if let Some(stamp) = candidate.stamp {
-        let memo = FILE_MEMO.lock().expect("file memo lock poisoned");
-        if let Some((seen, loaded)) = memo.get(&key) {
-            if *seen == stamp {
-                return Ok(loaded.clone());
-            }
-        }
+    if let Some(loaded) = remembered(kind, candidate) {
+        return Ok(loaded);
     }
     let loaded = read_validated(kind, candidate)?.map(Arc::new);
     if let Some(stamp) = candidate.stamp {
         FILE_MEMO
             .lock()
             .expect("file memo lock poisoned")
-            .insert(key, (stamp, loaded.clone()));
+            .insert((candidate.absolute.clone(), kind), (stamp, loaded.clone()));
     }
     Ok(loaded)
 }
@@ -492,6 +541,24 @@ impl GitTier {
         Ok(violations)
     }
 
+    /// Every record file under the root that does not read as [`Tier::read`] reads it, over the kinds canon knows, in
+    /// [`RecordKind::ALL`] order. No body is kept: a file this process already holds is not read again, and one it reads here
+    /// is dropped once it is judged. A directory that cannot be listed, a symlink or an unreadable file is the `Err`.
+    pub fn unreadable_records(&self) -> Result<Vec<EvidenceViolation>, StoreError> {
+        let mut found = Vec::new();
+        for kind in RecordKind::ALL {
+            for problem in load_each(&self.candidates(kind)?, |candidate| {
+                Ok(match remembered(kind, candidate) {
+                    Some(loaded) => loaded.err(),
+                    None => read_validated(kind, candidate)?.err(),
+                })
+            }) {
+                found.extend(problem?);
+            }
+        }
+        Ok(found)
+    }
+
     /// Whether a staging read would refuse `body` as a record of `kind`: the answer of [`GitTier::read_at`] for the file a write of
     /// `body` would make, without writing it. `None` is accepted. A caller that must know before its first write whether the
     /// promotion of a record it is about to stage will refuse it asks here.
@@ -538,7 +605,7 @@ impl GitTier {
                 relative.display()
             )));
         }
-        let bytes = crate::eio::read(&absolute)?;
+        let bytes = read_counted(&absolute)?;
         Ok(validate_file(kind, relative, &bytes))
     }
 
