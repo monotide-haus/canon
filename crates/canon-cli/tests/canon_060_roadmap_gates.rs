@@ -1,6 +1,6 @@
 //! Integration tests for `canon-0-60-roadmap-gates` (F1-F4, 8 scenarios).
 //!
-//! Test names carry the scenario IDs (`roadmap.check.01..02`, `roadmap.status-freshness.01..02`,
+//! Test names carry the scenario IDs (`roadmap.check.01..02`, `roadmap.status-freshness.01..04`,
 //! `roadmap.coverage-hygiene.01..02`, `roadmap.dogfood.01..02`) for JUnit attestation.
 
 use std::path::{Path, PathBuf};
@@ -721,6 +721,28 @@ fn roadmap_status_freshness_03_no_status_path_judges_no_status_file() {
         assert_eq!(doc["data"]["roadmapHealth"], "ok", "{config}");
         assert_eq!(doc["data"]["statusHealth"], "disabled", "{config}");
     }
+}
+
+/// roadmap.status-freshness.04 (failure path): with no `status_path` the roadmap itself is still judged.
+#[test]
+fn roadmap_status_freshness_04_no_status_path_still_fails_a_broken_roadmap() {
+    let dir = init_repo_with_subject();
+    let root = dir.path();
+    let config = "storage:\n  mode: local\n  attachments: git\nroadmap:\n  require_present: true\n";
+    std::fs::write(root.join("canon.yaml"), config).expect("write canon.yaml");
+    let mut roadmap: Value = serde_json::from_str(&valid_roadmap_json()).expect("parse roadmap");
+    roadmap["milestones"][0]["links"]["canon"] = json!(["no-such-subject"]);
+    std::fs::write(root.join("spec/roadmap.json"), roadmap.to_string()).expect("write roadmap");
+
+    let out = run_canon(root, &["roadmap", "check", "--json"]);
+    let doc = parse_json(&out);
+    assert!(!out.status.success(), "{doc}");
+    assert_eq!(doc["data"]["statusHealth"], "disabled");
+    assert_eq!(codes_of(&doc), ["ROADMAP_UNKNOWN_SUBJECT"]);
+    let gate = run_canon(root, &["gate", "check", "--json"]);
+    assert!(!gate.status.success());
+    let text = String::from_utf8_lossy(&gate.stdout);
+    assert!(text.contains("no-such-subject"), "{text}");
 }
 
 #[test]

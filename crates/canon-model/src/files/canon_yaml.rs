@@ -51,7 +51,7 @@ pub struct CanonYaml {
     pub roadmap: Option<RoadmapSection>,
 }
 
-/// `roadmap:` (0.60): declarative roadmap (`spec/roadmap.json`) and status snapshot (`spec/status.json`) verification.
+/// `roadmap:` (0.60): verification of the declarative roadmap (`spec/roadmap.json`) and of the status snapshot `status_path` names.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RoadmapSection {
