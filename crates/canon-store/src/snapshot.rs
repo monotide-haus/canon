@@ -90,7 +90,10 @@ impl Snapshot {
 
     /// The archive's side of `kind`; `None` without an archive.
     pub fn archive(&self, kind: RecordKind) -> Result<Option<&SharedRead>, StoreError> {
-        self.archive.as_ref().map(|side| side.read(kind)).transpose()
+        self.archive
+            .as_ref()
+            .map(|side| side.read(kind))
+            .transpose()
     }
 
     /// Every file of the archive that does not read, over the kinds canon knows, in [`RecordKind::ALL`] order. A kind this
@@ -165,7 +168,11 @@ mod tests {
         tier.write(&change("second")).unwrap();
         let after_write = walks_of(&ledger);
         assert_eq!(records.ledger(RecordKind::Change).unwrap().records.len(), 1);
-        assert_eq!(walks_of(&ledger), after_write, "the second question walks nothing");
+        assert_eq!(
+            walks_of(&ledger),
+            after_write,
+            "the second question walks nothing"
+        );
 
         let next = Snapshot::new(&ledger);
         assert_eq!(next.ledger(RecordKind::Change).unwrap().records.len(), 2);

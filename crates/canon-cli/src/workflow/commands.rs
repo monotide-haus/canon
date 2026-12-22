@@ -431,10 +431,7 @@ pub fn summary(workflows: &Workflows<'_>, change: &ChangeId) -> Option<WorkflowS
 }
 
 /// The status report of `change` in `ctx`.
-pub fn status_of(
-    ctx: &Context<'_>,
-    change: &ChangeId,
-) -> Result<WorkflowStatusReport, CliError> {
+pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusReport, CliError> {
     let events = ctx.change_events(change);
     let tags = change_tags(ctx, change);
     let judge = super::progress::latest_judge(&events);

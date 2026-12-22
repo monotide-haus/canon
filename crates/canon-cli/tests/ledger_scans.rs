@@ -242,7 +242,13 @@ fn attributing_a_brief_walks_each_kind_once() {
         ],
     );
     assert_eq!(over(&made, 1), [], "{made:?}");
-    for kind in ["evidence", "review", "finding", "change_state", "workflow_event"] {
+    for kind in [
+        "evidence",
+        "review",
+        "finding",
+        "change_state",
+        "workflow_event",
+    ] {
         assert_eq!(made.get(&format!("ledger/kind={kind}")), Some(&1), "{kind}");
     }
 }

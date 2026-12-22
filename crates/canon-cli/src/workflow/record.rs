@@ -12,7 +12,9 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use canon_model::files::workflow::ScaleLevel;
-use canon_model::{ChangeId, ProjectId, RawRecord, RecordKind, ScenarioId, WorkflowEvent, WorkflowEventKind};
+use canon_model::{
+    ChangeId, ProjectId, RawRecord, RecordKind, ScenarioId, WorkflowEvent, WorkflowEventKind,
+};
 use canon_store::snapshot::Snapshot;
 use serde::Deserialize as _;
 
@@ -42,7 +44,12 @@ pub struct TaggedRecord {
 }
 
 impl TaggedRecord {
-    fn read(kind: RecordKind, raw: &RawRecord, repo: &Path, flows: &FlowChangesIndex) -> Option<Self> {
+    fn read(
+        kind: RecordKind,
+        raw: &RawRecord,
+        repo: &Path,
+        flows: &FlowChangesIndex,
+    ) -> Option<Self> {
         let text = |key: &str| raw.0.get(key).and_then(serde_json::Value::as_str);
         let number = |key: &str| {
             raw.0
@@ -158,8 +165,9 @@ impl<'a> Context<'a> {
                                 .collect()
                         });
                     rows.sort_by_cached_key(|raw| canon_store::partition::record_order(kind, raw));
-                    rows.into_iter()
-                        .filter_map(move |raw| TaggedRecord::read(kind, raw, &self.repo, self.flows))
+                    rows.into_iter().filter_map(move |raw| {
+                        TaggedRecord::read(kind, raw, &self.repo, self.flows)
+                    })
                 })
                 .collect()
         })

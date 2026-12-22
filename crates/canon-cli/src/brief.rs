@@ -227,11 +227,7 @@ pub fn approval_of(text: &str) -> Approval {
 /// ledger's records) is `approved` with `brief_digest` equal to the brief's
 /// current digest. A hand-added `Approved:` line with no backing `change_state`
 /// record counts as unapproved (`Missing`).
-pub fn approval_in(
-    states: &[canon_model::ChangeState],
-    change: &ChangeId,
-    text: &str,
-) -> Approval {
+pub fn approval_in(states: &[canon_model::ChangeState], change: &ChangeId, text: &str) -> Approval {
     let group: Vec<&canon_model::ChangeState> =
         states.iter().filter(|s| &s.change_id == change).collect();
     let Ok(Some(head)) = canon_gate::set_aside::resolve_chain_head(change, &group) else {

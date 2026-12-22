@@ -442,8 +442,8 @@ fn check_one(
     });
 
     // 0.58b F4: authority for brief approval is the unique head `change_state` record (never `Approved:` line alone).
-    let current_head =
-        crate::change_state::current_state_checked(&states, &checked.change).map_err(|violation| {
+    let current_head = crate::change_state::current_state_checked(&states, &checked.change)
+        .map_err(|violation| {
             crate::read_cause::repo_error(format!(
                 "change `{}` has a forked change_state chain: {}",
                 checked.change.as_str(),
@@ -670,14 +670,15 @@ fn write_one(
     };
     let op_id = crate::op_journal::new_operation_id();
     let states = crate::change_state::local_states(repo);
-    let prev_head =
-        crate::change_state::current_state_checked(&states, &checked.change).map_err(|violation| {
+    let prev_head = crate::change_state::current_state_checked(&states, &checked.change).map_err(
+        |violation| {
             crate::read_cause::repo_error(format!(
                 "change `{}` has a forked change_state chain: {}",
                 checked.change.as_str(),
                 violation.detail
             ))
-        })?;
+        },
+    )?;
     let mut at_dt = if checked.reuse_approved_at.is_some() {
         chrono::DateTime::parse_from_rfc3339(effective_when)
             .map_or(when_dt, |dt| dt.with_timezone(&Utc))
