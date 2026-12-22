@@ -247,7 +247,10 @@ fn a_damaged_archive_still_fails_the_gate_and_is_counted_by_status() {
     let text = String::from_utf8_lossy(&gate.stdout);
     assert!(text.contains("record-digest-mismatch"), "{text}");
 
-    for args in [&["artifacts", "prune"][..], &["artifacts", "prune", "--commit"]] {
+    for args in [
+        &["artifacts", "prune"][..],
+        &["artifacts", "prune", "--commit"],
+    ] {
         let mut args = args.to_vec();
         let digest = format!("sha256:{}", "0".repeat(64));
         if args.contains(&"--commit") {
