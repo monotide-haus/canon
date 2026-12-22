@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use crate::approval::{DsseEnvelope, RetiredApproval};
 use crate::envelope::{Actor, CanonRecord, Envelope, RecordActivity, RecordKind};
 use crate::evidence::{EvidenceViolation, FailureClass};
+use crate::files::brief::BriefRead;
 use crate::ids::{
     is_kebab_slug, ChangeId, PrNumber, ProjectId, RegimeKey, ReviewId, RoleId, RunId, ScenarioId,
     SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder, WorkflowEventId,
@@ -964,6 +965,10 @@ pub struct Review {
     /// The step of `workflow` (0.58, `--step`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step: Option<String>,
+    /// What a plan review or a chore's sign-off read of the brief (0.62), beside the digest it holds. Absent on a
+    /// scenario review and on a record of 0.61, so those reserialize byte-identically.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief_read: Option<BriefRead>,
 }
 
 /// A file a [`Review`] binds (0.16 D5): what the reviewer looked at,
@@ -1135,6 +1140,7 @@ impl Review {
             plan: None,
             workflow: None,
             step: None,
+            brief_read: None,
         }
     }
 
@@ -1179,6 +1185,7 @@ impl Review {
             plan: None,
             workflow: None,
             step: None,
+            brief_read: None,
         }
     }
 
@@ -3362,6 +3369,10 @@ pub struct ChangeState {
     /// Operation ULID linking a policy-co-approving `briefs approve` to its preservation event (0.58b F6).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operation_id: Option<String>,
+    /// What an approval read of the brief (0.62), beside `brief_digest`. Absent on every other state and on a record
+    /// of 0.61, so those reserialize byte-identically.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief_read: Option<BriefRead>,
 }
 
 impl ChangeState {
@@ -3403,6 +3414,7 @@ impl ChangeState {
             legacy_line: None,
             legacy_relay_ref: None,
             operation_id: None,
+            brief_read: None,
         }
     }
 }

@@ -12,6 +12,12 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Output};
 
+use canon_model::{
+    Actor, ChangeId, Envelope, PlanReview, PlanVerdict, ProjectId, ProvenanceRef, RecordKind,
+    Review, ReviewId, RoleId,
+};
+use canon_store::git_tier::GitTier;
+use canon_store::tier::Tier;
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -709,6 +715,40 @@ fn review_round_cap_04_over_cap_and_backward_plan_rounds_and_unneeded_or_malform
         "/escalation",
     );
     assert_eq!(store(r), before, "nothing was written");
+}
+
+/// brief.contract.45 (F4): a round canon 0.61 recorded under the whole-file digest is the same round for the same contract, so
+/// another reviewer may record it too.
+#[test]
+fn brief_contract_45_a_round_canon_0_61_recorded_may_be_repeated_for_the_same_contract() {
+    let dir = repo();
+    let r = dir.path();
+    let review_0_61 = Review::for_plan(
+        Envelope::current(
+            RecordKind::Review,
+            Utc::now(),
+            Actor::new("r0", RoleId::parse("reviewer").unwrap()),
+        ),
+        ProjectId::parse("demo").unwrap(),
+        ChangeId::parse(CHANGE).unwrap(),
+        "r0",
+        "a".repeat(40),
+        ProvenanceRef::OriginalSpecRef(format!(".canon/changes/{CHANGE}/brief.md")),
+        PlanReview {
+            round: 1,
+            verdict: PlanVerdict::Revise,
+            digest: format!(
+                "sha256:{:x}",
+                Sha256::digest(format!("{}\n\n", brief().trim_end()))
+            ),
+            escalation: None,
+        },
+    )
+    .with_review_id(ReviewId::new());
+    GitTier::new(r.join(".canon/ledger"))
+        .write(&review_0_61)
+        .unwrap();
+    reviewed(&review(r, CHANGE, "r1", 1, &[]));
 }
 
 // ── F3 ──

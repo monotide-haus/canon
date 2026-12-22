@@ -2329,7 +2329,7 @@ fn say_held_back(
                 .iter()
                 .map(|hold| match hold.code {
                     code if code == crate::old_briefs::CODE => format!("brief `{}` of `{}` is in the format canon 0.30 and earlier wrote ({code}): `canon migrate --json` previews the rewrite", hold.change, hold.subject),
-                    code if code == crate::brief::CHANGED_CODE => format!("brief `{}` of `{}` changed after its approval ({code}): the human approves it again with `canon briefs approve {}`", hold.change, hold.subject, hold.change),
+                    code if code == crate::brief::CHANGED_CODE => format!("brief `{}` of `{}` changed after its approval ({code}){}: restore the text, or the human approves it again with `canon briefs approve {}`", hold.change, hold.subject, hold.brief.what_changed(), hold.change),
                     code => format!("brief `{}` of `{}` is not approved ({code}): the human approves it with `canon briefs approve {}`", hold.change, hold.subject, hold.change),
                 })
                 .collect::<Vec<_>>()

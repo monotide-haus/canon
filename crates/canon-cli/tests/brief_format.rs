@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use serde_json::Value;
+use sha2::Digest as _;
 use tempfile::TempDir;
 
 fn canon_as(repo: &Path, role: Option<&str>, args: &[&str]) -> Output {
@@ -174,8 +175,20 @@ const NEW_CHORE: &str = "---\nkind: chore\n---\n\n# K\n\n## Intent\n\nK\n\nWhy.\
 fn approved(text: &str) -> String {
     format!(
         "{text}Approved: Ana Kim 2026-10-12T09:00:00Z — \"ship it\" (brief {})\n",
-        canon_cli::brief::brief_digest(text)
+        whole_file_digest(text)
     )
+}
+
+/// The digest canon 0.61 and earlier wrote on an `Approved:` line: of the whole file without it.
+fn whole_file_digest(text: &str) -> String {
+    let body = canon_ingest::markdown::without_field(text, "Approved:");
+    format!("sha256:{:x}", sha2::Sha256::digest(body.as_bytes()))
+}
+
+/// The pin a chore's change review holds of the brief `text`: of its contract, in a repository that requires no section.
+fn chore_pin(text: &str) -> canon_model::SpecDigest {
+    let contract = canon_ingest::contract::contract(text, &[]);
+    canon_model::SpecDigest::of(canon_ingest::contract::canonical(&contract).as_bytes())
 }
 
 fn waive_comment(rule: &str, section: &str, reason: &str) -> String {
@@ -535,7 +548,7 @@ fn authoring_brief_check_17_english_headings_without_comments_pass_and_every_rea
     assert!(reviewed.status.success(), "{}", out_text(&reviewed));
     assert!(
         out_text(&reviewed)
-            .contains(&canon_cli::brief::brief_spec_digest(NEW_CHORE).as_str()[..12]),
+            .contains(&chore_pin(NEW_CHORE).as_str()[..12]),
         "the review pins the new chore: {}",
         out_text(&reviewed)
     );
@@ -689,7 +702,7 @@ fn authoring_brief_check_19_the_language_never_changes_the_headings_and_a_note_w
 
 /// authoring.brief-check.20
 #[test]
-fn authoring_brief_check_20_a_frontmatter_waiver_clears_one_rule_is_listed_and_binds_to_the_approval(
+fn authoring_brief_check_20_a_frontmatter_waiver_clears_one_rule_is_listed_and_leaves_the_approval(
 ) {
     let dir = repo(None);
     let r = dir.path();
@@ -754,7 +767,7 @@ fn authoring_brief_check_20_a_frontmatter_waiver_clears_one_rule_is_listed_and_b
         "{report}"
     );
 
-    // The approval covers the frontmatter: a waiver added after it is a change after it.
+    // The frontmatter is outside the contract: a waiver added after the approval leaves it standing.
     write_brief(r, "a", &new_brief("A", "", ""));
     ok(
         r,
@@ -772,7 +785,7 @@ fn authoring_brief_check_20_a_frontmatter_waiver_clears_one_rule_is_listed_and_b
     assert!(canon_cli::brief::approval_of(&approved_text).approved());
     write_brief(r, "a", &format!("{waiver}{approved_text}"));
     let shown = json(&ok(r, &["briefs", "get", "a", "--json"]));
-    assert_eq!(shown["data"]["state"], "changed-since-approval", "{shown}");
+    assert_eq!(shown["data"]["state"], "approved", "{shown}");
 }
 
 /// authoring.brief-check.21
@@ -1400,7 +1413,7 @@ fn ship_check_after(brief: &str) -> (Value, bool) {
     let now_str = now.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     let approved_k = format!(
         "{brief}Approved: Ana Kim {now_str} — \"ship it\" (brief {})\n",
-        canon_cli::brief::brief_digest(brief)
+        canon_cli::brief_bind::bind(r, brief).unwrap().0
     );
     write_brief(r, "k", &approved_k);
     support::seed_approved_change_state_at(r, "k", &approved_k, now);
@@ -1990,7 +2003,7 @@ fn review_add_103_a_change_review_pins_a_new_chore_brief_and_refuses_an_old_form
     );
     assert!(out.status.success(), "{}", out_text(&out));
     assert!(
-        out_text(&out).contains(&canon_cli::brief::brief_spec_digest(NEW_CHORE).as_str()[..12]),
+        out_text(&out).contains(&chore_pin(NEW_CHORE).as_str()[..12]),
         "{}",
         out_text(&out)
     );
@@ -2111,7 +2124,7 @@ fn authoring_migrate_20_the_preview_writes_nothing() {
         .collect();
     let all = steps.join("\n");
     assert!(all.contains(".canon/changes/a/brief.md"), "{all}");
-    let old_digest = canon_cli::brief::brief_digest(&read_brief(r, "a"));
+    let old_digest = whole_file_digest(&read_brief(r, "a"));
     assert!(all.contains(&old_digest), "old digest: {all}");
     assert!(
         digest
@@ -2259,8 +2272,14 @@ fn old_chore_with_review(r: &Path) -> Value {
     let found = change_reviews(r, "d");
     assert_eq!(found.len(), 1, "{found:?}");
     let (path, mut body) = found[0].clone();
-    body["pins"]["scenario_digest"] =
-        Value::from(canon_cli::brief::brief_spec_digest(&old_d).as_str());
+    // 0.30 pinned the whole file and recorded nothing of what it read.
+    body["pins"]["scenario_digest"] = Value::from(
+        canon_model::SpecDigest::of(
+            canon_ingest::markdown::without_field(&old_d, "Approved:").as_bytes(),
+        )
+        .as_str(),
+    );
+    body.as_object_mut().unwrap().remove("brief_read");
     canon_store::envelope_check::seal_record(canon_model::RecordKind::Review, &mut body).unwrap();
     fs::remove_file(r.join(&path)).unwrap();
     let ledger = Path::new(&path)
@@ -2378,7 +2397,7 @@ fn authoring_migrate_22_commit_rewrites_every_brief_keeps_approvals_and_a_second
         2,
         "the old version moved to the archive and a new one is in the ledger: {versions:?}"
     );
-    let new_pin = canon_cli::brief::brief_spec_digest(&read_brief(r, "d"));
+    let new_pin = chore_pin(&read_brief(r, "d"));
     let (new_versions, old_versions): (Vec<_>, Vec<_>) = versions
         .iter()
         .partition(|(_, v)| v["pins"]["scenario_digest"] == new_pin.as_str());
@@ -2393,11 +2412,16 @@ fn authoring_migrate_22_commit_rewrites_every_brief_keeps_approvals_and_a_second
     );
     let mut expected = old_review;
     expected["pins"]["scenario_digest"] = Value::from(new_pin.as_str());
+    expected["brief_read"] = serde_json::to_value(canon_ingest::contract::read_of(
+        &read_brief(r, "d"),
+        &[],
+    ))
+    .unwrap();
     canon_store::envelope_check::seal_record(canon_model::RecordKind::Review, &mut expected)
         .unwrap();
     assert_eq!(
         new_versions[0].1, expected,
-        "every field but the pin is as before"
+        "every field but the pin and what it read is as before"
     );
     assert!(
         !new_versions[0].0.contains("archive") && old_versions[0].0.contains("archive"),

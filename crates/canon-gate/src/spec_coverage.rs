@@ -2197,13 +2197,17 @@ mod tests {
             evidence: Vec::new(),
         });
 
+        let current = |review: &Review| match &review.pins {
+            Some(pins) if pins.scenario_digest == brief => Ok(()),
+            _ => Err("another brief".to_string()),
+        };
         let mut corpus = Corpus::new();
         corpus.subjects = vec![subject("live", SubjectStatus::Building)];
         corpus.reviews = vec![plan_review.clone()];
         let ctx = context(corpus, None);
         let subject = subject("live", SubjectStatus::Building);
         assert!(
-            crate::review_gate::change_review_gap(&ctx, &subject, &change, &brief, false, None)
+            crate::review_gate::change_review_gap(&ctx, &subject, &change, &current, false, None)
                 .is_some(),
             "a plan review alone is no sign-off"
         );
@@ -2212,7 +2216,7 @@ mod tests {
         corpus.reviews = vec![plan_review, chore];
         let ctx = context(corpus, None);
         assert!(
-            crate::review_gate::change_review_gap(&ctx, &subject, &change, &brief, false, None)
+            crate::review_gate::change_review_gap(&ctx, &subject, &change, &current, false, None)
                 .is_none(),
             "the chore's own review stands beside it"
         );

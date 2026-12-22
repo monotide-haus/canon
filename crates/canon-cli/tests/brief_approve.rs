@@ -1,14 +1,15 @@
 //! Integration tests for `canon brief approve` (0.19 D3, #46): the approval
-//! is bound to the brief's bytes, and every reader (status, `evidence add`,
-//! `canon brief show`) refuses a brief changed after it. Against the
+//! is bound to the brief's contract (0.62), and every reader (status, `evidence add`,
+//! `canon brief show`) refuses one changed after it. Against the
 //! actually-built `canon` binary.
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+mod support;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use tempfile::TempDir;
 
 /// Makes `repo` a git work tree with one commit, which every revision-bound
@@ -410,4 +411,505 @@ fn a_line_in_a_fence_is_not_an_approval_and_does_not_leave_the_digest() {
         "{}",
         status_text(repo)
     );
+}
+
+// ── 0.62: an approval binds the contract sections ──
+
+const MATERIALS: &str = "## Materials\n\n- docs/a.md\n\n";
+
+fn git(repo: &Path, args: &[&str]) {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(repo)
+        .output()
+        .expect("spawn git");
+    assert!(out.status.success(), "git {args:?}: {}", stderr(&out));
+}
+
+fn commit_all(repo: &Path) {
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-q", "-m", "brief"]);
+}
+
+fn read_brief(repo: &Path) -> String {
+    std::fs::read_to_string(brief_path(repo)).unwrap()
+}
+
+fn edit(repo: &Path, from: &str, to: &str) {
+    let text = read_brief(repo);
+    assert!(text.contains(from), "{from:?} is not in {text}");
+    std::fs::write(brief_path(repo), text.replacen(from, to, 1)).unwrap();
+}
+
+/// [`repo_with_clean_brief`] with `text` as the brief of `add-login`, approved by Ana.
+fn approved_repo(text: &str) -> TempDir {
+    let dir = repo_with_clean_brief();
+    std::fs::write(brief_path(dir.path()), text).unwrap();
+    let out = approve(dir.path(), "Ana", "Go.");
+    assert!(out.status.success(), "{}", stderr(&out));
+    dir
+}
+
+fn json_of(out: &Output) -> Value {
+    serde_json::from_str(&stdout(out))
+        .unwrap_or_else(|e| panic!("not one JSON document ({e}): {}{}", stdout(out), stderr(out)))
+}
+
+/// The `briefs[]` entry `canon status --json` gives `add-login`.
+fn status_brief(repo: &Path) -> Value {
+    json_of(&run(repo, &["status", "--json"]))["data"]["subjects"][0]["briefs"][0].clone()
+}
+
+/// The approval covers the brief as it is: status has nothing stale and evidence is recorded.
+fn assert_stands(repo: &Path) {
+    let status = status_text(repo);
+    assert!(!status.contains("BRIEF_APPROVAL_STALE"), "{status}");
+    ok(repo, &ATTEST);
+}
+
+/// Evidence is refused, and the refusal and both forms of `canon status` name exactly `sections`.
+fn assert_voided(repo: &Path, sections: &[&str]) {
+    let named = sections.join(", ");
+    let refused = run(repo, &ATTEST);
+    assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains(&format!("(BRIEF_APPROVAL_STALE): {named}")),
+        "{}",
+        stderr(&refused)
+    );
+    let status = status_text(repo);
+    assert!(
+        status.contains(&format!("(BRIEF_APPROVAL_STALE): {named}")),
+        "{status}"
+    );
+    assert_eq!(
+        status_brief(repo)["changedContract"],
+        json!({ "kind": false, "sections": sections })
+    );
+}
+
+/// The digest `canon briefs get --body` prints: its last line.
+fn shown_digest(repo: &Path) -> String {
+    let out = run(repo, &["briefs", "get", "add-login", "--body"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    stdout(&out)
+        .lines()
+        .last()
+        .and_then(|line| line.strip_prefix("digest: "))
+        .expect("the digest line")
+        .to_string()
+}
+
+/// A planner records Ana's answer for the brief it showed her as `digest`.
+fn relayed_approve(repo: &Path, digest: &str) -> Output {
+    hermetic::canon()
+        .args([
+            "briefs",
+            "approve",
+            "add-login",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go again.",
+            "--relayed-via",
+            "ask",
+            "--relay-ref",
+            "issue:1",
+            "--actor",
+            "plan-1",
+            "--digest",
+            &format!("add-login={digest}"),
+            "--json",
+        ])
+        .env("CANON_ROLE", "planner")
+        .current_dir(repo)
+        .output()
+        .expect("spawn canon binary")
+}
+
+/// Every `change_state` record file of the ledger, with its bytes.
+fn change_states(repo: &Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    let mut files: Vec<_> = std::fs::read_dir(repo.join(".canon/ledger/kind=change_state"))
+        .map(|entries| {
+            entries
+                .map(|entry| entry.unwrap().path())
+                .map(|path| {
+                    let bytes = std::fs::read(&path).unwrap();
+                    (path, bytes)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    files
+}
+
+/// Adds to `canon.yaml` a rule that requires the section `title` of a brief.
+fn require_section(repo: &Path, title: &str) {
+    let path = repo.join("canon.yaml");
+    let mut yaml = std::fs::read_to_string(&path).unwrap();
+    yaml.push_str(&format!(
+        "\nbriefs:\n  require_refs:\n    conditional:\n      - id: extra\n        when_touches: [\"infra/**\"]\n        required_sections: [{title}]\n"
+    ));
+    std::fs::write(&path, yaml).unwrap();
+}
+
+/// brief.contract.01
+#[test]
+fn brief_contract_01_a_materials_edit_and_a_rewrap_keep_the_approval() {
+    let dir = approved_repo(&en_brief(MATERIALS));
+    let repo = dir.path();
+    edit(repo, "docs/a.md", "docs/b.md, the new link");
+    edit(
+        repo,
+        "The server issues the session.",
+        "The server\nissues  the session.",
+    );
+    edit(repo, "# Add login", "# Sign in");
+    assert_stands(repo);
+}
+
+/// brief.contract.02
+#[test]
+fn brief_contract_02_a_digest_shown_before_a_materials_edit_still_records_the_answer() {
+    let dir = approved_repo(&en_brief(MATERIALS));
+    let repo = dir.path();
+    let shown = shown_digest(repo);
+    edit(repo, "docs/a.md", "docs/b.md");
+    let out = relayed_approve(repo, &shown);
+    assert!(out.status.success(), "{}{}", stdout(&out), stderr(&out));
+}
+
+/// brief.contract.03
+#[test]
+fn brief_contract_03_the_same_answer_after_a_materials_edit_writes_nothing() {
+    let dir = approved_repo(&en_brief(MATERIALS));
+    let repo = dir.path();
+    edit(repo, "docs/a.md", "docs/b.md");
+    let (brief, records) = (read_brief(repo), change_states(repo));
+    let again = json_of(&run(
+        repo,
+        &["briefs", "approve", "--approver", "Ana", "--note", "Go.", "--json"],
+    ));
+    assert_eq!(again["data"]["unchanged"], true, "{again}");
+    assert_eq!(read_brief(repo), brief);
+    assert_eq!(change_states(repo), records);
+}
+
+/// brief.contract.04
+#[test]
+fn brief_contract_04_a_changed_touches_list_stands_but_only_a_new_approval_records_it() {
+    let dir = approved_repo(&format!("---\ntouches: [deletion]\n---\n\n{}", en_brief("")));
+    let repo = dir.path();
+    edit(repo, "touches: [deletion]", "touches: []");
+    assert_stands(repo);
+    let again = json_of(&run(
+        repo,
+        &["briefs", "approve", "--approver", "Ana", "--note", "Go.", "--json"],
+    ));
+    assert!(again["data"].get("unchanged").is_none(), "{again}");
+    let mut records: Vec<Value> = change_states(repo)
+        .iter()
+        .map(|(_, bytes)| serde_json::from_slice(bytes).unwrap())
+        .collect();
+    records.sort_by_key(|record| record["at"].as_str().unwrap().to_string());
+    let touches: Vec<&Value> = records
+        .iter()
+        .map(|record| &record["brief_read"]["touches"])
+        .collect();
+    assert_eq!(touches, [&json!(["deletion"]), &json!([])]);
+}
+
+/// brief.contract.05
+#[test]
+fn brief_contract_05_a_changed_number_voids_the_approval_and_is_named() {
+    let dir = approved_repo(&en_brief(""));
+    let repo = dir.path();
+    edit(repo, "thirty seconds", "sixty seconds");
+    assert_voided(repo, &["Step detail"]);
+}
+
+/// brief.contract.06
+#[test]
+fn brief_contract_06_reordered_flow_items_void_the_approval_and_are_named() {
+    let dir = approved_repo(&en_brief(""));
+    let repo = dir.path();
+    let text = read_brief(repo);
+    let line = |start: &str| text.lines().find(|l| l.starts_with(start)).unwrap();
+    let (first, second) = (line("1. F1"), line("2. F2"));
+    edit(
+        repo,
+        &format!("{first}\n{second}"),
+        &format!("{second}\n{first}"),
+    );
+    assert_voided(repo, &["User flow"]);
+}
+
+/// brief.contract.07
+#[test]
+fn brief_contract_07_a_renamed_section_voids_the_approval_and_both_sections_are_named() {
+    let dir = approved_repo(&en_brief(""));
+    let repo = dir.path();
+    edit(repo, "## Out of scope", "## Not doing");
+    assert_voided(repo, &["Questions and assumptions", "Out of scope"]);
+}
+
+/// brief.contract.08
+#[test]
+fn brief_contract_08_ship_refuses_a_changed_contract_naming_the_section() {
+    let dir = approved_repo(&en_brief(""));
+    let repo = dir.path();
+    for to in ["specced", "building", "verifying"] {
+        ok(repo, &["subjects", "move", "demo", "--to", to]);
+    }
+    edit(repo, "thirty seconds", "sixty seconds");
+    let out = run(repo, &["subjects", "move", "demo", "--to", "shipped"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("(BRIEF_APPROVAL_STALE): Step detail"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+/// brief.contract.10
+#[test]
+fn brief_contract_10_a_changed_kind_voids_the_approval_and_is_named() {
+    let dir = approved_repo(&en_brief(""));
+    let repo = dir.path();
+    let text = read_brief(repo);
+    std::fs::write(brief_path(repo), format!("---\nkind: chore\n---\n\n{text}")).unwrap();
+    let status = status_text(repo);
+    assert!(
+        status.contains("(BRIEF_APPROVAL_STALE): the kind"),
+        "{status}"
+    );
+    assert_eq!(
+        status_brief(repo)["changedContract"],
+        json!({ "kind": true, "sections": [] })
+    );
+}
+
+/// brief.contract.11
+#[test]
+fn brief_contract_11_restored_text_restores_the_approval() {
+    let dir = approved_repo(&en_brief(""));
+    let repo = dir.path();
+    let approved = read_brief(repo);
+    edit(repo, "thirty seconds", "sixty seconds");
+    assert_voided(repo, &["Step detail"]);
+    std::fs::write(brief_path(repo), approved).unwrap();
+    assert_stands(repo);
+}
+
+/// brief.contract.12
+#[test]
+fn brief_contract_12_a_source_line_added_in_a_section_voids_the_approval() {
+    let dir = approved_repo(&en_brief(""));
+    let repo = dir.path();
+    edit(
+        repo,
+        "## Acceptance\n\n",
+        "## Acceptance\n\nSource: a later request\n\n",
+    );
+    assert_voided(repo, &["Acceptance"]);
+}
+
+/// brief.contract.13
+#[test]
+fn brief_contract_13_an_approved_line_typed_in_a_section_is_contract_text() {
+    let dir = approved_repo(&en_brief(""));
+    let repo = dir.path();
+    edit(
+        repo,
+        "## Acceptance\n\n",
+        "## Acceptance\n\nApproved: Bob said yes on the call\n\n",
+    );
+    assert_voided(repo, &["Acceptance"]);
+}
+
+/// brief.contract.14
+#[test]
+fn brief_contract_14_an_outdated_digest_is_refused_naming_no_section_and_writes_nothing() {
+    let dir = approved_repo(&en_brief(""));
+    let repo = dir.path();
+    let shown = shown_digest(repo);
+    edit(repo, "thirty seconds", "sixty seconds");
+    let (brief, records) = (read_brief(repo), change_states(repo));
+    let out = relayed_approve(repo, &shown);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    let error = json_of(&out)["error"].clone();
+    assert_eq!(error["code"], "RELAY_DIGEST_STALE", "{error}");
+    assert!(!error.to_string().contains("Step detail"), "{error}");
+    assert_eq!(read_brief(repo), brief);
+    assert_eq!(change_states(repo), records);
+}
+
+/// brief.contract.15
+#[test]
+fn brief_contract_15_a_section_the_repository_requires_is_contract_and_is_named() {
+    let dir = repo_with_clean_brief();
+    let repo = dir.path();
+    require_section(repo, "Rollback");
+    std::fs::write(
+        brief_path(repo),
+        en_brief("## Rollback\n\nRevert the release.\n\n"),
+    )
+    .unwrap();
+    let out = approve(repo, "Ana", "Go.");
+    assert!(out.status.success(), "{}", stderr(&out));
+    edit(repo, "Revert the release.", "Keep the release.");
+    assert_voided(repo, &["Rollback"]);
+}
+
+/// brief.contract.16
+#[test]
+fn brief_contract_16_a_requirement_added_after_the_approval_moves_nothing() {
+    let dir = approved_repo(&en_brief("## Notes\n\nKeep it small.\n\n"));
+    let repo = dir.path();
+    require_section(repo, "Notes");
+    assert_stands(repo);
+}
+
+// ── records of canon 0.61, which hold a digest of the whole file ──
+
+/// brief.contract.17
+#[test]
+fn brief_contract_17_an_unchanged_061_approval_stands_without_history() {
+    let dir = repo_with_clean_brief();
+    let repo = dir.path();
+    support::seed_approval_of_061(repo, "add-login", &read_brief(repo), None);
+    assert_stands(repo);
+}
+
+/// brief.contract.18
+#[test]
+fn brief_contract_18_a_061_approval_stands_through_a_materials_edit_and_is_not_rewritten() {
+    let dir = repo_with_clean_brief();
+    let repo = dir.path();
+    std::fs::write(brief_path(repo), en_brief(MATERIALS)).unwrap();
+    commit_all(repo);
+    support::seed_approval_of_061(repo, "add-login", &read_brief(repo), None);
+    let records = change_states(repo);
+    edit(repo, "docs/a.md", "docs/b.md");
+    assert_stands(repo);
+    assert_eq!(change_states(repo), records);
+}
+
+/// brief.contract.19
+#[test]
+fn brief_contract_19_a_contract_edit_voids_a_061_approval_naming_the_section() {
+    let dir = repo_with_clean_brief();
+    let repo = dir.path();
+    commit_all(repo);
+    support::seed_approval_of_061(repo, "add-login", &read_brief(repo), None);
+    edit(repo, "thirty seconds", "sixty seconds");
+    assert_voided(repo, &["Step detail"]);
+}
+
+/// brief.contract.20
+#[test]
+fn brief_contract_20_a_061_approval_of_an_uncommitted_text_is_reported_unrecoverable() {
+    let dir = repo_with_clean_brief();
+    let repo = dir.path();
+    std::fs::write(brief_path(repo), en_brief(MATERIALS)).unwrap();
+    support::seed_approval_of_061(repo, "add-login", &read_brief(repo), None);
+    edit(repo, "docs/a.md", "docs/b.md");
+    let refused = run(repo, &ATTEST);
+    assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains("the reviewed text cannot be recovered"),
+        "{}",
+        stderr(&refused)
+    );
+    let brief = status_brief(repo);
+    assert_eq!(brief["status"], "changed", "{brief}");
+    assert!(brief.get("changedContract").is_none(), "{brief}");
+    assert!(
+        brief["unrecoverable"]
+            .as_str()
+            .is_some_and(|why| why.contains("fetch the history")),
+        "{brief}"
+    );
+}
+
+/// brief.contract.21
+#[test]
+fn brief_contract_21_a_shallow_clone_names_the_fetch_and_stands_after_it() {
+    let dir = repo_with_clean_brief();
+    let origin = dir.path();
+    std::fs::write(brief_path(origin), en_brief(MATERIALS)).unwrap();
+    support::seed_approval_of_061(origin, "add-login", &read_brief(origin), None);
+    commit_all(origin);
+    edit(origin, "docs/a.md", "docs/b.md");
+    commit_all(origin);
+
+    let parent = TempDir::new().unwrap();
+    let url = format!("file://{}", origin.display());
+    git(
+        parent.path(),
+        &["clone", "-q", "--depth", "1", &url, "clone"],
+    );
+    let clone = parent.path().join("clone");
+    let status = status_text(&clone);
+    assert!(
+        status.contains("shallow clone") && status.contains("git fetch --unshallow"),
+        "{status}"
+    );
+    git(&clone, &["fetch", "-q", "--unshallow"]);
+    let status = status_text(&clone);
+    assert!(!status.contains("BRIEF_APPROVAL_STALE"), "{status}");
+}
+
+/// brief.contract.22
+#[test]
+fn brief_contract_22_repeating_a_standing_061_approval_writes_nothing() {
+    let dir = repo_with_clean_brief();
+    let repo = dir.path();
+    ok(repo, &["policy", "approve", "--approver", "Journey"]);
+    let tree = canon_cli::git_rev::code_tree(repo, None).unwrap().tree;
+    let body = en_brief("");
+    let approved = format!(
+        "{body}Approved: Journey 2026-10-12T00:00:00Z (approval) — \"go\" (code tree {tree}) (brief {})\n",
+        support::whole_file_digest(&body)
+    );
+    std::fs::write(brief_path(repo), &approved).unwrap();
+    support::seed_approval_of_061(repo, "add-login", &approved, Some(tree));
+    let records = change_states(repo);
+    let again = json_of(&run(
+        repo,
+        &["briefs", "approve", "--approver", "Journey", "--note", "go", "--json"],
+    ));
+    assert_eq!(again["data"]["unchanged"], true, "{again}");
+    assert_eq!(read_brief(repo), approved);
+    assert_eq!(change_states(repo), records);
+}
+
+/// brief.contract.25
+#[test]
+fn brief_contract_25_an_author_record_stands_until_the_contract_changes() {
+    let dir = repo_with_clean_brief();
+    let repo = dir.path();
+    std::fs::write(brief_path(repo), en_brief(MATERIALS)).unwrap();
+    let recorded = || {
+        let out = run(
+            repo,
+            &[
+                "briefs",
+                "attribute",
+                "add-login",
+                "--actor",
+                "planner-1",
+                "--session",
+                "planner-session",
+                "--json",
+            ],
+        );
+        json_of(&out)["data"]["recorded"].clone()
+    };
+    assert_eq!(recorded(), true);
+    edit(repo, "docs/a.md", "docs/b.md");
+    assert_eq!(recorded(), false);
+    edit(repo, "thirty seconds", "sixty seconds");
+    assert_eq!(recorded(), true);
 }

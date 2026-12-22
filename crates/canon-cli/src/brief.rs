@@ -26,15 +26,19 @@
 //! answers to the changes it tags, an untagged one to every change with an
 //! approved line; an unapproved chore never blocks evidence.
 //!
-//! # The approval is bound to the brief's bytes (0.19 D3, #46)
+//! # The approval is bound to the brief's contract (0.19 D3 #46, 0.62)
 //! `canon briefs approve` records the line as
 //! `Approved: <who> <when> — "<words>" (brief sha256:<digest>)`, the
-//! digest over the brief with every `Approved:` line removed
-//! ([`brief_digest`]). Every reader goes through [`approval_of`]: a digest
-//! that no longer matches means the brief changed after the human
-//! answered, so it is not approved ([`BriefStatus::changed`], code
-//! [`CHANGED_CODE`]) until `canon briefs approve` runs again on a new
-//! answer. A line with no digest (written before 0.19) stays approved
+//! digest of the brief's contract ([`canon_ingest::contract`]), and keeps
+//! what it read beside it in the `change_state` record. [`approval_in`]
+//! judges that record: a contract that differs means the brief changed
+//! after the human answered, so it is not approved
+//! ([`BriefStatus::changed`], code [`CHANGED_CODE`], the sections named in
+//! [`BriefStatus::changed_contract`]) until the text is restored or
+//! `canon briefs approve` runs again on a new answer. A record of 0.61
+//! holds a digest of the whole file, matched against the brief and then
+//! its committed versions ([`crate::brief_bind`]). A line with no digest
+//! (written before 0.19) stays approved
 //! ([`BriefStatus::legacy_approval`]); status advises re-approving it.
 //!
 //! # A relayed approval (0.32)
@@ -100,33 +104,18 @@ use std::path::{Path, PathBuf};
 
 use canon_gate::spec_coverage::{latest_scenario, latest_subjects, subject_change_ids};
 use canon_gate::GateContext;
-use canon_ingest::markdown::{field, without_field};
+use canon_ingest::contract::{self, ContractChanges, Standing};
+use canon_ingest::markdown::field;
 use canon_model::{paths, ChangeId, ProjectId, ScenarioId, Subject, SubjectStatus, TaskId};
 use chrono::{DateTime, NaiveDate, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 
 /// The error code readers print when a brief changed after its approval.
 pub const CHANGED_CODE: &str = "BRIEF_APPROVAL_STALE";
 
 /// The error code of an attestation refused because the brief has no `Approved:` line (or the change was reopened).
 pub const REQUIRED_CODE: &str = "BRIEF_APPROVAL_REQUIRED";
-
-/// `sha256:<hex>` over `text` with every `Approved:` line removed: what
-/// an approval binds to.
-pub fn brief_digest(text: &str) -> String {
-    format!(
-        "sha256:{:x}",
-        Sha256::digest(without_field(text, "Approved:").as_bytes())
-    )
-}
-
-/// [`brief_digest`] as a [`SpecDigest`]: what a change-level review of a
-/// chore pins (0.23 D5).
-pub fn brief_spec_digest(text: &str) -> canon_model::SpecDigest {
-    canon_model::SpecDigest::of(without_field(text, "Approved:").as_bytes())
-}
 
 /// What a brief's `Approved:` line says about its text.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,11 +126,14 @@ pub enum Approval {
     Bound { line: String },
     /// A line with no digest (pre-0.19): approved, advisory to re-approve.
     Unbound { line: String },
-    /// The line's digest does not match: the brief changed after it.
+    /// The recorded digest no longer stands: the brief's contract changed after it.
     Changed {
         line: String,
         recorded: String,
         current: String,
+        /// The sections that differ (0.62); `None` when the record cannot say (one of 0.61 whose text is not in the
+        /// history, or a line with no record behind it).
+        changes: Option<ContractChanges>,
     },
     /// The line is an approval of the brief's text, but it was written no later than the second of the reopening of
     /// its change (`canon changes reopen`): the approval is void and the human answers again.
@@ -169,7 +161,7 @@ fn split_digest(line: &str) -> Option<(&str, &str)> {
 
 /// The digest an `Approved:` line carries: its trailing
 /// `(brief sha256:<64 hex>)`.
-fn recorded_digest(line: &str) -> Option<&str> {
+pub(crate) fn recorded_digest(line: &str) -> Option<&str> {
     split_digest(line).map(|(_, digest)| digest)
 }
 
@@ -198,24 +190,32 @@ pub fn approval_tree(line: &str) -> Option<&str> {
     split_tree_marker(split_digest(line)?.0).map(|(_, tree)| tree)
 }
 
-/// Reads the approval of the brief `text` (module doc). The first
-/// readable `Approved:` line decides, as [`field`] reads it.
+/// What follows `Approved:` on canon's approval line ([`contract::approval_line`]); any other `Approved:` line is text
+/// of the brief.
+pub(crate) fn approval_value(text: &str) -> Option<&str> {
+    let line = text.lines().nth(contract::approval_line(text)?)?;
+    line.trim_start().strip_prefix("Approved:").map(str::trim)
+}
+
+/// Reads the approval line of the brief `text` alone, with no repository (module doc): bound when its digest is the
+/// contract's, or the whole file's as 0.61 wrote it.
 pub fn approval_of(text: &str) -> Approval {
-    let Some(line) = field(text, "Approved:") else {
+    let Some(line) = approval_value(text) else {
         return Approval::Missing;
     };
     let line = line.to_string();
     match recorded_digest(&line) {
         None => Approval::Unbound { line },
         Some(recorded) => {
-            let current = brief_digest(text);
-            if recorded == current {
+            let current = contract::digest(&contract::contract(text, &[]));
+            if recorded == current || contract::matches_whole_file(text, recorded) {
                 Approval::Bound { line }
             } else {
                 Approval::Changed {
                     recorded: recorded.to_string(),
                     line,
                     current,
+                    changes: None,
                 }
             }
         }
@@ -223,9 +223,10 @@ pub fn approval_of(text: &str) -> Approval {
 }
 
 /// Authoritative 0.58b F4 approval reader: `change` is approved if and only if
-/// the unique head of its `change_state` `supersedes` chain is `approved` with
-/// `brief_digest` equal to the brief's current digest. A hand-added `Approved:`
-/// line with no backing `change_state` record counts as unapproved (`Missing`).
+/// the unique head of its `change_state` `supersedes` chain is `approved` and
+/// its `brief_digest` still stands for the brief ([`crate::brief_bind::Judge`]).
+/// A hand-added `Approved:` line with no backing `change_state` record counts as
+/// unapproved (`Missing`).
 pub fn approval_in(repo: &Path, change: &ChangeId, text: &str) -> Approval {
     let states = crate::change_state::local_states(repo);
     let group: Vec<&canon_model::ChangeState> =
@@ -234,24 +235,34 @@ pub fn approval_in(repo: &Path, change: &ChangeId, text: &str) -> Approval {
         return Approval::Missing;
     };
     let display_line =
-        field(text, "Approved:").map_or_else(|| format_record_display_line(head), str::to_string);
+        approval_value(text).map_or_else(|| format_record_display_line(head), str::to_string);
     match head.state {
-        canon_model::ChangeDecision::Approved => {
-            let current = brief_digest(text);
-            let normalized = crate::brief_approve::approval_digest(text);
-            match head.brief_digest.as_deref() {
-                Some(recorded) if recorded == current || recorded == normalized => {
-                    Approval::Bound { line: display_line }
-                }
-                Some(recorded) => Approval::Changed {
+        canon_model::ChangeDecision::Approved => match head.brief_digest.as_deref() {
+            Some(recorded) => {
+                // A record of 0.62 is judged by the sections it read, so `canon.yaml` is read for the others alone;
+                // one that does not parse is the refusal of the command itself.
+                let read = head.brief_read.as_ref();
+                let required = match read {
+                    Some(_) => Vec::new(),
+                    None => crate::brief_bind::required_now(repo).unwrap_or_default(),
+                };
+                let judge = crate::brief_bind::Judge::with_required(repo, change, required.clone());
+                let changes = match judge.standing(recorded, read, text) {
+                    Standing::Stands { .. } => return Approval::Bound { line: display_line },
+                    Standing::Changed(changes) => Some(changes),
+                    Standing::Unrecoverable => None,
+                };
+                let required = read.map_or(&required, |read| &read.required);
+                Approval::Changed {
                     line: display_line,
                     recorded: recorded.to_string(),
-                    current,
-                },
-                None if head.legacy_line.is_some() => Approval::Unbound { line: display_line },
-                None => Approval::Missing,
+                    current: contract::digest(&contract::contract(text, required)),
+                    changes,
+                }
             }
-        }
+            None if head.legacy_line.is_some() => Approval::Unbound { line: display_line },
+            None => Approval::Missing,
+        },
         canon_model::ChangeDecision::Reopened => Approval::Reopened {
             line: display_line,
             reopened: head.envelope.at,
@@ -433,6 +444,14 @@ pub struct BriefStatus {
     /// must run again.
     #[serde(skip)]
     pub changed: bool,
+    /// What of the brief's contract differs from what its approval read (0.62). Set for a `changed` brief; absent when
+    /// a record of 0.61 cannot say ([`Self::unrecoverable`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changed_contract: Option<ContractChanges>,
+    /// Why a `changed` brief names no section: the text its record of 0.61 read is not in the history, and what brings
+    /// it back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unrecoverable: Option<&'static str>,
     /// When the change was reopened (UTC, RFC 3339) while its `Approved:` line is older: the approval is stale, not
     /// absent (`canon changes reopen` voids it), and `canon briefs approve` writes a new line.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -489,8 +508,20 @@ impl BriefStatus {
                 self.change.as_deref().unwrap_or_default(),
                 self.reopened.as_deref().unwrap_or_default()
             ),
-            () if self.changed => format!("{brief} changed after its approval ({CHANGED_CODE})"),
+            () if self.changed => format!(
+                "{brief} changed after its approval ({CHANGED_CODE}){}",
+                self.what_changed()
+            ),
             () => format!("{brief} has no `Approved:` line"),
+        }
+    }
+
+    /// `: Intent, Out of scope` for a `changed` brief, or why that cannot be said; empty otherwise.
+    pub fn what_changed(&self) -> String {
+        match (&self.changed_contract, self.unrecoverable) {
+            (Some(changes), _) => format!(": {changes}"),
+            (None, Some(why)) => format!(": {why}"),
+            (None, None) => String::new(),
         }
     }
 
@@ -564,6 +595,8 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
             relay: None,
             delegation: None,
             changed: false,
+            changed_contract: None,
+            unrecoverable: None,
             reopened: None,
             legacy_approval: false,
             tree_unchanged: false,
@@ -586,10 +619,21 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
                 }
                 _ => None,
             };
+            let (changed_contract, unrecoverable) = match &verdict {
+                Approval::Changed {
+                    changes: Some(changes),
+                    ..
+                } => (Some(changes.clone()), None),
+                Approval::Changed { changes: None, .. } => {
+                    let judge = crate::brief_bind::Judge::with_required(repo, change, Vec::new());
+                    (None, Some(crate::brief_bind::unrecoverable(judge.shallow())))
+                }
+                _ => (None, None),
+            };
             let head_record = crate::change_state::approved_head(repo, change);
             let approval = if reopened.is_none() {
                 head_record.as_ref().map(|head| {
-                    field(&text, "Approved:")
+                    approval_value(&text)
                         .map_or_else(|| format_record_display_line(head), str::to_string)
                 })
             } else {
@@ -623,6 +667,8 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
                 },
                 approval,
                 changed: matches!(verdict, Approval::Changed { .. }),
+                changed_contract,
+                unrecoverable,
                 reopened,
                 legacy_approval: matches!(verdict, Approval::Unbound { .. }),
                 tree_unchanged: false,
@@ -648,6 +694,8 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
             relay: None,
             delegation: None,
             changed: false,
+            changed_contract: None,
+            unrecoverable: None,
             reopened: None,
             legacy_approval: false,
             tree_unchanged: false,

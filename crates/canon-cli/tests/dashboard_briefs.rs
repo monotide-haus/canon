@@ -18,7 +18,6 @@ use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
 use serde_json::{json, Value};
-use sha2::Digest;
 use tempfile::TempDir;
 
 fn canon(repo: &Path, args: &[&str]) -> Output {
@@ -429,14 +428,13 @@ fn report_dashboard_05_lists_only_live_unapproved_briefs_with_sections_and_findi
         ready["text"].as_str().unwrap().as_bytes(),
         on_disk.as_slice()
     );
-    let digest: String = sha2::Sha256::digest(&on_disk)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let digest = canon_cli::brief_bind::bind(dir.path(), std::str::from_utf8(&on_disk).unwrap())
+        .unwrap()
+        .0;
     assert_eq!(
         ready["sha256"],
-        digest.as_str(),
-        "the digest is the sha256 of the brief file's bytes"
+        digest.strip_prefix("sha256:").unwrap(),
+        "the digest is of the brief's contract"
     );
     assert_eq!(ready["subjects"], json!(["demo"]));
     assert_eq!(ready["brief"], ".canon/changes/ready/brief.md");
@@ -745,7 +743,7 @@ fn report_dashboard_06_approving_from_the_page_equals_canon_brief_approve() {
     assert_eq!(ids, ["blocked"]);
 }
 
-/// report.dashboard.07: bytes that changed since the page loaded are refused.
+/// report.dashboard.07: a contract that changed since the page loaded is refused.
 #[test]
 fn report_dashboard_07_refuses_a_brief_that_changed_since_the_page_loaded() {
     let dir = repo_with_briefs();
@@ -773,6 +771,43 @@ fn report_dashboard_07_refuses_a_brief_that_changed_since_the_page_loaded() {
         policy_before,
         "no policy approval was recorded"
     );
+}
+
+/// brief.contract.23: an edit outside the contract between the page load and the answer refuses nothing.
+#[test]
+fn brief_contract_23_the_page_approves_a_brief_whose_materials_changed_since_it_loaded() {
+    let dir = repo_with_briefs();
+    let live = serve(dir.path());
+    let request = approval_request(&live, "ready");
+    let path = brief_path(dir.path(), "ready");
+    let edited = format!(
+        "{}\n## Materials\n\n- docs/new.md\n",
+        std::fs::read_to_string(&path).unwrap()
+    );
+    std::fs::write(&path, edited).unwrap();
+
+    let reply = post_approval(&live, &request);
+    assert_eq!(reply.code, 200, "{}", reply.body);
+}
+
+/// brief.contract.24: an approved brief comes back to the page only when its contract changes.
+#[test]
+fn brief_contract_24_an_approved_brief_returns_to_the_page_only_after_a_contract_edit() {
+    let dir = repo_with_briefs();
+    let live = serve(dir.path());
+    let path = brief_path(dir.path(), "settled");
+    let pending = |live: &Live| {
+        get(live, "/api/briefs").json()["data"]["briefs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b["changeId"] == "settled")
+    };
+    let approved = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, approved.replace("# Settled change", "# Renamed")).unwrap();
+    assert!(!pending(&live));
+    std::fs::write(&path, approved.replace("thirty seconds", "sixty seconds")).unwrap();
+    assert_eq!(brief_of(&live, "settled")["changedSinceApproval"], true);
 }
 
 /// report.dashboard.08: a brief with blockers is not approved from the page.

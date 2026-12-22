@@ -11,6 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use canon_model::files::brief::TouchEntry;
 use canon_model::files::workflow::VerifyMode;
 use canon_model::{
     ChangeId, RecordKind, SubjectStatus, VerifyVerdict, WorkflowEvent, WorkflowEventKind,
@@ -600,17 +601,33 @@ fn brief_workflow_tag(repo: &Path, change: &ChangeId) -> Option<String> {
         .and_then(|tag| tag.workflow)
 }
 
-/// Repository-relative paths declared in `change`'s brief frontmatter `touches:` (0.59).
-fn brief_touched_paths(repo: &Path, change: &ChangeId) -> Vec<String> {
+/// The paths `change`'s brief is held to by the workflow triggers (0.59), and of them the ones it no longer lists: its
+/// frontmatter `touches:` names them, or, so that a later edit releases no trigger, what was read of it did (0.62).
+fn brief_touched_paths(
+    repo: &Path,
+    change: &ChangeId,
+) -> Result<(Vec<String>, Vec<String>), CliError> {
     let Some(path) = crate::brief::canon_brief(repo, change) else {
-        return Vec::new();
+        return Ok((Vec::new(), Vec::new()));
     };
     let Ok(text) = canon_store::eio::read_to_string(&path) else {
-        return Vec::new();
+        return Ok((Vec::new(), Vec::new()));
     };
-    canon_ingest::brief::parse(&text)
+    let mut touched = canon_ingest::brief::parse(&text)
         .frontmatter
-        .map_or_default(|fm| fm.touched_paths)
+        .map_or_default(|fm| fm.touched_paths);
+    let judge = crate::brief_bind::Judge::new(repo, change)?;
+    let held = crate::delegation::held_touches(repo, &judge, change, &text)?.flatten();
+    let released: Vec<String> = held
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| match entry {
+            TouchEntry::Path(path) if !touched.contains(&path) => Some(path),
+            _ => None,
+        })
+        .collect();
+    touched.extend(released.iter().cloned());
+    Ok((touched, released))
 }
 
 /// Trigger ids validly waived by committed `workflow_event` records in `events` (0.59 F1).
@@ -1147,14 +1164,43 @@ fn change_completion_violations(
     let events = ctx.change_events(change);
     let tags = change_tags(repo, change);
     let brief_wf = brief_workflow_tag(repo, change);
+    let mut out = Vec::new();
     let mut forced_all: BTreeSet<String> = extra_forced_all.clone();
-    let touched = brief_touched_paths(repo, change);
-    if !touched.is_empty() && !ctx.defs.config.triggers.is_empty() {
-        let waived = valid_waived_triggers(&ctx.defs, &events);
-        for (trigger, _) in super::define::matching_triggers(&ctx.defs.config.triggers, &touched) {
-            if !waived.contains(&trigger.id) {
+    // Why a workflow is still required by a path the brief no longer lists, by workflow.
+    let mut released_notes: BTreeMap<String, String> = BTreeMap::new();
+    if !ctx.defs.config.triggers.is_empty() {
+        let (touched, released) = brief_touched_paths(repo, change).unwrap_or_else(|error| {
+            out.push(canon_gate::Violation::new(
+                canon_gate::FailureClass::MalformedEvidence,
+                format!("workflow {}", change.as_str()),
+                format!(
+                    "{prefix}the `touches` of change `{}`'s brief cannot be read: {}",
+                    change.as_str(),
+                    error.message()
+                ),
+            ));
+            (Vec::new(), Vec::new())
+        });
+        if !touched.is_empty() {
+            let waived = valid_waived_triggers(&ctx.defs, &events);
+            for (trigger, hits) in
+                super::define::matching_triggers(&ctx.defs.config.triggers, &touched)
+            {
+                if waived.contains(&trigger.id) {
+                    continue;
+                }
+                let only_released = hits.iter().all(|hit| released.contains(hit));
                 for wf in &trigger.require_workflows {
                     forced_all.insert(wf.0.clone());
+                    if only_released {
+                        released_notes.entry(wf.0.clone()).or_insert_with(|| {
+                            format!(
+                                "; trigger `{}` still requires it for `{}`, which the brief's approval or approving review read and `touches` no longer lists: only a new approval accepts a changed list",
+                                trigger.id,
+                                hits.join("`, `")
+                            )
+                        });
+                    }
                 }
             }
         }
@@ -1162,9 +1208,8 @@ fn change_completion_violations(
     let has_activity =
         !events.is_empty() || !tags.is_empty() || brief_wf.is_some() || !forced_all.is_empty();
     if !require_unconditional && !has_activity {
-        return Vec::new();
+        return out;
     }
-    let mut out = Vec::new();
     let judge = super::progress::latest_judge(&events);
     let missing_scale =
         ctx.defs.config.required && ctx.defs.config.scale.is_some() && judge.is_none();
@@ -1316,7 +1361,10 @@ fn change_completion_violations(
             out.push(canon_gate::Violation::new(
                 canon_gate::FailureClass::UncoveredCell,
                 format!("workflow {}:{workflow}:{}", change.as_str(), step.step),
-                detail,
+                format!(
+                    "{detail}{}",
+                    released_notes.get(workflow).map_or("", String::as_str)
+                ),
             ));
         }
     }

@@ -1,16 +1,38 @@
 //! Approval delegation (0.46 `canon-0-46-approval-delegation`) against the built `canon` binary: the policy's `delegation:` key, the plan review
 //! (`canon review brief`), `canon brief approve --delegated`, its refusals, and where a delegation shows. The tests read machine fields only (codes,
-//! reasons, fields, exit values, ids, counts, bytes), never the wording of a message, hint or note.
+//! reasons, fields, exit values, ids, counts, bytes), never the wording of a message, hint or note, except where a scenario is about
+//! what a refusal names.
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use canon_model::{
+    Actor, ChangeId, Envelope, PlanReview, PlanVerdict, ProjectId, ProvenanceRef, RecordActivity,
+    RecordKind, Review, ReviewId, RoleId, SessionId,
+};
+use canon_store::git_tier::GitTier;
+use canon_store::tier::Tier;
+use chrono::Utc;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 type Files = Vec<(String, Vec<u8>)>;
+
+fn git(repo: &Path, args: &[&str]) {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(repo)
+        .output()
+        .expect("spawn git");
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
 
 fn git_seed(repo: &Path) {
     for args in [
@@ -19,17 +41,13 @@ fn git_seed(repo: &Path) {
         &["config", "user.email", "t@example.com"],
         &["commit", "-q", "--allow-empty", "-m", "x"],
     ] {
-        let out = Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .output()
-            .expect("spawn git");
-        assert!(
-            out.status.success(),
-            "git {args:?}: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
+        git(repo, args);
     }
+}
+
+fn commit_all(repo: &Path) {
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-q", "-m", "x"]);
 }
 
 fn run(repo: &Path, args: &[&str]) -> Output {
@@ -1754,8 +1772,8 @@ fn f6_the_policy_guide_describes_the_scope_keys_of_an_entry() {
     );
 }
 
-/// review.release053.12 (F2): adding `touches: []` to a brief that declared nothing changes its digest, the review of the old text reads as
-/// `NO_REVIEW`, and a review of the new one lets the approval through; before that, the same refusal again.
+/// review.release053.12 (F2): declaring `touches: []` on a brief that declared nothing leaves its contract and its plan review, but that
+/// review read no `touches`, so the delegation stays `SCOPE_UNDECLARED` until a new plan review accepts the declaration.
 #[test]
 fn review_release053_12_declaring_touches_on_an_old_brief_needs_a_new_plan_review() {
     let dir = repo_with(Some(&scoped(UNTOUCHED_ALL)));
@@ -1763,10 +1781,9 @@ fn review_release053_12_declaring_touches_on_an_old_brief_needs_a_new_plan_revie
     let old = shown_digest(r, "a");
     clean(r, "a");
     refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNDECLARED");
-    refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNDECLARED");
     put(r, "a", &declaring("touches: []"));
-    assert_ne!(shown_digest(r, "a"), old);
-    refused_with(r, &["a"], "orchestrator", "orch-1", "NO_REVIEW");
+    assert_eq!(shown_digest(r, "a"), old);
+    refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNDECLARED");
     review_id(&plan_review(r, "a", "rev-1", "2", "approve"));
     approved_under_scope(r, "a");
 }
@@ -1809,4 +1826,306 @@ fn review_release053_13_a_human_approves_what_the_scope_refused() {
         "{}",
         text(&again)
     );
+}
+
+// ── 0.62: an approval and a plan review bind the brief's contract ──
+
+/// The scope line that keeps a brief touching `deletion` for a human.
+const NO_DELETION: &str = "    untouched: [deletion]\n";
+
+/// `text` with a Materials section, which no contract holds.
+fn with_materials(text: &str) -> String {
+    format!("{text}\n## Materials\n\n- The payments team's kickoff notes.\n")
+}
+
+/// The feature brief with one contract sentence changed, in Out of scope.
+fn moved_on() -> String {
+    brief().replace("Social sign-in.", "Social sign-in and SSO.")
+}
+
+/// The message of a delegated refusal of `change`.
+fn refusal_message(r: &Path, change: &str) -> String {
+    let out = approve_delegated(r, &[change], "orchestrator", "orch-1");
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    json(&out)["error"]["message"].as_str().unwrap().to_string()
+}
+
+/// `reviews brief` of `a`, round `round`, approving, bound to `digest` as given.
+fn review_bound(r: &Path, round: &str, digest: &str) -> Output {
+    let bound = format!("a={digest}");
+    run(
+        r,
+        &[
+            "reviews",
+            "brief",
+            "a",
+            "--as",
+            "reviewer",
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev-1",
+            "--round",
+            round,
+            "--verdict",
+            "approve",
+            "--digest",
+            &bound,
+            "--json",
+        ],
+    )
+}
+
+/// The plan review canon 0.61 would have recorded of the text `read`: the digest of the whole file and nothing read of it.
+fn seed_0_61_review(r: &Path, change: &str, read: &str) {
+    let digest = format!(
+        "sha256:{:x}",
+        Sha256::digest(format!("{}\n\n", read.trim_end()))
+    );
+    let actor = Actor::new("rev-1", RoleId::parse("reviewer").unwrap())
+        .with_session(SessionId::parse("s-rev-1").unwrap());
+    let review = Review::for_plan(
+        Envelope::current(RecordKind::Review, Utc::now(), actor)
+            .with_activity(RecordActivity::PlanReview),
+        ProjectId::parse("demo").unwrap(),
+        ChangeId::parse(change).unwrap(),
+        "rev-1",
+        "a".repeat(40),
+        ProvenanceRef::OriginalSpecRef(format!(".canon/changes/{change}/brief.md")),
+        PlanReview {
+            round: 1,
+            verdict: PlanVerdict::Approve,
+            digest,
+            escalation: None,
+        },
+    )
+    .with_review_id(ReviewId::new());
+    GitTier::new(r.join(".canon/ledger")).write(&review).unwrap();
+}
+
+/// brief.contract.30 (F1): a Materials section and a rewrap after the plan review leave the contract as it was: the digest is
+/// unchanged, the review and the author record still stand and the delegated approval goes through.
+#[test]
+fn brief_contract_30_materials_and_a_rewrap_keep_the_plan_review_and_its_digest() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    let shown = shown_digest(r, "a");
+    clean(r, "a");
+    let edited = with_materials(&brief().replace(
+        "when they switch devices.",
+        "when they\nswitch   devices.",
+    ));
+    std::fs::write(brief_path(r, "a"), edited).unwrap();
+    assert_eq!(shown_digest(r, "a"), shown);
+    approved_under_scope(r, "a");
+}
+
+/// brief.contract.31 (F1, failure path): a `deletion` the approving review read and the brief then dropped still refuses the
+/// delegation, naming it.
+#[test]
+fn brief_contract_31_a_deletion_value_dropped_after_the_review_still_refuses_delegation() {
+    let dir = repo_with(Some(&scoped(NO_DELETION)));
+    let r = dir.path();
+    put(r, "a", &declaring("touches: [deletion]"));
+    clean(r, "a");
+    for dropped in [declaring("touches: []"), brief()] {
+        std::fs::write(brief_path(r, "a"), dropped).unwrap();
+        refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNTOUCHED");
+        let message = refusal_message(r, "a");
+        assert!(message.contains("holds [deletion]"), "{message}");
+    }
+}
+
+/// brief.contract.32 (F1, failure path): once a person approved, a later plan review never replaces the `touches` that approval
+/// read, whatever the contract became.
+#[test]
+fn brief_contract_32_a_plan_review_never_replaces_the_touches_a_person_approved() {
+    let dir = repo_with(Some(&scoped(NO_DELETION)));
+    let r = dir.path();
+    put(r, "a", &declaring("touches: [deletion]"));
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+        ],
+    );
+    put(
+        r,
+        "a",
+        &format!("---\ntouches: []\n---\n\n{}", moved_on()),
+    );
+    review_id(&plan_review(r, "a", "rev-1", "1", "approve"));
+    refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNTOUCHED");
+}
+
+/// brief.contract.33 (F1): before any approval, a new approving plan review accepts a changed `touches` list.
+#[test]
+fn brief_contract_33_a_new_approving_review_accepts_a_dropped_value_before_any_approval() {
+    let dir = repo_with(Some(&scoped(NO_DELETION)));
+    let r = dir.path();
+    put(r, "a", &declaring("touches: [deletion]"));
+    clean(r, "a");
+    std::fs::write(brief_path(r, "a"), declaring("touches: []")).unwrap();
+    refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNTOUCHED");
+    review_id(&plan_review(r, "a", "rev-2", "2", "approve"));
+    approved_under_scope(r, "a");
+}
+
+/// brief.contract.35 (F2, failure path): a contract edit voids the plan review, the refusal names the changed section, and the
+/// restored text restores the review.
+#[test]
+fn brief_contract_35_a_contract_edit_needs_a_new_plan_review_and_the_refusal_names_the_section() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    clean(r, "a");
+    put(r, "a", &moved_on());
+    refused_with(r, &["a"], "orchestrator", "orch-1", "NO_REVIEW");
+    let message = refusal_message(r, "a");
+    assert!(
+        message.contains("Out of scope") && !message.contains("Intent"),
+        "{message}"
+    );
+    std::fs::write(brief_path(r, "a"), brief()).unwrap();
+    approved_under_scope(r, "a");
+}
+
+/// brief.contract.36 (F2, failure path): a `--digest` read before a contract edit is `RELAY_DIGEST_STALE`, naming no section
+/// and writing nothing.
+#[test]
+fn brief_contract_36_an_outdated_digest_is_refused_naming_no_section_and_writing_nothing() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    let old = shown_digest(r, "a");
+    put(r, "a", &moved_on());
+    let before = state(r);
+    let out = review_bound(r, "1", &old);
+    assert_eq!(
+        (out.status.code(), code(&out)),
+        (Some(2), "RELAY_DIGEST_STALE".to_string()),
+        "{}",
+        text(&out)
+    );
+    assert!(!text(&out).contains("Out of scope"), "{}", text(&out));
+    assert_eq!(state(r), before, "a refused review writes nothing");
+}
+
+/// brief.contract.39 (F3): after a revise over a waive alone, `canon status` names the next round, the reviewer closes the
+/// finding and the approving round records on the same digest.
+#[test]
+fn brief_contract_39_a_revise_over_a_waive_is_followed_by_an_approving_round_on_the_same_digest() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    let waived = declaring("waive:\n  - rule: prose.code-citation\n    section: intent\n    reason: quoted from the ticket");
+    put(r, "a", &waived);
+    let digest = shown_digest(r, "a");
+    let first = review_id(&plan_review(r, "a", "rev-1", "1", "revise"));
+    assert!(finding(r, "a", &first, "1", "1", "blocker")
+        .status
+        .success());
+    std::fs::write(brief_path(r, "a"), brief()).unwrap();
+    assert_eq!(shown_digest(r, "a"), digest);
+    refused_with(r, &["a"], "orchestrator", "orch-1", "REVIEW_REVISE");
+    let status = text(&ok(r, &["status", "--as", "planner"]));
+    assert!(
+        status.contains("canon reviews brief a --round 2`") && status.contains("close the findings"),
+        "{status}"
+    );
+    ok(
+        r,
+        &[
+            "findings",
+            "close",
+            "a_1_1",
+            "--disposition",
+            "rejected",
+            "--reason",
+            "the waive is gone",
+        ],
+    );
+    let second = plan_review(r, "a", "rev-1", "2", "approve");
+    assert_eq!(
+        json(&second)["data"]["digest"].as_str().unwrap(),
+        digest,
+        "{}",
+        text(&second)
+    );
+    approved_under_scope(r, "a");
+}
+
+/// brief.contract.40 (F3, failure path): only a contract edit needs a new author record before the next round, and it gets the
+/// old digest refused.
+#[test]
+fn brief_contract_40_a_contract_edit_needs_a_new_author_record_and_refuses_the_old_digest() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    let old = shown_digest(r, "a");
+    std::fs::write(brief_path(r, "a"), with_materials(&brief())).unwrap();
+    review_id(&plan_review(r, "a", "rev-1", "1", "revise"));
+
+    std::fs::write(brief_path(r, "a"), moved_on()).unwrap();
+    let unattributed = plan_review(r, "a", "rev-1", "2", "approve");
+    assert_eq!(
+        (code(&unattributed), reason(&unattributed)),
+        ("BRIEF_INVALID".to_string(), "UNATTRIBUTED".to_string()),
+        "{}",
+        text(&unattributed)
+    );
+    let stale = review_bound(r, "2", &old);
+    assert_eq!(code(&stale), "RELAY_DIGEST_STALE", "{}", text(&stale));
+    attribute(r, "a");
+    review_id(&plan_review(r, "a", "rev-1", "2", "approve"));
+}
+
+/// brief.contract.41 (F4): a plan review of canon 0.61 stands for an unchanged brief with no committed version of it.
+#[test]
+fn brief_contract_41_an_unchanged_0_61_plan_review_stands_without_history() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    seed_0_61_review(r, "a", &brief());
+    approved_under_scope(r, "a");
+}
+
+/// brief.contract.42 (F4): a 0.61 plan review of a brief whose Materials were edited since stands on its committed version,
+/// with the `touches` that version listed.
+#[test]
+fn brief_contract_42_a_materials_edited_0_61_review_stands_on_its_committed_text_and_touches() {
+    let dir = repo_with(Some(&scoped(NO_DELETION)));
+    let r = dir.path();
+    let deleting = declaring("touches: [deletion]");
+    let harmless = declaring("touches: []");
+    put(r, "a", &deleting);
+    put(r, "b", &harmless);
+    seed_0_61_review(r, "a", &deleting);
+    seed_0_61_review(r, "b", &harmless);
+    commit_all(r);
+    std::fs::write(brief_path(r, "a"), with_materials(&harmless)).unwrap();
+    std::fs::write(brief_path(r, "b"), with_materials(&harmless)).unwrap();
+    refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNTOUCHED");
+    approved_under_scope(r, "b");
+}
+
+/// brief.contract.43 (F4, failure path): a shallow clone without the reviewed version reports the text as unrecoverable.
+#[test]
+fn brief_contract_43_a_shallow_clone_reports_the_reviewed_text_as_unrecoverable() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    seed_0_61_review(r, "a", &brief());
+    commit_all(r);
+    std::fs::write(brief_path(r, "a"), with_materials(&brief())).unwrap();
+    commit_all(r);
+    let holder = TempDir::new().unwrap();
+    let url = format!("file://{}", r.display());
+    git(holder.path(), &["clone", "-q", "--depth", "1", &url, "shallow"]);
+    let clone = holder.path().join("shallow");
+    refused_with(&clone, &["a"], "orchestrator", "orch-1", "NO_REVIEW");
+    let message = refusal_message(&clone, "a");
+    assert!(message.contains("git fetch --unshallow"), "{message}");
+    // The full history holds it.
+    approved_under_scope(r, "a");
 }

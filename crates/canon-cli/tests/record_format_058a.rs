@@ -731,8 +731,10 @@ fn format_provenance_01_relayed_brief_format2_crash_recovery_and_failures() {
     // Digest is identical with or without `(approval)`.
     let without_approval_mark = brief_text.replace(" (approval)", "");
     assert_eq!(
-        canon_cli::brief::brief_digest(&brief_text),
-        canon_cli::brief::brief_digest(&without_approval_mark)
+        canon_cli::brief_bind::bind(r, &brief_text).unwrap().0,
+        canon_cli::brief_bind::bind(r, &without_approval_mark)
+            .unwrap()
+            .0
     );
 
     // Display-line repair: removing `Approved:` from brief.md leaves the `change_state` approved record intact,

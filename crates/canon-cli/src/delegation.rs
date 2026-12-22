@@ -23,9 +23,10 @@
 //! briefs get` and `canon status` all call it, so they cannot answer differently. It reads, in this order, and refuses with the first
 //! condition that is not met: the declared role holds an entry (`NO_GRANT`), the brief is inside the entry's scope (`SCOPE_KINDS`,
 //! `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`), the policy is approved (`POLICY_UNAPPROVED`), an author record of the change
-//! carries the brief's digest now and every line of `authors.jsonl` parses (0.56, `UNATTRIBUTED`: [`crate::authors`]), neither the
+//! stands for the brief's contract and every line of `authors.jsonl` parses (0.56, `UNATTRIBUTED`: [`crate::authors`]), neither the
 //! approving actor nor its session wrote the brief (`SELF_APPROVAL`: any author record of the change; it needs no review), a plan review
-//! is bound to the brief's digest now (`NO_REVIEW`), the latest one is an `approve` (`REVIEW_REVISE`), its reviewer is not the approving
+//! stands for the brief, its contract being the one the review read (0.62, [`crate::brief_bind`]; `NO_REVIEW`), the latest one is an
+//! `approve` (`REVIEW_REVISE`), its reviewer is not the approving
 //! actor (`SAME_ACTOR`), neither its reviewer's actor nor session wrote the brief (`SELF_REVIEW`: any author record), and none of the
 //! review's findings is an open `blocker` (`OPEN_BLOCKER`). `SAME_ACTOR` and `SELF_APPROVAL` need the caller, so a reader that does not
 //! know who will approve (`briefs get`, `status`) does not tell them; `SELF_REVIEW` does not, and is shown.
@@ -34,8 +35,10 @@
 //! An entry may add `kinds` (the brief's kind), `untouched` (what the brief's frontmatter `touches` must not hold; a brief with no
 //! `touches` is outside) and `when` (`{cel: ...}`, canon-policy's closed dialect over the brief's latest `Change` record, of which
 //! only `record.change_id` and `record.subject_ids` are read: the rest is the text of the day the change was imported). The keys are
-//! AND. The brief's kind and `touches` are read from its text at the call, never from the ledger. The scope is part of `delegation:`, so
-//! editing it changes the policy's digest and needs `canon policy approve` again.
+//! AND. The brief's kind is read from its text at the call, never from the ledger. Its `touches` are what it lists then and what was
+//! read of it ([`held_touches`], 0.62): a value the newest approval, or before any the newest approving plan review that stands, read
+//! keeps counting after the brief drops it, and an empty declaration added since does not count, until a new one accepts the list.
+//! The scope is part of `delegation:`, so editing it changes the policy's digest and needs `canon policy approve` again.
 //!
 //! # The line
 //! `Approved: <approver> <when> — "<words>" (delegated to <role> <actor> under policy <digest> after review <id>) (code tree <id>) (brief
@@ -44,13 +47,21 @@
 
 use std::path::Path;
 
-use canon_gate::GateContext;
-use canon_model::files::brief::{Kind, Touch};
-use canon_model::{paths, ChangeId, FindingDisposition, FindingSeverity, RecordKind, Review};
+use canon_gate::{GateContext, GateCtx};
+use canon_ingest::contract::{self, Standing as BriefStanding};
+use canon_model::files::brief::{Kind, Touch, TouchEntry};
+use canon_model::{
+    paths, ChangeDecision, ChangeId, FindingDisposition, FindingSeverity, PlanVerdict, RecordKind,
+    Review,
+};
 use canon_policy::{BindingSet, CompiledPolicy, EvalBudget, PolicyValue};
+use canon_store::git_tier::GitTier;
+use canon_store::tier::{Tier, TierQuery};
+use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use crate::brief_bind::{self, Judge};
 use crate::cli_error::CliError;
 use crate::policy_approval::{self, ApprovalState};
 use crate::role::Role;
@@ -567,12 +578,12 @@ impl Unmet {
         let hint = match self.reason {
             "NO_GRANT" => "the owner delegates the approval in `.canon/policy.yaml` (`delegation:`) and approves the policy with `canon policy approve`; until then a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or you relay their answer".to_string(),
             "SCOPE_KINDS" => "a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or split the change into briefs of the kinds the entry takes, or the owner edits `kinds` of the entry and approves the policy again (`canon policy approve`)".to_string(),
-            "SCOPE_UNDECLARED" => "write `touches` in the brief's frontmatter (a list of `deletion`, `contact`, `hands`, `money`; `[]` for none of them); the brief changes, so an independent plan review of the new text is recorded again".to_string(),
+            "SCOPE_UNDECLARED" => "write `touches` in the brief's frontmatter (a list of `deletion`, `contact`, `hands`, `money`; `[]` for none of them); `touches` is outside the contract, so a plan review of the brief stands, but one that read no `touches` does not accept the declaration: an independent reviewer records a new plan review, or a human approves the brief".to_string(),
             "SCOPE_UNTOUCHED" => "a human approves this brief (`canon briefs approve --approver <name> --note <words>`): it declares something the delegation leaves to a human".to_string(),
             "SCOPE_WHEN" => "a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or the owner edits `when` of the entry and approves the policy again (`canon policy approve`)".to_string(),
             "POLICY_UNAPPROVED" => "a human reads `delegation:` and runs `canon policy approve --approver <human>`; an entry has no authority while the policy is not the approved one".to_string(),
             "NO_REVIEW" => format!("an independent reviewer reads `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise --digest {id}=<the digest shown>`"),
-            "REVIEW_REVISE" => format!("fix the brief for each blocker finding (`canon findings list {id}`), close the findings (`canon findings close {id}_<n>_<k> --disposition fixed`), run `canon briefs check {id}`, then an independent reviewer records the next round with `canon reviews brief {id}`"),
+            "REVIEW_REVISE" => format!("fix the brief for each blocker finding (`canon findings list {id}`), close the findings (`canon findings close {id}_<n>_<k> --disposition fixed`), run `canon briefs check {id}`, then an independent reviewer records the next round with `canon reviews brief {id}`; after a fix outside the contract (Materials, a waive, other frontmatter) the verdict still stands, so the reviewer closes the findings and records that round"),
             "UNATTRIBUTED" => format!("the planner who wrote the brief records itself with `canon briefs attribute {id} --actor <planner id> --session <its session>`; a brief edited without it, and a change created before 0.56, has no author record of its text, and recording one does not change the brief or a plan review bound to it"),
             "SAME_ACTOR" => "the plan review must be by another actor than the one approving: have an independent reviewer record it".to_string(),
             "SELF_APPROVAL" => "another session holding the delegated role approves the brief: the actor and the session that wrote any version of it (`authors.jsonl` of the change) are third parties to the approval, whatever actor id is used".to_string(),
@@ -619,26 +630,23 @@ pub struct Met {
     pub reviewer: String,
 }
 
-/// The plan reviews of `change` bound to `digest` (the brief's now), newest last: by round, then by the time they were recorded.
-fn plan_reviews<'a>(ctx: &'a GateContext, change: &ChangeId, digest: &str) -> Vec<&'a Review> {
+/// The plan reviews of `change`, newest last ([`plan_order`]).
+fn plan_reviews<'a>(ctx: &'a GateContext, change: &ChangeId) -> Vec<&'a Review> {
     let mut reviews: Vec<&Review> = ctx
         .reviews
         .iter()
-        .filter(|review| {
-            review.change_id.as_ref() == Some(change)
-                && review
-                    .plan
-                    .as_ref()
-                    .is_some_and(|plan| plan.digest == digest)
-        })
+        .filter(|review| review.change_id.as_ref() == Some(change) && review.is_plan())
         .collect();
-    reviews.sort_by_key(|review| {
-        (
-            review.plan.as_ref().map_or(0, |plan| plan.round),
-            review.envelope.at,
-        )
-    });
+    reviews.sort_by_key(|review| plan_order(review));
     reviews
+}
+
+/// The order of plan reviews: by round, then by the time they were recorded.
+fn plan_order(review: &Review) -> (u32, DateTime<Utc>) {
+    (
+        review.plan.as_ref().map_or(0, |plan| plan.round),
+        review.envelope.at,
+    )
 }
 
 /// The round a reviewer's next plan review of `change` is. Without `reviews:` it is as before 0.61: one after the highest plan
@@ -780,7 +788,12 @@ fn out_of_scope(
     }
     if let Some(untouched) = &scope.untouched {
         let Some(touches) = &brief.touches else {
-            return Some(Unmet::new("SCOPE_UNDECLARED", None, format!("entry {entry} of `{KEY}:` has `untouched`, and `{id}` declares no `touches` in its frontmatter")));
+            let declares = if brief.declared_since {
+                "was read by its approval or approving plan review with no `touches` in its frontmatter: only a new one accepts the declaration added since"
+            } else {
+                "declares no `touches` in its frontmatter"
+            };
+            return Some(Unmet::new("SCOPE_UNDECLARED", None, format!("entry {entry} of `{KEY}:` has `untouched`, and `{id}` {declares}")));
         };
         let found: Vec<&str> = touches
             .iter()
@@ -788,7 +801,18 @@ fn out_of_scope(
             .map(|touch| touch.as_str())
             .collect();
         if !found.is_empty() {
-            return Some(Unmet::new("SCOPE_UNTOUCHED", None, format!("entry {entry} of `{KEY}:` keeps [{}] out of the delegation, and `touches` of `{id}` holds [{}]", names(untouched.iter().map(|touch| touch.as_str()).collect()), names(found))));
+            let released: Vec<&str> = brief
+                .released
+                .iter()
+                .filter(|touch| untouched.contains(touch))
+                .map(|touch| touch.as_str())
+                .collect();
+            let kept = if released.is_empty() {
+                String::new()
+            } else {
+                format!("; [{}] was read by its approval or approving plan review and the brief no longer lists it: only a new approval, or before any a new approving plan review, accepts a changed list", names(released))
+            };
+            return Some(Unmet::new("SCOPE_UNTOUCHED", None, format!("entry {entry} of `{KEY}:` keeps [{}] out of the delegation, and `touches` of `{id}` holds [{}]{kept}", names(untouched.iter().map(|touch| touch.as_str()).collect()), names(found))));
         }
     }
     if let Some(when) = &scope.when {
@@ -880,7 +904,7 @@ pub fn check(
         });
     }
     let authors = authors.list;
-    if !crate::authors::carries(&authors, digest) {
+    if !crate::authors::stands(&authors, &brief.judge, &brief.text) {
         return Err(Unmet::new(
             "UNATTRIBUTED",
             None,
@@ -897,9 +921,17 @@ pub fn check(
         };
         return Err(Unmet::new("SELF_APPROVAL", Some(field), format!("the approving {by} wrote the brief: {}; the author is a third party to the approval", record.describe())));
     }
-    let reviews = plan_reviews(ctx, change, digest);
+    let recorded = plan_reviews(ctx, change);
+    let reviews: Vec<&Review> = recorded
+        .iter()
+        .copied()
+        .filter(|review| matches!(brief.standing_of(review), BriefStanding::Stands { .. }))
+        .collect();
     let Some(latest) = reviews.last() else {
-        return Err(Unmet::new("NO_REVIEW", None, format!("no plan review is bound to the brief as it is now ({digest}); a review of an older text does not count")));
+        let since = recorded
+            .last()
+            .map_or_default(|newest| brief.moved_on(newest));
+        return Err(Unmet::new("NO_REVIEW", None, format!("no plan review is bound to the brief as it is now ({digest}); a review of an older text does not count{since}")));
     };
     let plan = latest
         .plan
@@ -910,7 +942,7 @@ pub fn check(
         review_id: review_id.clone(),
         ..Unmet::new(reason, field, message)
     };
-    if plan.verdict != canon_model::PlanVerdict::Approve {
+    if plan.verdict != PlanVerdict::Approve {
         return Err(unmet(
             "REVIEW_REVISE",
             None,
@@ -1051,34 +1083,146 @@ pub fn entries(
         .collect()
 }
 
-/// What the approval judgement reads of a brief, from its text now (0.53): the digest the plan review is bound to, the kind and the
-/// `touches` it declares (`None` when it declares nothing). Never from the ledger's `Change` record, which holds the text of the
+/// What the approval judgement reads of a brief (0.53): the digest of its contract and its kind now, and the `touches` it is held
+/// to, which are what it lists and what was read of it (0.62). Never from the ledger's `Change` record, which holds the text of the
 /// day the change was imported.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct BriefFacts {
     pub digest: String,
     pub kind: Kind,
+    /// The risk values the scope is judged on; `None` when nothing declares `touches`.
     pub touches: Option<Vec<Touch>>,
+    /// The risk values read of the brief that it no longer lists.
+    released: Vec<Touch>,
+    /// The brief declares an empty `touches` where what was read of it had none.
+    declared_since: bool,
+    text: String,
+    judge: Judge,
 }
 
 impl BriefFacts {
-    pub fn of(text: &str) -> Self {
-        let brief = canon_ingest::brief::parse(text);
-        Self {
-            digest: crate::brief_approve::approval_digest(text),
-            kind: brief.kind,
-            touches: brief
-                .frontmatter
-                .and_then(|frontmatter| frontmatter.touches),
-        }
+    /// The facts of the brief `text` of `change` in `repo`.
+    pub fn read(repo: &Path, change: &ChangeId, text: &str) -> Result<Self, CliError> {
+        let (digest, now) = brief_bind::bind(repo, text)?;
+        let kind = now.contract.kind;
+        let judge = Judge::with_required(repo, change, now.required);
+        let (entries, released, declared_since) =
+            match held_touches(repo, &judge, change, text)? {
+                None => (now.touches, Vec::new(), false),
+                Some(held) => {
+                    let kept = contract::kept_touches(held.as_deref(), now.touches.as_deref());
+                    let released = risks(contract::released_touches(
+                        held.as_deref(),
+                        now.touches.as_deref(),
+                    ));
+                    // Declaring that nothing is touched is accepted by whoever reads the brief, never by the edit itself.
+                    let declared_since = held.is_none() && kept.as_ref().is_some_and(Vec::is_empty);
+                    (kept.filter(|_| !declared_since), released, declared_since)
+                }
+            };
+        Ok(Self {
+            digest,
+            kind,
+            touches: entries.map(|entries| risks(&entries)),
+            released,
+            declared_since,
+            text: text.to_string(),
+            judge,
+        })
+    }
+
+    /// Whether the plan review `review` still stands for the brief, and when not, what moved.
+    fn standing_of(&self, review: &Review) -> BriefStanding {
+        review
+            .plan
+            .as_ref()
+            .map_or(BriefStanding::Unrecoverable, |plan| {
+                self.judge
+                    .standing(&plan.digest, review.brief_read.as_ref(), &self.text)
+            })
+    }
+
+    /// What a `NO_REVIEW` adds about the newest plan review: the sections changed since it read the brief.
+    fn moved_on(&self, newest: &Review) -> String {
+        let round = newest.plan.as_ref().map_or(0, |plan| plan.round);
+        let why = match self.standing_of(newest) {
+            BriefStanding::Changed(changes) => format!("changed since it read the brief: {changes}"),
+            BriefStanding::Unrecoverable => {
+                brief_bind::unrecoverable(self.judge.shallow()).to_string()
+            }
+            BriefStanding::Stands { .. } => return String::new(),
+        };
+        format!(
+            "; the newest, round {round} by `{}`: {why}",
+            newest.reviewer
+        )
     }
 }
 
-/// The facts of the brief at `brief` (a path relative to `repo`), as `canon briefs get --body` reads it.
-pub fn facts_of(repo: &Path, brief: &str) -> Option<BriefFacts> {
-    std::fs::read_to_string(repo.join(brief))
-        .ok()
-        .map(|text| BriefFacts::of(&text))
+/// The four risk values among `entries`; paths are the workflow triggers' matter.
+fn risks<'a>(entries: impl IntoIterator<Item = &'a TouchEntry>) -> Vec<Touch> {
+    entries
+        .into_iter()
+        .filter_map(|entry| match entry {
+            TouchEntry::Risk(touch) => Some(*touch),
+            TouchEntry::Path(_) => None,
+        })
+        .collect()
+}
+
+/// The `touches` the brief `text` of `change` is held to by what was read of it (0.62): those of its newest approval, a person's
+/// or a delegate's, void or not; with none, those of the newest approving plan review that stands. A plan review never replaces
+/// what an approval read. The outer `None` when nothing holds a list (or the text an approval read cannot be had), the inner one
+/// when what was read had no `touches`.
+pub(crate) fn held_touches(
+    repo: &Path,
+    judge: &Judge,
+    change: &ChangeId,
+    text: &str,
+) -> Result<Option<Option<Vec<TouchEntry>>>, CliError> {
+    let approval = crate::change_state::local_states(repo)
+        .into_iter()
+        .filter(|state| &state.change_id == change && state.state == ChangeDecision::Approved)
+        .max_by_key(|state| state.envelope.at);
+    if let Some(approval) = approval {
+        return Ok(approval.brief_digest.as_deref().and_then(|recorded| {
+            judge.touches_read(recorded, approval.brief_read.as_ref(), text)
+        }));
+    }
+    let read = GitTier::new(GateCtx::from_repo(repo).ledger_root)
+        .read(&TierQuery::kind(RecordKind::Review))
+        .map_err(|e| {
+            crate::round_cap::store_unreadable(
+                e,
+                "the `touches` a plan review read are never judged on part of the ledger",
+            )
+        })?;
+    let mut approving: Vec<Review> = read
+        .records
+        .into_iter()
+        .filter_map(|raw| serde_json::from_value::<Review>(raw.0).ok())
+        .filter(|review| {
+            review.change_id.as_ref() == Some(change)
+                && review
+                    .plan
+                    .as_ref()
+                    .is_some_and(|plan| plan.verdict == PlanVerdict::Approve)
+        })
+        .collect();
+    approving.sort_by_key(plan_order);
+    Ok(approving.iter().rev().find_map(|review| {
+        let plan = review.plan.as_ref()?;
+        match judge.standing(&plan.digest, review.brief_read.as_ref(), text) {
+            BriefStanding::Stands { touches } => Some(touches),
+            _ => None,
+        }
+    }))
+}
+
+/// The facts of the brief of `change` at `brief` (a path relative to `repo`), as `canon briefs get --body` reads it.
+pub fn facts_of(repo: &Path, change: &ChangeId, brief: &str) -> Option<BriefFacts> {
+    let text = std::fs::read_to_string(repo.join(brief)).ok()?;
+    BriefFacts::read(repo, change, &text).ok()
 }
 
 /// The `canon status` steps a delegation gives one brief waiting for approval (`brief`, a path relative to `repo`): the step the state
@@ -1095,7 +1239,7 @@ pub fn steps(
     if !standing.in_force() {
         return Vec::new();
     }
-    let Some(facts) = facts_of(&ctx.ctx.repo, brief) else {
+    let Some(facts) = facts_of(&ctx.ctx.repo, change, brief) else {
         return Vec::new();
     };
     let id = change.as_str();
@@ -1176,7 +1320,13 @@ pub fn steps(
         why: {
             let (round, cap) = next_round_call(ctx, change);
             let last = last_round(ctx);
-            format!("`{id}`: the plan review does not clear the brief for the delegated approval ({}: {}); fix the brief for each blocker finding (`canon findings list {id}`), close the findings, run `canon briefs check {id}`, then an independent reviewer in a new session records the next round with `canon reviews brief {id} {round}`; if P0 or P1 findings remain after round {last}, stop and report to the owner{cap}", unmet.reason, unmet.message)
+            // A revise still standing is one the brief's contract did not move since: its fix, if made, was outside it.
+            let outside = if unmet.reason == "REVIEW_REVISE" {
+                "; after a revise over text outside the contract (Materials, a waive, other frontmatter) the verdict stands through the fix, so the reviewer closes the findings and records that next round"
+            } else {
+                ""
+            };
+            format!("`{id}`: the plan review does not clear the brief for the delegated approval ({}: {}); fix the brief for each blocker finding (`canon findings list {id}`), close the findings, run `canon briefs check {id}`, then an independent reviewer in a new session records the next round with `canon reviews brief {id} {round}`{outside}; if P0 or P1 findings remain after round {last}, stop and report to the owner{cap}", unmet.reason, unmet.message)
         },
         actor: StepActor::Agent,
         role: Some(Role::Planner),
@@ -1208,7 +1358,7 @@ pub fn denied_call(
                     format!("cannot read `{}`: {e}", path.display()),
                 )
             })?;
-            if out_of_scope(&ctx, grant, change, &BriefFacts::of(&text)).is_some() {
+            if out_of_scope(&ctx, grant, change, &BriefFacts::read(repo, change, &text)?).is_some() {
                 return Ok(None);
             }
         }

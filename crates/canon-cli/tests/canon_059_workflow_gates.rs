@@ -1529,6 +1529,61 @@ fn feature_brief(touches: &str, materials: &str, extra_section: &str) -> String 
     )
 }
 
+/// brief.contract.34 (F1, failure path): a path the approval read and the brief then dropped still requires its workflow, and
+/// the violation names it.
+#[test]
+fn brief_contract_34_a_path_dropped_after_the_approval_still_requires_its_workflow() {
+    let wf = r"schema: workflow/1
+id: ui-check
+version: 1.0.0
+title: UI Check
+steps:
+  - id: verify-ui
+    title: Verify UI
+    requires: []
+    evidence: { required: false, kind: path }
+    next: []
+";
+    let extra = r#"workflows:
+  root: workflows
+  triggers:
+    - id: ui-surface
+      paths: ["apps/**/web/*.tsx"]
+      require_workflows: ["ui-check@1.0.0"]
+"#;
+    let dir = init_workflow_repo(extra, &[("workflows/ui-check/1.0.0.yaml", wf)], None);
+    let repo = dir.path();
+    let brief = ".canon/changes/chg-one/brief.md";
+    write_file(repo, brief, &feature_brief("apps/app/web/view.tsx", "", ""));
+    let approved = run(
+        repo,
+        &[
+            "briefs",
+            "approve",
+            "chg-one",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+        ],
+    );
+    assert!(approved.status.success(), "{}", text(&approved));
+    write_file(repo, brief, &feature_brief("", "", ""));
+    let gate = run(repo, &["gate", "check", "--change", "chg-one", "--json"]);
+    assert!(
+        json(&gate)["data"]["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["subject"] == "workflow chg-one:ui-check@1.0.0:verify-ui"
+                && v["message"]
+                    .as_str()
+                    .is_some_and(|m| m.contains("apps/app/web/view.tsx"))),
+        "{}",
+        text(&gate)
+    );
+}
+
 #[test]
 fn workflow_diff_gate_01_diff_check_and_conditional_brief_refs_pass() {
     let wf = r"schema: workflow/1
