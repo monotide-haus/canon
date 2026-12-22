@@ -15,7 +15,7 @@ brief has none of them: harden its Invariants and Checks instead.
 - Each step reads sees → does → becomes, and names who and what state it starts from.
 - Acceptance states, per step, what must be observable and which failure path is covered (invalid input, empty state, interrupted, repeated, denied).
 - Step detail holds rules, states and edge cases of that step only; a rule that spans steps is stated once, where it first applies.
-- Intent states current behavior and Outcome the desired behavior; interfaces are described by behavior (inputs, outputs, errors); no file path, line number or function name stands in a section that decides the work (a `Source:` line may).
+- Intent states current behavior and Outcome the desired behavior; interfaces are described by behavior (inputs, outputs, errors). No file path, function name, column name or migration number stands in any section but `## Materials` (`prose.code-citation` blocks a draft); provenance is the one `Source:` line above the first section.
 - A flow step is one unit an implementer can verify with one named command; split a step that needs two.
 - Acceptance writes no scenario ids: scenarios do not exist yet and point at steps.
 
@@ -42,5 +42,5 @@ brief has none of them: harden its Invariants and Checks instead.
 - Explaining writes nothing. Asked what a finding means or what a pass would do, answer in chat and leave the brief untouched.
 - No pass requires another as a prerequisite. Run the one the findings or the human point at, in any order.
 - A pass closes only the findings it rechecked: rerun `canon briefs check` after the edit and report a finding as closed only when it is gone from that run. Never claim a rule you did not rerun.
-- Write in the brief's language (detected from the text; `language:` in `canon.yaml` overrides it). Edits touch `.canon/changes/<slug>/brief.md` only. A brief edited after approval is not approved: it needs a new human answer, shown and asked again, and a new `canon briefs approve` (recorded with `--relayed-via` from that answer).
-- After the edit, record it: `canon briefs attribute <slug> --actor <your actor id> --session <your session id>` (a delegated approval is refused as `UNATTRIBUTED` while the text has no author record, and as `SELF_APPROVAL` to the actor and session of any record).
+- Write in the brief's language (detected from the text; `language:` in `canon.yaml` overrides it). Edits touch `.canon/changes/<slug>/brief.md` only. An approval stands while the brief's contract (its kind and decision sections; not `## Materials`, the title, the frontmatter or the one `Source:` line above the first section) is unchanged. An edit of the contract voids it: it needs a new human answer, shown and asked again, and a new `canon briefs approve` (recorded with `--relayed-via` from that answer).
+- After an edit of the contract, record it: `canon briefs attribute <slug> --actor <your actor id> --session <your session id>` (a delegated approval is refused as `UNATTRIBUTED` while the contract has no author record, and as `SELF_APPROVAL` to the actor and session of any record).

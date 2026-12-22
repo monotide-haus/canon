@@ -239,7 +239,7 @@ checks, so the same verdicts from the same cases change nothing). What the
 chore needs instead is one change-level review: the reviewer signs its
 invariants and checks against the diff with `canon reviews change
 <slug>`, in place of `reviews scenario`. The review pins the chore's brief
-(its digest, less the `Approved:` line), so an edit to the brief stales it,
+(the digest of its contract, what an approval binds), so an edit of the contract stales it,
 and `--to shipped` refuses a chore with no signed, current change-level
 review (`spec_coverage.require_review.distinct_actor` asks it of a reviewer
 and session that did not attest the subject's evidence). `reviews change` takes a

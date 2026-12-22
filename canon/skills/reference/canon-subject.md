@@ -170,10 +170,10 @@ exits 2, and the status stays `verifying`. `retired` is not gated.
 exists and is not approved, read exactly as `canon status` reads it (one
 shared check, so status says `ship` only when this passes): the subject's
 scope (every change the subject answers for, see below) has a canon `.canon/changes/<change>/brief.md`
-with no `Approved:` line outside HTML comments and code fences, whose
-`Approved:` line carries a digest the brief's text no longer matches
-(`BRIEF_APPROVAL_STALE`; the brief was edited after the human
-answered). It also
+with no `Approved:` line outside HTML comments and code fences, or whose
+approval no longer stands because the brief's contract was edited after the
+human answered (`BRIEF_APPROVAL_STALE`, naming the changed sections; see
+`approve` below). It also
 refuses while `canon briefs check` has blocker findings for that change,
 which include a flow step with no scenario or no failure scenario (the
 coverage rules gate shipping, never approval). It runs with or without
@@ -214,11 +214,11 @@ check; see `canon-gate`.
 **A subject answers for the changes it tags, approved or adopted as chores
 (0.31).** Reopen, ship and `canon status` judge every adopted change that is
 (1) *tagged*: a scenario the subject owns is tagged `@flow:<change>.*`;
-(2) *approved*: its brief has an `Approved:` line, even if the brief was
+(2) *approved*: its brief has an `Approved:` line, even if the brief's contract was
 edited since, and even if the tags were removed; or (3) a *chore*, which has
 no scenario to tag and so governs from the moment it is adopted. They pass
 only when every one of them reads as approved now; an unapproved one and one
-edited after its approval (`BRIEF_APPROVAL_STALE`) are named for
+edited in its contract after its approval (`BRIEF_APPROVAL_STALE`) are named for
 different reasons, and the answer does not depend on the order the changes
 were adopted or approved. The ship guard's brief-structure check runs over
 all of them. When several block, the hint is one
@@ -237,10 +237,10 @@ newest adopted change awaits its first approval.
 
 **Evidence follows the scenario.** A scenario tagged `@flow:<change>.<F-id>`
 answers only to the changes its tags name (counting only changes the subject
-adopted); another change's edit after its approval never blocks it. An untagged
+adopted); another change's contract edit after its approval never blocks it. An untagged
 scenario (one whose tags were removed reads the same) answers to every adopted
-change with an `Approved:` line, a chore included, so an approved change edited
-since refuses it (`BRIEF_APPROVAL_STALE`); an unapproved chore blocks
+change with an `Approved:` line, a chore included, so an approved change whose
+contract was edited since refuses it (`BRIEF_APPROVAL_STALE`); an unapproved chore blocks
 reopen and ship, never evidence. When no adopted change has an approved line,
 a scenario with evidence recorded before the subject first adopted a change
 (and without a brief override) needs no brief, and one without answers to the
@@ -586,9 +586,13 @@ warn, and a command that writes and judges it is refused
   **gate shipping, never approval**. With `briefs.require_refs` set (0.56), a
   feature brief that cites no design anchor, no module of the module map or
   no imported code (`brief.design-ref`, `brief.module-place`,
-  `brief.imports`; below); these stop approval.
+  `brief.imports`; below); these stop approval. On a brief neither approved nor
+  shipped, a code citation in any section but Materials (`prose.code-citation`)
+  and a `##` heading no contract section holds (`brief.stray-heading`) stop it
+  too, and no waiver clears them; a name the user types or reads passes on the
+  one `User names:` line.
 - **Advisories (prose, `prose.*`)**: judged in the language the text is
-  written in (`language:` overrides): phrase lists, code citations,
+  written in (`language:` overrides): phrase lists,
   asides, dates and decision notes, stock vocabulary, Korean and Japanese endings and
   length budgets, in the normative sections plus Intent and Questions;
   sentence, paragraph and key-sentence rules in normative sections.
@@ -601,10 +605,17 @@ warn, and a command that writes and judges it is refused
   into the brief (the code tree, 0.37, is the work tree's as it is now and is
   left out outside git or with no commit) and, when the policy has no approval or one of another
   digest, records the policy approval in the same call; an approval of the current policy is kept as it
-  is. It refuses (exit 2) while the check has structure blockers, and when `.canon/policy.approval.json`
-  does not read (`POLICY_APPROVAL_CORRUPT`, nothing written). Edit the brief
-  afterwards and every reader says `BRIEF_APPROVAL_STALE` until a
-  human answers again and `approve` runs again. Run it only from the
+  is. It refuses (exit 2) while the check has blockers (the coverage ones apart), and when `.canon/policy.approval.json`
+  does not read (`POLICY_APPROVAL_CORRUPT`, nothing written). The digest is of the brief's **contract**: its kind and
+  the sections Intent, Desired outcome, User flow, Step detail, Acceptance, Questions and assumptions and Out of scope
+  (a chore also Category, Invariants and Checks), every section the repository requires, and any text above the first
+  section. `## Materials`, the title, the frontmatter, the `Approved:` line canon writes, the one `Source:` line above
+  the first section, blank lines, wrapping and repeated spaces are outside it; a brief with fewer than two known
+  sections is bound whole. Edit the contract afterwards and every reader says `BRIEF_APPROVAL_STALE`, naming the
+  changed sections (`changedContract` in JSON), until the text is restored or a
+  human answers again and `approve` runs again. A record canon 0.61 or earlier wrote holds a whole-file digest: it
+  stands while the contract is unchanged, and canon finds the approved text in the git history when the file has
+  changed since (a version that was never committed or fetched reads as stale). Run it only from the
   human's answer, with their words as `--note`.
 
 The optional refinement passes that fix findings before the approval step are
@@ -645,7 +656,7 @@ Absent, nothing changes. Present, `canon briefs check` and `canon briefs approve
 
 An anchor is an explicit `{#id}` on a heading, an `<a id>`, or the GitHub slug of a heading (Korean letters kept). A link `../…` is read from the brief's directory, any other from the repository root. The findings are whole-brief findings (`section: brief` in `waive:`), and `modules` and `imports` are frontmatter keys beside `kind`, `waive` and `touches`. canon does not read another repository and does not check that the code is where `modules:` says; that is the repository's own architecture lint.
 
-On an approved, unedited brief the check never blocks: a missing citation is skipped and a cited anchor, file or module that has disappeared is an advisory. An edit voids the approval and turns every configured blocker back on. `canon briefs get` names the `shape` step for them.
+On an approved, unedited brief the check never blocks: a missing citation is skipped and a cited anchor, file or module that has disappeared is an advisory. An edit of the contract voids the approval and turns every configured blocker back on. `canon briefs get` names the `shape` step for them.
 
 **Done when:** `canon briefs get <slug>` reports the brief approved and
 unchanged since its approval; the human's `canon briefs approve` is the only
@@ -698,12 +709,12 @@ uses, so status and the gate cannot disagree about a gap:
   multi-line included) and fenced code blocks (```` ``` ```` or `~~~`).
   `canon briefs approve` writes it from the human's answer, as
   `Approved: <who> <when> — "<the human's words>" (code tree <id>) (brief sha256:<digest>)`,
-  the digest covering the brief without its `Approved:` lines (the tree marker is outside it; a line without one is read as before). A brief
-  edited after that reads `brief: not approved (<brief> changed after its
-  approval (BRIEF_APPROVAL_STALE))` and names the re-approval
+  the digest of the brief's contract (the tree marker is outside it; a line without one is read as before). A brief
+  whose contract is edited after that reads `brief: not approved (<brief> changed after its
+  approval (BRIEF_APPROVAL_STALE): <sections>)` and names the re-approval
   command: the changed brief needs a new human answer. A line with no
   digest (written before 0.19) stays approved, with an `advisory:` to
-  re-approve so it binds to the text. Fixes and follow-ups
+  re-approve so it binds to the contract. Fixes and follow-ups
   stay in the approved change, so a newly adopted change is a
   new scope: an older change's approval does not cover it. A change from
   an external plan has its brief in the same canon file, with a
@@ -780,7 +791,7 @@ uses, so status and the gate cannot disagree about a gap:
   <c> --approver <the human> --note "<their words>"` ``, or, for an external
   change, ``create <brief> holding a `Source: <proposal>` line, then
   record their words with `canon briefs approve <c> --approver <the
-  human> --note "<their words>"` ``; for a brief edited after its
+  human> --note "<their words>"` ``; for a brief whose contract was edited after its
   approval, ``re-approve with `canon briefs approve <c>` ``.
   It is the subject's only step, whatever its status: nothing suggests
   `canon features create`, `canon scenarios create`, `canon evidence add`, a
@@ -853,7 +864,7 @@ canon `brief.md` or an external `proposal.md`); it is a list with one entry
 per change the subject answers for, in adoption order (0.31). Each entry has
 `change`; `brief`, its canon `.canon/changes/<change>/brief.md`, the one file
 the approval is read from (omitted when the change has no brief to answer);
-`status`: `approved`, `unapproved` or `changed` (edited after its approval);
+`status`: `approved`, `unapproved` or `changed` (its contract was edited after its approval);
 `reason` why the subject answers for it: `tagged` (a scenario it owns is
 tagged `@flow:<change>.*`), `approved` (its brief has an `Approved:` line) or
 `chore`; `briefExists` (always present) whether that file exists (`false` for

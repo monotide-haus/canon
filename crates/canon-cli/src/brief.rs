@@ -401,7 +401,7 @@ pub struct ScopeExempt {
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BriefStatus {
-    /// `approved`, `unapproved` or `changed` (edited after its approval).
+    /// `approved`, `unapproved` or `changed` (its contract was edited after its approval).
     pub status: BriefState,
     /// Why the subject answers for this change ([`Reason`]); `None` for the
     /// newest adopted change of a subject with no governing change.
@@ -457,7 +457,7 @@ pub struct BriefStatus {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reopened: Option<String>,
     /// The approval line has no digest (pre-0.19): approved, but status
-    /// advises re-approving it so it binds to the brief's text.
+    /// advises re-approving it so it binds to the brief's contract.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub legacy_approval: bool,
     /// An approved chore whose approval recorded the code tree that is the
@@ -720,7 +720,7 @@ fn has_approved_line(repo: &Path, change: &ChangeId) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum BriefState {
-    /// An `Approved:` line binds the brief's text (or predates digests).
+    /// An `Approved:` line binds the brief's contract (or predates digests).
     Approved,
     /// No `Approved:` line, or no canon brief yet.
     Unapproved,

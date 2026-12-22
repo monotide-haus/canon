@@ -95,8 +95,12 @@ key the entry has.
   of them. Outside it the reason is `SCOPE_KINDS`.
 - `untouched`: a non-empty list of `deletion`, `contact`, `hands` and `money`; the brief's frontmatter `touches` (a list of the same four
   values, written by the planner and checked against the brief by the independent plan reviewer; `touches: []` says none of them)
-  must hold none of them. A brief with no `touches` key is outside the entry (`SCOPE_UNDECLARED`): add the key, which changes the brief,
-  so it needs a new plan review. A `touches` that holds a listed value is `SCOPE_UNTOUCHED`: a human approves that brief.
+  must hold none of them. A brief with no `touches` key is outside the entry (`SCOPE_UNDECLARED`): add the key. It is outside the
+  brief's contract, so a plan review stands, but one that read no `touches` does not accept the declaration: an independent
+  reviewer records a new plan review, or, once the brief has been approved, a human approves it. A `touches` that holds a listed
+  value is `SCOPE_UNTOUCHED`: a human approves that brief. Approving reviews and approvals record the `touches` they read, and
+  dropping a value later does not release it (nor a workflow trigger that reads a path): once a person or delegate approved,
+  only a new approval accepts a changed list; before that, a new approving plan review does.
 - `when`: a mapping with the one key `cel`, an expression of canon's one CEL dialect over the brief's latest `Change` record. Read
   `record.change_id` and `record.subject_ids` only: `title`, `summary` and `status` are the text of the day the change was imported and
   go stale when the brief is edited. The entry is invalid when the expression does not compile. At approval, an expression that is false,
@@ -113,11 +117,11 @@ changes the policy's digest, so the owner runs `canon policy approve` again befo
 
 A delegation lets an agent approve a brief that another session reviewed, so two parties stand behind the approval. Since 0.56 the
 author is a third party to it too. canon keeps who wrote each brief in `.canon/changes/<slug>/authors.jsonl`, one line per author
-record `{actor, session, digest, at}`: the brief's approval digest (the digest without its `Approved:` lines) and the time. The file sits beside
-`brief.md`, so the brief's digest does not move when a record is added; in remote mode it is a record file of the records commit.
+record `{actor, session, digest, at}`: the brief's approval digest (the digest of its contract, what an approval binds) and the
+time. The file sits beside `brief.md`, so the brief's digest does not move when a record is added; in remote mode it is a record file of the records commit.
 
 - `canon changes create --actor <id> --session <id>` writes the first record, and `canon briefs attribute <slug> --actor <id> --session <id>`
-  appends one when the brief's digest differs from the last record's (nothing otherwise). Both take `--actor` (or `CANON_ACTOR`),
+  appends one when the last record no longer stands for the brief's contract (nothing otherwise). Both take `--actor` (or `CANON_ACTOR`),
   required, and `--session` (or `CANON_SESSION`). The session defaults to the variable the harness sets (`PI_SESSION_ID`, else
   `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`; the first one set wins), and an explicit `--session` or `CANON_SESSION` that
   differs from it is `INPUT_INVALID`, so a session cannot record under another session's id by mistake. Without an actor, or without a
@@ -133,7 +137,7 @@ record `{actor, session, digest, at}`: the brief's approval digest (the digest w
   that an independent reviewer records a new plan review.
 - The order is: `UNATTRIBUTED`, `SELF_APPROVAL` (it needs no review, so an author is told at once), `NO_REVIEW`, `REVIEW_REVISE`,
   `SAME_ACTOR`, `SELF_REVIEW`, `OPEN_BLOCKER`.
-- A brief whose current digest no record carries is refused with `UNATTRIBUTED`, read right after the policy conditions. It was edited
+- A brief whose contract no record carries is refused with `UNATTRIBUTED`, read right after the policy conditions. It was edited
   without `canon briefs attribute`, or the change was created before 0.56 and has no record. A line of `authors.jsonl` that does not
   parse (a merge conflict, a truncated write) is `UNATTRIBUTED` too, naming the line: a lost author cannot approve, and `canon briefs
   attribute` cannot repair it, so the line is fixed or removed in the file. `canon briefs get` and `canon status` show `UNATTRIBUTED`

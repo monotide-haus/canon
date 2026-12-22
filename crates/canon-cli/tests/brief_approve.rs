@@ -569,6 +569,16 @@ fn brief_contract_01_a_materials_edit_and_a_rewrap_keep_the_approval() {
     assert_stands(repo);
 }
 
+/// brief.contract.26: `canon briefs get` still reads an approved brief as approved after a one-line edit in Materials.
+#[test]
+fn brief_contract_26_briefs_get_reads_approved_after_a_one_line_materials_edit() {
+    let dir = approved_repo(&en_brief(MATERIALS));
+    let repo = dir.path();
+    edit(repo, "docs/a.md", "docs/b.md");
+    let shown = json_of(&run(repo, &["briefs", "get", "add-login", "--json"]));
+    assert_eq!(shown["data"]["state"], "approved", "{shown}");
+}
+
 /// brief.contract.02
 #[test]
 fn brief_contract_02_a_digest_shown_before_a_materials_edit_still_records_the_answer() {

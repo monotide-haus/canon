@@ -322,9 +322,9 @@ ids); the human step comes after it. A policy that no longer matches its approva
    (or CANON_ACTOR and CANON_SESSION; the session also defaults to the variable your harness sets, `PI_SESSION_ID`,
    `CLAUDE_SESSION_ID` or `ANTIGRAVITY_CONVERSATION_ID`, and a `--session` that differs from it is refused). It records you as the first author of the brief in
    `.canon/changes/<slug>/authors.jsonl`. After every edit of the brief run `briefs attribute <slug>` (same flags): it appends
-   an author record when the brief's digest changed and writes nothing otherwise; `briefs check` never writes it. A delegated
+   an author record when the brief's contract changed and writes nothing otherwise; `briefs check` never writes it. A delegated
    approval is refused to the actor and the session of every author record (`SELF_APPROVAL`) and when the plan review it rests on is by
-   one of them (`SELF_REVIEW`), and while the brief's current text has no record, or a line of `authors.jsonl` does not parse
+   one of them (`SELF_REVIEW`), and while the brief's contract has no record, or a line of `authors.jsonl` does not parse
    (`UNATTRIBUTED`; `briefs get` names `canon briefs attribute` as your next step, or the line to fix). The change
    writes the brief skeleton `.canon/changes/<slug>/brief.md` and no
    `tasks.md` (`tasks.md` is an optional work note nothing gates on). A
@@ -345,14 +345,23 @@ ids); the human step comes after it. A policy that no longer matches its approva
    An approved change is not parked that way (`subjects unadopt` is refused
    with `APPROVED_BRIEF`): taking an approved change out of the work is the
    human's `changes defer` or `changes drop` (below).
-2. **Write the brief.** Briefs outlive the code that exists today and are
-   read by sessions that did not write them. Intent says what the product
-   does today, in behavior words, and why that is not enough; Desired outcome
-   says what is true afterwards. Describe an interface by its behavior
-   (inputs, outputs, errors), and keep file paths, line numbers and function
-   names out of the sections that decide the work; a `Source: <path>`
-   provenance line is the one exception. A PRD: intent, desired outcome, the user flow as
-   numbered steps `F1`, `F2`, … (sees → does → becomes), step detail per
+2. **Write the brief.** A PRD, and only a PRD: what the user sees and does, and
+   what must hold for them. No internal column or table names, function
+   signatures, migration numbers or lists of touched files: the implementer
+   chooses those, and a brief that fixes them goes stale with the code. Briefs
+   outlive the code that exists today and are read by sessions that did not
+   write them. Intent says what the product does today, in behavior words, and
+   why that is not enough; Desired outcome says what is true afterwards.
+   Describe an interface by its behavior (inputs, outputs, errors). Provenance
+   goes on one `Source: <path>` line above the first section, and links to what
+   the change reads under `## Materials`. In every other section, and above the
+   first one, `briefs check` blocks a draft that cites code: a file name, a
+   path, a dotted, snake-case or camel-case name or a name with parentheses
+   (`prose.code-citation`; no waive clears it; a camel-case word in plain text
+   passes). A name the user types or reads, such as an exported file or Node.js,
+   goes on one `User names:` line in a contract section, which the human signs
+   and the plan reviewer judges. The sections: intent, desired outcome, the user
+   flow as numbered steps `F1`, `F2`, … (sees → does → becomes), step detail per
    step, acceptance per step with its failure path, questions and
    assumptions, out of scope. Write it in the language of the request, or
    the `language:` of `canon.yaml` when it is set (`briefs check` detects the
@@ -365,7 +374,7 @@ ids); the human step comes after it. A policy that no longer matches its approva
    `brief.md` whose `Source: <path>` line points at the plan; canon never
    edits the plan.
 3. **Check it.** `briefs check` (read-only) lists findings: fix every blocker
-   (structure) before you stop. Four optional refinement passes, each
+   (structure, code citations) before you stop. Four optional refinement passes, each
    standing alone and none needing another first; the text of each is
    `canon skills get <name>`:
    - `brief-shape`: structure (sections, order, leftover template text).
@@ -384,7 +393,7 @@ ids); the human step comes after it. A policy that no longer matches its approva
    `meta.next` name the step), the polish pass is required before the human
    stop: follow `canon skills get brief-polish` and rerun `briefs check` until
    the advisories are gone or each remaining one is waived with a reason.
-   It never blocks approval, but you do not hand the human a brief with
+   It never blocks approval (`prose.code-citation` does: it is a blocker), but you do not hand the human a brief with
    unexamined advisories.
 4. **Show, ask, count only an explicit approval.** Build nothing for that
    scope (no scenarios, code or evidence) until the human has answered. The
@@ -431,7 +440,7 @@ ids); the human step comes after it. A policy that no longer matches its approva
    show` and the dashboard name it. Never approve in their name without their
    answer, never write the answer for them, and never edit the policy to make
    the gate pass. A digest that differs from the brief now
-   (`RELAY_DIGEST_STALE`) means the brief changed after they saw it: show
+   (`RELAY_DIGEST_STALE`) means the brief's contract changed after they saw it: show
    it again and ask again; nothing was written. Without `--relayed-via` the call is
    `ACTOR_DENIED`; with it and no role declared, `INPUT_INVALID` (`MISSING_ARGUMENT`). When `canon.yaml`
    turns relaying off (`approval: { relay: deny }`), the refusal names that key:
@@ -444,25 +453,33 @@ ids); the human step comes after it. A policy that no longer matches its approva
    `--actor <your actor id>`, which `divergences accept` already requires): show what is approved (the policy file, the divergent
    evidence with its reason and tracking reference, the migrate plan), ask,
    count only an explicit approval, then record with the relay option.
-   `canon briefs get <slug>` then reports `state: approved`. A brief edited
-   after its approval is not approved (`BRIEF_APPROVAL_STALE`): it
-   needs a new answer, shown and asked again, and a new `briefs approve`. A follow-up that
-   adds or changes a step of the brief is a scope change and needs a new
-   answer.
+   `canon briefs get <slug>` then reports `state: approved`. **What an approval
+   binds:** the brief's contract, which is its kind and the sections Intent,
+   Desired outcome, User flow, Step detail, Acceptance, Questions and
+   assumptions and Out of scope (a chore also Category, Invariants and Checks),
+   and every section the repository requires, `## Materials` apart. Materials,
+   the title, the frontmatter, the one `Source:` line above the first section,
+   blank lines, wrapping and repeated spaces are outside it: editing them keeps
+   the approval and its plan review. Any other edit voids it
+   (`BRIEF_APPROVAL_STALE`, naming the sections): it needs a new answer, shown
+   and asked again, and a new `briefs approve`. A follow-up that adds or changes
+   a step of the brief is a scope change and needs a new answer.
 
 When the owner delegated the approval (`delegation:` in the approved policy; `canon status` and `canon briefs get` say so), a clean
 brief does not wait for a human: an independent reviewer records a plan review (`canon reviews brief`), and on `revise` or an open
 `blocker` you fix the brief, run `canon briefs check`, close the findings (`canon findings close <slug>_<n>_<k>
 --disposition fixed`, or `rejected --reason "<why>"` for a finding you do not accept), and a new independent reviewer records the
-next round. The earlier round no longer counts once the brief changes. After round 3 with P0 or P1 findings still open, stop and
+next round. The earlier round no longer counts once the brief's contract changes; after a fix outside it (Materials, a waive, other frontmatter) the verdict still stands, so the reviewer closes the findings and records the next round. After round 3 with P0 or P1 findings still open, stop and
 report to the owner. The orchestrator then approves with `canon briefs approve <slug> --as orchestrator --actor <id> --delegated`.
 
 Write the brief's frontmatter `touches` (0.53) from what the brief says: a list of `deletion` (it deletes or retires data, or a
 feature, command, option or record kind users used; a chore that removes an internal source file is not that), `contact` (it
 sends a message, mail, public issue or post to a person), `hands` (a step only the owner can do: run on a device, log in, click an
 approval) and `money` (a paid service, a purchased limit, a payment setting). `touches: []` says none of the four; no key says
-nothing was declared, and a `delegation:` entry with `untouched` refuses such a brief (`SCOPE_UNDECLARED`) until you add the key, which
-changes the brief and needs a new plan review. `canon changes create` never writes `touches` for you: read the brief, then write it.
+nothing was declared, and a `delegation:` entry with `untouched` refuses such a brief (`SCOPE_UNDECLARED`) until you add the key. The
+key is outside the contract, so a plan review stands, but one that read no `touches` does not accept the declaration: a new plan
+review does, or, once the brief has been approved, only a new approval by the human. No later edit drops a value an approval or
+approving plan review read. `canon changes create` never writes `touches` for you: read the brief, then write it.
 A brief outside the entry's scope (`SCOPE_KINDS`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`) waits for the human.
 
 When no human can answer one of the brief's questions, write the question

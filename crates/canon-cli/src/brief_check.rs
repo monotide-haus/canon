@@ -52,9 +52,9 @@
 //!   `prose.length` reads every section that has a budget. A rule applies
 //!   in the language its section is written in
 //!   ([`crate::language::for_brief`], [`crate::language::section_language`]):
-//!   `zh` text gets the structure rules and no prose rules; `ja` text gets the Japanese lists, `prose.ja-ending` (one style per section) and `prose.ja-wording`. A
-//!   `Source: <path>` line is exempt from every prose rule, and so is the
-//!   `Approved:` line.
+//!   `zh` text gets the structure rules and no prose rule but `prose.code-citation`; `ja` text gets the Japanese lists, `prose.ja-ending` (one style per section) and `prose.ja-wording`. The
+//!   sentence rules read no `Source: <path>` or `Approved:` line; `prose.code-citation` reads every contract line, so
+//!   of those it skips only the one `Source:` line above the first section and canon's approval line.
 //! - **`brief.legacy` (advisory)**: a brief with fewer than two known section
 //!   headings (every brief before 0.19) is read as before; no other rule
 //!   applies to it.
@@ -84,9 +84,9 @@
 //! never a silent section-wide waiver; a frontmatter that is not YAML, or has
 //! a key canon does not know, is `brief.frontmatter-invalid` and no waiver of
 //! it is read. A finding about the whole brief (no section: the total of
-//! `prose.length`) is waived with the section key `brief`. The approval digest
-//! covers the frontmatter, so a waiver added after the approval is a change
-//! after the approval.
+//! `prose.length`) is waived with the section key `brief`. The frontmatter is
+//! outside the contract (0.62), so a waiver added after the approval keeps it.
+//! No waiver clears `prose.code-citation` or `brief.stray-heading` on a draft.
 //!
 //! # Flow coverage
 //! The flow rules read scenarios through [`flow_scenarios`], the one
@@ -3418,7 +3418,7 @@ pub fn status_report(
 }
 
 /// Emits blocker `brief.unattributed` on an unapproved brief in a repo with `delegation:` when `authors.jsonl` is unreadable,
-/// corrupt, or carries no record for the brief's current digest.
+/// corrupt, or carries no record that stands for the brief.
 fn unattributed_finding(
     repo: &Path,
     change: &ChangeId,
@@ -3561,7 +3561,7 @@ pub struct Step {
 }
 
 /// The `approve` step: `fresh` when the brief was never approved, the
-/// re-approval when its text changed after the approval (0.19 D3).
+/// re-approval when its contract changed after the approval (0.19 D3, 0.62).
 fn approve_step(ev: &Evaluation, fresh: &str) -> Step {
     let why = if let crate::brief::Approval::Changed { changes, .. } = &ev.approval {
         let named = changes

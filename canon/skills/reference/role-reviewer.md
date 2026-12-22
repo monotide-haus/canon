@@ -451,6 +451,11 @@ for a paid service or payment. A value the brief needs and `touches` lacks, or a
 `blocker`: canon cannot verify the declaration, so a wrong `touches` lets a brief past the delegation's `untouched` scope. A
 `delegation:` entry with `untouched` refuses a brief with no `touches` at all.
 
+The brief is a PRD only, and `briefs check` cannot judge every name. Read each name on its `User names:` line and each
+camel-case word written in plain text: it must be one the user types or reads (an exported file, a product), never an
+internal column, function or module. Such a name, or a column name, function signature, migration number or file list
+outside `## Materials`, is a defect you record.
+
 Record every defect with `canon findings create --change add-login --review <review id> --round 1 --seq <k> --severity <s>`
 (`--introduced-unknown` for a new blocker or should-fix). The `review id` is in the output. Severity follows your priority:
 
@@ -460,9 +465,10 @@ Record every defect with `canon findings create --change add-login --review <rev
 | P2 | `should-fix` |
 | P3 | `note` |
 
-`--verdict approve` is for a brief with no P0 or P1 left in your view; `revise` otherwise. The review counts only while the brief's
-digest is the one you read: when the planner edits the brief, record the next round (`--round 2`) on the new digest. A digest that is
-not the brief's now is `RELAY_DIGEST_STALE` and nothing is written. Without `reviews:` in `.canon/policy.yaml` canon counts no rounds:
+`--verdict approve` is for a brief with no P0 or P1 left in your view; `revise` otherwise. The review counts while the brief's
+contract is the one you read: when the planner edits a decision section, record the next round (`--round 2`) on the new digest.
+A fix outside the contract (Materials, a waive, other frontmatter) leaves the digest as it was: close the findings and record
+the next round on it. A digest that is not the brief's now is `RELAY_DIGEST_STALE` and nothing is written. Without `reviews:` in `.canon/policy.yaml` canon counts no rounds:
 after round 3 with P0 or P1 findings still open, the orchestrator stops and reports to the owner. With `reviews: { max_rounds: <n> }`
 (the starter policy of `canon init` sets 3) canon counts the rounds of each stage, plan reviews and plan-stage findings together:
 a round past `<n>` is refused (`REVIEW_ROUND_CONFLICT`, reason `OVER_CAP`) until the human decides and the round is recorded with

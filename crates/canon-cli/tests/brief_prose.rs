@@ -3,10 +3,12 @@
 //! the six rules that read one mechanism each, against the built `canon`
 //! binary and the public fixture briefs in `tests/fixtures/briefs/`
 //! (invented products; the Korean ones are written in the style the
-//! mechanisms were measured on).
+//! mechanisms were measured on). `brief.codecite.01` … `.16` (0.62): a
+//! draft that cites code is blocked, at the end of this file.
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+mod support;
 use std::path::Path;
 use std::process::Output;
 
@@ -207,8 +209,8 @@ fn authoring_brief_check_01_a_brief_is_judged_in_the_language_it_is_written_in()
     let (code, report) = check(dir.path());
     assert_eq!(
         (code, report["language"].as_str()),
-        (0, Some("ko")),
-        "advisories never fail the check"
+        (1, Some("ko")),
+        "the code it cites blocks the draft"
     );
     assert!(
         !hits(&report, "prose.ko-ending").is_empty()
@@ -227,7 +229,7 @@ fn authoring_brief_check_02_a_configured_language_overrides_and_a_disagreeing_te
     let dir = repo_with_change(Some("en"));
     write_brief(dir.path(), &fixture("bad-ko-tidepool.md"));
     let (code, report) = check(dir.path());
-    assert_eq!(code, 0, "{report}");
+    assert_eq!(code, 1, "{report}");
     assert_eq!(
         (
             report["language"].as_str(),
@@ -394,9 +396,10 @@ fn cjk_brief(
 }
 
 /// authoring.brief-check.04: Chinese text is named, gets the structure
-/// rules and no prose rules (Japanese has its own, scenarios `.26`-`.33`).
+/// rules and no prose rule but the code citation (Japanese has its own,
+/// scenarios `.26`-`.33`).
 #[test]
-fn authoring_brief_check_04_chinese_script_is_named_and_gets_no_prose_rules() {
+fn authoring_brief_check_04_chinese_script_is_named_and_gets_no_prose_rules_but_the_code_citation() {
     let zh = cjk_brief(
         "团队成员在选择会议时间时看不到谁有空，因此很难找到合适的时间。按照 2026-10-01 会议上定下的方案，组织者选择时段时显示每位受邀者的忙碌时段。",
         "组织者打开时段选择器后可以看到所有受邀者的忙碌时段，并一次选定空闲时段。 ==**不显示事件标题。**==",
@@ -417,8 +420,8 @@ fn authoring_brief_check_04_chinese_script_is_named_and_gets_no_prose_rules() {
     );
     assert_eq!(
         rules(&report),
-        Vec::<String>::new(),
-        "no prose rule reads zh text: {report}"
+        ["prose.code-citation"],
+        "no prose rule but the code citation reads zh text: {report}"
     );
 
     // The structure rules still apply to it.
@@ -440,7 +443,7 @@ fn authoring_brief_check_04_chinese_script_is_named_and_gets_no_prose_rules() {
 
 /// authoring.brief-check.05: Intent and Questions get the phrase rules
 /// and the new rules; length, paragraph and key-sentence rules stay on
-/// the normative sections; out of scope is not judged.
+/// the normative sections; out of scope is judged for the code it cites alone.
 #[test]
 fn authoring_brief_check_05_intent_and_questions_are_judged_with_the_style_rules() {
     let en = fixture("good-en-cobalt.md");
@@ -485,15 +488,16 @@ fn authoring_brief_check_05_intent_and_questions_are_judged_with_the_style_rules
         !questions.contains(&"prose.decision-history".to_string()),
         "a question may name when something was decided: {questions:?}"
     );
-    assert!(
-        rules_in(&report, "out-of-scope").is_empty(),
-        "out of scope is not judged, not even for length: {report}"
+    assert_eq!(
+        rules_in(&report, "out-of-scope"),
+        ["prose.code-citation"],
+        "out of scope is judged for the code it cites alone, not even for length: {report}"
     );
 }
 
 /// authoring.brief-check.06: `prose.code-citation` names the path,
-/// `path:line` or identifier it matched; a `Source:` line and UI text
-/// are not citations.
+/// `path:line` or identifier it matched; the one `Source:` line above the
+/// first section and UI text are not citations.
 #[test]
 fn authoring_brief_check_06_a_code_citation_is_flagged_and_provenance_goes_on_one_source_line() {
     let en = fixture("good-en-cobalt.md");
@@ -508,11 +512,11 @@ fn authoring_brief_check_06_a_code_citation_is_flagged_and_provenance_goes_on_on
         "{matched}"
     );
 
-    // The same file on a `Source:` line, and UI text in the flow, are not citations.
+    // The same file on the `Source:` line above the first section, and UI text in the flow, are not citations.
     let sourced = swap(
         &en,
-        "### F2 No shared calendar",
-        "Source: src/calendar/blocks.ts:42\n\n### F2 No shared calendar",
+        "## Intent",
+        "Source: src/calendar/blocks.ts:42\n\n## Intent",
     );
     let sourced = swap(
         &sourced,
@@ -521,32 +525,41 @@ fn authoring_brief_check_06_a_code_citation_is_flagged_and_provenance_goes_on_on
     );
     assert!(
         hits(&judged(None, &sourced), "prose.code-citation").is_empty(),
-        "a Source line inside a judged section is exempt"
+        "the Source line above the first section is exempt"
     );
-    // Without the exemption the same line in the same section is a citation.
-    let unsourced = swap(
-        &en,
-        "### F2 No shared calendar",
-        "Provenance: src/calendar/blocks.ts:42\n\n### F2 No shared calendar",
-    );
-    assert_eq!(
-        hits(&judged(None, &unsourced), "prose.code-citation").len(),
-        1
-    );
-    // A command, a slash between words and product names are not citations.
-    let commands = swap(&en, "- The invitee row shows the label and no blocks.", "- Run `canon brief check`, read/write access, src/dst pairs, an `iPhone` user and Next.js pages show the label and no blocks.");
+    // Inside a section the same line is a citation, as any other line is.
+    for line in [
+        "Source: src/calendar/blocks.ts:42",
+        "Provenance: src/calendar/blocks.ts:42",
+    ] {
+        let inside = swap(
+            &en,
+            "### F2 No shared calendar",
+            &format!("{line}\n\n### F2 No shared calendar"),
+        );
+        assert_eq!(
+            hits(&judged(None, &inside), "prose.code-citation").len(),
+            1,
+            "{line}"
+        );
+    }
+    // A command, a slash between words and a name written with a capital are not citations.
+    let commands = swap(&en, "- The invitee row shows the label and no blocks.", "- Run `canon brief check`, read/write access, src/dst pairs and an `iPhone` user on GitHub show the label and no blocks.");
     assert!(hits(&judged(None, &commands), "prose.code-citation").is_empty());
-    let app = swap(
-        &en,
-        "- The invitee row shows the label and no blocks.",
-        "- The pick is saved by App.js as usual.",
-    );
-    assert_eq!(
-        hits(&judged(None, &app), "prose.code-citation").len(),
-        1,
-        "App.js is a file; Next.js above is a product"
-    );
-    let ko_slash = swap(&fixture("good-ko-lantern.md"), "- 반납함은 책 태그를 읽고 대출 목록에서 해당 책을 지운다.", "- 문자/메일 알림과 Next.js로 만든 화면에서 반납함은 책 태그를 읽고 대출 목록에서 해당 책을 지운다.");
+    // A product written like a file reads as one.
+    for product in ["App.js", "Next.js"] {
+        let app = swap(
+            &en,
+            "- The invitee row shows the label and no blocks.",
+            &format!("- The pick is saved by {product} as usual."),
+        );
+        assert_eq!(
+            hits(&judged(None, &app), "prose.code-citation").len(),
+            1,
+            "{product}"
+        );
+    }
+    let ko_slash = swap(&fixture("good-ko-lantern.md"), "- 반납함은 책 태그를 읽고 대출 목록에서 해당 책을 지운다.", "- 문자/메일 알림과 iOS 화면에서 반납함은 책 태그를 읽고 대출 목록에서 해당 책을 지운다.");
     assert!(hits(&judged(None, &ko_slash), "prose.code-citation").is_empty());
 
     // Korean sentences cite the same way.
@@ -804,16 +817,16 @@ fn authoring_brief_check_11_a_section_or_brief_over_its_character_budget_is_flag
     assert!(rules_in(&judged(None, &long_scope), "out-of-scope").is_empty());
 }
 
-/// authoring.brief-check.12: each new rule is waived with the existing
+/// authoring.brief-check.12: each new advisory rule is waived with the existing
 /// waiver comment; the whole-brief length finding with section key `brief`.
 #[test]
-fn authoring_brief_check_12_a_waiver_clears_each_new_rule_in_its_section() {
+fn authoring_brief_check_12_a_waiver_clears_each_new_advisory_rule_in_its_section() {
     let report = judged(None, &fixture("bad-ko-tidepool.md"));
     let mut text = fixture("bad-ko-tidepool.md");
     let mut waived = Vec::new();
     for f in findings(&report) {
         let rule = f["rule"].as_str().unwrap();
-        if !NEW_RULES.contains(&rule) {
+        if !NEW_RULES.contains(&rule) || rule == "prose.code-citation" {
             continue;
         }
         let section = f["section"].as_str().unwrap_or("brief");
@@ -822,14 +835,22 @@ fn authoring_brief_check_12_a_waiver_clears_each_new_rule_in_its_section() {
             waived.push((rule.to_string(), section.to_string()));
         }
     }
-    for rule in NEW_RULES {
+    for rule in NEW_RULES
+        .into_iter()
+        .filter(|rule| *rule != "prose.code-citation")
+    {
         assert!(
             waived.iter().any(|(r, _)| r == rule),
             "the bad fixture shows {rule}: {waived:?}"
         );
     }
     let report = judged(None, &text);
-    assert_eq!(new_rules(&report), Vec::<String>::new(), "{report}");
+    assert!(
+        new_rules(&report)
+            .iter()
+            .all(|rule| rule == "prose.code-citation"),
+        "{report}"
+    );
     assert!(
         report["waivers"]
             .as_array()
@@ -1546,4 +1567,528 @@ fn authoring_brief_check_33_a_korean_section_of_a_japanese_brief_gets_the_korean
         "{report}"
     );
     assert!(rules_in(&report, "intent").is_empty(), "{report}");
+}
+
+// ─────────────────────────────── brief.codecite (0.62, F5) ───────────────────────────────
+
+const CITATION: &str = "prose.code-citation";
+const STRAY: &str = "brief.stray-heading";
+/// The last line of the good English brief's step detail.
+const DETAIL_END: &str = "- The organizer's pick is saved as usual.";
+
+/// The good English brief with `lines` at the end of its step detail.
+fn with_detail(lines: &str) -> String {
+    swap(
+        &fixture("good-en-cobalt.md"),
+        DETAIL_END,
+        &format!("{DETAIL_END}\n{lines}"),
+    )
+}
+
+/// `text` with the line that lists `names`, under Out of scope.
+fn listing(text: &str, names: &str) -> String {
+    swap(
+        text,
+        "Recurring meetings.",
+        &format!("Recurring meetings.\n\nUser names: {names}"),
+    )
+}
+
+/// `briefs check` of `text` in a fresh repo.
+fn checked(text: &str) -> (i32, Value) {
+    let dir = repo_with_change(None);
+    write_brief(dir.path(), text);
+    check(dir.path())
+}
+
+/// `(section, matched)` of each code citation, in file order.
+fn cites(report: &Value) -> Vec<(&str, &str)> {
+    hits(report, CITATION)
+        .into_iter()
+        .map(|f| {
+            (
+                f["section"].as_str().unwrap_or("brief"),
+                f["matched"].as_str().unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// The heading of each stray-heading finding, in file order.
+fn strays(report: &Value) -> Vec<&str> {
+    hits(report, STRAY)
+        .into_iter()
+        .map(|f| f["excerpt"].as_str().unwrap())
+        .collect()
+}
+
+fn read_brief(repo: &Path) -> String {
+    std::fs::read_to_string(repo.join(".canon/changes/add-login/brief.md")).unwrap()
+}
+
+/// Makes `repo` a git work tree with one commit, which an approval and the ship judgement read.
+fn git_seed(repo: &Path) {
+    for args in [
+        &["init", "-q", "-b", "main"][..],
+        &["config", "user.name", "t"],
+        &["config", "user.email", "t@example.com"],
+        &["commit", "-q", "--allow-empty", "-m", "x"],
+    ] {
+        let out = std::process::Command::new("git")
+            .args(args)
+            .current_dir(repo)
+            .output()
+            .expect("spawn git");
+        assert!(out.status.success(), "git {args:?}: {}", stderr(&out));
+    }
+}
+
+fn approve(repo: &Path) {
+    ok(
+        repo,
+        &[
+            "briefs",
+            "approve",
+            "add-login",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+        ],
+    );
+}
+
+/// The `data` of `briefs get add-login --json`, with `extra` arguments.
+fn get(repo: &Path, extra: &[&str]) -> Value {
+    let mut args = vec!["briefs", "get", "add-login", "--json"];
+    args.extend(extra);
+    let json: Value = serde_json::from_str(&stdout(&ok(repo, &args))).unwrap();
+    json["data"].clone()
+}
+
+/// One more version of subject `demo`, `shipped` with `add-login` on its change list, as a move to shipped leaves it.
+fn plant_shipped(repo: &Path) {
+    use sha2::Digest as _;
+    let dir = repo.join(".canon/ledger/kind=subject");
+    let mut version = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|entry| {
+            let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+            serde_json::from_str::<Value>(&text).unwrap()
+        })
+        .max_by_key(|version| version["at"].as_str().map(str::to_string))
+        .expect("the subject has a version");
+    version["status"] = "shipped".into();
+    version["at"] = chrono::Utc::now()
+        .to_rfc3339_opts(chrono::SecondsFormat::Micros, true)
+        .into();
+    version["change_ids"] = serde_json::json!(["add-login"]);
+    canon_store::envelope_check::seal_record(canon_model::RecordKind::Subject, &mut version)
+        .unwrap();
+    let name: String = sha2::Sha256::digest(serde_json::to_vec(&version).unwrap())
+        .iter()
+        .take(4)
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    std::fs::write(
+        dir.join(format!("demo_{name}.json")),
+        serde_json::to_string_pretty(&version).unwrap(),
+    )
+    .unwrap();
+}
+
+/// brief.codecite.01 (F5): a data file with a directory blocks until the `User names:` line lists it.
+#[test]
+fn brief_codecite_01_a_listed_export_path_passes_and_an_unlisted_one_blocks() {
+    let text = with_detail("- The organizer can export the preview to exports/weekly/busy.csv.");
+    let (code, report) = checked(&text);
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(
+        cites(&report),
+        [("detail", "exports/weekly/busy.csv")],
+        "{report}"
+    );
+    assert_eq!(hits(&report, CITATION)[0]["severity"], "blocker");
+
+    let (code, report) = checked(&listing(&text, "`exports/weekly/busy.csv`"));
+    assert_eq!(code, 0, "{report}");
+    assert!(cites(&report).is_empty(), "{report}");
+}
+
+/// brief.codecite.02 (F5, failure path): a snake-case column in a fenced block blocks.
+#[test]
+fn brief_codecite_02_a_snake_case_column_in_a_fenced_block_blocks() {
+    let (code, report) = checked(&with_detail("\n```sql\nbusy_from\n```"));
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(cites(&report), [("detail", "busy_from")], "{report}");
+}
+
+/// brief.codecite.03 (F5, failure path): a waive of the rule on a draft is invalid and clears nothing.
+#[test]
+fn brief_codecite_03_a_waive_on_a_draft_is_invalid_and_clears_nothing() {
+    for (lines, cited) in [
+        (
+            "- The organizer can export the preview to exports/weekly/busy.csv.",
+            "exports/weekly/busy.csv",
+        ),
+        ("\n```sql\nbusy_from\n```", "busy_from"),
+    ] {
+        let text = waive(
+            &with_detail(lines),
+            CITATION,
+            "detail",
+            "quoted from the ticket",
+            None,
+        );
+        let (code, report) = checked(&text);
+        assert_eq!(code, 1, "{report}");
+        assert_eq!(cites(&report), [("detail", cited)], "{report}");
+        assert_eq!(hits(&report, "brief.waiver-invalid").len(), 1, "{report}");
+        assert_eq!(report["waivers"], serde_json::json!([]), "{report}");
+    }
+}
+
+/// brief.codecite.04 (F5, failure path): a path with a directory and a programming-language extension is never listable.
+#[test]
+fn brief_codecite_04_a_listed_program_source_path_still_blocks() {
+    let text = with_detail("- The preview is drawn by src/calendar/blocks.ts.");
+    let (code, report) = checked(&listing(&text, "src/calendar/blocks.ts"));
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(
+        cites(&report),
+        [
+            ("detail", "src/calendar/blocks.ts"),
+            ("out-of-scope", "src/calendar/blocks.ts")
+        ],
+        "the line that lists it cites it too: {report}"
+    );
+}
+
+/// brief.codecite.05 (F5, failure path): a path with a line number is never listable, though the path alone is.
+#[test]
+fn brief_codecite_05_a_path_with_a_line_number_is_never_listed() {
+    let text = with_detail("- The log names exports/busy.csv:12.");
+    let (code, report) = checked(&listing(&text, "exports/busy.csv, exports/busy.csv:12"));
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(
+        cites(&report),
+        [
+            ("detail", "exports/busy.csv:12"),
+            ("out-of-scope", "exports/busy.csv:12")
+        ],
+        "{report}"
+    );
+}
+
+/// brief.codecite.06 (F5): an approved brief that cites code passes and its waive stays valid; once an edit voids the
+/// approval the whole brief answers for it.
+#[test]
+fn brief_codecite_06_an_approved_citing_brief_passes_and_its_waive_stays_valid() {
+    let dir = repo_with_change(None);
+    let repo = dir.path();
+    let text = waive(
+        &with_detail("- The preview is drawn by `BusyGrid.paint()`."),
+        CITATION,
+        "detail",
+        "quoted from the ticket",
+        None,
+    );
+    write_brief(repo, &text);
+    support::seed_approved_change_state(repo, "add-login", &text);
+    let (code, report) = check(repo);
+    assert_eq!(
+        (code, report["approved"].as_bool()),
+        (0, Some(true)),
+        "{report}"
+    );
+    assert!(cites(&report).is_empty(), "{report}");
+    assert!(hits(&report, "brief.waiver-invalid").is_empty(), "{report}");
+    assert_eq!(report["waivers"][0]["applied"], true, "{report}");
+
+    write_brief(
+        repo,
+        &swap(&text, "within two seconds", "within three seconds"),
+    );
+    let (code, report) = check(repo);
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(
+        cites(&report),
+        [("detail", "BusyGrid.paint()")],
+        "{report}"
+    );
+    assert_eq!(hits(&report, "brief.waiver-invalid").len(), 1, "{report}");
+}
+
+/// brief.codecite.07 (F5): a shipped brief skips the code-citation and stray-heading blockers, its approval void or not.
+#[test]
+fn brief_codecite_07_a_shipped_brief_skips_the_draft_blockers() {
+    let dir = repo_with_change(None);
+    let repo = dir.path();
+    git_seed(repo);
+    write_brief(repo, &fixture("good-en-cobalt.md"));
+    approve(repo);
+    let edited = swap(
+        &read_brief(repo),
+        "## Intent",
+        "## Rollout\n\nEveryone.\n\n## Intent",
+    );
+    let edited = swap(
+        &edited,
+        DETAIL_END,
+        &format!("{DETAIL_END}\n- The preview is drawn by `BusyGrid.paint()`."),
+    );
+    write_brief(repo, &edited);
+    let (_, report) = check(repo);
+    assert_eq!(
+        cites(&report),
+        [("detail", "BusyGrid.paint()")],
+        "{report}"
+    );
+    assert_eq!(strays(&report), ["## Rollout"], "{report}");
+
+    plant_shipped(repo);
+    let (_, report) = check(repo);
+    assert_eq!(report["approved"], false, "the approval stays void: {report}");
+    assert!(
+        cites(&report).is_empty() && strays(&report).is_empty(),
+        "{report}"
+    );
+}
+
+/// brief.codecite.08 (F5): canon's own file names, settings keys, error codes and option keys pass unlisted.
+#[test]
+fn brief_codecite_08_canon_names_pass_unlisted() {
+    let text = with_detail("- Run `canon briefs check` and read canon.yaml and .canon/changes/add-login/brief.md.\n- With briefs.require_refs on, a stale approval answers BRIEF_APPROVAL_STALE and takes `planDigest`.\n- The tide.require_refs switch stays off.");
+    let (code, report) = checked(&text);
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(
+        cites(&report),
+        [("detail", "tide.require_refs")],
+        "only the name that is not canon's: {report}"
+    );
+}
+
+/// brief.codecite.09 (F5): a plain camel-case word passes; with parentheses, or in code, it blocks.
+#[test]
+fn brief_codecite_09_plain_camel_case_passes_and_a_call_blocks() {
+    let text = with_detail("- The organizer connects GitHub to the picker.\n- The picker keeps holdTimer running.\n- The picker then calls holdTimer() once.\n- The `slotPicker` label stays.");
+    let (code, report) = checked(&text);
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(
+        cites(&report),
+        [("detail", "holdTimer()"), ("detail", "slotPicker")],
+        "{report}"
+    );
+}
+
+/// brief.codecite.10 (F5): comments, table cells, out of scope and the text above the first section are judged; Materials
+/// is not.
+#[test]
+fn brief_codecite_10_every_part_but_materials_is_judged() {
+    let text = swap(
+        &with_detail("\n| Column | Meaning |\n|---|---|\n| busy_from | when |"),
+        "# Shared calendar: busy-time preview\n",
+        "# Shared calendar: busy-time preview\n\nTracks the invite_row state.\n",
+    );
+    let text = swap(
+        &text,
+        "## Desired outcome",
+        "<!-- see slot_picker -->\n\n## Desired outcome",
+    );
+    let text = swap(
+        &text,
+        "Recurring meetings.",
+        "Recurring meetings, not the rrule_parser.\n\n## Materials\n\n- src/calendar/blocks.ts:42 and `materials_only`",
+    );
+    let (code, report) = checked(&text);
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(
+        cites(&report),
+        [
+            ("brief", "invite_row"),
+            ("intent", "slot_picker"),
+            ("detail", "busy_from"),
+            ("out-of-scope", "rrule_parser")
+        ],
+        "{report}"
+    );
+}
+
+/// brief.codecite.11 (F5, failure path): a `##` heading no contract section holds blocks a draft and takes no waive; one
+/// the repository requires is a section.
+#[test]
+fn brief_codecite_11_a_stray_heading_blocks_and_takes_no_waive() {
+    let text = swap(
+        &fixture("good-en-cobalt.md"),
+        "## Intent",
+        "## Notes\n\nScratch.\n\n## Intent",
+    );
+    // Inside a section a `##` heading is that section's text; under Materials it is in no contract section.
+    let text = swap(
+        &text,
+        "Recurring meetings.",
+        "Recurring meetings.\n\n## Rollout\n\nEveryone at once.\n\n## Materials\n\n## Links\n\nNone.",
+    );
+    let dir = repo_with_change(None);
+    write_brief(
+        dir.path(),
+        &waive(&text, STRAY, "brief", "draft notes", None),
+    );
+    let (code, report) = check(dir.path());
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(strays(&report), ["## Notes", "## Links"], "{report}");
+    assert_eq!(hits(&report, "brief.waiver-invalid").len(), 1, "{report}");
+
+    let config = dir.path().join("canon.yaml");
+    let mut yaml = std::fs::read_to_string(&config).unwrap();
+    yaml.push_str("\nbriefs:\n  require_refs:\n    conditional:\n      - id: extra\n        when_touches: [\"infra/**\"]\n        required_sections: [Links]\n");
+    std::fs::write(&config, yaml).unwrap();
+    write_brief(dir.path(), &text);
+    let (_, report) = check(dir.path());
+    assert_eq!(strays(&report), ["## Notes"], "{report}");
+}
+
+/// brief.codecite.12 (F5): a product written like a file blocks until listed.
+#[test]
+fn brief_codecite_12_a_file_like_product_blocks_until_listed() {
+    let text = with_detail("- The invitee page is served by Node.js.");
+    let (code, report) = checked(&text);
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(cites(&report), [("detail", "Node.js")], "{report}");
+
+    let (code, report) = checked(&listing(&text, "Node.js"));
+    assert_eq!(code, 0, "{report}");
+    assert!(cites(&report).is_empty(), "{report}");
+}
+
+/// brief.codecite.13 (F5, failure path): one `User names:` line of a contract section lists names; a second line, or one
+/// above the first section, lists nothing.
+#[test]
+fn brief_codecite_13_only_one_user_names_line_lists_names() {
+    let text = with_detail("- The page is served by Node.js and App.js.\n\nUser names: Node.js");
+    let (_, report) = checked(&listing(&text, "App.js"));
+    assert_eq!(
+        cites(&report),
+        [("detail", "App.js"), ("out-of-scope", "App.js")],
+        "{report}"
+    );
+
+    let above = swap(
+        &with_detail("- The page is served by Node.js."),
+        "## Intent",
+        "User names: Node.js\n\n## Intent",
+    );
+    let (_, report) = checked(&above);
+    assert_eq!(
+        cites(&report),
+        [("brief", "Node.js"), ("detail", "Node.js")],
+        "{report}"
+    );
+}
+
+/// brief.codecite.14 (F5): `briefs get --body` prints the contract's digest, the one the approval then records.
+#[test]
+fn brief_codecite_14_the_body_digest_is_the_contracts_and_the_approval_records_it() {
+    let dir = repo_with_change(None);
+    let repo = dir.path();
+    git_seed(repo);
+    let text = fixture("good-en-cobalt.md");
+    let digest_of = |text: &str| {
+        write_brief(repo, text);
+        get(repo, &["--body"])["digest"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let digest = digest_of(&text);
+    assert_eq!(
+        digest_of(&format!("{text}\n## Materials\n\n- The first sketch.\n")),
+        digest
+    );
+    assert_ne!(
+        digest_of(&swap(&text, "within two seconds", "within three seconds")),
+        digest
+    );
+
+    write_brief(repo, &text);
+    approve(repo);
+    let approved = read_brief(repo);
+    assert!(
+        approved.contains(&format!("(brief {digest})")),
+        "{approved}"
+    );
+}
+
+/// brief.codecite.15 (F2): `briefs get` of a brief edited after its approval names the changed sections, until restored.
+#[test]
+fn brief_codecite_15_briefs_get_names_the_changed_contract() {
+    let dir = repo_with_change(None);
+    let repo = dir.path();
+    git_seed(repo);
+    write_brief(repo, &fixture("good-en-cobalt.md"));
+    approve(repo);
+    let approved = read_brief(repo);
+    write_brief(
+        repo,
+        &swap(&approved, "within two seconds", "within three seconds"),
+    );
+    let shown = get(repo, &[]);
+    assert_eq!(shown["state"], "changed-since-approval", "{shown}");
+    assert_eq!(
+        shown["changedContract"],
+        serde_json::json!({ "kind": false, "sections": ["User flow"] }),
+        "{shown}"
+    );
+    assert!(shown.get("unrecoverable").is_none(), "{shown}");
+    let human = stdout(&ok(repo, &["briefs", "get", "add-login"]));
+    assert!(human.contains("changed: User flow"), "{human}");
+
+    write_brief(repo, &approved);
+    let shown = get(repo, &[]);
+    assert_eq!(shown["state"], "approved", "{shown}");
+    assert!(shown.get("changedContract").is_none(), "{shown}");
+}
+
+/// brief.codecite.16 (F5): no approved brief this repository has committed gets a draft blocker or an invalid waive,
+/// code and all.
+#[test]
+fn brief_codecite_16_approved_committed_briefs_get_no_draft_blocker() {
+    use canon_cli::{
+        brief::approval_of,
+        brief_check::{evaluate_with_approval, prose_tally},
+        language::resolve,
+    };
+    let changes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.canon/changes");
+    let (mut read, mut wrong) = (0, Vec::new());
+    for dir in [changes.join("archive"), changes] {
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let path = entry.path().join("brief.md");
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let approval = approval_of(&text);
+            if !approval.approved() {
+                continue;
+            }
+            read += 1;
+            let language = resolve(None, &prose_tally(&text));
+            let report = evaluate_with_approval(
+                &text,
+                &language,
+                None,
+                None,
+                Some(approval),
+                &|| false,
+            );
+            wrong.extend(
+                report
+                    .findings
+                    .iter()
+                    .filter(|f| [CITATION, STRAY, "brief.waiver-invalid"].contains(&f.rule.as_str()))
+                    .map(|f| format!("{} {} line {}", path.display(), f.rule, f.line)),
+            );
+        }
+    }
+    assert!(read > 0, "the committed briefs are read");
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

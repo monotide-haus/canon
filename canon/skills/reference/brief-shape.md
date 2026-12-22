@@ -3,7 +3,7 @@
 Make the brief's structure what `canon briefs check` expects. Run it when the
 check reports `brief.section-missing`, `brief.section-duplicate`,
 `brief.section-order`, `brief.placeholder`, `brief.flow-no-steps`,
-`brief.waiver-invalid`, or (chore) `brief.chore-section`,
+`brief.waiver-invalid`, `brief.stray-heading`, or (chore) `brief.chore-section`,
 `brief.chore-category`, `brief.chore-empty`; or, when `canon.yaml` sets
 `briefs.require_refs`, `brief.design-ref`, `brief.module-place` or
 `brief.imports` (`canon skills get brief-polish`, "Citations the repo requires").
@@ -15,8 +15,10 @@ template text. A feature brief runs intent → outcome → flow → detail →
 acceptance → questions → out-of-scope; a chore brief runs intent → category →
 invariants → checks → out-of-scope (`kind: chore` in the frontmatter). Sections
 are found by their English `##` heading, whatever the brief's language; a
-`##` line that is not one of the headings below is body text of the section
-before it. `language:` only picks the language of the prose rules and the
+`##` line that is not one of the headings below, nor one the repository
+requires, is body text of the section before it; above the first section or
+under `## Materials` it blocks a draft (`brief.stray-heading`).
+`language:` only picks the language of the prose rules and the
 guidance.
 
 | Section | Heading | Role | What goes in it |
@@ -43,9 +45,9 @@ prints the guidance of each empty one (in `language:`). A wrong heading
 - `canon briefs check <change> --json`: each finding names the rule, section key, line and hint.
 - Every section present once, in order, with its exact English heading; no `TODO`/`TBD`; no empty section (write `None.` where nothing applies).
 - The flow is a numbered list with ids `F1`, `F2`, … each reading sees → does → becomes.
-- Intent describes what the product does today and Outcome what is true after; leftover implementation paths belong in a `Source:` line or nowhere.
+- Intent describes what the product does today and Outcome what is true after. The brief is a PRD only: no internal column names, function signatures or migration numbers, and leftover implementation paths belong on the one `Source:` line above the first section, under `## Materials`, or nowhere.
 - A chore's category is exactly one of `refactor`, `dependency`, `build`, `ci`, `infra`; its invariants and checks say something.
-- Waivers live in the frontmatter, visible on the page, and the approval covers them:
+- Waivers live in the frontmatter, visible on the page:
   ```
   ---
   waive:
@@ -55,7 +57,7 @@ prints the guidance of each empty one (in `language:`). A wrong heading
       match: "optional text the finding contains"
   ---
   ```
-  Each entry has a known `rule`, a `section` key (or `brief`) and a non-empty `reason`; an unknown key is a blocker. Adding one after the approval is a change after the approval.
+  Each entry has a known `rule`, a `section` key (or `brief`) and a non-empty `reason`; an unknown key is a blocker. The frontmatter is outside the contract, so adding one after the approval keeps it. No waiver clears `prose.code-citation` or `brief.stray-heading` on a draft.
 - A brief that still has `<!-- canon:… -->` comments or Korean headings is in the old format: `canon migrate` (preview first) rewrites it, and the human runs `--commit` when it re-binds an approval.
 
 ## NEVER
@@ -80,5 +82,5 @@ prints the guidance of each empty one (in `language:`). A wrong heading
 - Explaining writes nothing. Asked what a finding means or what a pass would do, answer in chat and leave the brief untouched.
 - No pass requires another as a prerequisite. Run the one the findings or the human point at, in any order.
 - A pass closes only the findings it rechecked: rerun `canon briefs check` after the edit and report a finding as closed only when it is gone from that run. Never claim a rule you did not rerun.
-- Write in the brief's language (detected from the text; `language:` in `canon.yaml` overrides it). Edits touch `.canon/changes/<slug>/brief.md` only. A brief edited after approval is not approved: it needs a new human answer, shown and asked again, and a new `canon briefs approve` (recorded with `--relayed-via` from that answer).
-- After the edit, record it: `canon briefs attribute <slug> --actor <your actor id> --session <your session id>` (a delegated approval is refused as `UNATTRIBUTED` while the text has no author record, and as `SELF_APPROVAL` to the actor and session of any record).
+- Write in the brief's language (detected from the text; `language:` in `canon.yaml` overrides it). Edits touch `.canon/changes/<slug>/brief.md` only. An approval stands while the brief's contract (its kind and decision sections; not `## Materials`, the title, the frontmatter or the one `Source:` line above the first section) is unchanged. An edit of the contract voids it: it needs a new human answer, shown and asked again, and a new `canon briefs approve` (recorded with `--relayed-via` from that answer).
+- After an edit of the contract, record it: `canon briefs attribute <slug> --actor <your actor id> --session <your session id>` (a delegated approval is refused as `UNATTRIBUTED` while the contract has no author record, and as `SELF_APPROVAL` to the actor and session of any record).

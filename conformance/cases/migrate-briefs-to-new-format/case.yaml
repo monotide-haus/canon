@@ -1,4 +1,4 @@
-description: "0.31 brief-format F4 + F5 + F6: a brief in the 0.30 format (canon:section comments, shipped Korean headings, a waiver comment) is one `brief.old-format` blocker (exit 1) with a `canon migrate` hint; `canon migrate` previews the rewrite and writes nothing; `--commit --plan-digest` rewrites it (comments gone, headings in English, the waiver in the frontmatter) and the check then judges it by the section rules; a second `canon migrate` has nothing to do"
+description: "0.31 brief-format F4 + F5 + F6: a brief in the 0.30 format (canon:section comments, shipped Korean headings, a waiver comment) is one `brief.old-format` blocker (exit 1) with a `canon migrate` hint; `canon migrate` previews the rewrite and writes nothing; `--commit --plan-digest` rewrites it (comments gone, headings in English, the waiver in the frontmatter) and the check then judges it by the section rules (exit 1: a step cites code); a second `canon migrate` has nothing to do"
 steps:
   - args: [briefs, check, add-login]
     exit: 1
@@ -7,6 +7,6 @@ steps:
   - args: [migrate, --commit, --plan-digest, "sha256:eb1f183a9c6444bf17280994e197c27220a8692166ae7be3875da4effc1c4a9c"]
     exit: 0
   - args: [briefs, check, add-login]
-    exit: 0
+    exit: 1
   - args: [migrate]
     exit: 0

@@ -25,7 +25,7 @@
 //! # An approved brief
 //! On an approved, unedited brief nothing blocks: a missing citation is skipped, so a brief approved before the setting stays
 //! clean, and a citation that is there and no longer holds (a file or anchor gone, a module gone from the map, a malformed
-//! `imports:`) is an advisory. Editing the brief voids the approval and every configured blocker is on again.
+//! `imports:`) is an advisory. An edit of the brief's contract voids the approval and every configured blocker is on again.
 
 use std::path::{Path, PathBuf};
 

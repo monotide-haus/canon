@@ -184,7 +184,7 @@ const AUDIT: &[Row] = &[
     ("DELEGATION_REQUIRED", "REVIEW_REVISE", "fix the brief and have the next round reviewed"),
     ("DELEGATION_REQUIRED", "SAME_ACTOR", "have an independent reviewer record the plan review"),
     ("DELEGATION_REQUIRED", "SCOPE_KINDS", "have a human approve the brief, split it by kind, or have the owner widen kinds and approve the policy"),
-    ("DELEGATION_REQUIRED", "SCOPE_UNDECLARED", "write touches in the brief and have the new text reviewed"),
+    ("DELEGATION_REQUIRED", "SCOPE_UNDECLARED", "write touches in the brief and have a new plan review or a human approval read it"),
     ("DELEGATION_REQUIRED", "SCOPE_UNTOUCHED", "have a human approve the brief"),
     ("DELEGATION_REQUIRED", "SCOPE_WHEN", "have a human approve the brief or the owner fix when and approve the policy"),
     ("DELEGATION_REQUIRED", "SELF_APPROVAL", "have another session that holds the delegated role approve the brief"),
