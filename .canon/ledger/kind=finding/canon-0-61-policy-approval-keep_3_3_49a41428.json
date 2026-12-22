@@ -1,0 +1,34 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-324-r3",
+    "role": "reviewer",
+    "session_id": "01a29bb5-b4f3-72d0-817f-60165c132dd0"
+  },
+  "at": "2026-12-22T04:21:35.035699043Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-policy-approval-keep",
+  "code_tree": "795d7269de710abcee2a141decd9d5014a1d8556",
+  "digest": "sha256:6d83a7cfb72808c523d28bf6be71c0e682b993d2d834f315ac78b40e964ff515",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "        // A policy approval file that does not read refuses the approval (0.61): the page cannot repair it.\n        \"POLICY_APPROVAL_CORRUPT\" => 409,\n        \"POLICY_APPROVAL_DENIED\" => 403,\n        \"POLICY_APPROVAL_UNAVAILABLE\" => 503,",
+    "prefix": "OAD | \"CHANGE_CONFLICT\" => 409,\n",
+    "suffix": "\n        // Another canon proces"
+  },
+  "file_ref": "crates/canon-cli/src/dashboard_briefs.rs:76-79",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "6a1467ee1685d984ba7f3a248a5d547825d49d7e",
+  "reviewer": "scenario-reviewer-324-r3",
+  "round": 3,
+  "scenario_ids": [
+    "format.approvals.04"
+  ],
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "stage": "code",
+  "summary": "P3 [test-gap] The dashboard status of POLICY_APPROVAL_DENIED (403) and POLICY_APPROVAL_UNAVAILABLE (503), which brief v4 Step 4 specifies, is pinned by no test: dashboard_briefs.rs asserts only the 409 of CORRUPT. Mutation at 6a1467ee1: status_of DENIED 403->500 and UNAVAILABLE 503->500; policy_approval_keep, dashboard_briefs, schema_codes and cli_error ran 41 tests, 41 passed. The UNAVAILABLE refusal itself (code and its retry hint) has no CLI test either; only DENIED has one (1_13 named this gap, the fix added DENIED only). Add a dashboard case for the mode-0000 file (skipped as root, like the CLI one) asserting 403 with no field, and either a test seam for UNAVAILABLE or accept the gap.",
+  "worktree_dirty": false
+}

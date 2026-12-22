@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "generatedAt": "2026-12-22T04:07:53Z",
-  "commit": "90849edf18ff11e4802daf59accbdb8b429dcd0b",
+  "generatedAt": "2026-12-22T05:19:49Z",
+  "commit": "f7546fbc0ea736978230aa7a17b113c54e61910b",
   "generatedBy": {
     "name": "canon-gen-status",
     "version": "1.0.0"
@@ -1370,9 +1370,9 @@
       {
         "id": "record-format",
         "status": "shipped",
-        "scenarios": 32,
-        "evidenced": 32,
-        "reviewed": 32,
+        "scenarios": 36,
+        "evidenced": 36,
+        "reviewed": 36,
         "divergent": 0,
         "openBlockers": 0,
         "changes": [
@@ -1393,6 +1393,12 @@
             "brief": ".canon/changes/canon-0-60-1-migrate-fixes/brief.md",
             "ticket": null,
             "approvedAt": "2026-12-19T23:29:32Z"
+          },
+          {
+            "change": "canon-0-61-policy-approval-keep",
+            "brief": ".canon/changes/canon-0-61-policy-approval-keep/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-21T18:49:24Z"
           }
         ]
       },

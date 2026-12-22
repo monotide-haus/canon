@@ -1,0 +1,33 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-324",
+    "role": "reviewer",
+    "session_id": "01a29924-e089-707f-b0f8-7d90b7e717a3"
+  },
+  "at": "2026-12-21T16:23:51.620415Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-policy-approval-keep",
+  "code_tree": "2b216450996f926b33e37a2a2fe96fb0c8318264",
+  "digest": "sha256:19521f87587f97e9d163f066504d930f57a63f527224103d4b68276a8e43a3e6",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "fn format_approvals_05_a_policy_with_no_approval_or_one_of_another_digest_is_approved_with_the_brief(\n) {\n    let dir = repo(false);\n    let r = dir.path();\n    create_change(r, \"b\");\n    create_change(r, \"c\");\n    assert!(!r.join(APPROVAL).exists());\n\n    let out = direct(r, \"b\", \"Ana\", \"go\", false);\n    assert!(out.status.success(), \"{}\", text(&out));\n    assert!(\n        approve_line(&out).ends_with(\"; policy approval recorded too\"),\n        \"{}\",\n        text(&out)\n    );\n    let written = approval(r);\n    assert_eq!(written[\"approved_by\"], \"Ana\", \"{written}\");\n    assert_eq!(written[\"note\"], \"go\", \"{written}\");\n    assert_eq!(\n        written[\"policy_digest\"],\n        policy_digest(r).as_str(),\n        \"{written}\"\n    );\n\n    let policy = r.join(\".canon/policy.yaml\");\n    let mut changed = std::fs::read_to_string(&policy).unwrap();\n    changed.push_str(\"# read again after the first approval\\n\");\n    std::fs::write(&policy, changed).unwrap();\n    assert_ne!(written[\"policy_digest\"], policy_digest(r).as_str());\n\n    let out = relayed(r, \"c\", \"journey\", \"yes\");\n    assert!(out.status.success(), \"{}\", text(&out));\n    assert!(\n        approve_line(&out).ends_with(\"; policy approval recorded too\"),\n        \"{}\",\n        text(&out)\n    );\n    let rewritten = approval(r);\n    assert_eq!(\n        rewritten[\"policy_digest\"],\n        policy_digest(r).as_str(),\n        \"{rewritten}\"\n    );\n    assert_eq!(rewritten[\"approved_by\"], \"journey\", \"{rewritten}\");\n    assert_eq!(rewritten[\"on_behalf_of\"], \"journey\", \"{rewritten}\");\n    assert_eq!(rewritten[\"relay\"][\"tool\"], \"chat\", \"{rewritten}\");\n    assert_eq!(rewritten[\"relay\"][\"actor\"], \"plan-1\", \"{rewritten}\");\n    assert_eq!(\n        rewritten[\"quoted_from\"][\"source\"], \"guillotine:1\",\n        \"{rewritten}\"\n    );\n    assert_eq!(rewritten[\"quoted_from\"][\"exact\"], \"yes\", \"{rewritten}\");\n}",
+    "prefix": " with the relay fields.\n#[test]\n",
+    "suffix": "\n\n/// format.approvals.06 (F2, f"
+  },
+  "file_ref": "crates/canon-cli/tests/policy_approval_keep.rs:451-503",
+  "introduced_by": "0d82686a33243ec857ccbf374b66828a08ed107c",
+  "kind": "finding",
+  "reviewed_sha": "9ecb512ec474c1c234b5980aa0ae87cc08063fc6",
+  "reviewer": "scenario-reviewer-324",
+  "round": 1,
+  "scenario_ids": [
+    "format.approvals.05"
+  ],
+  "schema": 3,
+  "seq": 11,
+  "severity": "should_fix",
+  "summary": "No test pins brief F1 Step 3 second sentence: a repeat of an already approved brief on an Unapproved or Changed policy must still write the co-approval. Mutation M4 (unchanged = head_same && line_same, dropping !policy.co_approve) leaves 8 of 8 scenario tests and 295 tests of 23 approval/brief/delegation/relay/policy/dashboard binaries green; the built binary does the right thing (probe: same approver, same words, repeat after a policy edit rewrites policy.approval.json), so add a repeat to format.approvals.05 after the policy change",
+  "worktree_dirty": false
+}

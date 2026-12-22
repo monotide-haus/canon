@@ -73,6 +73,10 @@ fn status_of(code: &str) -> u16 {
         "APPROVAL_INVALID" => 400,
         "BRIEF_NOT_FOUND" => 404,
         "BRIEF_INVALID" | CHANGED_SINCE_PAGE_LOAD | "CHANGE_CONFLICT" => 409,
+        // A policy approval file that does not read refuses the approval (0.61): the page cannot repair it.
+        "POLICY_APPROVAL_CORRUPT" => 409,
+        "POLICY_APPROVAL_DENIED" => 403,
+        "POLICY_APPROVAL_UNAVAILABLE" => 503,
         // Another canon process holds the repository write lock: the page may ask again.
         "REPO_LOCK_UNAVAILABLE" => 503,
         _ => 500,
@@ -519,6 +523,8 @@ fn approve_many(repo: &Path, briefs: &[ApproveBrief], request: &ApproveRequest) 
 fn refused_reply(e: CliError) -> Reply {
     let status = status_of(e.code());
     let e = match (e.code(), e.reason_name()) {
+        // An approval file that does not read keeps its own hint (restore it, or a person approves the policy): reloading the page does not help.
+        ("POLICY_APPROVAL_CORRUPT" | "POLICY_APPROVAL_DENIED" | "POLICY_APPROVAL_UNAVAILABLE", _) => e,
         _ if !e.detail_errors().is_empty() => e.hint(atip::Hint::text("nothing was recorded: reload this page to read the briefs named as they are now, clear any blockers (`canon briefs check` lists them), then select and approve again")),
         ("BRIEF_INVALID", Some("BLOCKERS")) => e.hint(atip::Hint::text("nothing was recorded: reload this page to read the briefs as they are now, clear the blockers (`canon briefs check` lists them), then select and approve again")),
         _ => e,

@@ -1,0 +1,26 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "ses_0f16c844a5d5661f26f85870"
+  },
+  "at": "2026-12-21T16:59:56.520286227Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "4db3bcbbe96cfb0dd34c165b53bbffeedaa7eb19",
+  "digest": "sha256:e333e63ff9e7d11a3ed0e8e06e4c1ce7297ca92e122810b880ba10ced0976f4a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli --locked -E 'test(/format_approvals_0[1-6]|format_files_11/)' at 46a08be9e on forca-canon-e77bf8d8 (/scratch/324c-ev.log)"
+  },
+  "evidence_sha": "46a08be9eb497ae19da29c9d743e9a88f09c2d46",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 14,
+  "scenario_id": "format.approvals.04",
+  "schema": 3,
+  "staging_id": "274949a0",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

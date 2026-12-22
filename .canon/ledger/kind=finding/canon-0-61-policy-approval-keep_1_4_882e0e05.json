@@ -1,0 +1,33 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-20T23:11:16.351419Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-policy-approval-keep",
+  "code_tree": "ae53bbefae4d04b3794edb290326e313a11117a9",
+  "digest": "sha256:f0159831e05e17cb8ba73ebd8f8190899596bd001aafbb67970c0be056c002da",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "    let approval_file = repo.join(canon_model::paths::POLICY_APPROVAL_FILE);\n    let mut targets: Vec<&Path> = Vec::new();\n    if write_line {\n        if policy_approved {\n            if !matches!(\n                crate::policy_approval::approval_state(repo),\n                ApprovalState::Approved(_)\n            ) {\n                crate::policy_approval::require_valid_policy(repo)?;\n            }\n            targets.push(approval_file.as_path());\n        }\n        targets.push(path.as_path());\n    }",
+    "prefix": "APPROVABLE\")\n        })?;\n    }\n",
+    "suffix": "\n    for target in targets {\n   "
+  },
+  "file_ref": "crates/canon-cli/src/brief_approve.rs:484-497",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "ae53bbefae4d04b3794edb290326e313a11117a9",
+  "resolution_sha": "3634c4ca584cff3b0da5d1b3dbce51641faa4027",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAAV02V62SYG71ZSXHEQG5KB",
+  "reviewed_sha": "bdf137f10b183c201c56911ad605040e563a0c26",
+  "reviewer": "brief-reviewer-324",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "summary": "P2 brief.md Step 1 (line 42) names only the planned journal target, but check_one also pushes the approval file into the write pre-check whenever policy_approved (484-497) and fixes the unchanged/repair_line_only/co_approve_policy chain through policy_current (456-467, 695-699). Left as is, a read-only .canon/policy.approval.json in the Approved state still refuses the brief approval with WRITE_DENIED for a file the call no longer writes. Rewrite Step 1: policy_current becomes !policy_approved || matches!(approval_state, Approved(_)); the write pre-check and the op-journal target both use \"policy needs co-approval\" (policy_approved && !policy_current); do not edit matching_approval_with_quote, canon policy approve shares it (policy_approval.rs:659); add a scenario with a read-only approval file in the Approved state that still approves the brief (this is also the real F1 failure path, see seq 1).",
+  "worktree_dirty": false
+}

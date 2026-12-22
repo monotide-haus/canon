@@ -1,0 +1,32 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-20T23:13:10.025818Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-policy-approval-keep",
+  "code_tree": "ae53bbefae4d04b3794edb290326e313a11117a9",
+  "digest": "sha256:c7bfec9f31a1a1c6601c1adece852298799684810b8f3a3fcfc4870afa16640a",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "`canon briefs approve` also approves the policy when the policy is not already approved by the same answer. Today \"already approved\" means an approval record whose approver, note, relay and quote all equal the current call's. So a brief approved by anyone else, on a policy whose approval still matches its digest, replaces the policy approval with the new approver. The policy approval then names someone who never answered for the policy, and a human approval is silently downgraded. Only a person approves a canon policy, so a brief approval must never move the policy approval away from the person who gave it.",
+    "prefix": "approvals.feature`.\n\n## Intent\n\n",
+    "suffix": "\n\n## Desired outcome\n\n==**When `"
+  },
+  "file_ref": ".canon/changes/canon-0-61-policy-approval-keep/brief.md:24",
+  "kind": "finding",
+  "resolution_code_tree": "ae53bbefae4d04b3794edb290326e313a11117a9",
+  "resolution_sha": "3634c4ca584cff3b0da5d1b3dbce51641faa4027",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAAV02V62SYG71ZSXHEQG5KB",
+  "reviewed_sha": "bdf137f10b183c201c56911ad605040e563a0c26",
+  "reviewer": "brief-reviewer-324",
+  "round": 1,
+  "schema": 3,
+  "seq": 9,
+  "severity": "note",
+  "summary": "P3 The Intent last sentence (\"must never move the policy approval away from the person who gave it\") is wider than F2, where a Changed policy is still re-approved by the brief approver; scope it to \"an approval that already covers the current digest\". The dashboard approves through the same check_one/write_one (dashboard_briefs.rs:422 approve and :483 approve_all, so a page approval is covered), but the brief neither lists it under files read nor gives it a scenario; add one report.dashboard.06 style case with a policy approval by another person.",
+  "worktree_dirty": false
+}

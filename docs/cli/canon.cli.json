@@ -2552,7 +2552,7 @@
             "domain": {
               "pattern": "^[!-~]{1,255}$"
             },
-            "help": "Optional idempotency key for the co-approved `policy assignment` preservation event",
+            "help": "Optional idempotency key for the `policy assignment` preservation event of the policy approval the call records with the brief's: only when the policy has no approval or one of another digest (an approval of the current digest is kept, and no event is written)",
             "name": "idempotencyKey"
           },
           {
@@ -2631,7 +2631,10 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PLAN_STALE",
+          "POLICY_APPROVAL_CORRUPT",
+          "POLICY_APPROVAL_DENIED",
           "POLICY_APPROVAL_FAILED",
+          "POLICY_APPROVAL_UNAVAILABLE",
           "POLICY_INVALID",
           "RECORD_CORRUPT",
           "RELAY_DIGEST_STALE",
@@ -3473,7 +3476,7 @@
                 "type": "array"
               },
               "idempotencyKey": {
-                "description": "Optional idempotency key for the co-approved `policy assignment` preservation event",
+                "description": "Optional idempotency key for the `policy assignment` preservation event of the policy approval the call records with the brief's: only when the policy has no approval or one of another digest (an approval of the current digest is kept, and no event is written)",
                 "pattern": "^[!-~]{1,255}$",
                 "type": "string"
               },
@@ -9637,6 +9640,9 @@
           "DASHBOARD_UNSUPPORTED",
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
+          "POLICY_APPROVAL_CORRUPT",
+          "POLICY_APPROVAL_DENIED",
+          "POLICY_APPROVAL_UNAVAILABLE",
           "REPO_DENIED",
           "REPO_INVALID",
           "REPO_LOCK_UNAVAILABLE",
@@ -51436,15 +51442,15 @@
           },
           {
             "code": "POLICY_APPROVAL_CORRUPT",
-            "fix": "Restore or repair `.canon/policy.approval.json`, or have the human run `canon policy approve` again.",
-            "meaning": "`.canon/policy.approval.json` cannot be parsed, so the policy in force cannot be checked against its approval; shipping or reopening a subject is refused, and `--override-reason` does not waive it",
+            "fix": "Restore or repair `.canon/policy.approval.json` (git keeps it), or have the human run `canon policy approve` again, then ship, reopen or approve the brief again.",
+            "meaning": "`.canon/policy.approval.json` cannot be parsed, so the policy in force cannot be checked against its approval; shipping or reopening a subject, or approving a brief, is refused with nothing written, and `--override-reason` does not waive it",
             "refused": true,
             "retryable": false
           },
           {
             "code": "POLICY_APPROVAL_DENIED",
-            "fix": "Make `.canon/policy.approval.json` readable by this user, then run the command again.",
-            "meaning": "`.canon/policy.approval.json` exists but this user may not read it, so the policy in force cannot be checked against its approval; shipping or reopening a subject is refused, and `--override-reason` does not waive it",
+            "fix": "Make `.canon/policy.approval.json` readable by this user (or restore it from git), then ship, reopen or approve the brief again.",
+            "meaning": "`.canon/policy.approval.json` exists but this user may not read it, so the policy in force cannot be checked against its approval; shipping or reopening a subject, or approving a brief, is refused with nothing written, and `--override-reason` does not waive it",
             "refused": true,
             "retryable": false
           },
@@ -51464,8 +51470,8 @@
           },
           {
             "code": "POLICY_APPROVAL_UNAVAILABLE",
-            "fix": "Wait a moment, then run the command again.",
-            "meaning": "`.canon/policy.approval.json` exists but the system failed the read in a way a repeat can pass (an I/O error, an interrupted or timed-out call), so the policy in force cannot be checked against its approval; shipping or reopening a subject is refused, and `--override-reason` does not waive it",
+            "fix": "Wait a moment, then ship, reopen or approve the brief again.",
+            "meaning": "`.canon/policy.approval.json` exists but the system failed the read in a way a repeat can pass (an I/O error, an interrupted or timed-out call), so the policy in force cannot be checked against its approval; shipping or reopening a subject, or approving a brief, is refused with nothing written, and `--override-reason` does not waive it",
             "refused": true,
             "retryable": true
           },
