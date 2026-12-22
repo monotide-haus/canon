@@ -746,6 +746,15 @@ impl Refs {
         }))
     }
 
+    /// The `## ` titles the conditional rules require of a brief: each is a contract section of it.
+    pub fn required_sections(&self) -> Vec<String> {
+        self.config
+            .conditional
+            .iter()
+            .flat_map(|rule| rule.required_sections.iter().cloned())
+            .collect()
+    }
+
     /// The findings of the rules over the brief `text` (already parsed as `brief`).
     pub fn check(&self, text: &str, brief: &Brief) -> Vec<RefFinding> {
         let mut out = Vec::new();
