@@ -3,6 +3,7 @@
 #[path = "support/hermetic.rs"]
 mod hermetic;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -2603,109 +2604,8 @@ fn format_journal_regression_remote_crash_resume_multistep_refs_and_set3_guard()
     // Covers PR #301 Round 2 P0 #1 (remote crash-resume not deadlocked by copy.drafts),
     // P0 #2 (phantom intermediate removals from multi-step ref rewrite + gitignored scenario file),
     // P1 #3 (.canon/.gitignore /migrate/ + plan.json cleanup), and P1 #4 (Set 3 checks .canon/.git).
-    let bare = TempDir::new().unwrap();
-    git(bare.path(), &["init", "-q", "--bare", "-b", "main"]);
-    let bare_url = format!("file://{}", bare.path().display());
-
-    let seed = TempDir::new().unwrap();
-    git(seed.path(), &["init", "-q", "-b", "main"]);
-    git(seed.path(), &["config", "user.email", "t@example.com"]);
-    git(seed.path(), &["config", "user.name", "t"]);
-    write_file(seed.path(), "canon-layout.json", "{\"layout\":1}\n");
-    write_file(
-        seed.path(),
-        ".gitignore",
-        "# remote-copy-gitignore\n/ledger/kind=scenario/\n",
-    );
-    let rem_ev = json!({
-        "schema": 1,
-        "kind": "evidence",
-        "at": "2026-01-01T00:00:00Z",
-        "actor": { "agent_id": "a", "role": "implementer" },
-        "task_id": "remref#1",
-        "verdict": "faithful"
-    });
-    let rem_ev_dig = canon_store::partition::content_digest(&rem_ev);
-    write_file(
-        seed.path(),
-        &format!("ledger/kind=evidence/remref_ev_{rem_ev_dig}.json"),
-        &serde_json::to_string_pretty(&rem_ev).unwrap(),
-    );
-    // Review pinning the evidence record forces Step 1 (schema upgrade) + Step 4 (pin rewrite),
-    // creating an intermediate digest that never existed on disk before migration.
-    let rem_rev = json!({
-        "schema": 1,
-        "kind": "review",
-        "at": "2026-01-02T00:00:00Z",
-        "actor": { "agent_id": "rev", "role": "reviewer" },
-        "project_id": "root",
-        "review_id": "01MA1000000000000000000091",
-        "scenario_id": "remref.test.01",
-        "reviewer": "rev",
-        "pin": "b".repeat(40),
-        "provenance_ref": "cargo test",
-        "pins": {
-            "evidence": [
-                { "key": "remref_ev", "digest": rem_ev_dig }
-            ]
-        }
-    });
-    let rem_rev_dig = canon_store::partition::content_digest(&rem_rev);
-    write_file(
-        seed.path(),
-        &format!("ledger/kind=review/remref.test.01_{rem_rev_dig}.json"),
-        &serde_json::to_string_pretty(&rem_rev).unwrap(),
-    );
-    git(seed.path(), &["add", "-A"]);
-    git(
-        seed.path(),
-        &["commit", "-q", "-m", "remote seed with refs"],
-    );
-    git(seed.path(), &["remote", "add", "origin", &bare_url]);
-    git(seed.path(), &["push", "-q", "origin", "main"]);
-
-    let prod = TempDir::new().unwrap();
+    let (bare, prod) = seed_remote_057_repo();
     let p = prod.path();
-    git(p, &["init", "-q", "-b", "main"]);
-    git(p, &["config", "user.email", "t@example.com"]);
-    git(p, &["config", "user.name", "t"]);
-    write_file(p, ".gitignore", "# product-gitignore\n.canon/\n");
-    write_file(
-        p,
-        "canon.yaml",
-        "storage:\n  mode: remote\n  attachments: git\nremote:\n  url: http://127.0.0.1:9\nspecs:\n  roots:\n    - id: root\n      root: .canon/specs\n",
-    );
-    git(p, &["add", "-A"]);
-    git(p, &["commit", "-q", "-m", "product init"]);
-    git(
-        p,
-        &["clone", "-q", &bare_url, p.join(".canon").to_str().unwrap()],
-    );
-    git(
-        &p.join(".canon"),
-        &["config", "user.email", "t@example.com"],
-    );
-    git(&p.join(".canon"), &["config", "user.name", "t"]);
-
-    // Add a local gitignored legacy scenario record under `.canon/ledger/kind=scenario/`
-    // so `plan.writes` includes a gitignored path (must not fail Phase 6 `git add`).
-    let ignored_scen = json!({
-        "schema": 1,
-        "kind": "scenario",
-        "at": "2026-01-01T00:00:00Z",
-        "actor": { "agent_id": "canon-inventory-sync" },
-        "project_id": "root",
-        "scenario_id": "remref.test.01",
-        "title": "Remote ignored scenario",
-        "scenario_digest": "c".repeat(64),
-        "source_digest": "d".repeat(64)
-    });
-    let scen_dig = canon_store::partition::content_digest(&ignored_scen);
-    write_file(
-        p,
-        &format!(".canon/ledger/kind=scenario/root_remref.test.01_{scen_dig}.json"),
-        &serde_json::to_string_pretty(&ignored_scen).unwrap(),
-    );
 
     let preview = json_of(&ok(p, &["migrate", "--json"]));
     let digest = preview["data"]["planDigest"].as_str().unwrap().to_string();
@@ -3407,6 +3307,371 @@ fn format_skillscomment_02_a_hand_edited_skills_comment_is_left_byte_identical()
             std::fs::read(r.join("canon.yaml")).unwrap(),
             original,
             "{edited:?}"
+        );
+    }
+}
+
+// ============================================================================
+// F3 of `canon-0-61-4-migrate-truth`: the migration event lists what the run left on disk
+// ============================================================================
+
+/// A legacy scenario index record at its 0.57 name under `repo`, returned repo-relative.
+fn write_legacy_scenario(repo: &Path) -> String {
+    let body = json!({
+        "schema": 1,
+        "kind": "scenario",
+        "at": "2026-01-01T00:00:00Z",
+        "actor": { "agent_id": "canon-inventory-sync" },
+        "project_id": "root",
+        "scenario_id": "remref.test.01",
+        "title": "Ignored scenario",
+        "scenario_digest": "c".repeat(64),
+        "source_digest": "d".repeat(64)
+    });
+    let digest = canon_store::partition::content_digest(&body);
+    let rel = format!(".canon/ledger/kind=scenario/root_remref.test.01_{digest}.json");
+    write_file(repo, &rel, &serde_json::to_string_pretty(&body).unwrap());
+    rel
+}
+
+/// A remote-mode repo one ledger migration behind: the records repository holds an evidence record and a review that
+/// pins it, and its `.gitignore` leaves out `kind=scenario/`, where a local scenario record waits. The product
+/// repository ignores all of `.canon/`. Returns the bare records remote and the product repo.
+fn seed_remote_057_repo() -> (TempDir, TempDir) {
+    let bare = TempDir::new().unwrap();
+    git(bare.path(), &["init", "-q", "--bare", "-b", "main"]);
+    let bare_url = format!("file://{}", bare.path().display());
+
+    let seed = TempDir::new().unwrap();
+    git(seed.path(), &["init", "-q", "-b", "main"]);
+    git(seed.path(), &["config", "user.email", "t@example.com"]);
+    git(seed.path(), &["config", "user.name", "t"]);
+    write_file(seed.path(), "canon-layout.json", "{\"layout\":1}\n");
+    write_file(
+        seed.path(),
+        ".gitignore",
+        "# remote-copy-gitignore\n/ledger/kind=scenario/\n",
+    );
+    let rem_ev = json!({
+        "schema": 1,
+        "kind": "evidence",
+        "at": "2026-01-01T00:00:00Z",
+        "actor": { "agent_id": "a", "role": "implementer" },
+        "task_id": "remref#1",
+        "verdict": "faithful"
+    });
+    let rem_ev_dig = canon_store::partition::content_digest(&rem_ev);
+    write_file(
+        seed.path(),
+        &format!("ledger/kind=evidence/remref_ev_{rem_ev_dig}.json"),
+        &serde_json::to_string_pretty(&rem_ev).unwrap(),
+    );
+    // Review pinning the evidence record forces Step 1 (schema upgrade) + Step 4 (pin rewrite),
+    // creating an intermediate digest that never existed on disk before migration.
+    let rem_rev = json!({
+        "schema": 1,
+        "kind": "review",
+        "at": "2026-01-02T00:00:00Z",
+        "actor": { "agent_id": "rev", "role": "reviewer" },
+        "project_id": "root",
+        "review_id": "01MA1000000000000000000091",
+        "scenario_id": "remref.test.01",
+        "reviewer": "rev",
+        "pin": "b".repeat(40),
+        "provenance_ref": "cargo test",
+        "pins": {
+            "evidence": [
+                { "key": "remref_ev", "digest": rem_ev_dig }
+            ]
+        }
+    });
+    let rem_rev_dig = canon_store::partition::content_digest(&rem_rev);
+    write_file(
+        seed.path(),
+        &format!("ledger/kind=review/remref.test.01_{rem_rev_dig}.json"),
+        &serde_json::to_string_pretty(&rem_rev).unwrap(),
+    );
+    git(seed.path(), &["add", "-A"]);
+    git(
+        seed.path(),
+        &["commit", "-q", "-m", "remote seed with refs"],
+    );
+    git(seed.path(), &["remote", "add", "origin", &bare_url]);
+    git(seed.path(), &["push", "-q", "origin", "main"]);
+
+    let prod = TempDir::new().unwrap();
+    let p = prod.path();
+    git(p, &["init", "-q", "-b", "main"]);
+    git(p, &["config", "user.email", "t@example.com"]);
+    git(p, &["config", "user.name", "t"]);
+    write_file(p, ".gitignore", "# product-gitignore\n.canon/\n");
+    write_file(
+        p,
+        "canon.yaml",
+        "storage:\n  mode: remote\n  attachments: git\nremote:\n  url: http://127.0.0.1:9\nspecs:\n  roots:\n    - id: root\n      root: .canon/specs\n",
+    );
+    git(p, &["add", "-A"]);
+    git(p, &["commit", "-q", "-m", "product init"]);
+    git(
+        p,
+        &["clone", "-q", &bare_url, p.join(".canon").to_str().unwrap()],
+    );
+    git(
+        &p.join(".canon"),
+        &["config", "user.email", "t@example.com"],
+    );
+    git(&p.join(".canon"), &["config", "user.name", "t"]);
+
+    // A local gitignored legacy scenario record, so the run writes a file the records repository leaves out.
+    write_legacy_scenario(p);
+    (bare, prod)
+}
+
+/// [`seed_legacy_057_repo`] with a review that pins its legacy evidence record: the run upgrades the review and then
+/// rewrites its pin, so the first upgraded version of it never reaches the disk.
+fn seed_pinned_057_repo() -> TempDir {
+    let dir = seed_legacy_057_repo();
+    let r = dir.path();
+    let evidence = ledger_files(r, "evidence").remove(0);
+    let (key, digest) = evidence
+        .file_stem()
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .rsplit_once('_')
+        .unwrap();
+    let review = json!({
+        "schema": 1,
+        "kind": "review",
+        "at": "2026-10-09T04:00:00Z",
+        "actor": { "agent_id": "rev-1", "role": "reviewer" },
+        "project_id": "root",
+        "review_id": "01MA1000000000000000000092",
+        "scenario_id": "auth.login.01",
+        "reviewer": "rev-1",
+        "pin": "b".repeat(40),
+        "provenance_ref": "cargo test",
+        "pins": { "evidence": [ { "key": key, "digest": digest } ] }
+    });
+    let review_digest = canon_store::partition::content_digest(&review);
+    write_file(
+        r,
+        &format!(".canon/ledger/kind=review/auth.login.01_{review_digest}.json"),
+        &serde_json::to_string_pretty(&review).unwrap(),
+    );
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "review pinning the evidence"]);
+    dir
+}
+
+/// [`seed_pinned_057_repo`] with git ignoring the scenario index records, one of which waits to be migrated, and the
+/// history copies the run keeps. Returns the repo and the ignored record's path.
+fn seed_ignoring_057_repo() -> (TempDir, String) {
+    let dir = seed_pinned_057_repo();
+    let r = dir.path();
+    write_file(
+        r,
+        ".gitignore",
+        ".canon/migrate/\n.canon/progress.db\n.canon/ledger/kind=scenario/\n.canon/history/\n",
+    );
+    git(r, &["add", ".gitignore"]);
+    git(r, &["commit", "-q", "-m", "ignore rules"]);
+    let ignored = write_legacy_scenario(r);
+    (dir, ignored)
+}
+
+fn migrate_ledger(repo: &Path) {
+    let digest = digest_of(&json_of(&ok(repo, &["migrate", "--json"])));
+    ok(
+        repo,
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+    );
+}
+
+/// Every record file of the ledger and the archive, repo-relative, with its bytes.
+fn record_files(repo: &Path) -> BTreeMap<String, Vec<u8>> {
+    let mut found = BTreeMap::new();
+    let mut dirs = vec![repo.join(".canon/ledger"), repo.join(".canon/archive")];
+    while let Some(dir) = dirs.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.extension().is_some_and(|ext| ext == "json") {
+                let rel = path.strip_prefix(repo).unwrap().to_str().unwrap();
+                found.insert(rel.to_string(), std::fs::read(&path).unwrap());
+            }
+        }
+    }
+    found
+}
+
+fn git_ignores(repo: &Path, rel: &str) -> bool {
+    Command::new("git")
+        .args(["check-ignore", "-q", "--", rel])
+        .current_dir(repo)
+        .status()
+        .expect("git")
+        .success()
+}
+
+/// What a ledger migration left on disk, read from the files themselves: each record file that is new or changed
+/// since `before`, at the digest it carries, without the run's event records and without what `ignored` names.
+fn written_records(
+    repo: &Path,
+    before: &BTreeMap<String, Vec<u8>>,
+    ignored: impl Fn(&str) -> bool,
+) -> BTreeMap<String, String> {
+    record_files(repo)
+        .into_iter()
+        .filter(|(rel, bytes)| before.get(rel) != Some(bytes))
+        .filter(|(rel, _)| {
+            !rel.starts_with(".canon/ledger/kind=preservation_event/") && !ignored(rel)
+        })
+        .map(|(rel, bytes)| {
+            let record: Value = serde_json::from_slice(&bytes).unwrap();
+            let digest = record["digest"].as_str().unwrap().to_string();
+            (rel, digest)
+        })
+        .collect()
+}
+
+fn migration_event(repo: &Path) -> Value {
+    ledger_files(repo, "preservation_event")
+        .iter()
+        .map(|path| read_json(path))
+        .find(|event| event["event_type"] == "migration")
+        .expect("a migration event")
+}
+
+/// The output list of the migration event as `path -> digest`, one entry per path.
+fn listed_outputs(repo: &Path) -> BTreeMap<String, String> {
+    let event = migration_event(repo);
+    let entries = event["migration_summary"]["output_digests"]
+        .as_array()
+        .expect("an output list");
+    let listed: BTreeMap<String, String> = entries
+        .iter()
+        .map(|entry| {
+            let (rel, digest) = entry.as_str().unwrap().rsplit_once('=').unwrap();
+            (rel.to_string(), digest.to_string())
+        })
+        .collect();
+    assert_eq!(listed.len(), entries.len(), "one entry a file: {entries:?}");
+    listed
+}
+
+#[test]
+fn format_migrate_03_the_record_lists_each_record_the_run_left_on_disk_at_its_digest() {
+    let dir = seed_pinned_057_repo();
+    let r = dir.path();
+    let before = record_files(r);
+    migrate_ledger(r);
+
+    let listed = listed_outputs(r);
+    assert_eq!(listed, written_records(r, &before, |rel| git_ignores(r, rel)));
+    // Both findings were current already: the run rewrote them only because what they point at changed.
+    let findings: Vec<String> = record_files(r)
+        .into_keys()
+        .filter(|rel| rel.starts_with(".canon/ledger/kind=finding/"))
+        .collect();
+    assert_eq!(findings.len(), 2, "{findings:?}");
+    for rel in &findings {
+        assert!(!before.contains_key(rel), "{rel} was rewritten");
+        assert!(listed.contains_key(rel), "{rel} is missing from {listed:?}");
+    }
+}
+
+#[test]
+fn format_migrate_04_an_ignored_record_is_migrated_but_neither_listed_nor_counted() {
+    let (dir, ignored) = seed_ignoring_057_repo();
+    let r = dir.path();
+    let before = record_files(r);
+    migrate_ledger(r);
+
+    // Migrated: the old file is gone and the upgraded record is where git ignores it.
+    assert!(!r.join(&ignored).exists());
+    let scenarios = ledger_files(r, "scenario");
+    assert_eq!(scenarios.len(), 1, "{scenarios:?}");
+    assert!(read_json(&scenarios[0])["digest"].is_string());
+    let upgraded = scenarios[0].strip_prefix(r).unwrap().to_str().unwrap();
+    assert!(git_ignores(r, upgraded), "{upgraded}");
+
+    assert_eq!(
+        listed_outputs(r),
+        written_records(r, &before, |rel| git_ignores(r, rel))
+    );
+    // The history copy of the retired signature is ignored too: it is on disk and no list names it.
+    assert!(r.join(".canon/history/0.57").is_dir());
+    let event = migration_event(r);
+    assert!(
+        event["migration_summary"].get("history_copies").is_none(),
+        "{event}"
+    );
+    // Counted: the same as for the repository that never had the ignored record.
+    let control = seed_pinned_057_repo();
+    migrate_ledger(control.path());
+    assert_eq!(event["detail"], migration_event(control.path())["detail"]);
+}
+
+#[test]
+fn format_migrate_05_a_stopped_and_resumed_run_lists_what_an_unbroken_run_lists() {
+    let (unbroken, _) = seed_ignoring_057_repo();
+    migrate_ledger(unbroken.path());
+    let whole = listed_outputs(unbroken.path());
+
+    for stop in ["after_first_write", "after_removals"] {
+        let (dir, _) = seed_ignoring_057_repo();
+        let r = dir.path();
+        let before = record_files(r);
+        let digest = digest_of(&json_of(&ok(r, &["migrate", "--json"])));
+        let commit = ["migrate", "--commit", "--plan-digest", &digest, "--json"];
+        let stopped = canon_env(r, &commit, &[("CANON_TEST_FAIL_MIGRATE_AT", stop)]);
+        assert!(!stopped.status.success(), "expected a stop at {stop}");
+        ok(r, &commit);
+
+        let listed = listed_outputs(r);
+        assert_eq!(listed, whole, "{stop}");
+        assert_eq!(
+            listed,
+            written_records(r, &before, |rel| git_ignores(r, rel)),
+            "{stop}"
+        );
+    }
+}
+
+#[test]
+fn format_migrate_06_in_remote_mode_the_records_repository_decides_what_is_ignored() {
+    let (bare, prod) = seed_remote_057_repo();
+    let p = prod.path();
+    let copy = p.join(".canon");
+    let before = record_files(p);
+    migrate_ledger(p);
+
+    // The product repository ignores all of `.canon/`; the records repository only `kind=scenario/`.
+    let listed = listed_outputs(p);
+    assert_eq!(
+        listed,
+        written_records(p, &before, |rel| {
+            git_ignores(&copy, rel.strip_prefix(".canon/").unwrap())
+        })
+    );
+    assert!(!listed.is_empty());
+    assert_eq!(ledger_files(p, "scenario").len(), 1);
+    assert!(
+        !listed.keys().any(|rel| rel.contains("/kind=scenario/")),
+        "{listed:?}"
+    );
+    let committed = git(bare.path(), &["ls-tree", "-r", "--name-only", "main"]);
+    for rel in listed.keys() {
+        assert!(
+            committed
+                .lines()
+                .any(|line| rel.strip_prefix(".canon/") == Some(line)),
+            "{rel} is not in the records repository:\n{committed}"
         );
     }
 }

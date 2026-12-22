@@ -1255,12 +1255,20 @@ fn sync_one_root(
 /// wrote). A root the refresh would refuse is left as it is: the readers
 /// fail closed on it ([`unrefreshable_roots`]).
 pub fn overlay_stale_index(ctx: &mut GateContext) {
-    overlay_index_only(ctx);
+    overlay_index_only(ctx, false);
     // The same read serves every command that grades requirements: what a closed change sets aside (0.42).
     crate::set_aside::attach(ctx);
 }
 
-fn overlay_index_only(ctx: &mut GateContext) {
+/// The index `canon migrate`'s preview judges reviews against: the stale index as [`overlay_stale_index`] reads it, and a
+/// root still on the pre-0.17 layout read where its corpus is now (`<root>/features/`), so the preview judges its reviews
+/// as the run that moves it will.
+pub(crate) fn overlay_migration_index(ctx: &mut GateContext) {
+    overlay_index_only(ctx, true);
+    crate::set_aside::attach(ctx);
+}
+
+fn overlay_index_only(ctx: &mut GateContext, migrating: bool) {
     let repo = ctx.ctx.repo.clone();
     let Ok(sync) = SyncCtx::from_repo(&repo) else {
         return;
@@ -1268,7 +1276,13 @@ fn overlay_index_only(ctx: &mut GateContext) {
     let Ok(roots) = sync.spec_roots(None) else {
         return;
     };
-    let (_, roots) = split_pre_0_17(&sync.repo, roots);
+    let (old, mut roots) = split_pre_0_17(&sync.repo, roots);
+    if migrating {
+        roots.extend(old.into_iter().map(|(root, _)| SpecRoot {
+            root: root.root.join(canon_fmt::util::PRE_0_17_FEATURES_DIR),
+            id: root.id,
+        }));
+    }
     let tier = GitTier::new(&sync.ledger_root);
     let Ok(folded) = latest_index(&tier) else {
         return;
