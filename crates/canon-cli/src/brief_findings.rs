@@ -92,8 +92,9 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
     }
     if let (None, Ok(digest)) = (&corrupt, &digest) {
         if !authors::carries(&records.list, digest) {
+            // The step reads the brief: canon does not know the planner, and a step has to run as it stands.
             first.push((
-                format!("{} {id}", authors::COMMAND),
+                format!("canon briefs get {id}"),
                 format!("the planner who wrote the brief records it with `{} {id} --actor <planner id> --session <its session>` (no author record carries the brief as it is now, so a brief review of it is refused)", authors::COMMAND),
             ));
         }
@@ -139,8 +140,7 @@ fn settling_floor(ctx: &GateContext, finding: &Finding) -> Option<u32> {
         .find(named)
         .or_else(|| archived_reviews(ctx).iter().find(named))?;
     let plan = review.plan.as_ref()?;
-    (review.change_id.as_ref() == Some(&finding.change_id))
-        .then_some(plan.round.max(finding.round))
+    (review.change_id.as_ref() == Some(&finding.change_id)).then_some(plan.round.max(finding.round))
 }
 
 /// Why `review` settles no finding whose floor is round `after` ([`settling_floor`]), as the end of a sentence about the

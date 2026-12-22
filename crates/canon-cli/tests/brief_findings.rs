@@ -571,7 +571,7 @@ fn gate_brief_findings_02_an_unattributed_brief_is_attributed_first() {
 
     assert_attribute_first(&waits_for_review(repo, 2));
     let (operation, reason) = finding_step(repo);
-    assert_eq!(operation, "briefs.attribute", "{reason}");
+    assert_eq!(operation, "briefs.get", "{reason}");
     assert_attribute_first(&reason);
     assert_asks_review(&reason, 2);
 }

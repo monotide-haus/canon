@@ -320,13 +320,9 @@ pub fn subject_guard(
                 .filter(|f| changes.contains(&f.change_id))
                 .map(|f| open_blocker_violation(f, &[subject_id.as_str()])),
         );
-        violations.extend(
-            waiting_blockers(ctx, subject)
-                .iter()
-                .map(|(fixed, waits)| {
-                    fixed_blocker_violation(ctx, fixed, &[subject_id.as_str()], waits)
-                }),
-        );
+        violations.extend(waiting_blockers(ctx, subject).iter().map(|(fixed, waits)| {
+            fixed_blocker_violation(ctx, fixed, &[subject_id.as_str()], waits)
+        }));
     }
     violations
 }
