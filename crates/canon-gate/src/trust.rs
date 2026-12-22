@@ -37,10 +37,9 @@
 //! the five s15-native fields — it stays a canon-gate-owned raw-JSON
 //! companion (a plain top-level `{"class": "p1"}` key,
 //! `EvidenceRecord`'s strict `Deserialize` silently drops it as an
-//! unknown key). [`ReleaseTrustCheck`] alone still independently
-//! re-scans the ledger RAW ([`raw_evidence`]) to recover it —
-//! [`TrustLadderCheck`] needs no such scan at all, since it reads
-//! nothing companion-shaped anymore.
+//! unknown key). [`ReleaseTrustCheck`] alone still reads the RAW bodies
+//! ([`raw_evidence`]) to recover it — [`TrustLadderCheck`] needs none,
+//! since it reads nothing companion-shaped anymore.
 //!
 //! # Two separate checks, one always-on, one release-scoped
 //! [`TrustLadderCheck`] is static and always-on
@@ -53,12 +52,11 @@
 //! ordinary gate run, which spec.md explicitly forbids.
 
 use std::collections::HashSet;
-use std::path::Path;
 
 use canon_model::{
     Actor, EvidenceRecord, FlaggedOverlay, ProjectId, RecordKind, ScenarioId, TrustLifecycle,
 };
-use canon_store::git_tier::GitTier;
+use canon_store::git_tier::SharedRead;
 
 use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
@@ -79,19 +77,21 @@ fn subject_of(record: &EvidenceRecord) -> String {
     }
 }
 
-/// Independently re-scan `ledger_root` — and the archive of superseded
-/// versions beside it (`crate::history`) — for every well-formed
-/// `EvidenceRecord`, RAW — used ONLY by [`ReleaseTrustCheck`] to
-/// recover its `class` companion (module doc; [`TrustLadderCheck`]
-/// needs no raw scan at all now). Fail-soft (`GateCheck::run`'s own §7
-/// contract: never panic) — an unreadable ledger degrades to "nothing
-/// found" rather than aborting the whole check; `ctx.evidence` already
-/// proves the root loaded successfully once for this same
-/// `GateContext`, so this should not realistically fail independently.
-fn raw_evidence(ledger_root: &Path) -> Vec<canon_model::RawRecord> {
-    GitTier::new(ledger_root)
-        .read_history(RecordKind::Evidence)
-        .map_or_default(|read| read.records)
+/// Every well-formed `EvidenceRecord` of the ledger and of the archive of
+/// superseded versions beside it (`crate::history`), RAW — used ONLY by
+/// [`ReleaseTrustCheck`] to recover its `class` companion (module doc).
+/// Fail-soft (`GateCheck::run`'s own §7 contract: never panic) — a store
+/// that cannot be read degrades to "nothing found" rather than aborting
+/// the whole check; `ctx.evidence` already proves the ledger loaded for
+/// this same `GateContext`.
+fn raw_evidence(ctx: &GateContext) -> impl Iterator<Item = &canon_model::RawRecord> {
+    let sides: Vec<&SharedRead> = ctx
+        .records()
+        .history(RecordKind::Evidence)
+        .map_or_default(Iterator::collect);
+    sides
+        .into_iter()
+        .flat_map(|side| side.records.iter().map(std::convert::AsRef::as_ref))
 }
 
 /// Every well-formed ledger [`Review`], indexed for [`TrustRung::classify`]'s
@@ -212,12 +212,11 @@ impl GateCheck for ReleaseTrustCheck {
     }
 
     fn run(&self, ctx: &GateContext) -> Vec<Violation> {
-        let raw_records = raw_evidence(&ctx.ctx.ledger_root);
         let reviewed = review_index(ctx);
         let now = ctx.now;
 
         let mut violations = Vec::new();
-        for raw in &raw_records {
+        for raw in raw_evidence(ctx) {
             // `class` is a raw companion, never migrated (module doc)
             // — checked FIRST so a record with no `trust_required`
             // policy applying to it is skipped before even attempting

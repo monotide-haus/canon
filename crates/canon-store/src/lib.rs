@@ -18,6 +18,7 @@ pub mod fold;
 pub mod git;
 pub mod git_tier;
 pub mod partition;
+pub mod snapshot;
 pub mod sqlite_tier;
 pub mod storage;
 pub mod store;
