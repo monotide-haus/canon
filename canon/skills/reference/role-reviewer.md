@@ -460,6 +460,12 @@ Record every defect with `canon findings create --change add-login --review <rev
 | P2 | `should-fix` |
 | P3 | `note` |
 
+`--review` on a `blocker` says what settles it after the planner closes it `fixed`: a blocker that names this review and no
+scenario is about the brief's text, so a later approving brief review settles it with no new evidence. So a defect of the brief's
+text names the review and never a scenario. A defect of the code you find while reading a brief is another matter, since no brief
+review shows that code was fixed: record it without `--review`, or name each affected scenario with `--scenario`, and new evidence
+is asked for.
+
 `--verdict approve` is for a brief with no P0 or P1 left in your view; `revise` otherwise. The review counts only while the brief's
 digest is the one you read: when the planner edits the brief, record the next round (`--round 2`) on the new digest. A digest that is
 not the brief's now is `RELAY_DIGEST_STALE` and nothing is written. Without `reviews:` in `.canon/policy.yaml` canon counts no rounds:
@@ -496,7 +502,9 @@ a round past `<n>` is refused (`REVIEW_ROUND_CONFLICT`, reason `OVER_CAP`) until
   again for those scenarios alone (`evidence add --scenario <id>`); the
   close inherits the list. A blocker naming no scenario asks for the whole
   suite again (`evidence add-all`), which on a big suite is
-  a long e2e run for a one-scenario fix, so name them. Your pinned review
+  a long e2e run for a one-scenario fix, so name them. The one exception is a
+  defect of a brief's text raised with `--review <brief review id>`: it names no
+  scenario, and a later approving brief review settles it. Your pinned review
   stays current when the new evidence says the same, otherwise look again.
 - Fixes you ask for return as a re-review of the same change. When new
   evidence changes a verdict or the checks and so stales your review, look

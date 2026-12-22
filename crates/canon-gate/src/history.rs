@@ -24,6 +24,10 @@
 //!   reviewer's next one archived still holds its round, and it still makes a
 //!   finding written before 0.61 that names it a plan-stage finding
 //!   ([`review_history`]). Read only when the policy sets `reviews:`.
+//! - a blocker of a brief review closed `fixed` ([`crate::review_gate::FixedBlocker::waits`]):
+//!   the review it names, and the approve that settles it, can be a review its
+//!   reviewer's next one archived ([`review_history`]). Read only for such a
+//!   blocker that newer evidence has not settled.
 //!
 //! Every other rule reads fields on the latest record, or a record the
 //! archive keeps in the ledger because a rule reads it unfolded (a flagged
