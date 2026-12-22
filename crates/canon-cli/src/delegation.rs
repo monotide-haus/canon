@@ -554,6 +554,8 @@ pub fn parse_marker(line: &str) -> Option<ApprovalDelegation> {
         return None;
     }
     let (names, _) = head.split_once(" — ")?;
+    // `<approver> <when> (approval)` since 0.58, `<approver> <when>` before.
+    let names = names.strip_suffix(" (approval)").unwrap_or(names);
     let (approver, _) = names.rsplit_once(' ')?;
     Some(ApprovalDelegation {
         approver: approver.trim().to_string(),

@@ -437,7 +437,7 @@ fn gate_approver_reading_04_a_revise_or_an_open_blocker_warns_and_does_not_stop_
     assert_eq!(said.len(), 2, "the revise and the finding: {said:?}");
     assert!(said.iter().any(|one| one.contains("a_1_1")), "{said:?}");
     assert_eq!(brief_state(r)["state"], "approved");
-    let open = json(&ok(r, &["findings", "list", "a", "--open", "--json"]));
+    let open = json(&ok(r, &["findings", "list", "--change", "a", "--open", "--json"]));
     assert_eq!(
         open["data"]["findings"].as_array().unwrap().len(),
         1,

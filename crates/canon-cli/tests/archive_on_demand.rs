@@ -179,8 +179,12 @@ fn recording_a_finding_opens_no_archived_record() {
 #[test]
 fn the_gate_reads_each_archived_record_once() {
     let dir = repo();
+    let files: usize = std::fs::read_dir(dir.path().join(".canon/archive"))
+        .unwrap()
+        .map(|kind| std::fs::read_dir(kind.unwrap().path()).unwrap().count())
+        .sum();
     let (_, reads) = archive_reads(dir.path(), &["gate", "check"]);
-    assert_eq!(reads, 2);
+    assert_eq!(reads, files);
 }
 
 #[test]
