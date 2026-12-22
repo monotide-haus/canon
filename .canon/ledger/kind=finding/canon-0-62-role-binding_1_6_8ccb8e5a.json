@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "RolesPlanR1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T14:07:36.330839557Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-62-role-binding",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:c2fced048bd257412c8038c843e8c429cbbf99105078a187e0027f05058f66c9",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAF16WGQGTVTXX63DW9523BG",
+  "reviewed_sha": "0af4f24f8381f06ff45a778c34a2dc176173a938",
+  "reviewer": "RolesPlanR1",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "F2 acceptance: the command the refusal prints for a permitted writer has no `--evidence`. Required evidence is checked before the role (workflow/write.rs write_event), so on a step with required evidence the printed command is refused; a first `done` of a receiving step also needs `--from`, and a verify needs `--result`. The same applies to the 'command that replaces it' in F3, and the reader is left stuck on a second refusal. Smallest fix: the command keeps the refused call's (or the record's) `--evidence`, `--from` and `--result` and changes only the writer's declaration.",
+  "worktree_dirty": false
+}
