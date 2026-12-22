@@ -25,8 +25,10 @@ use super::commands::{check_report, version_states, VersionState};
 use super::define::{Definitions, Effective, Step, LOCK_FILE};
 use super::progress::{StepProgress, StepStatus};
 use super::record::Context;
+use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
+use canon_store::snapshot::Snapshot;
 
 // ------------------------------------------------------------------------------------------------ lock
 
@@ -340,7 +342,9 @@ fn write_event(
     let writer = writer(actor, session)?;
     let change = call.change();
     change_exists(repo, change)?;
-    let ctx = Context::load(repo)?;
+    let records = Snapshot::new(&repo.join(canon_store::storage::LEDGER_ROOT));
+    let flows = FlowChangesIndex::lazy();
+    let ctx = Context::load(repo, &records, &flows)?;
     let declared = crate::role::Role::current(None);
     let mut actor = match declared.and_then(|role| RoleId::parse(role.as_str()).ok()) {
         Some(role) => Actor::new(&writer.actor, role),
@@ -606,7 +610,7 @@ fn fill_step(event: &mut WorkflowEvent, effective: &Effective, step: &Step) {
 
 /// The version and step an event names, after required mode's scale judgement.
 fn resolve_step<'a>(
-    ctx: &'a Context,
+    ctx: &'a Context<'_>,
     change: &ChangeId,
     workflow: &str,
     step: &str,
@@ -666,7 +670,7 @@ fn check_role(
 /// Returns `Some(sha256:...)` for `kind == "artifact"`, `None` otherwise.
 fn check_evidence(
     repo: &Path,
-    ctx: &Context,
+    ctx: &Context<'_>,
     spec: &EvidenceSpec,
     step_id: &str,
     evidence: Option<&str>,
@@ -734,7 +738,7 @@ fn check_evidence(
 
 /// The handoff checks of a `done` (F10).
 fn check_handoff(
-    ctx: &Context,
+    ctx: &Context<'_>,
     change: &ChangeId,
     effective: &Effective,
     step: &Step,
@@ -822,7 +826,7 @@ fn check_handoff(
 /// The checks of a judgement (F8): the scale file, the level, an answer of the right type for every criterion, and a
 /// level no lighter than the heaviest its answers force. The scale version, the level and the answers to record.
 fn check_judgement(
-    ctx: &Context,
+    ctx: &Context<'_>,
     judge: &JudgeCall<'_>,
 ) -> Result<(String, String, BTreeMap<String, String>), CliError> {
     let Some((_, scale)) = ctx.defs.resolve_scale()? else {

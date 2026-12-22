@@ -29,6 +29,10 @@
 //! # Staged writes
 //! A record staged for `canon gate promote` is not in the ledger yet, so
 //! the engine cannot count it: the one step is the promote.
+//!
+//! # Batches
+//! A batch answers with its items alone, so the run of one item ([`BATCH_CHILD_ENV`]) works out no steps: they cost a
+//! whole `canon status` per item, and nobody reads them.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -40,6 +44,9 @@ use serde_json::Value;
 use crate::json_out::Report;
 use crate::role::Role;
 use crate::status::{self, NextStep, StatusReport, StepActor, NEXT_LIMIT};
+
+/// The internal variable a batch run sets for the child process of each item.
+pub(crate) const BATCH_CHILD_ENV: &str = "CANON_BATCH_CHILD";
 
 /// What canon adds to a next step: who takes it.
 #[derive(Debug, Clone, Serialize)]
@@ -246,6 +253,9 @@ pub fn after(repo: &Path, scope: &Scope, staged: bool) -> After {
 /// the engine's: `canon changes create` on a shipped subject names the reopen,
 /// which status only offers once the subject's gate is red.
 pub fn after_with(repo: &Path, scope: &Scope, staged: bool, extra: Vec<NextStep>) -> After {
+    if std::env::var_os(BATCH_CHILD_ENV).is_some() {
+        return After::default();
+    }
     let role = Role::current(None);
     if staged {
         let promote = NextStep {

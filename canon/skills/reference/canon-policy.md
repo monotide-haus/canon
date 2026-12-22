@@ -67,7 +67,7 @@ delegation:
   - approver: Alex Rivera       # who delegates: the <who> of the delegated Approved: line
     to: orchestrator            # one canon role (planner, implementer, reviewer, orchestrator)
     acts: [brief-approve]       # the one act of this release
-    requires: clean-plan-review # the one condition of this release; the key is required
+    requires: clean-plan-review # or approver-reading (0.61.3); the key is required
     untouched: [deletion, contact, hands, money]  # optional (0.53): the brief's `touches` holds none of these
     kinds: [feature, chore]     # optional (0.53): the brief's kind
     when: {cel: '"payments" in record.subject_ids'}  # optional (0.53): over the brief's `Change` record
@@ -84,6 +84,26 @@ for one role, a key that is not a list, or a scope key with a wrong value) gives
 so the delegation stops until a human runs `canon policy approve`; `canon briefs approve` never approves a changed `delegation:`
 along with a brief (`policyHeld` names it). `canon init` writes no entry, only a commented example. To withdraw a
 delegation, delete the entry and run `canon policy approve`; an `Approved:` line already written stays.
+
+### `requires: approver-reading` (0.61.3)
+
+Under this value the approver's own reading of the brief is enough: no plan review is needed, and one call approves.
+
+```bash
+canon briefs get add-login --body
+canon briefs approve add-login --as orchestrator --actor lead-1 --session lead-session --delegated --note "Read it. It matches the design." --digest add-login=sha256:0123456789abcdef
+```
+
+- `--note` holds the approver's own words and is required (`APPROVAL_INVALID` without it). Under `clean-plan-review` the words are
+  canon's, and `--note` is refused.
+- A plan review is still taken when a team wants one. When the latest one of the brief as it is now says `revise`, or a blocker finding
+  of one is open, the approval goes through and warns with `BRIEF_APPROVED_OVER_REVIEW`; the finding stays open.
+- The scope, the approved policy and the author records are judged as under `clean-plan-review`: the actor and the session that wrote
+  any version of the brief are refused (`SELF_APPROVAL`).
+- The `Approved:` line says `after own reading` where it otherwise names the review. In JSON, `requires` says which condition the
+  approval rests on, and `reviewId` is present only with a review.
+- canon before 0.61.3 reads the value as an invalid entry, which gives no authority. Upgrade every host that works in the repository
+  first, then change the policy and approve it.
 
 ### The scope of a `delegation:` entry (0.53)
 

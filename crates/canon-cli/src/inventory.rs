@@ -45,9 +45,11 @@ use canon_model::{
 };
 use canon_store::file_lock::{FileLock, FileLockError};
 use canon_store::fold_latest_by_key;
-use canon_store::git_tier::GitTier;
+use canon_store::git_tier::{GitTier, SharedRead};
+use canon_store::snapshot::Snapshot;
 use canon_store::tier::{StoreError, Tier, TierQuery};
 use chrono::Utc;
+use serde::Deserialize as _;
 
 use crate::context::resolve_repo_root;
 use crate::migrate_legacy_pins::SpecSources;
@@ -607,17 +609,22 @@ fn corpus_ids(
 fn latest_index(
     tier: &GitTier,
 ) -> Result<BTreeMap<(ProjectId, ScenarioId), Scenario>, InventoryError> {
-    let existing = tier.read(&TierQuery::kind(RecordKind::Scenario))?;
+    let existing = tier.read_shared(&TierQuery::kind(RecordKind::Scenario))?;
+    Ok(fold_index(&existing))
+}
+
+/// [`latest_index`] of the scenario records already read.
+fn fold_index(existing: &SharedRead) -> BTreeMap<(ProjectId, ScenarioId), Scenario> {
     let indexed: Vec<(Scenario, String)> = existing
         .records
         .iter()
         .filter_map(|raw| {
-            serde_json::from_value::<Scenario>(raw.0.clone())
+            Scenario::deserialize(&raw.0)
                 .ok()
                 .map(|scenario| (scenario, canon_store::partition::content_digest(&raw.0)))
         })
         .collect();
-    Ok(fold_latest_by_key(
+    fold_latest_by_key(
         indexed,
         |(scenario, _)| (scenario.project_id.clone(), scenario.scenario_id.clone()),
         |(scenario, _)| scenario.envelope.at,
@@ -626,7 +633,7 @@ fn latest_index(
     )
     .into_iter()
     .map(|(key, (scenario, _))| (key, scenario))
-    .collect())
+    .collect()
 }
 
 /// The scenarios of project `id` the index still holds live (latest
@@ -1283,10 +1290,10 @@ fn overlay_index_only(ctx: &mut GateContext, migrating: bool) {
             id: root.id,
         }));
     }
-    let tier = GitTier::new(&sync.ledger_root);
-    let Ok(folded) = latest_index(&tier) else {
+    let Ok(existing) = ctx.records().ledger(RecordKind::Scenario) else {
         return;
     };
+    let folded = fold_index(existing);
     let (stale, corpus) = stale_roots_against(&folded, &roots);
     let actor = Actor::new_unattributed("canon-inventory-sync");
     let mut written: Vec<Scenario> = Vec::new();
@@ -1803,7 +1810,7 @@ fn split_pre_0_17(repo: &Path, roots: Vec<SpecRoot>) -> (Vec<(SpecRoot, String)>
 /// acts on, and writes nothing. A pre-0.17 root is listed whatever the
 /// index holds. Otherwise empty without `canon.yaml`, or when the config
 /// or the index cannot be read: the caller reports those itself.
-pub fn unrefreshable_roots(repo: &Path) -> Vec<UnrefreshableRoot> {
+pub fn unrefreshable_roots(repo: &Path, records: &Snapshot) -> Vec<UnrefreshableRoot> {
     let repo = resolve_repo_root(repo);
     if !repo.join("canon.yaml").is_file() {
         return Vec::new();
@@ -1824,9 +1831,10 @@ pub fn unrefreshable_roots(repo: &Path) -> Vec<UnrefreshableRoot> {
             pre_0_17: Some(detail),
         })
         .collect();
-    let Ok((stale, _)) = stale_roots(&GitTier::new(&ctx.ledger_root), &roots) else {
+    let Ok(existing) = records.ledger(RecordKind::Scenario) else {
         return refused;
     };
+    let (stale, _) = stale_roots_against(&fold_index(existing), &roots);
     refused.extend(stale.iter().filter_map(|stale| {
         let (violations, sync_errors) = root_refusal(&stale.root, &stale.scanned);
         (!violations.is_empty() || !sync_errors.is_empty()).then(|| UnrefreshableRoot {
@@ -2173,7 +2181,8 @@ mod tests {
     #[test]
     fn a_pre_0_17_root_is_unrefreshable_even_with_an_empty_index() {
         let repo = pre_0_17_repo();
-        let refused = unrefreshable_roots(repo.path());
+        let records = Snapshot::new(&GateCtx::from_repo(repo.path()).ledger_root);
+        let refused = unrefreshable_roots(repo.path(), &records);
         assert_eq!(refused.len(), 1, "{refused:?}");
         let detail = refused[0]
             .pre_0_17

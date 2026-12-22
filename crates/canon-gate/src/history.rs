@@ -17,21 +17,30 @@
 //!   newest evidence that carries one, which an earlier record can be.
 //! - `release-trust-required` ([`crate::trust::ReleaseTrustCheck`]): every
 //!   class-tagged record is held to the required trust, superseded or not
-//!   (it reads [`canon_store::git_tier::GitTier::read_history`] itself).
+//!   (it reads the raw bodies of [`crate::GateContext::records`] itself).
 //! - `canon tasks done` (canon-cli): a task row counts every record bound
 //!   to the task by verdict and scans every note it carries.
 //! - `review-round-cap` ([`crate::review_round_cap`], 0.61): a plan review a
 //!   reviewer's next one archived still holds its round, and it still makes a
 //!   finding written before 0.61 that names it a plan-stage finding
 //!   ([`review_history`]). Read only when the policy sets `reviews:`.
+//! - The integrity of the archived records themselves
+//!   ([`crate::GateContext::deferred_violations`]): `gate check` fails on a
+//!   record that was changed after it was written, `canon status` counts
+//!   them and `canon artifacts prune` refuses to plan over one. No other
+//!   command asks.
 //!
 //! Every other rule reads fields on the latest record, or a record the
 //! archive keeps in the ledger because a rule reads it unfolded (a flagged
 //! overlay, a `reviewed` lifecycle tag, a brief override, an approval at
 //! the current evidence generation; see [`canon_store::archive`]).
 
-use canon_model::{validate_evidence_batch, EvidenceRecord, RecordKind, Review, Scenario};
-use canon_store::tier::{Tier, TierQuery};
+use canon_model::{
+    validate_evidence_batch, EvidenceRecord, EvidenceViolation, FailureClass, RecordKind, Review,
+    Scenario,
+};
+use canon_store::git_tier::GitTier;
+use serde::Deserialize as _;
 
 use crate::context::GateContext;
 
@@ -74,9 +83,9 @@ pub fn evidence_history(ctx: &GateContext) -> EvidenceHistory<'_> {
 
 /// The archive's declared evidence records alone, read once per context. A
 /// repo with no archive, or an archive that cannot be read, contributes
-/// none: the gate's own load already reported what the ledger could not give
-/// it, and a rule that reads history must never fail where the ledger read
-/// succeeded.
+/// none: `gate check` reports what cannot be read
+/// ([`read_deferred_violations`]), and a rule that reads history must never
+/// fail where the ledger read succeeded.
 pub fn archived_evidence(ctx: &GateContext) -> &[EvidenceRecord] {
     &ctx.archive().records
 }
@@ -113,11 +122,7 @@ pub fn scenario_history<'a>(ctx: &'a GateContext, scenario: &Scenario) -> Vec<&'
 /// What [`archived_evidence`] caches: read the archive and drop what the
 /// ledger would have refused or classed as audit.
 pub(crate) fn read_archive(ctx: &GateContext) -> Vec<EvidenceRecord> {
-    let Some(archive) = canon_store::git_tier::GitTier::new(&ctx.ctx.ledger_root).archive_tier()
-    else {
-        return Vec::new();
-    };
-    let Ok(read) = archive.read(&TierQuery::kind(RecordKind::Evidence)) else {
+    let Ok(Some(read)) = ctx.records().archive(RecordKind::Evidence) else {
         return Vec::new();
     };
     let (records, _violations) = validate_evidence_batch(&read.records);
@@ -125,6 +130,37 @@ pub(crate) fn read_archive(ctx: &GateContext) -> Vec<EvidenceRecord> {
         .into_iter()
         .filter(|record| !record.is_audit())
         .collect()
+}
+
+/// What [`GateContext::deferred_violations`] caches: every archived record whose digest or envelope does not hold, then every
+/// namespaced overlay whose digest does not. An archive that cannot be scanned (an unreadable directory, a symlink) is a
+/// problem itself, never a clean scan: its records are history some rules judge.
+pub(crate) fn read_deferred_violations(ctx: &GateContext) -> Vec<EvidenceViolation> {
+    let records = ctx.records();
+    let mut found = Vec::new();
+    if let Some(root) = records
+        .archive_tier()
+        .map(GitTier::root)
+        .filter(|root| root.is_dir())
+    {
+        match records.archive_unreadable() {
+            Ok(problems) => found.extend(problems.into_iter().filter(|problem| {
+                matches!(
+                    problem.class,
+                    FailureClass::RecordDigestMismatch | FailureClass::RecordMalformed
+                )
+            })),
+            Err(e) => found.push(EvidenceViolation::new(
+                FailureClass::RecordMalformed,
+                root.display().to_string(),
+                format!("the archive cannot be scanned: {e}"),
+            )),
+        }
+    }
+    if let Ok(problems) = records.ledger_tier().verify_overlay_digests() {
+        found.extend(problems);
+    }
+    found
 }
 
 /// Every review the ledger (`ctx.reviews`) and the archive hold, ledger first. The archive is read the first time a rule
@@ -164,10 +200,9 @@ pub(crate) fn read_archived_reviews(ctx: &GateContext) -> ArchivedReviews {
     let Some(root) = canon_store::archive::archive_root_of(&ctx.ctx.ledger_root) else {
         return ArchivedReviews::default();
     };
-    let read = match canon_store::git_tier::GitTier::new(&root)
-        .read(&TierQuery::kind(RecordKind::Review))
-    {
-        Ok(read) => read,
+    let read = match ctx.records().archive(RecordKind::Review) {
+        Ok(Some(read)) => read,
+        Ok(None) => return ArchivedReviews::default(),
         Err(e) => {
             return ArchivedReviews {
                 reviews: Vec::new(),
@@ -180,20 +215,20 @@ pub(crate) fn read_archived_reviews(ctx: &GateContext) -> ArchivedReviews {
     };
     let mut unreadable: Vec<Unreadable> = read
         .violations
-        .into_iter()
+        .iter()
         .map(|violation| Unreadable {
-            subject: violation.subject,
-            detail: violation.detail,
+            subject: violation.subject.clone(),
+            detail: violation.detail.clone(),
         })
         .collect();
     let mut reviews = Vec::new();
-    for raw in read.records {
+    for raw in &read.records {
         let id = raw
             .0
             .get("review_id")
             .and_then(serde_json::Value::as_str)
             .map_or_else(|| "without a review_id".to_string(), str::to_string);
-        match serde_json::from_value::<Review>(raw.0) {
+        match Review::deserialize(&raw.0) {
             Ok(review) => reviews.push(review),
             Err(e) => unreadable.push(Unreadable {
                 subject: format!(
