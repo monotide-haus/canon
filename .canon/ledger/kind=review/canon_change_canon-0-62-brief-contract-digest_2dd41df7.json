@@ -1,0 +1,29 @@
+{
+  "activity": "plan-review",
+  "actor": {
+    "agent_id": "PlanReviewDigest",
+    "role": "reviewer",
+    "session_id": "01a29d52-52de-7742-83ed-6c1ecdb8f5f6"
+  },
+  "at": "2026-12-22T10:39:22.172077Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-62-brief-contract-digest",
+  "digest": "sha256:7f833afb2b20e788de3b91781ea3336709524011f92e5ed29f7b0ef375b85396",
+  "kind": "review",
+  "pin": "d46d1247a2be7a0a940e36c1d23a6efb84e98f6b",
+  "plan": {
+    "digest": "sha256:454348b5dfacfc04e0bb056072a6e017e6b1fc115a7232443a562b0bded38569",
+    "round": 1,
+    "verdict": "revise"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-62-brief-contract-digest/brief.md"
+  },
+  "review_id": "01MAENB61W9VBW7GCSGW7D7FP8",
+  "reviewer": "PlanReviewDigest",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-6",
+  "reviewer_provider": "anthropic",
+  "schema": 3
+}
