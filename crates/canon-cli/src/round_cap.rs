@@ -356,24 +356,34 @@ mod tests {
     use canon_store::tier::StoreError;
 
     fn code_of(detail: &str) -> String {
-        store_unreadable(StoreError::Policy(detail.to_string()), "nothing was written")
-            .code()
-            .to_string()
+        store_unreadable(
+            StoreError::Policy(detail.to_string()),
+            "nothing was written",
+        )
+        .code()
+        .to_string()
     }
 
+    /// A review store scan the system refuses or fails is a repository read error, never a corrupt record.
     #[test]
-    fn a_review_store_scan_the_system_refuses_or_fails_is_a_repository_read_error_not_a_corrupt_record() {
+    fn a_refused_or_failed_store_scan_is_a_repository_read_error() {
         assert_eq!(
-            code_of("failed to scan `.canon/ledger/kind=review`: IO error for operation on .canon/ledger/kind=review: Permission denied (os error 13)"),
+            code_of(
+                "failed to scan `.canon/ledger/kind=review`: IO error for operation on .canon/ledger/kind=review: Permission denied (os error 13)"
+            ),
             "REPO_DENIED"
         );
         #[cfg(unix)]
         assert_eq!(
-            code_of("failed to scan `.canon/archive/kind=review`: IO error for operation on .canon/archive/kind=review: Input/output error (os error 5)"),
+            code_of(
+                "failed to scan `.canon/archive/kind=review`: IO error for operation on .canon/archive/kind=review: Input/output error (os error 5)"
+            ),
             "REPO_UNAVAILABLE"
         );
         assert_eq!(
-            code_of("`.canon/ledger/kind=review/x.json` is a symlink; the store does not follow links"),
+            code_of(
+                "`.canon/ledger/kind=review/x.json` is a symlink; the store does not follow links"
+            ),
             "RECORD_CORRUPT"
         );
     }
