@@ -1,0 +1,33 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-20T23:10:54.165121Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-policy-approval-keep",
+  "code_tree": "ae53bbefae4d04b3794edb290326e313a11117a9",
+  "digest": "sha256:77b4efa9b71c82e15510d838465181931a8636e3f78d8bae3fcf120a2eff6c5e",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "    let crashed = canon_env(\n        r,\n        &[\n            \"briefs\",\n            \"approve\",\n            \"add-login\",\n            \"--approver\",\n            \"alice\",\n            \"--note\",\n            \"re-approved\",\n            \"--json\",\n        ],\n        &[(\"CANON_TEST_FAIL_OP_AT\", \"after-target-0\")],\n    );\n    assert!(!crashed.status.success());",
+    "prefix": "gin/brief.md\", &updated_brief);\n",
+    "suffix": "\n\n    // `change_state` #2 alrea"
+  },
+  "file_ref": "crates/canon-cli/tests/record_format_058b.rs:1001-1015",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "ae53bbefae4d04b3794edb290326e313a11117a9",
+  "resolution_sha": "3634c4ca584cff3b0da5d1b3dbce51641faa4027",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAAV02V62SYG71ZSXHEQG5KB",
+  "reviewed_sha": "bdf137f10b183c201c56911ad605040e563a0c26",
+  "reviewer": "brief-reviewer-324",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "P2 Acceptance F2 failure path (brief.md:61) is vacuous after the fix: in format.approvals.01 the crashed run (CANON_TEST_FAIL_OP_AT=after-target-0) is alice re-approving over a policy that is already Approved, so today its journal is [change_state, policy, line] but after the fix it is [change_state, line]; the test still passes unchanged yet no longer exercises crash recovery of the policy target. Add a new scenario: policy Unapproved (and one Changed) with a direct or relayed approval, crash after-target-0 and after-target-1, then rerun briefs approve and assert policy.approval.json carries the brief approver, one change_state record, the policy assignment event promoted once, and the Approved line repaired.",
+  "worktree_dirty": false
+}

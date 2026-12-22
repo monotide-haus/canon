@@ -1,0 +1,33 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-324",
+    "role": "reviewer",
+    "session_id": "01a29924-e089-707f-b0f8-7d90b7e717a3"
+  },
+  "at": "2026-12-21T16:24:13.655538Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-policy-approval-keep",
+  "code_tree": "2b216450996f926b33e37a2a2fe96fb0c8318264",
+  "digest": "sha256:34b5426d6b1e1bba08cd7f6f36c02db9c7300108f38fa4d04bc7bd0b1a63c219",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "fn refused_many(refused: Vec<(String, CliError)>) -> CliError {\n    let hint = \"fix what each refused id names (`canon briefs check` lists blocker findings, a missing brief needs `canon changes create`, an unclosed fence needs closing, a deferred or dropped change takes no approval), then ask the human to approve again\";\n    let named = |id: &str, e: &CliError| {\n        let error = crate::cli_error::refused(e.code(), format!(\"`{id}`: {}\", e.message()))\n            .hint(atip::Hint::text(hint));\n        match e.reason_name() {\n            Some(reason) => error.reason(reason),\n            None => error,\n        }\n    };\n    let all: Vec<CliError> = refused.iter().map(|(id, e)| named(id, e)).collect();\n    let first = all[0].clone();\n    first.details(all)\n}",
+    "prefix": "data`, and nothing was written.\n",
+    "suffix": "\n\n/// What [`approve_all`] recor"
+  },
+  "file_ref": "crates/canon-cli/src/brief_approve.rs:874-887",
+  "introduced_by": "0d82686a33243ec857ccbf374b66828a08ed107c",
+  "kind": "finding",
+  "reviewed_sha": "9ecb512ec474c1c234b5980aa0ae87cc08063fc6",
+  "reviewer": "scenario-reviewer-324",
+  "round": 1,
+  "scenario_ids": [
+    "format.approvals.04"
+  ],
+  "schema": 3,
+  "seq": 12,
+  "severity": "should_fix",
+  "summary": "A multi-id briefs approve over an unreadable policy approval file reports POLICY_APPROVAL_CORRUPT with field null and, on the call and on every details entry, the generic refused_many hint (blockers, missing brief, unclosed fence, deferred change) instead of the restore-from-git or canon policy approve hint of Step 4; probe on the built binary, single-id call carries field /policyApproval and the restore hint",
+  "worktree_dirty": false
+}

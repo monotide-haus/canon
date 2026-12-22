@@ -1,0 +1,30 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "ses_aad73dd6cb84196542bc5a07"
+  },
+  "at": "2026-12-22T03:30:08.476774102Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "b4ca47d65907a0c457702c2093db042fd037c228",
+  "digest": "sha256:84bb01cf9d1a5ad7b5f495f957f366f44692d2c4891efa8c1ce17599bafa47f6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run -p canon-cli --locked -E binary(review_round_cap)|binary(cli_error)|binary(cli_spec)|binary(docs_generated)|binary(conformance)|binary(schema_codes)|binary(finding) at e6fb28b58 on forca-canon-e77bf8d8: 80 tests run: 80 passed (/scratch/rcf-t.log)"
+  },
+  "evidence_note": {
+    "command_result": "PASS [44.339s] (77/80) canon-cli::review_round_cap review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_writes_and_is_one_violation; Summary [410.395s] 80 tests run: 80 passed (1 slow), 0 skipped",
+    "summary": "review_round_cap_02 passes with CONFIG_INVALID reason POLICY and no error.field for every malformed reviews section"
+  },
+  "evidence_sha": "e6fb28b58cdc9cd7c0573962609e918719a71563",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 31,
+  "scenario_id": "review.round-cap.02",
+  "schema": 3,
+  "staging_id": "6e8f87b1",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

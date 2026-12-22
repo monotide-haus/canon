@@ -1647,3 +1647,105 @@ fn report_dashboard_02_a_missing_repo_is_refused_and_not_created() {
         .contains("--repo"));
     assert!(!missing.exists(), "the refused repo was created");
 }
+
+/// Every file under `dir` with its bytes, in path order.
+fn files_under(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut out = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for path in rd.flatten().map(|e| e.path()) {
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                let bytes = std::fs::read(&path).unwrap();
+                out.push((path, bytes));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// A refusal over a policy approval file that does not read: the message names the file, there is no `field` (the file is no part of
+/// the request), and the hint says to restore it or have a person approve the policy.
+fn assert_unreadable_approval_refusal(refusal: &Value) {
+    assert_eq!(refusal["code"], "POLICY_APPROVAL_CORRUPT", "{refusal}");
+    assert!(refusal.get("field").is_none(), "{refusal}");
+    assert!(
+        refusal["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains(".canon/policy.approval.json"),
+        "{refusal}"
+    );
+    let hint = refusal["hint"]["text"].as_str().unwrap_or_default();
+    assert!(
+        hint.contains("restore .canon/policy.approval.json from git")
+            && hint.contains("canon policy approve"),
+        "{refusal}"
+    );
+}
+
+/// format.approvals.04 (F1, failure path), the dashboard's approve path: a policy approval file that does not read answers 409 with
+/// `POLICY_APPROVAL_CORRUPT`, as `canon briefs approve` refuses, and the approval file, the brief and the ledger are left as they were.
+#[test]
+fn format_approvals_04_the_dashboard_answers_409_policy_approval_corrupt_and_writes_nothing() {
+    let dir = repo_with_briefs();
+    let repo = dir.path();
+    std::fs::write(repo.join(".canon/policy.approval.json"), "{not json").unwrap();
+    let live = serve(repo);
+    let request = approval_request(&live, "ready");
+    let before = (
+        policy_approval(repo),
+        std::fs::read(brief_path(repo, "ready")).unwrap(),
+        files_under(&repo.join(".canon/ledger")),
+    );
+    for attempt in ["first", "repeat"] {
+        let reply = post_approval(&live, &request);
+        assert_eq!(reply.code, 409, "{attempt}: {}", reply.body);
+        let error = &reply.json()["error"];
+        assert_unreadable_approval_refusal(error);
+        let after = (
+            policy_approval(repo),
+            std::fs::read(brief_path(repo, "ready")).unwrap(),
+            files_under(&repo.join(".canon/ledger")),
+        );
+        assert_eq!(after, before, "{attempt}: nothing is written");
+    }
+}
+
+/// format.approvals.04 (F1, failure path), the dashboard's approve path with several briefs: an approval file that does not read
+/// answers 409 with `POLICY_APPROVAL_CORRUPT` for the request and for each brief, keeping the hint to restore the file or have a
+/// person approve the policy (reloading the page does not help), and nothing is written.
+#[test]
+fn format_approvals_04_the_dashboard_refuses_several_briefs_over_an_unreadable_approval_with_its_restore_hint(
+) {
+    let dir = repo_with_more_briefs();
+    let repo = dir.path();
+    std::fs::write(repo.join(".canon/policy.approval.json"), "{not json").unwrap();
+    let live = serve(repo);
+    let request = multi_request(&live, &["ready", "ready2"]);
+    let before = (
+        policy_approval(repo),
+        files_under(&repo.join(".canon/changes")),
+        files_under(&repo.join(".canon/ledger")),
+    );
+    let reply = post_approval(&live, &request);
+    assert_eq!(reply.code, 409, "{}", reply.body);
+    let error = &reply.json()["error"];
+    assert_unreadable_approval_refusal(error);
+    let details = error["details"].as_array().expect("one detail per brief");
+    assert_eq!(details.len(), 2, "{error}");
+    for detail in details {
+        assert_unreadable_approval_refusal(detail);
+    }
+    let after = (
+        policy_approval(repo),
+        files_under(&repo.join(".canon/changes")),
+        files_under(&repo.join(".canon/ledger")),
+    );
+    assert_eq!(after, before, "nothing is written");
+}

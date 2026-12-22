@@ -1,0 +1,24 @@
+{
+  "actor": {
+    "agent_id": "canon-planner-058",
+    "role": "planner",
+    "session_id": "01a27f1d-988f-71bb-8b94-98c73358ba65"
+  },
+  "at": "2026-12-20T22:54:17.177630Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_ids": [
+    "canon-0-58-format",
+    "canon-0-58b-migrate-dsse",
+    "canon-0-60-1-migrate-fixes",
+    "canon-0-61-policy-approval-keep"
+  ],
+  "digest": "sha256:0559d718fa014c362c532938e69a1b5668e5c133c7abb083189bd0ece2cff7ef",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "planner",
+  "schema": 2,
+  "status": "shipped",
+  "subject_id": "record-format",
+  "summary": "canon 0.58 format redesign: the record envelope, evidence verdicts, preservation events, the kind registry and DSSE-signed approvals",
+  "title": "Record format: envelope, digests, preservation events and signed approvals"
+}

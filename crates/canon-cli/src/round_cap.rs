@@ -67,8 +67,7 @@ pub fn read_cap(repo: &Path) -> Result<Option<u32>, CliError> {
         )),
         CapUnreadable::Section(detail) => unusable(format!(
             "the `reviews` section of .canon/policy.yaml is unusable ({detail}); a round is never checked against a cap canon could not read, so nothing was written"
-        ))
-        .field("/reviews"),
+        )),
     })
 }
 

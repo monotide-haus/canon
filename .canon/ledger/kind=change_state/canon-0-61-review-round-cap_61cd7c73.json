@@ -1,0 +1,22 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "secretariat",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-21T19:01:22.954048Z",
+  "authority": "delegation:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2#orchestrator",
+  "brief_digest": "sha256:b6f46851ef3ff5a1a62fafb68a3c938cce2942440436bf4d09e4faf786f57e21",
+  "change_id": "canon-0-61-review-round-cap",
+  "code_tree": "b4ca47d65907a0c457702c2093db042fd037c228",
+  "digest": "sha256:232834924ee10adb17b1c7d992630aaa9f803e3d28e0f7f5442cde0a0cf86b11",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 4 approve, no open blocker (review 01MACZGSTGQ2HGMB84XCHQCHTB)",
+  "review_id": "01MACZGSTGQ2HGMB84XCHQCHTB",
+  "schema": 3,
+  "state": "approved",
+  "supersedes": "sha256:6e37e3a7d22b9ca8c5463f1d64771039ead0d075c093e2a4a702efd9775c4732",
+  "words": "clean plan review: round 4 approve, no open blocker (review 01MACZGSTGQ2HGMB84XCHQCHTB)"
+}

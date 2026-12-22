@@ -466,7 +466,7 @@ fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_
                     Some(2),
                     "CONFIG_INVALID".into(),
                     "POLICY".into(),
-                    "/reviews".into()
+                    String::new()
                 ),
                 "{section}: {}",
                 text(&out)
