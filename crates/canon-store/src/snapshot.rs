@@ -95,8 +95,8 @@ impl Snapshot {
 
     /// Every file of the archive that does not read, over the kinds canon knows, in [`RecordKind::ALL`] order. A kind this
     /// snapshot holds is answered from that read; another is walked and judged, and none of its bodies is kept: the archive
-    /// is most of a repository's record files. A directory that cannot be listed, a symlink or an unreadable file is the
-    /// error.
+    /// is most of a repository's record files. A later read of such a kind walks it again, so a caller that reads history
+    /// asks this after. A directory that cannot be listed, a symlink or an unreadable file is the error.
     pub fn archive_unreadable(&self) -> Result<Vec<EvidenceViolation>, StoreError> {
         let mut found = Vec::new();
         let Some(archive) = &self.archive else {

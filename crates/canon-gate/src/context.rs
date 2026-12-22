@@ -46,7 +46,7 @@ pub struct GateCtx {
     /// The repo root `policy.yaml` resolves against
     /// ([`PolicyResolution::resolve`]).
     pub repo: PathBuf,
-    /// The [`GitTier`] root evidence records are read from.
+    /// The [`canon_store::git_tier::GitTier`] root evidence records are read from.
     pub ledger_root: PathBuf,
 }
 
@@ -71,7 +71,7 @@ impl GateCtx {
 /// Every piece an S5 wave-2 [`GateCheck`] needs, loaded once per gate
 /// run.
 /// `evidence` is every well-formed [`EvidenceRecord`]
-/// [`GateCtx::ledger_root`]'s [`GitTier`] holds; `violations` is
+/// [`GateCtx::ledger_root`]'s [`canon_store::git_tier::GitTier`] holds; `violations` is
 /// everything the tier's own layout check or
 /// [`canon_model::validate_evidence_batch`] rejected along the way —
 /// §7's "malformed evidence is no evidence": skipped, counted, never a
@@ -185,7 +185,7 @@ impl GateContext {
     /// ([`PolicyResolution::resolve`]) and read the evidence corpus
     /// plus the three spec-corpus kinds
     /// ([`GateContext::scenarios`]/[`GateContext::divergences`]/
-    /// [`GateContext::subjects`]) off `ctx.ledger_root`'s [`GitTier`]
+    /// [`GateContext::subjects`]) off `ctx.ledger_root`'s [`canon_store::git_tier::GitTier`]
     /// (canon-store, S2). Fails only on a [`StoreError`] the tier
     /// itself cannot recover from (e.g. an unreadable ledger root) —
     /// per-record malformed content is never an `Err` here, it lands

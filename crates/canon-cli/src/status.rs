@@ -968,32 +968,9 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     }
     warnings.extend(policy_diagnosis(&ctx.policy));
     warnings.extend(crate::policy_approval::advisory(repo));
-    let deferred = if whole {
-        ctx.deferred_violations()
-    } else {
-        &[]
-    };
-    let old_layout = ctx
-        .violations
-        .iter()
-        .chain(deferred)
-        .chain(ctx.corpus_violations.iter().map(|(_, v)| v))
-        .filter(|v| v.class == canon_model::FailureClass::OldLayout)
-        .count();
-    if old_layout > 0 {
-        warnings.push(Warning::new("OLD_LAYOUT_FOUND", format!("{old_layout} ledger record file(s) are named by the 0.29 rule and are not counted; run `canon migrate --json` to preview the rename, then `canon migrate --commit --plan-digest <digest>`")));
-    }
-    // The always-on ledger check names what is in `violations`; a corpus-kind file is named by the gate only
-    // as a layout violation under a `spec_coverage` section that judges the corpus. `canon query` reports all.
-    let named = ctx
-        .violations
-        .iter()
-        .chain(deferred)
-        .filter(|v| v.class != canon_model::FailureClass::OldLayout)
-        .count();
-    if named > 0 {
-        warnings.push(Warning::new("LEDGER_RECORDS_UNREADABLE", format!("{named} ledger record(s) could not be read and are not counted; `canon gate check` names them")));
-    }
+    // The record files that are not counted are said here but counted once the rules below have read the history they
+    // need: the archive's check then answers from the kinds the context holds instead of walking and reading them again.
+    let unread_at = warnings.len();
     let corpus: Vec<_> = ctx
         .corpus_violations
         .iter()
@@ -1160,6 +1137,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
             .iter()
             .map(|s| s.scenario_id.as_str().to_string())
             .collect();
+        warnings.splice(unread_at..unread_at, unread_records(&ctx, whole));
         return finish(
             repo,
             &ctx.policy,
@@ -1318,6 +1296,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     } else {
         None
     };
+    warnings.splice(unread_at..unread_at, unread_records(&ctx, whole));
     let mut report = finish(
         repo,
         &ctx.policy,
@@ -1337,6 +1316,38 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     report.scenario_owner = scenario_owner;
     report.change_subjects = change_subjects;
     report
+}
+
+/// The warnings about record files that are not counted: named by the 0.29 rule, or not readable. `whole` adds those of
+/// the archive and the overlays ([`GateContext::deferred_violations`]).
+fn unread_records(ctx: &GateContext, whole: bool) -> impl Iterator<Item = Warning> {
+    let deferred = if whole {
+        ctx.deferred_violations()
+    } else {
+        &[]
+    };
+    let old_layout = ctx
+        .violations
+        .iter()
+        .chain(deferred)
+        .chain(ctx.corpus_violations.iter().map(|(_, v)| v))
+        .filter(|v| v.class == canon_model::FailureClass::OldLayout)
+        .count();
+    // The always-on ledger check names what is in `violations`; a corpus-kind file is named by the gate only
+    // as a layout violation under a `spec_coverage` section that judges the corpus. `canon query` reports all.
+    let named = ctx
+        .violations
+        .iter()
+        .chain(deferred)
+        .filter(|v| v.class != canon_model::FailureClass::OldLayout)
+        .count();
+    let old_layout = (old_layout > 0).then(|| {
+        Warning::new("OLD_LAYOUT_FOUND", format!("{old_layout} ledger record file(s) are named by the 0.29 rule and are not counted; run `canon migrate --json` to preview the rename, then `canon migrate --commit --plan-digest <digest>`"))
+    });
+    let named = (named > 0).then(|| {
+        Warning::new("LEDGER_RECORDS_UNREADABLE", format!("{named} ledger record(s) could not be read and are not counted; `canon gate check` names them"))
+    });
+    old_layout.into_iter().chain(named)
 }
 
 fn finish(

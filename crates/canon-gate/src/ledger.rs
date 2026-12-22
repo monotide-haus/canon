@@ -209,9 +209,12 @@ impl GateCheck for LedgerCheck {
     }
 
     fn run(&self, ctx: &GateContext) -> Vec<Violation> {
-        // The gate's history rules read the archived evidence too: read first, it is judged here from memory instead of
-        // from the disk a second time.
+        // The gate's history rules read the archived evidence too, and under a review round cap the archived reviews: read
+        // first, they are judged here from memory instead of the archive being walked and read a second time.
         ctx.archive();
+        if matches!(crate::review_round_cap::cap(&ctx.policy), Ok(Some(_))) {
+            ctx.archived_review_list();
+        }
         ctx.every_violation()
             .map(|violation| match violation.class {
                 // A file named by the 0.29 rule: its own code, its detail already carries the `canon migrate` hint.
