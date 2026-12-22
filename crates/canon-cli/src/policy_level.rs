@@ -235,7 +235,10 @@ mod tests {
             assert_eq!(level_from_sections(&policy), Some(level), "{text}");
             assert_eq!(
                 policy.reviews,
-                Some(canon_gate::ReviewsPolicy::Active(canon_gate::ReviewCap { max_rounds: 3, since: None })),
+                Some(canon_gate::ReviewsPolicy::Active(canon_gate::ReviewCap {
+                    max_rounds: 3,
+                    since: None
+                })),
                 "{level:?}"
             );
             assert_eq!(detect(dir.path(), &policy), Some(level.as_str()));

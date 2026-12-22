@@ -1220,7 +1220,9 @@ fn now() -> String {
 /// Cap rounds at 3 from `since` on, whatever the policy says about reviews now.
 fn cap_since(repo: &Path, since: &str) {
     let text = policy(repo);
-    let base = text.find("reviews:\n").map_or(text.as_str(), |at| &text[..at]);
+    let base = text
+        .find("reviews:\n")
+        .map_or(text.as_str(), |at| &text[..at]);
     set_policy(repo, &format!("{base}\n{CAP}  since: {since}\n"));
 }
 
@@ -1257,7 +1259,12 @@ fn review_round_cap_11_rounds_recorded_before_the_start_time_never_break_the_cap
 
     // Rounds 8 and 9 are recorded after the start with no cap in force: 8 is the limit, 9 is past it until the start moves.
     let capped = policy(r);
-    set_policy(r, &capped.replace(CAP, "").replace(&format!("  since: {start}\n"), ""));
+    set_policy(
+        r,
+        &capped
+            .replace(CAP, "")
+            .replace(&format!("  since: {start}\n"), ""),
+    );
     for round in [8, 9] {
         reviewed(&review(r, CHANGE, "r1", round, &[]));
     }
@@ -1306,7 +1313,14 @@ fn review_round_cap_12_an_unusable_start_time_is_one_violation_and_refuses_both_
     let approve = || {
         ok(
             r,
-            &["policy", "approve", "--approver", "Ana", "--note", "read it"],
+            &[
+                "policy",
+                "approve",
+                "--approver",
+                "Ana",
+                "--note",
+                "read it",
+            ],
         );
     };
     cap_since(r, "2026-01-01");
@@ -1413,10 +1427,20 @@ fn review_round_cap_15_the_delegation_hint_and_the_context_follow_the_start_time
     reviewed(&review(r, CHANGE, "r1", 5, &[]));
     let since = now();
     let policy_text = policy(r);
-    set_policy(r, &format!("{policy_text}{DELEGATION}\n{CAP}  since: {since}\n"));
+    set_policy(
+        r,
+        &format!("{policy_text}{DELEGATION}\n{CAP}  since: {since}\n"),
+    );
     ok(
         r,
-        &["policy", "approve", "--approver", "Ana", "--note", "read it"],
+        &[
+            "policy",
+            "approve",
+            "--approver",
+            "Ana",
+            "--note",
+            "read it",
+        ],
     );
     let hint = || {
         text(&run(
@@ -1455,8 +1479,8 @@ fn review_round_cap_15_the_delegation_hint_and_the_context_follow_the_start_time
 /// review.round-cap.16: a new change's round 4, recorded after the start time while the policy had no cap, is reported and blocks
 /// shipping.
 #[test]
-fn review_round_cap_16_a_round_past_the_cap_recorded_since_the_start_is_reported_and_blocks_shipping()
-{
+fn review_round_cap_16_a_round_past_the_cap_recorded_since_the_start_is_reported_and_blocks_shipping(
+) {
     let dir = repo();
     let r = dir.path();
     let start = now();

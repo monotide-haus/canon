@@ -307,7 +307,9 @@ pub enum ReviewsSurface {
         #[serde(skip_serializing_if = "Option::is_none")]
         since: Option<String>,
     },
-    Invalid { invalid: String },
+    Invalid {
+        invalid: String,
+    },
 }
 
 /// `canon_gate::PolicyResolution`'s own fields, summarized field-by-field

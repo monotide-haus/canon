@@ -264,9 +264,9 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
     // (tampered, malformed, old layout) included.
     let ship_guard = only.is_some();
     // An old version of a finding tells when its round was recorded, which only a start time asks.
-    let superseded_findings = cap
-        .since
-        .map_or(&[][..], |_| crate::history::unreadable_archived_findings(ctx));
+    let superseded_findings = cap.since.map_or(&[][..], |_| {
+        crate::history::unreadable_archived_findings(ctx)
+    });
     let mut out: Vec<Violation> = crate::history::unreadable_archived_reviews(ctx)
         .iter()
         .map(|unreadable| ("review", unreadable))
