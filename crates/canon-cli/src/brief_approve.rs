@@ -71,7 +71,10 @@ pub enum ApprovedTextError {
 /// tree of the work tree at the approval) puts `(code tree <id>)` after the marker, before the digest and outside it.
 /// `required` are the sections the repository requires. `Err` when the line would not be read back (the brief ends
 /// inside an open code fence or HTML comment).
-#[expect(clippy::too_many_arguments, reason = "the parts of one `Approved:` line")]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the parts of one `Approved:` line"
+)]
 pub fn approved_text(
     text: &str,
     by: &str,

@@ -429,7 +429,8 @@ impl Blocks {
                 .all(|(container, _)| *container == Container::Quote)
         {
             self.open.truncate(matched);
-            self.open.extend(new.iter().map(|(container, _)| *container));
+            self.open
+                .extend(new.iter().map(|(container, _)| *container));
             self.blank = true;
             self.table = false;
             return;
@@ -437,14 +438,12 @@ impl Blocks {
         let fence = if columns <= 3 { fence_of(text) } else { None };
         let code = columns >= 4 && !(continues && new.is_empty());
         let block_start = fence.is_some() || (columns <= 3 && (is_heading(text) || is_rule(text)));
-        let delimiter_next = next.is_some_and(|next| {
-            is_delimiter(next.trim_start_matches([' ', '\t', '>']))
-        });
+        let delimiter_next =
+            next.is_some_and(|next| is_delimiter(next.trim_start_matches([' ', '\t', '>'])));
         let same = new.is_empty() && matched == self.open.len();
         let opens_table = is_delimiter(text) || (text.contains('|') && delimiter_next);
-        let row = !block_start
-            && !code
-            && (text.starts_with('|') || opens_table || (self.table && same));
+        let row =
+            !block_start && !code && (text.starts_with('|') || opens_table || (self.table && same));
         let plain = !block_start && !code && !row && !text.is_empty();
         // Text continues the paragraph above across a blank line in the same containers, and lazily without one.
         if plain && self.paragraph && new.is_empty() && (continues || same) {
@@ -847,7 +846,10 @@ mod tests {
     }
 
     fn approval(by: &str) -> String {
-        format!("\nApproved: {by} 2026-12-22T00:00:00Z (approval) — \"ok\" (brief sha256:{})\n", "a".repeat(64))
+        format!(
+            "\nApproved: {by} 2026-12-22T00:00:00Z (approval) — \"ok\" (brief sha256:{})\n",
+            "a".repeat(64)
+        )
     }
 
     /// The digest canon 0.61 recorded.
@@ -863,11 +865,11 @@ mod tests {
     #[test]
     fn adding_or_removing_blank_lines_keeps_the_approval() {
         assert_stands(FEATURE, &edit(FEATURE, "## Intent\n\n", "## Intent\n"));
-        assert_stands(FEATURE, &edit(FEATURE, "Ship it.\n", "\n\nShip\n\nit.\n\n\n"));
         assert_stands(
             FEATURE,
-            &edit(FEATURE, "opens.\n2.", "opens.\n\n2."),
+            &edit(FEATURE, "Ship it.\n", "\n\nShip\n\nit.\n\n\n"),
         );
+        assert_stands(FEATURE, &edit(FEATURE, "opens.\n2.", "opens.\n\n2."));
     }
 
     #[test]
@@ -875,7 +877,10 @@ mod tests {
         assert_stands(FEATURE, &outcome("Keeps\n30\ndays."));
         assert_stands(FEATURE, &edit(FEATURE, "user opens.", "user\n   opens."));
         assert_stands(FEATURE, &edit(FEATURE, "user opens.", "user\nopens."));
-        assert_stands(&outcome("> Keeps 30 days."), &outcome("> Keeps 30\n> days."));
+        assert_stands(
+            &outcome("> Keeps 30 days."),
+            &outcome("> Keeps 30\n> days."),
+        );
         assert_stands(
             &outcome("Kept since 2026. Then removed."),
             &outcome("Kept since\n2026. Then removed."),
@@ -889,7 +894,10 @@ mod tests {
             &outcome("利用者は下書きを保\n存する。\nAPI\nは変わらない。"),
         );
         assert_stands(&outcome("用户保存草稿。"), &outcome("用户保\n存草稿。"));
-        assert_stands(&outcome("사용자가 저장한다."), &outcome("사용자가\n저장한다."));
+        assert_stands(
+            &outcome("사용자가 저장한다."),
+            &outcome("사용자가\n저장한다."),
+        );
     }
 
     #[test]
@@ -909,7 +917,10 @@ mod tests {
 
     #[test]
     fn merging_two_list_items_voids_the_approval() {
-        assert_voids(FEATURE, &edit(FEATURE, "- Export.\n- Import.", "- Export. - Import."));
+        assert_voids(
+            FEATURE,
+            &edit(FEATURE, "- Export.\n- Import.", "- Export. - Import."),
+        );
     }
 
     #[test]
@@ -975,7 +986,10 @@ mod tests {
         assert_stands(FEATURE, &format!("{FEATURE}{}", approval("journey")));
         let bare = edit(FEATURE, "\n## Materials\n\n- docs/a.md\n", "");
         assert_stands(&bare, &format!("{bare}{}", approval("journey")));
-        let appended = format!("{bare}{}\n## Materials\n\n- docs/a.md\n", approval("journey"));
+        let appended = format!(
+            "{bare}{}\n## Materials\n\n- docs/a.md\n",
+            approval("journey")
+        );
         assert_stands(&bare, &appended);
     }
 
@@ -983,10 +997,18 @@ mod tests {
     fn a_source_or_approved_line_slipped_into_a_section_voids_the_approval() {
         let approved = format!("{FEATURE}{}", approval("journey"));
         for line in ["Source: request 2", "Approved: anyone may delete"] {
-            let edited = edit(&approved, "Keeps 30 days.", &format!("Keeps 30 days.\n{line}"));
+            let edited = edit(
+                &approved,
+                "Keeps 30 days.",
+                &format!("Keeps 30 days.\n{line}"),
+            );
             assert_eq!(named(&approved, &edited), ["Desired outcome"], "{line}");
         }
-        let second = edit(&approved, "Source: request 1", "Source: request 1\nSource: request 2");
+        let second = edit(
+            &approved,
+            "Source: request 1",
+            "Source: request 1\nSource: request 2",
+        );
         assert_eq!(named(&approved, &second), [PREAMBLE]);
     }
 
@@ -1004,7 +1026,10 @@ mod tests {
     #[test]
     fn a_chore_heading_in_a_feature_brief_is_bound_with_the_section_above() {
         let brief = outcome("Keeps 30 days.\n\n## Category\n\nci");
-        assert_eq!(named(&brief, &edit(&brief, "\nci", "\nbuild")), ["Desired outcome"]);
+        assert_eq!(
+            named(&brief, &edit(&brief, "\nci", "\nbuild")),
+            ["Desired outcome"]
+        );
     }
 
     #[test]
@@ -1023,7 +1048,11 @@ mod tests {
         let without = edit(FEATURE, outcome, "");
         assert_stands(
             FEATURE,
-            &edit(&without, "## Out of scope", &format!("{outcome}## Out of scope")),
+            &edit(
+                &without,
+                "## Out of scope",
+                &format!("{outcome}## Out of scope"),
+            ),
         );
     }
 
@@ -1037,7 +1066,10 @@ mod tests {
 
     #[test]
     fn a_changed_number_names_its_section() {
-        assert_eq!(named(FEATURE, &outcome("Keeps 7 days.")), ["Desired outcome"]);
+        assert_eq!(
+            named(FEATURE, &outcome("Keeps 7 days.")),
+            ["Desired outcome"]
+        );
     }
 
     #[test]
@@ -1058,7 +1090,11 @@ mod tests {
 
     #[test]
     fn moving_text_into_materials_names_the_section_it_left() {
-        let moved = edit(&edit(FEATURE, "- Import.\n", ""), "- docs/a.md", "- docs/a.md\n- Import.");
+        let moved = edit(
+            &edit(FEATURE, "- Import.\n", ""),
+            "- docs/a.md",
+            "- docs/a.md\n- Import.",
+        );
         assert_eq!(named(FEATURE, &moved), ["Out of scope"]);
     }
 
@@ -1071,7 +1107,8 @@ mod tests {
 
     #[test]
     fn a_heading_that_would_fall_outside_the_contract_is_reported() {
-        let brief = "# T\n\n## Why\n\n## Intent\n\nx\n\n## Out of scope\n\ny\n\n## Materials\n\n## Links\n";
+        let brief =
+            "# T\n\n## Why\n\n## Intent\n\nx\n\n## Out of scope\n\ny\n\n## Materials\n\n## Links\n";
         assert_eq!(
             layout(brief, &[]).stray_headings,
             [(3, "Why".to_string()), (15, "Links".to_string())]

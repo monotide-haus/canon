@@ -1900,7 +1900,9 @@ fn seed_0_61_review(r: &Path, change: &str, read: &str) {
         },
     )
     .with_review_id(ReviewId::new());
-    GitTier::new(r.join(".canon/ledger")).write(&review).unwrap();
+    GitTier::new(r.join(".canon/ledger"))
+        .write(&review)
+        .unwrap();
 }
 
 /// brief.contract.30 (F1): a Materials section and a rewrap after the plan review leave the contract as it was: the digest is
@@ -1911,10 +1913,9 @@ fn brief_contract_30_materials_and_a_rewrap_keep_the_plan_review_and_its_digest(
     let r = dir.path();
     let shown = shown_digest(r, "a");
     clean(r, "a");
-    let edited = with_materials(&brief().replace(
-        "when they switch devices.",
-        "when they\nswitch   devices.",
-    ));
+    let edited = with_materials(
+        &brief().replace("when they switch devices.", "when they\nswitch   devices."),
+    );
     std::fs::write(brief_path(r, "a"), edited).unwrap();
     assert_eq!(shown_digest(r, "a"), shown);
     approved_under_scope(r, "a");
@@ -1955,11 +1956,7 @@ fn brief_contract_32_a_plan_review_never_replaces_the_touches_a_person_approved(
             "Go.",
         ],
     );
-    put(
-        r,
-        "a",
-        &format!("---\ntouches: []\n---\n\n{}", moved_on()),
-    );
+    put(r, "a", &format!("---\ntouches: []\n---\n\n{}", moved_on()));
     review_id(&plan_review(r, "a", "rev-1", "1", "approve"));
     refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNTOUCHED");
 }
@@ -2033,7 +2030,8 @@ fn brief_contract_39_a_revise_over_a_waive_is_followed_by_an_approving_round_on_
     refused_with(r, &["a"], "orchestrator", "orch-1", "REVIEW_REVISE");
     let status = text(&ok(r, &["status", "--as", "planner"]));
     assert!(
-        status.contains("canon reviews brief a --round 2`") && status.contains("close the findings"),
+        status.contains("canon reviews brief a --round 2`")
+            && status.contains("close the findings"),
         "{status}"
     );
     ok(
@@ -2121,7 +2119,10 @@ fn brief_contract_43_a_shallow_clone_reports_the_reviewed_text_as_unrecoverable(
     commit_all(r);
     let holder = TempDir::new().unwrap();
     let url = format!("file://{}", r.display());
-    git(holder.path(), &["clone", "-q", "--depth", "1", &url, "shallow"]);
+    git(
+        holder.path(),
+        &["clone", "-q", "--depth", "1", &url, "shallow"],
+    );
     let clone = holder.path().join("shallow");
     refused_with(&clone, &["a"], "orchestrator", "orch-1", "NO_REVIEW");
     let message = refusal_message(&clone, "a");

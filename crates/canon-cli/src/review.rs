@@ -73,8 +73,7 @@ use canon_ingest::contract::{self, Standing};
 use canon_model::ids::JoinKeyError;
 use canon_model::{
     Actor, ChangeId, Envelope, PinnedSpec, ProjectId, ProvenanceRef, RecordKind, Review,
-    ReviewArtifact, ReviewId, ReviewOutcome, ReviewPins, RoleId, ScenarioId, SessionId,
-    SpecDigest,
+    ReviewArtifact, ReviewId, ReviewOutcome, ReviewPins, RoleId, ScenarioId, SessionId, SpecDigest,
 };
 use canon_policy::SchemaRegistry;
 use canon_store::git_tier::GitTier;

@@ -1575,10 +1575,12 @@ steps:
             .as_array()
             .unwrap()
             .iter()
-            .any(|v| v["subject"] == "workflow chg-one:ui-check@1.0.0:verify-ui"
-                && v["message"]
-                    .as_str()
-                    .is_some_and(|m| m.contains("apps/app/web/view.tsx"))),
+            .any(
+                |v| v["subject"] == "workflow chg-one:ui-check@1.0.0:verify-ui"
+                    && v["message"]
+                        .as_str()
+                        .is_some_and(|m| m.contains("apps/app/web/view.tsx"))
+            ),
         "{}",
         text(&gate)
     );

@@ -638,8 +638,7 @@ pub fn plan(repo: &Path, ledger_root: &Path, ledger_prefix: &Path) -> Result<Pla
     }
     let reviews = committed_reviews(ledger_root)?;
     let elsewhere = reviews_elsewhere(repo, ledger_root, &reviews);
-    let required =
-        crate::brief_bind::required_now(repo).map_err(|e| e.message().to_string())?;
+    let required = crate::brief_bind::required_now(repo).map_err(|e| e.message().to_string())?;
     for found in old {
         let path = repo.join(&found.path);
         let text = std::fs::read_to_string(&path)

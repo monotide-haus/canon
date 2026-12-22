@@ -451,8 +451,13 @@ fn approved_repo(text: &str) -> TempDir {
 }
 
 fn json_of(out: &Output) -> Value {
-    serde_json::from_str(&stdout(out))
-        .unwrap_or_else(|e| panic!("not one JSON document ({e}): {}{}", stdout(out), stderr(out)))
+    serde_json::from_str(&stdout(out)).unwrap_or_else(|e| {
+        panic!(
+            "not one JSON document ({e}): {}{}",
+            stdout(out),
+            stderr(out)
+        )
+    })
 }
 
 /// The `briefs[]` entry `canon status --json` gives `add-login`.
@@ -599,7 +604,15 @@ fn brief_contract_03_the_same_answer_after_a_materials_edit_writes_nothing() {
     let (brief, records) = (read_brief(repo), change_states(repo));
     let again = json_of(&run(
         repo,
-        &["briefs", "approve", "--approver", "Ana", "--note", "Go.", "--json"],
+        &[
+            "briefs",
+            "approve",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+            "--json",
+        ],
     ));
     assert_eq!(again["data"]["unchanged"], true, "{again}");
     assert_eq!(read_brief(repo), brief);
@@ -609,13 +622,24 @@ fn brief_contract_03_the_same_answer_after_a_materials_edit_writes_nothing() {
 /// brief.contract.04
 #[test]
 fn brief_contract_04_a_changed_touches_list_stands_but_only_a_new_approval_records_it() {
-    let dir = approved_repo(&format!("---\ntouches: [deletion]\n---\n\n{}", en_brief("")));
+    let dir = approved_repo(&format!(
+        "---\ntouches: [deletion]\n---\n\n{}",
+        en_brief("")
+    ));
     let repo = dir.path();
     edit(repo, "touches: [deletion]", "touches: []");
     assert_stands(repo);
     let again = json_of(&run(
         repo,
-        &["briefs", "approve", "--approver", "Ana", "--note", "Go.", "--json"],
+        &[
+            "briefs",
+            "approve",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+            "--json",
+        ],
     ));
     assert!(again["data"].get("unchanged").is_none(), "{again}");
     let mut records: Vec<Value> = change_states(repo)
@@ -888,7 +912,15 @@ fn brief_contract_22_repeating_a_standing_061_approval_writes_nothing() {
     let records = change_states(repo);
     let again = json_of(&run(
         repo,
-        &["briefs", "approve", "--approver", "Journey", "--note", "go", "--json"],
+        &[
+            "briefs",
+            "approve",
+            "--approver",
+            "Journey",
+            "--note",
+            "go",
+            "--json",
+        ],
     ));
     assert_eq!(again["data"]["unchanged"], true, "{again}");
     assert_eq!(read_brief(repo), approved);

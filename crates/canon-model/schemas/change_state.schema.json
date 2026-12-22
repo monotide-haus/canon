@@ -39,6 +39,17 @@
         "null"
       ]
     },
+    "brief_read": {
+      "description": "What an approval read of the brief (0.62), beside `brief_digest`. Absent on every other state and on a record\nof 0.61, so those reserialize byte-identically.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BriefRead"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "change_id": {
       "$ref": "#/$defs/ChangeId"
     },
@@ -259,6 +270,55 @@
         "tool"
       ]
     },
+    "BriefContract": {
+      "description": "The contract of a brief (0.62), as a record holds it: what an approval or a review binds. `canon_ingest::contract`\nreads it from a brief.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "sections": {
+          "description": "Section name → `sha256:<hex>` of its normalised text.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "sections"
+      ]
+    },
+    "BriefRead": {
+      "description": "What an approval or a review records of the brief it read (0.62), beside the contract's digest: enough to name the\nsections that changed since without the text, and to hold a later brief to what was read.",
+      "type": "object",
+      "properties": {
+        "contract": {
+          "$ref": "#/$defs/BriefContract"
+        },
+        "required": {
+          "description": "The section titles the repository required then; the contract is judged by these from then on.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "touches": {
+          "description": "The frontmatter's `touches`; `None` when the brief had no such key.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/TouchEntry"
+          }
+        }
+      },
+      "required": [
+        "contract"
+      ]
+    },
     "ChangeDecision": {
       "description": "What a human decided about a change (0.42 `change-drop`): the three states\na [`ChangeState`] record carries. `Deferred` and `Dropped` close the change\n(readers treat it as absent from its subjects' change lists and set aside\nthe scenarios only it made); `Reopened` returns a deferred change to the\nsubject. A change's current state is its latest record's; a change with no\nrecord was never closed.",
       "type": "string",
@@ -272,6 +332,14 @@
     "ChangeId": {
       "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
       "type": "string"
+    },
+    "Kind": {
+      "description": "What a change is: a `chore` changes how the subject is built or kept, never what it does.",
+      "type": "string",
+      "enum": [
+        "feature",
+        "chore"
+      ]
     },
     "QuotedFrom": {
       "description": "W3C Web Annotation TextQuoteSelector for a relayed human decision (F2).",
@@ -360,6 +428,28 @@
     "SessionId": {
       "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
       "type": "string"
+    },
+    "Touch": {
+      "description": "What a brief declares it touches in its `touches` frontmatter key (0.53): the four things a delegation can leave\nto a human.",
+      "type": "string",
+      "enum": [
+        "deletion",
+        "contact",
+        "hands",
+        "money"
+      ]
+    },
+    "TouchEntry": {
+      "description": "One entry of frontmatter `touches:` (0.53/0.59): either one of the four delegation risk tokens (`deletion`,\n`contact`, `hands`, `money`) or a repository-relative path/glob used by `workflows.triggers` and\n`briefs.require_refs.conditional`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Touch"
+        },
+        {
+          "type": "string",
+          "pattern": "^[^/\\s\\\\].*[/*\\.][^/\\s\\\\]*$|^[^/\\s\\\\]+/[^/\\s\\\\]*$"
+        }
+      ]
     }
   }
 }

@@ -604,9 +604,7 @@ fn pin_stands(judge: &Judge, review: &Review, text: &str) -> Result<(), String> 
         text,
     ) {
         Standing::Stands { .. } => Ok(()),
-        Standing::Changed(changes) => {
-            Err(format!("its brief changed since the review: {changes}"))
-        }
+        Standing::Changed(changes) => Err(format!("its brief changed since the review: {changes}")),
         Standing::Unrecoverable => Err(format!(
             "its brief changed since the review, and {}",
             crate::brief_bind::unrecoverable(judge.shallow())

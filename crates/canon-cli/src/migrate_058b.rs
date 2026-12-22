@@ -26,8 +26,8 @@ use std::process::ExitCode;
 
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
-use canon_model::approval::RetiredApproval;
 use canon_ingest::contract::Standing;
+use canon_model::approval::RetiredApproval;
 use canon_model::envelope::{Actor, Envelope, RecordActivity, RecordKind};
 use canon_model::files::approval::ApprovalRelayEntry;
 use canon_model::files::brief::BriefRead;
@@ -3780,13 +3780,9 @@ fn compute_post_migration_approval_state(
         ChangeDecision::Deferred | ChangeDecision::Dropped => EffectiveApprovalState::Closed,
         ChangeDecision::Reopened => EffectiveApprovalState::Reopened,
         ChangeDecision::Approved => match head.brief_digest.as_deref() {
-            Some(recorded) => judged_state(
-                repo,
-                change,
-                recorded,
-                head.brief_read.as_ref(),
-                brief_text,
-            ),
+            Some(recorded) => {
+                judged_state(repo, change, recorded, head.brief_read.as_ref(), brief_text)
+            }
             None => EffectiveApprovalState::Unbound,
         },
     }

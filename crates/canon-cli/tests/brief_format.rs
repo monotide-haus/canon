@@ -547,8 +547,7 @@ fn authoring_brief_check_17_english_headings_without_comments_pass_and_every_rea
     );
     assert!(reviewed.status.success(), "{}", out_text(&reviewed));
     assert!(
-        out_text(&reviewed)
-            .contains(&chore_pin(NEW_CHORE).as_str()[..12]),
+        out_text(&reviewed).contains(&chore_pin(NEW_CHORE).as_str()[..12]),
         "the review pins the new chore: {}",
         out_text(&reviewed)
     );
@@ -702,8 +701,8 @@ fn authoring_brief_check_19_the_language_never_changes_the_headings_and_a_note_w
 
 /// authoring.brief-check.20
 #[test]
-fn authoring_brief_check_20_a_frontmatter_waiver_clears_one_rule_is_listed_and_leaves_the_approval(
-) {
+fn authoring_brief_check_20_a_frontmatter_waiver_clears_one_rule_is_listed_and_leaves_the_approval()
+{
     let dir = repo(None);
     let r = dir.path();
     ok(
@@ -2412,11 +2411,8 @@ fn authoring_migrate_22_commit_rewrites_every_brief_keeps_approvals_and_a_second
     );
     let mut expected = old_review;
     expected["pins"]["scenario_digest"] = Value::from(new_pin.as_str());
-    expected["brief_read"] = serde_json::to_value(canon_ingest::contract::read_of(
-        &read_brief(r, "d"),
-        &[],
-    ))
-    .unwrap();
+    expected["brief_read"] =
+        serde_json::to_value(canon_ingest::contract::read_of(&read_brief(r, "d"), &[])).unwrap();
     canon_store::envelope_check::seal_record(canon_model::RecordKind::Review, &mut expected)
         .unwrap();
     assert_eq!(

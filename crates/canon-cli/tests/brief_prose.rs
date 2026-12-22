@@ -399,7 +399,8 @@ fn cjk_brief(
 /// rules and no prose rule but the code citation (Japanese has its own,
 /// scenarios `.26`-`.33`).
 #[test]
-fn authoring_brief_check_04_chinese_script_is_named_and_gets_no_prose_rules_but_the_code_citation() {
+fn authoring_brief_check_04_chinese_script_is_named_and_gets_no_prose_rules_but_the_code_citation()
+{
     let zh = cjk_brief(
         "团队成员在选择会议时间时看不到谁有空，因此很难找到合适的时间。按照 2026-10-01 会议上定下的方案，组织者选择时段时显示每位受邀者的忙碌时段。",
         "组织者打开时段选择器后可以看到所有受邀者的忙碌时段，并一次选定空闲时段。 ==**不显示事件标题。**==",
@@ -559,7 +560,11 @@ fn authoring_brief_check_06_a_code_citation_is_flagged_and_provenance_goes_on_on
             "{product}"
         );
     }
-    let ko_slash = swap(&fixture("good-ko-lantern.md"), "- 반납함은 책 태그를 읽고 대출 목록에서 해당 책을 지운다.", "- 문자/메일 알림과 iOS 화면에서 반납함은 책 태그를 읽고 대출 목록에서 해당 책을 지운다.");
+    let ko_slash = swap(
+        &fixture("good-ko-lantern.md"),
+        "- 반납함은 책 태그를 읽고 대출 목록에서 해당 책을 지운다.",
+        "- 문자/메일 알림과 iOS 화면에서 반납함은 책 태그를 읽고 대출 목록에서 해당 책을 지운다.",
+    );
     assert!(hits(&judged(None, &ko_slash), "prose.code-citation").is_empty());
 
     // Korean sentences cite the same way.
@@ -1811,11 +1816,7 @@ fn brief_codecite_06_an_approved_citing_brief_passes_and_its_waive_stays_valid()
     );
     let (code, report) = check(repo);
     assert_eq!(code, 1, "{report}");
-    assert_eq!(
-        cites(&report),
-        [("detail", "BusyGrid.paint()")],
-        "{report}"
-    );
+    assert_eq!(cites(&report), [("detail", "BusyGrid.paint()")], "{report}");
     assert_eq!(hits(&report, "brief.waiver-invalid").len(), 1, "{report}");
 }
 
@@ -1839,16 +1840,15 @@ fn brief_codecite_07_a_shipped_brief_skips_the_draft_blockers() {
     );
     write_brief(repo, &edited);
     let (_, report) = check(repo);
-    assert_eq!(
-        cites(&report),
-        [("detail", "BusyGrid.paint()")],
-        "{report}"
-    );
+    assert_eq!(cites(&report), [("detail", "BusyGrid.paint()")], "{report}");
     assert_eq!(strays(&report), ["## Rollout"], "{report}");
 
     plant_shipped(repo);
     let (_, report) = check(repo);
-    assert_eq!(report["approved"], false, "the approval stays void: {report}");
+    assert_eq!(
+        report["approved"], false,
+        "the approval stays void: {report}"
+    );
     assert!(
         cites(&report).is_empty() && strays(&report).is_empty(),
         "{report}"
@@ -2072,19 +2072,15 @@ fn brief_codecite_16_approved_committed_briefs_get_no_draft_blocker() {
             }
             read += 1;
             let language = resolve(None, &prose_tally(&text));
-            let report = evaluate_with_approval(
-                &text,
-                &language,
-                None,
-                None,
-                Some(approval),
-                &|| false,
-            );
+            let report =
+                evaluate_with_approval(&text, &language, None, None, Some(approval), &|| false);
             wrong.extend(
                 report
                     .findings
                     .iter()
-                    .filter(|f| [CITATION, STRAY, "brief.waiver-invalid"].contains(&f.rule.as_str()))
+                    .filter(|f| {
+                        [CITATION, STRAY, "brief.waiver-invalid"].contains(&f.rule.as_str())
+                    })
                     .map(|f| format!("{} {} line {}", path.display(), f.rule, f.line)),
             );
         }

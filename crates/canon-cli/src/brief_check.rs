@@ -1191,13 +1191,9 @@ fn apply_waivers(
         });
     }
     for entry in frontmatter.iter().flat_map(|f| f.waivers.iter()) {
-        let rule = entry
-            .rule
-            .as_deref()
-            .map(str::trim)
-            .filter(|r| {
-                severity_of(r).is_some() && *r != UNATTRIBUTED_RULE && !(draft && is_draft_rule(r))
-            });
+        let rule = entry.rule.as_deref().map(str::trim).filter(|r| {
+            severity_of(r).is_some() && *r != UNATTRIBUTED_RULE && !(draft && is_draft_rule(r))
+        });
         let section = entry
             .section
             .as_deref()
@@ -2355,7 +2351,9 @@ fn settings_keys<'s>(
     {
         settings_keys(root, child, depth + 1, path, names);
     }
-    let properties = node.get("properties").and_then(serde_json::Value::as_object);
+    let properties = node
+        .get("properties")
+        .and_then(serde_json::Value::as_object);
     for (key, value) in properties.into_iter().flatten() {
         path.push(key);
         names.extend((0..path.len()).map(|from| path[from..].join(".")));

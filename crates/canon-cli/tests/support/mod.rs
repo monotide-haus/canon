@@ -348,7 +348,12 @@ pub fn seed_approved_change_state_at(
 
 /// [`seed_approved_change_state`] as canon 0.61 wrote it: the digest of the whole file without its `Approved:` line,
 /// and nothing of what it read. `code_tree` is the tree the approval saw, when it recorded one.
-pub fn seed_approval_of_061(repo: &Path, change: &str, brief_text: &str, code_tree: Option<String>) {
+pub fn seed_approval_of_061(
+    repo: &Path,
+    change: &str,
+    brief_text: &str,
+    code_tree: Option<String>,
+) {
     let digest = whole_file_digest(brief_text);
     seed_approval(repo, change, (digest, None), code_tree, Utc::now());
 }

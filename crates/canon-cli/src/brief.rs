@@ -626,7 +626,10 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
                 } => (Some(changes.clone()), None),
                 Approval::Changed { changes: None, .. } => {
                     let judge = crate::brief_bind::Judge::with_required(repo, change, Vec::new());
-                    (None, Some(crate::brief_bind::unrecoverable(judge.shallow())))
+                    (
+                        None,
+                        Some(crate::brief_bind::unrecoverable(judge.shallow())),
+                    )
                 }
                 _ => (None, None),
             };

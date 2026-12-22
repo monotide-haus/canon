@@ -793,7 +793,11 @@ fn out_of_scope(
             } else {
                 "declares no `touches` in its frontmatter"
             };
-            return Some(Unmet::new("SCOPE_UNDECLARED", None, format!("entry {entry} of `{KEY}:` has `untouched`, and `{id}` {declares}")));
+            return Some(Unmet::new(
+                "SCOPE_UNDECLARED",
+                None,
+                format!("entry {entry} of `{KEY}:` has `untouched`, and `{id}` {declares}"),
+            ));
         };
         let found: Vec<&str> = touches
             .iter()
@@ -1106,20 +1110,19 @@ impl BriefFacts {
         let (digest, now) = brief_bind::bind(repo, text)?;
         let kind = now.contract.kind;
         let judge = Judge::with_required(repo, change, now.required);
-        let (entries, released, declared_since) =
-            match held_touches(repo, &judge, change, text)? {
-                None => (now.touches, Vec::new(), false),
-                Some(held) => {
-                    let kept = contract::kept_touches(held.as_deref(), now.touches.as_deref());
-                    let released = risks(contract::released_touches(
-                        held.as_deref(),
-                        now.touches.as_deref(),
-                    ));
-                    // Declaring that nothing is touched is accepted by whoever reads the brief, never by the edit itself.
-                    let declared_since = held.is_none() && kept.as_ref().is_some_and(Vec::is_empty);
-                    (kept.filter(|_| !declared_since), released, declared_since)
-                }
-            };
+        let (entries, released, declared_since) = match held_touches(repo, &judge, change, text)? {
+            None => (now.touches, Vec::new(), false),
+            Some(held) => {
+                let kept = contract::kept_touches(held.as_deref(), now.touches.as_deref());
+                let released = risks(contract::released_touches(
+                    held.as_deref(),
+                    now.touches.as_deref(),
+                ));
+                // Declaring that nothing is touched is accepted by whoever reads the brief, never by the edit itself.
+                let declared_since = held.is_none() && kept.as_ref().is_some_and(Vec::is_empty);
+                (kept.filter(|_| !declared_since), released, declared_since)
+            }
+        };
         Ok(Self {
             digest,
             kind,
@@ -1146,7 +1149,9 @@ impl BriefFacts {
     fn moved_on(&self, newest: &Review) -> String {
         let round = newest.plan.as_ref().map_or(0, |plan| plan.round);
         let why = match self.standing_of(newest) {
-            BriefStanding::Changed(changes) => format!("changed since it read the brief: {changes}"),
+            BriefStanding::Changed(changes) => {
+                format!("changed since it read the brief: {changes}")
+            }
             BriefStanding::Unrecoverable => {
                 brief_bind::unrecoverable(self.judge.shallow()).to_string()
             }
@@ -1358,7 +1363,8 @@ pub fn denied_call(
                     format!("cannot read `{}`: {e}", path.display()),
                 )
             })?;
-            if out_of_scope(&ctx, grant, change, &BriefFacts::read(repo, change, &text)?).is_some() {
+            if out_of_scope(&ctx, grant, change, &BriefFacts::read(repo, change, &text)?).is_some()
+            {
                 return Ok(None);
             }
         }

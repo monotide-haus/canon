@@ -27,9 +27,8 @@ pub fn required_now(repo: &Path) -> Result<Vec<String>, CliError> {
             )))
         }
     };
-    let doc: serde_yaml::Value = serde_yaml::from_str(&text).map_err(|e| {
-        crate::read_cause::config_error(format!("canon.yaml does not parse: {e}"))
-    })?;
+    let doc: serde_yaml::Value = serde_yaml::from_str(&text)
+        .map_err(|e| crate::read_cause::config_error(format!("canon.yaml does not parse: {e}")))?;
     Ok(contract::required_sections(&doc))
 }
 
@@ -62,7 +61,10 @@ static HISTORIES: Mutex<BTreeMap<(PathBuf, ChangeId), Arc<History>>> = Mutex::ne
 
 /// Drops the histories read so far. The dashboard outlives a `git fetch`, so it calls this before each page.
 pub fn forget_histories() {
-    HISTORIES.lock().expect("brief history lock poisoned").clear();
+    HISTORIES
+        .lock()
+        .expect("brief history lock poisoned")
+        .clear();
 }
 
 /// The judge of one change's recorded digests.

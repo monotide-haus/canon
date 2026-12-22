@@ -192,7 +192,10 @@ pub fn matching<'a>(
 /// Whether a record stands for the brief `text`: its author wrote the contract it has now. The newest is asked first,
 /// so history is read only when none of the records matches the file.
 pub fn stands(records: &[Author], judge: &Judge, text: &str) -> bool {
-    records.iter().rev().any(|record| holds(record, judge, text))
+    records
+        .iter()
+        .rev()
+        .any(|record| holds(record, judge, text))
 }
 
 fn holds(record: &Author, judge: &Judge, text: &str) -> bool {
@@ -395,7 +398,9 @@ pub fn run_attribute(
         Err(e) => return e.emit(command, json),
     };
     let mut records = read(&repo, &change).list;
-    let recorded = records.last().is_none_or(|last| !holds(last, &judge, &text));
+    let recorded = records
+        .last()
+        .is_none_or(|last| !holds(last, &judge, &text));
     if recorded {
         let author = record(actor, session, &digest);
         if let Err(e) = append(&repo, &change, &author) {
