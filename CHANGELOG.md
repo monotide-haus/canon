@@ -13,7 +13,7 @@ Commands that ask about one change no longer open the archive (`canon-0-61-3-arc
 
 ### Fixed
 
-- Every command checked every archived record before it answered. Now `canon gate check`, `canon status` and `canon artifacts prune` do, and a rule that judges history reads the archived records it judges. `canon gate check` fails on the same damage with the same message.
+- Every command checked every archived record before it answered. Now `canon gate check`, `canon status` and `canon artifacts prune` do, and a rule that judges history reads the archived records it judges. `canon gate check` fails on the same damage with the same message, and on one more kind, named under Upgrade notes.
 - `canon briefs get` says who approved a brief, and on what, from the approval's record. Before, it read the `Approved:` line of the brief, so a line that was removed or edited hid the delegation or the relay.
 - An `AGENTS.md` block that only differs in wording from the one this canon writes is no longer reported as state from before 0.49. `canon status`, `canon gate check` and `canon context` warned with `LEGACY_STATE_FOUND` and put `canon migrate` first after any release that reworded the block. A block that names a removed command is reported as before, and `canon migrate` still refreshes either.
 - The 0.61.2 entry names one difference; there is a second. With `core.autocrlf` and `core.safecrlf` both on, git refused to compute the code tree of a clean work tree with LF files. canon now answers.
@@ -24,6 +24,7 @@ Commands that ask about one change no longer open the archive (`canon-0-61-3-arc
 
 - canon before 0.61.3 treats `requires: approver-reading` as an invalid entry, which gives no authority. Upgrade every host that works in the repository first, then change the policy and approve it with `canon policy approve`.
 - A repository that wants the status file judged writes `roadmap: { status_path: spec/status.json }` in `canon.yaml`. A repository that wrote `status_path: null` to turn the check off can leave it.
+- A directory of the archive that is a symlink (`.canon/archive/kind=finding`, for one) was skipped without a word. Now `canon gate check` fails on it with `record-malformed` and names the path, as it did for a symlinked record. Replace the link with the directory it points at.
 
 ## 0.61.2 (2026-12-22)
 
