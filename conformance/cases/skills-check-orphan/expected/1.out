@@ -1,4 +1,4 @@
 <repo>/.claude/skills/canon/SKILL.md — stale (claude)
 <repo>/.claude/skills/canon/scripts/canon-retrieve-pre-dispatch.sh — missing (claude)
 <repo>/.claude/skills/canon/reference/retired.md — orphan (claude; the install lock lists it, but this canon's bundle no longer ships it; its bytes still match the install lock; run `canon skills-install --harness claude`, which removes it)
-<repo>/.canon/skills/.install-lock.json — outdated (installed by canon 0.27.0, this canon is 0.61.2 — run `canon skills-install --harness claude`)
+<repo>/.canon/skills/.install-lock.json — outdated (installed by canon 0.27.0, this canon is 0.61.3 — run `canon skills-install --harness claude`)
