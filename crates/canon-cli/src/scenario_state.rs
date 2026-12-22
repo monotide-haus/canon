@@ -24,7 +24,7 @@ use canon_store::store::Store;
 use canon_store::tier::TierQuery;
 use chrono::{DateTime, SecondsFormat, Utc};
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize as _, Serialize};
 
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::{resolve_canon_yaml, resolve_repo_root};
@@ -125,54 +125,50 @@ impl crate::reports::Report for ScenarioStateReport {}
 
 // ------------------------------------------------------------------------------------------------ reading states
 
-/// Every `scenario_state` record in the local ledger, unfolded. Empty when the ledger cannot be
-/// read, matching [`crate::change_state::local_states`].
+/// Every `scenario_state` record in the local ledger, unfolded, for a caller with no loaded
+/// [`canon_gate::GateContext`] (one with a context passes its `scenario_states`). Empty when the
+/// ledger cannot be read, matching [`crate::change_state::local_states`]; a call is a scan, so a
+/// command reads once and passes the records down.
 pub(crate) fn local_states(repo: &Path) -> Vec<ScenarioState> {
     let ctx = GateCtx::from_repo(repo);
-    let Ok(read) = canon_store::tier::Tier::read(
-        &GitTier::new(&ctx.ledger_root),
-        &TierQuery::kind(RecordKind::ScenarioState),
-    ) else {
+    let Ok(read) =
+        GitTier::new(&ctx.ledger_root).read_shared(&TierQuery::kind(RecordKind::ScenarioState))
+    else {
         return Vec::new();
     };
     read.records
-        .into_iter()
-        .filter_map(|raw| serde_json::from_value::<ScenarioState>(raw.0).ok())
+        .iter()
+        .filter_map(|raw| ScenarioState::deserialize(&raw.0).ok())
         .collect()
 }
 
-/// Every `(project_id, scenario_id)` that carries at least one `scenario_state` record.
-pub(crate) fn closed_scenario_keys(repo: &Path) -> BTreeSet<(String, String)> {
-    local_states(repo)
-        .into_iter()
-        .map(|s| {
-            (
-                s.project_id.as_str().to_string(),
-                s.scenario_id.as_str().to_string(),
-            )
-        })
+/// Every `(project_id, scenario_id)` that carries at least one of `states`.
+pub(crate) fn closed_scenario_keys(states: &[ScenarioState]) -> BTreeSet<(&str, &str)> {
+    states
+        .iter()
+        .map(|s| (s.project_id.as_str(), s.scenario_id.as_str()))
         .collect()
 }
 
 /// First recorded `ScenarioState` for `(project, scenario)`, when closed.
-pub(crate) fn closed_scenario_for(
-    repo: &Path,
+pub(crate) fn closed_scenario_for<'a>(
+    states: &'a [ScenarioState],
     project: &ProjectId,
     scenario: &ScenarioId,
-) -> Option<ScenarioState> {
-    local_states(repo)
-        .into_iter()
+) -> Option<&'a ScenarioState> {
+    states
+        .iter()
         .find(|s| &s.project_id == project && &s.scenario_id == scenario)
 }
 
 /// Refusal for commands that must not write to a retired or superseded scenario (`scenarios create`,
 /// `evidence add`): `SCENARIO_CONFLICT`, reason `ALREADY_CLOSED`.
 pub(crate) fn closed_refusal(
-    repo: &Path,
+    states: &[ScenarioState],
     project: &ProjectId,
     scenario: &ScenarioId,
 ) -> Option<CliError> {
-    let state = closed_scenario_for(repo, project, scenario)?;
+    let state = closed_scenario_for(states, project, scenario)?;
     let id = scenario.as_str();
     let replacement_hint = if state.superseded_by.is_empty() {
         format!(

@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a29df7-7c28-73cc-aca5-3048b627ca76"
+  },
+  "at": "2026-12-22T15:45:35.814996812Z",
+  "attachments": [
+    {
+      "case": "evidence_add_94_a_cucumber_embedding_is_stored_by_digest",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-0612-evidence.xml",
+      "sha256": "79116f6bd6f67365181db705721e4d47181d55343ba95fdafee5d55826cb6260"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "e0a6c9460b40926f25ff06f41e720b881e03bf39",
+  "digest": "sha256:4e0ab3b81fc98165283eed9544f1e42f6078f3d6bb99e270bca8acc3a0fe6249",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --locked --workspace on d972c8288: 144 tests run, 144 passed"
+  },
+  "evidence_sha": "d972c828862f46f6cd021ef80dd9998f2f4f2693",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 3594,
+  "scenario_id": "evidence.add.94",
+  "schema": 3,
+  "staging_id": "ff165dd6",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

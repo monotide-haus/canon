@@ -295,19 +295,19 @@ pub fn run_check(
     };
 
     // The code as it stands (D7b): the staleness check compares each record's code tree with it, not commits.
-    gate_context.code_tree = crate::git_rev::code_tree(&repo, None).ok().map(|c| c.tree);
+    let code_tree = crate::reverify::CodeTreeMemo::lazy();
+    gate_context.code_tree = code_tree.get(&repo).map(str::to_string);
 
     // A stale scenario index is graded as the refresh would leave it, in memory: a read command writes nothing.
     crate::inventory::overlay_stale_index(&mut gate_context);
     let checks = canon_gate::check_set(release);
     // An index the `.feature` edits are not in grades specs that no longer
     // exist (0.16 M6): fail closed, one violation per unrefreshable root.
-    let unrefreshable = crate::inventory::unrefreshable_roots(&repo)
+    let unrefreshable = crate::inventory::unrefreshable_roots(&repo, gate_context.records())
         .into_iter()
         .map(|root| root.violation(""));
     // A chore approved on a subject asks for the suite again (0.22 D2): a
     // subject past `building` with evidenced scenarios and none newer.
-    let code_tree = crate::reverify::CodeTreeMemo::known(gate_context.code_tree.clone());
     let reverify = canon_gate::spec_coverage::latest_subjects(&gate_context)
         .into_iter()
         .filter(|s| {

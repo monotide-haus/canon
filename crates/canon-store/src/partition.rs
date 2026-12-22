@@ -17,6 +17,8 @@
 //! different one (a genuine append). A same key with different content is
 //! never silent in any store (R7).
 
+use std::borrow::Borrow;
+
 use canon_model::envelope::RecordKind;
 use canon_model::evidence::EvidenceViolation;
 use canon_model::layout::{self, Component, Name};
@@ -125,6 +127,23 @@ pub fn record_order(
         layout::components(kind, &raw.0).unwrap_or_default(),
         content_digest(&raw.0),
     )
+}
+
+/// Sorts `records` of `kind` by [`record_order`]. The digest is worked out only for two records whose `at` and components
+/// are equal, since it serializes and hashes the whole body.
+pub fn sort_records<T: Borrow<RawRecord>>(kind: RecordKind, records: &mut Vec<T>) {
+    let digest = |record: &T| content_digest(&record.borrow().0);
+    let mut keyed: Vec<_> = records
+        .drain(..)
+        .map(|record| {
+            let raw = record.borrow();
+            let at = crate::tier::raw_record_at(raw);
+            let components = layout::components(kind, &raw.0).unwrap_or_default();
+            ((at, components), record)
+        })
+        .collect();
+    keyed.sort_by(|(a, x), (b, y)| a.cmp(b).then_with(|| digest(x).cmp(&digest(y))));
+    records.extend(keyed.into_iter().map(|(_, record)| record));
 }
 
 /// The escaped key and digest every store names this record by.
@@ -507,6 +526,30 @@ mod tests {
             .unwrap()
             .starts_with("kind=review/app-a_scenario_world.firstbuy-hotdeal.26_"));
     }
+    /// [`sort_records`] gives the order of [`record_order`], for records that tie on `at`, on the components, and on both.
+    #[test]
+    fn sort_records_orders_ties_by_the_digest() {
+        let finding = |at: &str, seq: u32, note: &str| {
+            RawRecord(json!({"kind": "finding", "change_id": "x", "round": 1, "seq": seq, "at": at, "note": note}))
+        };
+        let records = vec![
+            finding("2026-01-02T00:00:00Z", 1, "a"),
+            finding("2026-01-01T00:00:00Z", 2, "c"),
+            finding("2026-01-01T00:00:00Z", 2, "b"),
+            finding("2026-01-01T00:00:00Z", 2, "a"),
+            finding("2026-01-01T00:00:00Z", 1, "d"),
+        ];
+        let mut expected = records.clone();
+        expected.sort_by_cached_key(|raw| record_order(RecordKind::Finding, raw));
+        let bodies = |sorted: &[RawRecord]| sorted.iter().map(|r| r.0.clone()).collect::<Vec<_>>();
+        for rotation in 0..records.len() {
+            let mut sorted = records.clone();
+            sorted.rotate_left(rotation);
+            sort_records(RecordKind::Finding, &mut sorted);
+            assert_eq!(bodies(&sorted), bodies(&expected));
+        }
+    }
+
 
     #[test]
     fn finding_name_is_change_round_seq_unpadded() {
