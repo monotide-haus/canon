@@ -42,3 +42,5 @@ infra
 - Reading only the named change's records in the ledger: the next change.
 - Reading each ledger record kind once per command (#364).
 - The archive's layout and what is moved into it.
+
+Approved: journey 2026-12-22T16:19:54Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAF8E8862A71RQQN7YXJDSBC)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAF8E8862A71RQQN7YXJDSBC) (code tree eed3cde5d40a34d3e90536e7f1325a5b6f4c0e6e) (brief sha256:207705b148917b7c14e2344014b5c88be0fa179d1ae09296a005f8382515ecf7)
