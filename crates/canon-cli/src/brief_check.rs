@@ -2825,12 +2825,11 @@ pub fn check_text(
     // 0.58b F4: authoritative approval comes solely from `change_state` `approved` records
     // (`brief::approval_in`), never from a hand-added `Approved:` display line alone.
     let read;
-    let states: &[canon_model::ChangeState] = match &ledger {
-        Some(ctx) => &ctx.change_states,
-        None => {
-            read = crate::change_state::local_states(repo);
-            &read
-        }
+    let states: &[canon_model::ChangeState] = if let Some(ctx) = &ledger {
+        &ctx.change_states
+    } else {
+        read = crate::change_state::local_states(repo);
+        &read
     };
     let approval = crate::brief::approval_in(states, &change, text);
     let approved_head = crate::change_state::approved_head(states, &change);
