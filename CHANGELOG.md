@@ -2,6 +2,20 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.61.2 (2026-12-22)
+
+Commands that compute the code tree no longer read every file of the repository (`canon-0-61-2-write-cost`, #336, #362).
+
+### Fixed
+
+- canon starts the code tree of the working tree from the state git already caches for each file, so git reads the files that changed and skips the rest. Before, it started from an empty index and git read and hashed every file, more than once in some commands. The tree id is the same as before, except in the case below. The repository's index is only read. When it is missing or does not read, canon computes the tree as before. In a repository with `core.splitIndex` on, canon no longer writes a shared index file into the git directory.
+- The 0.61.1 entry said that no command could clear a `stale-evidence` violation on a replaced verify. A new `done`, a `skip` or a failing verify could; verifying again could not.
+
+### Upgrade notes
+
+- One case gives a different code tree id. A conversion rule (a `filter` or a `working-tree-encoding`) kept the size of a file, and the rule was removed after git last recorded the file. `git status` calls the file clean, and canon now names the content git recorded, where it named the unconverted bytes. An edit of the file is seen as before.
+- This release removes the time git spends reading files. `canon briefs attribute` and other writes can still take long in a repository with a large ledger, because canon reads the same records several times (#364). That is the next release.
+
 ## 0.61.1 (2026-12-22)
 
 `canon gate check` no longer reports a workflow verification that a later one replaced (`canon-0-61-1-reverify-supersedes`, #328, #359).

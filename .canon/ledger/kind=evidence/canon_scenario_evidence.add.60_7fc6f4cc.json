@@ -1,0 +1,42 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a29df7-7c28-73cc-aca5-3048b627ca76"
+  },
+  "at": "2026-12-22T16:20:20.533266014Z",
+  "attachments": [
+    {
+      "case": "gate::tests::promote_after_stage_reads_the_records_own_outcome_off_staging",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-0612-rest7.xml",
+      "sha256": "7821646cfd4511e36a743baca7d72c09246c1652d1e16b0a49fd432b1a4793fe"
+    },
+    {
+      "case": "promote_flag_commits_in_the_same_run_and_a_later_gate_promote_is_a_no_op",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-0612-rest7.xml",
+      "sha256": "7821646cfd4511e36a743baca7d72c09246c1652d1e16b0a49fd432b1a4793fe"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "e0a6c9460b40926f25ff06f41e720b881e03bf39",
+  "digest": "sha256:c3bedc707e3f5a301123bd80cb34995c99cfed628ef38ba3e5d3a8caf86f4aea",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --locked -p canon-cli on 012b820e4 (code of d972c8288): 9 tests run, 9 passed"
+  },
+  "evidence_sha": "012b820e46f999aeceab6f04c2eb48573b5013ad",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 3635,
+  "scenario_id": "evidence.add.60",
+  "schema": 3,
+  "staging_id": "eb4d4ea6",
+  "verification": "faithful",
+  "worktree_dirty": false
+}
