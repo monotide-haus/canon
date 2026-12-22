@@ -21,9 +21,12 @@ use serde::Serialize;
 use super::artifact::ArtifactGateError;
 use super::define::{Definitions, LockState, Problem, Step, LOCK_FILE};
 use super::progress::{StepStatus, WorkflowProgress};
-use super::record::{Context, Tag};
+use super::record::{Context, Tag, Workflows, TAGGED_KINDS};
+use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
+use canon_store::snapshot::Snapshot;
+use canon_store::storage::LEDGER_ROOT;
 
 // ------------------------------------------------------------------------------------------------ check
 
@@ -355,77 +358,18 @@ impl crate::reports::Report for WorkflowStatusReport {}
 
 /// The tagged records of `change`: its findings and change reviews, the evidence of its tasks, and the evidence and
 /// reviews of the scenarios whose `@flow:` tags name it.
-pub fn change_tags(repo: &Path, change: &ChangeId) -> Vec<TagView> {
-    let canon_yaml = repo.join("canon.yaml");
-    let Ok(store) = crate::stores::open_store_for_read(&canon_yaml) else {
-        return Vec::new();
-    };
-    let flows = crate::brief_check::FlowChangesIndex::lazy();
-    let of_flow = |body: &serde_json::Value| {
-        let text = |key: &str| body.get(key).and_then(serde_json::Value::as_str);
-        let (Some(project), Some(scenario)) = (
-            text("project_id").and_then(|p| canon_model::ProjectId::parse(p).ok()),
-            text("scenario_id").and_then(|s| canon_model::ScenarioId::parse(s).ok()),
-        ) else {
-            return None;
-        };
-        flows
-            .changes_of(repo, &project, &scenario)
-            .contains(change)
-            .then(|| scenario.as_str().to_string())
-    };
-    let mut tags = Vec::new();
-    for kind in [
-        RecordKind::Evidence,
-        RecordKind::Review,
-        RecordKind::Finding,
-    ] {
-        let Ok(result) = store.query(&canon_store::tier::TierQuery::kind(kind)) else {
-            continue;
-        };
-        for raw in result.records {
-            let body = &raw.0;
-            let text = |key: &str| body.get(key).and_then(serde_json::Value::as_str);
-            let (Some(workflow), Some(step)) = (text("workflow"), text("step")) else {
-                continue;
-            };
-            let record = match kind {
-                RecordKind::Finding if text("change_id") == Some(change.as_str()) => {
-                    format!(
-                        "{}_{}_{}",
-                        change.as_str(),
-                        body.get("round")
-                            .and_then(serde_json::Value::as_u64)
-                            .unwrap_or(0),
-                        body.get("seq")
-                            .and_then(serde_json::Value::as_u64)
-                            .unwrap_or(0)
-                    )
-                }
-                RecordKind::Review if text("change_id") == Some(change.as_str()) => {
-                    text("review_id").unwrap_or_default().to_string()
-                }
-                RecordKind::Evidence
-                    if text("task_id")
-                        .is_some_and(|t| t.split('#').next() == Some(change.as_str())) =>
-                {
-                    text("task_id").unwrap_or_default().to_string()
-                }
-                RecordKind::Evidence | RecordKind::Review => match of_flow(body) {
-                    Some(scenario) => scenario,
-                    None => continue,
-                },
-                _ => continue,
-            };
-            tags.push(TagView {
-                kind: kind.as_str().to_string(),
-                record,
-                workflow: workflow.to_string(),
-                step: step.to_string(),
-            });
-        }
-    }
-    tags
+fn change_tags(ctx: &Context<'_>, change: &ChangeId) -> Vec<TagView> {
+    ctx.tagged()
+        .iter()
+        .filter_map(|tagged| {
+            Some(TagView {
+                kind: tagged.kind.as_str().to_string(),
+                record: tagged.id_in(change)?.to_string(),
+                workflow: tagged.workflow.clone(),
+                step: tagged.step.clone(),
+            })
+        })
+        .collect()
 }
 
 /// A change's place in its workflows as `canon status` and `canon subjects get` show it (F3): the scale level, each
@@ -471,10 +415,9 @@ impl WorkflowSummary {
 
 /// [`WorkflowSummary`] of `change`; `None` when the repository configures no workflows, or the change has no event and
 /// no tagged record, or the definitions cannot be read (`canon workflows check` names why; a status reader never refuses).
-pub fn summary(repo: &Path, change: &ChangeId) -> Option<WorkflowSummary> {
-    super::define::config(repo).ok()?.root.as_ref()?;
-    let ctx = Context::load(repo).ok()?;
-    let report = status_of(&ctx, change).ok()?;
+pub fn summary(workflows: &Workflows<'_>, change: &ChangeId) -> Option<WorkflowSummary> {
+    workflows.config().ok()?.root.as_ref()?;
+    let report = status_of(workflows.context().ok()?, change).ok()?;
     if report.events.is_empty() && report.tags.is_empty() {
         return None;
     }
@@ -488,9 +431,12 @@ pub fn summary(repo: &Path, change: &ChangeId) -> Option<WorkflowSummary> {
 }
 
 /// The status report of `change` in `ctx`.
-pub fn status_of(ctx: &Context, change: &ChangeId) -> Result<WorkflowStatusReport, CliError> {
+pub fn status_of(
+    ctx: &Context<'_>,
+    change: &ChangeId,
+) -> Result<WorkflowStatusReport, CliError> {
     let events = ctx.change_events(change);
-    let tags = change_tags(&ctx.repo, change);
+    let tags = change_tags(ctx, change);
     let judge = super::progress::latest_judge(&events);
     let level = ctx.level(change)?;
     let brief_wf = brief_workflow_tag(&ctx.repo, change);
@@ -538,7 +484,9 @@ pub fn status_of(ctx: &Context, change: &ChangeId) -> Result<WorkflowStatusRepor
 pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
     const CMD: &str = "canon workflows status";
     let repo = resolve_repo_root(repo);
-    let ctx = match Context::load(&repo) {
+    let records = Snapshot::new(&repo.join(LEDGER_ROOT));
+    let flows = FlowChangesIndex::lazy();
+    let ctx = match Context::load(&repo, &records, &flows) {
         Ok(ctx) => ctx,
         Err(error) => return error.emit(CMD, json),
     };
@@ -716,7 +664,7 @@ fn candidate_changes_from_diff(
     out
 }
 
-fn change_exists_in_repo(repo: &Path, change: &ChangeId) -> bool {
+fn change_exists_in_repo(repo: &Path, records: &Snapshot, change: &ChangeId) -> bool {
     if repo
         .join(".canon/changes")
         .join(change.as_str())
@@ -725,15 +673,13 @@ fn change_exists_in_repo(repo: &Path, change: &ChangeId) -> bool {
     {
         return true;
     }
-    let canon_yaml = repo.join("canon.yaml");
-    let Ok(store) = crate::stores::open_store_for_read(&canon_yaml) else {
+    if crate::stores::read_storage(&repo.join("canon.yaml")).is_err() {
         return false;
-    };
-    let Ok(records) = crate::subject::latest_records(&store, RecordKind::Change) else {
-        return false;
-    };
-    records.iter().any(|raw| {
-        raw.0.get("change_id").and_then(serde_json::Value::as_str) == Some(change.as_str())
+    }
+    records.ledger(RecordKind::Change).is_ok_and(|read| {
+        read.records.iter().any(|raw| {
+            raw.0.get("change_id").and_then(serde_json::Value::as_str) == Some(change.as_str())
+        })
     })
 }
 
@@ -1135,7 +1081,7 @@ fn event_integrity_violations(
 /// that entered a workflow must have every selected step settled.
 fn change_completion_violations(
     repo: &Path,
-    ctx: &Context,
+    ctx: &Context<'_>,
     change: &ChangeId,
     prefix: &str,
     require_unconditional: bool,
@@ -1145,7 +1091,7 @@ fn change_completion_violations(
         return Vec::new();
     }
     let events = ctx.change_events(change);
-    let tags = change_tags(repo, change);
+    let tags = change_tags(ctx, change);
     let brief_wf = brief_workflow_tag(repo, change);
     let mut forced_all: BTreeSet<String> = extra_forced_all.clone();
     let touched = brief_touched_paths(repo, change);
@@ -1328,11 +1274,12 @@ fn change_completion_violations(
 pub fn ship_violations(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
+    workflows: &Workflows<'_>,
     judged: &[ChangeId],
     prefix: &str,
     require_unconditional: bool,
 ) -> Vec<canon_gate::Violation> {
-    let config = match super::define::config(repo) {
+    let config = match workflows.config() {
         Ok(config) => config,
         Err(error) => {
             return vec![canon_gate::Violation::new(
@@ -1348,7 +1295,7 @@ pub fn ship_violations(
     if config.root.is_none() {
         return Vec::new();
     }
-    let wf_ctx = match Context::load(repo) {
+    let wf_ctx = match workflows.context() {
         Ok(ctx) => ctx,
         Err(error) => {
             return vec![canon_gate::Violation::new(
@@ -1382,7 +1329,7 @@ pub fn ship_violations(
         }
         out.extend(change_completion_violations(
             repo,
-            &wf_ctx,
+            wf_ctx,
             change,
             prefix,
             require_unconditional,
@@ -1412,7 +1359,8 @@ pub fn gate_violations_with_scope(
     explicit_change: Option<&ChangeId>,
 ) -> Vec<canon_gate::Violation> {
     let class = canon_gate::FailureClass::MalformedEvidence;
-    let events = match super::record::read_events(repo) {
+    let records = gate_ctx.records();
+    let events = match super::record::read_events(repo, records) {
         Ok(events) => events,
         Err(error) => {
             return vec![canon_gate::Violation::new(
@@ -1422,23 +1370,11 @@ pub fn gate_violations_with_scope(
             )]
         }
     };
-    let mut tags: Vec<String> = Vec::new();
-    if let Ok(store) = crate::stores::open_store_for_read(&repo.join("canon.yaml")) {
-        for kind in [
-            RecordKind::Evidence,
-            RecordKind::Review,
-            RecordKind::Finding,
-        ] {
-            if let Ok(result) = store.query(&canon_store::tier::TierQuery::kind(kind)) {
-                tags.extend(result.records.into_iter().filter_map(|raw| {
-                    raw.0
-                        .get("workflow")
-                        .and_then(serde_json::Value::as_str)
-                        .map(str::to_string)
-                }));
-            }
-        }
-    }
+    let tags = TAGGED_KINDS
+        .into_iter()
+        .filter_map(|kind| records.ledger(kind).ok())
+        .flat_map(|read| &read.records)
+        .filter_map(|raw| raw.0.get("workflow")?.as_str().map(str::to_string));
     let named: BTreeSet<String> = super::record::named_versions(&events, tags)
         .into_iter()
         .collect();
@@ -1462,7 +1398,7 @@ pub fn gate_violations_with_scope(
     {
         let mut out = event_integrity_violations(repo, None, &events, "");
         if let Some(change) = explicit_change {
-            if !change_exists_in_repo(repo, change) {
+            if !change_exists_in_repo(repo, records, change) {
                 out.push(canon_gate::Violation::new(
                     canon_gate::FailureClass::UncoveredCell,
                     format!("workflow {}", change.as_str()),
@@ -1493,16 +1429,13 @@ pub fn gate_violations_with_scope(
     let mut out = definition_and_lock_violations(&defs, &named, &scales, "");
     out.extend(event_integrity_violations(repo, Some(&defs), &events, ""));
     if defs.configured {
-        let wf_ctx = Context {
-            repo: repo.to_path_buf(),
-            defs,
-            events,
-        };
+        let flows = FlowChangesIndex::lazy();
+        let wf_ctx = Context::new(repo, defs, events, records, &flows);
         // Collect per-change requirements: (require_unconditional, forced_all_workflows).
         let mut scoped: BTreeMap<ChangeId, (bool, BTreeSet<String>)> = BTreeMap::new();
         let mut explicit_valid = false;
         if let Some(change) = explicit_change {
-            if !change_exists_in_repo(repo, change) {
+            if !change_exists_in_repo(repo, records, change) {
                 out.push(canon_gate::Violation::new(
                     canon_gate::FailureClass::UncoveredCell,
                     format!("workflow {}", change.as_str()),
@@ -1580,7 +1513,6 @@ pub fn gate_violations_with_scope(
                 }
             }
         }
-        let flows = crate::brief_check::FlowChangesIndex::lazy();
         for subject in canon_gate::spec_coverage::latest_subjects(gate_ctx) {
             if subject.status != SubjectStatus::Shipped {
                 continue;

@@ -553,7 +553,7 @@ fn junit_totals(repo: &Path, path: &str, sha256: &str) -> Option<(u64, u64)> {
 fn evidence_totals(
     repo: &Path,
     counted: &[&Scenario],
-    derived: &Derived,
+    derived: &Derived<'_>,
 ) -> Option<EvidenceTotals> {
     let mut seen: BTreeSet<&str> = BTreeSet::new();
     let (mut tests, mut failures, mut latest) = (0u64, 0u64, None::<chrono::DateTime<Utc>>);
@@ -1043,9 +1043,11 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     let subjects = latest_subjects(&ctx);
     let spec_roots = load_spec_roots(&repo.join("canon.yaml")).unwrap_or_default();
     let roots: Vec<ProjectId> = spec_roots.iter().map(|r| r.id.clone()).collect();
+    let flow_changes = crate::brief_check::FlowChangesIndex::lazy();
     let derived = Derived {
         code_tree: crate::reverify::CodeTreeMemo::lazy(),
-        flow_changes: crate::brief_check::FlowChangesIndex::lazy(),
+        flow_changes: &flow_changes,
+        workflows: crate::workflow::record::Workflows::lazy(repo, ctx.records(), &flow_changes),
         junit_evidence: junit_index(&ctx),
         junit_totals: std::cell::RefCell::new(BTreeMap::new()),
         unreadable: std::cell::RefCell::new(BTreeSet::new()),
@@ -1563,9 +1565,10 @@ fn counted<'a>(ctx: &'a GateContext, subject: &Subject) -> (Vec<&'a Scenario>, u
 
 /// Whole-corpus values derived at most once per `canon status` run, each
 /// computed on first need so a run that never asks pays nothing.
-struct Derived {
+struct Derived<'a> {
     code_tree: crate::reverify::CodeTreeMemo,
-    flow_changes: crate::brief_check::FlowChangesIndex,
+    flow_changes: &'a crate::brief_check::FlowChangesIndex,
+    workflows: crate::workflow::record::Workflows<'a>,
     /// The JUnit reports the latest evidence of each scenario binds ([`junit_index`]).
     junit_evidence: BTreeMap<(String, String), JunitEvidence>,
     /// `(tests, failures)` per report digest, read once per run; `None` for a report that cannot be read.
@@ -1578,7 +1581,7 @@ fn summarize(
     ctx: &GateContext,
     joins: &Joins,
     repo: &Path,
-    derived: &Derived,
+    derived: &Derived<'_>,
     subject: &Subject,
 ) -> SubjectSummary {
     let (counted, excluded) = counted(ctx, subject);
@@ -1625,11 +1628,11 @@ fn summarize(
         rr.covers(subject.status) || next_status(subject.status).is_some_and(|n| rr.covers(n))
     });
     let stale_reviews = gap_count(ReviewGapKind::Stale);
-    let red = gate_red(repo, ctx, &derived.code_tree, subject);
+    let red = gate_red(repo, ctx, derived, subject);
 
     // The subject answers for its tagged, approved and chore changes (0.31);
     // a pending draft is shown, never judged.
-    let governing = crate::brief::governing(repo, ctx, &derived.flow_changes, subject, &changes);
+    let governing = crate::brief::governing(repo, ctx, derived.flow_changes, subject, &changes);
     let one = |change: &ChangeId| brief_with_findings(repo, subject, std::slice::from_ref(change));
     let mut briefs: Vec<BriefStatus> = governing
         .governed
@@ -1639,7 +1642,7 @@ fn summarize(
             brief.reason = Some(*reason);
             brief.tree_unchanged =
                 crate::reverify::tree_unchanged(repo, &derived.code_tree, change);
-            brief.workflow = crate::workflow::commands::summary(repo, change);
+            brief.workflow = crate::workflow::commands::summary(&derived.workflows, change);
             Some(brief)
         })
         .collect();
@@ -1664,7 +1667,7 @@ fn summarize(
     } else {
         governing.awaiting.as_ref().and_then(one)
     });
-    let held = crate::brief::held_scenarios(repo, ctx, &derived.flow_changes, subject, &briefs);
+    let held = crate::brief::held_scenarios(repo, ctx, derived.flow_changes, subject, &briefs);
     for (brief, held) in briefs.iter_mut().zip(held) {
         brief.held_scenarios = (held > 0).then_some(held);
     }
@@ -1851,17 +1854,24 @@ fn brief_with_findings(
 fn gate_red(
     repo: &Path,
     ctx: &GateContext,
-    code_tree: &crate::reverify::CodeTreeMemo,
+    derived: &Derived<'_>,
     subject: &Subject,
 ) -> Vec<String> {
     let violations = if subject.status == SubjectStatus::Shipped {
-        crate::subject::shipped_gate_gaps(repo, ctx, code_tree, subject)
+        crate::subject::shipped_gate_gaps(
+            repo,
+            ctx,
+            &derived.code_tree,
+            derived.flow_changes,
+            &derived.workflows,
+            subject,
+        )
     } else {
         let mut violations = canon_gate::ci_run::subject_violations(
             ctx,
             &subject.subject_id,
             subject.status,
-            || code_tree.get(repo).map(str::to_string),
+            || derived.code_tree.get(repo).map(str::to_string),
         );
         violations.extend(canon_gate::proof::subject_violations(
             ctx,

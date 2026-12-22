@@ -1397,12 +1397,13 @@ pub fn run_move(
     // The subject-level brief rules judge every change the subject answers
     // for (tagged, approved or chore); a pending draft blocks nothing.
     let adopted = changes.len();
+    let flow_changes = crate::brief_check::FlowChangesIndex::lazy();
     let (judged, pending_drafts) = match &gate_context {
         Some(ctx) if ships || reopens => {
             let governing = crate::brief::governing(
                 &repo,
                 ctx,
-                &crate::brief_check::FlowChangesIndex::lazy(),
+                &flow_changes,
                 &subject,
                 &changes,
             );
@@ -1458,6 +1459,7 @@ pub fn run_move(
             blocking.extend(crate::workflow::commands::ship_violations(
                 &repo,
                 ctx,
+                &crate::workflow::record::Workflows::lazy(&repo, ctx.records(), &flow_changes),
                 &judged,
                 "verifying → shipped: ",
                 true,
@@ -1695,18 +1697,19 @@ pub fn run_show(repo: &Path, subject_id: &SubjectId, json: bool) -> u8 {
     // The cache effect `effectNote` declares, after every refusal: a subject that does not exist leaves the index as it was (spec 12.2).
     crate::inventory::refresh_stale_index(&repo, "canon subjects get");
     let schemas = SchemaRegistry::load();
-    let live_proof_waiting =
-        match GateContext::load(GateCtx::from_repo(&repo), &schemas, Utc::now()) {
-            Ok(ctx) => canon_gate::proof::live_waiting(&ctx, &subject.subject_id).len(),
-            Err(e) => {
-                return crate::read_cause::repo_error(e.to_string())
-                    .emit("canon subjects get", json)
-            }
-        };
+    let ctx = match GateContext::load(GateCtx::from_repo(&repo), &schemas, Utc::now()) {
+        Ok(ctx) => ctx,
+        Err(e) => {
+            return crate::read_cause::repo_error(e.to_string()).emit("canon subjects get", json)
+        }
+    };
+    let live_proof_waiting = canon_gate::proof::live_waiting(&ctx, &subject.subject_id).len();
+    let flow_changes = crate::brief_check::FlowChangesIndex::lazy();
+    let shared = crate::workflow::record::Workflows::lazy(&repo, ctx.records(), &flow_changes);
     let workflows: Vec<crate::workflow::commands::WorkflowSummary> = subject
         .change_ids
         .iter()
-        .filter_map(|change| crate::workflow::commands::summary(&repo, change))
+        .filter_map(|change| crate::workflow::commands::summary(&shared, change))
         .collect();
     if json {
         let mut report = SubjectReport::of(&subject);
@@ -1841,6 +1844,8 @@ pub(crate) fn shipped_gate_gaps(
     repo: &Path,
     ctx: &GateContext,
     code_tree: &crate::reverify::CodeTreeMemo,
+    flow_changes: &crate::brief_check::FlowChangesIndex,
+    workflows: &crate::workflow::record::Workflows<'_>,
     subject: &Subject,
 ) -> Vec<Violation> {
     let mut gaps = ship_gate_violations(ctx, &subject.subject_id);
@@ -1857,16 +1862,11 @@ pub(crate) fn shipped_gate_gaps(
     gaps.extend(proof_violations(ctx, &subject.subject_id, ""));
     let changes = subject_change_ids(ctx, subject);
     gaps.extend(crate::round_cap::ship_violations(repo, ctx, &changes));
-    let governing = crate::brief::governing(
-        repo,
-        ctx,
-        &crate::brief_check::FlowChangesIndex::lazy(),
-        subject,
-        &changes,
-    );
+    let governing = crate::brief::governing(repo, ctx, flow_changes, subject, &changes);
     gaps.extend(crate::workflow::commands::ship_violations(
         repo,
         ctx,
+        workflows,
         &governing.judged(),
         "",
         false,
