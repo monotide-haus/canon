@@ -39,3 +39,5 @@ infra
 - Working out the next step of a write from its own subject alone.
 - The compiler settings of the release.
 - Where the records are stored.
+
+Approved: journey 2026-12-22T19:31:36Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAFKP161JZ10T64W6P7GYBK6)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAFKP161JZ10T64W6P7GYBK6) (code tree 15fbe1e7ff535ebc8f70b3217dd0a35e81165c02) (brief sha256:df64927d4171d2b97ebfd60cb4f91b7bbc8773c99f43e6f023e195af976fa048)
