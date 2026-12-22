@@ -205,7 +205,7 @@ usage: canon reviews scenario <SCENARIO_ID>+ --actor <ACTOR_ID> (--upstream-ref 
 canon reviews scenario auth.login.01 --actor alice --original-spec-ref docs/prd.md --role reviewer --session reviewer-session --json
 ```
 ```text
-# Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only
+# Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only
 usage: canon roadmap check [--strict]
 ```
 ```bash

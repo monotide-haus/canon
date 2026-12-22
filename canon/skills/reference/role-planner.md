@@ -179,7 +179,7 @@ usage: canon retrieve --for-role <ROLE> (--regime <KEY> | --domain <NAME>) [--su
 canon retrieve --for-role reviewer --domain dev --top 20 --json
 ```
 ```text
-# Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only
+# Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only
 usage: canon roadmap check [--strict]
 ```
 ```bash
@@ -471,6 +471,8 @@ brief does not wait for a human: an independent reviewer records a plan review (
 --disposition fixed`, or `rejected --reason "<why>"` for a finding you do not accept), and a new independent reviewer records the
 next round. The earlier round no longer counts once the brief's contract changes; after a fix outside it (Materials, a waive, other frontmatter) the verdict still stands, so the reviewer closes the findings and records the next round. After round 3 with P0 or P1 findings still open, stop and
 report to the owner. The orchestrator then approves with `canon briefs approve <slug> --as orchestrator --actor <id> --delegated`.
+When the entry says `requires: approver-reading` (0.61.3), no plan review is needed: another session with the delegated role reads the
+brief and approves it with the same call and its own `--note`.
 
 Write the brief's frontmatter `touches` (0.53) from what the brief says: a list of `deletion` (it deletes or retires data, or a
 feature, command, option or record kind users used; a chore that removes an internal source file is not that), `contact` (it

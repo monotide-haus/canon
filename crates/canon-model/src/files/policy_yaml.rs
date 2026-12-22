@@ -320,7 +320,7 @@ pub struct DelegationEntry {
     /// The acts delegated: `[brief-approve]`.
     #[schemars(length(min = 1))]
     pub acts: Vec<String>,
-    /// The condition: `clean-plan-review`.
+    /// The condition: `clean-plan-review`, or `approver-reading` for the approver's own reading with no plan review (0.61.3).
     pub requires: String,
     /// The kinds of brief the entry takes.
     pub kinds: Option<Vec<crate::files::brief::Kind>>,

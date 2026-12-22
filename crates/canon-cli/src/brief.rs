@@ -223,12 +223,17 @@ pub fn approval_of(text: &str) -> Approval {
 }
 
 /// Authoritative 0.58b F4 approval reader: `change` is approved if and only if
-/// the unique head of its `change_state` `supersedes` chain is `approved` and
-/// its `brief_digest` still stands for the brief ([`crate::brief_bind::Judge`]).
-/// A hand-added `Approved:` line with no backing `change_state` record counts as
-/// unapproved (`Missing`).
-pub fn approval_in(repo: &Path, change: &ChangeId, text: &str) -> Approval {
-    let states = crate::change_state::local_states(repo);
+/// the unique head of its `change_state` `supersedes` chain (among `states`, the
+/// ledger's records) is `approved` and its `brief_digest` still stands for the
+/// brief ([`crate::brief_bind::Judge`], which reads `repo`). A hand-added
+/// `Approved:` line with no backing `change_state` record counts as unapproved
+/// (`Missing`).
+pub fn approval_in(
+    repo: &Path,
+    states: &[canon_model::ChangeState],
+    change: &ChangeId,
+    text: &str,
+) -> Approval {
     let group: Vec<&canon_model::ChangeState> =
         states.iter().filter(|s| &s.change_id == change).collect();
     let Ok(Some(head)) = canon_gate::set_aside::resolve_chain_head(change, &group) else {
@@ -274,38 +279,45 @@ pub fn approval_in(repo: &Path, change: &ChangeId, text: &str) -> Approval {
 }
 
 /// Reconstruct [`crate::delegation::ApprovalDelegation`] from an authoritative `ChangeState`
-/// record without depending on the display-only `Approved:` line in `brief.md` (0.58b F4).
+/// record without depending on the display-only `Approved:` line in `brief.md` (0.58b F4). A record
+/// with a delegation's authority and no plan review rests on the approver's own reading (0.61.3).
 pub(crate) fn delegation_from_record(
     head: &canon_model::ChangeState,
     fallback_line: Option<&str>,
 ) -> Option<crate::delegation::ApprovalDelegation> {
-    let review_id = head.review_id.as_ref()?;
-    let (policy_digest, auth_role) = head
+    use crate::delegation::Requires;
+    let authority = head
         .envelope
         .authority
         .as_deref()
         .and_then(|a| a.strip_prefix("delegation:"))
-        .and_then(|rest| rest.split_once('#'))
-        .map_or_else(
-            || {
-                let parsed = fallback_line.and_then(crate::delegation::parse_marker);
-                (
-                    parsed.map_or_default(|d| d.policy_digest),
-                    head.envelope
-                        .actor
-                        .role
-                        .as_ref()
-                        .map_or_else(String::new, |r| r.as_str().to_string()),
-                )
-            },
-            |(dig, role)| (dig.to_string(), role.to_string()),
-        );
+        .and_then(|rest| rest.split_once('#'));
+    let requires = match (&head.review_id, authority) {
+        (Some(_), _) => Requires::CleanPlanReview,
+        (None, Some(_)) => Requires::ApproverReading,
+        (None, None) => return None,
+    };
+    let (policy_digest, role) = authority.map_or_else(
+        || {
+            let parsed = fallback_line.and_then(crate::delegation::parse_marker);
+            (
+                parsed.map_or_default(|d| d.policy_digest),
+                head.envelope
+                    .actor
+                    .role
+                    .as_ref()
+                    .map_or_else(String::new, |r| r.as_str().to_string()),
+            )
+        },
+        |(digest, role)| (digest.to_string(), role.to_string()),
+    );
     Some(crate::delegation::ApprovalDelegation {
         approver: head.approver.clone(),
-        role: auth_role,
+        role,
         actor: head.envelope.actor.agent_id.clone(),
         policy_digest,
-        review_id: review_id.to_string(),
+        requires,
+        review_id: head.review_id.as_ref().map(ToString::to_string),
     })
 }
 
@@ -571,7 +583,13 @@ fn rel(repo: &Path, path: &Path) -> String {
 /// joined from both sides by
 /// [`canon_gate::spec_coverage::subject_change_ids`], adoption order)
 /// carries an `Approved:` line in its canon `brief.md` (module doc).
-pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<BriefStatus> {
+/// `states` are the ledger's `change_state` records, which decide the approval.
+pub fn brief_of(
+    repo: &Path,
+    states: &[canon_model::ChangeState],
+    subject: &Subject,
+    changes: &[ChangeId],
+) -> Option<BriefStatus> {
     let proposed = subject.status == SubjectStatus::Proposed;
     if !proposed
         && !matches!(
@@ -612,7 +630,7 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
     let status = match brief {
         Some(path) => {
             let text = canon_store::eio::read_to_string(&path).unwrap_or_default();
-            let verdict = approval_in(repo, change, &text);
+            let verdict = approval_in(repo, states, change, &text);
             let reopened = match &verdict {
                 Approval::Reopened { reopened, .. } => {
                     Some(reopened.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
@@ -633,7 +651,7 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
                 }
                 _ => (None, None),
             };
-            let head_record = crate::change_state::approved_head(repo, change);
+            let head_record = crate::change_state::approved_head(states, change);
             let approval = if reopened.is_none() {
                 head_record.as_ref().map(|head| {
                     approval_value(&text)
@@ -711,12 +729,6 @@ pub fn brief_of(repo: &Path, subject: &Subject, changes: &[ChangeId]) -> Option<
         },
     };
     Some(status)
-}
-
-/// Whether `change`'s canon `brief.md` carries an `Approved:` line (approved
-/// now, or edited since).
-fn has_approved_line(repo: &Path, change: &ChangeId) -> bool {
-    crate::change_state::has_any_approved(repo, change)
 }
 
 /// What a brief's approval reads as ([`BriefStatus::status`]).
@@ -821,13 +833,16 @@ pub fn governing(
             .collect();
     let mut out = Governing::default();
     for change in changes {
-        let text =
-            canon_brief(repo, change).and_then(|path| canon_store::eio::read_to_string(path).ok());
+        let is_chore = || {
+            canon_brief(repo, change)
+                .and_then(|path| canon_store::eio::read_to_string(path).ok())
+                .is_some_and(|text| crate::brief_check::is_chore(&text))
+        };
         let reason = if tagged.contains(change) {
             Some(Reason::Tagged)
-        } else if crate::change_state::has_any_approved(repo, change) {
+        } else if crate::change_state::has_any_approved(&ctx.change_states, change) {
             Some(Reason::Approved)
-        } else if text.as_deref().is_some_and(crate::brief_check::is_chore) {
+        } else if is_chore() {
             Some(Reason::Chore)
         } else {
             None
@@ -908,32 +923,27 @@ pub fn approve_all_call(blockers: &[&BriefStatus]) -> String {
 /// change versions (ledger and archive) naming it. `None` when the history
 /// cannot tell.
 fn first_adopted_at(ctx: &GateContext, subject: &Subject) -> Option<DateTime<Utc>> {
-    let mut subjects: Vec<Subject> = ctx.subjects.clone();
-    let mut changes: Vec<canon_model::Change> = ctx.changes.clone();
-    if let Some(archive) = canon_store::git_tier::GitTier::new(&ctx.ctx.ledger_root).archive_tier()
-    {
-        use canon_store::tier::{Tier, TierQuery};
-        if let Ok(read) = archive.read(&TierQuery::kind(canon_model::RecordKind::Subject)) {
-            subjects.extend(
-                read.records
-                    .iter()
-                    .filter_map(|r| serde_json::from_value::<Subject>(r.0.clone()).ok()),
-            );
-        }
-        if let Ok(read) = archive.read(&TierQuery::kind(canon_model::RecordKind::Change)) {
-            changes.extend(
-                read.records.iter().filter_map(|r| {
-                    serde_json::from_value::<canon_model::Change>(r.0.clone()).ok()
-                }),
-            );
-        }
-    }
-    let by_subject = subjects
+    use serde::Deserialize as _;
+    let archived = |kind| {
+        let read = ctx.records().archive(kind).ok().flatten();
+        read.into_iter().flat_map(|read| &read.records)
+    };
+    let subjects: Vec<Subject> = archived(canon_model::RecordKind::Subject)
+        .filter_map(|raw| Subject::deserialize(&raw.0).ok())
+        .collect();
+    let changes: Vec<canon_model::Change> = archived(canon_model::RecordKind::Change)
+        .filter_map(|raw| canon_model::Change::deserialize(&raw.0).ok())
+        .collect();
+    let by_subject = ctx
+        .subjects
         .iter()
+        .chain(&subjects)
         .filter(|s| s.subject_id == subject.subject_id && !s.change_ids.is_empty())
         .map(|s| s.envelope.at);
-    let by_change = changes
+    let by_change = ctx
+        .changes
         .iter()
+        .chain(&changes)
         .filter(|c| c.subject_ids.contains(&subject.subject_id))
         .map(|c| c.envelope.at);
     by_subject.chain(by_change).min()
@@ -995,14 +1005,14 @@ pub fn old_format_governing(
 ///    adopted change ([`Governing::awaiting`]). A chore or a pending draft
 ///    is never it, so neither blocks evidence.
 fn untagged_scope(
-    repo: &Path,
+    states: &[canon_model::ChangeState],
     changes: &[ChangeId],
     waiting_on: Option<ChangeId>,
     evidenced: impl FnOnce() -> bool,
 ) -> Vec<ChangeId> {
     let approved: Vec<ChangeId> = changes
         .iter()
-        .filter(|change| has_approved_line(repo, change))
+        .filter(|change| crate::change_state::has_any_approved(states, change))
         .cloned()
         .collect();
     if !approved.is_empty() {
@@ -1057,6 +1067,7 @@ pub fn attested_briefs<'a>(
                 .cloned()
                 .collect();
             if counted.is_empty() {
+                let first_adopted = std::cell::OnceCell::new();
                 let evidenced = || {
                     scenario.is_some_and(|(project, id)| {
                         canon_gate::history::evidence_history(ctx)
@@ -1066,7 +1077,8 @@ pub fn attested_briefs<'a>(
                                 r.brief_override.is_none()
                                     && r.project_id.as_ref() == Some(project)
                                     && r.scenario_id.as_ref() == Some(id)
-                                    && first_adopted_at(ctx, subject)
+                                    && first_adopted
+                                        .get_or_init(|| first_adopted_at(ctx, subject))
                                         .is_some_and(|first| r.envelope.at < first)
                             })
                     })
@@ -1079,7 +1091,12 @@ pub fn attested_briefs<'a>(
                     .find(|(_, reason)| *reason == Reason::Tagged)
                     .map(|(change, _)| change.clone())
                     .or(governing.awaiting.clone());
-                answers.extend(untagged_scope(repo, &changes, waiting_on, evidenced));
+                answers.extend(untagged_scope(
+                    &ctx.change_states,
+                    &changes,
+                    waiting_on,
+                    evidenced,
+                ));
             } else {
                 answers.extend(counted);
             }
@@ -1096,7 +1113,12 @@ pub fn attested_briefs<'a>(
             if seen.contains(&change) {
                 continue;
             }
-            if let Some(brief) = brief_of(repo, subject, std::slice::from_ref(&change)) {
+            if let Some(brief) = brief_of(
+                repo,
+                &ctx.change_states,
+                subject,
+                std::slice::from_ref(&change),
+            ) {
                 out.push((subject, brief));
             }
             seen.push(change);
@@ -1171,8 +1193,9 @@ pub fn adoption_warning(
     ) {
         return None;
     }
-    let brief =
-        brief_of(repo, subject, std::slice::from_ref(change)).filter(|brief| brief.enforced)?;
+    let states = crate::change_state::local_states(repo);
+    let brief = brief_of(repo, &states, subject, std::slice::from_ref(change))
+        .filter(|brief| brief.enforced)?;
     let (change, subject_id) = (change.as_str(), subject.subject_id.as_str());
     Some(crate::json_out::Warning::new("BRIEF_ADOPTION_UNAPPROVED", format!(
         "subject `{subject_id}` is {} and change `{change}` is not approved ({}): the subject's existing scenarios keep accepting evidence, and while no scenario is tagged `@flow:{change}.*` it can still be reopened and shipped for its approved scope; once a scenario is tagged `@flow:{change}.*`, those scenarios wait for the approval and `{subject_id}` cannot ship until the brief is approved; to take the adoption back run `canon subjects unadopt {subject_id} --change {change}`",

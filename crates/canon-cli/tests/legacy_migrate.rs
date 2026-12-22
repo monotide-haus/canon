@@ -649,3 +649,42 @@ fn an_old_agents_block_alone_is_detected_and_migrated() {
         status["meta"]
     );
 }
+
+/// A release that rewords the AGENTS.md block sends no repository to `canon migrate`: a block whose commands all exist is not old
+/// state, and `migrate` still refreshes its words when it is run.
+#[test]
+fn a_block_that_only_differs_in_words_is_not_old_state() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path();
+    git(repo, &["init", "-q"]);
+    ok(
+        repo,
+        &["init", "--no-harness", "--no-agents-md", "--no-policy"],
+    );
+    let reworded = canon_cli::init::AGENTS_BLOCK.replacen("The loop:", "The working loop:", 1);
+    assert_ne!(reworded, canon_cli::init::AGENTS_BLOCK);
+    put(repo, "AGENTS.md", format!("{reworded}\n").as_bytes());
+    for args in [&["status", "--json"][..], &["gate", "check", "--json"][..]] {
+        let meta = json(&canon(repo, args))["meta"].clone();
+        assert!(
+            !meta["next"]
+                .as_array()
+                .is_some_and(|next| next.iter().any(|step| step["operation"] == "migrate")),
+            "{args:?}: {meta}"
+        );
+        assert!(
+            !meta["warnings"]
+                .as_array()
+                .is_some_and(|all| all.iter().any(|one| one["code"] == "LEGACY_STATE_FOUND")),
+            "{args:?}: {meta}"
+        );
+    }
+    let preview = json(&ok(repo, &["migrate", "--json"]));
+    assert!(
+        effect_paths(&preview)
+            .iter()
+            .any(|path| path == "AGENTS.md"),
+        "{:?}",
+        effect_paths(&preview)
+    );
+}

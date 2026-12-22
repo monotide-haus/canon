@@ -7,7 +7,7 @@
 //!   - approver: Journey Hwang      # who delegates: the `<who>` of the delegated `Approved:` line
 //!     to: orchestrator             # one canon role
 //!     acts: [brief-approve]        # the one act of this release
-//!     requires: clean-plan-review  # the one condition of this release
+//!     requires: clean-plan-review  # or `approver-reading` (0.61.3): the approver's own reading, with no plan review
 //!     untouched: [deletion, contact, hands, money]  # optional (0.53): the brief's `touches` holds none of these
 //!     kinds: [feature, chore]      # optional (0.53): the brief's kind
 //!     when: {cel: '"payments" in record.subject_ids'}  # optional (0.53): over the brief's `Change` record
@@ -31,6 +31,10 @@
 //! review's findings is an open `blocker` (`OPEN_BLOCKER`). `SAME_ACTOR` and `SELF_APPROVAL` need the caller, so a reader that does not
 //! know who will approve (`briefs get`, `status`) does not tell them; `SELF_REVIEW` does not, and is shown.
 //!
+//! Under `requires: approver-reading` (0.61.3) the plan review is not asked for: after `SELF_APPROVAL` the condition is met, and what a
+//! plan review of the brief still holds against it (a `revise`, an open `blocker`) comes back as [`Met::concerns`], which the approval
+//! says as warnings. The approver gives its own words (`--note`), since no review says what was read.
+//!
 //! # The scope
 //! An entry may add `kinds` (the brief's kind), `untouched` (what the brief's frontmatter `touches` must not hold; a brief with no
 //! `touches` is outside) and `when` (`{cel: ...}`, canon-policy's closed dialect over the brief's latest `Change` record, of which
@@ -42,21 +46,20 @@
 //!
 //! # The line
 //! `Approved: <approver> <when> — "<words>" (delegated to <role> <actor> under policy <digest> after review <id>) (code tree <id>) (brief
-//! sha256:<digest>)`. The marker sits where the relay's does ([`crate::relay`]), before the code tree and the digest and outside
-//! it, so the digest of a brief is the same whoever approved it. The two markers never share a line.
+//! sha256:<digest>)`, with `after own reading` for `after review <id>` when the approver read the brief itself. The marker sits where the
+//! relay's does ([`crate::relay`]), before the code tree and the digest and outside it, so the digest of a brief is the same whoever
+//! approved it. The two markers never share a line.
 
 use std::path::Path;
 
-use canon_gate::{GateContext, GateCtx};
+use canon_gate::GateContext;
 use canon_ingest::contract::{self, Standing as BriefStanding};
 use canon_model::files::brief::{Kind, Touch, TouchEntry};
 use canon_model::{
-    paths, ChangeDecision, ChangeId, FindingDisposition, FindingSeverity, PlanVerdict, RecordKind,
-    Review,
+    paths, ChangeDecision, ChangeId, ChangeState, FindingDisposition, FindingSeverity, PlanVerdict,
+    RecordKind, Review,
 };
 use canon_policy::{BindingSet, CompiledPolicy, EvalBudget, PolicyValue};
-use canon_store::git_tier::GitTier;
-use canon_store::tier::{Tier, TierQuery};
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -72,8 +75,32 @@ pub const KEY: &str = "delegation";
 pub const FLAG: &str = "--delegated";
 /// The one act an entry can delegate.
 pub const ACT_BRIEF_APPROVE: &str = "brief-approve";
-/// The one condition an entry requires.
-pub const CLEAN_PLAN_REVIEW: &str = "clean-plan-review";
+/// What an entry requires of a brief before its role may approve it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum Requires {
+    /// The latest plan review of the brief is an approve by another actor, with no open blocker.
+    CleanPlanReview,
+    /// The approver read the brief itself and says so in its own words; no plan review is needed (0.61.3).
+    ApproverReading,
+}
+
+impl Requires {
+    pub const ALL: [Self; 2] = [Self::CleanPlanReview, Self::ApproverReading];
+
+    /// The value as the policy spells it.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::CleanPlanReview => "clean-plan-review",
+            Self::ApproverReading => "approver-reading",
+        }
+    }
+
+    fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|one| one.as_str() == value)
+    }
+}
+
 /// The reasons of `DELEGATION_REQUIRED`, in the order [`check`] reads them.
 pub const REASONS: [&str; 13] = [
     "NO_GRANT",
@@ -123,6 +150,8 @@ pub struct Grant {
     pub approver: String,
     /// The role that may approve.
     pub to: Role,
+    /// What a brief needs before the role may approve it.
+    pub requires: Requires,
     /// What the entry limits.
     pub scope: Scope,
 }
@@ -168,8 +197,8 @@ pub fn declared_in(raw: &str) -> Declared {
     }
 }
 
-/// One entry as read: its approver, role and scope, or why it gives no authority.
-type ParsedEntry = Result<(String, Role, Scope), String>;
+/// One entry as read, or why it gives no authority.
+type ParsedEntry = Result<Grant, String>;
 
 fn parse(value: &serde_yaml::Value) -> (Vec<Grant>, Vec<Problem>) {
     let serde_yaml::Value::Sequence(list) = value else {
@@ -184,15 +213,15 @@ fn parse(value: &serde_yaml::Value) -> (Vec<Grant>, Vec<Problem>) {
     let mut parsed: Vec<(usize, ParsedEntry)> = list
         .iter()
         .enumerate()
-        .map(|(index, entry)| (index, entry_of(entry)))
+        .map(|(index, entry)| (index, entry_of(index, entry)))
         .collect();
     // Two entries that give one role the same act are both invalid: which one the owner meant is not for canon to guess.
     let roles: Vec<Role> = parsed
         .iter()
-        .filter_map(|(_, entry)| entry.as_ref().ok().map(|(_, to, _)| *to))
+        .filter_map(|(_, entry)| entry.as_ref().ok().map(|grant| grant.to))
         .collect();
     for (_, entry) in &mut parsed {
-        if let Ok((_, to, _)) = entry {
+        if let Ok(Grant { to, .. }) = entry {
             if roles.iter().filter(|role| *role == to).count() > 1 {
                 *entry = Err(format!(
                     "another entry gives `{to}` the same act `{ACT_BRIEF_APPROVE}`; keep one"
@@ -204,12 +233,7 @@ fn parse(value: &serde_yaml::Value) -> (Vec<Grant>, Vec<Problem>) {
     let mut problems = Vec::new();
     for (index, entry) in parsed {
         match entry {
-            Ok((approver, to, scope)) => grants.push(Grant {
-                index,
-                approver,
-                to,
-                scope,
-            }),
+            Ok(grant) => grants.push(grant),
             Err(message) => problems.push(Problem {
                 field: index.to_string(),
                 message: format!("entry {index}: {message}"),
@@ -219,8 +243,8 @@ fn parse(value: &serde_yaml::Value) -> (Vec<Grant>, Vec<Problem>) {
     (grants, problems)
 }
 
-/// One entry: its approver, role and scope, or what is wrong with it.
-fn entry_of(entry: &serde_yaml::Value) -> ParsedEntry {
+/// The entry at `index`, or what is wrong with it.
+fn entry_of(index: usize, entry: &serde_yaml::Value) -> ParsedEntry {
     let serde_yaml::Value::Mapping(map) = entry else {
         return Err("not a mapping of `approver`, `to`, `acts` and `requires`, and optionally `kinds`, `untouched` and `when`".to_string());
     };
@@ -266,12 +290,24 @@ fn entry_of(entry: &serde_yaml::Value) -> ParsedEntry {
     if acts.len() != 1 || acts[0].as_str() != Some(ACT_BRIEF_APPROVE) {
         return Err(format!("`acts` holds an act this release does not know (the one value is `{ACT_BRIEF_APPROVE}`)"));
     }
-    if get("requires")?.as_str() != Some(CLEAN_PLAN_REVIEW) {
-        return Err(format!(
-            "`requires` is not `{CLEAN_PLAN_REVIEW}`, the one condition of this release"
-        ));
-    }
-    Ok((approver.to_string(), to, scope_of(map)?))
+    let requires = get("requires")?
+        .as_str()
+        .and_then(Requires::parse)
+        .ok_or_else(|| {
+            format!(
+                "`requires` is not a condition this release knows ({})",
+                Requires::ALL
+                    .map(|one| format!("`{}`", one.as_str()))
+                    .join(", ")
+            )
+        })?;
+    Ok(Grant {
+        index,
+        approver: approver.to_string(),
+        to,
+        requires,
+        scope: scope_of(map)?,
+    })
 }
 
 /// The scope keys of an entry (0.53): each optional, each checked on its own.
@@ -454,7 +490,8 @@ pub fn held_keys(repo: &Path) -> Option<Vec<String>> {
     }
 }
 
-/// `delegated to <role> <actor> under policy <digest> after review <id>`, what an `Approved:` line records of a delegation.
+/// `delegated to <role> <actor> under policy <digest> after review <id>` (or `after own reading`), what an `Approved:` line records of a
+/// delegation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ApprovalDelegation {
@@ -466,15 +503,24 @@ pub struct ApprovalDelegation {
     pub actor: String,
     /// The digest of the approved policy the entry stood in (`sha256:<hex>`).
     pub policy_digest: String,
-    /// The plan review the approval rests on.
-    pub review_id: String,
+    /// What the approval rests on: a clean plan review, or the approver's own reading of the brief (0.61.3).
+    pub requires: Requires,
+    /// The plan review the approval rests on; absent when it rests on the approver's own reading.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review_id: Option<String>,
 }
 
 /// The marker of an `Approved:` line.
 pub fn marker(delegation: &ApprovalDelegation) -> String {
     format!(
-        "(delegated to {} {} under policy {} after review {})",
-        delegation.role, delegation.actor, delegation.policy_digest, delegation.review_id
+        "(delegated to {} {} under policy {} after {})",
+        delegation.role,
+        delegation.actor,
+        delegation.policy_digest,
+        delegation
+            .review_id
+            .as_ref()
+            .map_or_else(|| "own reading".to_string(), |id| format!("review {id}")),
     )
 }
 
@@ -491,7 +537,7 @@ pub fn parse_marker(line: &str) -> Option<ApprovalDelegation> {
     let inner = without_digest.strip_suffix(')')?;
     let (head, delegated) = inner.rsplit_once("(delegated to ")?;
     let mut words = delegated.split(' ');
-    let (role, actor, under, policy, digest, after, review, id) = (
+    let (role, actor, under, policy, digest, after, what, id) = (
         words.next()?,
         words.next()?,
         words.next()?,
@@ -501,7 +547,12 @@ pub fn parse_marker(line: &str) -> Option<ApprovalDelegation> {
         words.next()?,
         words.next()?,
     );
-    if (under, policy, after, review) != ("under", "policy", "after", "review")
+    let (requires, review_id) = match (what, id) {
+        ("review", id) => (Requires::CleanPlanReview, Some(id.to_string())),
+        ("own", "reading") => (Requires::ApproverReading, None),
+        _ => return None,
+    };
+    if (under, policy, after) != ("under", "policy", "after")
         || words.next().is_some()
         || ![role, actor, digest, id]
             .into_iter()
@@ -512,21 +563,30 @@ pub fn parse_marker(line: &str) -> Option<ApprovalDelegation> {
         return None;
     }
     let (names, _) = head.split_once(" — ")?;
+    // `<approver> <when> (approval)` since 0.58, `<approver> <when>` before.
+    let names = names.strip_suffix(" (approval)").unwrap_or(names);
     let (approver, _) = names.rsplit_once(' ')?;
     Some(ApprovalDelegation {
         approver: approver.trim().to_string(),
         role: role.to_string(),
         actor: actor.to_string(),
         policy_digest: digest.to_string(),
-        review_id: id.to_string(),
+        requires,
+        review_id,
     })
 }
 
 /// The text of the delegation for a human reading a status line.
 pub fn describe(delegation: &ApprovalDelegation) -> String {
     format!(
-        "delegated by {} to {} `{}` after plan review {}",
-        delegation.approver, delegation.role, delegation.actor, delegation.review_id
+        "delegated by {} to {} `{}` after {}",
+        delegation.approver,
+        delegation.role,
+        delegation.actor,
+        delegation.review_id.as_ref().map_or_else(
+            || "its own reading of the brief".to_string(),
+            |id| format!("plan review {id}")
+        ),
     )
 }
 
@@ -624,10 +684,19 @@ impl Unmet {
 
 /// The plan review a brief's delegated approval rests on.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Met {
+pub struct PlanReview {
     pub review_id: String,
     pub round: u32,
     pub reviewer: String,
+}
+
+/// What [`check`] found when the brief may be approved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Met {
+    /// The clean plan review, `None` under `requires: approver-reading`.
+    pub review: Option<PlanReview>,
+    /// Under `requires: approver-reading`, what a plan review that still stands for the brief holds against it.
+    pub concerns: Vec<String>,
 }
 
 /// The plan reviews of `change`, newest last ([`plan_order`]).
@@ -711,7 +780,7 @@ fn next_round_call(ctx: &GateContext, change: &ChangeId) -> (String, String) {
     }
 }
 
-/// The open blocker findings of `reviews` (the plan reviews of one brief digest): the latest version of each finding of any of them that is a
+/// The open blocker findings of `reviews` (the plan reviews that stand for one brief): the latest version of each finding of any of them that is a
 /// `blocker` and is neither `fixed` nor `rejected` (`deferred` is a problem that is still there), as `(<change>_<round>_<seq>, summary)`. A
 /// verdict is the latest review's alone, but an open blocker holds until it is closed, whichever reviewer recorded a review later, and two
 /// findings of two reviewers under one id are two ([`canon_model::Finding::identity_key`]).
@@ -857,8 +926,8 @@ pub struct Who<'a> {
 }
 
 /// Whether the brief of `change` (read as `brief`) may be approved under `grant` (module doc): `Ok` names the plan review
-/// the approval rests on, `Err` the first condition that is not met. `who` is the approver; without it (a reader that does not
-/// know who will approve) neither the reviewer nor the authors are compared.
+/// the approval rests on, or none when the entry takes the approver's own reading, `Err` the first condition that is not met. `who` is
+/// the approver; without it (a reader that does not know who will approve) neither the reviewer nor the authors are compared.
 pub fn check(
     ctx: &GateContext,
     standing: &Standing,
@@ -931,6 +1000,12 @@ pub fn check(
         .copied()
         .filter(|review| matches!(brief.standing_of(review), BriefStanding::Stands { .. }))
         .collect();
+    if grant.requires == Requires::ApproverReading {
+        return Ok(Met {
+            review: None,
+            concerns: concerns(ctx, change, &reviews),
+        });
+    }
     let Some(latest) = reviews.last() else {
         let since = recorded
             .last()
@@ -998,48 +1073,110 @@ pub fn check(
         });
     }
     Ok(Met {
-        review_id: review_id.unwrap_or_default(),
-        round: plan.round,
-        reviewer: latest.reviewer.clone(),
+        review: Some(PlanReview {
+            review_id: review_id.unwrap_or_default(),
+            round: plan.round,
+            reviewer: latest.reviewer.clone(),
+        }),
+        concerns: Vec::new(),
     })
 }
 
-/// What an approval under a delegation writes for one brief: the owner's name, canon's words and the marker.
+/// What `reviews` (the plan reviews that stand for the brief, newest last) still hold against it: the latest one's `revise`, and every
+/// blocker finding of any of them that is not closed.
+fn concerns(ctx: &GateContext, change: &ChangeId, reviews: &[&Review]) -> Vec<String> {
+    let revise = reviews.last().and_then(|latest| {
+        let plan = latest.plan.as_ref()?;
+        (plan.verdict != canon_model::PlanVerdict::Approve).then(|| {
+            format!(
+                "`{change}`: the latest plan review of the brief, round {} by `{}`, says revise",
+                plan.round, latest.reviewer
+            )
+        })
+    });
+    revise
+        .into_iter()
+        .chain(
+            open_blockers(ctx, change, reviews)
+                .into_iter()
+                .map(|(finding, summary)| {
+                    format!("`{change}`: blocker finding `{finding}` is open: {summary}")
+                }),
+        )
+        .collect()
+}
+
+/// What an approval under a delegation writes for one brief: the owner's name, the words (canon's, or the approver's own under
+/// `requires: approver-reading`) and the marker.
 #[derive(Debug, Clone)]
 pub struct Granted {
     pub approver: String,
     pub note: String,
     pub delegation: ApprovalDelegation,
+    /// [`Met::concerns`], said as warnings once the approval stands.
+    pub concerns: Vec<String>,
 }
 
-/// [`check`] for `canon briefs approve --delegated` as `role` and `actor`: what the `Approved:` line records, or `DELEGATION_REQUIRED`.
+/// [`check`] for `canon briefs approve --delegated` as `role` and `who`, with the `note` the call gave: what the `Approved:` line
+/// records, or the refusal. The note is the approver's under `requires: approver-reading` and refused under `clean-plan-review`, whose
+/// words are canon's.
 pub fn evaluate(
     ctx: &GateContext,
     standing: &Standing,
     change: &ChangeId,
     brief: &BriefFacts,
     role: Role,
-    actor: &str,
-    session: &str,
+    who: Who<'_>,
+    note: Option<&str>,
 ) -> Result<Granted, CliError> {
     let grant = standing.grant_for(role);
-    let who = Who { actor, session };
     let met = check(ctx, standing, change, brief, grant, Some(who))
         .map_err(|unmet| unmet.error(change))?;
     let grant = grant.expect("`check` refuses a missing entry");
+    let note = match (&met.review, note) {
+        (Some(review), None) => format!(
+            "clean plan review: round {} approve, no open blocker (review {})",
+            review.round, review.review_id
+        ),
+        (Some(_), Some(_)) => {
+            return Err(crate::cli_error::refused(
+                "INPUT_INVALID",
+                format!(
+                    "the entry requires `{}`, so the words of the approval are canon's and {FLAG} takes no --note",
+                    grant.requires.as_str()
+                ),
+            )
+            .reason("VALIDATOR")
+            .field("/note")
+            .hint(atip::Hint::text("drop --note")))
+        }
+        (None, Some(note)) => note.to_string(),
+        (None, None) => {
+            return Err(crate::cli_error::refused(
+                "APPROVAL_INVALID",
+                format!(
+                    "the entry requires `{}`: --note says what the approver read and decided",
+                    grant.requires.as_str()
+                ),
+            )
+            .field("/note")
+            .hint(atip::Hint::text(format!(
+                "read `canon briefs get {change} --body`, then run the call again with --note \"<your words>\""
+            ))))
+        }
+    };
     Ok(Granted {
         approver: grant.approver.clone(),
-        note: format!(
-            "clean plan review: round {} approve, no open blocker (review {})",
-            met.round, met.review_id
-        ),
+        note,
         delegation: ApprovalDelegation {
             approver: grant.approver.clone(),
             role: role.as_str().to_string(),
-            actor: actor.to_string(),
+            actor: who.actor.to_string(),
             policy_digest: standing.policy_digest.clone().unwrap_or_default(),
-            review_id: met.review_id,
+            requires: grant.requires,
+            review_id: met.review.map(|review| review.review_id),
         },
+        concerns: met.concerns,
     })
 }
 
@@ -1049,11 +1186,13 @@ pub fn evaluate(
 pub struct Entry {
     /// The role the entry gives the act to.
     pub to: String,
+    /// What the entry requires: a clean plan review, or the approver's own reading (0.61.3).
+    pub requires: Requires,
     /// Whether the brief may be approved under the entry now.
     pub ready: bool,
     /// The reason `canon briefs approve --delegated` would refuse with; `null` when ready.
     pub unmet: Option<String>,
-    /// The plan review the condition read, `null` before one exists.
+    /// The plan review the condition read, `null` before one exists and when the entry takes the approver's own reading.
     pub review_id: Option<String>,
 }
 
@@ -1072,12 +1211,14 @@ pub fn entries(
             |grant| match check(ctx, standing, change, brief, Some(grant), None) {
                 Ok(met) => Entry {
                     to: grant.to.as_str().to_string(),
+                    requires: grant.requires,
                     ready: true,
                     unmet: None,
-                    review_id: Some(met.review_id),
+                    review_id: met.review.map(|review| review.review_id),
                 },
                 Err(unmet) => Entry {
                     to: grant.to.as_str().to_string(),
+                    requires: grant.requires,
                     ready: false,
                     unmet: Some(unmet.reason.to_string()),
                     review_id: unmet.review_id,
@@ -1105,14 +1246,16 @@ pub struct BriefFacts {
 }
 
 impl BriefFacts {
-    /// The facts of the brief `text` of `change` in `repo`.
-    pub fn read(repo: &Path, change: &ChangeId, text: &str) -> Result<Self, CliError> {
+    /// The facts of the brief `text` of `change` in the repository `ctx` was loaded from.
+    pub fn read(ctx: &GateContext, change: &ChangeId, text: &str) -> Result<Self, CliError> {
+        let repo = ctx.ctx.repo.as_path();
         let (digest, now) = brief_bind::bind(repo, text)?;
         let kind = now.contract.kind;
         let judge = Judge::with_required(repo, change, now.required);
-        let (entries, released, declared_since) = match held_touches(repo, &judge, change, text)? {
-            None => (now.touches, Vec::new(), false),
-            Some(held) => {
+        let held = held_touches(&ctx.change_states, &ctx.reviews, &judge, change, text);
+        let (entries, released, declared_since) = match held {
+            Held::Nothing => (now.touches, Vec::new(), false),
+            Held::Read(held) => {
                 let kept = contract::kept_touches(held.as_deref(), now.touches.as_deref());
                 let released = risks(contract::released_touches(
                     held.as_deref(),
@@ -1175,37 +1318,40 @@ fn risks<'a>(entries: impl IntoIterator<Item = &'a TouchEntry>) -> Vec<Touch> {
         .collect()
 }
 
+/// What was read of a brief that holds its `touches` ([`held_touches`]).
+#[derive(Debug)]
+pub(crate) enum Held {
+    /// Nothing holds a list: no approval and no approving plan review that stands, or the text an approval read cannot be had.
+    Nothing,
+    /// What was read of the brief; `None` when it had no `touches`.
+    Read(Option<Vec<TouchEntry>>),
+}
+
 /// The `touches` the brief `text` of `change` is held to by what was read of it (0.62): those of its newest approval, a person's
 /// or a delegate's, void or not; with none, those of the newest approving plan review that stands. A plan review never replaces
-/// what an approval read. The outer `None` when nothing holds a list (or the text an approval read cannot be had), the inner one
-/// when what was read had no `touches`.
+/// what an approval read. `states` and `reviews` are the ledger's `change_state` and `Review` records.
 pub(crate) fn held_touches(
-    repo: &Path,
+    states: &[ChangeState],
+    reviews: &[Review],
     judge: &Judge,
     change: &ChangeId,
     text: &str,
-) -> Result<Option<Option<Vec<TouchEntry>>>, CliError> {
-    let approval = crate::change_state::local_states(repo)
-        .into_iter()
+) -> Held {
+    let approval = states
+        .iter()
         .filter(|state| &state.change_id == change && state.state == ChangeDecision::Approved)
         .max_by_key(|state| state.envelope.at);
     if let Some(approval) = approval {
-        return Ok(approval.brief_digest.as_deref().and_then(|recorded| {
-            judge.touches_read(recorded, approval.brief_read.as_ref(), text)
-        }));
+        return approval
+            .brief_digest
+            .as_deref()
+            .and_then(|recorded| {
+                judge.touches_read(recorded, approval.brief_read.as_ref(), text)
+            })
+            .map_or(Held::Nothing, Held::Read);
     }
-    let read = GitTier::new(GateCtx::from_repo(repo).ledger_root)
-        .read(&TierQuery::kind(RecordKind::Review))
-        .map_err(|e| {
-            crate::round_cap::store_unreadable(
-                e,
-                "the `touches` a plan review read are never judged on part of the ledger",
-            )
-        })?;
-    let mut approving: Vec<Review> = read
-        .records
-        .into_iter()
-        .filter_map(|raw| serde_json::from_value::<Review>(raw.0).ok())
+    let mut approving: Vec<&Review> = reviews
+        .iter()
         .filter(|review| {
             review.change_id.as_ref() == Some(change)
                 && review
@@ -1214,20 +1360,24 @@ pub(crate) fn held_touches(
                     .is_some_and(|plan| plan.verdict == PlanVerdict::Approve)
         })
         .collect();
-    approving.sort_by_key(plan_order);
-    Ok(approving.iter().rev().find_map(|review| {
-        let plan = review.plan.as_ref()?;
-        match judge.standing(&plan.digest, review.brief_read.as_ref(), text) {
-            BriefStanding::Stands { touches } => Some(touches),
-            _ => None,
-        }
-    }))
+    approving.sort_by_key(|review| plan_order(review));
+    approving
+        .iter()
+        .rev()
+        .find_map(|review| {
+            let plan = review.plan.as_ref()?;
+            match judge.standing(&plan.digest, review.brief_read.as_ref(), text) {
+                BriefStanding::Stands { touches } => Some(touches),
+                _ => None,
+            }
+        })
+        .map_or(Held::Nothing, Held::Read)
 }
 
-/// The facts of the brief of `change` at `brief` (a path relative to `repo`), as `canon briefs get --body` reads it.
-pub fn facts_of(repo: &Path, change: &ChangeId, brief: &str) -> Option<BriefFacts> {
-    let text = std::fs::read_to_string(repo.join(brief)).ok()?;
-    BriefFacts::read(repo, change, &text).ok()
+/// The facts of the brief of `change` at `brief` (a path relative to the repository), as `canon briefs get --body` reads it.
+pub fn facts_of(ctx: &GateContext, change: &ChangeId, brief: &str) -> Option<BriefFacts> {
+    let text = std::fs::read_to_string(ctx.ctx.repo.join(brief)).ok()?;
+    BriefFacts::read(ctx, change, &text).ok()
 }
 
 /// The `canon status` steps a delegation gives one brief waiting for approval (`brief`, a path relative to `repo`): the step the state
@@ -1244,7 +1394,7 @@ pub fn steps(
     if !standing.in_force() {
         return Vec::new();
     }
-    let Some(facts) = facts_of(&ctx.ctx.repo, change, brief) else {
+    let Some(facts) = facts_of(ctx, change, brief) else {
         return Vec::new();
     };
     let id = change.as_str();
@@ -1263,9 +1413,20 @@ pub fn steps(
         .iter()
         .filter_map(|(grant, result)| {
             let met = result.as_ref().ok()?;
+            let to = grant.to.as_str();
+            let (command, why) = match &met.review {
+                Some(review) => (
+                    format!("canon briefs approve {id} --as {to} --delegated"),
+                    format!("`{id}`: the policy delegates the approval to {to} for {} (delegation), and the latest plan review of the brief (round {}, review {}) is an approve with no open blocker; one call records it, and no human answer is needed (your actor id is `--actor <id>`, or CANON_ACTOR when it is set)", grant.approver, review.round, review.review_id),
+                ),
+                None => (
+                    format!("canon briefs get {id} --body"),
+                    format!("`{id}`: the policy delegates the approval to {to} for {} (delegation) on its own reading, so no plan review and no human answer is needed: read the brief, then record it with `canon briefs approve {id} --as {to} --actor <your actor id> --delegated --note \"<your words>\" --digest {id}=<the digest shown>`; the actor and the session that wrote the brief are refused", grant.approver),
+                ),
+            };
             Some(NextStep {
-                command: format!("canon briefs approve {id} --as {} --delegated", grant.to.as_str()),
-                why: format!("`{id}`: the policy delegates the approval to {} for {} (delegation), and the latest plan review of the brief (round {}, review {}) is an approve with no open blocker; one call records it, and no human answer is needed (your actor id is `--actor <id>`, or CANON_ACTOR when it is set)", grant.to.as_str(), grant.approver, met.round, met.review_id),
+                command,
+                why,
                 actor: StepActor::Agent,
                 role: Some(grant.to),
             })
@@ -1339,13 +1500,14 @@ pub fn steps(
 }
 
 /// What `ACTOR_DENIED` of `canon briefs approve` names first when the declared `role` holds an entry under an approved policy:
-/// the delegated call. `Ok(None)` when the role holds none, and when the entry's scope (0.53) leaves one of `changes` to a human: the
-/// refusal then reads as before. A ledger or a brief the scope has to read and cannot is the refusal of the call, never a guess.
+/// the delegated call, and what its entry requires. `Ok(None)` when the role holds none, and when the entry's scope (0.53) leaves one of
+/// `changes` to a human: the refusal then reads as before. A ledger or a brief the scope has to read and cannot is the refusal of the
+/// call, never a guess.
 pub fn denied_call(
     repo: &Path,
     role: Role,
     changes: &[ChangeId],
-) -> Result<Option<String>, CliError> {
+) -> Result<Option<(String, Requires)>, CliError> {
     let standing = Standing::read(repo);
     if !standing.in_force() {
         return Ok(None);
@@ -1363,7 +1525,7 @@ pub fn denied_call(
                     format!("cannot read `{}`: {e}", path.display()),
                 )
             })?;
-            if out_of_scope(&ctx, grant, change, &BriefFacts::read(repo, change, &text)?).is_some()
+            if out_of_scope(&ctx, grant, change, &BriefFacts::read(&ctx, change, &text)?).is_some()
             {
                 return Ok(None);
             }
@@ -1373,9 +1535,16 @@ pub fn denied_call(
         .iter()
         .map(|change| format!(" {change}"))
         .collect::<String>();
-    Ok(Some(format!(
-        "canon briefs approve{ids} --as {} --actor <your actor id> --delegated",
-        role.as_str()
+    let note = match grant.requires {
+        Requires::CleanPlanReview => "",
+        Requires::ApproverReading => " --note \"<your words>\"",
+    };
+    Ok(Some((
+        format!(
+            "canon briefs approve{ids} --as {} --actor <your actor id> --delegated{note}",
+            role.as_str()
+        ),
+        grant.requires,
     )))
 }
 

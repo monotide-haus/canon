@@ -535,7 +535,7 @@ fn relayed_approve(repo: &Path, digest: &str) -> Output {
 /// Every `change_state` record file of the ledger, with its bytes.
 fn change_states(repo: &Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
     let mut files: Vec<_> = std::fs::read_dir(repo.join(".canon/ledger/kind=change_state"))
-        .map(|entries| {
+        .map_or_default(|entries| {
             entries
                 .map(|entry| entry.unwrap().path())
                 .map(|path| {
@@ -543,8 +543,7 @@ fn change_states(repo: &Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
                     (path, bytes)
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     files.sort();
     files
 }

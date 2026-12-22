@@ -1,6 +1,6 @@
 //! Integration tests for `canon-0-60-roadmap-gates` (F1-F4, 8 scenarios).
 //!
-//! Test names carry the scenario IDs (`roadmap.check.01..02`, `roadmap.status-freshness.01..02`,
+//! Test names carry the scenario IDs (`roadmap.check.01..02`, `roadmap.status-freshness.01..04`,
 //! `roadmap.coverage-hygiene.01..02`, `roadmap.dogfood.01..02`) for JUnit attestation.
 
 use std::path::{Path, PathBuf};
@@ -466,8 +466,13 @@ fn roadmap_status_freshness_02_stale_broken_drifted_and_bad_config_fail_closed()
     let stale_doc = parse_json(&stale);
     assert_eq!(stale_doc["data"]["statusHealth"], "stale");
     assert!(codes_of(&stale_doc).contains(&"ROADMAP_STATUS_STALE".to_string()));
-    let gate_stale = run_canon(root, &["gate", "check", "--json"]);
-    assert!(!gate_stale.status.success());
+    let gate_says = |code: &str| {
+        let gate = run_canon(root, &["gate", "check", "--json"]);
+        let text = String::from_utf8_lossy(&gate.stdout);
+        assert!(!gate.status.success(), "{text}");
+        assert!(text.contains(code), "{code}: {text}");
+    };
+    gate_says("ROADMAP_STATUS_STALE");
 
     // 2) Squash commit with generatedAt > +5m future skew is STALE.
     let fake_sha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -498,6 +503,7 @@ fn roadmap_status_freshness_02_stale_broken_drifted_and_bad_config_fail_closed()
     let drift_doc = parse_json(&drift);
     assert_eq!(drift_doc["data"]["statusHealth"], "stale");
     assert!(codes_of(&drift_doc).contains(&"ROADMAP_STATUS_DRIFT".to_string()));
+    gate_says("ROADMAP_STATUS_DRIFT");
 
     // 4) Broken schema (wrong schemaVersion + unknown non-x- key) -> ROADMAP_STATUS_INVALID / broken.
     std::fs::write(
@@ -510,6 +516,7 @@ fn roadmap_status_freshness_02_stale_broken_drifted_and_bad_config_fail_closed()
     let broken_doc = parse_json(&broken);
     assert_eq!(broken_doc["data"]["statusHealth"], "broken");
     assert!(codes_of(&broken_doc).contains(&"ROADMAP_STATUS_INVALID".to_string()));
+    gate_says("ROADMAP_STATUS_INVALID");
 
     // 5) Misconfigured canon.yaml `roadmap:` fails closed in `canon gate check` (never silent disable).
     std::fs::write(
@@ -680,7 +687,7 @@ fn workspace_root() -> PathBuf {
 }
 
 #[test]
-fn roadmap_dogfood_01_repo_roadmap_and_status_pass_checks() {
+fn roadmap_dogfood_01_repo_roadmap_passes_and_no_status_file_is_judged() {
     let repo = workspace_root();
     let out = run_canon(
         &repo,
@@ -700,18 +707,49 @@ fn roadmap_dogfood_01_repo_roadmap_and_status_pass_checks() {
     let doc = parse_json(&out);
     assert_eq!(doc["data"]["ok"], true);
     assert_eq!(doc["data"]["roadmapHealth"], "ok");
-    assert_eq!(doc["data"]["statusHealth"], "fresh");
+    assert_eq!(doc["data"]["statusHealth"], "disabled");
+}
 
-    let py = hermetic::scrub(&mut Command::new("python3"))
-        .current_dir(&repo)
-        .args(["scripts/gen_status.py", "--check", "--canon", canon_bin()])
-        .output()
-        .expect("run gen_status.py --check");
-    assert!(
-        py.status.success(),
-        "gen_status.py --check failed: {}",
-        String::from_utf8_lossy(&py.stderr)
-    );
+/// roadmap.status-freshness.03: a repository that names no `status_path` is not judged on `spec/status.json`, whatever it holds.
+#[test]
+fn roadmap_status_freshness_03_no_status_path_judges_no_status_file() {
+    let dir = init_repo_with_subject();
+    let root = dir.path();
+    std::fs::write(root.join("spec/roadmap.json"), valid_roadmap_json()).expect("write roadmap");
+    std::fs::write(root.join("spec/status.json"), "not a status file\n").expect("write status");
+    for config in [
+        "storage:\n  mode: local\n  attachments: git\n",
+        "storage:\n  mode: local\n  attachments: git\nroadmap:\n  require_present: true\n",
+    ] {
+        std::fs::write(root.join("canon.yaml"), config).expect("write canon.yaml");
+        let out = run_canon(root, &["roadmap", "check", "--json"]);
+        let doc = parse_json(&out);
+        assert!(out.status.success(), "{config}: {doc}");
+        assert_eq!(doc["data"]["roadmapHealth"], "ok", "{config}");
+        assert_eq!(doc["data"]["statusHealth"], "disabled", "{config}");
+    }
+}
+
+/// roadmap.status-freshness.04 (failure path): with no `status_path` the roadmap itself is still judged.
+#[test]
+fn roadmap_status_freshness_04_no_status_path_still_fails_a_broken_roadmap() {
+    let dir = init_repo_with_subject();
+    let root = dir.path();
+    let config = "storage:\n  mode: local\n  attachments: git\nroadmap:\n  require_present: true\n";
+    std::fs::write(root.join("canon.yaml"), config).expect("write canon.yaml");
+    let mut roadmap: Value = serde_json::from_str(&valid_roadmap_json()).expect("parse roadmap");
+    roadmap["milestones"][0]["links"]["canon"] = json!(["no-such-subject"]);
+    std::fs::write(root.join("spec/roadmap.json"), roadmap.to_string()).expect("write roadmap");
+
+    let out = run_canon(root, &["roadmap", "check", "--json"]);
+    let doc = parse_json(&out);
+    assert!(!out.status.success(), "{doc}");
+    assert_eq!(doc["data"]["statusHealth"], "disabled");
+    assert_eq!(codes_of(&doc), ["ROADMAP_UNKNOWN_SUBJECT"]);
+    let gate = run_canon(root, &["gate", "check", "--json"]);
+    assert!(!gate.status.success());
+    let text = String::from_utf8_lossy(&gate.stdout);
+    assert!(text.contains("no-such-subject"), "{text}");
 }
 
 #[test]

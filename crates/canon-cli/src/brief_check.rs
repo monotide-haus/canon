@@ -110,6 +110,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
+use canon_gate::{GateContext, GateCtx};
 use canon_ingest::brief::{Brief, Frontmatter, Line};
 use canon_ingest::contract::{self, ContractChanges, Layout};
 use canon_ingest::markdown::{fence_of, field};
@@ -365,10 +366,57 @@ pub enum FlowError {
 /// gate, status and the brief rules cannot disagree, and a tag written a
 /// moment ago counts without a sync.
 pub fn flow_scenarios(repo: &Path, change: &ChangeId) -> Result<FlowIndex, FlowError> {
+    flow_scenarios_among(repo, &crate::scenario_state::local_states(repo), change)
+}
+
+/// [`flow_scenarios`] for a caller that holds the ledger's `scenario_state` records.
+fn flow_scenarios_among(
+    repo: &Path,
+    states: &[canon_model::ScenarioState],
+    change: &ChangeId,
+) -> Result<FlowIndex, FlowError> {
+    Ok(flow_indexes(repo, states)?
+        .remove(change.as_str())
+        .unwrap_or_default())
+}
+
+/// [`flow_scenarios`] for a command that asks about several changes: the `.feature` files are walked when the first one
+/// is asked for, and once.
+#[derive(Debug)]
+pub struct FlowScenarios<'a> {
+    repo: &'a Path,
+    states: &'a [canon_model::ScenarioState],
+    by_change: std::cell::OnceCell<Result<BTreeMap<String, FlowIndex>, FlowError>>,
+}
+
+impl<'a> FlowScenarios<'a> {
+    /// `states` are the ledger's `scenario_state` records: a retired or superseded scenario covers no step.
+    pub fn lazy(repo: &'a Path, states: &'a [canon_model::ScenarioState]) -> Self {
+        Self {
+            repo,
+            states,
+            by_change: std::cell::OnceCell::new(),
+        }
+    }
+
+    /// The scenarios pointing at `change`'s flow steps; empty when none does.
+    pub fn of(&self, change: &ChangeId) -> Result<&FlowIndex, &FlowError> {
+        static NONE: FlowIndex = FlowIndex::new();
+        self.by_change
+            .get_or_init(|| flow_indexes(self.repo, self.states))
+            .as_ref()
+            .map(|by_change| by_change.get(change.as_str()).unwrap_or(&NONE))
+    }
+}
+
+/// The [`FlowIndex`] of every change a `@flow:<change>.<F-id>` tag names, by change id.
+fn flow_indexes(
+    repo: &Path,
+    states: &[canon_model::ScenarioState],
+) -> Result<BTreeMap<String, FlowIndex>, FlowError> {
     let roots = crate::inventory::load_spec_roots(&repo.join("canon.yaml"))?;
-    let closed = crate::scenario_state::closed_scenario_keys(repo);
-    let prefix = format!("{}.", change.as_str());
-    let mut index = FlowIndex::new();
+    let closed = crate::scenario_state::closed_scenario_keys(states);
+    let mut by_change: BTreeMap<String, FlowIndex> = BTreeMap::new();
     for root in roots {
         // A root the system refuses, that is no directory, or that fails in a way a repeat can pass is refused; a root that is not there holds no scenarios.
         match canon_store::eio::read_dir(&root.root) {
@@ -386,29 +434,33 @@ pub fn flow_scenarios(repo: &Path, change: &ChangeId) -> Result<FlowIndex, FlowE
                 continue;
             };
             for scenario in &file.scan.scenarios {
-                if closed.contains(&(root.id.as_str().to_string(), scenario.scenario_id.clone())) {
+                if closed.contains(&(root.id.as_str(), scenario.scenario_id.as_str())) {
                     continue;
                 }
                 let failure = scenario.case_tags.iter().any(|c| c == "failure");
-                for step in scenario
+                // A change id holds no dot, so the first one ends it.
+                for (change, step) in scenario
                     .flow_tags
                     .iter()
-                    .filter_map(|t| t.strip_prefix(&prefix))
+                    .filter_map(|tag| tag.split_once('.'))
                 {
-                    let entry = FlowScenario {
-                        id: scenario.scenario_id.clone(),
-                        title: scenario.title.clone(),
-                        failure,
-                    };
-                    let steps = index.entry(step.to_string()).or_default();
-                    if !steps.iter().any(|s| s.id == entry.id) {
-                        steps.push(entry);
+                    let steps = by_change
+                        .entry(change.to_string())
+                        .or_default()
+                        .entry(step.to_string())
+                        .or_default();
+                    if !steps.iter().any(|s| s.id == scenario.scenario_id) {
+                        steps.push(FlowScenario {
+                            id: scenario.scenario_id.clone(),
+                            title: scenario.title.clone(),
+                            failure,
+                        });
                     }
                 }
             }
         }
     }
-    Ok(index)
+    Ok(by_change)
 }
 
 /// The changes the `@flow:<change>.<F-id>` tags of every scenario name
@@ -577,7 +629,6 @@ pub fn newest_change_of(
     subject: &canon_model::SubjectId,
 ) -> Result<ChangeId, FlowError> {
     use canon_gate::spec_coverage::{latest_subjects, subject_change_ids};
-    use canon_gate::{GateContext, GateCtx};
     let registry = canon_policy::SchemaRegistry::load();
     let ctx = GateContext::load(GateCtx::from_repo(repo), &registry, chrono::Utc::now())?;
     let found = latest_subjects(&ctx)
@@ -3049,23 +3100,19 @@ pub enum Phase {
     Unknown,
 }
 
-/// The phase of `change`, whose brief reads `text`. Scenarios are written
-/// after the human approves the scope (0.19 D3), so an unapproved brief is
-/// `Shaping` even when its subject is already past `building`: a new
-/// change on a shipped subject is not judged on scenarios that cannot
+/// The phase of `change`, whose brief reads `text`; `ledger` is the one loaded for it, `None` when it cannot be read.
+/// Scenarios are written after the human approves the scope (0.19 D3), so an unapproved brief is `Shaping` even when
+/// its subject is already past `building`: a new change on a shipped subject is not judged on scenarios that cannot
 /// exist yet (dogfood eval 7).
-pub fn phase_of(repo: &Path, change: &ChangeId, text: &str) -> Phase {
+fn phase_of(ledger: Option<&GateContext>, change: &ChangeId, text: &str) -> Phase {
     use canon_gate::spec_coverage::change_subjects;
-    use canon_gate::{GateContext, GateCtx};
     if field(text, "Approved:").is_none() {
         return Phase::Shaping;
     }
-    let registry = canon_policy::SchemaRegistry::load();
-    let ctx = GateCtx::from_repo(repo);
-    let Ok(ctx) = GateContext::load(ctx, &registry, chrono::Utc::now()) else {
+    let Some(ctx) = ledger else {
         return Phase::Unknown;
     };
-    let building = change_subjects(&ctx, change).iter().any(|s| {
+    let building = change_subjects(ctx, change).iter().any(|s| {
         matches!(
             s.status,
             SubjectStatus::Building | SubjectStatus::Verifying | SubjectStatus::Shipped
@@ -3078,15 +3125,27 @@ pub fn phase_of(repo: &Path, change: &ChangeId, text: &str) -> Phase {
     }
 }
 
-/// Whether `change` shipped, as the round cap reads it; a ledger that cannot be read says it did not, so its brief is
-/// judged as a draft.
-fn change_shipped(repo: &Path, change: &ChangeId) -> bool {
-    let registry = canon_policy::SchemaRegistry::load();
-    let ctx = canon_gate::GateCtx::from_repo(repo);
-    canon_gate::GateContext::load(ctx, &registry, chrono::Utc::now()).is_ok_and(|ctx| {
-        crate::change_state::shipped_among(repo, &ctx, &BTreeSet::from([change.clone()]))
-            .contains(change)
-    })
+/// Whether `change` shipped among the records of `ctx`, as the round cap reads it.
+fn change_shipped(repo: &Path, ctx: &GateContext, change: &ChangeId) -> bool {
+    crate::change_state::shipped_among(repo, ctx, &BTreeSet::from([change.clone()]))
+        .contains(change)
+}
+
+/// The ledger of `repo`, loaded into `ledger` when first asked for; `None` when it cannot be read.
+fn ledger_in<'a>(
+    repo: &Path,
+    ledger: &'a std::cell::OnceCell<Option<GateContext>>,
+) -> Option<&'a GateContext> {
+    ledger
+        .get_or_init(|| {
+            GateContext::load(
+                GateCtx::from_repo(repo),
+                &canon_policy::SchemaRegistry::load(),
+                chrono::Utc::now(),
+            )
+            .ok()
+        })
+        .as_ref()
 }
 
 /// A brief read from disk and judged.
@@ -3103,6 +3162,11 @@ pub struct Checked {
     pub language_note: Option<String>,
     pub phase: Phase,
     pub evaluation: Evaluation,
+    /// The head of the change's `change_state` chain when it is `approved`, among the records the brief was judged against.
+    pub approved_head: Option<canon_model::ChangeState>,
+    /// The ledger this check loaded: for a brief that carries an `Approved:` line (its phase needs the subjects) or a
+    /// draft whose change may have shipped, unless the caller held one; `None` otherwise, or when it cannot be read.
+    pub ledger: Option<GateContext>,
 }
 
 impl Checked {
@@ -3192,29 +3256,48 @@ pub fn check(repo: &Path, requested: Option<&ChangeId>) -> Result<Checked, CliEr
                 "check that brief.md is a readable UTF-8 file, then run the command again",
             ))
     })?;
-    check_text(repo, change, &path, &text)
+    check_text(repo, change, &path, &text, None)
 }
 
 /// Judges `text`, the brief of `change` read from `path`: [`check`] for a
 /// caller that has already read the file and must judge those same bytes.
+/// `held` is a ledger the caller loaded before; it then answers every question
+/// about records, and [`Checked::ledger`] stays `None`.
 pub fn check_text(
     repo: &Path,
     change: ChangeId,
     path: &Path,
     text: &str,
+    held: Option<&GateContext>,
 ) -> Result<Checked, CliError> {
     let resolved = crate::language::for_brief(repo, text)
         .map_err(|e| crate::read_cause::config_error(e.to_string()))?;
-    let phase = phase_of(repo, &change, text);
-    let flows = match phase {
-        Phase::Building if !is_chore(text) => {
-            Some(flow_scenarios(repo, &change).map_err(|e| flow_refusal(&e))?)
-        }
+    // The phase of a brief that carries an `Approved:` line needs the subjects: without a `held` ledger one is loaded for
+    // it, once, and what follows is answered from the records it holds.
+    let ledger = std::cell::OnceCell::new();
+    let loaded = held.or_else(|| {
+        field(text, "Approved:")
+            .and_then(|_| ledger_in(repo, &ledger))
+    });
+    let phase = phase_of(loaded, &change, text);
+    let flows = match (phase, loaded) {
+        (Phase::Building, Some(ctx)) if !is_chore(text) => Some(
+            flow_scenarios_among(repo, &ctx.scenario_states, &change)
+                .map_err(|e| flow_refusal(&e))?,
+        ),
         _ => None,
     };
     // 0.58b F4: authoritative approval comes solely from `change_state` `approved` records
     // (`brief::approval_in`), never from a hand-added `Approved:` display line alone.
-    let approval = crate::brief::approval_in(repo, &change, text);
+    let read;
+    let states: &[canon_model::ChangeState] = if let Some(ctx) = loaded {
+        &ctx.change_states
+    } else {
+        read = crate::change_state::local_states(repo);
+        &read
+    };
+    let approval = crate::brief::approval_in(repo, states, &change, text);
+    let approved_head = crate::change_state::approved_head(states, &change);
     let refs = Refs::load(repo, path, approval.approved())?;
     let mut evaluation = evaluate_with_approval(
         text,
@@ -3222,7 +3305,11 @@ pub fn check_text(
         flows.as_ref(),
         refs.as_ref(),
         Some(approval),
-        &|| change_shipped(repo, &change),
+        &|| {
+            loaded
+                .or_else(|| ledger_in(repo, &ledger))
+                .is_some_and(|ctx| change_shipped(repo, ctx, &change))
+        },
     );
     // 0.58: the brief's `workflow:`/`step:` keys, checked like the tag of any record (F3, F6).
     if !evaluation.legacy && !evaluation.old_format {
@@ -3239,6 +3326,8 @@ pub fn check_text(
         language_note: resolved.note,
         phase,
         evaluation,
+        approved_head,
+        ledger: ledger.into_inner().flatten(),
     })
 }
 
@@ -3331,7 +3420,13 @@ pub fn parse_sections(text: &str) -> Vec<BriefSection> {
 /// empty when it has no canon brief, or a legacy one, or when the
 /// scenarios the flow rules read cannot be (the guard's own
 /// spec-root check names that).
-pub fn guard_blockers(repo: &Path, change: &ChangeId) -> Vec<Finding> {
+/// `ctx` is the command's ledger and `flows` its flow scenarios.
+pub fn guard_blockers(
+    repo: &Path,
+    ctx: &GateContext,
+    flows: &FlowScenarios<'_>,
+    change: &ChangeId,
+) -> Vec<Finding> {
     let Some(path) = crate::brief::canon_brief(repo, change) else {
         return Vec::new();
     };
@@ -3340,16 +3435,16 @@ pub fn guard_blockers(repo: &Path, change: &ChangeId) -> Vec<Finding> {
     };
     let language = crate::language::for_brief(repo, &text)
         .unwrap_or_else(|_| crate::language::resolve(None, &crate::language::Tally::default()));
-    let approval = crate::brief::approval_in(repo, change, &text);
-    let flows = flow_scenarios(repo, change).ok();
-    let refs = refs_soft(repo, change, &path, &text);
+    let approval = crate::brief::approval_in(repo, &ctx.change_states, change, &text);
+    let flows = flows.of(change).ok();
+    let refs = refs_soft(repo, &path, approval.approved());
     let mut findings = evaluate_with_approval(
         &text,
         &language,
-        flows.as_ref(),
+        flows,
         refs.as_ref(),
         Some(approval),
-        &|| change_shipped(repo, change),
+        &|| change_shipped(repo, ctx, change),
     )
     .findings;
     findings.retain(|f| f.severity == Severity::Blocker);
@@ -3358,8 +3453,7 @@ pub fn guard_blockers(repo: &Path, change: &ChangeId) -> Vec<Finding> {
 
 /// The `briefs.require_refs` setting for a caller that cannot refuse (the ship guard, `canon status`): a setting that cannot be read
 /// checks nothing here, and `canon briefs check` and `canon briefs approve` refuse it with `CONFIG_INVALID`.
-fn refs_soft(repo: &Path, change: &ChangeId, path: &Path, text: &str) -> Option<Refs> {
-    let approved = crate::brief::approval_in(repo, change, text).approved();
+fn refs_soft(repo: &Path, path: &Path, approved: bool) -> Option<Refs> {
     Refs::load(repo, path, approved).ok().flatten()
 }
 
@@ -3367,28 +3461,31 @@ fn refs_soft(repo: &Path, change: &ChangeId, path: &Path, text: &str) -> Option<
 /// advisory rule ids found (the one with the most findings first, ties by
 /// rule id: what the planner's polish step names). `None` for a legacy
 /// brief (read as before, nothing shown) or no brief.
+/// `ctx` is the command's ledger and `flows` its flow scenarios.
 pub fn status_report(
     repo: &Path,
+    ctx: &GateContext,
+    flows: &FlowScenarios<'_>,
     change: &ChangeId,
     building: bool,
 ) -> Option<(Counts, Vec<String>)> {
     let path = crate::brief::canon_brief(repo, change)?;
     let text = std::fs::read_to_string(&path).ok()?;
     let language = crate::language::for_brief(repo, &text).ok()?;
-    let approval = crate::brief::approval_in(repo, change, &text);
+    let approval = crate::brief::approval_in(repo, &ctx.change_states, change, &text);
     let flows = if building && approval.approved() {
-        flow_scenarios(repo, change).ok()
+        flows.of(change).ok()
     } else {
         None
     };
-    let refs = refs_soft(repo, change, &path, &text);
+    let refs = refs_soft(repo, &path, approval.approved());
     let mut evaluation = evaluate_with_approval(
         &text,
         &language,
-        flows.as_ref(),
+        flows,
         refs.as_ref(),
         Some(approval),
-        &|| change_shipped(repo, change),
+        &|| change_shipped(repo, ctx, change),
     );
     if evaluation.legacy || evaluation.old_format {
         return None;
@@ -3696,10 +3793,10 @@ pub struct BriefShowReport<'a> {
     /// Set when an agent recorded the brief's approval for the human (0.32).
     #[serde(skip_serializing_if = "Option::is_none")]
     relay: Option<canon_model::ApprovalRelay>,
-    /// Set when the brief's approval was given under the policy's delegation (0.46): who delegated, the role and actor that approved, the policy and the plan review.
+    /// Set when the brief's approval was given under the policy's delegation (0.46): who delegated, the role and actor that approved, the policy, and the plan review or the own reading it rests on.
     #[serde(skip_serializing_if = "Option::is_none")]
     approval: Option<ApprovalView>,
-    /// One entry per valid `delegation:` entry of the policy (0.46): the role it gives the approval to, whether the brief may be approved under it now, why not, and the plan review read.
+    /// One entry per valid `delegation:` entry of the policy (0.46): the role it gives the approval to, what it requires, whether the brief may be approved under it now, why not, and the plan review read.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     delegation: Vec<crate::delegation::Entry>,
 }
@@ -3719,23 +3816,33 @@ fn delegation_view(repo: &Path, checked: &Checked) -> (Vec<Step>, Vec<crate::del
         return (Vec::new(), Vec::new());
     }
     let ev = &checked.evaluation;
-    let Ok(ctx) = crate::delegation::load_context(repo) else {
+    let loaded;
+    let ctx = match &checked.ledger {
+        // `load_context` refuses a `canon.yaml` that sets no usable storage; the ledger at hand answers under the same rule.
+        Some(ctx) if crate::gate::checked_ctx(repo).is_ok() => ctx,
+        Some(_) => return (Vec::new(), Vec::new()),
+        None => {
+            let Ok(ctx) = crate::delegation::load_context(repo) else {
+                return (Vec::new(), Vec::new());
+            };
+            loaded = ctx;
+            &loaded
+        }
+    };
+    let Some(facts) = crate::delegation::facts_of(ctx, &checked.change, &checked.brief) else {
         return (Vec::new(), Vec::new());
     };
-    let Some(facts) = crate::delegation::facts_of(repo, &checked.change, &checked.brief) else {
-        return (Vec::new(), Vec::new());
-    };
-    let entries = crate::delegation::entries(&ctx, &standing, &checked.change, &facts);
+    let entries = crate::delegation::entries(ctx, &standing, &checked.change, &facts);
     let waiting = !ev.approved
         && !ev.old_format
         && !ev.legacy
         && crate::brief_approve::approval_blockers(&ev.findings).is_empty();
     let steps = if waiting {
-        crate::delegation::steps(&ctx, &standing, &checked.change, &checked.brief)
+        // With an entry ready every step is an approval, whatever role the entry names; else the reviewer's is the plan review.
+        let approves = entries.iter().any(|entry| entry.ready);
+        crate::delegation::steps(ctx, &standing, &checked.change, &checked.brief)
             .into_iter()
             .map(|step| {
-                // By the step's role: the reviewer's step is the plan review (even when the entry delegates to the reviewer role, the approval itself is `briefs approve`).
-                let approves = step.command.starts_with("canon briefs approve");
                 let kind = match step.role {
                     Some(crate::role::Role::Reviewer) if !approves => "review",
                     Some(crate::role::Role::Planner) if !approves => "revise",
@@ -3896,17 +4003,21 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
             guidance: guidance(&checked.language, key),
         })
         .collect();
-    if json {
-        let approval_line = match &ev.approval {
+    // Who gave the approval is what its record says: the `Approved:` line of the brief only shows it, and may be gone or edited.
+    let (relay, delegated) = match (&ev.approval, &checked.approved_head) {
+        (
             crate::brief::Approval::Bound { line }
             | crate::brief::Approval::Unbound { line }
-            | crate::brief::Approval::Changed { line, .. } => Some(line.as_str()),
-            crate::brief::Approval::Missing | crate::brief::Approval::Reopened { .. } => None,
-        };
-        let relay = approval_line.and_then(crate::relay::parse_marker);
-        let approval = approval_line
-            .and_then(crate::delegation::parse_marker)
-            .map(|delegation| ApprovalView { delegation });
+            | crate::brief::Approval::Changed { line, .. },
+            Some(head),
+        ) => (
+            head.relay.clone(),
+            crate::brief::delegation_from_record(head, Some(line)),
+        ),
+        _ => (None, None),
+    };
+    if json {
+        let approval = delegated.map(|delegation| ApprovalView { delegation });
         let body = BriefShowReport {
             id: checked.change.as_str(),
             change: checked.change.as_str(),
@@ -3933,16 +4044,11 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         if let Some(why) = unrecoverable {
             println!("  changed: {why}");
         }
-        if let crate::brief::Approval::Bound { line }
-        | crate::brief::Approval::Unbound { line }
-        | crate::brief::Approval::Changed { line, .. } = &ev.approval
-        {
-            if let Some(relay) = crate::relay::parse_marker(line) {
-                println!("  approval: {}", crate::relay::describe(&relay));
-            }
-            if let Some(delegation) = crate::delegation::parse_marker(line) {
-                println!("  approval: {}", crate::delegation::describe(&delegation));
-            }
+        if let Some(relay) = &relay {
+            println!("  approval: {}", crate::relay::describe(relay));
+        }
+        if let Some(delegated) = &delegated {
+            println!("  approval: {}", crate::delegation::describe(delegated));
         }
         for entry in &delegation {
             println!(

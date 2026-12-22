@@ -85,16 +85,11 @@ fn status_of(code: &str) -> u16 {
 }
 
 /// The subjects that adopt each change, by change id.
-fn adopting_subjects(repo: &Path) -> BTreeMap<String, Vec<String>> {
+fn adopting_subjects(ctx: &canon_gate::GateContext) -> BTreeMap<String, Vec<String>> {
     use canon_gate::spec_coverage::{latest_subjects, subject_change_ids};
-    use canon_gate::{GateContext, GateCtx};
-    let registry = canon_policy::SchemaRegistry::load();
-    let Ok(ctx) = GateContext::load(GateCtx::from_repo(repo), &registry, chrono::Utc::now()) else {
-        return BTreeMap::new();
-    };
     let mut by_change: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for subject in latest_subjects(&ctx) {
-        for change in subject_change_ids(&ctx, subject) {
+    for subject in latest_subjects(ctx) {
+        for change in subject_change_ids(ctx, subject) {
             by_change
                 .entry(change.as_str().to_string())
                 .or_default()
@@ -108,7 +103,14 @@ fn adopting_subjects(repo: &Path) -> BTreeMap<String, Vec<String>> {
 pub fn list(repo: &Path) -> Reply {
     // The server outlives a fetch or a commit, which may bring the text a record of 0.61 read.
     crate::brief_bind::forget_histories();
-    let subjects = adopting_subjects(repo);
+    let registry = canon_policy::SchemaRegistry::load();
+    let ledger = canon_gate::GateContext::load(
+        canon_gate::GateCtx::from_repo(repo),
+        &registry,
+        chrono::Utc::now(),
+    )
+    .ok();
+    let subjects = ledger.as_ref().map_or_default(adopting_subjects);
     let mut live: Vec<(ChangeId, std::path::PathBuf)> =
         std::fs::read_dir(repo.join(paths::CHANGES_DIR))
             .map_or_default(|entries| entries.filter_map(Result::ok).collect::<Vec<_>>())
@@ -123,13 +125,14 @@ pub fn list(repo: &Path) -> Reply {
             .collect();
     live.sort_by(|a, b| a.0.as_str().cmp(b.0.as_str()));
 
+    let states = crate::change_state::local_states(repo);
     let mut briefs = Vec::new();
     let mut relayed = Vec::new();
     let mut delegated = Vec::new();
     let mut unreadable = Vec::new();
     for (change, path) in live {
         // A closed change needs no approval, and the page would be offering one the approval core refuses.
-        if crate::change_state::closed_refusal(repo, &change).is_some() {
+        if crate::change_state::closed_refusal(&states, &change).is_some() {
             continue;
         }
         let bytes = match std::fs::read(&path) {
@@ -149,7 +152,7 @@ pub fn list(repo: &Path) -> Reply {
             });
             continue;
         };
-        let approval = approval_in(repo, &change, &text);
+        let approval = approval_in(repo, &states, &change, &text);
         let line = match &approval {
             crate::brief::Approval::Bound { line }
             | crate::brief::Approval::Unbound { line }
@@ -157,7 +160,7 @@ pub fn list(repo: &Path) -> Reply {
             | crate::brief::Approval::Reopened { line, .. } => Some(line.as_str()),
             crate::brief::Approval::Missing => None,
         };
-        let head = crate::change_state::approved_head(repo, &change);
+        let head = crate::change_state::approved_head(&states, &change);
         let relay = match head.as_ref() {
             Some(h) => h.relay.clone(),
             None => line.and_then(crate::relay::parse_marker),
@@ -189,7 +192,7 @@ pub fn list(repo: &Path) -> Reply {
             }
             continue;
         }
-        let checked = match check_text(repo, change.clone(), &path, &text) {
+        let checked = match check_text(repo, change.clone(), &path, &text, ledger.as_ref()) {
             Ok(checked) => checked,
             Err(e) => return Reply::error(500, &e),
         };
