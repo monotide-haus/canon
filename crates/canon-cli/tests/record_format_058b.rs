@@ -3572,7 +3572,10 @@ fn format_migrate_03_the_record_lists_each_record_the_run_left_on_disk_at_its_di
     migrate_ledger(r);
 
     let listed = listed_outputs(r);
-    assert_eq!(listed, written_records(r, &before, |rel| git_ignores(r, rel)));
+    assert_eq!(
+        listed,
+        written_records(r, &before, |rel| git_ignores(r, rel))
+    );
     // Both findings were current already: the run rewrote them only because what they point at changed.
     let findings: Vec<String> = record_files(r)
         .into_keys()

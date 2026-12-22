@@ -198,7 +198,9 @@ fn fetches_every_branch<'a>(refspecs: impl Iterator<Item = &'a str>) -> bool {
             continue;
         }
         let refspec = refspec.strip_prefix('+').unwrap_or(refspec);
-        let source = refspec.split_once(':').map_or(refspec, |(source, _)| source);
+        let source = refspec
+            .split_once(':')
+            .map_or(refspec, |(source, _)| source);
         every |= source == "refs/heads/*" || source == "refs/*";
     }
     every

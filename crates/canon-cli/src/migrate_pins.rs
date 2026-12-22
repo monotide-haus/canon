@@ -335,11 +335,11 @@ pub fn run_in(
         })
         .map(|(review, _)| *review)
         .collect();
-    let legacy = migrate_legacy_pins::resolve(repo, &to_read, || crate::inventory::spec_sources(repo))?;
+    let legacy =
+        migrate_legacy_pins::resolve(repo, &to_read, || crate::inventory::spec_sources(repo))?;
 
     // Every review is judged before the first write: a run that cannot judge one refuses whole.
-    let distinct_actor =
-        active_require_review(&ctx).is_some_and(|(rule, _)| rule.distinct_actor);
+    let distinct_actor = active_require_review(&ctx).is_some_and(|(rule, _)| rule.distinct_actor);
     let mut current = Vec::new();
     let mut missing = MissingHistory::default();
     let (mut commits, mut files) = (false, false);
