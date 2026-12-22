@@ -31,8 +31,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, OnceLock};
 
 use canon_model::{
-    ChangeId, DivergenceStatus, EvidenceJudgmentKind, EvidenceRecord, ProjectId, ScenarioId,
-    SubjectId,
+    ChangeId, DivergenceStatus, EvidenceJudgmentKind, EvidenceRecord, EvidenceViolation, ProjectId,
+    ScenarioId, SubjectId,
 };
 use canon_store::fold::fold_latest_by_key;
 use chrono::{DateTime, Utc};
@@ -303,13 +303,18 @@ pub struct Derived {
     /// position in `ctx.findings`: asked at most once per finding, and only for one that evidence has not settled.
     pub(crate) brief_reviews: Mutex<HashMap<usize, Option<BriefReview>>>,
     staleness: OnceLock<crate::staleness::Staleness>,
+    /// Read from the disk, not from a corpus vector.
+    deferred: OnceLock<Vec<EvidenceViolation>>,
 }
 
 impl GateContext {
     /// Forget every derived value. REQUIRED after changing a corpus vector of
     /// a context whose derived values may already have been read (module doc).
     pub fn invalidate_derived(&mut self) {
-        self.derived = Derived::default();
+        self.derived = Derived {
+            deferred: std::mem::take(&mut self.derived.deferred),
+            ..Derived::default()
+        };
     }
 
     /// Forget what derives from `self.reviews` alone: for a caller that swaps
@@ -437,6 +442,20 @@ impl GateContext {
 
     pub(crate) fn archive(&self) -> &Archive {
         self.derived.archive.get_or_init(|| Archive::build(self))
+    }
+
+    /// The read problems [`GateContext::load`] leaves unread: the archive's records and the namespaced overlays. The archive
+    /// keeps every superseded version, so it is most of a repository's record files, and a command that asks about one change
+    /// needs none of them. Read the first time something asks, then held.
+    pub fn deferred_violations(&self) -> &[EvidenceViolation] {
+        self.derived
+            .deferred
+            .get_or_init(|| crate::history::read_deferred_violations(self))
+    }
+
+    /// Every read problem of the repository's records: `violations`, then [`Self::deferred_violations`].
+    pub fn every_violation(&self) -> impl Iterator<Item = &EvidenceViolation> {
+        self.violations.iter().chain(self.deferred_violations())
     }
 
     /// The reviews the archive holds and what of it cannot be read (0.61), read the first time a rule asks

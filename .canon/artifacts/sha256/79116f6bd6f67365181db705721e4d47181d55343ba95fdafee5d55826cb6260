@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="144" skipped="0" failures="0" errors="0" uuid="a369facc-bc78-4d54-a466-cdd13a2dc534" timestamp="2026-12-22T14:29:18.484+00:00" time="434.300">
+    <testsuite name="canon-cli" tests="4" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_attach::tests::evidence_add_85_swift_testing_stream_parses_names_and_outcomes" classname="canon-cli" timestamp="2026-12-22T14:29:18.517+00:00" time="0.239"/>
+        <testcase name="evidence_attach::tests::evidence_add_84_all_cases_binds_every_case" classname="canon-cli" timestamp="2026-12-22T14:29:18.511+00:00" time="0.262"/>
+        <testcase name="evidence_attach::tests::evidence_add_80_a_batch_splits_the_report_by_owner" classname="canon-cli" timestamp="2026-12-22T14:29:18.508+00:00" time="0.330"/>
+        <testcase name="evidence::tests::evidence_add_115_a_batch_that_fails_partway_leaves_nothing_behind" classname="canon-cli" timestamp="2026-12-22T14:29:18.517+00:00" time="0.699"/>
+    </testsuite>
+    <testsuite name="canon-cli::artifacts_prune" tests="24" skipped="0" errors="0" failures="0">
+        <testcase name="artifacts_prune_01_the_preview_names_what_goes_and_what_stays_and_writes_nothing" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:18.517+00:00" time="12.099"/>
+        <testcase name="artifacts_prune_05_records_that_cannot_be_read_delete_nothing_and_are_refused" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:18.785+00:00" time="14.083"/>
+        <testcase name="artifacts_prune_03_the_list_is_cut_at_the_limit_and_continues_by_cursor" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:18.507+00:00" time="15.494"/>
+        <testcase name="artifacts_prune_07_a_delete_that_stops_part_way_says_what_was_deleted_and_the_rest_finishes" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:18.874+00:00" time="15.370"/>
+        <testcase name="artifacts_prune_02_nothing_to_delete_offers_no_commit" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:18.513+00:00" time="18.423"/>
+        <testcase name="artifacts_prune_16_the_preview_lists_a_stale_temp_file_and_leaves_it" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:34.250+00:00" time="4.849"/>
+        <testcase name="artifacts_prune_08_keep_days_keeps_the_blobs_of_recent_records" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:19.234+00:00" time="20.241"/>
+        <testcase name="artifacts_prune_13_commit_without_a_plan_digest_is_refused" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:34.022+00:00" time="9.489"/>
+        <testcase name="artifacts_prune_09_keep_days_below_one_is_refused" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:30.624+00:00" time="12.903"/>
+        <testcase name="artifacts_prune_19_a_young_or_future_temp_file_is_never_listed_or_deleted" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:39.480+00:00" time="4.875"/>
+        <testcase name="artifacts_prune_18_an_unwritable_store_directory_refuses_the_commit_and_keeps_the_temp_files" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:39.123+00:00" time="5.236"/>
+        <testcase name="artifacts_prune_04_committing_the_plan_deletes_the_unbound_blobs_and_verify_and_the_gate_answer_as_before" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:18.518+00:00" time="26.757"/>
+        <testcase name="artifacts_prune_21_an_unreadable_store_directory_is_not_a_zero_count" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:43.530+00:00" time="3.957"/>
+        <testcase name="artifacts_prune_23_a_temp_file_delete_that_stops_part_way_says_what_was_deleted" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:44.363+00:00" time="5.721"/>
+        <testcase name="artifacts_prune_06_each_kept_blob_names_every_reason_that_holds" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:18.785+00:00" time="31.714"/>
+        <testcase name="artifacts_prune_25_the_listed_names_are_cut_but_the_totals_count_every_temp_file" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:45.284+00:00" time="5.858"/>
+        <testcase name="artifacts_prune_28_what_is_no_stale_temp_file_is_not_listed_and_offers_no_commit" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:47.504+00:00" time="3.666"/>
+        <testcase name="artifacts_prune_22_a_temp_file_that_changed_since_the_preview_makes_the_plan_stale" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:44.363+00:00" time="7.469"/>
+        <testcase name="artifacts_prune_20_verify_counts_the_stale_temp_files_and_deletes_nothing" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:43.527+00:00" time="10.759"/>
+        <testcase name="artifacts_prune_29_a_future_or_just_young_temp_file_is_no_stale_file" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:50.098+00:00" time="5.156"/>
+        <testcase name="artifacts_prune_17_the_commit_deletes_the_listed_temp_files_with_the_blobs" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:36.971+00:00" time="26.891"/>
+        <testcase name="artifacts_prune_30_the_local_store_writes_and_keeps_plain_blobs_and_never_a_zst" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:50.517+00:00" time="15.234"/>
+        <testcase name="artifacts_prune_31_a_zst_file_in_the_blob_directory_is_not_a_blob" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:51.151+00:00" time="16.722"/>
+        <testcase name="artifacts_prune_12_a_plan_whose_records_changed_since_its_preview_is_refused" classname="canon-cli::artifacts_prune" timestamp="2026-12-22T14:29:32.876+00:00" time="35.002"/>
+    </testsuite>
+    <testsuite name="canon-cli::brief_format" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_add_131_every_governing_change_of_the_subject_is_checked" classname="canon-cli::brief_format" timestamp="2026-12-22T14:29:51.194+00:00" time="25.119"/>
+        <testcase name="evidence_add_131_is_refused_when_a_brief_it_judges_is_old_format_and_an_override_does_not_waive_it" classname="canon-cli::brief_format" timestamp="2026-12-22T14:29:51.839+00:00" time="30.087"/>
+    </testsuite>
+    <testsuite name="canon-cli::brief_scope" tests="6" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_add_101_an_override_attestation_does_not_exempt_the_scenario_later" classname="canon-cli::brief_scope" timestamp="2026-12-22T14:30:03.875+00:00" time="20.218"/>
+        <testcase name="evidence_add_102_evidence_recorded_after_adoption_does_not_exempt" classname="canon-cli::brief_scope" timestamp="2026-12-22T14:30:07.902+00:00" time="16.373"/>
+        <testcase name="evidence_add_100_a_tag_naming_a_change_the_subject_did_not_adopt_is_ignored" classname="canon-cli::brief_scope" timestamp="2026-12-22T14:29:55.264+00:00" time="30.366"/>
+        <testcase name="evidence_add_102_a_legacy_subject_keeps_re_verifying_its_evidenced_scenarios" classname="canon-cli::brief_scope" timestamp="2026-12-22T14:30:07.902+00:00" time="20.758"/>
+        <testcase name="evidence_add_101_an_unapproved_only_change_and_an_edited_approval_still_refuse" classname="canon-cli::brief_scope" timestamp="2026-12-22T14:30:05.782+00:00" time="27.062"/>
+        <testcase name="evidence_add_100_a_draft_change_freezes_only_the_scenarios_it_is_tagged_on" classname="canon-cli::brief_scope" timestamp="2026-12-22T14:29:54.293+00:00" time="53.585"/>
+    </testsuite>
+    <testsuite name="canon-cli::ci_evidence" tests="25" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_ci_run_02_a_report_without_a_scenario_case_is_still_counted" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:24.291+00:00" time="5.485"/>
+        <testcase name="evidence_ci_run_02_the_same_report_given_twice_is_one_report" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:25.642+00:00" time="5.802"/>
+        <testcase name="evidence_ci_run_01_every_record_of_a_from_ci_batch_carries_the_same_ci_block" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:24.103+00:00" time="9.565"/>
+        <testcase name="evidence_ci_run_05_from_ci_needs_all_scenarios_and_an_explicit_ref" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:31.459+00:00" time="3.750"/>
+        <testcase name="evidence_ci_run_07_from_ci_on_a_dirty_work_tree_is_ci_worktree_conflict" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:33.680+00:00" time="4.647"/>
+        <testcase name="evidence_ci_run_03_the_same_attempt_is_unchanged_and_another_attempt_is_new" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:28.665+00:00" time="12.211"/>
+        <testcase name="evidence_ci_run_09_from_ci_refuses_rev_and_verdict" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:38.335+00:00" time="3.049"/>
+        <testcase name="evidence_ci_run_08_a_gitignored_report_passes_and_a_plain_batch_still_records_a_dirty_tree" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:35.219+00:00" time="9.767"/>
+        <testcase name="evidence_ci_run_11_an_unparseable_report_is_refused" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:40.045+00:00" time="6.484"/>
+        <testcase name="evidence_ci_run_06_from_ci_outside_github_actions_is_ci_env_required" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:32.851+00:00" time="14.800"/>
+        <testcase name="evidence_ci_run_04_a_review_stays_current_when_ci_records_the_same_suite" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:29.788+00:00" time="20.056"/>
+        <testcase name="evidence_ci_run_10_a_batch_says_how_many_cases_each_report_held" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:39.625+00:00" time="10.399"/>
+        <testcase name="gate_ci_run_01_a_complete_ci_record_of_the_current_code_passes" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:40.892+00:00" time="39.038"/>
+        <testcase name="gate_ci_run_06_an_unknown_code_tree_is_code_tree_unknown" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:49.848+00:00" time="35.606"/>
+        <testcase name="gate_ci_run_04_status_covers_the_configured_scope_and_names_the_reason" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:47.720+00:00" time="47.774"/>
+        <testcase name="gate_ci_run_04_a_ci_record_of_a_dirty_work_tree_is_dirty_worktree" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:46.535+00:00" time="51.395"/>
+        <testcase name="gate_ci_run_03_a_ci_record_of_another_code_tree_is_other_code_tree" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:45.008+00:00" time="53.170"/>
+        <testcase name="gate_ci_run_09_context_and_status_name_the_requirement" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:31:25.458+00:00" time="20.431"/>
+        <testcase name="gate_ci_run_05_min_cases_decides_a_partial_run" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:47.898+00:00" time="63.388"/>
+        <testcase name="gate_ci_run_08_an_override_reason_does_not_waive_the_ci_check" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:31:19.980+00:00" time="48.635"/>
+        <testcase name="gate_ci_run_10_no_policy_no_require_ci_run_line" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:31:35.536+00:00" time="50.172"/>
+        <testcase name="gate_ci_run_12_a_malformed_ci_is_a_malformed_record_and_an_unknown_key_is_read" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:31:38.198+00:00" time="49.435"/>
+        <testcase name="gate_ci_run_11_without_the_policy_the_answers_are_those_of_0_39" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:31:37.944+00:00" time="74.626"/>
+        <testcase name="gate_ci_run_02_a_newer_record_of_a_person_is_no_ci_run" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:41.402+00:00" time="139.423"/>
+        <testcase name="gate_ci_run_07_a_malformed_policy_fails_gate_check_naming_spec_coverage_and_the_key" classname="canon-cli::ci_evidence" timestamp="2026-12-22T14:30:50.030+00:00" time="134.917"/>
+    </testsuite>
+    <testsuite name="canon-cli::canon_058_fixes" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_external_report_02_external_artifacts_denied_and_colliding_or_missing_reports_refuse" classname="canon-cli::canon_058_fixes" timestamp="2026-12-22T14:30:21.936+00:00" time="17.666"/>
+        <testcase name="evidence_external_report_01_outside_report_stores_blob_and_records_basename_only" classname="canon-cli::canon_058_fixes" timestamp="2026-12-22T14:30:16.322+00:00" time="23.713"/>
+    </testsuite>
+    <testsuite name="canon-cli::evidence" tests="4" skipped="0" errors="0" failures="0">
+        <testcase name="approval_requires_external_signature_and_ignores_environment_identity" classname="canon-cli::evidence" timestamp="2026-12-22T14:32:25.750+00:00" time="8.003"/>
+        <testcase name="evidence_add_refuses_a_newline_that_would_forge_a_second_checked_row" classname="canon-cli::evidence" timestamp="2026-12-22T14:32:33.816+00:00" time="4.460"/>
+        <testcase name="evidence_add_refuses_a_fabricated_summary_before_staging_anything" classname="canon-cli::evidence" timestamp="2026-12-22T14:32:27.681+00:00" time="11.764"/>
+        <testcase name="the_three_command_loop_flips_a_checkbox_on_authored_evidence" classname="canon-cli::evidence" timestamp="2026-12-22T14:32:38.320+00:00" time="12.984"/>
+    </testsuite>
+    <testsuite name="canon-cli::commits" tests="3" skipped="0" errors="0" failures="0">
+        <testcase name="outside_git_and_with_no_commit_every_leaf_refuses_no_commit_and_writes_nothing" classname="canon-cli::commits" timestamp="2026-12-22T14:32:08.656+00:00" time="33.582"/>
+        <testcase name="a_dirty_working_tree_is_recorded_with_the_code_tree_of_the_commit_made_from_it" classname="canon-cli::commits" timestamp="2026-12-22T14:31:45.948+00:00" time="60.115"/>
+        <testcase name="every_rev_default_resolves_head_and_records_the_code_it_saw" classname="canon-cli::commits" timestamp="2026-12-22T14:31:51.339+00:00" time="115.815"/>
+    </testsuite>
+    <testsuite name="canon-cli::evidence_audit" tests="4" skipped="0" errors="0" failures="0">
+        <testcase name="audit_flags_are_required_on_evidence_audit_and_refused_on_evidence_add" classname="canon-cli::evidence_audit" timestamp="2026-12-22T14:32:46.081+00:00" time="8.235"/>
+        <testcase name="a_reattest_binds_exactly_the_files_it_names" classname="canon-cli::evidence_audit" timestamp="2026-12-22T14:32:39.481+00:00" time="23.330"/>
+        <testcase name="evidence_add_41_a_rebound_screenshot_binds_its_new_digest_and_nothing_else" classname="canon-cli::evidence_audit" timestamp="2026-12-22T14:32:51.324+00:00" time="20.357"/>
+        <testcase name="a_refuted_audit_is_false_success_until_a_newer_audit_confirms" classname="canon-cli::evidence_audit" timestamp="2026-12-22T14:32:42.256+00:00" time="88.220"/>
+    </testsuite>
+    <testsuite name="canon-cli::evidence_batch" tests="16" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_add_80_one_report_writes_one_record_per_owned_scenario" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:32:54.325+00:00" time="10.993"/>
+        <testcase name="evidence_add_81_a_faithful_claim_over_a_failed_case_refuses_the_batch" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:33:00.834+00:00" time="9.059"/>
+        <testcase name="evidence_add_82_unindexed_ids_are_named_and_skipped" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:33:02.825+00:00" time="18.085"/>
+        <testcase name="evidence_add_84_a_task_report_without_a_scenario_binds_every_case" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:33:05.336+00:00" time="23.480"/>
+        <testcase name="evidence_add_42_a_batch_binds_only_what_it_names" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:32:52.582+00:00" time="37.261"/>
+        <testcase name="evidence_add_83_a_batch_with_nothing_to_record_or_a_marker_is_refused" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:33:04.957+00:00" time="27.973"/>
+        <testcase name="evidence_add_85_a_swift_testing_stream_binds_every_scenario" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:33:09.908+00:00" time="29.420"/>
+        <testcase name="evidence_add_91_the_drop_flags_are_gone" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:33:20.954+00:00" time="23.171"/>
+        <testcase name="evidence_add_95_a_bare_artifact_is_refused_in_a_batch" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:33:32.960+00:00" time="11.288"/>
+        <testcase name="evidence_add_94_a_cucumber_embedding_is_stored_by_digest" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:33:29.882+00:00" time="19.055"/>
+        <testcase name="evidence_add_93_a_batch_binds_each_tests_own_attachments" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:33:28.837+00:00" time="21.960"/>
+        <testcase name="evidence_add_98_a_single_scenario_binds_its_cases_attachments" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:33:44.302+00:00" time="17.557"/>
+        <testcase name="evidence_add_96_a_scoped_artifact_binds_one_scenario" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:33:39.388+00:00" time="43.536"/>
+        <testcase name="evidence_add_97_an_unbindable_report_attachment_refuses" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:33:44.201+00:00" time="42.989"/>
+        <testcase name="evidence_add_99_new_screenshot_bytes_keep_a_review_current" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:33:47.197+00:00" time="43.134"/>
+        <testcase name="evidence_add_86_a_write_that_stales_a_pinned_review_names_the_re_pin" classname="canon-cli::evidence_batch" timestamp="2026-12-22T14:33:11.694+00:00" time="85.356"/>
+    </testsuite>
+    <testsuite name="canon-cli::evidence_batch_briefs" tests="5" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_add_126_a_ci_record_never_names_a_report_that_is_not_stored" classname="canon-cli::evidence_batch_briefs" timestamp="2026-12-22T14:33:50.840+00:00" time="37.470"/>
+        <testcase name="evidence_add_126_a_batch_records_what_its_briefs_allow_and_reports_the_rest" classname="canon-cli::evidence_batch_briefs" timestamp="2026-12-22T14:33:48.982+00:00" time="46.490"/>
+        <testcase name="evidence_add_127_a_batch_with_nothing_left_to_record_is_refused" classname="canon-cli::evidence_batch_briefs" timestamp="2026-12-22T14:34:01.870+00:00" time="40.851"/>
+        <testcase name="evidence_add_128_an_override_skips_nothing_and_whole_batch_refusals_still_hold" classname="canon-cli::evidence_batch_briefs" timestamp="2026-12-22T14:34:10.485+00:00" time="47.600"/>
+        <testcase name="evidence_add_129_the_reason_follows_the_brief_and_a_rerun_after_approval_records_the_rest" classname="canon-cli::evidence_batch_briefs" timestamp="2026-12-22T14:34:22.937+00:00" time="69.374"/>
+    </testsuite>
+    <testsuite name="canon-cli::evidence_finding_review_gate" tests="4" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_add_107_one_invalid_element_writes_nothing_and_points_at_it" classname="canon-cli::evidence_finding_review_gate" timestamp="2026-12-22T14:34:28.334+00:00" time="7.860"/>
+        <testcase name="evidence_add_113_an_explicit_faithful_verdict_over_a_skipped_or_failed_case_is_refused" classname="canon-cli::evidence_finding_review_gate" timestamp="2026-12-22T14:34:35.476+00:00" time="24.401"/>
+        <testcase name="evidence_add_108_a_repeat_writes_nothing_and_is_reported_unchanged" classname="canon-cli::evidence_finding_review_gate" timestamp="2026-12-22T14:34:30.344+00:00" time="34.329"/>
+        <testcase name="evidence_add_106_an_object_is_one_report_and_an_array_or_ndjson_is_a_batch" classname="canon-cli::evidence_finding_review_gate" timestamp="2026-12-22T14:34:27.198+00:00" time="37.589"/>
+    </testsuite>
+    <testsuite name="canon-cli::evidence_store" tests="7" skipped="0" errors="0" failures="0">
+        <testcase name="a_summary_is_kept_on_scenario_only_evidence_and_still_scanned_for_fabrication" classname="canon-cli::evidence_store" timestamp="2026-12-22T14:34:37.081+00:00" time="14.637"/>
+        <testcase name="canon_init_never_gitignores_the_artifact_store" classname="canon-cli::evidence_store" timestamp="2026-12-22T14:34:51.731+00:00" time="2.481"/>
+        <testcase name="a_stored_blob_keeps_a_rewritten_report_provable_and_a_lost_one_is_stale_evidence" classname="canon-cli::evidence_store" timestamp="2026-12-22T14:34:36.207+00:00" time="18.876"/>
+        <testcase name="an_unstored_binding_is_an_advisory_until_canon_evidence_vault_stores_it" classname="canon-cli::evidence_store" timestamp="2026-12-22T14:34:42.731+00:00" time="18.420"/>
+        <testcase name="evidence_add_90_a_marker_inside_a_path_a_file_name_a_url_or_a_longer_word_is_not_a_fabrication_marker" classname="canon-cli::evidence_store" timestamp="2026-12-22T14:34:55.102+00:00" time="13.884"/>
+        <testcase name="evidence_add_refuses_a_bound_file_over_the_size_limit_and_names_the_override" classname="canon-cli::evidence_store" timestamp="2026-12-22T14:34:58.106+00:00" time="14.664"/>
+        <testcase name="every_report_case_carrying_the_scenario_id_is_bound_and_any_failure_refuses_faithful" classname="canon-cli::evidence_store" timestamp="2026-12-22T14:34:54.230+00:00" time="19.522"/>
+    </testsuite>
+    <testsuite name="canon-cli::gate" tests="4" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_add_refuses_a_record_with_no_coverage_subject" classname="canon-cli::gate" timestamp="2026-12-22T14:35:01.164+00:00" time="3.008"/>
+        <testcase name="a_scenario_keyed_attestation_clears_exactly_that_scenario" classname="canon-cli::gate" timestamp="2026-12-22T14:34:59.882+00:00" time="10.878"/>
+        <testcase name="evidence_add_with_a_report_refuses_a_failed_case_and_binds_a_passing_one" classname="canon-cli::gate" timestamp="2026-12-22T14:35:04.191+00:00" time="10.641"/>
+        <testcase name="evidence_add_with_an_artifact_binds_path_and_digest_and_refuses_an_outside_file" classname="canon-cli::gate" timestamp="2026-12-22T14:35:04.690+00:00" time="15.813"/>
+    </testsuite>
+    <testsuite name="canon-cli::ledger_migrate" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="ledger_migrate_02_evidence_add_is_refused_and_writes_nothing" classname="canon-cli::ledger_migrate" timestamp="2026-12-22T14:35:12.800+00:00" time="6.229"/>
+        <testcase name="ledger_migrate_11_evidence_written_after_the_move_shows_up_in_git_status" classname="canon-cli::ledger_migrate" timestamp="2026-12-22T14:35:13.759+00:00" time="40.626"/>
+    </testsuite>
+    <testsuite name="canon-cli::ledger_naming" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="ledger_naming_18_keyless_evidence_is_refused_by_the_model_for_every_writer" classname="canon-cli::ledger_naming" timestamp="2026-12-22T14:35:19.039+00:00" time="8.322"/>
+        <testcase name="ledger_naming_12_the_write_result_line_names_the_file_under_the_new_rule" classname="canon-cli::ledger_naming" timestamp="2026-12-22T14:35:14.848+00:00" time="14.316"/>
+    </testsuite>
+    <testsuite name="canon-cli::sessions" tests="3" skipped="0" errors="0" failures="0">
+        <testcase name="a_session_id_outside_the_grammar_is_refused_and_nothing_is_written" classname="canon-cli::sessions" timestamp="2026-12-22T14:35:29.181+00:00" time="8.953"/>
+        <testcase name="session_ids_land_on_evidence_and_review_actors" classname="canon-cli::sessions" timestamp="2026-12-22T14:35:38.149+00:00" time="16.128"/>
+        <testcase name="every_write_command_stages_or_writes_directly_as_its_mode_says" classname="canon-cli::sessions" timestamp="2026-12-22T14:35:32.324+00:00" time="42.148"/>
+    </testsuite>
+    <testsuite name="canon-cli::governing_changes" tests="3" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_add_125_an_unapproved_chore_and_a_never_approved_brief_do_not_block_evidence" classname="canon-cli::governing_changes" timestamp="2026-12-22T14:35:10.770+00:00" time="27.716"/>
+        <testcase name="evidence_add_124_an_untagged_scenario_is_refused_while_an_approved_change_is_edited" classname="canon-cli::governing_changes" timestamp="2026-12-22T14:35:09.000+00:00" time="38.128"/>
+        <testcase name="evidence_add_123_a_tagged_scenario_waits_only_for_its_tagged_changes" classname="canon-cli::governing_changes" timestamp="2026-12-22T14:35:04.801+00:00" time="53.095"/>
+    </testsuite>
+    <testsuite name="canon-cli::spec_root" tests="4" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_add_103_an_unknown_project_id_is_refused_before_anything_is_written" classname="canon-cli::spec_root" timestamp="2026-12-22T14:35:38.553+00:00" time="19.912"/>
+        <testcase name="evidence_add_104_the_refusal_lists_every_configured_spec_root" classname="canon-cli::spec_root" timestamp="2026-12-22T14:35:47.139+00:00" time="14.184"/>
+        <testcase name="evidence_add_105_an_approval_payload_is_not_issued_for_an_unknown_project_id" classname="canon-cli::spec_root" timestamp="2026-12-22T14:35:54.293+00:00" time="7.724"/>
+        <testcase name="project_id_is_optional_with_one_spec_root_and_required_with_several" classname="canon-cli::spec_root" timestamp="2026-12-22T14:35:54.404+00:00" time="15.028"/>
+    </testsuite>
+    <testsuite name="canon-cli::reverify_code" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="an_override_is_recorded_echoed_and_listed_by_status" classname="canon-cli::reverify_code" timestamp="2026-12-22T14:35:27.414+00:00" time="35.553"/>
+        <testcase name="a_bound_report_decides_the_verdict_of_a_single_scenario_add" classname="canon-cli::reverify_code" timestamp="2026-12-22T14:35:20.534+00:00" time="54.810"/>
+    </testsuite>
+    <testsuite name="canon-cli::storage_and_gate_scenarios" tests="5" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_add_117_artifacts_verify_names_a_bound_file_the_store_lost_and_exits_1" classname="canon-cli::storage_and_gate_scenarios" timestamp="2026-12-22T14:35:58.474+00:00" time="6.329"/>
+        <testcase name="evidence_add_116_artifacts_verify_reports_every_bound_file_as_stored" classname="canon-cli::storage_and_gate_scenarios" timestamp="2026-12-22T14:35:57.932+00:00" time="6.958"/>
+        <testcase name="evidence_add_122_an_approval_payload_is_refused_without_a_task_or_scenario_or_with_an_unreadable_time_and_prints_no_bytes" classname="canon-cli::storage_and_gate_scenarios" timestamp="2026-12-22T14:36:02.019+00:00" time="3.804"/>
+        <testcase name="evidence_add_121_an_approval_payload_prints_the_exact_bytes_to_sign_and_writes_nothing" classname="canon-cli::storage_and_gate_scenarios" timestamp="2026-12-22T14:36:01.333+00:00" time="8.937"/>
+        <testcase name="evidence_add_130_an_approval_payload_for_a_scenario_the_index_does_not_hold_is_refused_and_prints_no_bytes" classname="canon-cli::storage_and_gate_scenarios" timestamp="2026-12-22T14:36:02.970+00:00" time="13.347"/>
+    </testsuite>
+    <testsuite name="canon-cli::subject" tests="5" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_add_70_an_override_attests_anyway_and_records_the_waiver" classname="canon-cli::subject" timestamp="2026-12-22T14:36:05.832+00:00" time="10.096"/>
+        <testcase name="evidence_add_68_an_unapproved_brief_refuses_the_attestation_and_stages_nothing" classname="canon-cli::subject" timestamp="2026-12-22T14:36:04.821+00:00" time="12.737"/>
+        <testcase name="evidence_add_69_no_refusal_when_the_brief_is_not_enforced" classname="canon-cli::subject" timestamp="2026-12-22T14:36:04.905+00:00" time="14.171"/>
+        <testcase name="evidence_add_71_the_approval_lifts_the_refusal" classname="canon-cli::subject" timestamp="2026-12-22T14:36:09.440+00:00" time="13.246"/>
+        <testcase name="evidence_add_72_an_external_change_is_answered_in_a_canon_brief" classname="canon-cli::subject" timestamp="2026-12-22T14:36:10.306+00:00" time="14.120"/>
+    </testsuite>
+    <testsuite name="canon-cli::write_path" tests="5" skipped="0" errors="0" failures="0">
+        <testcase name="a_malformed_write_section_or_both_flags_are_refused_before_anything_is_staged" classname="canon-cli::write_path" timestamp="2026-12-22T14:36:14.486+00:00" time="2.685"/>
+        <testcase name="without_a_write_key_a_staged_write_stays_staged" classname="canon-cli::write_path" timestamp="2026-12-22T14:36:17.181+00:00" time="6.212"/>
+        <testcase name="a_promote_on_write_commits_only_its_own_record" classname="canon-cli::write_path" timestamp="2026-12-22T14:36:15.348+00:00" time="13.603"/>
+        <testcase name="auto_promotes_every_staged_write_and_no_promote_keeps_one_staged" classname="canon-cli::write_path" timestamp="2026-12-22T14:36:15.930+00:00" time="13.461"/>
+        <testcase name="evidence_add_67_a_promoted_write_names_only_its_committed_record" classname="canon-cli::write_path" timestamp="2026-12-22T14:36:16.348+00:00" time="16.435"/>
+    </testsuite>
+    <testsuite name="canon-gate" tests="3" skipped="0" errors="0" failures="0">
+        <testcase name="artifact_store::tests::evidence_add_66_a_rollback_never_removes_a_blob_another_writer_published" classname="canon-gate" timestamp="2026-12-22T14:36:17.568+00:00" time="0.119"/>
+        <testcase name="artifact_store::tests::evidence_add_66_a_second_store_writer_waits_for_the_lock" classname="canon-gate" timestamp="2026-12-22T14:36:17.690+00:00" time="0.426"/>
+        <testcase name="artifact_store::tests::evidence_add_66_publish_counts_only_the_blobs_it_wrote" classname="canon-gate" timestamp="2026-12-22T14:36:18.121+00:00" time="0.154"/>
+    </testsuite>
+</testsuites>

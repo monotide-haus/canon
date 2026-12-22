@@ -911,13 +911,14 @@ pub fn resolve_with_pending_index(repo: &Path) -> StatusReport {
 }
 
 /// [`resolve_with_pending_index`] for `canon status` itself: it also checks the references of
-/// findings, evidence and subjects against the committed sources ([`crate::references`]), which
-/// the commands that only need the next steps do not pay for.
+/// findings, evidence and subjects against the committed sources ([`crate::references`]) and
+/// counts the records of the archive that do not read, which the commands that only need the
+/// next steps do not pay for: neither names a step.
 fn resolve_for_status(repo: &Path) -> StatusReport {
     resolve_with(repo, true, true)
 }
 
-fn resolve_with(repo: &Path, pending_index: bool, references: bool) -> StatusReport {
+fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     let registry = SchemaRegistry::load();
     let mut warnings = Vec::new();
     let mut next = Vec::new();
@@ -977,9 +978,15 @@ fn resolve_with(repo: &Path, pending_index: bool, references: bool) -> StatusRep
     }
     warnings.extend(policy_diagnosis(&ctx.policy));
     warnings.extend(crate::policy_approval::advisory(repo));
+    let deferred = if whole {
+        ctx.deferred_violations()
+    } else {
+        &[]
+    };
     let old_layout = ctx
         .violations
         .iter()
+        .chain(deferred)
         .chain(ctx.corpus_violations.iter().map(|(_, v)| v))
         .filter(|v| v.class == canon_model::FailureClass::OldLayout)
         .count();
@@ -988,12 +995,12 @@ fn resolve_with(repo: &Path, pending_index: bool, references: bool) -> StatusRep
     }
     // The always-on ledger check names what is in `violations`; a corpus-kind file is named by the gate only
     // as a layout violation under a `spec_coverage` section that judges the corpus. `canon query` reports all.
-    let named = ctx.violations.len()
-        - ctx
-            .violations
-            .iter()
-            .filter(|v| v.class == canon_model::FailureClass::OldLayout)
-            .count();
+    let named = ctx
+        .violations
+        .iter()
+        .chain(deferred)
+        .filter(|v| v.class != canon_model::FailureClass::OldLayout)
+        .count();
     if named > 0 {
         warnings.push(Warning::new("LEDGER_RECORDS_UNREADABLE", format!("{named} ledger record(s) could not be read and are not counted; `canon gate check` names them")));
     }
@@ -1313,7 +1320,7 @@ fn resolve_with(repo: &Path, pending_index: bool, references: bool) -> StatusRep
         .iter()
         .map(|s| s.scenario_id.as_str().to_string())
         .collect();
-    let dangling_references = if references {
+    let dangling_references = if whole {
         dangling_references(repo, &ctx, &mut warnings)
     } else {
         None

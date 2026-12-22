@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "canon_version": "0.61.1",
-  "source_commit": "647f13db8176ae1e46139ff1e1bfc449c27ded5e",
-  "source_hash": "sha256:a54a92f5470fd333b9c318bd6155f3cfd83363b21a350946b3ce30f65a1911ba",
+  "canon_version": "0.61.3",
+  "source_commit": "155398d24c29c111d0fa1f6277516ee0f053250f",
+  "source_hash": "sha256:5df968324c1f8952b63f5e4d0aa2a988c89aeb23c93a13a9811c55bb9b81b7d0",
   "providers": [
     "claude",
     "codex",
@@ -10,13 +10,13 @@
     "pi"
   ],
   "files": {
-    ".agents/skills/canon/SKILL.md": "sha256:62089693a1509599327024939e0c174e0e73b8308cd1f92a64cd95e466f5929c",
+    ".agents/skills/canon/SKILL.md": "sha256:08ebeed72f8f206cc655641d4f525cde8a15fab474092b908ee1124415836da5",
     ".agents/skills/canon/scripts/canon-retrieve-pre-dispatch.sh": "sha256:d5d01d7ce49ac631083d2fb6aa8ec04ebf145461fe72e64ef88bfb38f571a359",
-    ".claude/skills/canon/SKILL.md": "sha256:62089693a1509599327024939e0c174e0e73b8308cd1f92a64cd95e466f5929c",
+    ".claude/skills/canon/SKILL.md": "sha256:08ebeed72f8f206cc655641d4f525cde8a15fab474092b908ee1124415836da5",
     ".claude/skills/canon/scripts/canon-retrieve-pre-dispatch.sh": "sha256:d5d01d7ce49ac631083d2fb6aa8ec04ebf145461fe72e64ef88bfb38f571a359",
-    ".omp/skills/canon/SKILL.md": "sha256:62089693a1509599327024939e0c174e0e73b8308cd1f92a64cd95e466f5929c",
+    ".omp/skills/canon/SKILL.md": "sha256:08ebeed72f8f206cc655641d4f525cde8a15fab474092b908ee1124415836da5",
     ".omp/skills/canon/scripts/canon-retrieve-pre-dispatch.sh": "sha256:d5d01d7ce49ac631083d2fb6aa8ec04ebf145461fe72e64ef88bfb38f571a359",
-    ".pi/skills/canon/SKILL.md": "sha256:62089693a1509599327024939e0c174e0e73b8308cd1f92a64cd95e466f5929c",
+    ".pi/skills/canon/SKILL.md": "sha256:08ebeed72f8f206cc655641d4f525cde8a15fab474092b908ee1124415836da5",
     ".pi/skills/canon/scripts/canon-retrieve-pre-dispatch.sh": "sha256:d5d01d7ce49ac631083d2fb6aa8ec04ebf145461fe72e64ef88bfb38f571a359"
   }
 }

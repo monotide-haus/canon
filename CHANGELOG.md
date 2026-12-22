@@ -2,6 +2,43 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.61.3 (2026-12-23)
+
+Commands that ask about one change no longer open the archive (`canon-0-61-3-archive-on-demand`, #374), and a delegated approver can approve a brief on their own reading (`canon-0-61-3-approver-reading`).
+
+### Added
+
+- `requires: approver-reading` in a `delegation:` entry of the policy. The approver reads the brief and approves it with `canon briefs approve <change> --delegated --note "<their words>"`, with no plan review. When a plan review of the brief says `revise`, or a blocker of one is open, the approval goes through and warns with `BRIEF_APPROVED_OVER_REVIEW`. An actor or a session that wrote the brief is refused, as before. `clean-plan-review` keeps its meaning.
+- `requires` in the JSON answers about a delegated approval says what the approval rests on. `reviewId` is present only when that is a plan review.
+
+### Fixed
+
+- Every command checked every archived record before it answered. Now `canon gate check`, `canon status` and `canon artifacts prune` do, and a rule that judges history reads the archived records it judges. `canon gate check` fails on the same damage with the same message.
+- `canon briefs get` says who approved a brief, and on what, from the approval's record. Before, it read the `Approved:` line of the brief, so a line that was removed or edited hid the delegation or the relay.
+- An `AGENTS.md` block that only differs in wording from the one this canon writes is no longer reported as state from before 0.49. `canon status`, `canon gate check` and `canon context` warned with `LEGACY_STATE_FOUND` and put `canon migrate` first after any release that reworded the block. A block that names a removed command is reported as before, and `canon migrate` still refreshes either.
+- The 0.61.2 entry names one difference; there is a second. With `core.autocrlf` and `core.safecrlf` both on, git refused to compute the code tree of a clean work tree with LF files. canon now answers.
+- The 0.61.2 entry said that the next release reads each ledger record once per command (#364). That is a later release; this one is about the archive.
+- `canon roadmap check` and `canon gate check` no longer judge `spec/status.json` unless `canon.yaml` names it in `roadmap.status_path`. Before, a repository with that file was judged on it by default, and every new record made the file stale.
+
+### Upgrade notes
+
+- canon before 0.61.3 treats `requires: approver-reading` as an invalid entry, which gives no authority. Upgrade every host that works in the repository first, then change the policy and approve it with `canon policy approve`.
+- A repository that wants the status file judged writes `roadmap: { status_path: spec/status.json }` in `canon.yaml`. A repository that wrote `status_path: null` to turn the check off can leave it.
+
+## 0.61.2 (2026-12-22)
+
+Commands that compute the code tree no longer read every file of the repository (`canon-0-61-2-write-cost`, #336, #362).
+
+### Fixed
+
+- canon starts the code tree of the working tree from the state git already caches for each file, so git reads the files that changed and skips the rest. Before, it started from an empty index and git read and hashed every file, more than once in some commands. The tree id is the same as before, except in the case below. The repository's index is only read. When it is missing or does not read, canon computes the tree as before. In a repository with `core.splitIndex` on, canon no longer writes a shared index file into the git directory.
+- The 0.61.1 entry said that no command could clear a `stale-evidence` violation on a replaced verify. A new `done`, a `skip` or a failing verify could; verifying again could not.
+
+### Upgrade notes
+
+- One case gives a different code tree id. A conversion rule (a `filter` or a `working-tree-encoding`) kept the size of a file, and the rule was removed after git last recorded the file. `git status` calls the file clean, and canon now names the content git recorded, where it named the unconverted bytes. An edit of the file is seen as before.
+- This release removes the time git spends reading files. `canon briefs attribute` and other writes can still take long in a repository with a large ledger, because canon reads the same records several times (#364). That is the next release.
+
 ## 0.61.1 (2026-12-22)
 
 `canon gate check` no longer reports a workflow verification that a later one replaced (`canon-0-61-1-reverify-supersedes`, #328, #359).
