@@ -256,11 +256,11 @@ fn chore_approvals(repo: &Path, ctx: &GateContext, subject: &Subject) -> Vec<Cho
         .filter_map(|change| {
             let text = std::fs::read_to_string(crate::brief::canon_brief(repo, &change)?).ok()?;
             if !crate::brief_check::is_chore(&text)
-                || !crate::brief::approval_in(repo, &change, &text).approved()
+                || !crate::brief::approval_in(&ctx.change_states, &change, &text).approved()
             {
                 return None;
             }
-            let head = crate::change_state::approved_head(repo, &change)?;
+            let head = crate::change_state::approved_head(&ctx.change_states, &change)?;
             Some(ChoreApproval {
                 change,
                 at: head.envelope.at,
@@ -298,12 +298,11 @@ const PATHS_SHOWN: usize = 3;
 /// when a subject with an approved chore needs it (`git add -A` over the
 /// work tree is the cost). Errors (no git work tree) read as `None`, the
 /// same as [`crate::git_rev::code_tree`] failing for the time-rule-only case.
-/// It also holds, once and only when a code scope asks, the working tree's code
-/// in a scratch object directory, and each comparison of an evidence record's
-/// code with it (0.38).
+/// It holds the working tree's code in a scratch object directory, so the tree
+/// id and a code scope's comparisons of an evidence record's code with it
+/// (0.38) come from the one reading of the work tree.
 #[derive(Debug)]
 pub struct CodeTreeMemo {
-    tree: std::cell::OnceCell<Option<String>>,
     differ: std::cell::OnceCell<Option<crate::git_rev::TreeDiffer>>,
     changed: std::cell::RefCell<std::collections::HashMap<(String, String), Changed>>,
     files: std::cell::OnceCell<Option<Vec<String>>>,
@@ -314,7 +313,6 @@ impl CodeTreeMemo {
     /// A memo that computes the tree on first use.
     pub fn lazy() -> Self {
         Self {
-            tree: std::cell::OnceCell::new(),
             differ: std::cell::OnceCell::new(),
             changed: std::cell::RefCell::default(),
             files: std::cell::OnceCell::new(),
@@ -322,19 +320,9 @@ impl CodeTreeMemo {
         }
     }
 
-    /// A memo for a tree the command already computed.
-    pub fn known(tree: Option<String>) -> Self {
-        Self {
-            tree: std::cell::OnceCell::from(tree),
-            ..Self::lazy()
-        }
-    }
-
     /// The code tree now, computed on first use.
     pub fn get(&self, repo: &Path) -> Option<&str> {
-        self.tree
-            .get_or_init(|| crate::git_rev::code_tree(repo, None).ok().map(|c| c.tree))
-            .as_deref()
+        self.differ(repo).map(crate::git_rev::TreeDiffer::tree)
     }
 
     fn differ(&self, repo: &Path) -> Option<&crate::git_rev::TreeDiffer> {
@@ -383,18 +371,23 @@ impl CodeTreeMemo {
 /// Whether `change` is an approved chore whose approval recorded the code tree
 /// that is the current code tree (0.37): `canon status` says so on the chore's
 /// line. The tree is computed only for an approval that recorded one.
-pub fn tree_unchanged(repo: &Path, code_tree: &CodeTreeMemo, change: &ChangeId) -> bool {
+pub fn tree_unchanged(
+    repo: &Path,
+    ctx: &GateContext,
+    code_tree: &CodeTreeMemo,
+    change: &ChangeId,
+) -> bool {
     let Some(text) =
         crate::brief::canon_brief(repo, change).and_then(|path| std::fs::read_to_string(path).ok())
     else {
         return false;
     };
     if !crate::brief_check::is_chore(&text)
-        || !crate::brief::approval_in(repo, change, &text).approved()
+        || !crate::brief::approval_in(&ctx.change_states, change, &text).approved()
     {
         return false;
     }
-    let Some(head) = crate::change_state::approved_head(repo, change) else {
+    let Some(head) = crate::change_state::approved_head(&ctx.change_states, change) else {
         return false;
     };
     let Some(recorded) = head.code_tree.as_deref() else {

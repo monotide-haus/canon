@@ -612,7 +612,7 @@
       "additionalProperties": false
     },
     "RoadmapSection": {
-      "description": "`roadmap:` (0.60): declarative roadmap (`spec/roadmap.json`) and status snapshot (`spec/status.json`) verification.",
+      "description": "`roadmap:` (0.60): verification of the declarative roadmap (`spec/roadmap.json`) and of the status snapshot `status_path` names.",
       "type": "object",
       "properties": {
         "max_status_age_hours": {
@@ -633,12 +633,12 @@
           "default": false
         },
         "status_path": {
-          "description": "Repository-relative path to the status snapshot JSON document (default `Some(\"spec/status.json\")`).\nExplicit `null` disables status verification while keeping roadmap verification active.",
+          "description": "Repository-relative path to a status snapshot JSON document to verify (default `null`: none is verified, 0.61.3).\nA repository that tracks one names it here, for example `spec/status.json`.",
           "type": [
             "string",
             "null"
           ],
-          "default": "spec/status.json"
+          "default": null
         },
         "status_self_files": {
           "description": "Repository-relative paths considered status-collector outputs for status-only commit freshness.",

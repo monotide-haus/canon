@@ -4150,7 +4150,10 @@ fn parse_legacy_approved_line(
     let mut actor_role = if is_relayed { "orchestrator" } else { "human" }.to_string();
 
     if let Some(del) = parsed_delegation {
-        review_id = canon_model::ReviewId::parse(&del.review_id).ok();
+        review_id = del
+            .review_id
+            .as_deref()
+            .and_then(|id| canon_model::ReviewId::parse(id).ok());
         actor_id = del.actor;
         actor_role = del.role;
         let candidate_auth = crate::authority::for_delegation(&del.policy_digest, &actor_role);

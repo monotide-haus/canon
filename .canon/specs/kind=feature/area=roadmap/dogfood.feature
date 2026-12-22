@@ -6,10 +6,10 @@ Feature: roadmap dogfood
   @case:happy
   @flow:canon-0-60-roadmap-gates.F4
   @roadmap.dogfood.01
-  Scenario: Repository spec/roadmap.json and spec/status.json pass roadmap check and deterministic generator check
-    Given this repository's committed spec/roadmap.json and spec/status.json
-    When canon roadmap check and scripts/gen_status.py --check run
-    Then both pass with roadmapHealth ok, statusHealth fresh, and zero drift
+  Scenario: The repository's own roadmap passes and no status file is judged
+    Given this repository's committed spec/roadmap.json and a canon.yaml that names no status file
+    When canon roadmap check runs
+    Then it passes with roadmapHealth ok and statusHealth disabled
 
   # canon: {"schema":1,"at":"2026-12-19T13:12:00Z","actor":{"agent_id":"canon-owner"}}
   @subject:roadmap
