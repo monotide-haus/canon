@@ -1549,6 +1549,16 @@ class TestCacheTests(unittest.TestCase):
     def test_rejects_a_restored_cache_no_row_saves(self) -> None:
         self.assertTrue(self.check(mutate(workflow("test.yml"), "          - cache: clippy\n", "          - cache: other\n")))
 
+    def test_rejects_a_missed_key_that_is_not_saved(self) -> None:
+        text = workflow("test.yml")
+        save = next(step for step in CHECKER._steps(CHECKER._job_block(text, "deps-cache")) if CHECKER.CACHE_SAVE in step)
+        for old, new in ((save, ""), (save, mutate(save, "!= 'true'", "== 'true'")), (save, mutate(save, "key: canon-test-", "key: canon-tests-"))):
+            self.assertTrue(self.check(mutate(text, old, new)), new)
+
+    def test_rejects_another_job_that_saves(self) -> None:
+        text = workflow("test.yml")
+        self.assertTrue(self.check(mutate(text, "actions/cache/restore@", "actions/cache@")))
+
 
 class TestSplitTests(unittest.TestCase):
     """test.yml splits fast PR checks from the full main suite and files issues on main ATIP L2 failure."""
