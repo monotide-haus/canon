@@ -22,7 +22,7 @@ use canon_server::run::{
 };
 use canon_server::store::Store;
 use canon_server::uploads::Uploads;
-use fixture::{canon, canon_binary, files, git, junit, Fixture, CHANGE, REPOSITORY};
+use fixture::{canon, canon_binary, files, git, junit, Fixture, CHANGE, FINDINGS, REPOSITORY};
 use serde_json::{json, Value};
 
 /// The change of this file's tests whose brief nobody approved yet.
@@ -147,6 +147,8 @@ fn prepare(fixture: &Fixture, reviewing: bool) -> String {
     fs::write(&settings, text).expect("write canon.yaml");
     fs::create_dir_all(work.join("workflows/smoke")).expect("make the workflow folder");
     fs::write(work.join("workflows/smoke/1.0.0.yaml"), WORKFLOW).expect("write the workflow");
+    let successor = WORKFLOW.replace("version: 1.0.0", "version: 2.0.0");
+    fs::write(work.join("workflows/smoke/2.0.0.yaml"), successor).expect("write the successor");
     let run = |operation: &str, role: &str, actor: &str, input: Value| {
         let (code, answer) = canon(&work, &[], operation, role, actor, &input);
         assert_eq!(code, 0, "canon {operation} {input}: {answer}");
@@ -480,10 +482,11 @@ impl Moved {
     }
 }
 
-/// `canon <operation>` run in `folder` as the server runs it: the exit code and stdout.
+/// `canon <operation> <options>` run in `folder` as the server runs it: the exit code and stdout.
 fn canon_in(
     folder: &Path,
     operation: &str,
+    options: &[&str],
     commit: &str,
     caller: As,
     input: &Value,
@@ -492,6 +495,7 @@ fn canon_in(
     let mut command = Command::new(canon_binary());
     command
         .args(operation.split('.'))
+        .args(options)
         .args(["--repo", ".", "--input", "-"])
         .current_dir(folder)
         .env_clear()
@@ -536,7 +540,7 @@ fn masked(value: &Value) -> Value {
     }
 }
 
-/// Every word that holds a time (`2026-12-24T…`), a ULID or a digest, replaced.
+/// Every word that holds a time (`2026-12-24T…`), a ULID, a digest or the made name of a record file, replaced.
 fn masked_text(text: &str) -> String {
     let word = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | ':' | '.' | '+');
     let volatile = |found: &str| {
@@ -556,7 +560,11 @@ fn masked_text(text: &str) -> String {
         let digest = found
             .split([':', '.', '-'])
             .any(|part| part.len() == 64 && part.bytes().all(|b| b.is_ascii_hexdigit()));
-        time || ulid || digest
+        // `<name>_<8 hex>.json`: `_` ends a word, so the suffix stands alone
+        let record = found
+            .strip_suffix(".json")
+            .is_some_and(|made| made.len() == 8 && made.bytes().all(|b| b.is_ascii_hexdigit()));
+        time || ulid || digest || record
     };
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -597,6 +605,7 @@ fn same_read(
     let (_, stdout) = canon_in(
         &moved.folder(),
         operation,
+        &[],
         &moved.main,
         caller,
         &local_input,
@@ -630,7 +639,7 @@ fn same_write(
     let before = moved.state();
     let over_http = server.write(route, &input, caller);
     let answered = over_http.json();
-    let (_, stdout) = canon_in(&copy, operation, commit, caller, &local_input, true);
+    let (_, stdout) = canon_in(&copy, operation, &[], commit, caller, &local_input, true);
     let local: Value = serde_json::from_str(&stdout).expect("canon answers JSON");
     assert_eq!(said(&answered), said(&local), "{operation}");
     assert_eq!(answered["ok"], true, "{operation}: {answered}");
@@ -772,6 +781,7 @@ fn server_front_01_each_daily_operation_answers_as_the_same_call_run_in_the_fold
     let (_, stdout) = canon_in(
         &copy,
         "evidence.add",
+        &[],
         &reviewed,
         IMPLEMENTER,
         &with(evidence, "idempotencyKey", json!("evidence-1")),
@@ -1180,6 +1190,69 @@ fn server_front_21_a_gate_is_asked_about_the_route_s_repository_only() {
     }
 }
 
+/// canon takes `limit`, `cursor`, `all`, `commit` and `planDigest` as options only; over HTTP they travel in the query.
+#[test]
+fn server_front_23_a_list_is_paged_and_a_plan_is_previewed_and_committed() {
+    let moved = moved();
+    let server = serving(&moved);
+    let of_change = json!({"change": CHANGE});
+    let listed = |query: &str, options: &[&str]| -> Value {
+        let route = format!("findings?{query}");
+        let answered = server.read(&route, &of_change, LEAD).json();
+        let (_, stdout) = canon_in(
+            &moved.folder(),
+            "findings.list",
+            options,
+            &moved.main,
+            LEAD,
+            &of_change,
+            true,
+        );
+        let local: Value = serde_json::from_str(&stdout).expect("canon answers JSON");
+        assert_eq!(said(&answered), said(&local), "{query}");
+        assert_eq!(answered["ok"], true, "{query}: {answered}");
+        answered
+    };
+    let first = listed("limit=1", &["--limit=1"]);
+    let cursor = first["meta"]["page"]["nextCursor"]
+        .as_str()
+        .expect("a second page");
+    let second = listed(
+        &format!("limit=1&cursor={}", atip::step::encode_component(cursor)),
+        &["--limit=1", &format!("--cursor={cursor}")],
+    );
+    assert_ne!(second["data"]["items"], first["data"]["items"]);
+    let all = listed("all=true", &["--all"]);
+    assert_eq!(
+        all["data"]["items"].as_array().map(Vec::len),
+        Some(FINDINGS)
+    );
+
+    // the change took a step of the older workflow version, so that version can be retired
+    let done =
+        json!({"change": SECOND, "workflow": "smoke@1.0.0", "step": "design", "actor": "plan"});
+    let answered = server.write("workflows/done", &done, PLANNER).json();
+    assert_eq!(answered["ok"], true, "{answered}");
+    let retire =
+        json!({"changes": [SECOND], "workflow": "smoke@1.0.0", "successor": "smoke@2.0.0"});
+    let records = moved.state().0;
+    let preview = server.write("workflows/retire", &retire, LEAD).json();
+    assert_eq!(preview["data"]["committed"], false, "{preview}");
+    assert_eq!(moved.state().0, records, "a preview records nothing");
+    let plan = preview["data"]["planDigest"]
+        .as_str()
+        .expect("a plan digest");
+    let relayed = json!({
+        "changes": [SECOND], "workflow": "smoke@1.0.0", "successor": "smoke@2.0.0", "rationale": "moved",
+        "approver": "sam", "relayedVia": "chat", "relayRef": "chat:4",
+    });
+    let route = format!("workflows/retire?commit=true&planDigest={plan}");
+    let committed = server.write(&route, &relayed, LEAD).json();
+    assert_eq!(committed["data"]["committed"], true, "{committed}");
+    assert_eq!(committed["data"]["events"][0]["event"], "retire");
+    assert_ne!(moved.state().0, records);
+}
+
 /// No command records a person's own answer for an agent, whatever role the agent names.
 #[test]
 fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
@@ -1189,21 +1262,24 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
     let reviewed = moved.fixture.reviewed.clone();
     let scenario = "auth.sign-in.02";
     let strategy = "01J00000000000000000000000";
-    // a commit of a settle or a retirement names the digest of its preview
-    let digest_of_a_plan = format!("sha256:{}", "0".repeat(64));
+    // a commit of a settle or a retirement names the digest of its preview; on HTTP both travel in the query
+    let of_a_plan = format!("commit=true&planDigest=sha256:{}", "0".repeat(64));
+    let settle_route = format!("findings/settle?{of_a_plan}");
+    let retire_route = format!("workflows/retire?{of_a_plan}");
     let retire = json!({
         "changes": [SECOND], "workflow": "smoke@1.0.0", "successor": "smoke@2.0.0", "rationale": "moved",
-        "commit": true, "planDigest": digest_of_a_plan,
     });
-    let settle = json!({
-        "change": ["gone-page"], "reason": "gone", "commit": true, "planDigest": digest_of_a_plan,
-    });
+    let settle = json!({"change": ["gone-page"], "reason": "gone"});
     let accept = json!({
         "scenarios": [scenario], "reason": "a gap", "tracking": "issue:1", "actor": "lead",
     });
-    // complete calls that carry a person's name, signature or approval: the server refuses each before canon runs
-    // calls that carry a person's name, signature or approval: the server refuses each before canon runs
+    // complete calls, refused as `ACTOR_DENIED`: by the server before canon runs when they carry a person's name,
+    // signature or approval, else by canon at its identity check
     let answers: Vec<(String, Value)> = vec![
+        (settle_route.clone(), settle.clone()),
+        (retire_route.clone(), retire.clone()),
+        (settle_route, with(settle, "approver", json!("sam"))),
+        (retire_route, with(retire, "approver", json!("sam"))),
         (
             "briefs/approve".into(),
             json!({"changes": [SECOND], "approver": "sam", "note": "yes", "digest": [digest]}),
@@ -1233,14 +1309,6 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
             json!({"approver": "sam", "reason": "again"}),
         ),
         (
-            "findings/settle".into(),
-            with(settle.clone(), "approver", json!("sam")),
-        ),
-        (
-            "workflows/retire".into(),
-            with(retire.clone(), "approver", json!("sam")),
-        ),
-        (
             format!("strategies/{strategy}/promote"),
             json!({"evaluation": "evaluation.json", "approval": "approval.json"}),
         ),
@@ -1264,8 +1332,6 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
         ),
         ("briefs/approve".into(), json!({"changes": [SECOND]})),
         ("policy/approve".into(), json!({})),
-        ("findings/settle".into(), settle),
-        ("workflows/retire".into(), retire),
         ("divergences/accept".into(), accept),
         (format!("strategies/{strategy}/promote"), json!({})),
     ];

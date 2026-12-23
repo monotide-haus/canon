@@ -5,8 +5,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use canon_server::code::{self, Code, CredentialFiles};
+use canon_server::checks::Checks;
+use canon_server::code::{self, Code, CredentialFiles, Credentials};
 use canon_server::config::Config;
+use canon_server::github::{self, App};
 use canon_server::http::Front;
 use canon_server::identity::{self, Identities};
 use canon_server::import::{self, OldHost};
@@ -17,6 +19,7 @@ use canon_server::run::{
 use canon_server::store::Store;
 use canon_server::uploads::Uploads;
 use canon_server::web::Pages;
+use canon_server::webhook::Webhook;
 use canon_server::{backup, VERSION};
 use serde_json::{json, Map, Value};
 
@@ -24,7 +27,7 @@ const USAGE: &str = "usage: canon-server <command> --config <file>, the command 
 import --repository <owner/name> [--commit <sha>] [--records <git url> [--records-username-file <file> \
 --records-token-file <file>] [--leave <branch>]...]; export --repository <owner/name> --out <dir>; backup --out <dir>; \
 restore --repository <owner/name> --from <dir>; tokens <create|list|revoke> [--name <host>] \
-[--repositories <owner/name,owner/*|*>] [--read-only]; check (takes no --config); --version";
+[--repositories <owner/name,owner/*|*>] [--read-only]; github-app --name <name>; check (takes no --config); --version";
 
 /// The name the server's own calls are recorded under.
 const SERVER: &str = "canon-server";
@@ -102,21 +105,41 @@ struct Parts {
     store: Arc<Store>,
     code: Arc<Code>,
     operations: Arc<Operations>,
+    /// The GitHub App and the checks it posts, when the settings name one.
+    github: Option<(Arc<App>, Arc<Checks>)>,
 }
 
 fn parts(config: &Config) -> Result<Parts, String> {
     let store = Arc::new(Store::open(&config.data).map_err(|problem| problem.to_string())?);
-    let code = Arc::new(Code::new(Arc::clone(&store), code::sources(config, None)));
-    let operations = Arc::new(Operations::new(
+    let app = App::new(config, github::system_clock).map(Arc::new);
+    let credentials = app.clone().map(|app| app as Arc<dyn Credentials>);
+    let code = Arc::new(Code::new(
+        Arc::clone(&store),
+        code::sources(config, credentials),
+    ));
+    let mut operations = Operations::new(
         Arc::<Store>::clone(&store),
         Arc::<Code>::clone(&code),
         config.canon.clone(),
         VERSION,
-    ));
+    );
+    let github = app.map(|app| {
+        let checks = Checks::new(
+            Arc::clone(&app),
+            Arc::<Store>::clone(&store),
+            Arc::<Code>::clone(&code),
+            &config.url,
+        );
+        (app, Arc::new(checks))
+    });
+    if let Some((_, checks)) = &github {
+        operations = operations.on_write(Arc::<Checks>::clone(checks));
+    }
     Ok(Parts {
         store,
         code,
-        operations,
+        operations: Arc::new(operations),
+        github,
     })
 }
 
@@ -126,6 +149,7 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
         store,
         code,
         operations,
+        github,
     } = parts(config)?;
     let identities = Arc::new(Identities::new(config));
     let web = config.sign_on.is_some().then(|| {
@@ -135,16 +159,25 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
             Arc::clone(&operations),
         )) as Arc<dyn Web>
     });
-    let front = Arc::new(Front::new(
-        operations,
+    let mut front = Front::new(
+        Arc::clone(&operations),
         identities,
         web,
         Uploads::new(&config.data),
         &config.url,
-    ));
+    );
+    let checks = github.map(|(app, checks)| (app, checks, config.github_app.as_ref()));
+    if let Some((app, checks, Some(settings))) = &checks {
+        let webhook = Webhook::new(&settings.webhook_path, Arc::clone(app), Arc::clone(checks));
+        front = front.with_webhook(Arc::new(webhook));
+    }
+    let front = Arc::new(front);
     let server = tiny_http::Server::http(listen)
         .map_err(|problem| format!("cannot listen on {listen}: {problem}"))?;
     std::thread::spawn(move || code.keep_fresh());
+    if let Some((_, checks, _)) = checks {
+        std::thread::spawn(move || checks.run(&*operations));
+    }
     if let Some(out) = config.backup.clone() {
         std::thread::spawn(move || backup::hourly(&store, &out));
     }
@@ -266,6 +299,7 @@ fn run() -> Result<Value, String> {
             backup::restore(&parts(&config)?.store, &repository, from)
                 .map_err(|problem| problem.to_string())
         }
+        "github-app" => github::manifest(&config, args.need("name")?),
         other => Err(format!("{other} is not a subcommand; {USAGE}")),
     }
 }

@@ -173,10 +173,10 @@ Feature: server store
   @flow:canon-0-63-server.F1
   @server.store.17
   Scenario: Two writers at once are both kept, and the second is judged on what the first left
-    Given two pairs of writers in one repository, each pair with the same finding
-    When all four write at the same moment
-    Then one finding of each pair is kept
-    And the second writer of each pair is refused, because the record of the first is there
+    Given pairs of writers in one repository, each pair with the same finding number
+    When all of them write at the same moment
+    Then of two different texts the first is kept, and the second writer is refused because the record of the first is there
+    And of two equal texts one record is kept, and the second writer is told that nothing changed
 
   # canon: {"schema":1,"at":"2026-12-23T16:44:07Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
   @subject:remote-mode

@@ -24,6 +24,7 @@ This is remote mode made new. The remote mode of 0.51 to 0.62, with a records re
 - `canon files` keeps files with a change, such as design receipts and images.
 - People read and approve briefs on the server's web pages, behind your single sign-on. The approval is in the name of who signed in, and is refused when the brief changed after the page was opened.
 - `canon-server import` and `export` move a repository in and out, and compare every file.
+- With your own GitHub App the server posts the gate's verdict as a check on each pull request. `canon-server github-app` makes the manifest: [Code access](docs/remote/code-access.md).
 
 ### Removed
 
@@ -32,6 +33,7 @@ This is remote mode made new. The remote mode of 0.51 to 0.62, with a records re
 ### Changed
 
 - The chart `canon-remote` holds the new server only. It refuses to upgrade a release that runs the old git host: install it under a new release name.
+- `canon briefs approve --digest <change>=<digest>` from a person's own call is accepted and checked, in local mode too: the digest of an earlier text is refused (`BRIEF_PAGE_STALE`). Before, the flag itself was refused.
 
 ## 0.62.3 (2026-12-25)
 
