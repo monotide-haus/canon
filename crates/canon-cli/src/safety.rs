@@ -28,12 +28,14 @@
 //! work, and finishes with [`Plan::committed`] in the report.
 
 use std::collections::BTreeSet;
+use std::ffi::OsString;
 use std::fs;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use atip::plan::{self as contract, PlanDigest, DIGEST_PREFIX};
 use atip::Step;
+use clap::{ArgMatches, Command};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
@@ -326,12 +328,53 @@ pub(crate) fn remember_preview(operation: &str, arguments: &Map<String, Value>, 
     }
 }
 
-/// The digest a `--commit` with no `--plan-digest` carries out: that of the preview the caller's session made of the same
-/// request.
-pub(crate) fn previewed_digest(operation: &str, arguments: &Map<String, Value>) -> Option<String> {
-    let (repo, key) = note_of(operation, arguments)?;
-    let session = arguments.get("session").and_then(Value::as_str);
-    crate::shown::plan(&repo, &key, session)
+/// `--commit` with no `--plan-digest` carries out the preview of the same request the caller's session made (0.62.2):
+/// the command line `args`, parsed as `first` against the relaxed tree `relaxed`, gets that preview's digest. Where
+/// there is none it is left as typed, and the contract refuses it (`commit needs planDigest`), as before. A digest
+/// given, and a document given with `--input`, stand as they are.
+pub fn with_previewed_digest(
+    relaxed: &Command,
+    args: Vec<OsString>,
+    first: ArgMatches,
+) -> (Vec<OsString>, ArgMatches) {
+    with_digest(relaxed, &args).unwrap_or((args, first))
+}
+
+fn with_digest(relaxed: &Command, args: &[OsString]) -> Option<(Vec<OsString>, ArgMatches)> {
+    let commit = args
+        .iter()
+        .take_while(|arg| *arg != "--")
+        .position(|arg| arg == "--commit")?;
+    let given = |name: &str| {
+        args.iter().filter_map(|arg| arg.to_str()).any(|arg| {
+            arg.strip_prefix(name)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('='))
+        })
+    };
+    if given("--plan-digest") || given("--input") {
+        return None;
+    }
+    // The contract reads a commit only with a digest: a word stands for it until the arguments that find the preview are read.
+    let mut named = args.to_vec();
+    named.insert(commit + 1, OsString::from("--plan-digest=noted"));
+    let parse = |args: &[OsString]| relaxed.clone().try_get_matches_from(args).ok();
+    let matches = parse(&named)?;
+    let leaf = atip::help::leaf(relaxed, &matches);
+    let operation =
+        atip::help::require_operation(crate::spec::structure().for_crate(), &leaf.words).ok()?;
+    let spec = crate::spec::input_spec(&operation)?;
+    let Ok(atip::Received::One(request)) =
+        atip::input::read(&spec, leaf.command, leaf.matches, &atip::Process)
+    else {
+        return None;
+    };
+    let carried = request.carried();
+    let (repo, key) = note_of(&operation, &carried)?;
+    let session = carried.get("session").and_then(Value::as_str);
+    let digest = crate::shown::plan(&repo, &key, session)?;
+    named[commit + 1] = OsString::from(format!("--plan-digest={digest}"));
+    let matches = parse(&named)?;
+    Some((named, matches))
 }
 
 /// The arguments the steps of this plan carry (ATIP-0021 1.1: what the request gave, the environment's values included). A

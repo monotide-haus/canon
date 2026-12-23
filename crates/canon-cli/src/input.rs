@@ -162,7 +162,7 @@ fn node<'a>(root: &'a Command, words: &[String]) -> Option<&'a Command> {
 
 /// ATIP-0034 3.2 steps 1 to 5 for the parse `first` of the relaxed tree `relaxed` (built): the operation the words resolve to,
 /// its input document, and either the command line the real tree `root` (built) parses for the handlers, or a batch run here.
-pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, args: &[OsString]) -> Read {
+pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsString) -> Read {
     let json = atip::argv_wants_json();
     let leaf = atip::help::leaf(relaxed, first);
     let label = std::iter::once("canon")
@@ -210,11 +210,7 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, args: &[OsStr
         );
     };
     let wants_json = leaf.matches.get_flag("json");
-    let received = match commit_of_preview(&spec, &operation, relaxed, args) {
-        Some(request) => Ok(atip::Received::One(request)),
-        None => atip::input::read(&spec, leaf.command, leaf.matches, &atip::Process),
-    };
-    match received {
+    match atip::input::read(&spec, leaf.command, leaf.matches, &atip::Process) {
         // ATIP-0002 4.3, ATIP-0047 1.2 (단두대 #210): a batch element that is not an object is `NOT_OBJECT` at `/<index>`; a document
         // that is neither an object nor an array keeps `""`. The reader of `--input` names the pointer.
         Err(mut error) => {
@@ -247,9 +243,7 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, args: &[OsStr
         Ok(atip::Received::One(request)) => {
             crate::call::record(&operation, &request);
             Read::One(
-                args.iter()
-                    .take(1)
-                    .cloned()
+                std::iter::once(program)
                     .chain(
                         render(real, &leaf.words, &request.carried(), wants_json)
                             .into_iter()
@@ -272,49 +266,6 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, args: &[OsStr
             ))
         }
     }
-}
-
-/// `--commit` with no `--plan-digest` carries out the preview of the same request the caller's session made (0.62.2,
-/// [`crate::safety::previewed_digest`]). `None` where there is none, and the command line is then read as it is typed:
-/// `commit needs planDigest`, as before. A digest given, and a document given with `--input`, stand as they are.
-fn commit_of_preview(
-    spec: &atip::input::Spec<'_>,
-    operation: &str,
-    relaxed: &Command,
-    args: &[OsString],
-) -> Option<atip::input::Request> {
-    let commit = args
-        .iter()
-        .take_while(|arg| *arg != "--")
-        .position(|arg| arg == "--commit")?;
-    let given = |name: &str| {
-        args.iter().filter_map(|arg| arg.to_str()).any(|arg| {
-            arg.strip_prefix(name)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('='))
-        })
-    };
-    if given("--plan-digest") || given("--input") {
-        return None;
-    }
-    // The contract reads a commit only with a digest: an empty one stands until the arguments that find the preview are read.
-    let mut args = args.to_vec();
-    args.insert(commit + 1, OsString::from("--plan-digest="));
-    let matches = relaxed.clone().try_get_matches_from(args).ok()?;
-    let leaf = atip::help::leaf(relaxed, &matches);
-    let Ok(atip::Received::One(mut request)) =
-        atip::input::read(spec, leaf.command, leaf.matches, &atip::Process)
-    else {
-        return None;
-    };
-    let digest = Value::from(crate::safety::previewed_digest(
-        operation,
-        &request.carried(),
-    )?);
-    request
-        .arguments
-        .insert("planDigest".to_string(), digest.clone());
-    request.given.insert("planDigest".to_string(), digest);
-    Some(request)
 }
 
 /// The command line of the request `arguments` of the leaf `leaf` (whose words are `words`): every argument as the flag

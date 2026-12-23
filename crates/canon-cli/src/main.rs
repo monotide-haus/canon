@@ -118,7 +118,9 @@ fn run() -> ExitCode {
         Ok(parsed) => parsed,
         Err(code) => return code,
     };
-    let argv = match canon_cli::input::read(&command, &relaxed, &first, &args) {
+    // `--commit` with no `--plan-digest` carries out the preview the caller made (0.62.2).
+    let (args, first) = canon_cli::safety::with_previewed_digest(&relaxed, args, first);
+    let argv = match canon_cli::input::read(&command, &relaxed, &first, args[0].clone()) {
         Read::One(argv) => argv,
         Read::Exit(code) => return code,
     };
