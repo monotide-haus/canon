@@ -532,8 +532,8 @@ pub(crate) fn revision(folder: &Path) -> Result<u64, StoreError> {
         .map_err(|_unparsed| unavailable("the last commit of the records has no revision"))
 }
 
-/// Commit the folder as it is; nothing when it is as the last commit left it.
-fn commit_folder(folder: &Path, note: &Note<'_>) -> Result<(), StoreError> {
+/// The git tree of the folder as it is, without [`LEFT_OUT`].
+pub(crate) fn folder_tree(folder: &Path) -> Result<String, StoreError> {
     let mut add = vec!["add", "-A", "-f", "--", "."];
     let left_out: Vec<String> = LEFT_OUT
         .iter()
@@ -542,7 +542,12 @@ fn commit_folder(folder: &Path, note: &Note<'_>) -> Result<(), StoreError> {
         .collect();
     add.extend(left_out.iter().map(String::as_str));
     history(folder, &add).run()?;
-    let tree = history(folder, &["write-tree"]).text()?;
+    Ok(history(folder, &["write-tree"]).text()?)
+}
+
+/// Commit the folder as it is; nothing when it is as the last commit left it.
+fn commit_folder(folder: &Path, note: &Note<'_>) -> Result<(), StoreError> {
+    let tree = folder_tree(folder)?;
     let tip = records_tip(folder)?;
     let held = Git::new(folder, ["rev-parse", &format!("{tip}^{{tree}}")]).text()?;
     if tree != held {

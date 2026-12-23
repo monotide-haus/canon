@@ -310,7 +310,11 @@ impl Setup {
             BTreeMap::from([("acme".to_string(), source)]),
         );
         let repository = Repository::parse(REPOSITORY).expect("a repository");
-        import(&store, &code, &repository, &Request::default()).expect("the import");
+        let request = Request {
+            canon: &canon_binary(),
+            ..Request::default()
+        };
+        import(&store, &code, &repository, &request).expect("the import");
         fixture
     }
 

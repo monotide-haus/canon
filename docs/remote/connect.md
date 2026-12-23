@@ -20,7 +20,7 @@ The server fetches the code, takes `canon.yaml`, `.canon/`, the spec and workflo
 | `notTaken` | files left out, such as local databases |
 | `missingCommits` | commits a record names and the code host no longer has; evidence for them does not count |
 
-It refuses a repository the server already has, and an owner that is not in the settings. A refused import leaves nothing behind.
+It refuses a repository the server already has, and an owner that is not in the settings. It also refuses a commit whose feature files `canon inventory sync` refuses, and names each problem. A refused import leaves nothing behind.
 
 If the repository was in the remote mode of 0.51 to 0.62, its records are not in the commit: use [Move from the old remote mode](migrate.md).
 
