@@ -587,7 +587,7 @@ const QUIET: Duration = Duration::from_secs(4);
 // ── the tests ──
 
 #[test]
-fn open_pull_requests_get_their_check_at_the_start_with_no_webhook() {
+fn server_github_02_open_pull_requests_get_their_check_at_the_start_with_no_webhook() {
     let mut server = Server::prepare();
     let other = server.fixture.push_code(
         &server.fixture.main,
@@ -619,7 +619,7 @@ fn open_pull_requests_get_their_check_at_the_start_with_no_webhook() {
 }
 
 #[test]
-fn the_check_follows_the_link_the_review_and_the_unlink() {
+fn server_github_01_the_check_follows_the_link_the_review_and_the_unlink() {
     let server = Server::started();
     let head = server.fixture.reviewed.clone();
     server.wait_for(&head, "success", "Nothing judged");
@@ -646,7 +646,7 @@ fn the_check_follows_the_link_the_review_and_the_unlink() {
 }
 
 #[test]
-fn a_delivery_that_is_not_githubs_is_refused() {
+fn server_github_03_a_delivery_that_is_not_githubs_is_refused() {
     let server = Server::started();
     let body = pull_request(1).to_string();
     assert_eq!(
@@ -699,7 +699,7 @@ fn a_delivery_that_is_not_githubs_is_refused() {
 }
 
 #[test]
-fn a_delivery_sent_twice_is_handled_once() {
+fn server_github_04_a_delivery_sent_twice_is_handled_once() {
     let server = Server::started();
     let head = server.fixture.reviewed.clone();
     server.wait_for(&head, "success", "Nothing judged");
@@ -717,7 +717,7 @@ fn a_delivery_sent_twice_is_handled_once() {
 }
 
 #[test]
-fn accounts_that_are_not_on_the_app_get_no_check() {
+fn server_github_08_accounts_that_are_not_on_the_app_get_no_check() {
     let server = Server::started();
     let head = server.fixture.reviewed.clone();
     server.wait_for(&head, "success", "Nothing judged");
@@ -750,7 +750,7 @@ fn accounts_that_are_not_on_the_app_get_no_check() {
 }
 
 #[test]
-fn a_pull_request_no_webhook_spoke_of_is_found_by_the_next_request() {
+fn server_github_05_a_pull_request_no_webhook_spoke_of_is_found_by_the_next_request() {
     let server = Server::started();
     server.wait_for(&server.fixture.reviewed, "success", "Nothing judged");
     let head = server.fixture.push_code(
@@ -774,7 +774,7 @@ fn a_pull_request_no_webhook_spoke_of_is_found_by_the_next_request() {
 }
 
 #[test]
-fn after_an_hour_the_token_is_new_and_a_silent_repository_is_read_again() {
+fn server_github_09_after_an_hour_the_token_is_new_and_a_silent_repository_is_read_again() {
     let server = Server::started();
     server.wait_for(&server.fixture.reviewed, "success", "Nothing judged");
     let tokens = || server.github.held().tokens.len();
@@ -795,7 +795,7 @@ fn after_an_hour_the_token_is_new_and_a_silent_repository_is_read_again() {
 }
 
 #[test]
-fn a_check_github_does_not_take_is_posted_later_and_the_writer_does_not_wait() {
+fn server_github_06_a_check_github_does_not_take_is_posted_later_and_the_writer_does_not_wait() {
     let server = Server::started();
     let head = server.fixture.reviewed.clone();
     server.wait_for(&head, "success", "Nothing judged");
@@ -822,7 +822,7 @@ fn a_check_github_does_not_take_is_posted_later_and_the_writer_does_not_wait() {
 }
 
 #[test]
-fn the_manifest_names_the_address_the_server_takes_deliveries_at() {
+fn server_github_07_the_manifest_names_the_address_the_server_takes_deliveries_at() {
     let server = Server::started();
     let report = server.once(&["github-app", "--name", "canon of acme"]);
     let manifest = &report["data"];
