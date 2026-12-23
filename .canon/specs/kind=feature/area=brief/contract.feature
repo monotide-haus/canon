@@ -450,7 +450,7 @@ Feature: brief contract
   @subject:gate-trust-spine
   @case:happy
   @flow:canon-0-62-2-review-leftovers.F5
-  @brief.contract.47
+  @brief.contract.56
   Scenario: A replace ref or a graft added or removed searches the history again
     Given a clone that keeps the list of old brief texts
     When a replace ref or a graft is added or removed and canon status runs
@@ -460,7 +460,7 @@ Feature: brief contract
   @subject:gate-trust-spine
   @case:failure
   @flow:canon-0-62-2-review-leftovers.F5
-  @brief.contract.48
+  @brief.contract.57
   Scenario: With replace refs and grafts unchanged no search runs
     Given a clone that keeps the list of old brief texts and whose replace refs and grafts did not change
     When canon status runs again
