@@ -154,8 +154,8 @@ fn committed_texts(repo: &Path, brief: &Path) -> Vec<String> {
 }
 
 /// The digest a given `--digest` names for the brief of `change` at `brief`, whose text on disk hashes `now`. A whole digest
-/// names itself. A short one (`sha256:` and eight or more hex digits) only finds: it counts for a text shown here or
-/// committed, and the caller compares the whole digest found. One that names none is itself, and so matches nothing.
+/// names itself. A short one (eight or more hex digits, with or without `sha256:`) only finds: it counts for a text shown
+/// here or committed, and the caller compares the whole digest found. One that names none matches nothing.
 pub(crate) fn named(
     repo: &Path,
     change: &str,
@@ -163,15 +163,16 @@ pub(crate) fn named(
     given: &str,
     now: &str,
 ) -> Result<String, CliError> {
-    let short = given
-        .strip_prefix(PREFIX)
-        .is_some_and(|hex| (8..64).contains(&hex.len()));
-    if !short {
+    let hex = given.strip_prefix(PREFIX).unwrap_or(given);
+    if !(8..64).contains(&hex.len()) || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Ok(given.to_string());
     }
-    pick(given, now, shown_texts(repo, change), || {
-        committed_texts(repo, brief)
-    })
+    pick(
+        &format!("{PREFIX}{hex}"),
+        now,
+        shown_texts(repo, change),
+        || committed_texts(repo, brief),
+    )
 }
 
 /// The one text `given` begins among those `shown`, else among the `committed` ones, the text `now` on disk counted beside

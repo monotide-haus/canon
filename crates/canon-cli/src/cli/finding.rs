@@ -29,7 +29,7 @@ pub struct FindingSettleArgs {
     /// Narrow the list to references to this missing change (repeatable)
     #[arg(long = "change", value_name = "CHANGE_ID", value_parser = crate::finding::parse_change_id)]
     pub change_ids: Vec<ChangeId>,
-    /// Narrow the list to references to this missing review (repeatable)
+    /// Narrow the list to references to this missing review (repeatable), or 8 or more digits of its short number
     #[arg(long = "review", value_name = "REVIEW_ID", value_parser = crate::finding::parse_review_id)]
     pub review_ids: Vec<ReviewId>,
     /// Why the findings are settled (one line, one reason for every finding of the call); required with --commit

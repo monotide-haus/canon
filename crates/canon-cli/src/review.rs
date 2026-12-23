@@ -898,7 +898,7 @@ impl crate::reports::Report for ReviewBriefReport {
 pub(crate) fn plan_digest_of(change: &ChangeId, given: &str) -> Result<String, CliError> {
     let digest = given
         .split_once('=')
-        .filter(|(named, digest)| *named == change.as_str() && digest.starts_with("sha256:"))
+        .filter(|(named, digest)| *named == change.as_str() && crate::short::is_digest(digest))
         .map(|(_, digest)| digest.to_string());
     digest.ok_or_else(|| {
         crate::cli_error::refused(

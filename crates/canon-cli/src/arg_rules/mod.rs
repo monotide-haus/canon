@@ -385,8 +385,8 @@ pub const KEBAB: &str = "^[a-z0-9]+(-[a-z0-9]+)*$";
 pub const SCENARIO_ID: &str = "^[a-z0-9-]+\\.[a-z0-9-]+\\.[0-9]{2,}$";
 /// `<change>#<n>(.<n>)*`.
 pub const TASK_ID: &str = "^[a-z0-9]+(-[a-z0-9]+)*#[0-9]+(\\.[0-9]+)*$";
-/// A ULID: 26 characters of Crockford base32, either case.
-pub const ULID: &str = "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$";
+/// A ULID: 26 characters of Crockford base32, either case; or 8 or more hex digits of its short number ([`crate::short`]).
+pub const ULID: &str = "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$";
 /// A session id: not empty, no leading or trailing white space, no control character.
 pub const SESSION_ID: &str = concat!(
     "^[^\\p{Cc}",

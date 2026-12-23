@@ -416,8 +416,8 @@ ids); the human step comes after it. A policy that no longer matches its approva
    (`.canon/policy.yaml`, written by `canon init`), which is what the gate
    grades the work against.
    - **Show.** `canon briefs get <slug> --body` prints the brief file's bytes
-     as they are and, as its last line, `digest: sha256:<hex>`, the value
-     `briefs approve` records. Send that output to the human's own view; never
+     as they are and, as its last line, `digest: <8 hex digits>`, the short form
+     of the value `briefs approve` records. Send that output to the human's own view; never
      retype or paraphrase the brief into the conversation. In omp, redirect it
      to `out://` (`canon briefs get add-login --body > out://add-login`).
      `out://` is off for subagents and non-TUI sessions (the redirect then
@@ -445,9 +445,9 @@ ids); the human step comes after it. A policy that no longer matches its approva
 5. **Record the answer you were given.** Run `briefs approve` with the relay
    option: `canon briefs approve add-login --approver <their name> --note "<their
    answer, as they gave it>" --relayed-via <ask|AskUserQuestion|chat> --relay-ref <source> --actor
-   <your actor id> --digest add-login=<the digest you showed>` (several slugs:
-   one `--digest <slug>=<digest>` each, one answer for all, nothing written if
-   any is refused). `--actor` may be `CANON_ACTOR` instead. The record keeps
+   <your actor id>` (several slugs take one answer, nothing written if any is
+   refused; canon takes each brief as `briefs get --body` showed it, so there is
+   no digest to copy). `--actor` may be `CANON_ACTOR` instead. The record keeps
    their name and words and says that you, with your role and actor, recorded
    them through that tool: the `Approved:` line gains `(relayed by <role>
    <actor> via <tool>)`, which is outside the digest, and `status`, `brief

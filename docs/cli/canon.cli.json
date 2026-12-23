@@ -214,7 +214,7 @@
               "valueName": "RUN_ID"
             },
             "domain": {
-              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$"
+              "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$"
             },
             "help": "RunId (ULID) of the run that produced this evidence",
             "name": "run",
@@ -2689,9 +2689,9 @@
           "actor",
           {
             "domain": {
-              "pattern": "^[^=]+=sha256:[^\u0000]*$"
+              "pattern": "^[^=]+=(sha256:[^\u0000]*|[0-9a-fA-F]{8,63})$"
             },
-            "help": "The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it",
+            "help": "The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it",
             "name": "digest",
             "repeatable": true,
             "x-canon": {
@@ -3697,9 +3697,9 @@
                 "type": "boolean"
               },
               "digest": {
-                "description": "The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it",
+                "description": "The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it",
                 "items": {
-                  "pattern": "^[^=]+=sha256:[^\u0000]*$",
+                  "pattern": "^[^=]+=(sha256:[^\u0000]*|[0-9a-fA-F]{8,63})$",
                   "type": "string"
                 },
                 "type": "array"
@@ -9531,7 +9531,7 @@
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
             },
-            "help": "Context pack id (sha256:<64 hex digits>)",
+            "help": "Context pack id (sha256:<64 hex digits>), or 8 or more digits of its short number",
             "name": "id",
             "required": true
           },
@@ -9797,7 +9797,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "Context pack id (sha256:<64 hex digits>)",
+                "description": "Context pack id (sha256:<64 hex digits>), or 8 or more digits of its short number",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
@@ -9970,7 +9970,7 @@
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
             },
-            "help": "Context pack id (sha256:<64 hex digits>)",
+            "help": "Context pack id (sha256:<64 hex digits>), or 8 or more digits of its short number",
             "name": "id",
             "required": true
           },
@@ -10095,7 +10095,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "Context pack id (sha256:<64 hex digits>)",
+                "description": "Context pack id (sha256:<64 hex digits>), or 8 or more digits of its short number",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
@@ -14280,7 +14280,7 @@
               },
               "run": {
                 "description": "RunId (ULID) of the run that produced this evidence",
-                "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
               "scenario": {
@@ -15431,7 +15431,7 @@
               },
               "run": {
                 "description": "RunId (ULID) of the run that produced this evidence",
-                "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
               "session": {
@@ -15697,9 +15697,9 @@
               "valueName": "RUN_ID"
             },
             "domain": {
-              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$"
+              "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$"
             },
-            "help": "The dispatch run the approved work belongs to",
+            "help": "The dispatch run the approved work belongs to, or 8 or more digits of its short number",
             "name": "run",
             "x-canon": {
               "option": "--run"
@@ -16033,8 +16033,8 @@
                 "type": "string"
               },
               "run": {
-                "description": "The dispatch run the approved work belongs to",
-                "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                "description": "The dispatch run the approved work belongs to, or 8 or more digits of its short number",
+                "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
               "scenario": {
@@ -17040,7 +17040,7 @@
               },
               "run": {
                 "description": "RunId (ULID) of the run that produced this evidence",
-                "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
               "scenario": {
@@ -19023,7 +19023,7 @@
               "valueName": "REVIEW_ID"
             },
             "domain": {
-              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$"
+              "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$"
             },
             "help": "The review this finding came out of: the review id `canon reviews scenario` or `canon reviews change` printed. Refused when no review in the ledger or the archive carries it; a close copies it",
             "name": "review",
@@ -19639,7 +19639,7 @@
               },
               "review": {
                 "description": "The review this finding came out of: the review id `canon reviews scenario` or `canon reviews change` printed. Refused when no review in the ledger or the archive carries it; a close copies it",
-                "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
               "role": {
@@ -20202,9 +20202,9 @@
               "valueName": "REVIEW_ID"
             },
             "domain": {
-              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$"
+              "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$"
             },
-            "help": "Narrow the list to references to this missing review (repeatable)",
+            "help": "Narrow the list to references to this missing review (repeatable), or 8 or more digits of its short number",
             "name": "review",
             "repeatable": true,
             "x-canon": {
@@ -20932,9 +20932,9 @@
                 "type": "string"
               },
               "review": {
-                "description": "Narrow the list to references to this missing review (repeatable)",
+                "description": "Narrow the list to references to this missing review (repeatable), or 8 or more digits of its short number",
                 "items": {
-                  "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                  "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                   "type": "string"
                 },
                 "type": "array"
@@ -23353,9 +23353,9 @@
               "valueName": "RUN_ID"
             },
             "domain": {
-              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$"
+              "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$"
             },
-            "help": "Attribute this pass's trajectories to a dispatched run (a RunId minted by `canon runs create`)",
+            "help": "Attribute this pass's trajectories to a dispatched run (a RunId minted by `canon runs create`), or 8 or more digits of its short number",
             "name": "run",
             "x-canon": {
               "option": "--run"
@@ -23808,8 +23808,8 @@
                 "type": "string"
               },
               "run": {
-                "description": "Attribute this pass's trajectories to a dispatched run (a RunId minted by `canon runs create`)",
-                "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                "description": "Attribute this pass's trajectories to a dispatched run (a RunId minted by `canon runs create`), or 8 or more digits of its short number",
+                "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
               "watch": {
@@ -32557,9 +32557,9 @@
           },
           {
             "domain": {
-              "pattern": "^[^=]+=sha256:[^\u0000]*$"
+              "pattern": "^[^=]+=(sha256:[^\u0000]*|[0-9a-fA-F]{8,63})$"
             },
-            "help": "The digest of the brief the reviewer read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits where it is a text shown here or committed; needed only for a text shown elsewhere. Without it the review binds to the text `canon briefs get <change> --body` showed the reviewing session. A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused",
+            "help": "The digest of the brief the reviewer read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed; needed only for a text shown elsewhere. Without it the review binds to the text `canon briefs get <change> --body` showed the reviewing session. A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused",
             "name": "digest",
             "x-canon": {
               "option": "--digest"
@@ -32932,8 +32932,8 @@
                 "type": "string"
               },
               "digest": {
-                "description": "The digest of the brief the reviewer read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits where it is a text shown here or committed; needed only for a text shown elsewhere. Without it the review binds to the text `canon briefs get <change> --body` showed the reviewing session. A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused",
-                "pattern": "^[^=]+=sha256:[^\u0000]*$",
+                "description": "The digest of the brief the reviewer read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed; needed only for a text shown elsewhere. Without it the review binds to the text `canon briefs get <change> --body` showed the reviewing session. A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused",
+                "pattern": "^[^=]+=(sha256:[^\u0000]*|[0-9a-fA-F]{8,63})$",
                 "type": "string"
               },
               "escalation": {
@@ -34576,9 +34576,9 @@
               "valueName": "RUN_ID"
             },
             "domain": {
-              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$"
+              "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$"
             },
-            "help": "RunId (ULID) of the run that dispatched this one",
+            "help": "RunId (ULID) of the run that dispatched this one, or 8 or more digits of its short number",
             "name": "parentRun",
             "x-canon": {
               "option": "--parent-run"
@@ -34931,8 +34931,8 @@
                 "type": "string"
               },
               "parentRun": {
-                "description": "RunId (ULID) of the run that dispatched this one",
-                "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                "description": "RunId (ULID) of the run that dispatched this one, or 8 or more digits of its short number",
+                "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
               "promptBundle": {
@@ -35296,7 +35296,7 @@
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
             },
-            "help": "The RunId (ULID) minted by `canon runs create`",
+            "help": "The RunId (ULID) minted by `canon runs create`, or 8 or more digits of its short number",
             "name": "id",
             "required": true
           },
@@ -35545,7 +35545,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "The RunId (ULID) minted by `canon runs create`",
+                "description": "The RunId (ULID) minted by `canon runs create`, or 8 or more digits of its short number",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
@@ -41272,7 +41272,7 @@
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
             },
-            "help": "The StrategyId (ULID) whose approval payload to print",
+            "help": "The StrategyId (ULID) whose approval payload to print, or 8 or more digits of its short number",
             "name": "id",
             "required": true
           },
@@ -41504,7 +41504,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "The StrategyId (ULID) whose approval payload to print",
+                "description": "The StrategyId (ULID) whose approval payload to print, or 8 or more digits of its short number",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
@@ -41680,7 +41680,7 @@
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
             },
-            "help": "The StrategyId (ULID) to promote",
+            "help": "The StrategyId (ULID) to promote, or 8 or more digits of its short number",
             "name": "id",
             "required": true
           },
@@ -41984,7 +41984,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "The StrategyId (ULID) to promote",
+                "description": "The StrategyId (ULID) to promote, or 8 or more digits of its short number",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
@@ -42095,7 +42095,7 @@
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
             },
-            "help": "The StrategyId (ULID) to roll back",
+            "help": "The StrategyId (ULID) to roll back, or 8 or more digits of its short number",
             "name": "id",
             "required": true
           },
@@ -42462,7 +42462,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "The StrategyId (ULID) to roll back",
+                "description": "The StrategyId (ULID) to roll back, or 8 or more digits of its short number",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },

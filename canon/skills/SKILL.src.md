@@ -37,7 +37,7 @@ a feature, a one-line request included. A human is needed once per scope:
   approves the brief and the policy, `.canon/policy.yaml`, which is what
   the gate grades the work against. The human may also approve it on the `canon dashboard` briefs page; you never use that form.
   1. **Show** with `canon briefs get <slug> --body`: the brief file's bytes and,
-     last, `digest: sha256:<hex>`. Send it to the human's own view without
+     last, `digest: <8 hex digits>`. Send it to the human's own view without
      retyping it (omp: redirect it to `out://`, which is off for subagents and
      non-TUI sessions and caps at 64 KiB; there, and in a harness with no such
      channel, leave the tool output visible). A subagent has no question tool:
@@ -368,6 +368,15 @@ canon findings create --input '[{"change":"add-login","round":1,"seq":1,"severit
 
 `--input` never carries `--commit` or `--plan-digest`, and the destructive
 leaves below take one object only.
+
+### Short numbers
+
+A text answer shows a commit or digest as its first 8 hex digits, and a review,
+run, event or strategy id as the first 8 hex of the SHA-256 of the id. Give that
+number back: every command that names one takes 8 or more of those digits and
+records the long value. A number that names several is refused with the
+candidates. `--json` and the records hold the long values. A plan digest, a
+command for git and an id you paste into a file stay whole.
 
 ### Preview, then `--commit`
 

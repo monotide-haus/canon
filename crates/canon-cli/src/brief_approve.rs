@@ -1456,7 +1456,7 @@ pub(crate) fn shown_digests(entries: &[String]) -> Result<BTreeMap<String, Strin
     for entry in entries {
         let Some((change, digest)) = entry
             .split_once('=')
-            .filter(|(c, d)| !c.is_empty() && d.starts_with("sha256:"))
+            .filter(|(c, d)| !c.is_empty() && crate::short::is_digest(d))
         else {
             return Err(crate::cli_error::refused("INPUT_INVALID", "--digest takes `<change>=<sha256:digest>`").reason("INVALID_VALUE").field("/digest").hint(atip::Hint::text("copy the change id and the `digest:` line `canon briefs get <change> --body` printed")));
         };

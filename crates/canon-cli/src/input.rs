@@ -240,7 +240,11 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
             }
             fail(error, &label)
         }
-        Ok(atip::Received::One(request)) => {
+        Ok(atip::Received::One(mut request)) => {
+            // A short number stands for the long id from here on (ATIP-0056).
+            if let Err(error) = crate::short::expand(&operation, &mut request) {
+                return fail(error, &label);
+            }
             crate::call::record(&operation, &request);
             Read::One(
                 std::iter::once(program)

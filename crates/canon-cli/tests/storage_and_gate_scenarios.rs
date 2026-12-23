@@ -1266,7 +1266,7 @@ fn policy_expressions_33_policy_show_reports_the_policy_digest_and_whether_its_a
     let human = canon_in(repo, &["policy", "get"]);
     assert_eq!(human.status.code(), Some(0));
     assert!(
-        text(&human).contains(&format!("digest: {digest}"))
+        text(&human).contains(&format!("digest: {}", &digest["sha256:".len()..][..8]))
             && text(&human).contains("approval: unapproved"),
         "{}",
         text(&human)

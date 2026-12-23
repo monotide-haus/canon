@@ -31,7 +31,8 @@ fn run_context_pack_add(args: ContextPackAddArgs) -> ExitCode {
             if json {
                 crate::json_out::data("context-packs create", &pack);
             } else {
-                println!("{}", pack.id);
+                // Pasted into a response file, where the whole id is what stands.
+                std::println!("{}", pack.id);
             }
             ExitCode::SUCCESS
         }
@@ -53,7 +54,8 @@ fn run_context_pack_show(repo: &std::path::Path, id: &str, json: bool) -> ExitCo
             if json {
                 crate::json_out::data("context-packs get", &pack);
             } else {
-                println!("{}", pack.id);
+                // Pasted into a response file, where the whole id is what stands.
+                std::println!("{}", pack.id);
             }
             ExitCode::SUCCESS
         }

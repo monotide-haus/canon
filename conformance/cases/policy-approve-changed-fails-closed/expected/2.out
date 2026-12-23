@@ -4,7 +4,7 @@ policy: .canon/policy.yaml
   require_cases: <none>
   require_review: <absent>
   level: custom
-warning: policy changed since approval: .canon/policy.yaml is sha256:7afcb13ce4a4ffbcf8d8a63e50afd579206e9aaaa79ff005389af75eb6a7b0ab, but `alice` approved sha256:6105250ca5b6fe06d67d0342f24d3458a5831469d54f1ad4533cf360bc19570e at <ts>; a human reviews it and runs `canon policy approve --approver <who>`
+warning: policy changed since approval: .canon/policy.yaml is 7afcb13c, but `alice` approved 6105250c at <ts>; a human reviews it and runs `canon policy approve --approver <who>`
 
 subjects (0):
 

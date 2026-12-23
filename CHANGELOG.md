@@ -8,6 +8,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 - `canon briefs approve --relayed-via` and `canon reviews brief` no longer need `--digest` (`canon-0-62-2-machine-digests`). `canon briefs get <change> --body` notes which text it showed to which session, and the next call takes it: the same text is recorded as before, a changed one is refused. A review takes only the text its own session was shown. A relayed approval from a session that was shown none takes the text of the work tree when it was shown only one. `--digest` stays for a text shown on another host, and takes a digest by its first eight or more hex digits where the text it begins was shown here or is committed, and begins no other such text. Both answers name the brief's title beside the digest.
 - The notes are kept in the git directory of the work tree and are never tracked. Outside git, or where they cannot be written, canon asks for the digest as before.
+- Text answers show short values (`canon-0-62-3-short-numbers`): a commit or digest as its first 8 hex digits without `sha256:`, a review, run, event or strategy id as the first 8 hex of the SHA-256 of the id. Every command that names one of these takes 8 or more of those digits and records the long value; a number that names several is refused with the candidates. A short `--digest` counts only for a text shown here or committed. Records and `--json` keep the long values, and a plan digest, a command for git and a value pasted into a file stay whole.
 
 ## 0.62.1 (2026-12-24)
 

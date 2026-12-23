@@ -2,7 +2,7 @@ canon reviews scenario: pinned cart.add.01 at scenario digest a9ae86ece48f and t
 canon reviews scenario: pinned cart.add.02 at scenario digest af9a434f41ba and the verdict and checks of its 0 role(s) of evidence; the review counts only while they are unchanged
 canon reviews scenario: pinned cart.add.03 at scenario digest 33fd58bf82fc and the verdict and checks of its 0 role(s) of evidence; the review counts only while they are unchanged
 canon reviews scenario: artifact store holds 1 bound file(s) under .canon/artifacts/sha256/ (1 newly stored) — commit them with the ledger
-canon reviews scenario: wrote kind=review/root_scenario_cart.add.01_<digest8>.json (new) — written directly; nothing to promote; review id <ulid> of cart.add.01
-canon reviews scenario: wrote kind=review/root_scenario_cart.add.02_<digest8>.json (new) — written directly; nothing to promote; review id <ulid> of cart.add.02
-canon reviews scenario: wrote kind=review/root_scenario_cart.add.03_<digest8>.json (new) — written directly; nothing to promote; review id <ulid> of cart.add.03
+canon reviews scenario: wrote kind=review/root_scenario_cart.add.01_<digest8>.json (new) — written directly; nothing to promote; review id <short> of cart.add.01
+canon reviews scenario: wrote kind=review/root_scenario_cart.add.02_<digest8>.json (new) — written directly; nothing to promote; review id <short> of cart.add.02
+canon reviews scenario: wrote kind=review/root_scenario_cart.add.03_<digest8>.json (new) — written directly; nothing to promote; review id <short> of cart.add.03
 next: canon subjects create --id <id> --domain <domain> --title "<title>" --actor <unit> --session <session> — no subject exists yet; a subject is the unit status, review and shipping track (+1 more)

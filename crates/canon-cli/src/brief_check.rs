@@ -4039,7 +4039,11 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     } else {
         "\n"
     };
-    let _ = writeln!(out, "{text}{tail}digest: {digest}");
+    let _ = writeln!(
+        out,
+        "{text}{tail}digest: {}",
+        crate::short::of_hash(&digest)
+    );
     0
 }
 
