@@ -9,6 +9,8 @@ use canon_gate::staleness::Unresolvable;
 use canon_model::paths;
 use canon_model::server::serves;
 
+use crate::remote::client::answers_anywhere;
+
 /// Whether a canon server runs this call: it says so on every call, a person's and its own included. The token's name
 /// (`CANON_TOKEN_NAME`) does not: it says who writes, and only an agent has one.
 pub(crate) fn served() -> bool {
@@ -30,7 +32,8 @@ pub(crate) fn or<'a>(local: &'a str, remote: &'a str) -> &'a str {
     }
 }
 
-/// Whether the caller can run `command` where they are: a server's caller is offered no command line it does not serve.
+/// Whether the caller can run `command` where they are: a server's caller is offered what the server serves and what the
+/// client answers on their own machine, and no other command line.
 pub(crate) fn runs(command: &str) -> bool {
     if !served() {
         return true;
@@ -40,10 +43,10 @@ pub(crate) fn runs(command: &str) -> bool {
         .unwrap_or(command)
         .split_whitespace();
     let first = words.next().unwrap_or_default();
-    serves(first)
-        && words
-            .next()
-            .is_none_or(|second| serves(&format!("{first}.{second}")))
+    let second = words.next().map(|second| format!("{first}.{second}"));
+    answers_anywhere(first)
+        || second.as_deref().is_some_and(answers_anywhere)
+        || (serves(first) && second.as_deref().is_none_or(serves))
 }
 
 /// What `canon status` and the gate say of evidence whose base commit could not be read: a server's caller has no clone
@@ -62,77 +65,81 @@ pub(crate) fn unresolvable(cells: &Unresolvable) -> String {
     )
 }
 
-/// A sentence of canon's gate, fixes and crates in a server's words. They are written for a folder: where one sends its
-/// reader to git, a checkout, `canon migrate` or a record file, a server's caller is told what to do, or who can.
+/// What `canon-gate` and `canon-fmt` write for a folder, and what a server says of it: those crates cannot know which of
+/// the two runs them. No replacement holds what it replaces, so a sentence reads the same said twice. A test holds each
+/// sentence to its crate.
+const GATE_SAID: &[(&str, &str)] = &[
+    (
+        "`canon migrate` rewrites it only if it can show the review is still current; otherwise review",
+        "review",
+    ),
+    (
+        ": `canon migrate` rewrites it only if it can show the review is still current",
+        "",
+    ),
+    (" commits behind HEAD", " commits behind the commit judged"),
+    ("the .feature file's", "the feature text's"),
+    (
+        "is verified against the working tree only",
+        "is not in the artifact store",
+    ),
+    (
+        "git did not give the code tree now",
+        "the server could not read the code of the commit",
+    ),
+    (
+        "run canon inside the git work tree and check `git status` works there",
+        "whoever runs the server checks its repository",
+    ),
+    (
+        "says its work tree differed from HEAD",
+        "says its files differed from its commit",
+    ),
+    ("from a clean checkout", "from a CI job with nothing uncommitted"),
+    (
+        "git gave no answer about commit",
+        "the server could not read commit",
+    ),
+    (
+        "resolve the fork in `.canon/ledger/kind=scenario_state/`",
+        "whoever runs the server resolves the fork",
+    ),
+    (
+        "remove the cyclic record in `.canon/ledger/kind=scenario_state/`",
+        "whoever runs the server removes the cyclic record",
+    ),
+    ("so fix or restore it", "so whoever runs the server restores it"),
+    (
+        "fix or remove the record",
+        "whoever runs the server repairs the record",
+    ),
+    (
+        "and remove its colliding record file",
+        "and have whoever runs the server remove its colliding record",
+    ),
+    (
+        "fix it or remove it —",
+        "fix it or remove it in the policy (`canon texts put .canon~policy.yaml`) —",
+    ),
+    (
+        "fix the tag (",
+        "fix the tag in its feature text (`canon texts put`) (",
+    ),
+    (
+        "copy the one from git history, or from a sibling scenario in the same file",
+        "copy the one of a sibling scenario in the same text",
+    ),
+];
+
+/// A sentence of canon's gate and formatter in a server's words: where one sends its reader to git, a checkout,
+/// `canon migrate` or a record file, a server's caller is told what to do, or who can.
 pub(crate) fn gate_said(line: String) -> String {
     if !served() {
         return line;
     }
-    // No replacement holds what it replaces, so a sentence reads the same said twice.
-    [
-        (
-            "`canon migrate` rewrites it only if it can show the review is still current; otherwise review",
-            "review",
-        ),
-        (
-            ": `canon migrate` rewrites it only if it can show the review is still current",
-            "",
-        ),
-        (" commits behind HEAD", " commits behind the commit judged"),
-        ("the .feature file's", "the feature text's"),
-        (
-            "is verified against the working tree only",
-            "is not in the artifact store",
-        ),
-        (
-            "git did not give the code tree now",
-            "the server could not read the code of the commit",
-        ),
-        (
-            "run canon inside the git work tree and check `git status` works there",
-            "whoever runs the server checks its repository",
-        ),
-        (
-            "says its work tree differed from HEAD",
-            "says its files differed from its commit",
-        ),
-        ("from a clean checkout", "from a CI job with nothing uncommitted"),
-        (
-            "git gave no answer about commit",
-            "the server could not read commit",
-        ),
-        (
-            "resolve the fork in `.canon/ledger/kind=scenario_state/`",
-            "whoever runs the server resolves the fork",
-        ),
-        (
-            "remove the cyclic record in `.canon/ledger/kind=scenario_state/`",
-            "whoever runs the server removes the cyclic record",
-        ),
-        ("so fix or restore it", "so whoever runs the server restores it"),
-        (
-            "fix or remove the record",
-            "whoever runs the server repairs the record",
-        ),
-        (
-            "and remove its colliding record file",
-            "and have whoever runs the server remove its colliding record",
-        ),
-        (
-            "fix it or remove it —",
-            "fix it or remove it in the policy (`canon texts put .canon~policy.yaml`) —",
-        ),
-        (
-            "fix the tag (",
-            "fix the tag in its feature text (`canon texts put`) (",
-        ),
-        (
-            "copy the one from git history, or from a sibling scenario in the same file",
-            "copy the one of a sibling scenario in the same text",
-        ),
-    ]
-    .iter()
-    .fold(line, |line, (here, there)| line.replace(here, there))
+    GATE_SAID
+        .iter()
+        .fold(line, |line, (here, there)| line.replace(here, there))
 }
 
 /// The violations of a gate in a server's words ([`gate_said`]).
@@ -144,14 +151,18 @@ pub(crate) fn violations(found: &mut [canon_gate::Violation]) {
     }
 }
 
+/// The rule of `canon-gate`'s risk advisory that names `brief.md`, and the folder its other one names; held by a test.
+const APPROVAL_LINE_RULE: &str = "approval-line-missing";
+const OPS_WITNESS: &str = ".canon/migrate/ops/";
+
 /// What a risk advisory says of `subject`: a server's caller has no `brief.md` and repairs no operation.
 pub(crate) fn risk_detail(rule: &str, subject: &str, detail: String) -> String {
     if !served() {
         return detail;
     }
     match rule {
-        "approval-line-missing" => format!("approved change `{subject}` has no matching `Approved:` display line in its brief (`canon briefs get {subject} --body` reads it)"),
-        _ if detail.contains(".canon/") => format!("operation `{subject}` has no promoted preservation_event; whoever runs the server repairs it"),
+        APPROVAL_LINE_RULE => format!("approved change `{subject}` has no matching `Approved:` display line in its brief (`canon briefs get {subject} --body` reads it)"),
+        _ if detail.contains(OPS_WITNESS) => format!("operation `{subject}` has no promoted preservation_event; whoever runs the server repairs it"),
         _ => detail,
     }
 }
@@ -198,13 +209,14 @@ pub(crate) fn wrote(path: &str) -> String {
     }
 }
 
-/// `text`, which says where a human approves a brief: on a server that is its web page, not a dashboard of one's own.
-pub(crate) fn approval_page(text: String) -> String {
-    if served() {
-        text.replace("on `canon dashboard`", "on the server's web page")
-    } else {
-        text
-    }
+/// Where a human approves a brief without an agent: on a server that is its web page, not a dashboard of one's own.
+pub(crate) fn approval_place() -> &'static str {
+    or("on `canon dashboard`", "on the server's web page")
+}
+
+/// A hint that asks for a hand on the server's files: a caller has none of them, so it is for whoever runs the server.
+pub(crate) fn operators(hint: &str) -> Cow<'_, str> {
+    named(hint, || format!("tell whoever runs the server: {hint}"))
 }
 
 /// ` in <what to change>`, for a sentence that names no file in a folder; empty there.
@@ -250,5 +262,54 @@ fn how_to_edit(path: &str) -> String {
     match id {
         Some(id) => format!("the text `{id}` (read it with `canon texts get {id}`, save it with `canon texts put {id} --content <text> --expected <sha256>`)"),
         None => "the text (`canon texts list` names its id; read it with `canon texts get <id>`, save it with `canon texts put <id> --content <text> --expected <sha256>`)".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{APPROVAL_LINE_RULE, GATE_SAID, OPS_WITNESS};
+    use std::path::Path;
+
+    /// The source under `dir` without its comments and unit tests, a string literal continued over lines joined.
+    fn written(dir: &Path, into: &mut String) {
+        for entry in std::fs::read_dir(dir).expect("a source folder") {
+            let path = entry.expect("a source entry").path();
+            if path.is_dir() {
+                written(&path, into);
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).expect("a source file");
+            let code = source.split("\n#[cfg(test)]").next().unwrap_or_default();
+            let mut continued = false;
+            for line in code.lines() {
+                let line = if continued { line.trim_start() } else { line };
+                if line.trim_start().starts_with("//") {
+                    continue;
+                }
+                continued = line.ends_with('\\');
+                into.push_str(line.strip_suffix('\\').unwrap_or(line));
+                if !continued {
+                    into.push('\n');
+                }
+            }
+        }
+    }
+
+    /// A server's wording of what another crate writes is found by the sentence itself: a change at the source that this
+    /// module does not follow turns this red.
+    #[test]
+    fn every_replaced_sentence_is_still_written_by_its_crate() {
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut sources = String::new();
+        for name in ["canon-gate", "canon-fmt"] {
+            written(&crates.join(name).join("src"), &mut sources);
+        }
+        let held = GATE_SAID
+            .iter()
+            .map(|(here, _)| *here)
+            .chain([APPROVAL_LINE_RULE, OPS_WITNESS]);
+        for here in held {
+            assert!(sources.contains(here), "no crate writes {here:?} any more");
+        }
     }
 }

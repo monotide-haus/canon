@@ -234,7 +234,7 @@ pub(crate) fn run_fmt(
         // A corpus root that is not a directory holds no files to find wrong: it must not read as clean.
         if !resolved.is_dir() {
             let error = crate::read_cause::repo_io_error(format!("`{}` is not a directory, so there is no corpus to check", resolved.display()))
-                .field("DIR").hint(atip::Hint::text("pass the corpus directory, e.g. `canon format .canon/specs`, relative to the current directory or to --repo"));
+                .field("DIR").hint(atip::Hint::text(crate::served::or("pass the corpus directory, e.g. `canon format .canon/specs`, relative to the current directory or to --repo", "pass the corpus directory, e.g. `canon format .canon/specs`, relative to the repository's root")));
             return ExitCode::from(error.emit("canon format", json));
         }
         check("dir", dir.display().to_string(), &resolved, &mut coverage);

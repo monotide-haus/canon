@@ -738,10 +738,11 @@ impl BriefStatus {
 
     /// The re-approval advice for a digest-less or changed approval: the human's call, never the agent's.
     pub fn record_digest_hint(&self) -> String {
-        crate::served::approval_page(format!(
-            "show the human the brief (`canon briefs get {0} --body`), ask them, and on their explicit approval record it with `canon briefs approve {0} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves on `canon dashboard`); never unset your role to run it",
-            self.change.as_deref().unwrap_or("<change>")
-        ))
+        format!(
+            "show the human the brief (`canon briefs get {0} --body`), ask them, and on their explicit approval record it with `canon briefs approve {0} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves {page}); never unset your role to run it",
+            self.change.as_deref().unwrap_or("<change>"),
+            page = crate::served::approval_place(),
+        )
     }
 
     /// How the human's answer is recorded, for an enforced brief: the human runs the call.
@@ -749,8 +750,8 @@ impl BriefStatus {
         if self.changed {
             return self.record_digest_hint();
         }
-        let call = format!("show the human the brief (`canon briefs get {0} --body`), ask them, and on their explicit approval record it with `canon briefs approve {0} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves on `canon dashboard`); never unset your role to run it", self.change.as_deref().unwrap_or("<change>"));
-        crate::served::approval_page(format!("when they answer, {call}"))
+        let call = format!("show the human the brief (`canon briefs get {0} --body`), ask them, and on their explicit approval record it with `canon briefs approve {0} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves {page}); never unset your role to run it", self.change.as_deref().unwrap_or("<change>"), page = crate::served::approval_place());
+        format!("when they answer, {call}")
     }
 }
 
@@ -1130,7 +1131,7 @@ pub fn approve_all_call(blockers: &[&BriefStatus]) -> String {
         .filter_map(|b| b.change.as_deref())
         .collect::<Vec<_>>()
         .join(" ");
-    crate::served::approval_page(format!("show the human each brief (`canon briefs get <change> --body`), ask them, and on their explicit approval record it with `canon briefs approve {ids} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves on `canon dashboard`); never unset your role to run it"))
+    format!("show the human each brief (`canon briefs get <change> --body`), ask them, and on their explicit approval record it with `canon briefs approve {ids} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves {page}); never unset your role to run it", page = crate::served::approval_place())
 }
 
 /// When `subject` first adopted a change: the earliest of its own record

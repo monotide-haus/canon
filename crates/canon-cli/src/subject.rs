@@ -667,9 +667,9 @@ pub fn run_new(repo: &Path, new: &NewSubject, actor: Actor, json: bool) -> u8 {
             0
         }
         Err(e) => crate::cli_error::refused("WRITE_FAILED", e.to_string())
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit("canon subjects create", json),
     }
 }
@@ -1686,9 +1686,9 @@ pub fn run_move(
             0
         }
         Err(e) => crate::cli_error::refused("WRITE_FAILED", e.to_string())
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit("canon subjects move", json),
     }
 }

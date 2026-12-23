@@ -423,7 +423,10 @@ fn canonical_repo(repo: &Path) -> Result<PathBuf, BindError> {
     repo.canonicalize().map_err(|e| {
         BindError::io(
             format!("resolve repository root: {e}"),
-            "run canon from inside the repository, or pass --repo <root>",
+            crate::served::or(
+                "run canon from inside the repository, or pass --repo <root>",
+                "whoever runs the server checks its repository",
+            ),
             &e,
         )
     })
@@ -439,7 +442,7 @@ fn hash_artifact(
     let sha256 = canon_gate::artifact_store::sha256_reader(file).map_err(|e| {
         BindError::io(
             format!("read {}: {e}", path.display()),
-            "check the file is readable by this user",
+            crate::served::operators("check the file is readable by this user"),
             &e,
         )
         .on("--artifact")
@@ -853,7 +856,7 @@ fn read_report_file(
     let mut bytes = Vec::new();
     file.take(MAX_REPORT_BYTES + 1)
         .read_to_end(&mut bytes)
-        .map_err(|e| BindError::io(format!("read {}: {e}", path.display()), "check the file is readable by this user and not being written by the test run still", &e))?;
+        .map_err(|e| BindError::io(format!("read {}: {e}", path.display()), crate::served::operators("check the file is readable by this user and not being written by the test run still"), &e))?;
     if bytes.len() as u64 > MAX_REPORT_BYTES {
         return Err(BindError::usage(
             format!(
@@ -1339,7 +1342,7 @@ fn open_report_file(
     let file = canon_store::eio::open(&resolved).map_err(|e| {
         BindError::io(
             format!("open {}: {e}", path.display()),
-            "check the file is readable by this user (permissions) and not locked by another process",
+            crate::served::operators("check the file is readable by this user (permissions) and not locked by another process"),
             &e,
         )
     })?;
@@ -1348,7 +1351,9 @@ fn open_report_file(
         .map_err(|e| {
             BindError::io(
                 format!("stat {}: {e}", path.display()),
-                "check the file is readable by this user (permissions) and still exists",
+                crate::served::operators(
+                    "check the file is readable by this user (permissions) and still exists",
+                ),
                 &e,
             )
         })?
@@ -1396,13 +1401,15 @@ fn open_in_repo(
         .collect::<Vec<_>>()
         .join("/");
     let file = canon_store::eio::open(&resolved)
-        .map_err(|e| BindError::io(format!("open {}: {e}", path.display()), "check the file is readable by this user (permissions) and not locked by another process", &e))?;
+        .map_err(|e| BindError::io(format!("open {}: {e}", path.display()), crate::served::operators("check the file is readable by this user (permissions) and not locked by another process"), &e))?;
     let size = file
         .metadata()
         .map_err(|e| {
             BindError::io(
                 format!("stat {}: {e}", path.display()),
-                "check the file is readable by this user (permissions) and still exists",
+                crate::served::operators(
+                    "check the file is readable by this user (permissions) and still exists",
+                ),
                 &e,
             )
         })?

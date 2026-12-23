@@ -610,7 +610,7 @@ pub fn read_events(repo: &Path, records: &Snapshot) -> Result<Vec<WorkflowEvent>
                     "a stored workflow_event record is malformed: {e}"
                 ))
                 .hint(atip::Hint::text(
-                    "fix or remove the record the message names, then run the command again",
+                    crate::served::or("fix or remove the record the message names, then run the command again", "whoever runs the server repairs the record the message names; then run the command again"),
                 ))
             })
         })

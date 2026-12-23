@@ -588,7 +588,7 @@ fn execute(
         )
         .reason("FORKED_STATE")
         .hint(atip::Hint::text(
-            "inspect `.canon/ledger/kind=scenario_state/` and remove the conflicting duplicate before recording another decision",
+            crate::served::operators("inspect `.canon/ledger/kind=scenario_state/` and remove the conflicting duplicate before recording another decision"),
         )));
     }
 
@@ -626,9 +626,10 @@ fn execute(
                 ),
             )
             .field("/id")
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::or(
                 "check the scenario id against `.feature` files or `canon query --kind evidence`",
-            )));
+                "check the scenario id against `canon query --kind evidence` or the feature texts (`canon texts list`, then `canon texts get <id>`)",
+            ))));
         }
 
         // 3. Supersede-specific validations: no self-supersede, every replacement active, no cycles.
@@ -807,10 +808,10 @@ fn execute(
             persisted.map_err(|e| {
                 let message = format!("failed to record scenario_state: {e}; nothing was written");
                 crate::cli_error::refused(crate::read_cause::write_code_of_text(&message), message)
-                    .hint(atip::Hint::text(format!(
+                    .hint(atip::Hint::text(crate::served::operators(&format!(
                         "check that the ledger directory is writable, then run `{}` again",
                         leaf.command()
-                    )))
+                    ))))
             })?;
             tolerance.say(leaf.command());
             (stored, now)
