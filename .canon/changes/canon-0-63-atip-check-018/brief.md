@@ -80,3 +80,5 @@ canon's CI judges its command line with atip-check 0.10.1. Contract 2.1, which c
 ## Materials
 
 - [Subsystem boundaries](ARCHITECTURE.md#subsystem-boundaries): the command line is the surface agents read.
+
+Approved: journey 2026-12-23T17:40:28Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAHZ8T8N1B9EQWPBH8MBM668)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHZ8T8N1B9EQWPBH8MBM668) (code tree 9c81e4e56367e2c777c8c43aa1ab1afde0a6029f) (brief sha256:23462a8364137f43fdbe0d30bc67c47250187bfcfab4352c0ec10948e437ff4d)
