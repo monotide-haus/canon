@@ -5,13 +5,4 @@ metadata:
   labels: {{- include "canon-remote.labels" . | nindent 4 }}
 data:
   canon-server.yaml: |
-    url: {{ .Values.canonServer.config.url }}
-    forgejo:
-      url: {{ include "canon-remote.forgejoUrl" . }}
-      adminTokenFile: /var/run/canon/admin-token
-      ciAccount: {{ .Values.canonServer.config.ciAccount }}
-      landAccount: {{ .Values.canonServer.config.landAccount }}
-    owners: {{ toJson .Values.canonServer.config.owners }}
-    ci: {{ toJson .Values.canonServer.config.ci }}
-    tokenTtl: {{ .Values.canonServer.config.tokenTtl }}
-    enableTokenTtl: {{ .Values.canonServer.config.enableTokenTtl }}
+    {{- include "canon-remote.settings" . | nindent 4 }}

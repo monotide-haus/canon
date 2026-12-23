@@ -1,86 +1,66 @@
-# canon remote mode. Read docs/remote/install.md first.
+# The canon server. Read docs/remote/install.md first.
 
-canonServer:
-  image:
-    repository: ghcr.io/monotide-haus/canon-server
-    # the server goes out with the CLI of the same version, from the same tag
-    tag: "0.62.3"
-    # `sha256:<digest>` pins the image to the bytes the release pushed (its job summary, "canon-server image"); empty pulls by tag
-    digest: ""
-    pullPolicy: IfNotPresent
-  replicas: 1
-  # The settings file (docs/remote/install.md). `forgejo.url` and `forgejo.adminTokenFile` are set by the chart.
-  config:
-    # where CI and developers reach the canon server; the audience of CI identity tokens
-    url: https://canon.example.com
-    ciAccount: canon-ci
-    landAccount: canon-land
-    # the organizations served, each a Forgejo organization of the same name
-    owners: [acme]
-    ci: [{kind: github-actions}]
-    tokenTtl: 1h
-    enableTokenTtl: 10m
-  # Forgejo's admin user that `prepare` signs in as once; its password is the key `password` of this Secret
-  # (the same Secret the Forgejo chart makes the admin user from: `forgejo.gitea.admin.existingSecret`).
-  admin:
-    username: forgejo-admin
-    existingSecret: canon-remote-forgejo-admin
-  # The Secret `prepare` writes the server's admin token to (key `admin-token`).
-  tokenSecret: canon-remote-server-token
-  service:
-    type: ClusterIP
-    port: 8080
-  resources:
-    requests: {cpu: 50m, memory: 64Mi}
-    limits: {memory: 256Mi}
-  # `sweep` deletes the tokens past their expiry
-  sweep:
-    schedule: "*/5 * * * *"
-  # `backup` writes a git bundle of every records repository to the volume below
-  backup:
-    enabled: false
-    schedule: "17 3 * * *"
-    persistentVolumeClaim: ""
-  kubectlImage: registry.k8s.io/kubectl:v1.34.0
+image:
+  repository: ghcr.io/monotide-haus/canon-server
+  # empty: the chart's own version, the one it was released with
+  tag: ""
+  # `sha256:<digest>` pins the image to the bytes the release pushed (its job summary, "canon-server image")
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
 
-forgejo:
-  image:
-    registry: code.forgejo.org
-    repository: forgejo/forgejo
-    # pinned to the patch release `canon-server check` passed on
-    tag: "17.0.2"
-    rootless: true
-  gitea:
-    admin:
-      existingSecret: canon-remote-forgejo-admin
-    config:
-      server:
-        DISABLE_SSH: true
-        LFS_START_SERVER: false
-      # SQLite by default; for an outside Postgres set DB_TYPE: postgres, HOST, NAME, USER, PASSWD (or `forgejo.gitea.additionalConfigSources`)
-      database:
-        DB_TYPE: sqlite3
-      service:
-        DISABLE_REGISTRATION: true
-        REQUIRE_SIGNIN_VIEW: true
-      # records repositories hold files and history only: the repository features canon does not use are off
-      repository:
-        DISABLED_REPO_UNITS: repo.issues,repo.ext_issues,repo.pulls,repo.wiki,repo.ext_wiki,repo.projects,repo.packages,repo.actions,repo.releases
-        DEFAULT_REPO_UNITS: repo.code
-      packages:
-        ENABLED: false
-      actions:
-        ENABLED: false
-      mailer:
-        ENABLED: false
-  redis-cluster:
-    enabled: false
-  redis:
-    enabled: false
-  postgresql:
-    enabled: false
-  postgresql-ha:
-    enabled: false
-  persistence:
-    enabled: true
-    size: 20Gi
+# The name of every object. Empty: the release's name when it contains `canon-server`, else `<release>-canon-server`.
+fullnameOverride: ""
+
+# The settings file, as docs/remote/install.md lists it. The chart adds the paths: `data`, `backup`, `approversFile`, and the
+# files of `mirror` and `githubApp`, from `secrets` below.
+settings:
+  # the address clients and browsers use
+  url: https://canon.example.com
+  # the GitHub accounts served, each with its code source: `mirror` or `github-app`
+  owners:
+    - {name: acme, code: mirror}
+  mirror:
+    url: https://git.example.com
+  # the single sign-on in front of /web/; without it there are no web pages
+  # signOn: {header: X-Id-Token, emailHeader: X-Auth-Email, issuer: https://id.example.com, audience: canon}
+  # the GitHub App's webhook path (default /webhooks/github)
+  # githubApp: {webhookPath: /webhooks/github}
+  # accept the identity token of a GitHub Actions job for its own repository
+  githubActions: false
+
+# Secrets you made, in the release's namespace: `name` is the Secret, the others are its keys.
+secrets:
+  # needed by an owner with `code: mirror`
+  mirror: {name: "", usernameKey: username, tokenKey: token}
+  # needed with `settings.signOn`: who may approve, `name=sub` entries
+  approvers: {name: "", key: approvers}
+  # needed by an owner with `code: github-app`
+  githubApp: {name: "", appIdKey: app-id, privateKeyKey: private-key.pem, webhookSecretKey: webhook-secret}
+
+# The one copy of the records. Uninstalling the release keeps the volume the chart made.
+storage:
+  size: 20Gi
+  storageClassName: ""
+  # use a volume you made instead
+  existingClaim: ""
+
+# The server writes a backup of every repository here once an hour. Put it on other storage than `storage`.
+backup:
+  enabled: true
+  size: 20Gi
+  storageClassName: ""
+  existingClaim: ""
+
+service:
+  type: ClusterIP
+  port: 8080
+
+resources:
+  requests: {cpu: 250m, memory: 512Mi}
+  limits: {memory: 2Gi}
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

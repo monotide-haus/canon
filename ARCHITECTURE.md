@@ -94,6 +94,12 @@ are code contracts, not merely labels:
   repository's too: the CI job `atip` and `just atip-install` install its
   pre-built npm package `@monotide/atip-check` from the lockfile in
   `tools/atip-check/`.
+- [`canon-server`](crates/canon-server/src/lib.rs) serves canon's operations
+  over HTTP, once per repository; see [the design](docs/design/server.md). It owns one
+  folder per repository, its lock, history and backup, the clone of the
+  product's commits, and who may ask. It judges nothing itself: every
+  operation runs the `canon` binary in that folder. It never depends on
+  `canon-store`, `canon-gate` or `canon-cli`.
 - [`canon-cli`](crates/canon-cli/src/main.rs) is composition and user-facing
   command wiring. Provider-specific skill materialization lives in
   `crates/canon-cli/src/skills.rs`; it does not change the canonical source.
@@ -227,6 +233,13 @@ and strategies are written to the git-backed ledger; live task/handoff/run state
 to `.canon/progress.db`; raw trajectories live in the learn store under
 `.canon/learn/`. `canon-store`'s `placement` resolves the place of a kind, not
 callers branching on a backend.
+
+Records live in the repository, or on a canon server as
+[the design](docs/design/server.md) describes. A repository on a server
+keeps only a `remote:` pointer in `canon.yaml`. The server then holds the one
+copy of its settings and records, in the same layout, and a client keeps none.
+A branch, commit or pull request is a link on a change, never a place where
+records live.
 
 Ingest normalizes external dialects before storage. Gates judge canonical
 evidence. Learn consumes retained trajectory/verdict data and returns
