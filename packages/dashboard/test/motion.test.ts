@@ -9,8 +9,14 @@ import { launchBrowser } from "./browser";
 import { duckdbAvailable, queryJson, sqlLiteral } from "./duckdb-cli";
 import {
   atPartStrength,
+  crossingAt,
+  difference,
   framesUntilStill,
+  holdCrossings,
+  isHeld,
+  look,
   placesOfLast,
+  stepsBack,
   watchFromHere,
   watchFromStart,
 } from "./frames";
@@ -23,6 +29,8 @@ const LONG = "mart_trust_matrix.parquet";
 const scratch = mkdtempSync(join(tmpdir(), "canon-dashboard-motion-"));
 /** A busy machine can draw nothing for the 150 ms something takes to leave, so a step may be played again. */
 const PLAYED = { timeout: 60_000, retry: 2 };
+/** Squares of `look` this near to each other are the same to a reader. */
+const SAME = 16;
 
 let server: Server<undefined>;
 /** The same pages as a browser without transitions between documents reads them: it skips what it does not know. */
@@ -290,7 +298,13 @@ test(
     expect(leaving).not.toEqual([]);
     expect(leaving.filter((one) => one.offered)).toEqual([]);
     expect(first.at(-1)!.cart).toEqual([]);
-    expect(placesOfLast(first, "search").length).toBeGreaterThan(2);
+    // The notice pushes it down, and the room of the card that is gone lets it up: it never turns on either way.
+    const goneAt = first.findIndex((frame) => frame.cart!.length === 0);
+    const down = placesOfLast(first.slice(0, goneAt), "search");
+    const up = placesOfLast(first.slice(goneAt), "search");
+    expect(stepsBack(down, "down")).toEqual([]);
+    expect(stepsBack(up, "up")).toEqual([]);
+    expect(up.length).toBeGreaterThan(2);
     // The room of the card goes only when the card is gone: until then the last one stands as far below it as before.
     const between = first.flatMap(({ cart, search }) =>
       cart!.length > 0 ? [search![0]!.top - cart![0]!.top] : [],
@@ -352,6 +366,7 @@ test(
     for (const name of ["alert", "badge", "tick"])
       expect(atPartStrength(once, name)).not.toEqual([]);
     expect(placesOfLast(once, "search").length).toBeGreaterThan(2);
+    expect(stepsBack(placesOfLast(once, "search"), "down")).toEqual([]);
     expect(once.at(-1)!.tick).toEqual([]);
 
     await watchFromHere(page, BRIEFS);
@@ -407,22 +422,34 @@ test(
     expect(await arrival(page)).toEqual({ isCrossed: true, part: "header" });
     expect(await page.evaluate(() => location.href)).toBe(href);
     await page.waitForSelector("body[data-status='ready']", { timeout: 20_000 });
+
+    // As the screen shows it all through: the name stands as it did, and what crosses is never an empty page.
+    await holdCrossings(page);
+    await open(page, "?snapshot=/live-snapshot/");
+    const name = await page.$eval("header h1", (one) => {
+      const { x, y, width, height } = one.getBoundingClientRect();
+      return { x, y, width, height };
+    });
+    const body = { x: 0, y: 60, width: 1200, height: 600 };
+    const still = await look(page, name);
+    await follow(page, "Briefs");
+    await isHeld(page);
+    for (const ms of [0, 60, 120, 180, 240]) {
+      await crossingAt(page, ms);
+      expect(difference(still, await look(page, name))).toBeLessThan(SAME);
+      const seen = await look(page, body);
+      expect(Math.max(...seen) - Math.min(...seen)).toBeGreaterThan(10);
+    }
     await page.close();
   },
   PLAYED,
 );
 
-/** How fast a page plays its motion: 1 is as it is. */
-async function playAt(page: Page, playbackRate: number): Promise<void> {
-  const session = await page.createCDPSession();
-  await session.send("Animation.enable");
-  await session.send("Animation.setPlaybackRate", { playbackRate });
-}
-
 test(
   "report.dashboard.39 a press made while two pages cross reaches its control, with the key held",
   async () => {
     const page = await newPage();
+    await holdCrossings(page);
     const targets = {
       button: "article button[aria-expanded]",
       checkbox: "article h2 label",
@@ -431,18 +458,10 @@ test(
     };
     for (const [press, target] of Object.entries(targets)) {
       await open(page, "?snapshot=/live-snapshot/");
-      // So slow that the pages still cross when the press is made.
-      await playAt(page, 0.01);
       await follow(page, "Briefs");
       await page.waitForSelector(target);
-      const isCrossing = await page.evaluate(() =>
-        document
-          .getAnimations()
-          .some(({ effect }) =>
-            (effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition"),
-          ),
-      );
-      expect(isCrossing).toBe(true);
+      // The pages still cross when the press is made.
+      await isHeld(page);
       const opened = new Promise((resolve) => browser.once("targetcreated", resolve));
       if (press === "Control") await page.keyboard.down("Control");
       await page.click(target, { button: press === "middle" ? "middle" : "left" });
@@ -500,6 +519,12 @@ test.skipIf(!duckdbAvailable())(
     expect(atPartStrength(left, "notices")).not.toEqual([]);
     // The notice takes its room at once and the card gives its own up when it is gone: two steps, none between.
     expect(placesOfLast(left, "search").length).toBeLessThanOrEqual(3);
+    // And no empty place is left: what stood under the card and its line has moved up by them.
+    const [before, after] = [left[0]!, left.at(-1)!];
+    const room = (before.search![0]!.top - before.cart![0]!.top) / 2;
+    const under = (frame: typeof before) => frame.search![0]!.top - frame.form![0]!.top;
+    expect(Math.abs(under(before) - under(after) - room)).toBeLessThanOrEqual(1);
+    expect(after.overview![0]!.height).toBeLessThan(before.overview![0]!.height - 10);
     await page.close();
     await briefs.close();
   },

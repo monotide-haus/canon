@@ -1,10 +1,8 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { BUILD_TIMEOUT_MS, buildSite, dist, unsupported, website } from "./site";
 
-const website = fileURLToPath(new URL("..", import.meta.url));
 const stylesheet = readFileSync(join(website, "src/styles/motion.css"), "utf8").replace(
   /\/\*[\s\S]*?\*\//g,
   "",
@@ -28,12 +26,7 @@ const allowed = [
 test("website.motion.01: the website's motion writes the design system's times and curves", () => {
   const styled = [...stylesheet.matchAll(/(\d+)ms\s+(cubic-bezier\([^)]*\)|ease[\w-]*|linear)/g)];
   const scripted = [...script.matchAll(/duration: (\d+), easing: "([^"]+)"/g)];
-  // A view transition names its time and its curve in two declarations.
-  const paged = stylesheet.match(
-    /animation-duration: (\d+)ms;\s*animation-timing-function: ([^;]+);/,
-  );
-  expect(paged).not.toBeNull();
-  for (const written of [styled, [...scripted, paged!]]) {
+  for (const written of [styled, scripted]) {
     const pairs = new Set(written.map(([, ms, curve]) => `${ms} ${curve}`));
     expect([...pairs].sort()).toEqual(allowed);
   }
@@ -41,21 +34,6 @@ test("website.motion.01: the website's motion writes the design system's times a
   const times = [...stylesheet.matchAll(/(\d+)ms\b/g)].map(([, ms]) => Number(ms));
   expect(times.filter((ms) => !Object.values(MOTION_MS).includes(ms))).toEqual([]);
 });
-
-// Every `@supports` block, braces matched.
-function unsupported(css: string) {
-  let rest = css;
-  for (let at = rest.indexOf("@supports"); at >= 0; at = rest.indexOf("@supports")) {
-    let depth = 0;
-    let end = rest.indexOf("{", at);
-    for (; end < rest.length; end++) {
-      if (rest[end] === "{") depth++;
-      else if (rest[end] === "}" && --depth === 0) break;
-    }
-    rest = rest.slice(0, at) + rest.slice(end + 1);
-  }
-  return rest;
-}
 
 test("website.motion.02: a browser without the features is given nothing that could leave a thing hidden or held", () => {
   const rest = unsupported(stylesheet);
@@ -71,18 +49,7 @@ test("website.motion.02: a browser without the features is given nothing that co
 });
 
 describe("the built site", () => {
-  const dist = join(website, "dist");
-
-  // Built here, so the pages read are the sources'. A loaded machine takes minutes over it.
-  beforeAll(() => {
-    const build = spawnSync("bun", ["run", "build"], {
-      cwd: website,
-      encoding: "utf8",
-      // `bun test` sets NODE_ENV=test, under which the build leaves the search out.
-      env: { ...process.env, NODE_ENV: "production" },
-    });
-    if (build.status !== 0) throw new Error(build.stdout + build.stderr);
-  }, 600_000);
+  beforeAll(buildSite, BUILD_TIMEOUT_MS);
 
   const html = (path: string) => readFileSync(join(dist, path, "index.html"), "utf8");
   // A page's styles: the sheets it links and the ones written into it.
