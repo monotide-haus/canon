@@ -24,7 +24,7 @@ use canon_server::run::{
 use canon_server::store::Store;
 use canon_server::uploads::Uploads;
 use fixture::{canon, canon_binary, files, git, junit, Fixture, CHANGE, FINDINGS, REPOSITORY};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 /// The change of this file's tests whose brief nobody approved yet.
 const SECOND: &str = "sign-out-page";
@@ -2133,6 +2133,97 @@ fn takes(document: &Value, name: &str) -> bool {
         .any(|argument| argument == name || argument["name"] == name)
 }
 
+/// The schema example of one operation, as a caller of a server sends it.
+struct Example {
+    input: Map<String, Value>,
+    caller: As,
+    /// The files it names, with what they hold.
+    files: &'static [(&'static str, &'static str)],
+}
+
+impl Example {
+    /// The example of `operation`; a record about code is about `commit`.
+    fn of(served: &Served, operation: &str, commit: &str) -> Example {
+        let document = served
+            .catalog
+            .operation(operation)
+            .expect("a served operation");
+        let writes = served
+            .operation(operation)
+            .is_some_and(|facts| facts.writes);
+        let mut input = document["examples"][0]
+            .as_object()
+            .expect("an example")
+            .clone();
+        // what the server asks beyond canon: an agent's approval is a relayed one, and a record about code names its commit
+        if writes && input.contains_key("approver") && takes(document, "relayedVia") {
+            input.insert("relayedVia".into(), "chat".into());
+            input.insert("relayRef".into(), "chat:1".into());
+        }
+        let about_code = ["evidence.", "findings.", "reviews."]
+            .iter()
+            .any(|collection| operation.starts_with(collection));
+        if writes && about_code && takes(document, "rev") {
+            input.insert("rev".into(), commit.into());
+        }
+        let role = match input.get("role").and_then(Value::as_str) {
+            Some("implementer") => "implementer",
+            Some("reviewer") => "reviewer",
+            _ if operation.starts_with("reviews.") || operation.starts_with("findings.") => {
+                "reviewer"
+            }
+            _ => "orchestrator",
+        };
+        let files: &[(&str, &str)] = match operation {
+            "evidence.add-all" => &[(
+                "test-results.xml",
+                "<testsuite><testcase name=\"auth.login.01 signs in\"/></testsuite>",
+            )],
+            "files.put" => &[("out/receipt.json", "{}\n")],
+            _ => &[],
+        };
+        Example {
+            input,
+            caller: As::agent(role, "lead"),
+            files,
+        }
+    }
+
+    /// Writes the files it names into `folder`.
+    fn place_files(&self, folder: &Path) {
+        for (name, text) in self.files {
+            let path = folder.join(name);
+            fs::create_dir_all(path.parent().expect("a folder")).expect("make the folder");
+            fs::write(path, text).expect("write the file");
+        }
+    }
+
+    /// Runs it in `folder` as the server does: the exit code and the answer, without the folder's path.
+    fn in_folder(
+        self,
+        folder: &Path,
+        operation: &str,
+        options: &[&str],
+        commit: &str,
+    ) -> (i32, Value) {
+        let (code, stdout) = canon_in(
+            folder,
+            operation,
+            options,
+            commit,
+            self.caller,
+            &Value::Object(self.input),
+            true,
+        );
+        let place = folder.display().to_string();
+        let stdout = stdout
+            .replace(&format!("{place}/"), "")
+            .replace(&place, ".");
+        let answer = serde_json::from_str(&stdout).expect("canon answers JSON");
+        (code, answer)
+    }
+}
+
 /// One call of `operation` with its schema example, over HTTP and as the same call in `folder`: the server's answer, and
 /// how the two differ. `query` and `options` carry the same control arguments to each side.
 fn example_call(
@@ -2144,57 +2235,20 @@ fn example_call(
     options: &[&str],
     folder: &Path,
 ) -> (Value, Option<String>) {
-    let document = served
-        .catalog
-        .operation(operation)
-        .expect("a served operation");
     let facts = served.operation(operation).expect("a served operation");
-    let mut input = document["examples"][0]
-        .as_object()
-        .expect("an example")
-        .clone();
-    // what the server asks beyond canon: an agent's approval is a relayed one, and a record about code names its commit
-    if facts.writes && input.contains_key("approver") && takes(document, "relayedVia") {
-        input.insert("relayedVia".into(), "chat".into());
-        input.insert("relayRef".into(), "chat:1".into());
-    }
-    let about_code = ["evidence.", "findings.", "reviews."]
+    let mut example = Example::of(served, operation, &moved.main);
+    example.place_files(folder);
+    let uploaded: Vec<(String, &str)> = example
+        .files
         .iter()
-        .any(|collection| operation.starts_with(collection));
-    if facts.writes && about_code && takes(document, "rev") {
-        input.insert("rev".into(), moved.main.as_str().into());
-    }
-    let role = match input.get("role").and_then(Value::as_str) {
-        Some("implementer") => "implementer",
-        Some("reviewer") => "reviewer",
-        _ if operation.starts_with("reviews.") || operation.starts_with("findings.") => "reviewer",
-        _ => "orchestrator",
-    };
-    let caller = As::agent(role, "lead");
-
-    let files: &[(&str, &str)] = match operation {
-        "evidence.add-all" => &[(
-            "test-results.xml",
-            "<testsuite><testcase name=\"auth.login.01 signs in\"/></testsuite>",
-        )],
-        "files.put" => &[("out/receipt.json", "{}\n")],
-        _ => &[],
-    };
-    let uploaded: Vec<(String, &str)> = files
-        .iter()
-        .map(|(name, text)| {
-            let path = folder.join(name);
-            fs::create_dir_all(path.parent().expect("a folder")).expect("make the folder");
-            fs::write(path, text).expect("write the file");
-            (server.upload(text.as_bytes()).0, *name)
-        })
+        .map(|(name, text)| (server.upload(text.as_bytes()).0, *name))
         .collect();
     let uploads: Vec<(&str, &str)> = uploaded
         .iter()
         .map(|(sha256, name)| (sha256.as_str(), *name))
         .collect();
 
-    let http = atip::Step::new(operation, input.clone())
+    let http = atip::Step::new(operation, example.input.clone())
         .to_http(&served.catalog, "")
         .expect("the example has a route");
     let (_, route) = http
@@ -2209,7 +2263,7 @@ fn example_call(
         http.method,
         &format!("{route}{query}"),
         &http.body.unwrap_or(Value::Null),
-        caller,
+        example.caller,
         Form::Envelope,
         key.as_deref(),
         &uploads,
@@ -2224,22 +2278,9 @@ fn example_call(
     }
 
     if let (Some(key), true) = (key, facts.takes_key) {
-        input.insert("idempotencyKey".into(), key.into());
+        example.input.insert("idempotencyKey".into(), key.into());
     }
-    let (_, stdout) = canon_in(
-        folder,
-        operation,
-        options,
-        &moved.main,
-        caller,
-        &Value::Object(input),
-        true,
-    );
-    let place = folder.display().to_string();
-    let stdout = stdout
-        .replace(&format!("{place}/"), "")
-        .replace(&place, ".");
-    let local: Value = serde_json::from_str(&stdout).expect("canon answers JSON");
+    let (_, local) = example.in_folder(folder, operation, options, &moved.main);
     let problem = (said(&answered) != said(&local)).then(|| {
         format!("{operation}{query}: over HTTP {status} {answered}\n  in the folder {local}")
     });
@@ -2260,26 +2301,40 @@ fn unexpected(operation: &str, answered: &Value) -> Option<String> {
     }
 }
 
-#[test]
-fn server_front_24_every_operation_answers_its_schema_example_as_the_folder_does() {
+/// The ids of canon's operations, from its published list.
+fn operations() -> BTreeSet<String> {
     let listed: Value = serde_json::from_str(include_str!("../../../docs/cli/canon.cli.json"))
         .expect("the operation list");
-    let ids: BTreeSet<&str> = listed["answers"]
+    listed["answers"]
         .as_array()
         .expect("answers")
         .iter()
         .filter(|answer| answer["data"]["kind"] == "operation")
         .filter_map(|answer| answer["data"]["operation"].as_str())
-        .collect();
-    let served = Served::new(canon_server::VERSION);
-    let named = |name: &str, id: &str| id == name || (name.ends_with('.') && id.starts_with(name));
+        .map(str::to_string)
+        .collect()
+}
+
+/// Whether an entry `name` of [`NOT_ON_A_SERVER`], an operation or `<collection>.`, means the operation `id`.
+fn is_named(name: &str, id: &str) -> bool {
+    id == name || (name.ends_with('.') && id.starts_with(name))
+}
+
+fn not_on_a_server(id: &str) -> bool {
+    NOT_ON_A_SERVER.iter().any(|(name, _)| is_named(name, id))
+}
+
+/// What `call` finds wrong with every operation of `served`, called in an order in which each example finds the state it
+/// needs: the write whose file the reads speak of, all reads at once, then the other writes one by one. An operation that
+/// is neither served nor listed as none of a server's, or a write without a place in the order, fails the test.
+fn in_story(served: &Served, call: impl Fn(&str) -> Vec<String> + Sync) -> Vec<String> {
+    let ids = operations();
     for id in &ids {
-        let excluded = NOT_ON_A_SERVER.iter().any(|(name, _)| named(name, id));
-        assert_eq!(served.operation(id).is_none(), excluded, "{id}");
+        assert_eq!(served.operation(id).is_none(), not_on_a_server(id), "{id}");
     }
     for (name, _) in NOT_ON_A_SERVER {
         assert!(
-            ids.iter().any(|id| named(name, id)),
+            ids.iter().any(|id| is_named(name, id)),
             "`{name}` is no operation"
         );
     }
@@ -2288,85 +2343,343 @@ fn server_front_24_every_operation_answers_its_schema_example_as_the_folder_does
     }
     let (writes, reads): (Vec<&str>, Vec<&str>) = ids
         .iter()
-        .copied()
+        .map(String::as_str)
         .filter(|id| served.operation(id).is_some())
         .partition(|id| served.operation(id).is_some_and(|facts| facts.writes));
     assert_eq!(
-        writes.iter().copied().collect::<BTreeSet<_>>(),
+        writes.into_iter().collect::<BTreeSet<_>>(),
         WRITES.iter().copied().collect::<BTreeSet<_>>(),
         "every operation that writes has its place in the order"
     );
 
-    let fixture = Fixture::with(story);
-    let main = fixture.main.clone();
-    let moved = imported(fixture, main);
-    let server = serving(&moved);
-    let mut problems = Vec::new();
-
-    let write = |operation: &str, problems: &mut Vec<String>| {
-        let copy = moved.copy(&format!("sweep-{operation}"));
-        let (answered, differs) = example_call(&moved, &server, &served, operation, "", &[], &copy);
-        problems.extend(differs);
-        problems.extend(unexpected(operation, &answered));
-        let document = served.catalog.operation(operation).expect("served");
-        if !takes(document, "planDigest") {
-            return;
-        }
-        // a previewed write is committed with its digest, whether or not canon takes the commit
-        let zeros = format!("sha256:{}", "0".repeat(64));
-        let digest = answered["data"]["planDigest"].as_str().unwrap_or(&zeros);
-        let copy = moved.copy(&format!("sweep-commit-{operation}"));
-        let (_, differs) = example_call(
-            &moved,
-            &server,
-            &served,
-            operation,
-            &format!("?commit=true&planDigest={digest}"),
-            &["--commit", &format!("--plan-digest={digest}")],
-            &copy,
-        );
-        problems.extend(differs);
-    };
-    // the file the reads of `files` speak of
-    write(WRITES[0], &mut problems);
-
-    let folder = moved.folder();
-    let found: Vec<String> = std::thread::scope(|scope| {
+    let mut problems = call(WRITES[0]);
+    let call = &call;
+    problems.extend(std::thread::scope(|scope| {
         let calls: Vec<_> = reads
             .iter()
-            .map(|&operation| {
-                let (moved, server, served, folder) = (&moved, &server, &served, &folder);
-                scope.spawn(move || {
-                    let (answered, differs) =
-                        example_call(moved, server, served, operation, "", &[], folder);
-                    let mut found: Vec<String> = differs.into_iter().collect();
-                    found.extend(unexpected(operation, &answered));
-                    let document = served.catalog.operation(operation).expect("served");
-                    if takes(document, "limit") {
-                        let paged = example_call(
-                            moved,
-                            server,
-                            served,
-                            operation,
-                            "?limit=1",
-                            &["--limit=1"],
-                            folder,
-                        );
-                        found.extend(paged.1);
-                    }
-                    found
-                })
-            })
+            .map(|&operation| scope.spawn(move || call(operation)))
             .collect();
         calls
             .into_iter()
             .flat_map(|call| call.join().expect("a read"))
+            .collect::<Vec<_>>()
+    }));
+    problems.extend(WRITES[1..].iter().flat_map(|operation| call(operation)));
+    problems
+}
+
+#[test]
+fn server_front_24_every_operation_answers_its_schema_example_as_the_folder_does() {
+    let served = Served::new(canon_server::VERSION);
+    let fixture = Fixture::with(story);
+    let main = fixture.main.clone();
+    let moved = imported(fixture, main);
+    let server = serving(&moved);
+    let folder = moved.folder();
+    let problems = in_story(&served, |operation| {
+        let writes = served
+            .operation(operation)
+            .is_some_and(|facts| facts.writes);
+        let place = |name: &str| {
+            if writes {
+                moved.copy(&format!("{name}-{operation}"))
+            } else {
+                folder.clone()
+            }
+        };
+        let called = |query: &str, options: &[&str], folder: &Path| {
+            example_call(&moved, &server, &served, operation, query, options, folder)
+        };
+        let (answered, differs) = called("", &[], &place("sweep"));
+        let mut problems: Vec<String> = differs.into_iter().collect();
+        problems.extend(unexpected(operation, &answered));
+        let document = served.catalog.operation(operation).expect("served");
+        if writes && takes(document, "planDigest") {
+            // a previewed write is committed with its digest, whether or not canon takes the commit
+            let zeros = format!("sha256:{}", "0".repeat(64));
+            let digest = answered["data"]["planDigest"].as_str().unwrap_or(&zeros);
+            let committed = called(
+                &format!("?commit=true&planDigest={digest}"),
+                &["--commit", &format!("--plan-digest={digest}")],
+                &place("sweep-commit"),
+            );
+            problems.extend(committed.1);
+        }
+        if !writes && takes(document, "limit") {
+            problems.extend(called("?limit=1", &["--limit=1"], &folder).1);
+        }
+        problems
+    });
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// The writes that are about one commit and are refused without its name: nobody but the caller knows which it was. A
+/// brief review and a finding of one take the default branch's tip.
+const NAMES_ITS_COMMIT: [&str; 6] = [
+    "evidence.add",
+    "evidence.add-all",
+    "evidence.audit",
+    "findings.create",
+    "reviews.change",
+    "reviews.scenario",
+];
+
+/// The operations no server runs that a caller without a folder can use all the same.
+const WORKS_ANYWHERE: [&str; 6] = [
+    "completion",
+    "login",
+    "logout",
+    "schema",
+    "skills.get",
+    "skills.list",
+];
+
+/// `canon <operation> <options>` of a client in `dir` as `caller`, nothing on `PATH` and only a token in its home: the exit
+/// code, stdout and stderr.
+fn client(
+    moved: &Moved,
+    server: &Server,
+    dir: &Path,
+    caller: As,
+    (operation, options): (&str, &[&str]),
+    stdin: &str,
+) -> (i32, String, String) {
+    let home = moved.fixture.scratch("home");
+    let actor = caller.actor.expect("an actor");
+    let mut child = Command::new(canon_binary())
+        .args(operation.split('.'))
+        .args(options)
+        .current_dir(dir)
+        .env_clear()
+        .env("PATH", home.join("no-programs"))
+        .env("HOME", &home)
+        .env("CANON_SERVER", format!("http://{}", server.address))
+        .env("CANON_REPOSITORY", REPOSITORY)
+        .env("CANON_ROLE", caller.role.expect("a role"))
+        .env("CANON_ACTOR", actor)
+        .env("CANON_SESSION", format!("{actor}-1"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("start the client");
+    child
+        .stdin
+        .take()
+        .expect("a pipe")
+        .write_all(stdin.as_bytes())
+        .expect("send the input");
+    let output = child.wait_with_output().expect("wait for the client");
+    (
+        output.status.code().expect("an exit code"),
+        String::from_utf8(output.stdout).expect("UTF-8"),
+        String::from_utf8(output.stderr).expect("UTF-8"),
+    )
+}
+
+/// Whether `text` holds `words` as whole words.
+fn holds(text: &str, words: &str) -> bool {
+    let inside = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    text.match_indices(words).any(|(at, _)| {
+        !text[..at].ends_with(inside) && !text[at + words.len()..].starts_with(inside)
+    })
+}
+
+/// Every sentence of `value`: its strings of more than one word.
+fn sentences(value: &Value) -> Vec<&str> {
+    match value {
+        Value::String(text) if text.contains(' ') => vec![text],
+        Value::Array(items) => items.iter().flat_map(sentences).collect(),
+        Value::Object(members) => members.values().flat_map(sentences).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// What `answer` or `stderr` asks of a caller who has no folder: a commit, git, a command no server runs, or a file of the
+/// server without the call that reads or changes it. A refusal is read whole, its message with its hint.
+fn asks_for_a_folder(answer: &Value, stderr: &str) -> Vec<String> {
+    let mut asked = Vec::new();
+    let elsewhere: Vec<String> = operations()
+        .into_iter()
+        .filter(|id| not_on_a_server(id) && !WORKS_ANYWHERE.contains(&id.as_str()))
+        .collect();
+
+    let error = &answer["error"];
+    let mut said = vec![sentences(error).join(" "), stderr.to_string()];
+    let mut steps = vec![&error["hint"]];
+    for member in ["next", "warnings", "advisories", "findings", "violations"] {
+        for part in [&answer["meta"], &answer["data"]] {
+            for item in part[member].as_array().into_iter().flatten() {
+                said.push(sentences(item).join(" "));
+                steps.push(item);
+            }
+        }
+    }
+    // the list of commands `context` gives an agent
+    for command in answer["data"]["commands"].as_array().into_iter().flatten() {
+        if let Some(words) = command["command"].as_str() {
+            said.push(format!("canon {words}"));
+        }
+    }
+
+    for step in steps {
+        if let Some(id) = step["operation"].as_str() {
+            if elsewhere.iter().any(|other| other == id) {
+                asked.push(format!("proposes `{id}`, which no server runs: {step}"));
+            }
+        }
+    }
+    for text in said {
+        for id in &elsewhere {
+            let words = format!("canon {}", id.replace('.', " "));
+            if holds(&text, &words) {
+                asked.push(format!("names `{words}`, which no server runs: {text}"));
+            }
+        }
+        for word in [
+            "git",
+            "gitignore",
+            "HEAD",
+            "work tree",
+            "working tree",
+            "worktree",
+            "checkout",
+            "--repo",
+        ] {
+            if holds(&text, word) {
+                asked.push(format!("speaks of `{word}`: {text}"));
+            }
+        }
+        let names_a_file = ["canon.yaml", ".canon/", ".feature", "brief.md"]
+            .iter()
+            .any(|file| text.contains(file));
+        let says_how = [
+            "canon texts ",
+            "canon files ",
+            "canon briefs get ",
+            "canon scenarios create",
+            "canon policy ",
+            "whoever runs the server",
+        ]
+        .iter()
+        .any(|way| text.contains(way));
+        if names_a_file && !says_how {
+            asked.push(format!("names a file and no call that reaches it: {text}"));
+        }
+    }
+    asked
+}
+
+/// Puts the actor and the session of `caller` into `input` where the client does for a write of `document`: an argument
+/// that locally reads no variable, or has a value of its own.
+fn name_the_caller(input: &mut Map<String, Value>, document: &Value, caller: As) {
+    let actor = caller.actor.expect("an actor");
+    for argument in document["arguments"].as_array().expect("arguments") {
+        let value = match argument["name"].as_str() {
+            Some("actor") => actor.to_string(),
+            Some("session") => format!("{actor}-1"),
+            _ => continue,
+        };
+        let reads_it = argument["cli"]["env"].is_string()
+            && argument["required"] != true
+            && argument["default"].is_null();
+        let name = argument["name"].as_str().expect("a name");
+        if !reads_it && !input.contains_key(name) {
+            input.insert(name.to_string(), value.into());
+        }
+    }
+}
+
+#[test]
+fn server_client_15_every_operation_works_from_an_empty_folder() {
+    let served = Served::new(canon_server::VERSION);
+    let fixture = Fixture::with(story);
+    let main = fixture.main.clone();
+    let moved = imported(fixture, main);
+    let server = serving(&moved);
+    let folder = moved.folder();
+    let login = client(
+        &moved,
+        &server,
+        &moved.fixture.scratch("empty"),
+        LEAD,
+        ("login", &["--token-stdin"]),
+        LEAD.token,
+    );
+    assert_eq!(login.0, 0, "{login:?}");
+
+    let problems = in_story(&served, |operation| {
+        let facts = served.operation(operation).expect("a served operation");
+        let document = served.catalog.operation(operation).expect("served");
+        let mut problems = Vec::new();
+        let mut example = Example::of(&served, operation, &moved.main);
+        let here = moved.fixture.scratch(&format!("empty/{operation}"));
+        example.place_files(&here);
+        let before = files(&here, |_| true);
+        let local = if facts.writes {
+            moved.copy(&format!("client-{operation}"))
+        } else {
+            folder.clone()
+        };
+        example.place_files(&local);
+
+        let ask = |input: &Map<String, Value>| {
+            let input = Value::Object(input.clone()).to_string();
+            let options: &[&str] = &["--input", "-", "--json"];
+            let call = (operation, options);
+            let (code, stdout, stderr) =
+                client(&moved, &server, &here, example.caller, call, &input);
+            let answer: Value = serde_json::from_str(&stdout)
+                .unwrap_or_else(|e| panic!("{operation}: {e}: {stdout}{stderr}"));
+            let asked = asks_for_a_folder(&answer, &stderr);
+            (code, answer, asked)
+        };
+
+        let commit = example.input.remove("rev");
+        if NAMES_ITS_COMMIT.contains(&operation) {
+            let (code, answer, asked) = ask(&example.input);
+            if code != 2 || answer["error"]["code"] != "COMMIT_REQUIRED" {
+                problems.push(format!("needs no commit named: {code} {answer}"));
+            }
+            problems.extend(asked);
+            example.input.extend(commit.map(|sha| ("rev".into(), sha)));
+        }
+        if facts.takes_key {
+            let key = format!("client-{operation}");
+            example.input.insert("idempotencyKey".into(), key.into());
+        }
+        let (code, answer, asked) = ask(&example.input);
+        problems.extend(asked);
+        problems.extend(unexpected(operation, &answer));
+        if answer["error"]["code"] == "COMMIT_REQUIRED" {
+            problems.push(format!("asks for a commit: {answer}"));
+        }
+        if files(&here, |_| true) != before
+            || (before.is_empty() && fs::read_dir(&here).expect("list it").next().is_some())
+        {
+            problems.push("left something in the folder".to_string());
+        }
+
+        // a signed approval is refused by the server itself, not by the canon it runs
+        if operation == "strategies.rollback" {
+            if (code, &answer["error"]["code"]) != (2, &json!("ACTOR_DENIED")) {
+                problems.push(format!("{code} {answer}"));
+            }
+        } else {
+            if facts.writes {
+                name_the_caller(&mut example.input, document, example.caller);
+            }
+            let (status, there) = example.in_folder(&local, operation, &[], &moved.main);
+            if (code, said(&answer)) != (status, said(&there)) {
+                problems.push(format!(
+                    "the client said {code} {answer}\n  the server's folder {status} {there}"
+                ));
+            }
+        }
+        problems
+            .into_iter()
+            .map(|problem| format!("{operation}: {problem}"))
             .collect()
     });
-    problems.extend(found);
-
-    for operation in &WRITES[1..] {
-        write(operation, &mut problems);
-    }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }

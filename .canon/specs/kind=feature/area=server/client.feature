@@ -173,3 +173,17 @@ Feature: server client
     Then the record on the server names that actor and session, and so does each element of a batch
     And an actor named on the command line is recorded in place of the variable's
     And with neither, the command is refused and the refusal names CANON_ACTOR
+
+  # canon: {"schema":1,"at":"2026-12-23T20:34:11Z","actor":{"agent_id":"SrvClient","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-63-server.F1
+  @server.client.15
+  Scenario: Every operation works from an empty folder
+    Given an empty folder without git, and a server that holds the records the schema examples speak of
+    When every operation the server runs is called there with its schema example
+    Then each answer and exit status is the one the same command gives in the server's folder, and the folder stays as it was
+    And no refusal, warning or next step asks for git, a file of a folder or a command the server does not run
+    And only a record about one commit asks for that commit's name
+    And an operation that is neither run by the server nor listed with the reason fails the check
