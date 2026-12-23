@@ -105,6 +105,21 @@ const ALWAYS_ALLOWED_COMMANDS: &[&str] = &[
     "completion",
 ];
 
+/// Commands that read and write no record: they run whatever format the records are in.
+const NO_RECORD_COMMANDS: &[&str] = &[
+    "selftest",
+    "schema",
+    "skills",
+    "skills list",
+    "skills get",
+    "skills-check",
+    "skills-doctor",
+    "skills-install",
+    "completion",
+    "context",
+    "regime-show",
+];
+
 /// Whether `path` (e.g. `"status"`, `"gate check"`) can be refused by the 0.58b admission gate.
 pub fn refuses_in_unmigrated_repo(path: &str) -> bool {
     !ALWAYS_ALLOWED_COMMANDS.contains(&path)
@@ -119,6 +134,43 @@ pub fn read_format_marker(repo: &Path) -> Option<String> {
     let text = canon_store::eio::read_to_string(repo.join(paths::FORMAT_FILE)).ok()?;
     let trimmed = text.trim();
     (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+/// Refuse a `.canon/format` this canon does not know: anything but a version up to [`paths::FORMAT_VERSION`]. A missing
+/// marker passes.
+fn check_known_format(repo: &Path) -> Result<(), CliError> {
+    fn version(text: &str) -> Option<Vec<u64>> {
+        text.split('.').map(|part| part.parse().ok()).collect()
+    }
+    let Some(marker) = read_format_marker(repo) else {
+        return Ok(());
+    };
+    if version(&marker).is_some_and(|found| Some(found) <= version(paths::FORMAT_VERSION)) {
+        return Ok(());
+    }
+    Err(refused(
+        "MIGRATION_REQUIRED",
+        format!(
+            "`{}` reads `{marker}`, a format this canon does not know (it reads `{}` and older): a newer canon wrote these records",
+            paths::FORMAT_FILE,
+            paths::FORMAT_VERSION
+        ),
+    )
+    .hint(atip::Hint::text(
+        "upgrade canon to a version that reads this format, then run the command again",
+    )))
+}
+
+/// Entry-point gate called in `main.rs` before anything reads the repository: a command that reads or writes records stops
+/// at a format this canon does not know.
+pub fn refuse_if_newer_format(matches: &clap::ArgMatches) -> Option<ExitCode> {
+    let cmd = command_path_from_matches(matches);
+    if NO_RECORD_COMMANDS.contains(&cmd.as_str()) {
+        return None;
+    }
+    let err = check_known_format(&repo_root_from_matches(matches)).err()?;
+    let json = atip::argv_wants_json();
+    Some(ExitCode::from(err.emit(&format!("canon {cmd}"), json)))
 }
 
 /// Atomically write `.canon/format` with `"0.58\n"`.

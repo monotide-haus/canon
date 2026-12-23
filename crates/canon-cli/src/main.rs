@@ -207,6 +207,10 @@ fn run(args: Vec<OsString>) -> ExitCode {
     if let Some(error) = unknown_role {
         return ExitCode::from(error.emit("canon", atip::argv_wants_json()));
     }
+    // Before canon.yaml is read: a newer canon may also have added a key to it.
+    if let Some(code) = canon_cli::migrate_058b::refuse_if_newer_format(&parsed) {
+        return code;
+    }
     if let Some(code) = refuse_without_config(&command, &parsed) {
         return code;
     }
@@ -241,6 +245,14 @@ fn run(args: Vec<OsString>) -> ExitCode {
     // is untouched. An open write runs in a child, and its answer is printed once its records are on the server
     // (`remote::write::run_call`).
     if let Err(code) = canon_cli::remote::write::begin_for_call(&command, &parsed) {
+        if let Some(hold) = write_lock {
+            hold.leave_no_trace();
+        }
+        return code;
+    }
+    // In remote mode that may just have brought records of a newer format into the copy.
+    if let Some(code) = canon_cli::migrate_058b::refuse_if_newer_format(&parsed) {
+        canon_cli::remote::access::go_home();
         if let Some(hold) = write_lock {
             hold.leave_no_trace();
         }

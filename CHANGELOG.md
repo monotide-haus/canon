@@ -2,6 +2,12 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.62.4 (unreleased)
+
+### Fixed
+
+- A command that reads or writes records refuses a `.canon/format` this canon does not know, with `MIGRATION_REQUIRED` and the hint to upgrade canon. Before, it read what it could and a write put its own, older format back into the file. `canon schema`, `canon skills`, `canon context`, `--help` and `--version` run as before, and so does a repository with an older format or none. canon 0.62.3 and earlier do not check.
+
 ## 0.62.3 (2026-12-24)
 
 canon uses less memory and fewer processes, its text shows short numbers, and a pull request is asked for a workflow once.

@@ -58608,8 +58608,8 @@
           },
           {
             "code": "MIGRATION_REQUIRED",
-            "fix": "Preview with `canon migrate --json` and commit with `canon migrate --commit --plan-digest <digest>`.",
-            "meaning": "this repository holds unmigrated pre-0.58b records, legacy `Approved:` lines, `approval-relay.json`, or retired SSH approvals; ordinary commands are refused until migration completes",
+            "fix": "For older records preview with `canon migrate --json` and commit with `canon migrate --commit --plan-digest <digest>`; for a newer format upgrade canon.",
+            "meaning": "this repository holds unmigrated pre-0.58b records, legacy `Approved:` lines, `approval-relay.json`, or retired SSH approvals, or `.canon/format` names a format newer than this canon reads; ordinary commands are refused until the migration completes or canon is upgraded",
             "refused": true,
             "retryable": false
           },
