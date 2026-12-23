@@ -2360,8 +2360,9 @@ def main(argv: list[str] | None = None) -> int:
         ".gitignore",
         # Commits `git blame` skips (mechanical reformats); GitHub reads it from the root.
         ".git-blame-ignore-revs",
-        # Agent pack configuration and the pack-docs and pack-writing baselines.
+        # Agent pack configuration and the pack-docs, pack-writing and pack-cli-design baselines.
         ".agent-packs.yaml",
+        ".cli-design-baseline.json",
         ".docs-baseline.json",
         ".writing-baseline.json",
         # Renovate config extending monotide-haus/ci's shared preset (stack standard).

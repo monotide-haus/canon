@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "signer0615",
+    "role": "reviewer",
+    "session_id": "01a2a075-86bc-74ec-87c4-2389af8a52ae"
+  },
+  "at": "2026-12-23T02:17:09.646198769Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "242159a5e66351d7ae68c014c7b8081923d3e6e5",
+  "digest": "sha256:3ce738c870144e975b6b3067d9b0ef7ec628ad2b1c5c7a8ce8b3947ba9af7ec8",
+  "kind": "review",
+  "pin": "dc84f9250a879b3a3f645aa124f7fca10a2574cb",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:authoring_migrate_29_a_full_clone_pins_only_the_unchanged_review_and_lists_the_rest"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "386e5b30319aa5eed7e3e7aade1be939a601488052994fd6936045a270c36732",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-61-4-migrate-truth/brief.md"
+  },
+  "review_id": "01MAGB0ARPBE16FM92N9QZ5069",
+  "reviewer": "signer0615",
+  "scenario_id": "authoring.migrate.29",
+  "schema": 3,
+  "worktree_dirty": false
+}

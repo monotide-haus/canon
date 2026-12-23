@@ -55,3 +55,20 @@ packs:
         - name: server
           paths: ["crates/canon-server"]
           mayImport: [model]
+  cli-design:
+    version: 3.1.0
+    config:
+      # The binary built from this tree (`cargo build -p canon-cli`), so the check reads the surface under review.
+      tool: ["target/debug/canon"]
+      vocabulary: { file: docs/design/cli-vocabulary.jsonl }
+      # Dated exemptions for the breaking fixes left to a minor release.
+      baseline: .cli-design-baseline.json
+      # Verbs canon has besides list, get, create, update and delete.
+      verbs: [
+        accept, adapter-authorize, adapter-validate, add, add-all, adopt, approval-payload, approve, archive, attribute,
+        audit, brief, build, change, check, close, compact, completion, context, dashboard, defer, demo-init, demo-review,
+        diff, disable, done, drop, enable, end, exchange, export, format, ingest-plans, ingest-records, init, init-check,
+        install-hooks, judge, land, lock, login, logout, migrate, migrate-revert, move, promote, prune, publish, purge, query,
+        regime-show, reopen, resolve, retire, retrieve, rollback, scenario, search, selftest, skills-check, skills-doctor,
+        skills-install, skip, snapshot, status, store, supersede, sync, trace, unadopt, verify, waive
+      ]
