@@ -25,7 +25,7 @@ infra
 ## Checks
 
 - ==**A test runs purge previews in parallel and finds neither file after any of them. It ends within seconds.**==
-- With five connections the same test fails in most runs; how often is measured and written to #257.
+- A unit test of the purge preview, with the first connection held away, fails with a second connection in every run.
 - The tests that see both files while the database is open, private to the owner, pass unchanged.
 - Formatting, lints, the git boundary check and the whole test suite pass.
 
