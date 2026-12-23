@@ -158,13 +158,19 @@ impl Index {
             .tree_listing()
             .run()
             .ok()?;
-        let tips: BTreeSet<String> = String::from_utf8_lossy(&tips.stdout)
+        // In git's order: of two commits of one second a search lists first the one whose tip it was given first.
+        let tips: Vec<String> = String::from_utf8_lossy(&tips.stdout)
             .lines()
             .map(str::to_string)
             .collect();
         let kept = Index::load(&place.file).filter(|kept| kept.shallow == place.shallow);
         let index = match kept {
-            Some(kept) if kept.tips == tips => return Some(kept),
+            Some(kept)
+                if kept.tips.len() == tips.len()
+                    && tips.iter().all(|tip| kept.tips.contains(tip)) =>
+            {
+                return Some(kept);
+            }
             Some(kept) => kept.moved_to(repo, &tips),
             None => None,
         };
@@ -175,18 +181,18 @@ impl Index {
     }
 
     /// The index of a repository nothing is kept of. `None` when git cannot say.
-    fn whole(repo: &Path, tips: BTreeSet<String>, place: &Place) -> Option<Index> {
+    fn whole(repo: &Path, tips: Vec<String>, place: &Place) -> Option<Index> {
         let mut index = Index {
             shallow: place.shallow.clone(),
             ..Index::default()
         };
         index.search(repo, &tips)?;
-        index.tips = tips;
+        index.tips = tips.into_iter().collect();
         Some(index)
     }
 
     /// The kept index brought to `tips`. `None` when git cannot say.
-    fn moved_to(mut self, repo: &Path, tips: &BTreeSet<String>) -> Option<Index> {
+    fn moved_to(mut self, repo: &Path, tips: &[String]) -> Option<Index> {
         // Every commit a ref holds now, in the order of a search of everything. A walk without paths reads no tree, so it
         // costs a fraction of a search.
         let walk = GitCall::new(repo)
@@ -198,7 +204,11 @@ impl Index {
         let held: HashMap<&str, usize> = walk.lines().zip(0..).collect();
         // git may have pruned a tip no ref holds, and refuses a range that names it.
         self.tips.retain(|tip| held.contains_key(tip.as_str()));
-        let new: BTreeSet<String> = tips.difference(&self.tips).cloned().collect();
+        let new: Vec<String> = tips
+            .iter()
+            .filter(|tip| !self.tips.contains(*tip))
+            .cloned()
+            .collect();
         self.search(repo, &new)?;
         self.commits
             .retain(|commit| held.contains_key(commit.id.as_str()));
@@ -215,7 +225,7 @@ impl Index {
 
     /// Adds what the commits hold that `from` reaches and the tips searched so far do not: the one search of the history,
     /// over every brief, live or archived. `None` when git cannot say.
-    fn search(&mut self, repo: &Path, from: &BTreeSet<String>) -> Option<()> {
+    fn search(&mut self, repo: &Path, from: &[String]) -> Option<()> {
         if from.is_empty() {
             return Some(());
         }
@@ -223,6 +233,7 @@ impl Index {
             "-c",
             "log.diffMerges=separate",
             "log",
+            "--stdin",
             "--full-history",
             "-m",
             "--root",
@@ -233,19 +244,16 @@ impl Index {
             "-z",
             "--format=commit %H",
         ];
-        let range = range(from, &self.tips);
-        if self.tips.is_empty() {
-            args.push("--all");
-        } else {
+        if !self.tips.is_empty() {
             // git leaves out a merge that differs only from a parent outside the range; a search of everything lists it.
-            args.extend(["--stdin", "--sparse"]);
+            args.push("--sparse");
         }
         let live = format!(":(glob){}/*/brief.md", paths::CHANGES_DIR);
         let archived = format!(":(glob){}/archive/*/brief.md", paths::CHANGES_DIR);
         args.extend(["--", live.as_str(), archived.as_str()]);
         let log = GitCall::new(repo)
             .args(args)
-            .stdin(range.as_bytes())
+            .stdin(range(from, &self.tips).as_bytes())
             .tree_listing()
             .run()
             .ok()?;
@@ -335,7 +343,7 @@ impl Index {
 }
 
 /// The commits `from` reaches and `not` does not, as `--stdin` takes them.
-fn range(from: &BTreeSet<String>, not: &BTreeSet<String>) -> String {
+fn range(from: &[String], not: &BTreeSet<String>) -> String {
     let mut range = String::new();
     for commit in from {
         range.push_str(commit);

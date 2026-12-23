@@ -989,7 +989,7 @@ impl Watch {
             .unwrap();
         // A search is a `log` limited to briefs. Its range comes on stdin, which goes on to git unchanged.
         let script = format!(
-            "#!/bin/sh\nnotes='{}'\ncase \" $* \" in\n  *' log '*brief.md*) echo >> \"$notes/searches\" ;;\n  *' --no-walk'*) ;;\n  *' rev-list --all '*) echo >> \"$notes/walks\" ;;\nesac\ncase \" $* \" in\n  *' log --stdin '*brief.md*) cat > \"$notes/range\"; exec '{real}' \"$@\" < \"$notes/range\" ;;\nesac\nexec '{real}' \"$@\"\n",
+            "#!/bin/sh\nnotes='{}'\ncase \" $* \" in\n  *' log '*brief.md*) echo >> \"$notes/searches\" ;;\n  *' --no-walk'*) ;;\n  *' rev-list --all '*) echo >> \"$notes/walks\" ;;\nesac\ncase \" $* \" in\n  *' log '*--stdin*brief.md*) cat > \"$notes/range\"; exec '{real}' \"$@\" < \"$notes/range\" ;;\nesac\nexec '{real}' \"$@\"\n",
             dir.path().display(),
             real = real.display()
         );
