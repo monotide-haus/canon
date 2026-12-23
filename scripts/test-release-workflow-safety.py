@@ -1533,6 +1533,23 @@ class CacheSaveTests(unittest.TestCase):
         self.assertTrue(self.check(mutate(workflow(self.NAME), "actions/cache/restore@", "actions/cache@")))
 
 
+class TestCacheTests(unittest.TestCase):
+    """test.yml's caches are saved on main whether or not the suite runs there."""
+
+    def check(self, text: str) -> list[str]:
+        return CHECKER.test_cache_errors(text, "test.yml")
+
+    def test_accepts_the_shipped_workflow(self) -> None:
+        self.assertEqual(self.check(workflow("test.yml")), [])
+
+    def test_rejects_a_save_that_a_reused_suite_or_a_manual_run_leaves_out(self) -> None:
+        for condition in ("needs.plan.outputs.suite == 'run'", "github.event_name == 'push' && github.ref == 'refs/heads/main'", "github.event_name != 'pull_request'"):
+            self.assertTrue(self.check(with_job_field(workflow("test.yml"), "deps-cache", "if", condition)), condition)
+
+    def test_rejects_a_restored_cache_no_row_saves(self) -> None:
+        self.assertTrue(self.check(mutate(workflow("test.yml"), "          - cache: clippy\n", "          - cache: other\n")))
+
+
 class TestSplitTests(unittest.TestCase):
     """test.yml splits fast PR checks from the full main suite and files issues on main ATIP L2 failure."""
 
