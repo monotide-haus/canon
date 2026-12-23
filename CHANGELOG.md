@@ -11,6 +11,8 @@ canon uses less memory and fewer processes, and a pull request is asked for a wo
 
 ### Changed
 
+- `canon dashboard` draws its Panels and Briefs pages with the rhei-ui design system, and the website takes its colours from it (`ui-on-rhei-ui`, #396). What the pages show and ask is as before.
+- On the dashboard and the website, what appears fades in, what leaves fades out where it stood and what changes place glides there, without motion for a reader who asks for reduced motion (`ui-motion`, #399).
 - A waiver, or every required step, recorded by a pull request on one of its changes answers a trigger for the whole pull request. A change whose brief `touches` lists a file of the trigger answers for itself, and a change keeps being asked for what it started. A waiver now speaks for the other changes too; the check names it and its rationale (`data.waivedRequirements`, and in the text).
 - A pull request begins where its branch left `origin`'s default branch, so a later merge of that branch adds nothing to it. In a clone with an `origin` that records no default branch each change answers for itself: run `git remote set-head origin <default-branch>` in such a checkout, CI included. A change finished before the pull request is not asked again.
 - A pull request with no change of its own that passed only on changes a merge brought in now fails.
