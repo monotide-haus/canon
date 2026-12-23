@@ -188,13 +188,14 @@ Feature: server front
   # canon: {"schema":1,"at":"2026-12-23T16:40:37Z","actor":{"agent_id":"builder"}}
   @subject:remote-mode
   @case:happy
-  @flow:canon-0-63-server.F1
+  @flow:canon-0-63-server.F6
   @server.front.19
   Scenario: The server takes its own tokens and writes no secret to its log
     Given a server started from its settings with a token it made
     When calls are made with that token
     Then they are answered
     And each writes one log line that holds no token and no query text
+    And the line names the caller's token by its name, and the repository
 
   # canon: {"schema":1,"at":"2026-12-23T16:44:56Z","actor":{"agent_id":"builder"}}
   @subject:remote-mode
@@ -206,6 +207,7 @@ Feature: server front
     When a review, a finding or evidence is written without a commit, or with a commit the code host does not have
     Then each is refused, the first as missing its commit and the second as not found
     And nothing is recorded
+    And while the code host does not answer, a record naming a commit the server does not have yet is refused as unavailable, with nothing recorded
 
   # canon: {"schema":1,"at":"2026-12-23T16:44:56Z","actor":{"agent_id":"builder"}}
   @subject:remote-mode
@@ -217,3 +219,13 @@ Feature: server front
     When a gate check names a pull request by its number, its repository and number or its address
     Then canon is asked about that pull request of the route's repository
     And one that names another repository is refused without running
+
+  # canon: {"schema":1,"at":"2026-12-23T16:51:07Z","actor":{"agent_id":"builder"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-server.F6
+  @server.front.22
+  Scenario: A canon with other operations than the server's stops it before it listens
+    Given a canon binary whose operations are not the server's
+    When the server is started
+    Then it stops before it listens, naming both versions and what each side alone has
