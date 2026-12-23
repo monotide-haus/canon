@@ -1,16 +1,21 @@
-//! The canon server of remote mode (0.51): it hands out Forgejo tokens narrowed to one records repository, sets records
-//! repositories up on the first `remote enable`, archives them, sweeps expired tokens, and checks that its Forgejo keeps
-//! the rules the records depend on. It speaks `atip/2` over HTTP, surface `v1`.
+//! The canon server: it keeps one folder per product repository, whose records are the only copy, and runs canon's own
+//! operations in it for clients over HTTP. A request names an operation and carries its input as JSON; the server runs the
+//! `canon` binary in the repository's folder and returns its answer. A client needs no checkout and no git.
 
 pub mod backup;
 pub mod catalog;
-pub mod check;
+pub mod code;
 pub mod config;
 pub mod errors;
-pub mod forgejo;
 pub mod git;
 pub mod http;
+pub mod identity;
+pub mod import;
 pub mod oidc;
-pub mod prepare;
 pub mod run;
-pub mod service;
+pub mod store;
+pub mod uploads;
+pub mod web;
+
+/// The version of this server.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

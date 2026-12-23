@@ -3,9 +3,45 @@
 //! The traits here are the seams between the parts of the server: [`Records`] (the folder of a repository, its lock and
 //! history), [`Code`] (the product's commits), [`Identify`] (who is asking) and [`Web`] (the pages under `/web/`). The front
 //! is written against them, so it is tested without the parts behind them.
+//!
+//! [`Operations::call`] is the one way an operation runs, for `/repos/` and for the web pages: it decides who may make the
+//! call, takes the repository's lock and runs the `canon` binary in its folder with an emptied environment.
 
+use std::ffi::OsString;
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::io::{Read, Write as _};
+use std::path::{Component, Path, PathBuf};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::{mpsc, Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use canon_model::server::Run;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::catalog::{Operation, Served, DROPPED_ARGUMENTS};
+use crate::errors::error;
+
+/// The git ref that holds the history of the records: `CANON_RECORDS_REF`.
+pub const RECORDS_REF: &str = "refs/canon/records";
+
+/// The time one run of canon gets before it is stopped.
+pub const RUN_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// The arguments whose value names a file canon reads the bytes of: a client uploads it.
+const UPLOAD_ARGUMENTS: [&str; 6] = [
+    "approval",
+    "artifact",
+    "evaluation",
+    "file",
+    "report",
+    "signatureFile",
+];
+
+const ROLES: [&str; 4] = ["planner", "implementer", "reviewer", "orchestrator"];
+
+/// The collections whose records name the commit they were made on.
+const COMMIT_BOUND: [&str; 3] = ["evidence", "findings", "reviews"];
 
 /// One repository the server serves: `<owner>/<name>`, lowercase, safe as two path segments.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -114,7 +150,10 @@ pub struct Writer<'a> {
 /// The folders of the repositories.
 pub trait Records: Send + Sync {
     /// The repositories the server holds.
-    fn repositories(&self) -> Vec<Repository>;
+    ///
+    /// # Errors
+    /// When the data cannot be read.
+    fn repositories(&self) -> Result<Vec<Repository>, StoreError>;
 
     /// Runs `run` while reads of `repository` share its folder; the answer is the repository's revision.
     ///
@@ -127,9 +166,9 @@ pub trait Records: Send + Sync {
         run: &mut dyn FnMut(&Folder<'_>),
     ) -> Result<u64, StoreError>;
 
-    /// Runs `run` alone in the folder of `repository`, `files` placed for the run. `true` from `run` commits what it
-    /// wrote before this returns; `false`, or a panic, takes the folder back to its last commit. The answer is the
-    /// repository's revision.
+    /// Runs `run` alone in the folder of `repository`, `files` placed for the run and never over a file that is there.
+    /// `true` from `run` commits what it wrote before this returns; `false`, or a panic, takes the folder back to its
+    /// last commit. The answer is the repository's revision.
     ///
     /// # Errors
     /// When the folder cannot be used, a file cannot be placed, or the commit fails; nothing is then kept.
@@ -231,4 +270,842 @@ pub trait Web: Send + Sync {
         headers: &[(String, String)],
         body: &[u8],
     ) -> WebResponse;
+}
+
+/// The webhook: one public path that takes what the code host sends.
+pub trait Hook: Send + Sync {
+    /// The path it is served at, `/webhooks/github`.
+    fn path(&self) -> &str;
+
+    /// The answer to one delivery. It reads `body` itself, to its own limit, and checks who sent it.
+    fn answer(
+        &self,
+        method: &str,
+        headers: &[(String, String)],
+        content_length: Option<u64>,
+        body: &mut dyn Read,
+    ) -> WebResponse;
+}
+
+/// Told of every committed write. It only notes it: no I/O, no blocking, no failure.
+pub trait Written: Send + Sync {
+    fn wrote(&self, repository: &Repository, operation: &str, input: &Map<String, Value>);
+}
+
+/// How a run prints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Output {
+    /// `--json`: one envelope on stdout.
+    Json,
+    /// What canon prints for a person.
+    Text,
+}
+
+/// Whom canon runs as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Acting<'a> {
+    /// A person on the web page: canon sees no actor, session or role, so an approval is that person's own.
+    Person,
+    /// A call under `/repos/`.
+    Agent {
+        actor: Option<&'a str>,
+        session: Option<&'a str>,
+        role: Option<&'a str>,
+    },
+}
+
+/// One call of one operation on one repository.
+#[derive(Debug)]
+pub struct Invocation<'a> {
+    pub repository: &'a Repository,
+    /// The operation id, `briefs.approve`.
+    pub operation: &'a str,
+    /// canon's input document.
+    pub input: Map<String, Value>,
+    /// The commit to judge when the input names none; `None`: the tip of the default branch.
+    pub commit: Option<&'a str>,
+    pub caller: &'a Caller,
+    pub acting: Acting<'a>,
+    /// The idempotency key of a write.
+    pub key: Option<&'a str>,
+    pub files: Vec<Placed>,
+    pub output: Output,
+}
+
+/// What a run of canon answered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Answer {
+    /// What the binary printed and its exit status, the folder's path taken out.
+    pub run: Run,
+    /// The revision of the repository.
+    pub revision: u64,
+    /// The commit that was judged.
+    pub commit: String,
+}
+
+impl Answer {
+    /// The envelope of a run with [`Output::Json`].
+    ///
+    /// # Errors
+    /// `INTERNAL` when stdout is not JSON.
+    pub fn document(&self) -> Result<Value, atip::Error> {
+        serde_json::from_str(&self.run.stdout)
+            .map_err(|_| error("INTERNAL", "canon's answer is not JSON"))
+    }
+}
+
+/// The answer of a write kept beside the records, in the same history commit, for a repeat of its key.
+#[derive(Debug, Serialize, Deserialize)]
+struct Receipt {
+    fingerprint: String,
+    run: Run,
+}
+
+/// Where the receipts of a folder are. Under canon's own receipts, which no check of canon reads.
+const RECEIPTS: &str = ".canon/migrate/idempotency/server";
+
+impl Receipt {
+    fn read(folder: &Path, key: &str) -> Result<Option<Receipt>, atip::Error> {
+        let path = folder.join(RECEIPTS).join(format!("{key}.json"));
+        let unreadable = || error("INTERNAL", "the receipt of this key cannot be read");
+        match std::fs::read(path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map(Some).map_err(|problem| {
+                log_problem("a receipt does not parse", &problem);
+                unreadable()
+            }),
+            Err(problem) if problem.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(problem) => {
+                log_problem("a receipt cannot be read", &problem);
+                Err(unreadable())
+            }
+        }
+    }
+
+    fn write(&self, folder: &Path, key: &str) -> std::io::Result<()> {
+        let directory = folder.join(RECEIPTS);
+        std::fs::create_dir_all(&directory)?;
+        let bytes = serde_json::to_vec(self)?;
+        std::fs::write(directory.join(format!("{key}.json")), bytes)
+    }
+}
+
+/// One line about a problem a client is told no details of.
+pub(crate) fn log_problem(what: &str, problem: &dyn fmt::Display) {
+    eprintln!(
+        "{}",
+        serde_json::json!({"event": "problem", "what": what, "problem": problem.to_string()})
+    );
+}
+
+/// What a client is told of a [`StoreError`]; the details stay in the log.
+pub(crate) fn store_refusal(problem: &StoreError) -> atip::Error {
+    log_problem("the repository cannot be used", problem);
+    match problem {
+        StoreError::NotFound => error("REPOSITORY_NOT_FOUND", "the server has no such repository"),
+        StoreError::Invalid { what, .. } => {
+            error("INPUT_INVALID", format!("{what} is not valid")).field("")
+        }
+        StoreError::Exists => error("INTERNAL", "the repository is there already"),
+        StoreError::Unavailable(_) => error(
+            "UPSTREAM_UNAVAILABLE",
+            "the server cannot use the repository now; nothing was written",
+        )
+        .retry_after(5),
+    }
+}
+
+fn denied(message: impl Into<String>) -> atip::Error {
+    error("OWNER_DENIED", message).reason("NOT_ALLOWED")
+}
+
+fn invalid(name: &str, message: impl Into<String>) -> atip::Error {
+    error("INPUT_INVALID", message)
+        .reason("INVALID_VALUE")
+        .field(format!("/{name}"))
+}
+
+fn given<'v>(input: &'v Map<String, Value>, name: &str) -> Option<&'v Value> {
+    input.get(name).filter(|value| !value.is_null())
+}
+
+fn text<'v>(input: &'v Map<String, Value>, name: &str) -> Option<&'v str> {
+    input.get(name).and_then(Value::as_str)
+}
+
+/// Whether the call may be made by this caller at all, before anything is read.
+fn permit(call: &Invocation<'_>, facts: &Operation) -> Result<(), atip::Error> {
+    if !call.caller.may(call.repository) {
+        return Err(denied("the caller is not allowed this repository"));
+    }
+    let (actor, role) = match (call.caller.kind, call.acting) {
+        (Kind::Person, Acting::Person) => {
+            let approval = call.operation == "briefs.approve" && call.caller.may_approve;
+            return if facts.writes && !approval {
+                Err(denied("a person approves briefs and writes nothing else"))
+            } else {
+                Ok(())
+            };
+        }
+        (Kind::Person, Acting::Agent { .. }) => {
+            return Err(denied("a person's sign-on is taken by the web pages only"))
+        }
+        (_, Acting::Person) => return Err(denied("only a signed-on person acts as a person")),
+        (_, Acting::Agent { actor, role, .. }) => (actor, role),
+    };
+    if call.caller.kind == Kind::Ci
+        && facts.writes
+        && !matches!(call.operation, "evidence.add" | "evidence.add-all")
+    {
+        return Err(denied(
+            "a CI identity reads, asks the gate and adds evidence",
+        ));
+    }
+    // canon takes a call without a role for a person's own
+    if !role.is_some_and(|role| ROLES.contains(&role)) {
+        return Err(error(
+            "ROLE_INVALID",
+            "name a role: planner, implementer, reviewer or orchestrator",
+        ));
+    }
+    if call.caller.kind == Kind::Agent && actor.is_none_or(|actor| actor.trim().is_empty()) {
+        return Err(error("INPUT_INVALID", "name the actor of the call")
+            .reason("MISSING_ARGUMENT")
+            .field("/actor"));
+    }
+    // a person's own answer reaches the records only relayed or under delegation
+    if facts.writes {
+        let signed = given(&call.input, "signatureFile").is_some()
+            || given(&call.input, "approval").is_some();
+        let answered = given(&call.input, "approver").is_some()
+            && given(&call.input, "relayedVia").is_none()
+            && call.input.get("delegated") != Some(&Value::Bool(true));
+        if signed || answered {
+            return Err(error(
+                "ACTOR_DENIED",
+                "this would record a person's own answer; only a relayed or delegated one is taken here",
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The paths a value may name: the value, and what follows the `FORMAT:` of a report or the `<scenario>=` of an artifact.
+fn named_paths(value: &str) -> impl Iterator<Item = &str> {
+    [
+        Some(value),
+        value.split_once(':').map(|(_, path)| path),
+        value.split_once('=').map(|(_, path)| path),
+    ]
+    .into_iter()
+    .flatten()
+}
+
+fn strings(value: &Value) -> impl Iterator<Item = &str> {
+    value
+        .as_array()
+        .map_or(std::slice::from_ref(value), Vec::as_slice)
+        .iter()
+        .filter_map(Value::as_str)
+}
+
+fn leaves_the_folder(path: &str) -> bool {
+    Path::new(path).components().any(|part| {
+        matches!(
+            part,
+            Component::ParentDir | Component::RootDir | Component::Prefix(_)
+        )
+    })
+}
+
+/// Whether some value of the document names `path`.
+fn is_named(value: &Value, path: &str) -> bool {
+    match value {
+        Value::String(text) => named_paths(text).any(|named| named == path),
+        Value::Array(items) => items.iter().any(|item| is_named(item, path)),
+        Value::Object(members) => members.values().any(|item| is_named(item, path)),
+        _ => false,
+    }
+}
+
+/// No path argument leaves the folder, and every file of the request is one the document names, outside the records.
+fn check_paths(call: &Invocation<'_>, facts: &Operation) -> Result<(), atip::Error> {
+    for name in &facts.paths {
+        let Some(value) = call.input.get(name) else {
+            continue;
+        };
+        if strings(value).flat_map(named_paths).any(leaves_the_folder) {
+            return Err(invalid(name, "a path stays inside the repository"));
+        }
+    }
+    for (at, file) in call.files.iter().enumerate() {
+        let path = Path::new(&file.path);
+        let first = path
+            .components()
+            .find(|part| *part != Component::CurDir)
+            .and_then(|part| part.as_os_str().to_str());
+        let records = first.is_none_or(|first| {
+            [".canon", ".git", "canon.yaml"]
+                .iter()
+                .any(|held| first.eq_ignore_ascii_case(held))
+        });
+        if records || leaves_the_folder(&file.path) {
+            return Err(error("INPUT_INVALID", "a file cannot be placed there")
+                .reason("INVALID_VALUE")
+                .field(""));
+        }
+        let named = call.input.values().any(|value| is_named(value, &file.path));
+        if !named || call.files[..at].iter().any(|held| held.path == file.path) {
+            return Err(error(
+                "INPUT_INVALID",
+                "each file of the request is named once by the input",
+            )
+            .reason("INVALID_VALUE")
+            .field(""));
+        }
+    }
+    Ok(())
+}
+
+/// An upload argument names a file of the request, or nothing of the server's folder.
+fn check_unread(
+    folder: &Path,
+    input: &Map<String, Value>,
+    files: &[Placed],
+) -> Result<(), atip::Error> {
+    for name in UPLOAD_ARGUMENTS {
+        let Some(value) = input.get(name) else {
+            continue;
+        };
+        let own = strings(value)
+            .flat_map(named_paths)
+            .filter(|path| !path.is_empty() && !files.iter().any(|file| file.path == *path))
+            .any(|path| folder.join(path).symlink_metadata().is_ok());
+        if own {
+            return Err(invalid(
+                name,
+                "this names a file of the server; upload the file",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn is_full_sha(text: &str) -> bool {
+    text.len() == 40 && text.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// `text` without the folder's path, so that no answer says where the server keeps it.
+fn without_folder(mut text: String, folder: &Path) -> String {
+    let real = folder.canonicalize().ok();
+    for path in real.as_deref().into_iter().chain([folder]) {
+        let Some(path) = path.to_str().filter(|path| path.len() > 1) else {
+            continue;
+        };
+        if text.contains(path) {
+            text = text.replace(&format!("{path}/"), "").replace(path, ".");
+        }
+    }
+    text
+}
+
+/// The `<SUBJECT>_INCOMPLETE` code a failed run names, if it names one.
+fn incomplete_code(run: &Run) -> Option<&str> {
+    [&run.stdout, &run.stderr].into_iter().find_map(|printed| {
+        printed
+            .split(|c: char| !(c.is_ascii_uppercase() || c == '_'))
+            .find(|word| word.ends_with("_INCOMPLETE") && word.len() > "_INCOMPLETE".len())
+    })
+}
+
+fn read_pipe(
+    mut pipe: impl Read + Send + 'static,
+    at: usize,
+    done: mpsc::Sender<(usize, std::io::Result<Vec<u8>>)>,
+) {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let read = pipe.read_to_end(&mut bytes).map(|_| bytes);
+        // the receiver is gone once the run was given up
+        let _ = done.send((at, read));
+    });
+}
+
+/// The stdout, stderr and status of `child`; `None` when it did not end before `deadline`.
+fn finish(
+    child: &mut Child,
+    deadline: Instant,
+) -> std::io::Result<Option<(Vec<u8>, Vec<u8>, ExitStatus)>> {
+    let (done, ended) = mpsc::channel();
+    let mut printed = [Vec::new(), Vec::new()];
+    if let Some(pipe) = child.stdout.take() {
+        read_pipe(pipe, 0, done.clone());
+    }
+    if let Some(pipe) = child.stderr.take() {
+        read_pipe(pipe, 1, done.clone());
+    }
+    drop(done);
+    loop {
+        match ended.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            Ok((at, bytes)) => printed[at] = bytes?,
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            Err(mpsc::RecvTimeoutError::Timeout) => return Ok(None),
+        }
+    }
+    // both pipes are closed: the process is ending
+    loop {
+        if let Some(status) = child.try_wait()? {
+            let [stdout, stderr] = printed;
+            return Ok(Some((stdout, stderr, status)));
+        }
+        if Instant::now() >= deadline {
+            return Ok(None);
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+/// The operations of the server, run on its repositories.
+pub struct Operations {
+    served: Served,
+    records: Arc<dyn Records>,
+    code: Arc<dyn Code>,
+    canon: PathBuf,
+    timeout: Duration,
+    /// What a run of canon takes from the server's own environment.
+    environment: Vec<(&'static str, OsString)>,
+    /// One gate runs at a time: it is the one operation that needs much memory.
+    gate: Mutex<()>,
+    written: Option<Arc<dyn Written>>,
+}
+
+impl fmt::Debug for Operations {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Operations")
+            .field("canon", &self.canon)
+            .field("timeout", &self.timeout)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The result of a run inside the repository's lock.
+type Ran = Result<Run, atip::Error>;
+
+impl Operations {
+    /// The operations of a server at `version` that runs the `canon` binary at `canon`.
+    pub fn new(
+        records: Arc<dyn Records>,
+        code: Arc<dyn Code>,
+        canon: PathBuf,
+        version: &str,
+    ) -> Operations {
+        Operations {
+            served: Served::new(version),
+            records,
+            code,
+            canon,
+            timeout: RUN_TIMEOUT,
+            environment: ["PATH", "HOME", "TMPDIR"]
+                .into_iter()
+                .filter_map(|name| std::env::var_os(name).map(|value| (name, value)))
+                .collect(),
+            gate: Mutex::new(()),
+            written: None,
+        }
+    }
+
+    /// The same, telling `written` of every committed write.
+    #[must_use]
+    pub fn on_write(mut self, written: Arc<dyn Written>) -> Operations {
+        self.written = Some(written);
+        self
+    }
+
+    /// The gate as the server asks it for itself, for the check it posts: canon's envelope, a failing verdict included.
+    ///
+    /// # Errors
+    /// As [`Operations::call`].
+    pub fn gate(
+        &self,
+        repository: &Repository,
+        input: Map<String, Value>,
+    ) -> Result<Value, atip::Error> {
+        let server = Caller {
+            kind: Kind::Person,
+            name: "canon-server".to_string(),
+            repositories: Repositories::All,
+            may_approve: false,
+        };
+        self.call(Invocation {
+            repository,
+            operation: "gate.check",
+            input,
+            commit: None,
+            caller: &server,
+            acting: Acting::Person,
+            key: None,
+            files: Vec::new(),
+            output: Output::Json,
+        })?
+        .document()
+    }
+
+    /// The same with another time for one run, for tests.
+    #[must_use]
+    pub fn with_timeout(mut self, timeout: Duration) -> Operations {
+        self.timeout = timeout;
+        self
+    }
+
+    /// The catalog of the served operations.
+    pub fn served(&self) -> &Served {
+        &self.served
+    }
+
+    /// The repositories the server holds.
+    pub fn repositories(&self) -> Result<Vec<Repository>, atip::Error> {
+        self.records
+            .repositories()
+            .map_err(|problem| store_refusal(&problem))
+    }
+
+    /// The commit the call is judged at, with every commit it names in the clone.
+    fn commit(&self, call: &Invocation<'_>, facts: &Operation) -> Result<String, atip::Error> {
+        let rev = text(&call.input, "rev");
+        let resolution = text(&call.input, "resolutionRev");
+        let collection = call.operation.split_once('.').map(|(name, _)| name);
+        if facts.writes {
+            let bound = collection.is_some_and(|name| COMMIT_BOUND.contains(&name));
+            if bound && facts.takes_rev && rev.is_none() {
+                return Err(
+                    error("COMMIT_REQUIRED", "name the commit this was made on").field("/rev")
+                );
+            }
+            if call.operation == "findings.close"
+                && text(&call.input, "disposition") == Some("fixed")
+                && resolution.is_none()
+            {
+                return Err(error("COMMIT_REQUIRED", "name the commit that fixed it")
+                    .field("/resolutionRev"));
+            }
+        }
+        let judged = call.commit.or(rev).or(resolution);
+        // the gate answers `unverifiable` itself for a commit nobody has
+        let gate = call.operation == "gate.check";
+        let named = [
+            ("rev", judged),
+            ("introducedRev", text(&call.input, "introducedRev")),
+        ];
+        for (name, sha) in named {
+            let Some(sha) = sha else {
+                continue;
+            };
+            if !is_full_sha(sha) {
+                if gate {
+                    continue;
+                }
+                return Err(invalid(name, "name the commit by its full 40-character id"));
+            }
+            let found = self
+                .code
+                .ensure(call.repository, sha)
+                .map_err(|problem| store_refusal(&problem))?;
+            match found {
+                Found::Found => {}
+                _ if gate => {}
+                Found::NotThere => {
+                    return Err(
+                        error("COMMIT_NOT_FOUND", format!("there is no commit {sha}"))
+                            .field(format!("/{name}")),
+                    )
+                }
+                Found::Unreachable(why) => {
+                    log_problem("a commit cannot be looked for", &why);
+                    return Err(error(
+                        "UPSTREAM_UNAVAILABLE",
+                        format!("the commit {sha} cannot be fetched now; nothing was recorded"),
+                    )
+                    .retry_after(30));
+                }
+            }
+        }
+        if let Some(sha) = judged {
+            return Ok(sha.to_string());
+        }
+        self.code
+            .tip(call.repository)
+            .map_err(|problem| store_refusal(&problem))?
+            .ok_or_else(|| {
+                error(
+                    "UPSTREAM_UNAVAILABLE",
+                    "the repository's code was not fetched yet",
+                )
+                .retry_after(30)
+            })
+    }
+
+    /// Runs one operation: the permission, the commit, the lock and the binary.
+    ///
+    /// # Errors
+    /// A refusal or failure of the server's own, without an answer of canon's: nothing was written.
+    pub fn call(&self, mut call: Invocation<'_>) -> Result<Answer, atip::Error> {
+        let facts = self
+            .served
+            .operation(call.operation)
+            .ok_or_else(|| error("OPERATION_NOT_FOUND", "the server has no such operation"))?;
+        if let Some(name) = DROPPED_ARGUMENTS
+            .into_iter()
+            .find(|name| call.input.contains_key(*name))
+        {
+            return Err(
+                error("INPUT_INVALID", format!("{name} is no argument here"))
+                    .reason("UNKNOWN_ARGUMENT")
+                    .field(format!("/{name}")),
+            );
+        }
+        permit(&call, facts)?;
+        check_paths(&call, facts)?;
+        let commit = self.commit(&call, facts)?;
+        if !facts.takes_key {
+            call.input.remove("idempotencyKey");
+        } else if let Some(key) = call.key {
+            call.input
+                .insert("idempotencyKey".to_string(), Value::from(key));
+        }
+        // taken before the repository's lock, so that a waiting gate holds up no write
+        let _gate = (call.operation == "gate.check")
+            .then(|| self.gate.lock().unwrap_or_else(PoisonError::into_inner));
+        let dry = call.input.get("dryRun") == Some(&Value::Bool(true));
+        let writes = facts.writes && !dry;
+        let mut ran: Option<Ran> = None;
+        // a read with files takes the writer's lock too: the files are placed for it alone
+        let revision = if writes || !call.files.is_empty() {
+            self.write(&call, &commit, writes, &mut ran)
+        } else {
+            self.records.read(call.repository, &commit, &mut |folder| {
+                ran = Some(
+                    check_unread(folder.path, &call.input, &call.files)
+                        .and_then(|()| self.spawn(folder, &call)),
+                );
+            })
+        }
+        .map_err(|problem| store_refusal(&problem))?;
+        let run = ran.unwrap_or_else(|| Err(error("INTERNAL", "canon did not run")))?;
+        if writes && run.exit != 0 {
+            if let Some(code) = incomplete_code(&run) {
+                return Err(error(
+                    "WRITE_ROLLED_BACK",
+                    format!("canon stopped part-way ({code}); the server kept nothing of it"),
+                ));
+            }
+        }
+        if let (true, 0, Some(written)) = (writes, run.exit, &self.written) {
+            written.wrote(call.repository, call.operation, &call.input);
+        }
+        Ok(Answer {
+            run,
+            revision,
+            commit,
+        })
+    }
+
+    /// The call in the repository alone. `keep`: whether a successful run is committed.
+    fn write(
+        &self,
+        call: &Invocation<'_>,
+        commit: &str,
+        keep: bool,
+        ran: &mut Option<Ran>,
+    ) -> Result<u64, StoreError> {
+        let (actor, session, role) = match call.acting {
+            Acting::Agent {
+                actor,
+                session,
+                role,
+            } => (actor, session, role),
+            Acting::Person => (Some(call.caller.name.as_str()), None, None),
+        };
+        let writer = Writer {
+            token: &call.caller.name,
+            actor: actor.unwrap_or_default(),
+            session: session.unwrap_or_default(),
+        };
+        let receipt = call
+            .key
+            .filter(|_| keep)
+            .map(|key| receipt_of(call, role, key))
+            .transpose();
+        let receipt = match receipt {
+            Ok(receipt) => receipt,
+            Err(refusal) => {
+                *ran = Some(Err(refusal));
+                return Ok(0);
+            }
+        };
+        self.records.write(
+            call.repository,
+            commit,
+            &writer,
+            call.operation,
+            &call.files,
+            &mut |folder| {
+                if let Some((key, fingerprint)) = &receipt {
+                    match Receipt::read(folder.path, key) {
+                        Ok(None) => {}
+                        Ok(Some(held)) => {
+                            *ran = Some(if held.fingerprint == *fingerprint {
+                                Ok(held.run)
+                            } else {
+                                Err(error(
+                                    "IDEMPOTENCY_KEY_CONFLICT",
+                                    "this key was used for another request",
+                                )
+                                .field("/idempotencyKey"))
+                            });
+                            return false;
+                        }
+                        Err(refusal) => {
+                            *ran = Some(Err(refusal));
+                            return false;
+                        }
+                    }
+                }
+                let mut answered = check_unread(folder.path, &call.input, &call.files)
+                    .and_then(|()| self.spawn(folder, call));
+                let mut commit = keep && answered.as_ref().is_ok_and(|run| run.exit == 0);
+                if let (true, Some((key, fingerprint)), Ok(run)) = (commit, &receipt, &answered) {
+                    let held = Receipt {
+                        fingerprint: fingerprint.clone(),
+                        run: run.clone(),
+                    };
+                    if let Err(problem) = held.write(folder.path, key) {
+                        log_problem("a receipt cannot be written", &problem);
+                        answered = Err(error("INTERNAL", "the write cannot be kept"));
+                        commit = false;
+                    }
+                }
+                *ran = Some(answered);
+                commit
+            },
+        )
+    }
+
+    /// Runs `canon <operation words> --repo . --input -` in the folder.
+    fn spawn(&self, folder: &Folder<'_>, call: &Invocation<'_>) -> Ran {
+        let broken = |what: &str, problem: &dyn fmt::Display| {
+            log_problem(what, problem);
+            error("INTERNAL", "canon could not run; nothing was written")
+        };
+        let document = serde_json::to_vec(&call.input)
+            .map_err(|problem| broken("the input does not serialize", &problem))?;
+        let mut command = Command::new(&self.canon);
+        command
+            .args(call.operation.split('.'))
+            .args(["--repo", ".", "--input", "-"])
+            .current_dir(folder.path)
+            .env_clear()
+            .envs(self.environment.iter().map(|(name, value)| (name, value)))
+            .env("CANON_CODE_COMMIT", folder.commit)
+            .env("CANON_RECORDS_REF", RECORDS_REF)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if call.output == Output::Json {
+            command.arg("--json");
+        }
+        if let Acting::Agent {
+            actor,
+            session,
+            role,
+        } = call.acting
+        {
+            for (name, value) in [
+                ("CANON_ACTOR", actor),
+                ("CANON_SESSION", session),
+                ("CANON_ROLE", role),
+                ("CANON_TOKEN_NAME", Some(call.caller.name.as_str())),
+            ] {
+                if let Some(value) = value {
+                    command.env(name, value);
+                }
+            }
+        }
+        let deadline = Instant::now() + self.timeout;
+        let mut child = command
+            .spawn()
+            .map_err(|problem| broken("canon does not start", &problem))?;
+        if let Some(mut pipe) = child.stdin.take() {
+            // a child that ends without reading its input says why on its output
+            std::thread::spawn(move || {
+                let _ = pipe.write_all(&document);
+            });
+        }
+        let finished = finish(&mut child, deadline);
+        if !matches!(finished, Ok(Some(_))) {
+            // it may have ended meanwhile: then there is nothing to stop
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        let (stdout, stderr, status) = finished
+            .map_err(|problem| broken("canon's output cannot be read", &problem))?
+            .ok_or_else(|| {
+                error(
+                    "CANON_TIMEOUT",
+                    "canon did not answer in time and was stopped; nothing was written",
+                )
+            })?;
+        let exit = status
+            .code()
+            .and_then(|code| u8::try_from(code).ok())
+            .filter(|code| *code <= atip::EXIT_REFUSED)
+            .ok_or_else(|| broken("canon broke", &status))?;
+        if call.output == Output::Json {
+            let answered = serde_json::from_slice::<Value>(&stdout)
+                .ok()
+                .and_then(|envelope| envelope["ok"].as_bool());
+            if answered != Some(exit == 0) {
+                return Err(broken("canon printed no answer", &status));
+            }
+        }
+        let printed = |bytes: Vec<u8>| {
+            without_folder(String::from_utf8_lossy(&bytes).into_owned(), folder.path)
+        };
+        Ok(Run {
+            exit,
+            stdout: printed(stdout),
+            stderr: printed(stderr),
+        })
+    }
+}
+
+/// The name of a key's receipt and what the key is bound to: the caller and the operation; the input and the files.
+fn receipt_of(
+    call: &Invocation<'_>,
+    role: Option<&str>,
+    key: &str,
+) -> Result<(String, String), atip::Error> {
+    let unusable = || invalid("idempotencyKey", "the input cannot be bound to a key");
+    let mut context = Map::new();
+    context.insert("repository".into(), call.repository.to_string().into());
+    context.insert("as".into(), role.into());
+    let actor = match call.acting {
+        Acting::Agent { actor, .. } => actor,
+        Acting::Person => None,
+    };
+    let caller = format!("{}\n{}", call.caller.name, actor.unwrap_or_default());
+    let name =
+        atip::idempotency::Key::new("canon-server", call.operation, &context, Some(&caller), key)
+            .map_err(|_| unusable())?;
+    let mut bound = call.input.clone();
+    // the bytes of a file are part of the request
+    let files: Vec<Value> = call
+        .files
+        .iter()
+        .map(|file| {
+            let uploaded = file.source.file_name().map(|name| name.to_string_lossy());
+            serde_json::json!([file.path, uploaded])
+        })
+        .collect();
+    bound.insert("x-files".into(), files.into());
+    let fingerprint = atip::idempotency::fingerprint(&bound).map_err(|_| unusable())?;
+    Ok((name.as_str().to_string(), fingerprint))
 }
