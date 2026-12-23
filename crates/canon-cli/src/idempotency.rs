@@ -1,8 +1,8 @@
 //! Persistent ATIP-0043 1 idempotency-key store (`.canon/migrate/idempotency/`).
 //!
 //! Every operation that accepts `--idempotency-key` (`idempotencyKey`) runs under `PLAN_LOCK`
-//! (`crate::write_lock::hold_for_call`). Before the handler executes (and before any remote copy
-//! sync), [`begin`] checks `.canon/migrate/idempotency/<key_hash>.json`:
+//! (`crate::write_lock::hold_for_call`). Before the handler executes, [`begin`] checks
+//! `.canon/migrate/idempotency/<key_hash>.json`:
 //!
 //! - **Replay** (same scope, same key, same normalized request fingerprint): prints the exact
 //!   first JSON envelope verbatim (or a concise notice in human mode) and exits 0 with zero disk
@@ -89,10 +89,6 @@ fn scope_context(repo: &Path) -> Map<String, Value> {
 
 /// Inspects the current parsed call for `idempotencyKey` under the caller's held `PLAN_LOCK`.
 pub fn begin(command_tree: &clap::Command, parsed: &clap::ArgMatches) -> Outcome {
-    // a child that makes the files of this one request: its parent holds the key and keeps the receipt once they landed
-    if crate::remote::write::answer_mark().is_some() {
-        return Outcome::Unused;
-    }
     let Some(call) = crate::call::get() else {
         return Outcome::Unused;
     };
@@ -122,10 +118,6 @@ pub fn begin(command_tree: &clap::Command, parsed: &clap::ArgMatches) -> Outcome
 
     let label = format!("canon {}", names.join(" "));
     let json = atip::json_mode();
-    // the receipts a stopped command left answer for records that never reached the server: they go before one is read
-    if let Err(error) = crate::remote::access::recover_receipts(&root) {
-        return Outcome::Refused(ExitCode::from(error.emit(&label, json)));
-    }
     let context = scope_context(&root);
     let key = match atip::idempotency::Key::new("canon", &call.operation, &context, None, key_str) {
         Ok(key) => key,

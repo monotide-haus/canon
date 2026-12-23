@@ -1,32 +1,14 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { Server } from "bun";
-import { existsSync } from "node:fs";
-import puppeteer, { type Browser, type Page } from "puppeteer-core";
+import type { Browser, Page } from "puppeteer-core";
 import type { Brief, RelayedBrief } from "../src/briefs-render";
+import { launchChrome } from "./chrome";
 
 // The built briefs page (`dist/briefs.html`, so `bun run build` first) in a real browser, over a server that
 // keeps `/api/briefs` and `/api/briefs/approve` in memory. As in the smoke test, every host but localhost
-// routes through a closed port, and the browser comes from `PUPPETEER_EXECUTABLE_PATH` or a standard path.
+// routes through a closed port (test/chrome.ts).
 
 const DIST = new URL("../dist", import.meta.url).pathname;
-
-function findChromeExecutable(): string {
-  const candidates = [
-    process.env.PUPPETEER_EXECUTABLE_PATH,
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-  ].filter((candidate): candidate is string => Boolean(candidate));
-  const found = candidates.find((candidate) => existsSync(candidate));
-  if (!found) {
-    throw new Error(
-      "no Chrome/Chromium executable found for the briefs page test; set PUPPETEER_EXECUTABLE_PATH",
-    );
-  }
-  return found;
-}
 
 interface Api {
   list: () => Response | Promise<Response>;
@@ -50,16 +32,7 @@ beforeAll(async () => {
       return (await file.exists()) ? new Response(file) : new Response(null, { status: 404 });
     },
   });
-  browser = await puppeteer.launch({
-    executablePath: findChromeExecutable(),
-    headless: true,
-    args: [
-      "--no-sandbox",
-      "--disable-gpu",
-      "--proxy-server=http://127.0.0.1:1",
-      "--proxy-bypass-list=127.0.0.1,localhost",
-    ],
-  });
+  browser = await launchChrome();
 }, 60_000);
 
 afterAll(async () => {

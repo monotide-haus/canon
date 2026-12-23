@@ -1,37 +1,132 @@
+{{- $name := include "canon-remote.name" . -}}
+{{- $settings := include "canon-remote.settings" . | fromYaml -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "canon-remote.name" . }}
+  name: {{ $name }}
   labels: {{- include "canon-remote.labels" . | nindent 4 }}
 spec:
-  replicas: {{ .Values.canonServer.replicas }}
+  # one process owns the folder: never two pods, not even during an upgrade
+  replicas: 1
+  strategy:
+    type: Recreate
   selector:
-    matchLabels:
-      app.kubernetes.io/name: canon-server
-      app.kubernetes.io/instance: {{ .Release.Name }}
+    matchLabels: {{- include "canon-remote.selector" . | nindent 6 }}
   template:
     metadata:
       labels: {{- include "canon-remote.labels" . | nindent 8 }}
       annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/config: {{ include "canon-remote.settings" . | sha256sum }}
+        {{- with .Values.podAnnotations }}{{ toYaml . | nindent 8 }}{{ end }}
     spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
       containers:
         - name: canon-server
           image: {{ include "canon-remote.image" . }}
-          imagePullPolicy: {{ .Values.canonServer.image.pullPolicy }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: ["serve", "--config", "/etc/canon/canon-server.yaml", "--listen", "0.0.0.0:8080"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
           ports:
             - name: http
               containerPort: 8080
+          # a start first takes back what a killed write left, and that may wait a minute
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
           readinessProbe:
-            httpGet: {path: /v1/openapi.json, port: http}
+            httpGet: {path: /healthz, port: http}
             periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
-            tcpSocket: {port: http}
+            httpGet: {path: /healthz, port: http}
             periodSeconds: 20
-          resources: {{- toYaml .Values.canonServer.resources | nindent 12 }}
-          volumeMounts: {{- include "canon-remote.mounts" . | nindent 12 }}
-      volumes: {{- include "canon-remote.volumes" . | nindent 8 }}
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - {name: config, mountPath: /etc/canon/canon-server.yaml, subPath: canon-server.yaml, readOnly: true}
+            - {name: data, mountPath: /var/lib/canon}
+            - {name: tmp, mountPath: /tmp}
+            {{- if .Values.backup.enabled }}
+            - {name: backup, mountPath: /var/backup/canon}
+            {{- end }}
+            {{- if $settings.mirror }}
+            - {name: mirror, mountPath: /etc/canon/mirror, readOnly: true}
+            {{- end }}
+            {{- if $settings.approversFile }}
+            - {name: approvers, mountPath: /etc/canon/approvers, readOnly: true}
+            {{- end }}
+            {{- if $settings.githubApp }}
+            - {name: github-app, mountPath: /etc/canon/github, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $name }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.storage.existingClaim | default (printf "%s-data" $name) }}
+        # short-lived files, a git credential among them: kept in memory
+        - name: tmp
+          emptyDir: {medium: Memory, sizeLimit: 256Mi}
+        {{- if .Values.backup.enabled }}
+        - name: backup
+          persistentVolumeClaim:
+            claimName: {{ .Values.backup.existingClaim | default (printf "%s-backup" $name) }}
+        {{- end }}
+        {{- with .Values.secrets.mirror }}
+        {{- if $settings.mirror }}
+        - name: mirror
+          secret:
+            secretName: {{ .name }}
+            defaultMode: 0440
+            items:
+              - {key: {{ .usernameKey }}, path: username}
+              - {key: {{ .tokenKey }}, path: token}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.secrets.approvers }}
+        {{- if $settings.approversFile }}
+        - name: approvers
+          secret:
+            secretName: {{ .name }}
+            defaultMode: 0440
+            items:
+              - {key: {{ .key }}, path: approvers}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.secrets.githubApp }}
+        {{- if $settings.githubApp }}
+        - name: github-app
+          secret:
+            secretName: {{ .name }}
+            defaultMode: 0440
+            items:
+              - {key: {{ .appIdKey }}, path: app-id}
+              - {key: {{ .privateKeyKey }}, path: private-key.pem}
+              - {key: {{ .webhookSecretKey }}, path: webhook-secret}
+        {{- end }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}

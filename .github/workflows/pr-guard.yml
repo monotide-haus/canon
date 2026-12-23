@@ -1,9 +1,10 @@
 name: PR Guard
 
-# Two fast checks that run on EVERY pull request, with no `paths:` filter.
+# Three fast checks that run on EVERY pull request, with no `paths:` filter.
 # 0.30's release PR touched so many files that the path-filtered workflows may
 # not have run, and the release then failed twice after the tag: the release
-# workflow safety check and the man-page generator build. Both are cheap here,
+# workflow safety check and the man-page generator build. The server chart is only packaged at a release, so what it
+# renders is checked here too. All are cheap here,
 # so a filter can never hide them. The release-profile man-page build runs
 # in build-native.yml in a release run only (`release/*` and manual runs); the
 # debug `cargo check` below is what catches a broken generator in every other
@@ -50,6 +51,19 @@ jobs:
       # A step of its own, so the run says what these tests cost.
       - name: Run the release workflow safety tests
         run: python3 scripts/test-release-workflow-safety.py
+
+  chart:
+    name: The server chart renders
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the pinned Helm
+        uses: ./.github/actions/setup-helm
+
+      - name: Check what the chart renders
+        run: python3 scripts/test-server-release.py
 
   man-check:
     name: Man-page generator builds (cargo check)

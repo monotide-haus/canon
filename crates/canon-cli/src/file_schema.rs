@@ -286,12 +286,11 @@ mod tests {
     const EVERY_SECTION: &str = "\
 handoff_templates: [gihoek]
 storage:
-  mode: remote
+  mode: local
   attachments: git
 remote:
   url: http://127.0.0.1:9
-  git: http://127.0.0.1:9/records.git
-  product: github.com/o/r
+  repository: o/r
 plans:
   sources:
     - dialect: superpowers

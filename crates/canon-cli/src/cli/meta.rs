@@ -5,8 +5,8 @@ use super::{
     ArtifactsCommand, BriefCommand, ChangeCommand, Command, ContextPackCommand, DispatchCommand,
     DivergenceCliCommand, EvidenceCommand, FeatureCommand, FileCommand, FindingCommand,
     GateCommand, InventoryCommand, LedgerCommand, PluginCommand, PolicyCommand, PromptCommand,
-    RemoteCommand, ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand,
-    SubjectCommand, TaskCommand, TextCommand, WorkflowCommand,
+    ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand, SubjectCommand,
+    TaskCommand, TextCommand, WorkflowCommand,
 };
 use crate::schema::{meta_for, CommandMeta};
 
@@ -169,19 +169,8 @@ pub fn path(cmd: &Command) -> &'static str {
         Command::Ledger { action } => match action {
             LedgerCommand::Compact(_) => "ledger compact",
         },
-        Command::Remote { action } => match action {
-            RemoteCommand::Get(_) => "remote get",
-            RemoteCommand::Check(_) => "remote check",
-            RemoteCommand::Login(_) => "remote login",
-            RemoteCommand::Logout(_) => "remote logout",
-            RemoteCommand::Exchange(_) => "remote exchange",
-            RemoteCommand::Sync(_) => "remote sync",
-            RemoteCommand::Publish(_) => "remote publish",
-            RemoteCommand::Land(_) => "remote land",
-            RemoteCommand::Enable(_) => "remote enable",
-            RemoteCommand::Disable(_) => "remote disable",
-            RemoteCommand::Archive(_) => "remote archive",
-        },
+        Command::Login(_) => "login",
+        Command::Logout(_) => "logout",
         Command::Selftest(_) => "selftest",
         Command::Completion(_) => "completion",
     }

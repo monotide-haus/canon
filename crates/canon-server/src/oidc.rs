@@ -1,23 +1,22 @@
-//! The CI identity: a JWT verified against its issuer's published keys, by one verification for both kinds of issuer.
+//! Identity tokens: a JWT verified against its issuer's published keys. A person's ID token of the single sign-on and
+//! GitHub Actions' token of a CI job go through this one verification.
 //!
-//! - GitHub Actions (`https://token.actions.githubusercontent.com`, RS256, keys found by issuer discovery). A debug build
-//!   reads `CANON_SERVER_TEST_OIDC_ISSUER` instead, so a test drives the real server with its own issuer; a release build
-//!   has no such variable.
-//! - The `jwt` entries of the settings file (RS256 or ES256, keys read from the entry's `jwksUrl`).
+//! A debug build reads `CANON_SERVER_TEST_OIDC_ISSUER` in place of GitHub Actions' issuer, so a test drives the real
+//! server with its own issuer; a release build has no such variable.
 //!
-//! Keys are read at each exchange and never kept: an added key is accepted and a removed one refused at once.
+//! Keys are kept for five minutes and read again when a token names one that is not held.
 
-use std::time::Duration;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use base64::Engine as _;
-use serde_json::{json, Value};
-
-use crate::config::{is_name, Algorithm, Config, JwtIssuer};
+use serde_json::Value;
 
 /// GitHub Actions' issuer.
-pub const GITHUB_ISSUER: &str = "https://token.actions.githubusercontent.com";
+const GITHUB_ISSUER: &str = "https://token.actions.githubusercontent.com";
 
-/// The issuer the server trusts.
+/// The issuer of CI identity tokens the server trusts.
 pub fn issuer() -> String {
     #[cfg(debug_assertions)]
     {
@@ -42,35 +41,36 @@ pub enum Rejected {
     Unavailable(String),
 }
 
-/// The claims the server reads from a verified token.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Claims {
-    /// `<owner>/<name>` on GitHub.
-    pub repository: String,
-    pub repository_owner: String,
-    /// `refs/heads/<branch>`, `refs/pull/<n>/merge`, ...
-    pub git_ref: String,
-    pub event_name: String,
+/// What a token is held to.
+#[derive(Debug, Clone, Copy)]
+pub struct Expected<'a> {
+    pub issuer: &'a str,
+    pub audience: &'a str,
+    /// Where the keys are. `None`: named by the issuer's discovery document.
+    pub jwks_url: Option<&'a str>,
 }
 
-/// What a verified token of a `jwt` entry says.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JwtClaims {
-    /// The entry's issuer.
-    pub issuer: String,
-    /// `sub`, for the log only.
-    pub subject: Option<String>,
-    /// The organization the entry's `organizationClaim` names, as the token spells it.
-    pub organization: String,
-    /// Whether the entry's land claim equals its land value.
-    pub lands: bool,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Algorithm {
+    Rs256,
+    Es256,
 }
 
-/// A verified identity token, by the kind of its issuer.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Identity {
-    Actions(Claims),
-    Jwt(JwtClaims),
+impl Algorithm {
+    fn named(name: &str) -> Option<Algorithm> {
+        match name {
+            "RS256" => Some(Algorithm::Rs256),
+            "ES256" => Some(Algorithm::Es256),
+            _ => None,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Algorithm::Rs256 => "RS256",
+            Algorithm::Es256 => "ES256",
+        }
+    }
 }
 
 fn decode(part: &str) -> Result<Vec<u8>, Rejected> {
@@ -107,17 +107,6 @@ impl PublicKey {
         }
     }
 
-    /// Whether a signature of `algorithm` can be verified with this key: the type, and for RSA 2048 to 8192 bits.
-    fn fits(&self, algorithm: Algorithm) -> bool {
-        match (self, algorithm) {
-            (PublicKey::Rsa { n, .. }, Algorithm::Rs256) => {
-                (256..=1024).contains(&n.len()) && n[0] != 0
-            }
-            (PublicKey::P256(_), Algorithm::Es256) => true,
-            _ => false,
-        }
-    }
-
     fn verifies(&self, algorithm: Algorithm, signed: &[u8], signature: &[u8]) -> bool {
         match (self, algorithm) {
             (PublicKey::Rsa { n, e }, Algorithm::Rs256) => {
@@ -150,7 +139,7 @@ fn signs(jwk: &Value, algorithm: Algorithm) -> bool {
         })
 }
 
-/// The JSON document at `url`, or why it cannot be read. `redirects` is how many the server may send.
+/// The JSON document at `url`. `redirects` is how many the server may send.
 fn fetch(url: &str, redirects: u32) -> Result<Value, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(10)))
@@ -170,117 +159,124 @@ fn fetch(url: &str, redirects: u32) -> Result<Value, String> {
         .map_err(|e| e.to_string())
 }
 
-/// The keys of GitHub Actions' issuer, found by discovery.
-fn actions_keys(issuer: &str) -> Result<Vec<Value>, Rejected> {
-    let read =
-        |url: &str| fetch(url, 10).map_err(|why| Rejected::Unavailable(format!("{url}: {why}")));
-    let discovery = read(&format!("{issuer}/.well-known/openid-configuration"))?;
-    let jwks_uri = discovery["jwks_uri"]
-        .as_str()
-        .ok_or_else(|| Rejected::Unavailable("the issuer names no jwks_uri".to_string()))?;
-    let jwks = read(jwks_uri)?;
-    Ok(jwks["keys"].as_array().cloned().unwrap_or_default())
-}
-
-/// The keys at the address of `entry`. A redirect is not followed: the operator named this address.
-fn entry_keys(entry: &JwtIssuer) -> Result<Vec<Value>, String> {
-    let mut jwks = fetch(&entry.jwks_url, 0)?;
+/// The keys of `expected`'s issuer, from its own address or the one its discovery document names.
+fn read_keys(expected: &Expected<'_>) -> Result<Vec<Value>, String> {
+    let at =
+        |url: &str, redirects: u32| fetch(url, redirects).map_err(|why| format!("{url}: {why}"));
+    // a redirect of the address the operator named is not followed
+    let mut jwks = if let Some(url) = expected.jwks_url {
+        at(url, 0)?
+    } else {
+        let discovery = at(
+            &format!(
+                "{}/.well-known/openid-configuration",
+                expected.issuer.trim_end_matches('/')
+            ),
+            10,
+        )?;
+        let url = discovery["jwks_uri"]
+            .as_str()
+            .ok_or("the issuer names no jwks_uri")?;
+        at(url, 10)?
+    };
     match jwks.get_mut("keys").map(Value::take) {
         Some(Value::Array(keys)) => Ok(keys),
         _ => Err("the answer holds no `keys` list".to_string()),
     }
 }
 
-/// Whether the address of `entry` serves a key with a key id that fits an allowed algorithm: what was found, or the cause.
+/// How long read keys are used.
+const KEEP: Duration = Duration::from_secs(300);
+/// The soonest keys are read again for a key id that is not held: a token anyone can make starts a read.
+const AGAIN: Duration = Duration::from_secs(10);
+
+#[derive(Debug)]
+struct Held {
+    read: Instant,
+    keys: Arc<Vec<Value>>,
+}
+
+/// The issuers' keys, as last read, by issuer.
+#[derive(Debug, Default)]
+pub struct Keys(Mutex<HashMap<String, Held>>);
+
+impl Keys {
+    fn of(&self, expected: &Expected<'_>, kid: &str) -> Result<Arc<Vec<Value>>, Rejected> {
+        // a poisoned map holds whole entries only, so it is still good
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(entry) = held.get(expected.issuer) {
+            let age = entry.read.elapsed();
+            let has = entry
+                .keys
+                .iter()
+                .any(|jwk| jwk["kid"].as_str() == Some(kid));
+            if age < KEEP && (has || age < AGAIN) {
+                return Ok(Arc::clone(&entry.keys));
+            }
+        }
+        // no lock while reading: an issuer that does not answer delays no other one
+        drop(held);
+        let keys = Arc::new(read_keys(expected).map_err(|why| {
+            // the address is the operator's: the log names it, the answer does not
+            eprintln!(
+                "{}",
+                serde_json::json!({"event": "jwks", "issuer": expected.issuer, "error": why})
+            );
+            Rejected::Unavailable(format!("the keys of {} cannot be read", expected.issuer))
+        })?);
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(
+                expected.issuer.to_string(),
+                Held {
+                    read: Instant::now(),
+                    keys: Arc::clone(&keys),
+                },
+            );
+        Ok(keys)
+    }
+}
+
+/// The claims of `token`, once its signature, `iss`, `aud`, `exp` and `nbf` hold at the time `now` (unix seconds).
 ///
 /// # Errors
-/// The address cannot be read, or serves no such key.
-pub fn probe(entry: &JwtIssuer) -> Result<String, String> {
-    let keys = entry_keys(entry)?;
-    let usable = keys
-        .iter()
-        .filter(|jwk| {
-            jwk["kid"].as_str().is_some_and(|kid| !kid.is_empty())
-                && PublicKey::read(jwk).is_some_and(|key| {
-                    entry
-                        .algorithms
-                        .iter()
-                        .any(|algorithm| key.fits(*algorithm) && signs(jwk, *algorithm))
-                })
-        })
-        .count();
-    if usable == 0 {
-        let allowed: Vec<&str> = entry
-            .algorithms
-            .iter()
-            .copied()
-            .map(Algorithm::name)
-            .collect();
-        return Err(format!(
-            "serves no signing key with a key id for {}",
-            allowed.join(" or ")
-        ));
-    }
-    Ok(format!("{usable} usable key(s)"))
-}
-
-/// What a token is held to.
-struct Rules<'a> {
-    issuer: &'a str,
-    audience: &'a str,
-    algorithms: &'a [Algorithm],
-    /// The rules of a `jwt` entry: the header names its key and no critical extension, the key says nothing against
-    /// signing, `exp` is there, and `nbf` has no leeway. GitHub Actions' tokens are judged as before these entries.
-    strict: bool,
-}
-
-/// The one verification of every identity token: its claims, once the signature, `iss`, `aud`, `exp` and `nbf` hold.
-/// `keys` is asked only for a token whose header passes.
-fn verified(
+/// [`Rejected`].
+pub fn verify(
     token: &str,
-    rules: &Rules<'_>,
-    keys: impl FnOnce() -> Result<Vec<Value>, Rejected>,
+    expected: &Expected<'_>,
+    keys: &Keys,
     now: i64,
 ) -> Result<Value, Rejected> {
-    let parts: Vec<&str> = token.split('.').collect();
-    let [head, body, signature] = parts.as_slice() else {
+    let mut parts = token.split('.');
+    let (Some(head), Some(body), Some(signature), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
         return Err(Rejected::Invalid("not a JWT of three parts".to_string()));
     };
     let header: Value = serde_json::from_slice(&decode(head)?)
         .map_err(|e| Rejected::Invalid(format!("the header is not JSON: {e}")))?;
-    let Some(algorithm) = header["alg"]
-        .as_str()
-        .and_then(Algorithm::named)
-        .filter(|algorithm| rules.algorithms.contains(algorithm))
-    else {
-        let allowed: Vec<&str> = rules
-            .algorithms
-            .iter()
-            .copied()
-            .map(Algorithm::name)
-            .collect();
-        return Err(Rejected::Invalid(format!(
-            "the token is not signed {}",
-            allowed.join(" or ")
-        )));
+    let Some(algorithm) = header["alg"].as_str().and_then(Algorithm::named) else {
+        return Err(Rejected::Invalid(
+            "the token is not signed RS256 or ES256".to_string(),
+        ));
     };
-    let kid = header["kid"].as_str().unwrap_or_default();
-    if rules.strict && kid.is_empty() {
+    let Some(kid) = header["kid"].as_str().filter(|kid| !kid.is_empty()) else {
         return Err(Rejected::Invalid(
             "the token names no key (`kid`)".to_string(),
         ));
-    }
-    if rules.strict && header.get("crit").is_some() {
+    };
+    if header.get("crit").is_some() {
         return Err(Rejected::Invalid(
             "the token's header has critical extensions".to_string(),
         ));
     }
-    let signed = format!("{head}.{body}");
+    let signed = &token[..head.len() + 1 + body.len()];
     let signature = decode(signature)?;
-    let holds = keys()?
+    let holds = keys
+        .of(expected, kid)?
         .iter()
-        .filter(|jwk| kid.is_empty() || jwk["kid"].as_str() == Some(kid))
-        .filter(|jwk| !rules.strict || signs(jwk, algorithm))
+        .filter(|jwk| jwk["kid"].as_str() == Some(kid) && signs(jwk, algorithm))
         .filter_map(PublicKey::read)
         .any(|key| key.verifies(algorithm, signed.as_bytes(), &signature));
     if !holds {
@@ -290,133 +286,40 @@ fn verified(
     }
     let claims: Value = serde_json::from_slice(&decode(body)?)
         .map_err(|e| Rejected::Invalid(format!("the claims are not JSON: {e}")))?;
-    if claims["iss"].as_str() != Some(rules.issuer) {
+    if claims["iss"].as_str() != Some(expected.issuer) {
         return Err(Rejected::Invalid(format!(
             "the issuer is not {}",
-            rules.issuer
+            expected.issuer
         )));
     }
     let audience_matches = match &claims["aud"] {
-        Value::String(aud) => aud == rules.audience,
-        Value::Array(list) => list.iter().any(|aud| aud.as_str() == Some(rules.audience)),
+        Value::String(aud) => aud == expected.audience,
+        Value::Array(list) => list
+            .iter()
+            .any(|aud| aud.as_str() == Some(expected.audience)),
         _ => false,
     };
     if !audience_matches {
         return Err(Rejected::Invalid(format!(
             "the audience is not {}",
-            rules.audience
+            expected.audience
         )));
     }
     match claims["exp"].as_i64() {
         Some(exp) if exp > now => {}
-        None if rules.strict => {
+        Some(_) => return Err(Rejected::Expired),
+        None => {
             return Err(Rejected::Invalid(
                 "the token has no `exp` in whole seconds".to_string(),
             ))
         }
-        _ => return Err(Rejected::Expired),
     }
-    let early = match claims.get("nbf") {
-        None => false,
-        Some(nbf) if rules.strict => nbf.as_i64().is_none_or(|nbf| nbf > now),
-        Some(nbf) => nbf.as_i64().is_some_and(|nbf| nbf > now + 60),
-    };
-    if early {
+    // a minute for a clock that runs ahead of this one
+    if claims
+        .get("nbf")
+        .is_some_and(|nbf| nbf.as_i64().is_none_or(|nbf| nbf > now + 60))
+    {
         return Err(Rejected::Invalid("the token is not valid yet".to_string()));
     }
     Ok(claims)
-}
-
-/// The `jwt` entry whose issuer `token` says is its own, and its place in `issuers`. Nothing is verified: this only picks
-/// the rules the token is then held to.
-pub fn entry_of<'a>(token: &str, issuers: &'a [JwtIssuer]) -> Option<(usize, &'a JwtIssuer)> {
-    if issuers.is_empty() {
-        return None;
-    }
-    let body = decode(token.split('.').nth(1)?).ok()?;
-    let claims: Value = serde_json::from_slice(&body).ok()?;
-    let named = claims["iss"].as_str()?;
-    issuers
-        .iter()
-        .enumerate()
-        .find(|(_, entry)| entry.issuer == named)
-}
-
-fn jwt(token: &str, entry: &JwtIssuer, now: i64) -> Result<JwtClaims, Rejected> {
-    let rules = Rules {
-        issuer: &entry.issuer,
-        audience: &entry.audience,
-        algorithms: &entry.algorithms,
-        strict: true,
-    };
-    let keys = || {
-        entry_keys(entry).map_err(|why| {
-            // the address is the operator's: the log names it, the answer does not
-            eprintln!(
-                "{}",
-                json!({"event": "jwks", "issuer": entry.issuer, "jwksUrl": entry.jwks_url, "error": why})
-            );
-            Rejected::Unavailable(format!("the keys of {} cannot be read", entry.issuer))
-        })
-    };
-    let claims = verified(token, &rules, keys, now)?;
-    let organization = claims[&entry.organization_claim]
-        .as_str()
-        .filter(|name| is_name(name))
-        .ok_or_else(|| {
-            Rejected::Invalid(format!(
-                "the token's `{}` claim names no organization",
-                entry.organization_claim
-            ))
-        })?;
-    Ok(JwtClaims {
-        issuer: entry.issuer.clone(),
-        subject: claims["sub"].as_str().map(str::to_string),
-        organization: organization.to_string(),
-        lands: entry
-            .land
-            .as_ref()
-            .is_some_and(|land| claims[&land.claim].as_str() == Some(land.value.as_str())),
-    })
-}
-
-/// A token of GitHub Actions for the audience `audience`.
-fn actions(token: &str, audience: &str, now: i64) -> Result<Claims, Rejected> {
-    let issuer = issuer();
-    let rules = Rules {
-        issuer: &issuer,
-        audience,
-        algorithms: &[Algorithm::Rs256],
-        strict: false,
-    };
-    let claims = verified(token, &rules, || actions_keys(&issuer), now)?;
-    let text = |name: &str| {
-        claims[name]
-            .as_str()
-            .map(str::to_string)
-            .ok_or_else(|| Rejected::Invalid(format!("the token has no `{name}` claim")))
-    };
-    Ok(Claims {
-        repository: text("repository")?,
-        repository_owner: text("repository_owner")?,
-        git_ref: text("ref")?,
-        event_name: text("event_name")?,
-    })
-}
-
-/// Verify `token` at the time `now` (unix seconds): by the `jwt` entry of its issuer, else, with GitHub Actions
-/// configured, as a GitHub Actions token.
-///
-/// # Errors
-/// [`Rejected`].
-pub fn verify(token: &str, config: &Config, now: i64) -> Result<Identity, Rejected> {
-    if let Some((_, entry)) = entry_of(token, &config.jwt) {
-        return jwt(token, entry, now).map(Identity::Jwt);
-    }
-    if config.github_actions {
-        return actions(token, &config.url, now).map(Identity::Actions);
-    }
-    Err(Rejected::Invalid(
-        "the issuer is not one this server trusts".to_string(),
-    ))
 }

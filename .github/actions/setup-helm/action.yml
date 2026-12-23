@@ -1,0 +1,15 @@
+name: Set up Helm
+description: The checksum-pinned Helm release, first on the PATH. Linux x64 only.
+runs:
+  using: composite
+  steps:
+    - name: Install the pinned Helm
+      shell: bash
+      run: |
+        set -euo pipefail
+        work=$(mktemp -d "$RUNNER_TEMP/helm.XXXXXX")
+        curl -fsSL -o "$work/helm.tar.gz" https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz
+        printf '%s  %s\n' d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983 "$work/helm.tar.gz" | sha256sum -c -
+        tar -xzf "$work/helm.tar.gz" -C "$work" linux-amd64/helm
+        printf '%s\n' "$work/linux-amd64" >> "$GITHUB_PATH"
+        "$work/linux-amd64/helm" version
