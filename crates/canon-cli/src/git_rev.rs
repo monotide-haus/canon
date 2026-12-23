@@ -426,6 +426,17 @@ struct Entry<'a> {
     plain: bool,
 }
 
+impl Entry<'_> {
+    /// Append this entry as `git update-index --index-info` takes it, its path from the top of the work tree.
+    fn record(&self, prefix: &[u8], out: &mut Vec<u8>) {
+        out.extend_from_slice(self.head.as_bytes());
+        out.push(b'\t');
+        out.extend_from_slice(prefix);
+        out.extend_from_slice(self.path);
+        out.push(0);
+    }
+}
+
 /// The records of `git ls-files -s -z --debug`: `<mode> <object> <stage>\t<path>\0`, then the cached stat on lines of
 /// `name: value` pairs that end with the flags. `None` when the listing reads otherwise.
 fn entries(listing: &[u8]) -> Option<Vec<Entry<'_>>> {
@@ -582,11 +593,7 @@ fn seed_index(scratch: &Scratch, sha: &str) -> Result<Seed, String> {
     let mut rules = Vec::new();
     for entry in &all {
         if scratch.is_code(entry.path) {
-            code.extend_from_slice(entry.head.as_bytes());
-            code.push(b'\t');
-            code.extend_from_slice(&scratch.prefix);
-            code.extend_from_slice(entry.path);
-            code.push(0);
+            entry.record(&scratch.prefix, &mut code);
         }
         if file_name(entry.path) == ATTRIBUTES {
             rules.push(entry.path.to_vec());
@@ -613,30 +620,20 @@ fn seed_index(scratch: &Scratch, sha: &str) -> Result<Seed, String> {
     let converted = converted(&attributes);
     let sizes = scratch.blob_sizes(&entries)?;
 
-    let mut unproven = Vec::new();
+    let (mut unproven, mut proven, mut times) = (Vec::new(), Vec::new(), Vec::new());
     for (entry, size) in entries.iter().zip(sizes) {
         if entry.plain
             && size == Some(entry.size)
             && !converted.contains(entry.path)
             && os_path(entry.path).and_then(|path| Times::of(&repo.join(path))) == Some(entry.times)
         {
-            continue;
+            entry.record(&scratch.prefix, &mut proven);
+            times.push(entry.times);
+        } else {
+            entry.record(&scratch.prefix, &mut unproven);
         }
-        unproven.extend_from_slice(entry.head.as_bytes());
-        unproven.push(b'\t');
-        unproven.extend_from_slice(&scratch.prefix);
-        unproven.extend_from_slice(entry.path);
-        unproven.push(0);
     }
-    if !unproven.is_empty() {
-        // The same entry given again is stored with no stat and no flag.
-        on_index(
-            repo,
-            index,
-            &["update-index", "-z", "--index-info"],
-            Some(&unproven),
-        )?;
-    }
+    unprove(repo, index, &unproven)?;
     // With no code among the entries nothing is skipped: git refuses a `git add -- .` whose every match is skip-worktree.
     if !others.is_empty() && !entries.is_empty() {
         let mut skipped = Vec::new();
@@ -660,6 +657,8 @@ fn seed_index(scratch: &Scratch, sha: &str) -> Result<Seed, String> {
         attributes,
         rules,
         gone: whole,
+        proven,
+        times,
     })
 }
 
@@ -674,6 +673,24 @@ struct Seed {
     /// The committed attributes files, and whether one of them was gone ([`gone_attributes`]).
     rules: Vec<Vec<u8>>,
     gone: bool,
+    /// The entries whose stat the seeding kept, each as `git update-index --index-info` takes it, and in the same order
+    /// the times each file had then.
+    proven: Vec<u8>,
+    times: Vec<Times>,
+}
+
+/// Store the entries `records` again, as they are: with no stat and no flag, so `git add` reads their files.
+fn unprove(repo: &Path, index: &ScratchIndex, records: &[u8]) -> Result<(), String> {
+    if records.is_empty() {
+        return Ok(());
+    }
+    on_index(
+        repo,
+        index,
+        &["update-index", "-z", "--index-info"],
+        Some(records),
+    )
+    .map(drop)
 }
 
 /// Copy the index at `from` to `to` with the time it was written, by which git tells the files it must compare byte by
@@ -991,7 +1008,8 @@ impl Scratch {
 }
 
 impl Kept {
-    /// Put the index back as it was seeded, unless what its seeding read is no longer so.
+    /// Put the index back as it was seeded, with a stat only where it still proves what it did; `false` when what the
+    /// seeding read is no longer so.
     fn restored(&self) -> bool {
         let (repo, index) = (self.scratch.repo.as_path(), &self.scratch.index);
         copy_index(&self.scratch.seeded(), index.index_file()).is_ok()
@@ -1008,6 +1026,29 @@ impl Kept {
                     .rules
                     .iter()
                     .any(|path| gone_attributes(repo, path))
+            && unprove(repo, index, &self.changed_since_seeding()).is_ok()
+    }
+
+    /// The entries proven at the seeding whose file does not have the times it had then, to the nanosecond. `git add`
+    /// alone would not do: it compares seconds, and takes a file edited again within one, at the same size and
+    /// modification time, for unchanged.
+    fn changed_since_seeding(&self) -> Vec<u8> {
+        let repo = self.scratch.repo.as_path();
+        let mut changed = Vec::new();
+        let records = self.seed.proven.split_inclusive(|&b| b == 0);
+        for (record, times) in records.zip(&self.seed.times) {
+            let now = record
+                .iter()
+                .position(|&b| b == b'\t')
+                .and_then(|tab| record[tab + 1..].strip_prefix(self.scratch.prefix.as_slice()))
+                .and_then(|path| path.strip_suffix(b"\0"))
+                .and_then(os_path)
+                .and_then(|path| Times::of(&repo.join(path)));
+            if now != Some(*times) {
+                changed.extend_from_slice(record);
+            }
+        }
+        changed
     }
 }
 
@@ -1294,7 +1335,7 @@ mod tests {
         std::fs::remove_file(r.join(".git/index")).unwrap();
         let scratch = Scratch::open(r).unwrap();
         let head = resolve_rev(r, DEFAULT_REV).unwrap();
-        assert!(seed_index(&scratch, &head).is_err());
+        seed_index(&scratch, &head).unwrap_err();
     }
 
     /// #398 point 2: every tracked file excluded, `canon.yaml` included, is an empty code tree, not a refusal.

@@ -507,6 +507,54 @@ fn a_batch_seeds_one_index_and_asks_git_little_for_each_further_item() {
     assert_eq!(asked(&json!(items)), five);
 }
 
+/// A file an item's surroundings change while the batch runs, at the same size and modification time, is read by the next
+/// item: it records what a call of its own records then. An item itself writes records alone, which are not code.
+#[cfg(unix)]
+#[test]
+fn an_item_reads_a_file_changed_after_the_item_before_it() {
+    let dir = repo();
+    let r = dir.path();
+    write_settled(r);
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "code"]);
+    let out = TempDir::new().unwrap();
+    let mark = out.path().join("mark");
+    let (code, body) = create(
+        r,
+        &json!([finding(1, "a"), finding(2, "b")]),
+        &[
+            (
+                "CANON_TEST_BATCH_ITEM",
+                r#"if [ -e "$MARK" ]; then cp -p src/a.rs "$MARK.was"; printf '// b\n' > src/a.rs; touch -r "$MARK.was" src/a.rs; else : > "$MARK"; fi"#,
+            ),
+            ("MARK", mark.to_str().unwrap()),
+        ],
+    );
+    assert_eq!(code, Some(0), "{body}");
+    let (code, body) = create(r, &finding(3, "c"), &[]);
+    assert_eq!(code, Some(0), "{body}");
+    let mut read: Vec<(u64, Value, Value)> = files(r, "finding")
+        .iter()
+        .map(|file| {
+            let body: Value =
+                serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+            (
+                body["seq"].as_u64().unwrap(),
+                body["code_tree"].clone(),
+                body["worktree_dirty"].clone(),
+            )
+        })
+        .collect();
+    read.sort_by_key(|(seq, ..)| *seq);
+    assert_eq!(
+        (&read[0].2, &read[1].2),
+        (&json!(false), &json!(true)),
+        "{read:?}"
+    );
+    assert_ne!(read[0].1, read[1].1, "{read:?}");
+    assert_eq!(read[1].1, read[2].1, "as a call of its own: {read:?}");
+}
+
 /// A code file, and every file of the repository as old as one in use: git trusts its stat.
 #[cfg(unix)]
 fn write_settled(repo: &Path) {

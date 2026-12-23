@@ -277,6 +277,62 @@ fn what_changes_between_two_items_of_a_batch() {
     });
 }
 
+/// A file edited at the same size, with its modification time put back, right after an item read it. Only its change time
+/// differs, and `git add` compares that to the second.
+#[test]
+fn an_edit_of_the_same_size_between_two_items_of_a_batch() {
+    let dir = repo();
+    let r = dir.path();
+    let at = settled();
+    // the second in which the kept index was seeded may end between two steps, so more than one edit is made
+    for _ in 0..3 {
+        write(r, "in/a.rs", "// in/a.rs\n");
+        set_mtime(r, "in/a.rs", at);
+        git(r, &["update-index", "-q", "--refresh"]);
+        as_committed(r);
+        write(r, "in/a.rs", "// in/A.rs\n");
+        set_mtime(r, "in/a.rs", at);
+        differs(r);
+    }
+}
+
+/// A clean filter that changes between two items: what git would store now is what is named.
+#[cfg(unix)]
+#[test]
+fn a_filter_that_changes_between_two_items_of_a_batch() {
+    let dir = repo();
+    let r = dir.path();
+    git(r, &["config", "filter.up.clean", "tr a-z A-Z"]);
+    write(r, ".git/info/attributes", "in/a.rs filter=up\n");
+    write(r, "in/a.rs", "// filtered\n");
+    commit_all(r, "filtered");
+    settle(r);
+    as_committed(r);
+    git(r, &["config", "filter.up.clean", "tr a-z 0-9"]);
+    differs(r);
+    git(r, &["config", "filter.up.clean", "tr a-z A-Z"]);
+    as_committed(r);
+    git(r, &["config", "--unset", "filter.up.clean"]);
+    differs(r);
+}
+
+/// `core.autocrlf` turned off and on again between items.
+#[test]
+fn a_line_ending_setting_that_changes_between_two_items_of_a_batch() {
+    let dir = repo();
+    let r = dir.path();
+    git(r, &["config", "core.safecrlf", "false"]);
+    git(r, &["config", "core.autocrlf", "true"]);
+    write(r, "in/a.rs", "one\r\ntwo\r\n");
+    commit_all(r, "converted");
+    settle(r);
+    as_committed(r);
+    git(r, &["config", "core.autocrlf", "false"]);
+    differs(r);
+    git(r, &["config", "core.autocrlf", "true"]);
+    as_committed(r);
+}
+
 /// [`same`], and the tree is another one than `HEAD`'s: the case is not vacuous.
 fn differs(repo: &Path) {
     let now = same(repo).expect("a tree");
