@@ -63,7 +63,7 @@ jobs:
         uses: ./.github/actions/setup-helm
 
       - name: Check what the chart renders
-        run: python3 scripts/check-chart.py
+        run: python3 scripts/test-server-release.py
 
   man-check:
     name: Man-page generator builds (cargo check)

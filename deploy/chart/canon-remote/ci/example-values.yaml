@@ -1,4 +1,4 @@
-# Every part of the chart switched on: scripts/check-chart.py renders it, and it shows what an installation sets.
+# Every part of the chart switched on: scripts/test-server-release.py renders it, and it shows what an installation sets.
 settings:
   url: https://canon.example.com
   owners:

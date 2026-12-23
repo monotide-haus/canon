@@ -683,7 +683,7 @@ jobs:
         uses: ./.github/actions/setup-helm
 
       - name: Check what the chart renders
-        run: python3 scripts/check-chart.py
+        run: python3 scripts/test-server-release.py
 
       - name: Package the chart, and push it unless this is a dry run
         env:
