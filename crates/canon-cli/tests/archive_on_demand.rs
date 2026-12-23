@@ -1,9 +1,11 @@
-//! Which commands open the archive, and which files of it (#374).
+//! Which commands open the archive and the migration records, and which files of them (#374).
 //!
-//! The archive keeps every superseded version, so in a large repository it is most of the record files. A command that asks
-//! about one change opens none of it; a write of one record opens the versions of that record; what reports or judges the
-//! archive still reads all of it. The commands run in this process and the record files they read are counted by
-//! [`canon_store::git_tier::reads_under`]; no test here looks at a clock.
+//! The archive keeps every superseded version, so in a large repository it is most of the record files; a migration record
+//! lists what a whole migration touched, so it can be the largest one. A command that asks about one change opens neither,
+//! and nor does `canon status` unless a rule judges history; a write of one record opens the versions of that record; the
+//! gate check and artifact pruning judge all of them. The commands run in this process and the record files they read are
+//! counted by [`canon_store::git_tier::reads_under`]; no test here looks at a clock. Tests named `ledger_unread_NN_…`
+//! prove scenario `ledger.unread.NN`.
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
@@ -161,15 +163,20 @@ fn settle(repo: &Path) {
     }
 }
 
-/// The archived record files `canon <args>` reads, run in this process.
-fn archive_reads(repo: &Path, args: &[&str]) -> (ExitCode, usize) {
+/// The record files under `dir` of `repo` that `canon <args>` reads, run in this process.
+fn reads_of(repo: &Path, dir: &str, args: &[&str]) -> (ExitCode, usize) {
     let mut line = vec!["canon"];
     line.extend_from_slice(args);
     line.extend(["--json", "--repo", repo.to_str().unwrap()]);
-    let archive = repo.join(".canon/archive");
-    let before = reads_under(&archive).files;
+    let dir = repo.join(dir);
+    let before = reads_under(&dir).files;
     let code = canon_cli::run::run(canon_cli::cli::Cli::try_parse_from(line).unwrap());
-    (code, reads_under(&archive).files - before)
+    (code, reads_under(&dir).files - before)
+}
+
+/// The archived record files `canon <args>` reads, run in this process.
+fn archive_reads(repo: &Path, args: &[&str]) -> (ExitCode, usize) {
+    reads_of(repo, ".canon/archive", args)
 }
 
 /// Change an archived record after it was written: its digest no longer holds.
@@ -238,8 +245,281 @@ fn the_gate_reads_each_archived_record_once() {
     assert_eq!(reads, files);
 }
 
+const MIGRATIONS: &str = ".canon/ledger/kind=preservation_event";
+
+/// The migration record files of the ledger.
+fn migrations(repo: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(repo.join(MIGRATIONS))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    files.sort();
+    files
+}
+
+/// A person approves the policy in force, which canon records with a migration record.
+fn approve_policy(repo: &Path, more: &[&str]) {
+    let mut args = vec!["policy", "approve", "--approver", "alice", "--note", "ok"];
+    args.extend_from_slice(more);
+    setup(repo, &args);
+}
+
+/// A brief of [`CHANGE`], its author recorded, that a person can approve.
+fn write_brief(repo: &Path) {
+    let dir = repo.join(".canon/changes").join(CHANGE);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("brief.md"),
+        "# Change\n\n\
+## Intent\n\nChange\n\nVisitors lose their cart when they switch devices.\n\n\
+## Desired outcome\n\nA visitor who signs in sees the saved cart. ==**The cart follows the account.**==\n\n\
+## User flow\n\n1. F1 The visitor sees the form → submits credentials → lands on the catalog. ==**Only a valid sign-in opens a session.**==\n\n\
+## Step detail\n\n### F1 Submit\n\nThe server issues the session. ==**The password is never logged.**==\n\n\
+## Acceptance\n\n- F1: valid credentials open the catalog and set a session cookie. ==**F1 is the happy path.**==\n\n\
+## Questions and assumptions\n\nNone.\n\n\
+## Out of scope\n\nSocial sign-in.\n",
+    )
+    .unwrap();
+    setup(repo, &["briefs", "attribute", CHANGE]);
+}
+
 #[test]
-fn a_damaged_archive_still_fails_the_gate_and_is_counted_by_status() {
+fn ledger_unread_01_a_call_about_one_change_and_status_open_no_migration_record() {
+    let dir = repo();
+    let r = dir.path();
+    write_brief(r);
+    approve_policy(r, &[]);
+    setup(
+        r,
+        &["features", "create", "--id", "shop.cart", "--title", "Cart"],
+    );
+    setup(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "shop.cart.01",
+            "--title",
+            "It is saved",
+            "--subject",
+            "shop",
+            "--case",
+            "happy",
+            "--change",
+            CHANGE,
+            "--flow",
+            "F1",
+        ],
+    );
+    for step in ["specced", "building"] {
+        setup(r, &["subjects", "move", "shop", "--to", step]);
+    }
+    let shown: Value =
+        serde_json::from_slice(&canon(r, &["briefs", "get", CHANGE, "--body"]).stdout).unwrap();
+    let bound = format!("{CHANGE}={}", shown["data"]["digest"].as_str().unwrap());
+    let calls: [&[&str]; 7] = [
+        &["briefs", "get", CHANGE],
+        &["briefs", "check", CHANGE],
+        &[
+            "reviews",
+            "brief",
+            CHANGE,
+            "--as",
+            "reviewer",
+            "--actor",
+            "r3",
+            "--session",
+            "s-r3",
+            "--round",
+            "1",
+            "--verdict",
+            "approve",
+            "--digest",
+            &bound,
+        ],
+        &[
+            "briefs",
+            "approve",
+            CHANGE,
+            "--approver",
+            "alice",
+            "--note",
+            "ok",
+        ],
+        &[
+            "evidence",
+            "add",
+            "--project",
+            "root",
+            "--scenario",
+            "shop.cart.01",
+            "--class",
+            "test-run",
+            "--ref",
+            "run",
+            "--role",
+            "implementer",
+            "--actor",
+            "impl",
+            "--promote",
+        ],
+        &[
+            "findings",
+            "create",
+            "--change",
+            CHANGE,
+            "--severity",
+            "note",
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--actor",
+            "rev-1",
+            "--summary",
+            "x",
+        ],
+        &["status"],
+    ];
+    for args in calls {
+        let (code, reads) = reads_of(r, MIGRATIONS, args);
+        assert_eq!((code, reads), (ExitCode::SUCCESS, 0), "canon {args:?}");
+    }
+    let (_, reads) = reads_of(r, MIGRATIONS, &["gate", "check"]);
+    assert_eq!(
+        reads,
+        migrations(r).len(),
+        "the gate check judges every record"
+    );
+}
+
+#[test]
+fn ledger_unread_02_a_damaged_migration_record_leaves_the_answers_and_fails_the_gate() {
+    let dir = repo();
+    let r = dir.path();
+    write_brief(r);
+    approve_policy(r, &[]);
+    let brief = canon(r, &["briefs", "get", CHANGE]);
+    let unchanged_answers = || {
+        let after = canon(r, &["briefs", "get", CHANGE]);
+        assert_eq!(after.status.code(), brief.status.code());
+        assert_eq!(
+            String::from_utf8_lossy(&after.stdout),
+            String::from_utf8_lossy(&brief.stdout)
+        );
+        let status = canon(r, &["status"]);
+        let text = String::from_utf8_lossy(&status.stdout);
+        assert!(status.status.success(), "{text}");
+        assert!(!text.contains("LEDGER_"), "{text}");
+    };
+
+    let record = migrations(r).remove(0);
+    let text = std::fs::read_to_string(&record).unwrap();
+    let changed = text.replace("alice", "mallory");
+    assert_ne!(text, changed);
+    std::fs::write(&record, changed).unwrap();
+    unchanged_answers();
+    let gate = canon(r, &["gate", "check"]);
+    let text = String::from_utf8_lossy(&gate.stdout);
+    assert_eq!(gate.status.code(), Some(1), "{text}");
+    assert!(text.contains("record-digest-mismatch"), "{text}");
+    assert_eq!(canon(r, &["artifacts", "prune"]).status.code(), Some(2));
+
+    // A record that cannot be opened at all stops the gate check and no other call.
+    #[cfg(unix)]
+    {
+        std::fs::remove_file(&record).unwrap();
+        std::os::unix::fs::symlink(r.join("canon.yaml"), &record).unwrap();
+        unchanged_answers();
+        let gate = canon(r, &["gate", "check"]);
+        let text = String::from_utf8_lossy(&gate.stdout);
+        assert!(!gate.status.success(), "{text}");
+        assert!(text.contains("symlink"), "{text}");
+    }
+}
+
+#[test]
+fn ledger_unread_03_recovery_and_a_repeated_key_still_find_their_migration_record() {
+    let dir = repo();
+    let r = dir.path();
+    approve_policy(r, &["--idempotency-key", "pol-1"]);
+    // Without the kept answer to the first call, the key is found in its migration record alone.
+    std::fs::remove_dir_all(r.join(".canon/migrate/idempotency")).unwrap();
+    let again = hermetic::canon()
+        .args(["policy", "approve", "--approver", "alice", "--note", "ok"])
+        .args(["--idempotency-key", "pol-1"])
+        .env("CANON_ACTOR", "impl-1")
+        .env("CANON_SESSION", "s-impl")
+        .current_dir(r)
+        .output()
+        .expect("spawn canon binary");
+    let text = String::from_utf8_lossy(&again.stdout);
+    assert!(
+        text.contains("already recorded under idempotency key"),
+        "{text}"
+    );
+    assert_eq!(migrations(r).len(), 1);
+
+    // An approval cut off after its record was written, before its journal was deleted.
+    std::fs::write(
+        r.join(".canon/policy.yaml"),
+        "spec_coverage:\n  require_evidence: false\n",
+    )
+    .unwrap();
+    let cut = hermetic::canon()
+        .args(["policy", "approve", "--approver", "alice", "--note", "two"])
+        .env("CANON_TEST_FAIL_OP_AT", "after-promote")
+        .current_dir(r)
+        .output()
+        .expect("spawn canon binary");
+    assert!(!cut.status.success());
+    let journals = || std::fs::read_dir(r.join(".canon/migrate/ops")).map_or(0, Iterator::count);
+    assert_eq!(journals(), 1);
+    let (code, reads) = reads_of(r, MIGRATIONS, &["gate", "promote"]);
+    assert_eq!(
+        (code, reads),
+        (ExitCode::SUCCESS, 1),
+        "the record of the unfinished operation alone"
+    );
+    assert_eq!(journals(), 0);
+    assert_eq!(migrations(r).len(), 2, "finished, not written again");
+}
+
+#[test]
+fn ledger_unread_04_status_opens_and_lists_no_archived_record_without_a_history_rule() {
+    let dir = repo();
+    let r = dir.path();
+    let (code, reads) = archive_reads(r, &["status"]);
+    assert_eq!((code, reads), (ExitCode::SUCCESS, 0));
+    let text = String::from_utf8(canon(r, &["status"]).stdout).unwrap();
+    assert!(
+        text.contains(".canon/ledger/kind=evidence"),
+        "the answer lists what it read: {text}"
+    );
+    assert!(!text.contains(".canon/archive"), "{text}");
+
+    // In the last days of advisory mode status asks the gate's rules what will block, and judges no record for it.
+    let path = r.join(".canon/policy.yaml");
+    let until = (Utc::now() + Duration::days(3)).date_naive();
+    let policy = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(
+        &path,
+        format!("{policy}\nadvisory: {{ until: {until}, reason: record only }}\n"),
+    )
+    .unwrap();
+    approve_policy(r, &[]);
+    let (code, reads) = archive_reads(r, &["status"]);
+    assert_eq!((code, reads), (ExitCode::SUCCESS, 0));
+    let status: Value = serde_json::from_slice(&canon(r, &["status"]).stdout).unwrap();
+    assert!(
+        status["data"]["advisoryMode"]["ending"].is_object(),
+        "{status}"
+    );
+}
+
+#[test]
+fn ledger_unread_05_a_damaged_archive_fails_gate_and_prune_and_status_says_nothing() {
     let dir = repo();
     let r = dir.path();
     let brief = canon(r, &["briefs", "get", CHANGE]);
@@ -267,7 +547,8 @@ fn a_damaged_archive_still_fails_the_gate_and_is_counted_by_status() {
 
     let status = canon(r, &["status"]);
     let text = String::from_utf8_lossy(&status.stdout);
-    assert!(text.contains("LEDGER_RECORDS_UNREADABLE"), "{text}");
+    assert!(status.status.success(), "{text}");
+    assert!(!text.contains("LEDGER_"), "{text}");
 
     let after = canon(r, &["briefs", "get", CHANGE]);
     assert_eq!(after.status.code(), brief.status.code());
@@ -276,6 +557,26 @@ fn a_damaged_archive_still_fails_the_gate_and_is_counted_by_status() {
         String::from_utf8_lossy(&brief.stdout),
         "a question about one change does not depend on the archive"
     );
+
+    // An archived record that cannot be opened at all is the gate check's to report too.
+    let record = &archived(r)[1];
+    std::fs::remove_file(record).unwrap();
+    std::os::unix::fs::symlink(r.join("canon.yaml"), record).unwrap();
+    let status = canon(r, &["status"]);
+    let text = String::from_utf8_lossy(&status.stdout);
+    assert!(status.status.success(), "{text}");
+    assert!(!text.contains("LEDGER_"), "{text}");
+    assert!(!canon(r, &["gate", "check"]).status.success());
+
+    // A damaged current record is still warned of.
+    let current: Vec<PathBuf> = std::fs::read_dir(r.join(".canon/ledger/kind=evidence"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    tamper(&current);
+    let status = canon(r, &["status"]);
+    let text = String::from_utf8_lossy(&status.stdout);
+    assert!(text.contains("LEDGER_RECORDS_UNREADABLE"), "{text}");
 }
 
 /// Two scenarios of one surface whose ids begin alike, and one of another surface.

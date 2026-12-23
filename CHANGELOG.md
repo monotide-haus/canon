@@ -2,6 +2,21 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.62.1 (2026-12-24)
+
+A command searches the git history of briefs at most once, and later commands only what is new (`canon-0-62-1-history-walk`, #401). If 0.62.0 is slow in a repository with many branches, this release is for you.
+
+### Fixed
+
+- An approval recorded before 0.62 names the digest of the whole brief. When the brief was edited since, 0.62.0 looked up the approved text in the history of every branch, once for each such brief, in every command. One search now answers for all briefs, and what it lists is kept. A later command in any worktree of the clone searches only the commits that came since. A command that needs no old text searches nothing. The answers are those of 0.62.0.
+- `canon status`, and the commands that read or act on one change, no longer open the records of past migrations and approvals, and `canon status` no longer opens the archive unless a rule has to judge history (`canon-0-62-2-fewer-reads`, #374). In a repository with a long history these were most of what a command read, so it now uses less memory and time. `canon status` reports unreadable records only among those it reads: damage in an archived or migration record is named by `canon gate check`, and `canon status --json` lists fewer files and so another digest of them.
+
+### Upgrade notes
+
+- The first command in a clone that needs an old text still searches the whole history once. A CI job that starts from a fresh clone does so in every run.
+- canon keeps the list in the clone's git directory, in a file whose name starts with `canon-brief-history-`. It is not tracked. You can delete it: the next command searches again.
+- Everything the entry of 0.62.0 says about upgrading every checkout and CI of a repository together holds when you come from 0.61 or older.
+
 ## 0.62.0 (2026-12-23)
 
 Remote mode works from any worktree (`canon-0-62-remote-any-worktree`, #366), a write opens only what it needs (`canon-0-61-6-own-history`, `canon-0-61-6-code-tree-paths`, #374, #362), a policy can let process checks warn for a limited time (`canon-0-62-advisory-mode`), an approval stands while the brief's contract is unchanged (`canon-0-62-brief-contract-digest`), workflows say who may write a role, check artifacts against a schema and retire an old version (`canon-0-62-role-binding`, `canon-0-62-artifact-schema`, `canon-0-62-workflow-retire`, #349, #332, #335), a design citation can be pinned to a merged commit (`canon-0-62-design-ref-pin`, #331), findings whose source is gone can be settled (`canon-0-62-dangling-findings`, #330), CI outside GitHub Actions gets a token of the canon server (`canon-0-62-ci-peltide-exchange`), and eight small fixes (`canon-0-61-6-small-fixes`).
