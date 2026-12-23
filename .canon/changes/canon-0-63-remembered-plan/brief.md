@@ -52,6 +52,8 @@ User names: `CANON_SESSION`, `/planDigest`, `/commit`.
 - No session, no preview by this session, a note already used, or no git directory: the commit without a digest is refused as today, `INPUT_INVALID` `CONSTRAINT` at `/planDigest`.
 - The refusal's hint names the preview to run. Where no session is named, it says so.
 - Where nothing can be remembered, the printed next step keeps the digest, and a commit with it runs.
+- `workflows retire`, `findings settle` and a relayed `migrate` take the decider's words. Where only words added at the commit differ from the session's preview, the refusal gives the finished call, with `--plan-digest`.
+- That digest is the one the preview showed this session, never a later one. The hint says that a preview given the same words needs no digest.
 
 ## Acceptance
 
@@ -59,12 +61,13 @@ User names: `CANON_SESSION`, `/planDigest`, `/commit`.
 - F2: preview, then `--commit` alone, carries out the plan. Failure: a second `--commit` alone is refused and changes nothing.
 - F3: ==**A previews, the content changes, B previews, A commits: A is refused as stale and nothing changes.**==
 - F4: a session that previewed nothing is refused while another session's note stands. Failure: a commit with its `--plan-digest` still runs.
+- F4: a retire previewed without a reason and committed with one is refused with the finished call, which then runs. Failure: a session shown no preview gets no digest.
 - F4: `atip check --level L2 --deep` passes with the commands declared as remembering.
 
 ## Questions and assumptions
 
 - Decision: the session owns the note, not the account: a host's agents share one account.
-- Decision: the note's key is the contract's, every argument of the request but its controls. `workflows retire`, `findings settle` and a relayed `migrate` take the decider's words; ==**words added only at the commit make another request**==, so the caller previews with them or passes the digest.
+- Decision: the note's key is the contract's, every argument of the request but its controls, and no change to the contract is asked for. So ==**words added only at the commit make another request**==, which F4 answers.
 - Assumption: two agents that share one session id are one caller.
 - Assumption: the checker's known fault with a note kept in the git directory, outside a repository, is fixed or avoided in its fixture.
 
