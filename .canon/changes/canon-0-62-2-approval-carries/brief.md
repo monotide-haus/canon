@@ -39,7 +39,8 @@ An approved brief is corrected while the work goes on: a number, an acceptance l
 ### F2 A changed scope is asked again
 
 - Scope is the sections User flow and Out of scope, and the kind of the brief.
-- A person's own answer is one they recorded, or one an agent recorded for them after asking. An approval given under a delegation is not: it holds through every edit.
+- A person's own answer is one they recorded, or one an agent recorded for them after asking. An approval given under a delegation is not: it holds through every edit but one.
+- That one: after the approval the brief is marked as touching a risk the delegation keeps for a person, such as a deletion or money. Then a person is asked.
 - The refusal, its code and the way out are those of today.
 
 ## Acceptance
@@ -51,6 +52,7 @@ An approved brief is corrected while the work goes on: a number, an acceptance l
   - Failure path: when the approved text cannot be found any more, the command goes on and its warning says so.
 - F2:
   - Under a person's approval, a new flow, a changed Out of scope or a changed kind is asked again. Test results and the ship are refused, as today.
+  - Under a delegated approval, a deletion marked after it is refused the same way when the delegation excludes deletions.
   - Failure path: with the approved text put back the same command goes through without a warning.
 - A brief that was never approved, and one whose change was reopened, are refused as today.
 
