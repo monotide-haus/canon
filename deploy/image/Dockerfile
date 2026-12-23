@@ -41,8 +41,11 @@ CMD ["serve", "--config", "/etc/canon/canon-server.yaml", "--listen", "0.0.0.0:8
 FROM runtime AS source
 COPY --from=build /src/target/release/canon-server /src/target/release/canon /usr/local/bin/
 COPY --from=web /src/packages/dashboard/dist-web /usr/share/canon/web
+# Both binaries are of one build: the build stops when the server was compiled with another list of operations than canon has.
+RUN ["canon-server", "check"]
 
 FROM runtime AS release
 ARG TARGETARCH
 COPY --chmod=0755 bin/${TARGETARCH}/canon-server bin/${TARGETARCH}/canon /usr/local/bin/
 ADD web.tar /usr/share/canon/web/
+RUN ["canon-server", "check"]
