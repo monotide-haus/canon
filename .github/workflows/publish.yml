@@ -56,6 +56,11 @@ run-name: "release ${{ github.ref_name }}${{ github.event_name == 'workflow_disp
 # Nothing on npm depends on them, so `publish` does not wait for them; their registry calls run again on a passing fault of
 # the registry (scripts/retry-transient.sh), and `gh run rerun <this run> --failed` repeats a job that still failed.
 #
+# Trials: a version `X.Y.Z-trial.N` in Cargo.toml publishes the server image and chart under that version and nothing else: no
+# npm package, no tag, never `latest`. It goes out by a manual run on its branch (`dry_run` unticked) and needs the full suite and
+# a build-native run of its code like every release, but not the gate on the records (scripts/check-test-gate.py): it is for
+# trying a server while the records wait for a person's answer. The matching canon binaries are the build-native run's artifacts.
+#
 # What is published is exactly what was smoked: `package` runs `npm pack` once
 # for every package, `smoke-install` installs those tarballs, and `publish`
 # publishes those files (`npm publish "$TARBALL"`), never a second pack.
@@ -133,6 +138,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: |
           TAG="${{ github.ref_name }}"
+          case "$TAG" in *-trial.*) echo "::error::a trial has no tag: start this workflow by hand on its branch" >&2; exit 1 ;; esac
           EXPECTED="v${{ steps.read.outputs.version }}"
           if [ "$TAG" != "$EXPECTED" ]; then
             echo "Tag $TAG does not match Cargo.toml workspace version $EXPECTED" >&2
@@ -352,6 +358,7 @@ jobs:
   # installs and what `publish` publishes, byte for byte.
   package:
     name: Pack the npm packages
+    if: ${{ !contains(needs.read-version.outputs.version, '-trial.') }}
     needs: [read-version, fetch-build]
     runs-on: ubuntu-26.04
     timeout-minutes: 20
@@ -471,6 +478,7 @@ jobs:
   # debian:12 is glibc 2.36, the image 0.41's glibc 2.39 floor killed.
   smoke-binary:
     name: Smoke the binary - ${{ matrix.settings.target }} in ${{ matrix.settings.image_name }}
+    if: ${{ !contains(needs.read-version.outputs.version, '-trial.') }}
     needs: [read-version, fetch-build]
     runs-on: ${{ matrix.settings.runner }}
     timeout-minutes: 15
@@ -524,6 +532,7 @@ jobs:
   # (the launcher needs Node): the launcher's own `canon --version`.
   smoke-install:
     name: Smoke the install - ${{ matrix.settings.platform_dir }} in ${{ matrix.settings.image_name }}
+    if: ${{ !contains(needs.read-version.outputs.version, '-trial.') }}
     needs: [read-version, package]
     runs-on: ${{ matrix.settings.runner }}
     timeout-minutes: 15
@@ -650,6 +659,7 @@ jobs:
           if [ "$DRY_RUN" = "true" ]; then
             scripts/retry-transient.sh "${build[@]}" --platform linux/amd64,linux/arm64 "${tags[@]}" image
             echo "+ $IMAGE:$VERSION (dry-run): built for linux/amd64 and linux/arm64, nothing pushed"
+            sha256sum image/bin/*/canon
             echo "canon-server image: \`$IMAGE:$VERSION\` (dry-run): built for linux/amd64 and linux/arm64, nothing pushed." >> "$GITHUB_STEP_SUMMARY"
           else
             # shellcheck disable=SC2016 # the inner shell reads the token from its environment
@@ -660,6 +670,9 @@ jobs:
             echo "+ $IMAGE:$VERSION@$DIGEST"
             {
               echo "canon-server image: \`$IMAGE:$VERSION@$DIGEST\` (tags $names, one digest)."
+              echo "The canon in it, for clients on Linux:"
+              (cd image/bin && sha256sum */canon | sed 's/^/    /')
+              echo
               echo "Pin it in deploy/compose (\`image:\`) or the chart (\`image.digest: $DIGEST\`): docs/remote/install.md."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -715,6 +728,7 @@ jobs:
 
   publish:
     name: Publish npm packages
+    if: ${{ !contains(needs.read-version.outputs.version, '-trial.') }}
     needs: [read-version, package, smoke-binary, smoke-install]
     runs-on: ubuntu-26.04
     timeout-minutes: 30

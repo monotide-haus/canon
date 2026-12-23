@@ -1765,6 +1765,12 @@ class DeployableTests(unittest.TestCase):
             text = mutate(workflow("publish.yml"), job, job.replace(f"name: {name}\n", "name: other\n", 1))
             self.assertTrue(any(f"`image` does not download `{name}`" in error for error in self.errors(publish=text)), name)
 
+    def test_rejects_an_npm_job_that_a_trial_runs(self) -> None:
+        for name in CHECKER.NPM_JOBS:
+            job = CHECKER._job_block(workflow("publish.yml"), name)
+            text = mutate(workflow("publish.yml"), job, job.replace(f"    if: {CHECKER.NOT_A_TRIAL}\n", "", 1))
+            self.assertTrue(any(f"job `{name}` must have" in error for error in self.errors(publish=text)), name)
+
     def test_rejects_a_release_candidate_tagged_latest(self) -> None:
         for guard in ('if [[ "$VERSION" == *-* ]]; then tags', "if true; then tags"):
             text = mutate(workflow("publish.yml"), 'if [[ "$VERSION" != *-* ]]; then tags', guard)

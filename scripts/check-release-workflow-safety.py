@@ -1439,6 +1439,9 @@ SERVER_ARTIFACT = "canon-server-"
 SERVER_TARGETS = ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl")
 # What the image is made of: `canon-server-<target>`, the web pages, and the canon binaries the server runs.
 IMAGE_ARTIFACTS = (*(f"{SERVER_ARTIFACT}{target}" for target in (*SERVER_TARGETS, "web")), *(f"{BINARY_ARTIFACT}{target}" for target in SERVER_TARGETS))
+# A trial (`X.Y.Z-trial.N`) is the image and the chart alone (publish.yml, "Trials").
+NOT_A_TRIAL = "${{ !contains(needs.read-version.outputs.version, '-trial.') }}"
+NPM_JOBS = ("package", "smoke-binary", "smoke-install", "publish")
 STABLE_ONLY = 'if [[ "$VERSION" != *-* ]]; then'
 DEPLOYABLE_JOBS = ("image", "chart")
 DEPLOYABLE_PUSH = {"image": "docker buildx build", "chart": "helm push"}
@@ -1495,6 +1498,9 @@ def deployable_errors(build_text: str, publish_text: str, workflows: dict[str, s
         for line in _uncommented(script):
             if re.search(r'helm push|(?:docker|registry) login|"\$\{build\[@\]\}"', line) and "scripts/retry-transient.sh " not in line:
                 errors.append(f"publish.yml: a registry call of `{job_name}` must run through scripts/retry-transient.sh: `{line.strip()}`")
+    for job_name in NPM_JOBS:
+        if _field(_job_block(publish_text, job_name), "if") != NOT_A_TRIAL:
+            errors.append(f"publish.yml: job `{job_name}` must have `if: {NOT_A_TRIAL}`: a trial publishes nothing on npm")
     for job_name in _job_names(publish_text):
         if job_name not in DEPLOYABLE_JOBS and set(DEPLOYABLE_JOBS) & _needs(_job_block(publish_text, job_name)):
             errors.append(f"publish.yml: job `{job_name}` must not wait for {list(DEPLOYABLE_JOBS)}: nothing on npm depends on them")
