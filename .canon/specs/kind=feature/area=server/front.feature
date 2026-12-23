@@ -231,3 +231,25 @@ Feature: server front
     When the server is started
     Then it stops before it listens, naming both versions and what each side alone has
     And the check that needs no settings refuses it the same way, and passes the canon it was built with
+
+  # canon: {"schema":1,"at":"2026-12-23T18:35:29Z","actor":{"agent_id":"builder"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-63-server.F1
+  @server.front.23
+  Scenario: A list is paged and a previewed write is committed over HTTP
+    Given a repository the server holds and the same records in a folder
+    When a list is read a page at a time and whole, and a write is previewed and then committed with the preview's digest over HTTP
+    Then each page is the one the same command gives in the folder
+    And the preview records nothing, and the commit records what it listed
+
+  # canon: {"schema":1,"at":"2026-12-23T18:43:00Z","actor":{"agent_id":"builder"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-63-server.F1
+  @server.front.24
+  Scenario: Every served operation answers its schema example as the folder does
+    Given a repository that holds the records the schema examples speak of
+    When every operation the server serves is called over HTTP with its schema example, lists also a page at a time and previewed writes also committed
+    Then each answer is the one the same command gives in the folder
+    And an operation the server does not serve, or whose example it refuses, is named with its reason
