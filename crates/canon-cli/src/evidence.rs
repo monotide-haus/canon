@@ -2814,10 +2814,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             return error.emit(operation, args.json);
         }
     }
-    crate::brief::say_carried(
-        "canon evidence add",
-        kept.iter().flat_map(|&i| &carried[i]),
-    );
+    crate::brief::say_carried("canon evidence add", kept.iter().flat_map(|&i| &carried[i]));
     // A file only a skipped scenario binds is not stored.
     let mut batch = batch;
     if !held_back.is_empty() {

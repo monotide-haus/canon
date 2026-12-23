@@ -149,7 +149,7 @@
         "path": "crates/canon-model/schemas/evidence.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:df65f967167cc0f694d4a50adb91bb59469c030f546b1b8524d5333ce64d8a75",
+      "schema_digest": "sha256:d2e1778f604399c03d838d042cabb451b71a982d8192fa52e80517aa6a1da2ee",
       "decision": "issue:330"
     },
     {
@@ -163,7 +163,7 @@
         "path": "crates/canon-model/schemas/subject.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:0c9c1e2d89fb74a631e33c1252ee8b338cdf2ddcf04dfd99b84d0bcce4b72787",
+      "schema_digest": "sha256:90a0690f66bd7d52d6293ea551c2dd56774be2b48cfb71c6308cb143cc435eba",
       "decision": "issue:330"
     },
     {
@@ -191,7 +191,7 @@
         "path": "crates/canon-model/schemas/change_state.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:c0a9c83d5c7c42d110989e6d139dcef9b6869d25472e2fc812b80d1fdfac1b73",
+      "schema_digest": "sha256:52a5ebf814fd1b83e74b94d396f35fabf88ac067ad4d71a782dd30b0d3a6721d",
       "decision": "issue:330"
     },
     {

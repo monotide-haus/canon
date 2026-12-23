@@ -1590,9 +1590,10 @@ pub(crate) fn outside(
     brief: &str,
 ) -> Option<String> {
     let declared = read(&ctx.ctx.repo);
-    let grant = declared.grants.iter().find(|grant| {
-        grant.act == Act::BriefApprove && grant.to.as_str() == delegation.role
-    })?;
+    let grant = declared
+        .grants
+        .iter()
+        .find(|grant| grant.act == Act::BriefApprove && grant.to.as_str() == delegation.role)?;
     let facts = facts_of(ctx, change, brief)?;
     out_of_scope(ctx, grant, change, Some(&facts)).map(|unmet| unmet.message)
 }

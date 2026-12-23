@@ -22,8 +22,8 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use canon_model::files::brief::{
-    BriefContract, BriefRead, Kind, SectionDef, Touch, TouchEntry, CHORE_SECTIONS, FEATURE_SECTIONS,
-    MATERIALS,
+    BriefContract, BriefRead, Kind, SectionDef, Touch, TouchEntry, CHORE_SECTIONS,
+    FEATURE_SECTIONS, MATERIALS,
 };
 use schemars::JsonSchema;
 use serde::Serialize;

@@ -2131,6 +2131,179 @@ fn brief_contract_43_a_shallow_clone_reports_the_reviewed_text_as_unrecoverable(
     approved_under_scope(r, "a");
 }
 
+// ── an approval holds until its change ends (0.62.2) ──
+
+/// A repo whose change `a` has one task to attest and `text` as its brief, approved under `entry`; the subject is verifying.
+fn delegated_repo(entry: &str, text: &str) -> TempDir {
+    let dir = repo_with(Some(entry));
+    let r = dir.path();
+    let tasks = r.join(".canon/changes/a/tasks.md");
+    std::fs::write(tasks, "# Tasks: a\n\n- [ ] 1 Write the scenarios\n").unwrap();
+    ok(r, &["ingest-plans"]);
+    put(r, "a", text);
+    clean(r, "a");
+    approved_under_scope(r, "a");
+    for to in ["specced", "building", "verifying"] {
+        ok(r, &["subjects", "move", "s", "--to", to]);
+    }
+    dir
+}
+
+/// Evidence for the task of `a`.
+fn attest(r: &Path) -> Output {
+    run(
+        r,
+        &[
+            "evidence",
+            "add",
+            "--task",
+            "a#1",
+            "--class",
+            "test-run",
+            "--ref",
+            "npm test",
+            "--as",
+            "implementer",
+            "--actor",
+            "impl",
+        ],
+    )
+}
+
+fn assert_recorded(r: &Path, warned: &str) {
+    let out = attest(r);
+    assert!(
+        out.status.success() && text(&out).contains(warned),
+        "{warned}: {}",
+        text(&out)
+    );
+}
+
+fn assert_asked(r: &Path, named: &str) {
+    let out = attest(r);
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert!(
+        text(&out).contains(&format!("(BRIEF_APPROVAL_STALE): {named}")),
+        "{named}: {}",
+        text(&out)
+    );
+}
+
+/// brief.contract.51: under a delegated approval an edited User flow is said and nobody is asked.
+#[test]
+fn brief_contract_51_a_delegated_approval_holds_past_an_edited_flow() {
+    let dir = delegated_repo(ENTRY, &brief());
+    let r = dir.path();
+    let edited = read(r, "a").replace("lands on the catalog", "lands on the cart");
+    std::fs::write(brief_path(r, "a"), edited).unwrap();
+    assert_recorded(r, "(BRIEF_APPROVAL_STALE): User flow; the approval holds");
+    let shown = json(&ok(r, &["briefs", "get", "a", "--json"]))["data"].clone();
+    assert_eq!(shown["state"], "approved", "{shown}");
+    assert_eq!(
+        shown["changedContract"]["sections"],
+        serde_json::json!(["User flow"]),
+        "{shown}"
+    );
+    assert!(
+        shown["next"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|step| step["step"] != "approve"),
+        "{shown}"
+    );
+}
+
+/// brief.contract.52 (failure path): a deletion marked after a delegated approval that kept deletions for a person is asked,
+/// whatever the policy says by then, no second delegated approval clears it, and taking the mark back or a person's answer does.
+#[test]
+fn brief_contract_52_a_risk_marked_after_a_delegated_approval_is_a_persons_to_answer() {
+    let harmless = declaring("touches: []");
+    let dir = delegated_repo(&scoped(NO_DELETION), &harmless);
+    let r = dir.path();
+    let approved = read(r, "a");
+    let marked = approved.replace("touches: []", "touches: [deletion]");
+    std::fs::write(brief_path(r, "a"), &marked).unwrap();
+    assert_asked(r, "touches (deletion)");
+
+    set_policy(r, ENTRY);
+    assert_asked(r, "touches (deletion)");
+    refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNTOUCHED");
+
+    std::fs::write(brief_path(r, "a"), &approved).unwrap();
+    let out = attest(r);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains("BRIEF_APPROVAL_STALE"));
+    std::fs::write(brief_path(r, "a"), &marked).unwrap();
+    assert_asked(r, "touches (deletion)");
+
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+        ],
+    );
+    let out = attest(r);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains("BRIEF_APPROVAL_STALE"));
+}
+
+/// brief.contract.53 (failure path): a delegated approval after a person's does not stand in for it: the scope the person
+/// agreed to is still asked again.
+#[test]
+fn brief_contract_53_a_delegated_approval_does_not_replace_a_persons_scope() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+        ],
+    );
+    put(r, "a", &read(r, "a").replace("issues the", "opens the"));
+    clean(r, "a");
+    approved_under_scope(r, "a");
+    let state = |text: &str| {
+        std::fs::write(brief_path(r, "a"), text).unwrap();
+        json(&ok(r, &["briefs", "get", "a", "--json"]))["data"]["state"].clone()
+    };
+    let approved = read(r, "a");
+    assert_eq!(
+        state(&approved.replace("opens the", "starts the")),
+        "approved"
+    );
+    assert_eq!(
+        state(&approved.replace("Social sign-in.", "Social sign-in and SSO.")),
+        "changed-since-approval"
+    );
+}
+
+/// brief.contract.54: a delegated approval holds for a brief that became another kind, and the warning says that its
+/// delegation does not take it any more.
+#[test]
+fn brief_contract_54_a_brief_outside_its_delegation_now_keeps_the_approval_and_says_so() {
+    let dir = delegated_repo(
+        &scoped("    kinds: [feature]\n"),
+        &declaring("kind: feature"),
+    );
+    let r = dir.path();
+    let edited = read(r, "a").replace("kind: feature", "kind: chore");
+    std::fs::write(brief_path(r, "a"), edited).unwrap();
+    assert_recorded(r, "the brief is now outside its delegation");
+}
+
 // ── Advisory mode (0.62): who may switch it on ──
 
 /// `advisory:` ending five days from now.

@@ -74,9 +74,7 @@ impl History {
     /// A git that answers nothing leaves a record unrecoverable, which the refusal says.
     fn read(repo: &Path) -> History {
         let place = Place::of(repo);
-        let index = place
-            .as_ref()
-            .and_then(|place| Index::current(repo, place));
+        let index = place.as_ref().and_then(|place| Index::current(repo, place));
         History {
             shallow: place.as_ref().is_some_and(|place| place.shallow.is_some()),
             failed: index.is_none() && repo.ancestors().any(|dir| dir.join(".git").exists()),
@@ -443,11 +441,9 @@ impl Reader {
 
     /// Whether a version of `change`'s brief is among those git did not give.
     fn unread(&self, change: &ChangeId) -> bool {
-        self.committed.get(change).is_some_and(|versions| {
-            versions
-                .iter()
-                .any(|(_, blob)| self.unread.contains(blob))
-        })
+        self.committed
+            .get(change)
+            .is_some_and(|versions| versions.iter().any(|(_, blob)| self.unread.contains(blob)))
     }
 
     /// The sections the `canon.yaml` of `commit` requires; none without a file that parses.
