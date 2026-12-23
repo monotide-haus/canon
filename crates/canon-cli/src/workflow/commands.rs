@@ -407,7 +407,8 @@ pub struct RetirementView {
     /// Set when a role decided under a delegation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delegation: Option<canon_model::ActDelegation>,
-    /// A scale level, a trigger or the brief asks for the retired version, so its steps are asked again.
+    /// A scale level, the brief or a trigger on a path of its `touches` asks for the retired version, so its steps are
+    /// asked again. The status reads no `--diff` range.
     pub asked_again: bool,
 }
 

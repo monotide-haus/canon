@@ -53452,7 +53452,7 @@
                 ]
               },
               "askedAgain": {
-                "description": "A scale level, a trigger or the brief asks for the retired version, so its steps are asked again.",
+                "description": "A scale level, the brief or a trigger on a path of its `touches` asks for the retired version, so its steps are\nasked again. The status reads no `--diff` range.",
                 "type": "boolean"
               },
               "at": {

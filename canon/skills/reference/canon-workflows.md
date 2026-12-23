@@ -235,8 +235,10 @@ canon workflows retire add-login add-cart --workflow delivery@1.3.0 --successor 
 - After it, the gate and the move to `shipped` ask for no step of the retired version and no longer re-read its artifacts,
   and ask for every selected step of the newer one. Steps done under the old version do not count for the newer one.
   `canon workflows status` shows the retirement (`data.retired`) beside the old events.
-- A retirement never releases what a scale level or a trigger asks for: a later judgement or a diff that names the old
-  version brings its steps back (`askedAgain`).
+- A retirement never releases what a scale level or a trigger asks for: a later judgement, or a changed file a `--diff`
+  check reads, asks for the old steps again. `status` reads no range, so its `askedAgain` tells of a scale level, the
+  brief and a path of its `touches`. A file that `touches` does not list takes no record of the old version: add it
+  there, or waive the trigger.
 - An older canon cannot read the `retire` event. Upgrade every checkout and CI to 0.62 before the first retirement.
 
 ## How the rules read

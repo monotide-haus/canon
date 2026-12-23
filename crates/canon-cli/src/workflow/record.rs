@@ -177,20 +177,23 @@ impl AskedFor {
     }
 }
 
-/// `WORKFLOW_RETIRED`: a record for a version the change retired.
-fn retired(change: &ChangeId, workflow: &str, newer: &str) -> CliError {
+/// `WORKFLOW_RETIRED`: a record for a version the change retired. With a `trigger` that requires the version, the
+/// message says how to go on where `gate check --diff` asks for it: a record counts only the paths of the brief.
+fn retired(change: &ChangeId, workflow: &str, newer: &str, trigger: Option<&str>) -> CliError {
+    let change_id = change.as_str();
+    let ways = trigger.map_or_else(String::new, |trigger| {
+        format!("; where `gate check --diff` asks for it because of a changed file, add the file to the brief's `touches` and record again, or waive the trigger (`canon workflows waive {change_id} --trigger {trigger} --workflow-role <role> --rationale <why>`)")
+    });
     super::define::refusal(
         "WORKFLOW_RETIRE_CONFLICT",
         "WORKFLOW_RETIRED",
         format!(
-            "change `{}` retired `{workflow}` for `{newer}`: nothing is recorded under the retired version",
-            change.as_str()
+            "change `{change_id}` retired `{workflow}` for `{newer}`: nothing is recorded under the retired version{ways}"
         ),
     )
     .field("/workflow")
     .hint(atip::Hint::text(format!(
-        "record it under `{newer}` (`canon workflows status {}` lists its open steps)",
-        change.as_str()
+        "record it under `{newer}` (`canon workflows status {change_id}` lists its open steps)"
     )))
 }
 
@@ -529,10 +532,17 @@ impl<'a> Context<'a> {
         if self.asked_for(change)?.asks(workflow) {
             return Ok(());
         }
+        let trigger = self
+            .defs
+            .config
+            .triggers
+            .iter()
+            .find(|trigger| trigger.require_workflows.iter().any(|w| w.0 == workflow));
         Err(retired(
             change,
             workflow,
             retirement.successor.as_deref().unwrap_or_default(),
+            trigger.map(|trigger| trigger.id.as_str()),
         ))
     }
 }
