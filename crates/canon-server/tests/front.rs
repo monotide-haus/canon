@@ -601,6 +601,21 @@ fn said(envelope: &Value) -> Value {
     )
 }
 
+/// [`said`] of an answer of `operation`. `search` and `trace` say whether that call built the index: who asked first in
+/// the shared folder, not what was found, so that is left out.
+fn said_by(operation: &str, envelope: &Value) -> Value {
+    let mut said = said(envelope);
+    if matches!(operation, "search" | "trace") {
+        if let Some(index) = said
+            .pointer_mut("/data/index")
+            .and_then(Value::as_object_mut)
+        {
+            index.remove("rebuilt");
+        }
+    }
+    said
+}
+
 /// The server's answer to a read, held against the same call run in the folder; the answer.
 fn same_read(
     moved: &Moved,
@@ -2283,20 +2298,8 @@ fn example_call(
         example.input.insert("idempotencyKey".into(), key.into());
     }
     let (_, local) = example.in_folder(folder, operation, options, &moved.main);
-    // `search` says whether that call built the index: who searched first in the shared folder, not what was found
-    let compared = |envelope: &Value| {
-        let mut compared = said(envelope);
-        if operation == "search" {
-            if let Some(index) = compared
-                .pointer_mut("/data/index")
-                .and_then(Value::as_object_mut)
-            {
-                index.remove("rebuilt");
-            }
-        }
-        compared
-    };
-    let problem = (compared(&answered) != compared(&local)).then(|| {
+    let same = said_by(operation, &answered) == said_by(operation, &local);
+    let problem = (!same).then(|| {
         format!("{operation}{query}: over HTTP {status} {answered}\n  in the folder {local}")
     });
     (answered, problem)
@@ -2685,7 +2688,7 @@ fn server_client_15_every_operation_works_from_an_empty_folder() {
                 name_the_caller(&mut example.input, document, example.caller);
             }
             let (status, there) = example.in_folder(&local, operation, &[], &moved.main);
-            if (code, said(&answer)) != (status, said(&there)) {
+            if (code, said_by(operation, &answer)) != (status, said_by(operation, &there)) {
                 problems.push(format!(
                     "the client said {code} {answer}\n  the server's folder {status} {there}"
                 ));
