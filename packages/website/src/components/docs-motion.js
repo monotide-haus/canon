@@ -28,7 +28,8 @@ if (root) {
   let late = false; // some results took over a second: the rest are shown one by one as they come
 
   const key = (row) => {
-    if (row.matches(".pagefind-ui__message")) return "message";
+    // The count is one of what is found: another one crosses with the results it counts.
+    if (row.matches(".pagefind-ui__message")) return `message ${row.textContent}`;
     if (row.matches(".pagefind-ui__button")) return "more";
     const link = row.querySelector("a") ?? row.parentElement.querySelector("a");
     return `${row.className} ${link?.getAttribute("href")}`;

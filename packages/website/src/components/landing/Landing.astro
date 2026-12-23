@@ -5,6 +5,7 @@ import "@rhodeve/rhei-ui/themes/tide.css";
 import "../../styles/tokens.css";
 import "../../styles/landing.css";
 import "../../styles/motion.css";
+import FontPreload from "../FontPreload.astro";
 import PrPanel from "./PrPanel.astro";
 import FlowTimeline from "./FlowTimeline.astro";
 import CompareTable from "./CompareTable.astro";
@@ -69,6 +70,7 @@ const shell = (line: string) => {
       }
     </style>
     <link rel="expect" href="#main" blocking="render" />
+    <FontPreload text={[t.nav.docs.text, t.nav.concepts.text, ...t.headline, t.copy, t.copied].join("")} />
     <script is:inline set:html={pressThrough} />
   </head>
   <body class="lp">
