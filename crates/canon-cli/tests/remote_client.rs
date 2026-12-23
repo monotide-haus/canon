@@ -684,6 +684,14 @@ fn server_client_07_a_batch_is_one_call_for_each_element() {
     assert!(is_empty(dir.path()));
 }
 
+/// Only the owner may read or write `file`.
+#[cfg(unix)]
+fn assert_private(file: &Path) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let mode = std::fs::metadata(file).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+}
+
 #[test]
 fn server_client_08_a_token_is_kept_per_server_for_its_owner_alone_and_forgotten() {
     let home = TempDir::new().unwrap();
@@ -707,11 +715,7 @@ fn server_client_08_a_token_is_kept_per_server_for_its_owner_alone_and_forgotten
         ]
     );
     #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        let mode = std::fs::metadata(&file).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o600);
-    }
+    assert_private(&file);
     let out = client(
         home.path(),
         home.path(),
