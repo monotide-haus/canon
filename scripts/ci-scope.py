@@ -88,6 +88,8 @@ LAUNCHER_PATHS = (
 
 DASHBOARD_PATHS = (
     "packages/dashboard/",
+    # The script both sites run while two pages cross.
+    "packages/website/src/components/press-through.js",
     "scripts/design-lint.mjs",
     "package.json",
     "bun.lock",
@@ -97,6 +99,9 @@ DASHBOARD_PATHS = (
 
 WEBSITE_PATHS = (
     "packages/website/",
+    # What the browser tests of both sites read frames with.
+    "packages/dashboard/test/browser.ts",
+    "packages/dashboard/test/frames.ts",
     "scripts/design-lint.mjs",
     "package.json",
     "bun.lock",

@@ -1,4 +1,6 @@
 import "./style.css";
+// Passes on a press made while the two pages cross.
+import "../../website/src/components/press-through.js";
 import { I18nProvider, SegmentedNav, SegmentedNavLink } from "@rhodeve/rhei-ui";
 import { StrictMode, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -38,47 +40,9 @@ export function PageFrame({ current, children }: { current: PageName; children: 
   );
 }
 
-/** While two pages cross, a press lands on the browser's picture of them and not on the page. No press waits for a
- * motion here: it ends the crossing, and goes on to what stands under it, with the keys held. Ctrl or the middle
- * button opens a link in a new tab, and a press let go somewhere else is taken back. */
-function pressThrough(crossing: ViewTransition): void {
-  const listening = new AbortController();
-  const { signal } = listening;
-  let pressed: PointerEvent | undefined;
-  const under = ({ clientX, clientY }: MouseEvent) =>
-    document.elementFromPoint(clientX, clientY)?.closest("a, button, label, summary");
-  const press = (event: PointerEvent) => {
-    pressed = event;
-    crossing.skipTransition();
-  };
-  const follow = (event: MouseEvent) => {
-    listening.abort();
-    if (!pressed || event.target !== document.documentElement) return;
-    const control = under(event);
-    if (!control || control !== under(pressed)) return;
-    const isMiddle = event.button === 1;
-    if (event.button !== 0 && !(isMiddle && control.matches("a"))) return;
-    const { shiftKey, altKey } = event;
-    const [ctrlKey, metaKey] = [event.ctrlKey || isMiddle, event.metaKey || isMiddle];
-    const keys = { ctrlKey, metaKey, shiftKey, altKey };
-    // A checkbox of the design system takes a click of its own, not one of its label.
-    const taker = control instanceof HTMLLabelElement ? (control.control ?? control) : control;
-    taker.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...keys }));
-  };
-  addEventListener("pointerdown", press, { signal });
-  addEventListener("click", follow, { signal });
-  addEventListener("auxclick", follow, { signal });
-  void crossing.finished.finally(() => {
-    if (!pressed) listening.abort();
-  });
-}
-
 /** Draws a page into the document's `#root`, at once: the page before it stays on the screen until this one has its
  * header (`blocking="render"`, vite.config.ts), and the two then cross. */
 export function mountPage(page: ReactNode): void {
-  addEventListener("pagereveal", ({ viewTransition }) => {
-    if (viewTransition) pressThrough(viewTransition);
-  });
   const root = document.querySelector("#root");
   if (!root) throw new Error("missing #root element");
   flushSync(() => createRoot(root).render(<StrictMode>{page}</StrictMode>));
