@@ -21,7 +21,7 @@ use canon_server::checks::{Checks, Gate};
 use canon_server::config::Config;
 use canon_server::github::App;
 use canon_server::run::{Code, Folder, Found, Placed, Records, Repository, StoreError, Writer};
-use fixture::{canon_binary, files, finding, Fixture, CHANGE, REPOSITORY};
+use fixture::{canon, canon_binary, files, finding, git, Fixture, CHANGE, REPOSITORY};
 use git_host::Host;
 use ring::{hmac, signature};
 use serde_json::{json, Map, Value};
@@ -309,6 +309,36 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
+/// Have the policy of the fixture ask for reviews, as the repositories a server holds do: without it an open blocker
+/// holds nothing up.
+fn ask_reviews(fixture: &Fixture) {
+    let work = fixture.work();
+    let policy = work.join(".canon/policy.yaml");
+    let text = fs::read_to_string(&policy).unwrap();
+    let cases = "  require_cases: [failure]\n";
+    assert!(text.contains(cases), "{text}");
+    let asking = text.replacen(cases, &format!("{cases}  require_review: {{}}\n"), 1);
+    fs::write(&policy, asking).unwrap();
+    let approval =
+        json!({"approver": "sam", "note": "yes", "relayedVia": "chat", "relayRef": "chat:9"});
+    let (code, answer) = canon(
+        &work,
+        &[],
+        "policy.approve",
+        "orchestrator",
+        "lead",
+        &approval,
+    );
+    assert_eq!(code, 0, "{answer}");
+    git(&work, &["add", "-A"]);
+    git(
+        &work,
+        &["commit", "-q", "-m", "canon: reviews are asked for"],
+    );
+    let host = fixture.host().display().to_string();
+    git(&work, &["push", "-q", &host, "main"]);
+}
+
 /// The settings file in `dir`, with the files it names: GitHub is on loopback by its two addresses.
 fn settings(dir: &Path, url: &str, api: &str, git: &str) -> PathBuf {
     let write = |name: &str, text: &str| {
@@ -343,6 +373,7 @@ impl Server {
     /// The fixture moved into a server that reads `acme` through the app. Pull request 1 is open, and nothing is running.
     fn prepare() -> Server {
         let fixture = Fixture::new();
+        ask_reviews(&fixture);
         let github = Github::start(vec![(1, fixture.reviewed.clone())]);
         let dir = fixture.scratch("server");
         let held = Arc::clone(&github.held);
@@ -938,7 +969,7 @@ fn server_github_07_the_manifest_names_the_address_the_server_takes_deliveries_a
     let server = Server::started();
     let report = server.once(&["github-app", "--name", "canon of acme"]);
     let manifest = &report["data"];
-    assert!(!manifest.to_string().contains("CANON_"), "{manifest}");
+    assert!(!manifest.to_string().contains('<'), "{manifest}");
     assert_eq!(manifest["name"], "canon of acme");
     // GitHub installs an app on several accounts only when it is public
     assert_eq!(manifest["public"], true);

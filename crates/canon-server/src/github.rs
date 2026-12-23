@@ -565,9 +565,9 @@ pub fn manifest(config: &Config, name: &str) -> Result<Value, String> {
     fill(
         &mut manifest,
         &[
-            ("CANON_APP_NAME", name),
-            ("CANON_WEBHOOK_URL", &webhook),
-            ("CANON_URL", &config.url),
+            ("<name>", name),
+            ("<webhook>", &webhook),
+            ("<url>", &config.url),
         ],
     );
     Ok(manifest)
