@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="24" assertions="636" failures="0" skipped="0" time="41.403683117">
+  <testsuite name="test/browser.test.ts" file="test/browser.test.ts" tests="8" assertions="98" failures="0" skipped="0" time="40.522155245" timestamp="2026-12-23T16:46:00.956Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51385163995" />
+      <property name="commit" value="7b1bc5feabc24b683a27a997959fff9eac50324d" />
+    </properties>
+    <testcase name="website.motion.10: the search window, its results and its height come and go in motion" classname="" time="4.847506" file="test/browser.test.ts" line="107" assertions="13" />
+    <testcase name="website.motion.11: a result that takes over a second arrives once, and one that is shown stays" classname="" time="4.640694" file="test/browser.test.ts" line="142" assertions="24" />
+    <testcase name="website.motion.12: the phone menu and the list of the page&apos;s headings fade in and out" classname="" time="3.536113" file="test/browser.test.ts" line="195" assertions="6" />
+    <testcase name="website.motion.13: the check log glides open and closed, and the copy button&apos;s two words cross in its one width" classname="" time="6.053893" file="test/browser.test.ts" line="217" assertions="12" />
+    <testcase name="website.motion.14: from one docs page to another the header and the sidebar stand still on the screen" classname="" time="3.455472" file="test/browser.test.ts" line="251" assertions="20" />
+    <testcase name="website.motion.15: a disclosure in an article and a group in the sidebar glide open and closed" classname="" time="4.241214" file="test/browser.test.ts" line="286" assertions="16" />
+    <testcase name="website.motion.16: with reduced motion nothing on the website glides and everything still fades" classname="" time="5.298727" file="test/browser.test.ts" line="310" assertions="6" />
+    <testcase name="website.motion.17: in a browser without the CSS features everything opens and closes as before" classname="" time="5.235969" file="test/browser.test.ts" line="334" assertions="1" />
+  </testsuite>
+  <testsuite name="test/scheme.test.ts" file="test/scheme.test.ts" tests="3" assertions="8" failures="0" skipped="0" time="0.00155148" timestamp="2026-12-23T16:46:41.478Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51385163995" />
+      <property name="commit" value="7b1bc5feabc24b683a27a997959fff9eac50324d" />
+    </properties>
+    <testcase name="website.scheme.01: the theme&apos;s values follow Starlight&apos;s scheme from the first run" classname="" time="0.000297" file="test/scheme.test.ts" line="36" assertions="2" />
+    <testcase name="website.scheme.01: a later switch moves the theme&apos;s values with it" classname="" time="0.000068" file="test/scheme.test.ts" line="41" assertions="2" />
+    <testcase name="website.scheme.01: a built docs page sets the class in its head, after Starlight has named the scheme" classname="" time="0.000518" file="test/scheme.test.ts" line="50" assertions="4" />
+  </testsuite>
+  <testsuite name="test/motion.test.ts" file="test/motion.test.ts" tests="9" assertions="55" failures="0" skipped="0" time="0.012825721" timestamp="2026-12-23T16:46:41.479Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51385163995" />
+      <property name="commit" value="7b1bc5feabc24b683a27a997959fff9eac50324d" />
+    </properties>
+    <testcase name="website.motion.01: the website&apos;s motion writes the design system&apos;s times and curves" classname="" time="0.000373" file="test/motion.test.ts" line="26" assertions="3" />
+    <testcase name="website.motion.02: a browser without the features is given nothing that could leave a thing hidden or held" classname="" time="0.000224" file="test/motion.test.ts" line="38" assertions="5" />
+    <testsuite name="the built site" file="test/motion.test.ts" line="51" tests="7" assertions="47" failures="0" skipped="0" time="0.007" timestamp="2026-12-23T16:46:41.479Z">
+      <testcase name="website.motion.03: every docs and landing page asks in its own head for a transition to the next" classname="the built site" time="0.00385" file="test/motion.test.ts" line="67" assertions="10" />
+      <testcase name="website.motion.04: the docs&apos; header, sidebar and menu button are named, each name on one element" classname="the built site" time="0.002871" file="test/motion.test.ts" line="81" assertions="20" />
+      <testcase name="website.motion.05: the copy button holds both words from the start and keeps its name" classname="the built site" time="0.000323" file="test/motion.test.ts" line="102" assertions="4" />
+      <testcase name="website.motion.06: a copy that works shows the second word and says so" classname="the built site" time="0.000693" file="test/motion.test.ts" line="141" assertions="1" />
+      <testcase name="website.motion.07: a refused clipboard changes nothing" classname="the built site" time="0.000184" file="test/motion.test.ts" line="145" assertions="1" />
+      <testcase name="website.motion.08: a press made while two pages cross ends the crossing and reaches its control" classname="the built site" time="0.002081" file="test/motion.test.ts" line="185" assertions="10" />
+      <testcase name="website.motion.09: a press that reached the page itself is not made a second time" classname="the built site" time="0.000174" file="test/motion.test.ts" line="195" assertions="1" />
+    </testsuite>
+  </testsuite>
+  <testsuite name="test/colour-lint.test.ts" file="test/colour-lint.test.ts" tests="4" assertions="475" failures="0" skipped="0" time="0.864557206" timestamp="2026-12-23T16:46:41.492Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51385163995" />
+      <property name="commit" value="7b1bc5feabc24b683a27a997959fff9eac50324d" />
+    </properties>
+    <testcase name="website.colour.01: the website&apos;s sources have no colour of their own" classname="" time="0.222097" file="test/colour-lint.test.ts" line="35" assertions="468" />
+    <testcase name="website.colour.02: a new colour literal fails the check" classname="" time="0.214869" file="test/colour-lint.test.ts" line="49" assertions="2" />
+    <testcase name="website.colour.02: a dash only warns" classname="" time="0.212903" file="test/colour-lint.test.ts" line="60" assertions="2" />
+    <testcase name="website.colour.02: an expired waiver only warns" classname="" time="0.21401" file="test/colour-lint.test.ts" line="71" assertions="3" />
+  </testsuite>
+</testsuites>
