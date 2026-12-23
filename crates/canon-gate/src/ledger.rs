@@ -255,9 +255,7 @@ impl GateCheck for LedgerCheck {
 #[cfg(test)]
 mod tests {
     use canon_model::evidence::FailureClass as EvidenceFailureClass;
-    use canon_model::{
-        Actor, Envelope, EvidenceRecord, EvidenceViolation, RecordKind, RoleId, TaskId,
-    };
+    use canon_model::{Actor, Envelope, EvidenceRecord, EvidenceViolation, RoleId, TaskId};
     use chrono::Duration;
 
     use super::*;
