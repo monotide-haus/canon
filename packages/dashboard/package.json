@@ -39,7 +39,7 @@
     "react-stately": "^3.51.0"
   },
   "devDependencies": {
-    "@happy-dom/global-registrator": "^20.0.0",
+    "@happy-dom/global-registrator": "^21.0.4",
     "@tailwindcss/vite": "^4.3.0",
     "@testing-library/react": "^16.3.0",
     "@types/node": "catalog:",
