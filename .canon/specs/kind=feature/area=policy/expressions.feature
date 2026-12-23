@@ -133,9 +133,9 @@ Feature: policy expressions
   @policy.expressions.32
   Scenario: The gate advises on an unapproved policy and fails on one changed since its approval
     Given a repository with a policy
-    When canon gate check runs before any approval, after an approval, and after the policy changes
-    Then it prints a policy-not-approved warning, then nothing, then a violation that names both digests
-    And the exit codes are 0, 0 and 1
+    When canon status and canon gate check run before any approval, after an approval, and after the policy changes
+    Then status warns that the policy is not approved, then says nothing, then warns that it changed since its approval
+    And gate check exits 0, 0 and 1, and its violation names both digests
 
   # canon: {"schema":1,"at":"2026-10-26T11:43:35Z","actor":{"agent_id":"impl-030-sb-f2","role":"implementer","session_id":"sb-f2-2026-10-26"}}
   @subject:policy-expressions

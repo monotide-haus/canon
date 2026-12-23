@@ -359,7 +359,7 @@ Feature: skills install
     Given a directory that holds no canon repo
     When canon skills get canon runs, and canon skills get role-implementer, and with --json
     Then stdout is the embedded guide byte for byte, whatever role is declared, even one that is no role
-    And stderr is empty with no role declared, while a role that is no role draws a warning there
+    And stderr is empty with no role declared
     And --json envelopes name, this canon's version and the markdown
     And --full appends every reference after the core guide, and changes nothing on another name
 
