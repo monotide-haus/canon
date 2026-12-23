@@ -89,3 +89,5 @@ All are assumptions.
 - Comparing versions inside canon; the schema author writes the rule.
 - Checking artifacts recorded under versions without a schema.
 - Waivers and handoffs (`#326`) and a waiver for one pull request (`#371`).
+
+Approved: journey 2026-12-23T02:02:02Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAG9SDA5P4CTBCSP22BTFDB0)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAG9SDA5P4CTBCSP22BTFDB0) (code tree ca75fd8227056dec97d990e1a7a17bff29fa0070) (brief sha256:8d36b9a4255018dd2956eaa17b5dcc365358495cef8d251e4e69d155cff6d3a8)
