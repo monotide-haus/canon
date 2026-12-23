@@ -388,15 +388,15 @@ struct Child {
 /// The first word of the process a batch runs its elements in ([`serve_batch`]).
 pub const BATCH_WORKER: &str = "--batch-worker";
 
-/// The process of a batch: reads the command lines of the elements from stdin, to its end, then answers them in order with
-/// `answer`, each as a call of its own, until one fails; its exit status is then that element's. A NUL byte on stdout
-/// stands before each element and after each one that succeeded ([`Worker`]); no JSON document holds one. With the batch
-/// command gone the mark before an element cannot be written and the element does not start.
-pub fn serve_batch(answer: impl Fn(Vec<OsString>) -> ExitCode) -> ExitCode {
-    let mut request = Vec::new();
-    let lines: std::io::Result<Vec<Vec<String>>> = std::io::stdin()
-        .read_to_end(&mut request)
-        .and_then(|_| serde_json::from_slice(&request).map_err(std::io::Error::from));
+/// The process of a batch: reads the command lines of the elements from the file `request`, which it removes, then answers
+/// them in order with `answer`, each as a call of its own, until one fails; its exit status is then that element's. A NUL
+/// byte on stdout stands before each element and after each one that succeeded ([`Worker`]); no JSON document holds one.
+/// With the batch command gone the mark before an element cannot be written and the element does not start.
+pub fn serve_batch(request: &Path, answer: impl Fn(Vec<OsString>) -> ExitCode) -> ExitCode {
+    let lines: std::io::Result<Vec<Vec<String>>> = canon_store::eio::read(request)
+        .and_then(|bytes| serde_json::from_slice(&bytes).map_err(std::io::Error::from));
+    // read: nothing of it stays behind, also when the batch command is gone
+    let _ = std::fs::remove_file(request);
     let lines = match lines {
         Ok(lines) => lines,
         Err(e) => {
@@ -447,26 +447,29 @@ struct Worker {
     process: std::process::Child,
     answers: BufReader<std::process::ChildStdout>,
     errors: Option<std::thread::JoinHandle<Vec<u8>>>,
+    /// The file of the command lines, removed with this.
+    _request: tempfile::TempPath,
 }
 
 impl Worker {
-    /// Starts it for the command lines `lines`, handed over as a file: a process that dies before it reads them does not
-    /// take this one with it. `lost`: the elements of a remote-mode batch push nothing, and get what
-    /// [`crate::remote::write::judged`] gives.
+    /// Starts it for the command lines `lines`, handed over in a file: a process that dies before it reads them does not
+    /// take this one with it, and canon's stdin stays with the reader of the request. `lost`: the elements of a remote-mode
+    /// batch push nothing, and get what [`crate::remote::write::judged`] gives.
     fn start(exe: &Path, lines: &[Vec<String>], lost: Option<&str>) -> std::io::Result<Self> {
-        let request = canon_store::anon_file::from_bytes(
-            &serde_json::to_vec(lines).expect("command lines serialize"),
-        )?;
+        let mut request = tempfile::NamedTempFile::new()?;
+        request.write_all(&serde_json::to_vec(lines).expect("command lines serialize"))?;
+        let request = request.into_temp_path();
         let mut command = std::process::Command::new(exe);
         command
-            .args([BATCH_WORKER, "--json"])
+            .arg(BATCH_WORKER)
+            .arg(&request)
+            .arg("--json")
             .env(crate::next::BATCH_CHILD_ENV, "1");
         if let Some(lost) = lost {
             crate::remote::write::child_env(&mut command, "", lost);
         }
-        // after `child_env`, which closes stdin
         command
-            .stdin(request)
+            .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         let mut process = command.spawn()?;
@@ -482,6 +485,7 @@ impl Worker {
             process,
             answers,
             errors: Some(errors),
+            _request: request,
         })
     }
 

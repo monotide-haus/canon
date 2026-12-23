@@ -120,8 +120,9 @@ fn files(repo: &Path, kind: &str) -> Vec<PathBuf> {
     files
 }
 
+/// A finding of round 1. An item of a batch names its actor itself: `CANON_ACTOR` fills none in.
 fn finding(seq: u32, summary: &str) -> Value {
-    json!({"change": CHANGE, "severity": "note", "round": 1, "seq": seq, "summary": summary})
+    json!({"change": CHANGE, "severity": "note", "round": 1, "seq": seq, "summary": summary, "actor": "rev-1"})
 }
 
 /// The exit and the document of `canon findings create --input <input>`.
@@ -277,7 +278,6 @@ fn nothing_an_item_was_given_carries_into_the_next() {
     let mut first = finding(1, "a");
     first["as"] = json!("orchestrator");
     first["actor"] = json!("rev-a");
-    first["idempotencyKey"] = json!("key-a");
     let items = [first, finding(2, "b")];
     let (code, body) = create(batched.path(), &json!(items), &[]);
     assert_eq!(code, Some(0), "{body}");
