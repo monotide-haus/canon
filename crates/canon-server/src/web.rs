@@ -110,10 +110,13 @@ fn refusal(status: u16, code: &str, message: &str) -> WebResponse {
 }
 
 fn refused(failure: &atip::Error) -> WebResponse {
-    refusal(
+    json_response(
         atip::outcome::failure_status(failure),
-        failure.code(),
-        failure.message(),
+        &json!({"ok": false, "error": {
+            "code": failure.code(),
+            "reason": failure.reason_name(),
+            "message": failure.message(),
+        }}),
     )
 }
 
@@ -151,7 +154,7 @@ fn content_type(name: &str) -> &'static str {
 fn attached(name: &str, bytes: Vec<u8>) -> WebResponse {
     let extension = name
         .rsplit_once('.')
-        .map_or_else(String::new, |(_, extension)| extension.to_ascii_lowercase());
+        .map_or_default(|(_, extension)| extension.to_ascii_lowercase());
     let (content_type, shown) = match extension.as_str() {
         "png" => ("image/png", true),
         "jpg" | "jpeg" => ("image/jpeg", true),
