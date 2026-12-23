@@ -14,7 +14,7 @@ use crate::errors::error;
 use crate::run::{log_problem, Repository};
 
 /// How long an upload nothing uses is kept.
-pub const KEEP: Duration = Duration::from_secs(24 * 60 * 60);
+pub const KEEP: Duration = Duration::from_hours(24);
 
 /// The uploads of every repository.
 #[derive(Debug)]

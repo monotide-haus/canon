@@ -351,8 +351,10 @@ impl Answer {
     /// # Errors
     /// `INTERNAL` when stdout is not JSON.
     pub fn document(&self) -> Result<Value, atip::Error> {
-        serde_json::from_str(&self.run.stdout)
-            .map_err(|_| error("INTERNAL", "canon's answer is not JSON"))
+        serde_json::from_str(&self.run.stdout).map_err(|problem| {
+            log_problem("canon's answer is not JSON", &problem);
+            error("INTERNAL", "canon's answer is not JSON")
+        })
     }
 }
 
@@ -635,11 +637,11 @@ fn read_pipe(
     });
 }
 
-/// The stdout, stderr and status of `child`; `None` when it did not end before `deadline`.
-fn finish(
-    child: &mut Child,
-    deadline: Instant,
-) -> std::io::Result<Option<(Vec<u8>, Vec<u8>, ExitStatus)>> {
+/// The stdout, stderr and status of a run that ended.
+type Ended = (Vec<u8>, Vec<u8>, ExitStatus);
+
+/// What `child` printed and its status; `None` when it did not end before `deadline`.
+fn finish(child: &mut Child, deadline: Instant) -> std::io::Result<Option<Ended>> {
     let (done, ended) = mpsc::channel();
     let mut printed = [Vec::new(), Vec::new()];
     if let Some(pipe) = child.stdout.take() {
@@ -1100,7 +1102,10 @@ fn receipt_of(
     let caller = format!("{}\n{}", call.caller.name, actor.unwrap_or_default());
     let name =
         atip::idempotency::Key::new("canon-server", call.operation, &context, Some(&caller), key)
-            .map_err(|_| unusable())?;
+            .map_err(|problem| {
+            log_problem("a key cannot name a receipt", &problem);
+            unusable()
+        })?;
     let mut bound = call.input.clone();
     // the bytes of a file are part of the request
     let files: Vec<Value> = call
@@ -1112,6 +1117,9 @@ fn receipt_of(
         })
         .collect();
     bound.insert("x-files".into(), files.into());
-    let fingerprint = atip::idempotency::fingerprint(&bound).map_err(|_| unusable())?;
+    let fingerprint = atip::idempotency::fingerprint(&bound).map_err(|problem| {
+        log_problem("an input cannot be bound to a key", &problem);
+        unusable()
+    })?;
     Ok((name.as_str().to_string(), fingerprint))
 }
