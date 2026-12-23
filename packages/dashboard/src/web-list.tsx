@@ -24,7 +24,7 @@ import { langOf } from "./briefs-render";
 import type { BriefList, BriefRow, BriefStatus, Me } from "./web-api";
 import { Notice } from "./web-notice";
 import { TARGET } from "./web-target";
-import { count, day, listed, STATUS_WORDS } from "./web-view";
+import { count, day, findingsText, listed, STATUS_WORDS } from "./web-view";
 
 // A state is its words and a mark beside them, never the colour alone.
 const STATUS_MARKS: Record<
@@ -109,30 +109,43 @@ function addressedPage(): number {
 
 function Row({ repository, row }: { repository: string; row: BriefRow }) {
   const title = row.title ?? row.change;
+  // the heading over what waits already says it
+  const badge = row.status !== "waiting";
+  const findings =
+    row.openFindings > 0
+      ? findingsText(row.openFindings, row.openBlockers, row.openShouldFix)
+      : undefined;
+  const approval =
+    row.status === "approved" && row.approver
+      ? `Approved by ${row.approver}${row.at ? `, ${day(row.at)}` : ""}`
+      : undefined;
   return (
-    <li data-change={row.change} className="py-1 first:pt-0 last:pb-0">
+    <li data-change={row.change} className="@container py-1 first:pt-0 last:pb-0">
       {/* the whole row opens the change */}
       <a
         className="group flex min-h-target items-center gap-3 py-1 no-underline"
         href={changeHref(repository, row.change)}
       >
-        <span className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
-          <span
-            lang={langOf(title)}
-            className="text-base font-medium underline-offset-2 group-hover:underline md:text-sm"
-          >
-            {title}
+        {/* in a wide row what stands about the brief goes beside its name, in the free width */}
+        <span className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere @xl:flex-row @xl:items-center @xl:justify-between @xl:gap-4">
+          <span className="flex min-w-0 flex-col gap-1">
+            <span
+              lang={langOf(title)}
+              className="text-base font-medium underline-offset-2 group-hover:underline md:text-sm"
+            >
+              {title}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              <InlineCode>{row.change}</InlineCode>
+            </span>
           </span>
-          <span className="text-xs text-muted-foreground">
-            <InlineCode>{row.change}</InlineCode>
-          </span>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <StatusBadge status={row.status} />
-            {row.openFindings > 0 ? <span>{count(row.openFindings, "open finding")}</span> : null}
-            {row.status === "approved" && row.approver ? (
-              <span>{`approved by ${row.approver}${row.at ? `, ${day(row.at)}` : ""}`}</span>
-            ) : null}
-          </span>
+          {badge || findings || approval ? (
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground @xl:justify-end">
+              {badge ? <StatusBadge status={row.status} /> : null}
+              {findings ? <span>{findings}</span> : null}
+              {approval ? <span>{approval}</span> : null}
+            </span>
+          ) : null}
         </span>
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       </a>

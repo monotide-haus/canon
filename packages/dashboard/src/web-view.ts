@@ -101,18 +101,21 @@ export const SEVERITY_WORDS: Record<string, string> = {
   note: "Note",
 };
 
-/** "2 findings, 1 should fix": how many are open and how many of those are grave. */
-export function findingsText(items: RecordItem<FindingRecord>[], noun = "finding"): string {
-  const of = (severity: string) => items.filter((item) => item.record.severity === severity).length;
-  const blockers = of("blocker");
-  const fixes = of("should_fix");
+/** "2 open findings, 1 recommended fix": how many are open and how many of those are grave. */
+export function findingsText(open: number, blockers: number, fixes: number): string {
   return [
-    count(items.length, noun),
+    count(open, "open finding"),
     blockers ? count(blockers, "blocker") : "",
-    fixes ? `${fixes} should fix` : "",
+    fixes ? count(fixes, "recommended fix", "recommended fixes") : "",
   ]
     .filter(Boolean)
     .join(", ");
+}
+
+/** [`findingsText`] of the open findings `items`. */
+export function openText(items: RecordItem<FindingRecord>[]): string {
+  const of = (severity: string) => items.filter((item) => item.record.severity === severity).length;
+  return findingsText(items.length, of("blocker"), of("should_fix"));
 }
 
 /** How an answer or a result reads: the mark beside its word, so that it is not told by colour alone. */
@@ -164,14 +167,23 @@ export function evidenceSummary(items: RecordItem<EvidenceRecord>[]): string {
     .join(", ");
 }
 
-/** Why the brief on the page, not yet approved, cannot be approved now; empty when it can. */
-export function approvalHeld(change: ChangeView): string {
-  if (change.status === "deferred" || change.status === "dropped") return "This brief is closed.";
+export interface Held {
+  why: string;
+  /** Reading the page again may clear it. */
+  reload?: boolean;
+}
+
+/** Why the brief on the page, not yet approved, cannot be approved now. */
+export function approvalHeld(change: ChangeView): Held | undefined {
+  if (change.status === "deferred" || change.status === "dropped")
+    return { why: "This brief is closed." };
   if (!change.complete || change.brief.state !== "present" || !change.brief.approvalDigest)
-    return "Part of this brief cannot be read. Reload in a moment.";
+    return { why: "Part of this brief cannot be read.", reload: true };
   if (change.brief.blockers.length > 0)
-    return `${count(change.brief.blockers.length, "problem")} in the brief must be fixed first.`;
-  return "";
+    return {
+      why: `${count(change.brief.blockers.length, "problem")} in the brief must be fixed first.`,
+    };
+  return undefined;
 }
 
 /** A link leads out only to a web address. */

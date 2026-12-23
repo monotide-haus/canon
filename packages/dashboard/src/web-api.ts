@@ -23,6 +23,8 @@ export interface BriefRow {
   approver?: string;
   at?: string;
   openFindings: number;
+  openBlockers: number;
+  openShouldFix: number;
 }
 
 export interface BriefList {

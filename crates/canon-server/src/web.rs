@@ -48,17 +48,18 @@ const SIGNED_OUT: &str = r#"<!doctype html>
   :root { --background: oklch(0.19 0.009 255.6); --foreground: oklch(0.967 0.003 285);
     --primary: oklch(0.8243 0.0814 217.01); --on-primary: oklch(0.19 0.009 255.6); }
 }
-body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 1.25rem; padding: 1rem; box-sizing: border-box; text-align: center; background: var(--background);
-  color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo",
-  "Malgun Gothic", "Noto Sans KR", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--background); color: var(--foreground); font-family: -apple-system,
+  BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased; }
+main { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1.25rem; padding: 1rem; box-sizing: border-box; text-align: center; }
 h1 { margin: 0; font-size: 1.125rem; line-height: 1.75rem; font-weight: 600; text-wrap: balance; }
 p { margin: 0; font-size: 0.875rem; font-weight: 600; }
 a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 8rem;
   padding: 0 1rem; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: 0.875rem;
   font-weight: 500; text-decoration: none; }
 </style></head>
-<body><p>canon</p><h1>{waiting}</h1><a href="">Sign in</a></body></html>
+<body><main><p>canon</p><h1>{waiting}</h1><a href="">Sign in</a></main></body></html>
 "#;
 
 /// [`SIGNED_OUT`] for the page at `target`.
@@ -392,11 +393,17 @@ impl Pages {
         operation: &str,
         arguments: impl FnOnce(&str) -> Value,
     ) -> Result<WebResponse, WebResponse> {
-        if !header(headers, "Origin").is_some_and(|sent| sent.eq_ignore_ascii_case(&self.origin)) {
+        // answered apart from who may approve: a wrong `url` in the settings is not the person's doing
+        let sent = header(headers, "Origin");
+        if !sent.is_some_and(|sent| sent.eq_ignore_ascii_case(&self.origin)) {
             return Err(refusal(
                 403,
-                "OWNER_DENIED",
-                "an approval is made on this server's own page",
+                "ORIGIN_MISMATCH",
+                &format!(
+                    "the approval came from {}, and this server is set up for {}",
+                    sent.unwrap_or("no page"),
+                    self.origin
+                ),
             ));
         }
         if !header(headers, "Content-Type").is_some_and(|sent| {
@@ -601,7 +608,7 @@ mod tests {
         ] {
             let page = signed_out(target);
             assert!(
-                page.contains(&format!("<h1>{heading}</h1>")),
+                page.contains(&format!("<main><p>canon</p><h1>{heading}</h1>")),
                 "{target}: {page}"
             );
         }

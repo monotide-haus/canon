@@ -599,6 +599,19 @@ fn server_web_04_no_other_click_and_no_agent_approves_in_a_persons_name() {
     for (what, answer, status) in refused {
         assert_eq!(answer.0, status, "{what}: {}", answer.1);
     }
+    // another address is told apart from a person who may not approve, with both addresses
+    let elsewhere = server.click(&ana, Some("https://evil.example.com"), &digest);
+    assert_eq!(
+        code(&elsewhere),
+        (403, "ORIGIN_MISMATCH"),
+        "{}",
+        elsewhere.1
+    );
+    let why = elsewhere.1["error"]["message"].as_str().unwrap_or_default();
+    assert!(
+        why.contains("https://evil.example.com") && why.contains(URL),
+        "{why}"
+    );
     let link = format!(
         "{}/web/api/repos/{REPOSITORY}/changes/{WAITING}/approve",
         server.base
