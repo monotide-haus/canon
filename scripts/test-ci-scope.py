@@ -54,7 +54,7 @@ REVERSE_DEPS = {
     "canon-server": set(),
 }
 CRATE_TESTS = {
-    "canon-server": ["dependencies", "server_forgejo"],
+    "canon-server": ["dependencies", "store"],
     "canon-fmt": ["fixtures_check"],
     "canon-report": ["snapshot"],
 }
@@ -69,7 +69,7 @@ class ScopeSelectionTests(unittest.TestCase):
         self.assertTrue(got["rust_changed"])
         self.assertEqual(got["affected_crates"], ["canon-server"])
         self.assertEqual(got["pkg_filter"], "package(canon-server)")
-        self.assertEqual(got["changed_tests"], "--test dependencies --test server_forgejo")
+        self.assertEqual(got["changed_tests"], "--test dependencies --test store")
         self.assertFalse(got["unit_duckdb"])
         self.assertFalse(got["tests_duckdb"])
         self.assertFalse(got["atip_changed"])

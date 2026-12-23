@@ -179,7 +179,8 @@ fn bare_brief_is_a_usage_error_naming_brief_show() {
             "briefs.approve",
             "briefs.attribute",
             "briefs.check",
-            "briefs.get"
+            "briefs.get",
+            "briefs.list"
         ])
     );
     assert!(

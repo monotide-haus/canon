@@ -52,12 +52,17 @@ struct EnvVar {
 /// `tests/cli_spec.rs`.
 const ENV_VARS: &[EnvVar] = &[
     EnvVar { name: "CANON_ACTOR", about: "Default actor id (`--actor`) of `features create` and `scenarios create`, the author (`--actor`) recorded by `changes create` and `briefs attribute`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop`, `changes reopen`, `findings settle` and `workflows retire`, and the actor of `query` and `export` audit lines; falls back to `USER`" },
+    EnvVar { name: "CANON_REPOSITORY", about: "The repository on the canon server commands work on, `<owner>/<name>`; `--repository` overrides it, and the `remote:` block of canon.yaml stands behind it" },
     EnvVar { name: "CANON_ROLE", about: "The role you act as: planner, implementer, reviewer or orchestrator; `--as` overrides it. Never filters or fails `context` or `skills get`; `schema` does not read it" },
+    EnvVar { name: "CANON_SERVER", about: "The URL of the canon server commands work on instead of the files here; `--server` overrides it, and the `remote:` block of canon.yaml stands behind it. Also the server of `login` and `logout`" },
     EnvVar { name: "CANON_SESSION", about: "Default session id (`--session`) of `changes create` and `briefs attribute` (the author's session) and of `briefs approve --delegated` (the approving session); when it is unset, the harness's own variable fills it (`PI_SESSION_ID`, else `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`, the first one set), and a `--session` or `CANON_SESSION` that differs from it is refused. A delegated approval is refused when the actor or the session wrote the brief" },
     EnvVar { name: "CANON_SKILLS_SOURCE", about: "Developer override: a directory `skills-install`, `skills-check` and `skills-doctor` read `SKILL.src.md` and `scripts/` from, when `--skills-source` is not given (default: the text built into the binary)" },
 ];
 
-/// Variables canon reads or sets that are not a user's to set: a build input,
+/// Variables canon reads or sets that are not a user's to set: what a canon server tells the binary it runs (`CANON_CODE_COMMIT`, the
+/// commit whose code is read; `CANON_RECORDS_REF`, the ref that holds the history of `.canon/`; `CANON_TOKEN_NAME`, the name of
+/// the token the caller signed in with; `CANON_SERVED`, set on every call, so that no text tells the caller to write a file of a
+/// folder), a build input,
 /// the roots canon points its own DuckDB views at, and debug-build test seams (`CANON_WITNESS_DIR`:
 /// where a debug build records which (command, report) pairs it emitted, for the T9 witness; `CANON_TEST_PANIC`:
 /// a debug build panics at start, for the test of the `INTERNAL` error; `CANON_TEST_REPO_LOCK_WAIT_MS`: how long a debug
@@ -72,29 +77,18 @@ const ENV_VARS: &[EnvVar] = &[
 /// command a debug build runs in that process before each element, so a test writes or stops between two; `CANON_TEST_PANIC_ARG`:
 /// a debug build panics on a call that has this argument, for the test of an element that hits a bug; `CANON_TEST_READS_UNDER`,
 /// `CANON_TEST_READS_TO`: a debug build appends to the second how many record files under the first each process read, for the
-/// test of what a batch reads;
-/// `CANON_REMOTE_BATCH_CHILD`: set by a remote-mode batch on each element it runs, which then writes its files and pushes nothing (the batch
-/// pushes them as one commit); `CANON_REMOTE_CHILD`: set by a remote-mode records write on the children that make its files, which push nothing
-/// (`remote/`); `CANON_REMOTE_LOST_EVENTS`: the workflow events of its pushes without an answer that did land, handed to those children;
-/// `CANON_REMOTE_JOURNAL`: the journal of the write those children belong to, without which they write nothing;
-/// `CANON_TEST_REMOTE_BEFORE_PUSH`, `CANON_TEST_REMOTE_AFTER_PUSH`: a shell command a debug build runs before or after each push of a remote-mode run, so a test makes the race happen; `CANON_SERVER_TEST_OIDC_ISSUER`: the OIDC issuer a debug build of `canon-server` trusts in place of GitHub
-/// Actions, for its hermetic tests; `CANON_REMOTE`: `fake` makes a build with the test-only `remote-fake` feature answer the canon
-/// server's calls in the process, for `atip check`; a release build has no such feature and never reads it).
+/// test of what a batch reads).
 pub const INTERNAL_ENV: &[&str] = &[
     "CANON_ARCHIVE_ROOT",
     "CANON_BATCH_CHILD",
+    "CANON_CODE_COMMIT",
     "CANON_DASHBOARD_DIST",
+    "CANON_GIT_CREDENTIAL",
     "CANON_GIT_ROOT",
     "CANON_PROGRESS_ROOT",
     "CANON_LEARN_ROOT",
-    "CANON_REMOTE",
-    "CANON_REMOTE_BATCH_CHILD",
-    "CANON_REMOTE_CHILD",
-    "CANON_REMOTE_JOURNAL",
-    "CANON_REMOTE_LOST_EVENTS",
-    "CANON_TEST_REMOTE_AFTER_PUSH",
-    "CANON_TEST_REMOTE_BEFORE_PUSH",
-    "CANON_SERVER_TEST_OIDC_ISSUER",
+    "CANON_RECORDS_REF",
+    "CANON_SERVED",
     "CANON_TEST_BATCH_ITEM",
     "CANON_TEST_EIO",
     "CANON_TEST_FAIL_MIGRATE_AT",
@@ -109,6 +103,7 @@ pub const INTERNAL_ENV: &[&str] = &[
     "CANON_TEST_READS_UNDER",
     "CANON_TEST_REPO_LOCK_WAIT_MS",
     "CANON_TEST_STOP_AT",
+    "CANON_TOKEN_NAME",
     "CANON_WITNESS_DIR",
 ];
 
@@ -134,6 +129,7 @@ pub const CUSTOM_PARSERS: &[(&str, ValueType)] = &[
     ("NAME@VERSION", ValueType::String),
     ("PATH_OR_EFFECT", ValueType::String),
     ("PROJECT_ID", ValueType::String),
+    ("PULL_REQUEST", ValueType::String),
     ("REF", ValueType::String),
     ("REV", ValueType::String),
     ("REVIEW_ID", ValueType::String),
@@ -162,6 +158,8 @@ const DEFAULT_NOTES: &[(&str, &str, &str)] = &[
     ("*", "suite", "every suite"),
     ("*", "asOf", "now"),
     ("dashboard", "snapshot", "regenerated fresh each run"),
+    ("changes list", "pullRequest", "every change"),
+    ("files put", "expected", "the file is written as it is"),
     ("migrate-revert", "backup", "the newest under .canon/migrate-backup/"),
     ("scenarios create", "change", "the --subject's newest adopted change"),
     ("scenarios create", "feature", "derived from the scenario tag"),
@@ -170,6 +168,8 @@ const DEFAULT_NOTES: &[(&str, &str, &str)] = &[
     ("evidence add", "class", "test-run when a --report is given"),
     ("evidence add", "ref", "the --report paths, comma-separated, when one is given"),
     ("evidence add", "verdict", "derived from the bound cases when a --report is given, else faithful"),
+    ("login", "server", "CANON_SERVER, else the `remote:` block of canon.yaml"),
+    ("logout", "server", "CANON_SERVER, else the `remote:` block of canon.yaml"),
     ("skills-check", "skillsSource", "CANON_SKILLS_SOURCE, else canon/skills"),
     ("skills-doctor", "skillsSource", "CANON_SKILLS_SOURCE, else canon/skills"),
     ("skills-install", "skillsSource", "CANON_SKILLS_SOURCE, else the text built into the binary"),
@@ -201,6 +201,8 @@ pub const COLLECTIONS: &[(&str, bool, Option<&str>)] = &[
     ("divergences", false, None),
     ("evidence", false, None),
     ("features", false, None),
+    ("files", false, Some("changes")),
+    ("texts", false, None),
     ("findings", false, None),
     ("gate", true, None),
     ("inventory", true, None),
@@ -208,7 +210,6 @@ pub const COLLECTIONS: &[(&str, bool, Option<&str>)] = &[
     ("plugins", false, None),
     ("policy", true, None),
     ("prompts", false, None),
-    ("remote", true, None),
     ("report", true, None),
     ("reviews", false, None),
     ("runs", false, None),
@@ -227,7 +228,10 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "briefs check",
     "changes defer",
     "changes drop",
+    "changes link",
     "changes reopen",
+    "changes unlink",
+    "files put",
     "context-packs verify",
     "findings close",
     "plugins sync",
@@ -241,6 +245,7 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "subjects move",
     "subjects unadopt",
     "tasks done",
+    "texts put",
     "workflows show",
 ];
 
@@ -254,6 +259,14 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("briefs check", &["id"]),
     ("briefs get", &["id"]),
     ("changes create", &["id", "subject", "title", "actor"]),
+    ("changes get", &["id"]),
+    ("changes link", &["id", "url", "actor"]),
+    ("changes unlink", &["id", "url", "actor"]),
+    ("texts get", &["id"]),
+    ("texts put", &["id", "content", "expected", "actor"]),
+    ("files get", &["id", "parent"]),
+    ("files list", &["parent"]),
+    ("files put", &["id", "parent", "file"]),
     ("changes defer", &["id", "reason", "ref", "approver"]),
     ("changes drop", &["id", "reason", "ref", "approver"]),
     ("changes reopen", &["id", "reason", "approver"]),
@@ -316,10 +329,6 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("purge", &["kind", "before"]),
     ("query", &["kind"]),
     ("regime-show", &["roleSegment", "repoName", "area", "hash"]),
-    ("remote archive", &["url"]),
-    ("remote enable", &["url"]),
-    ("remote login", &["url"]),
-    ("remote logout", &["url"]),
     ("report snapshot", &["dir"]),
     ("retrieve", &["forRole"]),
     ("reviews brief", &["change", "actor", "round", "verdict"]),
@@ -690,14 +699,7 @@ fn op_of(root: &mut Command, relaxed: &mut Command, path: &str, stage: Stage) ->
         Effect::Write => Op::write(idempotency()?),
         Effect::Destructive => Op::destructive(idempotency()?),
     };
-    // a records write is one commit pushed to the server in remote mode (0.51): its note says so
-    let pushes = (crate::remote::class_of(path) == Some(crate::remote::Class::Record))
-        .then_some(crate::remote::PUSH_NOTE);
-    let note = match (meta.effect_note, pushes) {
-        (Some(own), Some(push)) => Some(format!("{own}; {push}")),
-        (own, push) => own.or(push).map(str::to_string),
-    };
-    if let Some(note) = note {
+    if let Some(note) = meta.effect_note {
         op = op.note(note);
     }
     if let Some((_, verb)) = path.split_once(' ') {

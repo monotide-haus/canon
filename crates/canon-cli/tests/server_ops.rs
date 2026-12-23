@@ -1,0 +1,956 @@
+//! 0.63 `canon-0-63-server`, the operations a canon server runs, through the real binary in a local folder: the one read of a
+//! change, saving a text against the hash that was read, a change's links and files, and a person's approval of the text they
+//! read.
+//!
+//! Each test is named by the scenario it proves (`.canon/specs/kind=feature/area=server/ops.feature`): `server_ops_01_…`
+//! proves `server.ops.01`.
+
+#[path = "support/hermetic.rs"]
+mod hermetic;
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use serde_json::Value;
+use tempfile::TempDir;
+
+const CHANGE: &str = "add-login";
+const BRIEF_ID: &str = ".canon~changes~add-login~brief.md";
+const PULL_57: &str = "https://github.com/acme/widget/pull/57";
+
+fn brief(outcome: &str) -> String {
+    format!(
+        "# Change\n\n\
+## Intent\n\nChange\n\nVisitors lose their cart when they switch devices.\n\n\
+## Desired outcome\n\n{outcome} ==**The cart follows the account.**==\n\n\
+## User flow\n\n1. F1 The visitor sees the form → submits credentials → lands on the catalog. ==**Only a valid sign-in opens a session.**==\n\n\
+## Step detail\n\n### F1 Submit\n\nThe server issues the session. ==**The password is never logged.**==\n\n\
+## Acceptance\n\n- F1: valid credentials open the catalog and set a session cookie. ==**F1 is the happy path.**==\n\n\
+## Questions and assumptions\n\nNone.\n\n\
+## Out of scope\n\nSocial sign-in.\n"
+    )
+}
+
+fn output(o: &Output) -> String {
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    )
+}
+
+/// `canon <args>` in `repo`; `env` is what a server sets for one caller.
+fn command(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> Command {
+    let mut command = hermetic::canon();
+    command
+        .args(args)
+        .env_remove("CANON_TOKEN_NAME")
+        .env_remove("CANON_CODE_COMMIT")
+        .env_remove("CANON_RECORDS_REF")
+        .env_remove("CANON_SERVED")
+        .envs(env.iter().copied())
+        .current_dir(repo);
+    command
+}
+
+fn run_env(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> (Option<i32>, Value) {
+    let out = command(repo, args, env)
+        .arg("--json")
+        .output()
+        .expect("spawn canon");
+    let body = serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|e| panic!("{args:?}: not JSON ({e}): {}", output(&out)));
+    (out.status.code(), body)
+}
+
+/// What a person reads after a write that succeeds.
+fn printed(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> String {
+    let out = command(repo, args, env).output().expect("spawn canon");
+    assert!(out.status.success(), "{args:?}: {}", output(&out));
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+/// The answer of a call that succeeds.
+fn ok_env(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> Value {
+    let (exit, body) = run_env(repo, args, env);
+    assert_eq!(exit, Some(0), "{args:?}: {body}");
+    body
+}
+
+fn ok(repo: &Path, args: &[&str]) -> Value {
+    ok_env(repo, args, &[])
+}
+
+/// The `error` of a call that is refused with `code`.
+fn refused(repo: &Path, args: &[&str], code: &str) -> Value {
+    let (exit, body) = run_env(repo, args, &[]);
+    assert_eq!(body["error"]["code"], code, "{args:?}: {body}");
+    assert_ne!(exit, Some(0), "{args:?}: {body}");
+    body["error"].clone()
+}
+
+fn string(value: &Value) -> String {
+    value
+        .as_str()
+        .unwrap_or_else(|| panic!("not a string: {value}"))
+        .to_string()
+}
+
+fn brief_path(repo: &Path) -> PathBuf {
+    repo.join(format!(".canon/changes/{CHANGE}/brief.md"))
+}
+
+/// A repository with one change whose brief passes its check, attributed to `a1` in session `s1`.
+fn repo() -> TempDir {
+    let dir = TempDir::new().unwrap();
+    let r = dir.path();
+    for args in [
+        &["init", "-q", "-b", "main"][..],
+        &["config", "user.name", "t"],
+        &["config", "user.email", "t@example.com"],
+        &["config", "commit.gpgsign", "false"],
+        &["commit", "-q", "--allow-empty", "-m", "x"],
+    ] {
+        let out = Command::new("git")
+            .args(args)
+            .current_dir(r)
+            .output()
+            .expect("spawn git");
+        assert!(out.status.success(), "git {args:?}: {}", output(&out));
+    }
+    let out = hermetic::canon()
+        .args(["init", "--no-harness", "--no-agents-md"])
+        .current_dir(r)
+        .output()
+        .expect("spawn canon");
+    assert!(out.status.success(), "{}", output(&out));
+    ok(
+        r,
+        &[
+            "subjects", "create", "--id", "s", "--domain", "dev", "--title", "S",
+        ],
+    );
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            CHANGE,
+            "--subject",
+            "s",
+            "--title",
+            "Add login",
+            "--actor",
+            "a1",
+            "--session",
+            "s1",
+        ],
+    );
+    std::fs::write(brief_path(r), brief("A visitor sees the saved cart.")).unwrap();
+    ok(
+        r,
+        &[
+            "briefs",
+            "attribute",
+            CHANGE,
+            "--actor",
+            "a1",
+            "--session",
+            "s1",
+        ],
+    );
+    dir
+}
+
+fn view(repo: &Path) -> Value {
+    ok(repo, &["changes", "get", CHANGE])["data"].clone()
+}
+
+fn save<'a>(id: &'a str, body: &'a str, expected: &'a str, actor: &'a str) -> [&'a str; 11] {
+    [
+        "texts",
+        "put",
+        id,
+        "--content",
+        body,
+        "--expected",
+        expected,
+        "--actor",
+        actor,
+        "--session",
+        actor,
+    ]
+}
+
+fn approval_digest(repo: &Path) -> String {
+    format!(
+        "{CHANGE}={}",
+        string(&view(repo)["brief"]["approvalDigest"])
+    )
+}
+
+fn approve(digest: &str) -> [&str; 9] {
+    [
+        "briefs",
+        "approve",
+        CHANGE,
+        "--approver",
+        "alice",
+        "--note",
+        "approved as read",
+        "--digest",
+        digest,
+    ]
+}
+
+#[test]
+fn server_ops_01_a_second_save_from_the_same_text_is_refused_and_writes_nothing() {
+    let dir = repo();
+    let r = dir.path();
+    let read = ok(r, &["texts", "get", BRIEF_ID])["data"].clone();
+    let expected = string(&read["sha256"]);
+    let first = brief("A visitor finds the saved cart.");
+    let saved = ok(r, &save(BRIEF_ID, &first, &expected, "writer-a"))["data"].clone();
+
+    let second = brief("A visitor keeps the saved cart.");
+    let error = refused(
+        r,
+        &save(BRIEF_ID, &second, &expected, "writer-b"),
+        "TEXT_CONFLICT",
+    );
+    assert_eq!(error["expected"], serde_json::json!([saved["sha256"]]));
+    let current = &error["x-canon"]["current"];
+    assert_eq!(current["sha256"], saved["sha256"], "{error}");
+    assert_eq!(current["actor"], "writer-a", "{error}");
+    assert!(current["at"].is_string(), "{error}");
+    assert_eq!(std::fs::read_to_string(brief_path(r)).unwrap(), first);
+}
+
+#[test]
+fn server_ops_02_a_text_that_does_not_pass_its_check_is_taken_back() {
+    let dir = repo();
+    let r = dir.path();
+    let settings = r.join("canon.yaml");
+    let configured = std::fs::read_to_string(&settings).unwrap();
+    std::fs::write(
+        &settings,
+        format!("{configured}\nworkflows:\n  root: workflows\n"),
+    )
+    .unwrap();
+
+    let unread = format!(
+        "---\nwaive: [\n---\n{}",
+        brief("A visitor sees the saved cart.")
+    );
+    for (id, path, broken) in [
+        ("canon.yaml", "canon.yaml", "storage: [\n"),
+        (".canon~policy.yaml", ".canon/policy.yaml", "gate: [\n"),
+        (
+            "workflows~delivery~1.0.0.yaml",
+            "workflows/delivery/1.0.0.yaml",
+            "steps: [\n",
+        ),
+        (
+            BRIEF_ID,
+            ".canon/changes/add-login/brief.md",
+            unread.as_str(),
+        ),
+        // A new text that does not pass leaves no file behind.
+        (
+            ".canon~specs~kind:feature~area:auth~broken.feature",
+            ".canon/specs/kind=feature/area=auth/broken.feature",
+            "not gherkin\n",
+        ),
+    ] {
+        let file = r.join(path);
+        let before = std::fs::read(&file).ok();
+        let expected = match before {
+            Some(_) => string(&ok(r, &["texts", "get", id])["data"]["sha256"]),
+            None => "none".to_string(),
+        };
+        refused(r, &save(id, broken, &expected, "writer-a"), "TEXT_INVALID");
+        assert_eq!(std::fs::read(&file).ok(), before, "{path}");
+    }
+
+    // A feature file outside the corpus would never be checked: no id names it.
+    refused(
+        r,
+        &save(
+            ".canon~specs~loose.feature",
+            "not gherkin\n",
+            "none",
+            "writer-a",
+        ),
+        "TEXT_NOT_FOUND",
+    );
+    assert!(!r.join(".canon/specs/loose.feature").exists());
+
+    // A brief with a blocker is a draft: it is saved, and the answer says what to check.
+    let unfinished =
+        brief("A visitor sees the saved cart.").replace("## Out of scope\n\nSocial sign-in.\n", "");
+    let read = string(&ok(r, &["texts", "get", BRIEF_ID])["data"]["sha256"]);
+    let saved = ok(r, &save(BRIEF_ID, &unfinished, &read, "writer-a"));
+    assert_eq!(std::fs::read_to_string(brief_path(r)).unwrap(), unfinished);
+    let warnings = saved["meta"]["warnings"].as_array();
+    let warning = warnings
+        .into_iter()
+        .flatten()
+        .find(|warning| warning["code"] == "BRIEF_SAVED_WITH_BLOCKERS")
+        .unwrap_or_else(|| panic!("no warning: {saved}"));
+    let said = string(&warning["message"]);
+    assert!(
+        said.contains("1 blocker(s)") && said.contains("brief.section-missing"),
+        "{said}"
+    );
+    assert_eq!(
+        saved["meta"]["next"][0]["operation"], "briefs.check",
+        "{saved}"
+    );
+}
+
+#[test]
+fn server_ops_03_an_approval_of_an_old_digest_is_refused() {
+    let dir = repo();
+    let r = dir.path();
+    let old = approval_digest(r);
+    let read = ok(r, &["texts", "get", BRIEF_ID])["data"].clone();
+    ok(
+        r,
+        &save(
+            BRIEF_ID,
+            &brief("A visitor finds the cart of every device."),
+            &string(&read["sha256"]),
+            "writer-a",
+        ),
+    );
+    let error = refused(r, &approve(&old), "BRIEF_PAGE_STALE");
+    assert_eq!(error["field"], "/digest", "{error}");
+    assert_eq!(view(r)["approval"]["state"], "missing");
+}
+
+/// The one file of the ledger directory of `kind`.
+fn record_of(repo: &Path, kind: &str) -> PathBuf {
+    let dir = repo.join(format!(".canon/ledger/kind={kind}"));
+    let files: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|e| e == "json"))
+        .collect();
+    assert_eq!(files.len(), 1, "{files:?}");
+    files[0].clone()
+}
+
+#[test]
+fn server_ops_04_a_damaged_record_is_unreadable_and_a_deleted_one_missing() {
+    let dir = repo();
+    let r = dir.path();
+    ok(r, &approve(&approval_digest(r)));
+    let whole = view(r);
+    assert_eq!(whole["complete"], true, "{whole}");
+    assert_eq!(whole["approval"]["state"], "present", "{whole}");
+    assert_eq!(whole["findings"]["state"], "missing", "{whole}");
+
+    let record = record_of(r, "change_state");
+    std::fs::write(&record, "{").unwrap();
+    let damaged = view(r);
+    assert_eq!(damaged["approval"]["state"], "unreadable", "{damaged}");
+    assert_eq!(damaged["complete"], false, "{damaged}");
+    let listed = ok(r, &["changes", "list"])["data"].clone();
+    assert_eq!(listed["complete"], false, "{listed}");
+    let rows = ok(r, &["briefs", "list"])["data"].clone();
+    assert_eq!(rows["complete"], false, "{rows}");
+
+    std::fs::remove_file(&record).unwrap();
+    let deleted = view(r);
+    assert_eq!(deleted["approval"]["state"], "missing", "{deleted}");
+    assert_eq!(deleted["complete"], true, "{deleted}");
+
+    refused(r, &["changes", "get", "no-such-change"], "CHANGE_NOT_FOUND");
+
+    // A server names the commit: `--rev` may name that one, and no other.
+    let commit = |rev: &str| {
+        let out = Command::new("git")
+            .args(["rev-parse", rev])
+            .current_dir(r)
+            .output()
+            .expect("spawn git");
+        assert!(out.status.success(), "{}", output(&out));
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+    let named = commit("HEAD");
+    let out = Command::new("git")
+        .args(["commit", "-q", "--allow-empty", "-m", "y"])
+        .current_dir(r)
+        .output()
+        .expect("spawn git");
+    assert!(out.status.success(), "{}", output(&out));
+    let env = [("CANON_CODE_COMMIT", named.as_str())];
+    let at = ok_env(r, &["changes", "get", CHANGE, "--rev", &named], &env);
+    assert_eq!(at["meta"]["x-canon"]["commit"], named.as_str(), "{at}");
+    let tip = commit("HEAD");
+    let (_, other) = run_env(r, &["changes", "get", CHANGE, "--rev", &tip], &env);
+    assert_eq!(other["error"]["code"], "INPUT_INVALID", "{other}");
+    assert_eq!(other["error"]["field"], "/rev", "{other}");
+}
+
+fn link<'a>(verb: &'a str, url: &'a str, actor: &'a str) -> [&'a str; 9] {
+    [
+        "changes",
+        verb,
+        CHANGE,
+        "--url",
+        url,
+        "--actor",
+        actor,
+        "--session",
+        actor,
+    ]
+}
+
+#[test]
+fn server_ops_05_a_link_added_twice_updates_and_a_pull_request_names_its_changes() {
+    let dir = repo();
+    let r = dir.path();
+    ok(r, &link("link", PULL_57, "a1"));
+    let again = ok(r, &link("link", PULL_57, "a1"));
+    assert_eq!(again["data"]["unchanged"], true, "{again}");
+    ok(r, &link("link", PULL_57, "a2"));
+    let links = view(r)["links"].clone();
+    assert_eq!(links["items"].as_array().unwrap().len(), 1, "{links}");
+    assert_eq!(links["items"][0]["actor"], "a2", "{links}");
+
+    let of_57 = ["changes", "list", "--pull-request", "57"];
+    let changes = ok(r, &of_57)["data"]["changes"].clone();
+    assert_eq!(changes.as_array().unwrap().len(), 1, "{changes}");
+    assert_eq!(changes[0]["change"], CHANGE);
+    ok(r, &link("unlink", PULL_57, "a2"));
+    assert_eq!(ok(r, &of_57)["data"]["changes"], serde_json::json!([]));
+
+    // Another repository has a pull request of the same number.
+    let other = "https://github.com/acme/gadget/pull/57";
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "add-logout",
+            "--subject",
+            "s",
+            "--title",
+            "Add logout",
+            "--actor",
+            "a1",
+            "--session",
+            "s1",
+        ],
+    );
+    ok(r, &link("link", PULL_57, "a1"));
+    ok(
+        r,
+        &[
+            "changes",
+            "link",
+            "add-logout",
+            "--url",
+            other,
+            "--actor",
+            "a1",
+            "--session",
+            "a1",
+        ],
+    );
+    let error = refused(r, &of_57, "INPUT_INVALID");
+    assert_eq!(error["field"], "/pullRequest", "{error}");
+    let named = ok(r, &["changes", "list", "--pull-request", "acme/widget#57"])["data"].clone();
+    assert_eq!(named["changes"].as_array().unwrap().len(), 1, "{named}");
+    assert_eq!(named["changes"][0]["change"], CHANGE, "{named}");
+    assert_eq!(
+        named["notCounted"],
+        serde_json::json!([{"change": "add-logout", "url": other}])
+    );
+}
+
+#[test]
+fn server_ops_06_what_was_written_since_the_approval_is_named_with_actor_and_token() {
+    let dir = repo();
+    let r = dir.path();
+    ok(r, &approve(&approval_digest(r)));
+    assert_eq!(view(r)["movedSinceApproval"], serde_json::json!([]));
+
+    let settings = ok(r, &["texts", "get", "canon.yaml"])["data"].clone();
+    let longer = format!("{}# a note\n", string(&settings["body"]));
+    ok_env(
+        r,
+        &save("canon.yaml", &longer, &string(&settings["sha256"]), "a2"),
+        &[("CANON_TOKEN_NAME", "host-b")],
+    );
+    ok(r, &link("link", PULL_57, "a3"));
+    let moved = view(r)["movedSinceApproval"].clone();
+    assert_eq!(moved.as_array().unwrap().len(), 2, "{moved}");
+    assert_eq!(moved[0]["kind"], "settings", "{moved}");
+    assert_eq!(moved[0]["target"], "canon.yaml", "{moved}");
+    assert_eq!(moved[0]["actor"], "a2", "{moved}");
+    assert_eq!(moved[0]["token"], "host-b", "{moved}");
+    assert!(moved[0]["at"].is_string(), "{moved}");
+    assert_eq!(moved[1]["kind"], "link", "{moved}");
+    assert!(moved[1].get("token").is_none(), "{moved}");
+}
+
+#[test]
+fn server_ops_07_a_shown_brief_counts_only_for_the_token_and_session_it_was_shown_to() {
+    let dir = repo();
+    let r = dir.path();
+    let caller = |token: &'static str, session: &'static str| {
+        [("CANON_TOKEN_NAME", token), ("CANON_SESSION", session)]
+    };
+    ok_env(
+        r,
+        &["briefs", "get", CHANGE, "--body"],
+        &caller("host-a", "sa"),
+    );
+    let relayed = [
+        "briefs",
+        "approve",
+        CHANGE,
+        "--approver",
+        "alice",
+        "--note",
+        "yes",
+        "--relayed-via",
+        "ask",
+        "--relay-ref",
+        "issue:1",
+        "--as",
+        "implementer",
+        "--actor",
+        "impl",
+    ];
+    for other in [caller("host-b", "sa"), caller("host-a", "sb")] {
+        let (_, body) = run_env(r, &relayed, &other);
+        assert_eq!(body["error"]["code"], "INPUT_INVALID", "{body}");
+        // No digest was given, so the refusal points at what made one necessary.
+        assert_eq!(body["error"]["field"], "/relayedVia", "{body}");
+    }
+    ok_env(r, &relayed, &caller("host-a", "sa"));
+}
+
+/// `files put` of `source` as `id`, expecting a new file.
+fn put<'a>(id: &'a str, source: &'a str) -> [&'a str; 9] {
+    [
+        "files",
+        "put",
+        id,
+        "--parent",
+        CHANGE,
+        "--file",
+        source,
+        "--expected",
+        "none",
+    ]
+}
+
+/// A file outside the repository holding `bytes`.
+fn outside(bytes: &[u8]) -> (TempDir, String) {
+    let dir = TempDir::new().unwrap();
+    let file = dir.path().join("receipt.json");
+    std::fs::write(&file, bytes).unwrap();
+    let path = file.to_str().unwrap().to_string();
+    (dir, path)
+}
+
+#[test]
+fn server_ops_08_a_change_holds_files_beside_its_brief() {
+    let dir = repo();
+    let r = dir.path();
+    let (_outside, source) = outside(b"{\"ok\":true}");
+    ok(r, &put("design~receipt.json", &source));
+    let listed = ok(r, &["files", "list", "--parent", CHANGE])["data"]["files"].clone();
+    assert_eq!(listed[0]["name"], "design/receipt.json", "{listed}");
+    assert_eq!(view(r)["files"]["items"], listed);
+    let got = ok(
+        r,
+        &["files", "get", "design~receipt.json", "--parent", CHANGE],
+    )["data"]
+        .clone();
+    assert_eq!(got["content"], "eyJvayI6dHJ1ZX0=", "{got}");
+}
+
+#[test]
+fn server_ops_09_a_file_canon_writes_or_one_that_moved_is_not_written() {
+    let dir = repo();
+    let r = dir.path();
+    let (_outside, source) = outside(b"{\"ok\":true}");
+    ok(r, &put("design~receipt.json", &source));
+    std::fs::write(&source, b"{\"ok\":false}").unwrap();
+    refused(r, &put("design~receipt.json", &source), "FILE_CONFLICT");
+    let brief_before = std::fs::read(brief_path(r)).unwrap();
+    refused(r, &put("brief.md", &source), "FILE_INVALID");
+    refused(r, &put("..~..~canon.yaml", &source), "FILE_INVALID");
+    assert_eq!(std::fs::read(brief_path(r)).unwrap(), brief_before);
+    refused(
+        r,
+        &["files", "list", "--parent", "no-such-change"],
+        "CHANGE_NOT_FOUND",
+    );
+}
+
+#[test]
+fn server_ops_10_a_person_approves_the_text_read_by_its_digest() {
+    let dir = repo();
+    let r = dir.path();
+    ok(r, &approve(&approval_digest(r)));
+    let after = view(r);
+    assert_eq!(after["status"], "approved", "{after}");
+    assert_eq!(after["approval"]["approver"], "alice", "{after}");
+    assert_eq!(after["approval"]["current"], true, "{after}");
+    let rows = ok(r, &["briefs", "list"])["data"].clone();
+    assert_eq!(rows["briefs"][0]["status"], "approved", "{rows}");
+}
+
+#[test]
+fn server_ops_11_a_text_saved_against_the_hash_read_is_saved_once() {
+    let dir = repo();
+    let r = dir.path();
+    let expected = string(&ok(r, &["texts", "get", BRIEF_ID])["data"]["sha256"]);
+    let new = brief("A visitor finds the saved cart.");
+    ok(r, &save(BRIEF_ID, &new, &expected, "writer-a"));
+    // The same save again, as after a lost answer, adds nothing.
+    let again = ok(r, &save(BRIEF_ID, &new, &expected, "writer-a"));
+    assert_eq!(again["data"]["unchanged"], true, "{again}");
+    assert_eq!(std::fs::read_to_string(brief_path(r)).unwrap(), new);
+
+    // Every listed id reads the text the list names.
+    let listed = ok(r, &["texts", "list", "--all"])["data"]["texts"].clone();
+    for text in listed.as_array().unwrap() {
+        let id = string(&text["id"]);
+        assert_eq!(
+            ok(r, &["texts", "get", &id])["data"]["sha256"],
+            text["sha256"]
+        );
+    }
+}
+
+#[test]
+fn server_ops_12_a_link_that_names_nothing_linkable_is_refused() {
+    let dir = repo();
+    let r = dir.path();
+    refused(
+        r,
+        &link("link", "https://github.com/acme/widget/issues/3", "a1"),
+        "INPUT_INVALID",
+    );
+    assert_eq!(view(r)["links"]["state"], "missing");
+    let mut unlink = link("unlink", PULL_57, "a1");
+    unlink[2] = "no-such-change";
+    refused(r, &unlink, "CHANGE_NOT_FOUND");
+}
+
+#[test]
+fn server_ops_13_a_text_that_does_not_exist_is_refused() {
+    let dir = repo();
+    let r = dir.path();
+    refused(
+        r,
+        &["texts", "get", ".canon~changes~no-such-change~brief.md"],
+        "TEXT_NOT_FOUND",
+    );
+    refused(r, &["texts", "list", "--cursor", "zz"], "CURSOR_INVALID");
+}
+
+/// The texts of `answer` that tell the caller what to do: next steps, the steps of a report and hints.
+fn guidance(answer: &Value) -> Vec<String> {
+    let steps = [
+        &answer["meta"]["next"],
+        &answer["data"]["next"],
+        &answer["data"]["steps"],
+    ];
+    steps
+        .iter()
+        .filter_map(|list| list.as_array())
+        .flatten()
+        .flat_map(|step| ["command", "why", "reason", "arguments"].map(|key| &step[key]))
+        .chain([&answer["error"]["hint"]])
+        .filter(|said| !said.is_null())
+        .map(Value::to_string)
+        .collect()
+}
+
+/// A server's caller has no folder: along the loop of a change no next step, hint or result line names a file of one.
+#[test]
+fn a_server_names_the_calls_that_write_a_text_and_never_its_file() {
+    let dir = repo();
+    let r = dir.path();
+    let env = [("CANON_TOKEN_NAME", "host-a"), ("CANON_SERVED", "1")];
+    let mut said = Vec::new();
+    let mut hear = |args: &[&str]| {
+        let (_, answer) = run_env(r, args, &env);
+        said.extend(guidance(&answer));
+        answer
+    };
+    let author = ["--actor", "a1", "--session", "a1"];
+    let id = ".canon~changes~add-search~brief.md";
+    let mut lines = Vec::new();
+
+    lines.push(printed(
+        r,
+        &[
+            &[
+                "changes",
+                "create",
+                "--id",
+                "add-search",
+                "--subject",
+                "s",
+                "--title",
+                "Add search",
+            ][..],
+            &author,
+        ]
+        .concat(),
+        &env,
+    ));
+    hear(&["status"]);
+    hear(&["briefs", "get", "add-search"]);
+    let refusal = hear(&["briefs", "check", "add-search"]);
+    assert_eq!(refusal["error"]["code"], "BRIEF_CHECK_FAILED", "{refusal}");
+
+    let read = hear(&["texts", "get", id]);
+    let text = brief("A visitor finds a product by its name.");
+    lines.push(printed(
+        r,
+        &save(id, &text, &string(&read["data"]["sha256"]), "a1"),
+        &env,
+    ));
+    lines.push(printed(
+        r,
+        &[&["briefs", "attribute", "add-search"][..], &author].concat(),
+        &env,
+    ));
+    hear(&["status"]);
+    hear(&["briefs", "get", "add-search"]);
+    let change = hear(&["changes", "get", "add-search"]);
+    let digest = format!(
+        "add-search={}",
+        string(&change["data"]["brief"]["approvalDigest"])
+    );
+    // A person's click: a server names no token for it.
+    lines.push(printed(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "add-search",
+            "--approver",
+            "alice",
+            "--note",
+            "approved as read",
+            "--digest",
+            &digest,
+        ],
+        &[("CANON_SERVED", "1")],
+    ));
+    hear(&["status"]);
+    lines.push(printed(
+        r,
+        &[
+            &[
+                "scenarios",
+                "create",
+                "--id",
+                "shop.search.01",
+                "--subject",
+                "s",
+                "--title",
+                "A product is found by its name",
+                "--case",
+                "happy",
+                "--change",
+                "add-search",
+                "--flow",
+                "F1",
+            ][..],
+            &author,
+        ]
+        .concat(),
+        &env,
+    ));
+    hear(&["status"]);
+    hear(&["gate", "check"]);
+
+    let files: Vec<&str> = said
+        .iter()
+        .map(String::as_str)
+        .chain(lines.iter().flat_map(|printed| printed.lines()))
+        .filter(|text| text.contains(".canon/"))
+        .collect();
+    assert!(files.is_empty(), "{files:#?}");
+    let way = format!("canon texts put {id} --content");
+    assert!(
+        said.iter().chain(&lines).any(|text| text.contains(&way)),
+        "{said:#?} {lines:#?}"
+    );
+}
+
+fn warned(answer: &Value, code: &str) -> bool {
+    answer["meta"]["warnings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|warning| warning["code"] == code)
+}
+
+#[test]
+fn a_server_gives_no_gitignore_warning_and_lists_no_command_it_refuses() {
+    let dir = repo();
+    let r = dir.path();
+    let served = [("CANON_SERVED", "1")];
+    std::fs::write(r.join(".gitignore"), "").unwrap();
+
+    let search = ["search", "login"];
+    assert!(warned(&ok(r, &search), "SEARCH_GITIGNORE_MISSING"));
+    let there = ok_env(r, &search, &served);
+    assert!(!warned(&there, "SEARCH_GITIGNORE_MISSING"), "{there}");
+
+    let commands = |answer: Value| -> Vec<String> {
+        answer["data"]["commands"]
+            .as_array()
+            .expect("commands")
+            .iter()
+            .map(|command| string(&command["command"]))
+            .collect()
+    };
+    let here = commands(ok(r, &["context"]));
+    let there = commands(ok_env(r, &["context"], &served));
+    for refused in ["init", "migrate", "gate install-hooks", "runs create"] {
+        assert!(here.iter().any(|command| command == refused), "{refused}");
+        assert!(!there.iter().any(|command| command == refused), "{refused}");
+    }
+    assert!(
+        there.iter().any(|command| command == "gate check"),
+        "{there:?}"
+    );
+}
+
+#[test]
+fn a_server_s_refusals_of_a_task_and_a_plugin_ask_for_no_folder() {
+    let dir = repo();
+    let r = dir.path();
+    let refusal = |args: &[&str], env: &[(&str, &str)], code: &str| {
+        let (exit, body) = run_env(r, args, env);
+        assert_eq!(
+            (exit, body["error"]["code"].as_str()),
+            (Some(2), Some(code)),
+            "{body}"
+        );
+        (
+            string(&body["error"]["message"]),
+            body["error"]["hint"].to_string(),
+        )
+    };
+    let served = [("CANON_SERVED", "1")];
+
+    let task = ["tasks", "done", "1", "--parent", CHANGE];
+    let (_, hint) = refusal(&task, &[], "TASK_NOT_FOUND");
+    assert!(hint.contains("open the change's plan document"), "{hint}");
+    let (message, hint) = refusal(&task, &served, "TASK_NOT_FOUND");
+    let way = format!("canon files get tasks.md --parent {CHANGE}");
+    assert!(hint.contains(&way), "{hint}");
+    assert!(!message.contains(".canon/"), "{message}");
+
+    let plugin = ["plugins", "sync", "some-plugin"];
+    let (_, hint) = refusal(&plugin, &[], "PLUGIN_REQUIRED");
+    assert!(hint.contains(".canon/plugins/"), "{hint}");
+    let (_, hint) = refusal(&plugin, &served, "PLUGIN_REQUIRED");
+    assert!(hint.contains("whoever runs the server"), "{hint}");
+    assert!(!hint.contains(".canon/"), "{hint}");
+}
+
+/// The kinds `gate check` raised, and every word of its advisories and warnings.
+fn advised(answer: &Value) -> (Vec<String>, String) {
+    let advisories = answer["data"]["advisories"].as_array().expect("advisories");
+    let kinds = advisories
+        .iter()
+        .map(|advisory| string(&advisory["kind"]))
+        .collect();
+    let said = format!(
+        "{}{}",
+        answer["data"]["advisories"], answer["meta"]["warnings"]
+    );
+    (kinds, said)
+}
+
+#[test]
+fn a_server_s_advisories_and_warnings_name_no_file_of_a_folder() {
+    let dir = repo();
+    let r = dir.path();
+    let served = [("CANON_SERVED", "1")];
+    let policy = r.join(".canon/policy.yaml");
+    std::fs::remove_file(&policy).unwrap();
+    ok(r, &approve(&approval_digest(r)));
+    ok(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "shop.cart.01",
+            "--subject",
+            "s",
+            "--title",
+            "The cart is kept",
+            "--case",
+            "happy",
+            "--change",
+            CHANGE,
+            "--flow",
+            "F1",
+            "--actor",
+            "a1",
+        ],
+    );
+    for status in ["specced", "building"] {
+        ok(r, &["subjects", "move", "s", "--to", status]);
+    }
+    // A policy nobody approved, with no `spec_coverage` section and code scopes that match nothing.
+    std::fs::write(
+        &policy,
+        "code_scopes:\n  shop: [\"nowhere/**\"]\n  nothing: [\"src/**\"]\n",
+    )
+    .unwrap();
+    // A step corrected after the approval: the approval holds and the check says so.
+    let text = std::fs::read_to_string(brief_path(r)).unwrap();
+    std::fs::write(brief_path(r), text.replace("issues the", "opens the")).unwrap();
+
+    let check = ["gate", "check"];
+    let (_, here) = advised(&ok(r, &check));
+    assert!(here.contains(".canon/policy.yaml"), "{here}");
+
+    let (kinds, there) = advised(&ok_env(r, &check, &served));
+    for kind in [
+        "spec_coverage_off",
+        "policy_approval",
+        "code_scopes",
+        "approval_carried",
+    ] {
+        assert!(kinds.iter().any(|raised| raised == kind), "{kind}: {there}");
+    }
+    assert!(there.contains("BRIEF_APPROVAL_STALE"), "{there}");
+    assert!(!there.contains(".canon/"), "{there}");
+    let lines = printed(r, &check, &served);
+    assert!(!lines.contains(".canon/"), "{lines}");
+
+    ok_env(r, &["search", "login"], &served);
+    std::fs::write(r.join(".canon/index/search.db"), "not a database").unwrap();
+    let rebuilt = ok_env(r, &["search", "login"], &served);
+    assert!(warned(&rebuilt, "SEARCH_INDEX_REBUILT"), "{rebuilt}");
+    let warnings = rebuilt["meta"]["warnings"].to_string();
+    assert!(!warnings.contains(".canon/"), "{warnings}");
+
+    std::fs::remove_file(&policy).unwrap();
+    let status = ok_env(r, &["status"], &served);
+    assert!(warned(&status, "POLICY_MISSING"), "{status}");
+    let warnings = status["meta"]["warnings"].to_string();
+    assert!(!warnings.contains(".canon/"), "{warnings}");
+}

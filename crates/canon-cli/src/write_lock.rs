@@ -80,6 +80,10 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("artifacts store", Holds::Always, "writes blobs into the artifact store that `artifacts prune` hashes and removes, and refreshes the scenario index"),
     ("briefs approve", Holds::Always, "rewrites the `Approved:` line of a brief, a file `migrate` rewrites and re-binds"),
     ("briefs attribute", Holds::Always, "appends to the `authors.jsonl` beside a brief, a file `migrate` moves with the change"),
+    ("changes link", Holds::Always, "writes the links.json beside a brief and the write record"),
+    ("changes unlink", Holds::Always, "writes the links.json beside a brief and the write record"),
+    ("texts put", Holds::Always, "writes a brief, feature file, workflow definition or settings file and the write record"),
+    ("files put", Holds::Always, "writes a file beside a brief, a directory `migrate` moves"),
     ("changes create", Holds::Always, "writes a Change record and its brief: a record `migrate` renames and a file it moves"),
     ("changes defer", Holds::Always, RECORD_WRITER),
     ("changes drop", Holds::Always, RECORD_WRITER),
@@ -125,15 +129,8 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("policy approve", Holds::Always, "writes .canon/policy-approval.yaml, a file `migrate` backs up"),
     ("prompts create", Holds::Always, CANON_DIR_WRITER),
     ("purge", Holds::OnCommit, "a destructive commit: deletes records and appends the audit line"),
-    ("remote archive", Holds::Never, "asks the server to make the records repository read-only; writes nothing a plan reads"),
-    ("remote disable", Holds::OnCommit, "a destructive commit: makes the disable branch from the copy and removes .canon/.git"),
-    ("remote enable", Holds::OnCommit, "a destructive commit: makes .canon/ the copy and the enable branch"),
-    ("remote exchange", Holds::Never, "writes the user's credentials file, outside the repository"),
-    ("remote land", Holds::Always, "writes the copy's refs and its fetch time"),
-    ("remote login", Holds::Never, "writes the user's credentials file, outside the repository"),
-    ("remote logout", Holds::Never, "writes the user's credentials file, outside the repository"),
-    ("remote publish", Holds::Always, "commits the copy's drafts, which a records write reads"),
-    ("remote sync", Holds::Always, "moves the copy to the records branch, which a records write reads"),
+    ("login", Holds::Never, "writes the user's credentials file, outside the repository"),
+    ("logout", Holds::Never, "writes the user's credentials file, outside the repository"),
     ("report build", Holds::Never, "writes its scratch files under the system temp dir and a derived report no plan reads"),
     ("report snapshot", Holds::Never, "writes the derived, gitignored dashboard snapshot no plan reads"),
     ("reviews brief", Holds::Always, RECORD_WRITER),
@@ -274,7 +271,7 @@ impl Refused {
             Refused::Io(file, cause) => {
                 let message = format!("cannot lock `{}`: {cause}", file.display());
                 match crate::read_cause::of_io(cause) {
-                    crate::read_cause::Cause::Denied => crate::cli_error::refused("WRITE_DENIED", message).hint(atip::Hint::text("make the lock file writable (its permissions, a read-only mount), then run the command again; nothing was changed")),
+                    crate::read_cause::Cause::Denied => crate::cli_error::refused("WRITE_DENIED", message).hint(atip::Hint::text(crate::served::operators("make the lock file writable (its permissions, a read-only mount), then run the command again; nothing was changed"))),
                     crate::read_cause::Cause::Unavailable => crate::cli_error::refused("REPO_LOCK_UNAVAILABLE", message).hint(atip::Hint::text("the system failed the lock in a way a repeat can pass: run the same command again in a moment; nothing was changed")),
                     _ => crate::cli_error::refused("WRITE_INVALID", message).hint(atip::Hint::text("create the missing directory of the lock file, then run the command again; nothing was changed")),
                 }
@@ -346,13 +343,9 @@ fn remember(file: PathBuf, lock: FileLock, made: Option<Made>) -> Hold {
 }
 
 /// The lock of the repository rooted at `repo`, created when the file is not there yet, waiting up to `wait` for another
-/// holder. Held again by a thread that holds it, and by a child that makes files for a records write: its parent holds it for
-/// the child, from the fetch to the push.
+/// holder. Held again by a thread that holds it.
 pub fn hold_within(repo: &Path, wait: Duration) -> Result<Hold, Refused> {
     let file = lock_file(repo);
-    if crate::remote::child() {
-        return Ok(Hold { file });
-    }
     if let Some(hold) = reenter(&file) {
         return Ok(hold);
     }
@@ -487,10 +480,8 @@ pub fn hold_for_call(
         leaf = sub;
     }
     let command = names.join(" ");
-    // a child of a remote-mode batch: its parent holds the lock for the whole batch, from the fetch to the push
     if !holds(&command, |name| gives(leaf, name)).unwrap_or(false)
         || !crate::run::entry::leaf_takes_repo(command_tree, &names)
-        || crate::remote::child()
     {
         return Ok(None);
     }

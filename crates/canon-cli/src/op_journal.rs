@@ -223,7 +223,7 @@ impl OpJournalError {
             )
             .reason("JOURNAL_MISMATCH")
             .hint(atip::Hint::text(
-                "inspect the unexpected changes under `.canon/` or `.canon/migrate/ops/` before retrying",
+                crate::served::operators("inspect the unexpected changes under `.canon/` or `.canon/migrate/ops/` before retrying"),
             )),
             other => crate::cli_error::failed("WRITE_FAILED", other.to_string()),
         }

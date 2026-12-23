@@ -23,6 +23,12 @@
 //! `.canon/` and every configured `specs.roots[]` directory inside the repo
 //! are always excluded, whatever `code.exclude` says.
 //!
+//! # The commit a server judges (0.63)
+//! Where `CANON_CODE_COMMIT` names a commit ([`canon_store::code_commit`]) it stands for `HEAD` and for the working
+//! tree: the code tree is that commit's, never dirty, and nothing of the disk is read for it, so the settings the server
+//! keeps in the folder are no code. The commit's own `canon.yaml` is code as in any checkout, which makes the id the one
+//! local mode gives. What is not code is still said by the `canon.yaml` in force.
+//!
 //! # What reading the working tree costs (#362)
 //! What is not code is most of a repository that keeps its records in git, so no
 //! question is asked about it: the scratch index marks those entries skip-worktree,
@@ -38,6 +44,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use canon_model::path_glob::{Anchor, Glob};
+use canon_store::code_commit;
 use canon_store::git::{GitCall, GitError, GitOutput, ScratchIndex};
 
 use crate::cli_error::CliError;
@@ -56,7 +63,10 @@ const NO_COMMIT_HINT: &str = "run the command inside a git work tree that has at
 
 /// The `COMMIT_REQUIRED` refusal with its hint.
 pub fn no_commit(message: impl Into<String>) -> CliError {
-    crate::cli_error::refused("COMMIT_REQUIRED", message).hint(atip::Hint::text(NO_COMMIT_HINT))
+    crate::cli_error::refused("COMMIT_REQUIRED", message).hint(atip::Hint::text(crate::served::or(
+        NO_COMMIT_HINT,
+        "whoever runs the server checks its repository",
+    )))
 }
 
 /// What git said, as a message: its stderr for a failed exit, the whole error (the subcommand and the deadline or
@@ -141,6 +151,7 @@ fn work_tree_prefix(repo: &Path) -> Result<Vec<u8>, CliError> {
 /// `repo`). A directory outside a git work tree, a repo with no commits and a
 /// revision git does not know are all `COMMIT_REQUIRED`.
 pub fn resolve_rev(repo: &Path, rev: &str) -> Result<String, CliError> {
+    let rev = &*code_commit::rev(rev);
     let spec = format!("{rev}^{{commit}}");
     git(
         repo,
@@ -203,16 +214,17 @@ pub fn bind(repo: &Path, rev: &str) -> Result<Bound, CliError> {
     })
 }
 
-/// The code tree an approval binds: that of the working tree as it is now, or, for a remote-mode approval recorded for
-/// another branch, of that branch's newest commit. For a record that carries one only when there is one (an approval,
-/// 0.37): `None` outside a git work tree and in one with no commit, where [`bind`] refuses with
-/// `COMMIT_REQUIRED`; any other failure (a malformed `canon.yaml`) stays an error.
+/// The code tree an approval binds: that of the working tree as it is now. For a record that carries one only when there
+/// is one (an approval, 0.37): `None` outside a git work tree and in one with no commit, where [`bind`] refuses with
+/// `COMMIT_REQUIRED`; any other failure (a malformed `canon.yaml`) stays an error, and so does a commit that is named
+/// ([`code_commit::named`]) and not there.
 pub fn code_tree_if_committed(repo: &Path) -> Result<Option<String>, CliError> {
-    if resolve_rev(repo, DEFAULT_REV).is_err() {
-        return Ok(None);
-    }
-    if let Some(commit) = crate::remote::access::approved_commit(repo) {
-        return code_tree(repo, Some(&commit)).map(|code| Some(code.tree));
+    if let Err(refusal) = resolve_rev(repo, DEFAULT_REV) {
+        return if code_commit::named().is_some() {
+            Err(refusal)
+        } else {
+            Ok(None)
+        };
     }
     match TreeDiffer::new(repo) {
         Ok(code) => Ok(Some(code.tree().to_string())),
@@ -261,6 +273,9 @@ pub fn tracked_files(repo: &Path) -> Option<Arc<[String]>> {
         .expect("the tracked-files cache is not poisoned")
         .entry(repo.to_path_buf())
         .or_insert_with(|| {
+            if code_commit::named().is_some() {
+                return code_commit::files(repo).map(Into::into);
+            }
             let listed = GitCall::new(repo)
                 .args(["ls-files", "-z"])
                 .tree_listing()
@@ -281,6 +296,9 @@ pub fn tracked_files(repo: &Path) -> Option<Arc<[String]>> {
 /// Every file of the working tree, repo-relative with `/` separators: the tracked ones that are still there and the
 /// untracked ones `.gitignore` does not hide. `None` when git cannot list them.
 pub fn worktree_files(repo: &Path) -> Option<Vec<String>> {
+    if code_commit::named().is_some() {
+        return code_commit::files(repo);
+    }
     let listed = |extra: &[&str]| {
         GitCall::new(repo)
             .args(["ls-files", "-z"])
@@ -305,6 +323,70 @@ pub fn worktree_files(repo: &Path) -> Option<Vec<String>> {
             .filter(|name| !gone.contains(name))
             .collect(),
     )
+}
+
+/// The bytes of the product file at `path` (relative to `repo`, `/` separators) in the commit that is named; `None` for
+/// what is read from the disk: everything in local mode, a file under `.canon/` or a spec root, which are records, and
+/// one the commit does not have ([`code_commit::committed`]).
+pub fn committed_file(repo: &Path, path: &str) -> std::io::Result<Option<Vec<u8>>> {
+    if code_commit::named().is_none() {
+        return Ok(None);
+    }
+    let own = path.trim_start_matches("./");
+    let is_spec = spec_root_prefixes(repo).is_ok_and(|roots| {
+        roots.iter().any(|root| {
+            own.strip_prefix(root.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+    });
+    if is_spec {
+        return Ok(None);
+    }
+    code_commit::committed(repo, path)
+}
+
+/// The text of the file at `path` (relative to `repo`, `/` separators) as the code that is judged holds it: the working
+/// tree's, or the named commit's ([`committed_file`]).
+pub fn read_text(repo: &Path, path: &str) -> std::io::Result<String> {
+    match committed_file(repo, path)? {
+        Some(bytes) => String::from_utf8(bytes)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e)),
+        None => std::fs::read_to_string(repo.join(path)),
+    }
+}
+
+/// The directory at `path` (relative to `repo`) as the named commit holds it, written out for a reader that walks a
+/// directory; removed when dropped. `None` in local mode, for a record, and when the commit has no such directory.
+pub(crate) fn committed_dir(repo: &Path, path: &Path) -> Option<ExportedDir> {
+    let commit = code_commit::named()?;
+    if path.starts_with(canon_model::paths::CANON_DIR) {
+        return None;
+    }
+    let scratch = Scratch::open(repo).ok()?;
+    let top = format!("{commit}:./{}", path.to_string_lossy().replace('\\', "/"));
+    let _ = std::fs::remove_file(scratch.index.index_file());
+    git(repo, Some(&scratch.index), &["read-tree", &top], None).ok()?;
+    let out = TempIndex::new();
+    std::fs::create_dir_all(&out.0).ok()?;
+    let prefix = format!("--prefix={}/", out.0.to_str()?);
+    git(
+        repo,
+        Some(&scratch.index),
+        &["checkout-index", "-a", &prefix],
+        None,
+    )
+    .ok()?;
+    Some(ExportedDir(out))
+}
+
+/// A directory of a commit on disk ([`committed_dir`]).
+#[derive(Debug)]
+pub(crate) struct ExportedDir(TempIndex);
+
+impl ExportedDir {
+    pub(crate) fn path(&self) -> &Path {
+        &self.0 .0
+    }
 }
 
 /// A temporary index file, removed when dropped (also on error paths).
@@ -926,6 +1008,8 @@ impl Filtered {
 struct Reading {
     /// The repository, its path resolved, and the commit the working tree was read over.
     of: (PathBuf, Option<String>),
+    /// Whether the code is the commit's own, and nothing of the disk was read ([`code_commit::named`]).
+    named: bool,
     scratch: Rc<Scratch>,
     tree: String,
     /// Whether any code file is there.
@@ -1060,6 +1144,7 @@ fn read_fresh(repo: &Path, of: (PathBuf, Option<String>)) -> Result<Reading, Cli
     let dirty = seed.map(|seed| read.differs_from(&seed, &scratch.prefix));
     Ok(Reading {
         of,
+        named: false,
         scratch: Rc::new(scratch),
         tree: read.tree,
         any: read.any,
@@ -1097,6 +1182,7 @@ fn read_kept(
         .map(|seed| read.differs_from(seed, &scratch.prefix));
     let reading = Reading {
         of,
+        named: false,
         scratch: Rc::clone(&scratch),
         tree: read.tree.clone(),
         any: read.any,
@@ -1112,20 +1198,57 @@ fn read_kept(
     Ok(reading)
 }
 
-/// The code of the working tree of `repo` over `head`: the one the command holds, else one read now.
+/// Read the code of the commit `of` names, which stands for the working tree, into an index of its own. The index a batch
+/// keeps is a working tree's: it is neither used nor replaced.
+fn read_named(repo: &Path, of: (PathBuf, Option<String>)) -> Result<Reading, CliError> {
+    let Some(sha) = &of.1 else {
+        return Err(no_commit(
+            "the commit whose code is judged is not in this directory",
+        ));
+    };
+    let scratch = Scratch::open(repo)?;
+    scratch.read_commit(sha).map_err(uncomputed)?;
+    let read = scratch.filtered(None).map_err(uncomputed)?;
+    Ok(Reading {
+        of,
+        named: true,
+        scratch: Rc::new(scratch),
+        tree: read.tree,
+        any: read.any,
+        dirty: Some(false),
+    })
+}
+
+/// The code of the working tree of `repo` over `head`, or of the commit that stands for it: the one the command holds,
+/// else one read now.
 fn read_worktree(repo: &Path, head: Option<String>) -> Result<Rc<Reading>, CliError> {
+    read_code(repo, head, code_commit::named().is_some())
+}
+
+/// [`read_worktree`], where `named` says that `head` stands for the working tree.
+fn read_code(repo: &Path, head: Option<String>, named: bool) -> Result<Rc<Reading>, CliError> {
     let of = (
         std::fs::canonicalize(repo).unwrap_or_else(|_| repo.to_path_buf()),
         head,
     );
-    let held = HELD.with_borrow(|held| held.iter().flatten().find(|r| r.of == of).cloned());
+    let held = HELD.with_borrow(|held| {
+        held.iter()
+            .flatten()
+            .find(|reading| reading.named == named && reading.of == of)
+            .cloned()
+    });
     if let Some(reading) = held {
         return Ok(reading);
     }
-    let reading = Rc::new(KEPT.with_borrow_mut(|batch| match (batch, of.1.clone()) {
-        (Some(Batch(kept)), Some(sha)) => read_kept(repo, of, &sha, kept),
-        _ => read_fresh(repo, of),
-    })?);
+    let reading = if named {
+        read_named(repo, of)?
+    } else {
+        KEPT.with_borrow_mut(|batch| match (batch, of.1.clone()) {
+            (Some(Batch(kept)), Some(sha)) => read_kept(repo, of, &sha, kept),
+            _ => read_fresh(repo, of),
+        })?
+    };
+    let reading = Rc::new(reading);
     HELD.with_borrow_mut(|held| {
         if let Some(held) = held {
             held.push(Rc::clone(&reading));
@@ -1134,7 +1257,8 @@ fn read_worktree(repo: &Path, head: Option<String>) -> Result<Rc<Reading>, CliEr
     Ok(reading)
 }
 
-/// The code tree of the working tree (`rev` is `None`) or of a commit.
+/// The code tree of the working tree (`rev` is `None`) or of a commit. The commit [`code_commit::named`] names stands
+/// for the working tree.
 ///
 /// Files are read into a temporary index: for a commit `git read-tree <sha>`;
 /// for the working tree `HEAD`'s tree (when there is a commit) followed by
@@ -1369,5 +1493,29 @@ mod tests {
         assert_ne!(after, first);
         std::fs::write(r.join("plain.rs"), "changed again\n").unwrap();
         assert_ne!(now(), after, "nothing is held without a guard");
+    }
+
+    /// What a command holds and a batch keeps of the working tree never answers for a commit that stands for it, nor the
+    /// reverse, though both are read over the same commit.
+    #[test]
+    fn a_reading_of_the_working_tree_and_one_of_a_named_commit_do_not_answer_for_each_other() {
+        let dir = repo(&[("plain.rs", "plain\n")]);
+        let r = dir.path();
+        let head = resolve_rev(r, DEFAULT_REV).unwrap();
+        let committed = code_tree(r, Some(&head)).unwrap().tree;
+        std::fs::write(r.join("plain.rs"), "changed\n").unwrap();
+        let read = |named: bool| {
+            let reading = read_code(r, Some(head.clone()), named).unwrap();
+            (reading.tree.clone(), reading.dirty)
+        };
+        let _index = keep_code_index();
+        for first in [true, false] {
+            let _held = hold_one_reading();
+            for named in [first, !first, first] {
+                let (tree, dirty) = read(named);
+                assert_eq!(tree == committed, named);
+                assert_eq!(dirty, Some(!named));
+            }
+        }
     }
 }

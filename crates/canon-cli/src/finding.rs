@@ -824,6 +824,7 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     finding = finding
         .reviewing_sha(commits.reviewed.sha)
         .with_code(&commits.reviewed.code_tree, commits.reviewed.worktree_dirty);
+    finding.commit_defaulted = crate::served::filled_commit(&args.rev);
     if let Some(sha) = commits.introduced {
         finding = finding.with_introduced_by(sha);
     }
@@ -1050,9 +1051,9 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
             settled.exit_code()
         }
         Err(e) => crate::cli_error::refused("WRITE_FAILED", e.to_string())
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit("canon findings create", args.json),
     }
 }
@@ -1430,6 +1431,7 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
     if let Some(sha) = existing.reviewed_sha.clone() {
         transitioned = transitioned.reviewing_sha(sha);
     }
+    transitioned.commit_defaulted = existing.commit_defaulted;
     if let (Some(tree), Some(dirty)) = (&existing.code_tree, existing.worktree_dirty) {
         transitioned = transitioned.with_code(tree, dirty);
     }
@@ -1539,9 +1541,9 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
             settled.exit_code()
         }
         Err(e) => crate::cli_error::refused("WRITE_FAILED", e.to_string())
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit("canon findings close", args.json),
     }
 }
@@ -2150,7 +2152,20 @@ fn resolve_file_quote(
             "--file-ref `{raw}` has invalid line range {start}-{end}"
         )));
     }
-    let content = if rev_arg == crate::git_rev::DEFAULT_REV {
+    let committed = if rev_arg == crate::git_rev::DEFAULT_REV {
+        crate::git_rev::committed_file(repo, rel_path)
+            .map_err(|e| unreadable(format!("--file-ref `{raw}` cannot be read: {e}")))?
+    } else {
+        None
+    };
+    let content = if let Some(bytes) = committed {
+        String::from_utf8(bytes).map_err(|e| {
+            unreadable(format!(
+                "--file-ref `{raw}` is not valid UTF-8 at revision `{}`: {e}",
+                reviewed_sha.as_str()
+            ))
+        })?
+    } else if rev_arg == crate::git_rev::DEFAULT_REV {
         let path = repo.join(rel_path);
         std::fs::read_to_string(&path).map_err(|e| {
             unreadable(format!(

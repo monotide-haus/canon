@@ -1,0 +1,34 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rc1-review-063",
+    "role": "reviewer",
+    "session_id": "01a2a4fb-13e0-7199-97e3-7e23607d56e2"
+  },
+  "at": "2026-12-23T22:25:41.489510129Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-63-server",
+  "code_tree": "c3349fa7a80a57a7009e499781fe019654cab442",
+  "digest": "sha256:82d6325e5cf9be39a59e3c6038e8016ec655d07626182ac89f349f8c6a1258f3",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "    write_file(\n        r,\n        \".canon/policy.yaml\",\n        \"spec_coverage:\\n  require_evidence: false\\n\",\n    );\n    let resume_err = canon(\n        r,\n        &[\"migrate\", \"--commit\", \"--plan-digest\", &digest, \"--json\"],\n    );\n    assert_eq!(resume_err.status.code(), Some(2));\n    let rd = json_of(&resume_err);\n    assert_eq!(rd[\"error\"][\"code\"], \"PLAN_STALE\", \"{rd}\");\n    assert_eq!(rd[\"error\"][\"reason\"], \"JOURNAL_MISMATCH\", \"{rd}\");\n\n    let abort_err = canon(r, &[\"migrate\", \"--abort\", \"--json\"]);\n    assert_eq!(abort_err.status.code(), Some(2));\n    let ad = json_of(&abort_err);\n    assert_eq!(ad[\"error\"][\"code\"], \"PLAN_STALE\", \"{ad}\");\n    assert_eq!(ad[\"error\"][\"reason\"], \"JOURNAL_MISMATCH\", \"{ad}\");",
+    "prefix": "t!(!crashed.status.success());\n\n",
+    "suffix": "\n}\n\n// ========================="
+  },
+  "file_ref": "crates/canon-cli/tests/record_format_058b.rs:894-912",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "9b97d859d4465f4483b83b8e4efba3cd3eae6a39",
+  "reviewer": "rc1-review-063",
+  "round": 1,
+  "scenario_ids": [
+    "format.journal.02"
+  ],
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "format.journal.02: the bound test alters only a non-owned tracked file (.canon/policy.yaml) and runs --commit and --abort. It holds no altered owned file, no altered SQLite row, no --restore-progress refusal, and nothing checks that the unknown bytes are left as they were (scenario Given, When and Then). The code has those refusals (reconcile_three_sets and run_restore_progress in migrate_058b.rs); the gap predates the server work. The removed remote-publish clause has no code left behind it.",
+  "worktree_dirty": false
+}

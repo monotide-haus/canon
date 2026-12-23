@@ -466,7 +466,7 @@ pub enum ArtifactIngestError {
     /// attribute anything. `Pending` is the one status where attributing
     /// would assert an execution that never happened.
     #[error(
-        "--run `{run_id}` records status `pending` at {path} — a pending run was never dispatched, so no execution exists for this pass's trajectories to belong to; begin the run with `canon runs create`, or omit --run to ingest without attribution"
+        "--run `{run_id}` records status `pending` at {path} — a pending run was never dispatched, so no execution exists for this pass's trajectories to belong to; {begin}omit --run to ingest without attribution", begin = crate::served::or("begin the run with `canon runs create`, or ", "")
     )]
     RunNeverDispatched { run_id: String, path: String },
 }

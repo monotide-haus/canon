@@ -1,91 +1,44 @@
-# canon remote mode on one host: Forgejo and the canon server, one volume, one secret file. TLS is the reverse proxy's job
-# in front of both ports. Read docs/remote/install.md first.
+# The canon server on one machine, to try it. docs/remote/try.md walks through it, from the first start to a review that is
+# written in one empty folder and read in another. It listens on this machine only.
 #
-#   1. Put Forgejo's admin password in ./secrets/forgejo-admin-password (one line, mode 0600).
-#   2. Edit ./canon-server.yaml: `url` is the address CI and developers reach the canon server at, `owners` the
-#      organizations it serves.
-#   3. docker compose up -d forgejo
-#      docker compose run --rm forgejo-admin       # the admin user, from the secret (once)
-#      docker compose run --rm canon-server-prepare  # the admin token, the two accounts, the organizations (any number of times)
-#      docker compose up -d canon-server
-#      docker compose run --rm canon-server check --config /etc/canon/canon-server.yaml   # six named checks
-#   4. Every five minutes: docker compose run --rm canon-server sweep --config /etc/canon/canon-server.yaml (cron or a timer).
+# The image is built from this checkout (deploy/image/Dockerfile, `source`), which takes some minutes the first time. To run a
+# published one, replace `build:` with the digest the release names (its job summary, "canon-server image"):
+#   image: ghcr.io/monotide-haus/canon-server:<version>@sha256:<digest>
 
-name: canon-remote
-
-# The canon server, built from this checkout's deploy/image/Dockerfile (`source`: compiled from the repository at the tag
-# you checked out). To run the published image instead, replace `build:` with the digest the release names (its job
-# summary, "canon-server image"): `image: ghcr.io/monotide-haus/canon-server:<version>@sha256:<digest>`. See docs/remote/install.md.
-x-canon-server: &canon-server
-  build:
-    context: ../..
-    dockerfile: deploy/image/Dockerfile
-    target: source
-  volumes:
-    - canon:/var/lib/canon
-    - ./canon-server.yaml:/etc/canon/canon-server.yaml:ro
-  depends_on:
-    - forgejo
+name: canon-server
 
 services:
-  forgejo:
-    image: codeberg.org/forgejo/forgejo:17.0.2@sha256:879f4f10a98e3e167b32cde5f7ae3af0163d50bfacf567559a27a0e95a95670c
-    restart: unless-stopped
-    environment:
-      USER_UID: "1000"
-      USER_GID: "1000"
-      FORGEJO__server__ROOT_URL: ${FORGEJO_ROOT_URL:-http://localhost:3000/}
-      FORGEJO__server__DISABLE_SSH: "true"
-      FORGEJO__server__LFS_START_SERVER: "false"
-      FORGEJO__database__DB_TYPE: sqlite3
-      FORGEJO__security__INSTALL_LOCK: "true"
-      FORGEJO__service__DISABLE_REGISTRATION: "true"
-      FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
-      # records repositories hold files and history only: the repository features canon does not use are off
-      FORGEJO__repository__DISABLED_REPO_UNITS: repo.issues,repo.ext_issues,repo.pulls,repo.wiki,repo.ext_wiki,repo.projects,repo.packages,repo.actions,repo.releases
-      FORGEJO__repository__DEFAULT_REPO_UNITS: repo.code
-      FORGEJO__packages__ENABLED: "false"
-      FORGEJO__actions__ENABLED: "false"
-      FORGEJO__mailer__ENABLED: "false"
-    volumes:
-      - canon:/data
-    ports:
-      - "3000:3000"
-
-  # Makes Forgejo's admin user from the secret; run once.
-  forgejo-admin:
-    image: codeberg.org/forgejo/forgejo:17.0.2@sha256:879f4f10a98e3e167b32cde5f7ae3af0163d50bfacf567559a27a0e95a95670c
-    profiles: [setup]
-    user: "1000:1000"
-    entrypoint: ["/bin/sh", "-ec"]
-    command:
-      - forgejo admin user create --admin --username forgejo-admin --email forgejo-admin@localhost --must-change-password=false --password "$$(cat /run/secrets/forgejo-admin-password)"
-    volumes:
-      - canon:/data
-    secrets:
-      - forgejo-admin-password
-    depends_on:
-      - forgejo
-
-  # `prepare`, the one command that reads the admin password (it makes the admin token); run it after the admin user exists.
-  # The long-running server below holds the admin token only.
-  canon-server-prepare:
-    <<: *canon-server
-    profiles: [setup]
-    secrets:
-      - forgejo-admin-password
-    command: ["prepare", "--config", "/etc/canon/canon-server.yaml", "--admin-user", "forgejo-admin", "--admin-password-file", "/run/secrets/forgejo-admin-password"]
-
   canon-server:
-    <<: *canon-server
+    build:
+      context: ../..
+      dockerfile: deploy/image/Dockerfile
+      target: source
     restart: unless-stopped
-    command: ["serve", "--config", "/etc/canon/canon-server.yaml", "--listen", "0.0.0.0:8080"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=256m
+    volumes:
+      - data:/var/lib/canon
+      - backup:/var/backup/canon
+      - ./canon-server.yaml:/etc/canon/canon-server.yaml:ro
+    secrets: [code-username, code-token]
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
 
 volumes:
-  canon: {}
+  data: {}
+  backup: {}
 
+# One line each; see docs/remote/try.md
 secrets:
-  forgejo-admin-password:
-    file: ./secrets/forgejo-admin-password
+  code-username:
+    file: ./secrets/code-username
+  code-token:
+    file: ./secrets/code-token

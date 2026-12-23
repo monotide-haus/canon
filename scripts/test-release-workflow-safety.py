@@ -1641,6 +1641,10 @@ class TestSplitTests(unittest.TestCase):
     def test_rejects_a_missing_issue_job(self) -> None:
         self.assertTrue(self.check(workflow(self.NAME).replace(CHECKER._job_block(workflow(self.NAME), "atip-l2-issue"), "", 1)))
 
+    def test_rejects_an_atip_issue_for_a_failure_after_the_check(self) -> None:
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "needs.atip.outputs.check != 'success' && ", "")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "      check: ${{ steps.check.outcome }}\n", "")))
+
     def test_rejects_issues_write_outside_atip_l2_issue(self) -> None:
         text = mutate(workflow(self.NAME), "  clippy:\n    name: clippy without unwrap, visibility rule and git boundary\n", "  clippy:\n    name: clippy without unwrap, visibility rule and git boundary\n    permissions:\n      issues: write\n")
         self.assertTrue(self.check(text))
@@ -1667,7 +1671,7 @@ class ReuseTests(unittest.TestCase):
             self.assertTrue(self.check(name, swap_steps(workflow(name), job, f"ci_reuse.py unread {kind}", work)), job)
 
     def test_rejects_a_test_after_the_look_or_before_the_watch(self) -> None:
-        for later in ("- name: the tests that run DuckDB with a fresh HOME", "- name: unit tests under three callers", "- name: remote mode against a local Forgejo"):
+        for later in ("- name: the tests that run DuckDB with a fresh HOME", "- name: unit tests under three callers"):
             errors = self.check("test.yml", swap_steps(workflow("test.yml"), "offline", later, "ci_reuse.py unread suite"))
             self.assertTrue(any("where no read is seen" in error for error in errors), later)
         self.assertTrue(self.check("test.yml", swap_steps(workflow("test.yml"), "offline", "- name: the start cost holds", "- name: cargo nextest run --workspace (no network)")))
@@ -1756,8 +1760,25 @@ class DeployableTests(unittest.TestCase):
         self.assertTrue(any("`chart` has `packages: None`" in error for error in self.errors(publish=text)))
 
     def test_rejects_a_dry_run_that_pushes(self) -> None:
-        text = mutate(workflow("publish.yml"), 'echo "+ $REPOSITORY/canon-remote:$VERSION (dry-run)', 'helm push "$PACKAGE" "$REPOSITORY"\n            echo "+ $REPOSITORY/canon-remote:$VERSION (dry-run)')
+        text = mutate(workflow("publish.yml"), 'echo "+ $REPOSITORY/canon-remote:$PUBLISHED (dry-run)', 'helm push "$PACKAGE" "$REPOSITORY"\n            echo "+ $REPOSITORY/canon-remote:$PUBLISHED (dry-run)')
         self.assertTrue(any("`chart` must say `(dry-run)` and push nothing" in error for error in self.errors(publish=text)))
+
+    def test_rejects_an_image_without_canon_or_the_web_pages(self) -> None:
+        job = CHECKER._job_block(workflow("publish.yml"), "image")
+        for name in ("canon-binary-aarch64-unknown-linux-musl", "canon-server-web"):
+            text = mutate(workflow("publish.yml"), job, job.replace(f"name: {name}\n", "name: other\n", 1))
+            self.assertTrue(any(f"`image` does not download `{name}`" in error for error in self.errors(publish=text)), name)
+
+    def test_rejects_an_npm_job_that_a_trial_runs(self) -> None:
+        for name in CHECKER.NPM_JOBS:
+            job = CHECKER._job_block(workflow("publish.yml"), name)
+            text = mutate(workflow("publish.yml"), job, job.replace(f"    if: {CHECKER.NOT_A_TRIAL}\n", "", 1))
+            self.assertTrue(any(f"job `{name}` must have" in error for error in self.errors(publish=text)), name)
+
+    def test_rejects_a_release_candidate_tagged_latest(self) -> None:
+        for guard in ('if [[ "$VERSION" == *-* ]]; then tags', "if true; then tags"):
+            text = mutate(workflow("publish.yml"), 'if [[ "$VERSION" != *-* ]]; then tags', guard)
+            self.assertTrue(any("may name `latest` only behind" in error for error in self.errors(publish=text)), guard)
 
     def test_rejects_an_npm_publish_that_waits_for_the_deployables(self) -> None:
         for job in ("image", "chart"):
@@ -1765,7 +1786,7 @@ class DeployableTests(unittest.TestCase):
             self.assertTrue(any("`publish` must not wait for" in error for error in self.errors(publish=text)), job)
 
     def test_rejects_a_registry_call_that_is_not_retried(self) -> None:
-        for call in ('helm push "$PACKAGE"', 'helm dependency build "$CHART"', '"${build[@]}" --platform linux/amd64,linux/arm64 "${tags[@]}" --push'):
+        for call in ('helm push "$PACKAGE"', '"${build[@]}" --platform linux/amd64,linux/arm64 "${tags[@]}" --push'):
             text = mutate(workflow("publish.yml"), "scripts/retry-transient.sh " + call, call)
             self.assertTrue(any("retry-transient.sh" in error for error in self.errors(publish=text)), call)
 

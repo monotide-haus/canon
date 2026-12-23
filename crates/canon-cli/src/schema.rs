@@ -99,6 +99,17 @@ pub const META: &[CommandMeta] = &[
     row("changes defer", Write, HUMAN),
     row("changes drop", Write, HUMAN),
     row("changes reopen", Write, HUMAN),
+    row("briefs list", Read, &[P, O]),
+    row("changes get", Read, EVERYONE),
+    row("changes list", Read, EVERYONE),
+    row("changes link", Write, &[P, I, O]),
+    row("changes unlink", Write, &[P, I, O]),
+    row("texts get", Read, &[P, I, R]),
+    row("texts list", Read, &[P, I, R]),
+    row("texts put", Write, &[P]).note("a text that does not pass its check is taken back; a brief with blockers is saved and warns; a refused call writes nothing"),
+    row("files get", Read, &[P, I, R]),
+    row("files list", Read, &[P, I, R]),
+    row("files put", Write, &[P, I, R]),
     row("context", Read, EVERYONE),
     row("context-packs create", Write, &[O, I]),
     row("context-packs get", Read, &[O, I]),
@@ -162,17 +173,8 @@ pub const META: &[CommandMeta] = &[
     row("regime-show", Read, &[O]),
     row("search", Read, EVERYONE).note("first brings the derived index up to date: writes the gitignored .canon/index/search.db (and the -wal and -shm files SQLite may add) and .canon/index/.gitignore when an input changed or the index is missing; a current index is not written"),
     row("trace", Read, EVERYONE).note("first brings the derived index up to date: writes the gitignored .canon/index/search.db (and the -wal and -shm files SQLite may add) and .canon/index/.gitignore when an input changed or the index is missing; a current index is not written"),
-    row("remote archive", Destructive, HUMAN),
-    row("remote check", Read, EVERYONE),
-    row("remote disable", Destructive, HUMAN),
-    row("remote enable", Destructive, HUMAN),
-    row("remote exchange", Write, EVERYONE),
-    row("remote get", Read, EVERYONE),
-    row("remote land", Write, EVERYONE),
-    row("remote login", Write, EVERYONE),
-    row("remote logout", Write, EVERYONE),
-    row("remote publish", Write, EVERYONE),
-    row("remote sync", Write, EVERYONE),
+    row("login", Write, EVERYONE),
+    row("logout", Write, EVERYONE),
     row("report build", Write, &[O]).note("scratch files go under the system temp dir"),
     row("report check", Read, &[O]).note("scratch files go under the system temp dir; writes no repo file"),
     row("report snapshot", Write, &[O]).note("scratch files go under the system temp dir"),
@@ -274,8 +276,7 @@ impl crate::json_out::Report for SchemaReport {
 }
 
 /// The stable error codes `path` can emit, sorted: its row of the table (derived from the sources and kept in step by
-/// `tests/schema_codes.rs`) and, for a leaf that reads or writes the records, what remote mode refuses it with before it
-/// runs ([`crate::remote::write::begin_for_call`]). A path the table does not know has none.
+/// `tests/schema_codes.rs`) and what it can answer on a canon server ([`crate::remote::client::codes_of`]). A path the table does not know has none.
 pub fn error_codes(path: &str) -> Vec<&'static str> {
     let Some((_, codes)) = crate::schema_codes::ERROR_CODES
         .iter()
@@ -284,7 +285,7 @@ pub fn error_codes(path: &str) -> Vec<&'static str> {
         return Vec::new();
     };
     let mut codes = codes.to_vec();
-    codes.extend(crate::remote::write::codes_of(path));
+    codes.extend(crate::remote::client::codes_of(path));
     codes.sort_unstable();
     codes.dedup();
     codes

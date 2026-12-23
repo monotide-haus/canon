@@ -3608,36 +3608,6 @@ fn gate_advisory_13_untagged_records_are_written_in_required_mode() {
     );
 }
 
-/// gate.advisory.13 (F3): a step let through whose push ended without an answer is recognized when it runs again, although
-/// the second run has nothing to let through and earns no note.
-#[test]
-fn gate_advisory_13_a_step_let_through_is_recognized_when_it_runs_again() {
-    let dir = handoff_repo();
-    let r = dir.path();
-    advisory::set_mode(r, 10, 0);
-    let first = event_id(&done_in(r, "b", "build@1.0.0", "take", None));
-    let again = hermetic::canon()
-        .args([
-            "workflows",
-            "done",
-            "b",
-            "--workflow",
-            "build@1.0.0",
-            "--step",
-            "take",
-            "--json",
-        ])
-        .env("CANON_ACTOR", "impl-1")
-        .env("CANON_SESSION", "s-impl")
-        .env("CANON_REMOTE_LOST_EVENTS", &first)
-        .current_dir(r)
-        .output()
-        .expect("spawn canon binary");
-    assert_eq!(event_id(&again), first);
-    let taken = of_kind(r, "workflow_event");
-    assert_eq!(taken.iter().filter(|e| e["step"] == "take").count(), 1);
-}
-
 /// gate.advisory.07 (F3, failure path): a self-verification and a wrong role are refused under the mode as without it, and nothing is
 /// written.
 #[test]

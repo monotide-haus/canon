@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23115b6e'/%3E%3Cpath d='M10.8 5.7a3.6 3.6 0 1 0 0 4.6' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <title>canon</title>
+    <script>
+      // The theme's dark values hang on a class; it follows the system from before the first paint.
+      const dark = matchMedia("(prefers-color-scheme: dark)");
+      const html = document.documentElement;
+      const follow = () => html.classList.toggle("dark", dark.matches);
+      follow();
+      dark.addEventListener("change", () => {
+        // A later switch is drawn in one frame: the stylesheet stops transitions while this attribute is set.
+        html.dataset.themeSwitching = "";
+        follow();
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => delete html.dataset.themeSwitching),
+        );
+      });
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/web.tsx"></script>
+  </body>
+</html>

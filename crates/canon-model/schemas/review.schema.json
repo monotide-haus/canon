@@ -76,6 +76,10 @@
         "null"
       ]
     },
+    "commit_defaulted": {
+      "description": "`true` when the call named no commit and a canon server filled [`Self::pin`] in from the tip of its default\nbranch. Absent when the caller named the commit, which is every record written in a folder.",
+      "type": "boolean"
+    },
     "digest": {
       "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
       "type": [

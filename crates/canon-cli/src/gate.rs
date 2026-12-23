@@ -98,6 +98,7 @@ use canon_model::{
     validate_evidence_batch, Actor, ChangeId, Envelope, RawRecord, RecordKind, TaskId,
 };
 use canon_policy::SchemaRegistry;
+use canon_store::code_commit;
 use canon_store::git_tier::GitTier;
 use chrono::Utc;
 use schemars::JsonSchema;
@@ -105,6 +106,7 @@ use serde::Serialize;
 
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
+use crate::pull_request::{PullRequest, Scope, Verdict};
 
 /// One violation of `canon gate check`.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -133,7 +135,7 @@ pub struct GateAdvisory {
 }
 
 /// ALCOA+ `Original` evidence provenance grouping (0.58a F3).
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Default, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateAlcoaOriginal {
     pub report_bound: usize,
@@ -143,7 +145,7 @@ pub struct GateAlcoaOriginal {
 }
 
 /// ALCOA+ `Complete` scenario verification completeness summary (0.58a F3).
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Default, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateAlcoaComplete {
     pub total_scenarios: usize,
@@ -152,7 +154,7 @@ pub struct GateAlcoaComplete {
 }
 
 /// ALCOA+ summary reported by `canon gate check` (0.58a F3).
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Default, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateAlcoaSummary {
     pub original: GateAlcoaOriginal,
@@ -161,13 +163,18 @@ pub struct GateAlcoaSummary {
 }
 
 /// `canon gate check`: violations and advisories. On exit 1 the report stays in `data`.
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Default, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateCheckReport<'a> {
+    /// Whether nothing fails the check; `true` too when no change is linked to the pull request.
     pub clean: bool,
-    /// Present (`true`) when nothing was examined, so a vacuous pass does not read as clean.
+    /// Present (`true`) when nothing was examined, so a vacuous pass does not read as clean, and when what the check asks
+    /// about could not be read (`reasons`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unverifiable: Option<bool>,
+    /// What a check of a pull request or of a named commit came to (0.63); absent from any other check.
+    #[serde(flatten)]
+    pub asked: Option<GateAsked>,
     /// What fails the check.
     pub violations: Vec<GateViolation<'a>>,
     /// The process problems advisory mode lets pass (0.62), shaped like violations; absent while the mode is off.
@@ -185,8 +192,75 @@ pub struct GateCheckReport<'a> {
     pub alcoa: GateAlcoaSummary,
 }
 
+/// The part of the report of a check of a pull request or of a named commit (0.63).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateAsked {
+    pub verdict: Verdict,
+    /// The commit that was judged, by its full id; absent when the working tree was.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
+    /// Why the verdict is `unverifiable`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reasons: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pull_request: Option<GatePullRequest>,
+}
+
+/// The pull request a check judged.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GatePullRequest {
+    pub number: u64,
+    /// `<owner>/<name>`; absent when the check was asked about a bare number.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    /// The changes linked to it, which are the ones judged.
+    pub changes: Vec<String>,
+    /// The changes that were linked to it and are not any more.
+    pub unlinked: Vec<String>,
+    /// The links with this number in another repository; their changes are not judged.
+    pub not_counted: Vec<crate::links::NotCounted>,
+    /// The settings, texts and links written after the approval of these changes, and of the unlinked ones their
+    /// unlinking.
+    pub moved_since_approval: Vec<crate::pull_request::Moved>,
+}
+
+impl GateAsked {
+    /// `None` when the check names neither a pull request nor a commit: the answer is then the one of 0.62.
+    fn of(
+        pull_request: Option<&PullRequest>,
+        verdict: Verdict,
+        reasons: Vec<String>,
+    ) -> Option<Self> {
+        let commit = code_commit::named().map(str::to_string);
+        (pull_request.is_some() || commit.is_some()).then(|| Self {
+            verdict,
+            commit,
+            reasons,
+            pull_request: pull_request.map(|asked| {
+                let names = |changes: &[ChangeId]| {
+                    changes
+                        .iter()
+                        .map(|change| change.as_str().to_string())
+                        .collect()
+                };
+                GatePullRequest {
+                    number: asked.asked.number,
+                    repository: asked.asked.repository.clone(),
+                    changes: names(&asked.changes),
+                    unlinked: names(&asked.unlinked),
+                    not_counted: asked.not_counted.clone(),
+                    moved_since_approval: asked.moved.clone(),
+                }
+            }),
+        })
+    }
+}
+
 impl crate::reports::Report for GateCheckReport<'_> {
-    /// 1.1 (0.62): the optional `warnings` and `advisoryMode`. 1.2 (0.62.3): the optional `waivedRequirements`.
+    /// 1.1 (0.62): the optional `warnings` and `advisoryMode`. 1.2 (0.62.3): the optional `waivedRequirements`. What 0.63
+    /// adds is in the answers to the new arguments and environment only, so every other answer keeps its bytes.
     const SCHEMA_VERSION: &'static str = "1.2";
 }
 
@@ -231,7 +305,12 @@ pub(crate) fn checked_ctx(repo: &Path) -> Result<GateCtx, CliError> {
 
 /// Opt-in policy gate (`spec_coverage.disallow_dangling_references: true`, 0.60 F3):
 /// fails closed on any non-retired unresolved committed ledger reference using `crate::references`.
-fn dangling_reference_violations(repo: &Path, ctx: &GateContext) -> Vec<canon_gate::Violation> {
+/// With a `scope`, only the references of the records that belong to it.
+fn dangling_reference_violations(
+    repo: &Path,
+    ctx: &GateContext,
+    scope: Option<&Scope>,
+) -> Vec<canon_gate::Violation> {
     let enabled = matches!(
         &ctx.policy.spec_coverage,
         Some(canon_gate::SpecCoverage::Active {
@@ -258,25 +337,38 @@ fn dangling_reference_violations(repo: &Path, ctx: &GateContext) -> Vec<canon_ga
     crate::references::summarize(
         &sources,
         canon_model::RecordKind::Finding,
-        &ctx.findings,
+        ctx.findings
+            .iter()
+            .filter(|finding| scope.is_none_or(|scope| scope.holds_change(&finding.change_id))),
         &mut summary,
     );
     crate::references::summarize(
         &sources,
         canon_model::RecordKind::Evidence,
-        ctx.evidence.iter().chain(&ctx.audits),
+        ctx.evidence.iter().chain(&ctx.audits).filter(|record| {
+            let scenario = record.scenario_id.as_ref();
+            let task = record.task_id.as_ref();
+            scope.is_none_or(|scope| {
+                scenario.is_some_and(|id| scope.holds(id.as_str()))
+                    || task.is_some_and(|id| scope.holds_change(&id.change_id()))
+            })
+        }),
         &mut summary,
     );
     crate::references::summarize(
         &sources,
         canon_model::RecordKind::Subject,
-        canon_gate::spec_coverage::latest_subjects(ctx),
+        canon_gate::spec_coverage::latest_subjects(ctx)
+            .into_iter()
+            .filter(|subject| scope.is_none_or(|scope| scope.holds(subject.subject_id.as_str()))),
         &mut summary,
     );
     crate::references::summarize(
         &sources,
         canon_model::RecordKind::ScenarioState,
-        &ctx.scenario_states,
+        ctx.scenario_states
+            .iter()
+            .filter(|state| scope.is_none_or(|scope| scope.holds(state.scenario_id.as_str()))),
         &mut summary,
     );
     if summary.count == 0 {
@@ -298,21 +390,37 @@ fn dangling_reference_violations(repo: &Path, ctx: &GateContext) -> Vec<canon_ga
         .collect()
 }
 
+/// What a caller asks [`collect_violations`] beyond the checks that always run.
+#[derive(Debug, Default)]
+pub(crate) struct Asked<'a> {
+    pub release: bool,
+    pub diff: Option<&'a crate::gate_diff::Diff>,
+    /// The changes whose workflows are held to completion.
+    pub changes: &'a [ChangeId],
+    /// Keep only what belongs to a pull request.
+    pub scope: Option<&'a Scope>,
+    /// Report the records that do not read, and read every archived record they are judged from.
+    pub judge_records: bool,
+}
+
 /// Every violation the gate finds in the repository at `repo`, before advisory mode is asked: what `canon gate check` fails
-/// on, or warns of, and what `canon status` counts in the last days of the mode. Without `judge_records` the records that
-/// do not read are left out, and with them the reading of every archived record they are judged from.
+/// on, or warns of, and what `canon status` counts in the last days of the mode.
 pub(crate) fn collect_violations(
     repo: &Path,
     gate_context: &GateContext,
     code_tree: &crate::reverify::CodeTreeMemo,
-    release: bool,
-    diff: Option<&crate::gate_diff::Diff>,
-    change: Option<&ChangeId>,
-    judge_records: bool,
+    asked: &Asked<'_>,
 ) -> (
     Vec<canon_gate::Violation>,
     Vec<crate::workflow::commands::WaivedRequirement>,
 ) {
+    let &Asked {
+        release,
+        diff,
+        changes,
+        scope,
+        judge_records,
+    } = asked;
     // A release check also judges the original text of the archived evidence: it is read, and so held, before a rule
     // makes its typed form of it, so no file is opened twice. What cannot be read is reported with the other damage.
     if release {
@@ -334,7 +442,11 @@ pub(crate) fn collect_violations(
                 canon_model::SubjectStatus::Verifying | canon_model::SubjectStatus::Shipped
             )
         })
-        .flat_map(|s| crate::reverify::chore_violations(repo, gate_context, code_tree, s))
+        .flat_map(|s| crate::reverify::violations_by_chore(repo, gate_context, code_tree, s))
+        .filter(|(chore, _)| {
+            scope.is_none_or(|scope| chore.as_ref().is_none_or(|chore| scope.holds_change(chore)))
+        })
+        .map(|(_, violation)| violation)
         .collect::<Vec<_>>();
     // `review-round-cap` judges open changes only (0.61): the ones that shipped are taken out here, because whether a
     // change shipped is read from history canon-gate does not read.
@@ -348,7 +460,7 @@ pub(crate) fn collect_violations(
             .collect(),
     );
     let (workflows, waived) =
-        crate::workflow::commands::gate_violations_with_scope(repo, gate_context, diff, change);
+        crate::workflow::commands::gate_violations_with_scope(repo, gate_context, diff, changes);
     // An approval that no longer holds fails closed (0.22 D3); a policy never approved is only an advisory below.
     let mut found: Vec<canon_gate::Violation> = checked
         .into_iter()
@@ -356,12 +468,23 @@ pub(crate) fn collect_violations(
         .chain(reverify)
         .chain(crate::policy_approval::violation(repo))
         .chain(workflows)
-        .chain(crate::roadmap::gate_violations(repo, gate_context))
-        .chain(dangling_reference_violations(repo, gate_context))
+        // The roadmap is of the whole repository, and of no change.
+        .chain(
+            scope
+                .is_none()
+                .then(|| crate::roadmap::gate_violations(repo, gate_context))
+                .into_iter()
+                .flatten(),
+        )
+        .chain(dangling_reference_violations(repo, gate_context, scope))
         .collect();
     // A subject shipped under advisory mode is held to the ship guard as long as it stands shipped by that move.
     let held = crate::subject::shipped_under_advisory(repo, gate_context, code_tree, &found);
     found.extend(held);
+    if let Some(scope) = scope {
+        found.retain(|violation| scope.judges(violation));
+    }
+    crate::served::violations(&mut found);
     (found, waived)
 }
 
@@ -404,19 +527,68 @@ fn advisory_records(gate_context: &GateContext) -> usize {
 /// `--release` is given — `canon_gate::dispatch`'s own module doc: the
 /// dispatcher never drops `TrustLadderCheck` when a release profile is
 /// engaged) and runs it over the resolved repo's `GateContext`.
+///
+/// With `pull_request` only the changes linked to it and the policy are judged ([`crate::pull_request`]). With `rev`, or
+/// where the environment names a commit, the code is that commit's ([`canon_store::code_commit`]), and one that is not in
+/// the repository is `unverifiable`.
 pub fn run_check(
     repo: &Path,
     release: bool,
-    from_ci: bool,
-    branch: Option<&str>,
+    pull_request: Option<&crate::links::PullRequestRef>,
+    rev: Option<&str>,
     diff: Option<&str>,
     change: Option<&ChangeId>,
     json: bool,
 ) -> u8 {
     let repo = resolve_repo_root(repo);
+    if let Err(refusal) = crate::change_read::name_commit(rev) {
+        return refusal.emit("canon gate check", json);
+    }
     let _one_answer = crate::one_answer::hold();
     crate::legacy::announce(&repo);
-    let pull_request = match diff {
+    let asked_for = match pull_request {
+        None => None,
+        Some(asked) => match PullRequest::read(&repo, asked) {
+            Ok(read) => Some(read),
+            // The number names no one pull request: the caller's to say which.
+            Err(error) if error.field_pointer().is_some() => {
+                return error.emit("canon gate check", json);
+            }
+            Err(error) => {
+                let why = format!(
+                    "the links of the changes cannot be read: {}",
+                    error.message()
+                );
+                return unverifiable_check(Some(&PullRequest::unread(asked)), vec![why], json);
+            }
+        },
+    };
+    if let Some(asked) = &asked_for {
+        crate::say_raw!(json, "canon gate check: {}", asked.text());
+        if asked.changes.is_empty() {
+            let data = GateCheckReport {
+                clean: true,
+                asked: GateAsked::of(Some(asked), Verdict::None, Vec::new()),
+                ..GateCheckReport::default()
+            };
+            if json {
+                crate::json_out::data("gate check", &data);
+            }
+            return 0;
+        }
+    }
+    let mut unread: Vec<String> = code_commit::named()
+        .and_then(|_| crate::git_rev::resolve_rev(&repo, crate::git_rev::DEFAULT_REV).err())
+        .map(|error| error.message().to_string())
+        .into_iter()
+        .collect();
+    if let Some(asked) = &asked_for {
+        unread.extend(asked.unreadable(&repo));
+    }
+    if !unread.is_empty() {
+        return unverifiable_check(asked_for.as_ref(), unread, json);
+    }
+    let diff_read = match diff {
         Some(range) => match crate::gate_diff::read(&repo, range) {
             Ok(read) => Some(read),
             Err(e) => return e.emit("canon gate check", json),
@@ -450,15 +622,47 @@ pub fn run_check(
     // A stale scenario index is graded as the refresh would leave it, in memory: a read command writes nothing.
     crate::inventory::overlay_stale_index(&mut gate_context);
     crate::brief_findings::attach(&mut gate_context);
+    let scope = asked_for
+        .as_ref()
+        .map(|asked| Scope::of(&repo, &gate_context, &asked.changes));
+    // A closed change owes no workflow step.
+    let changes: Vec<ChangeId> = match &asked_for {
+        Some(asked) => asked
+            .changes
+            .iter()
+            .filter(|change| !gate_context.set_aside.is_closed(change))
+            .cloned()
+            .collect(),
+        None => change.cloned().into_iter().collect(),
+    };
     let (found, waived_requirements) = collect_violations(
         &repo,
         &gate_context,
         &code_tree,
-        release,
-        pull_request.as_ref(),
-        change,
-        true,
+        &Asked {
+            release,
+            diff: diff_read.as_ref(),
+            changes: &changes,
+            scope: scope.as_ref(),
+            judge_records: true,
+        },
     );
+    // What could not be read leaves the check without a verdict; a check that names no commit and no pull request says it
+    // as the violation it is.
+    let mut reasons: Vec<String> = Vec::new();
+    if code_commit::named().is_some() || scope.is_some() {
+        reasons.extend(
+            found
+                .iter()
+                .filter(|violation| crate::pull_request::is_unread(violation))
+                .map(canon_gate::Violation::line),
+        );
+        if code_commit::named().is_some() && gate_context.code_tree.is_none() {
+            reasons.push("the code of the commit cannot be read".to_string());
+        }
+    }
+    // Whether what an advisory names belongs to this check: another change's is not listed.
+    let ours = |subject: &str| scope.as_ref().is_none_or(|scope| scope.holds(subject));
     // Advisory mode (0.62): a process problem is a warning until the mode's date; everything else fails as ever.
     let mode = crate::advisory::mode(&repo, now);
     let (warned, failing): (Vec<_>, Vec<_>) = match &mode {
@@ -487,8 +691,11 @@ pub fn run_check(
         items,
     };
     let coverage = gate_coverage(&repo, &gate_context);
-    let unverifiable =
-        report.is_clean() && coverage.examined_nothing() && diff.is_none() && change.is_none();
+    let unverifiable = report.is_clean()
+        && coverage.examined_nothing()
+        && diff.is_none()
+        && change.is_none()
+        && asked_for.is_none();
     if unverifiable {
         crate::say_raw!(json, "canon gate check: unverifiable — nothing to examine (0 scenarios, 0 subjects, 0 changes, 0 evidence records)\n");
     } else {
@@ -520,7 +727,12 @@ pub fn run_check(
         crate::say_raw!(json, "\nadvisory: {message}\n");
         advisories.push(advisory("advisory_off", message, Vec::new()));
     }
-    let marked = advisory_records(&gate_context);
+    // What an advisory below counts over the whole repository is not said of a pull request.
+    let marked = if scope.is_none() {
+        advisory_records(&gate_context)
+    } else {
+        0
+    };
     if marked > 0 {
         let message = format!(
             "{marked} record(s) of the ledger were written under advisory mode past a missing process step"
@@ -532,7 +744,10 @@ pub fn run_check(
         crate::say_raw!(json, "{}", format_coverage_off_advisory(count));
         advisories.push(advisory(
             "spec_coverage_off",
-            format!("{count} scenario(s) are not checked for evidence; see .canon/policy.yaml"),
+            format!(
+                "{count} scenario(s) are not checked for evidence; see {}",
+                crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
+            ),
             Vec::new(),
         ));
     }
@@ -548,7 +763,7 @@ pub fn run_check(
         .into_iter()
         .filter(|s| matches!(s.status, canon_model::SubjectStatus::Building | canon_model::SubjectStatus::Verifying))
         .flat_map(|s| {
-            crate::reverify::chore_exemptions(&repo, &gate_context, &code_tree, s).into_iter().map(move |(change, scenarios, keys)| {
+            crate::reverify::chore_exemptions(&repo, &gate_context, &code_tree, s).into_iter().filter(|(change, ..)| ours(change.as_str())).map(move |(change, scenarios, keys)| {
                 format!("{}: chore change `{}`: {scenarios} scenario(s) need no new evidence by code scope ({}): no path in their scope changed since their evidence", s.subject_id.as_str(), change.as_str(), keys.iter().map(|k| format!("`{k}`")).collect::<Vec<_>>().join(", "))
             })
         })
@@ -570,8 +785,9 @@ pub fn run_check(
     if !scope_warnings.is_empty() {
         crate::say_raw!(
             json,
-            "\nadvisory: {} code scope problem(s) in .canon/policy.yaml:\n{}\n",
+            "\nadvisory: {} code scope problem(s) in {}:\n{}\n",
             scope_warnings.len(),
+            crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE),
             scope_warnings
                 .iter()
                 .map(|l| format!("  {l}"))
@@ -581,16 +797,17 @@ pub fn run_check(
         advisories.push(advisory(
             "code_scopes",
             format!(
-                "{} code scope problem(s) in .canon/policy.yaml — not failing the gate",
-                scope_warnings.len()
+                "{} code scope problem(s) in {} — not failing the gate",
+                scope_warnings.len(),
+                crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
             ),
             scope_warnings,
         ));
     }
     // The cells of passing evidence whose base commit git could not read (0.39): staleness could not be judged for them, and the verdicts above are what they were.
     let unresolvable = gate_context.staleness_unresolvable();
-    if !unresolvable.is_empty() {
-        let message = unresolvable.message();
+    if !unresolvable.is_empty() && scope.is_none() {
+        let message = crate::served::unresolvable(unresolvable);
         crate::say_raw!(json, "\nadvisory: {message}\n");
         advisories.push(advisory(
             "staleness_unresolvable",
@@ -599,7 +816,11 @@ pub fn run_check(
         ));
     }
     // `staleness.mode: warn`: the cells the check would degrade, listed and never failing the gate.
-    let would_degrade = gate_context.staleness_advisories();
+    let would_degrade: Vec<&canon_gate::Violation> = gate_context
+        .staleness_advisories()
+        .iter()
+        .filter(|violation| ours(&violation.subject))
+        .collect();
     if !would_degrade.is_empty() {
         const LISTED: usize = 20;
         let total = would_degrade.len();
@@ -625,7 +846,10 @@ pub fn run_check(
         advisories.push(advisory("stale_evidence", message, items));
     }
     // `require_proof.mode: warn`: one advisory per scenario whose newest evidence proves less than its `@proof` tag, never failing the gate.
-    for cell in canon_gate::proof::advisories(&gate_context) {
+    for cell in canon_gate::proof::advisories(&gate_context)
+        .into_iter()
+        .filter(|cell| ours(&cell.subject))
+    {
         let reason = cell.reason.as_deref().unwrap_or("proof_missing");
         let message = format!(
             "{} — {reason} (require_proof.mode: warn) — not failing the gate",
@@ -634,12 +858,22 @@ pub fn run_check(
         crate::say_raw!(json, "\nadvisory: {message}:\n  {}\n", cell.detail);
         advisories.push(advisory("proof_missing", message, vec![cell.detail]));
     }
-    for adv in canon_gate::risk::collect_advisories(&gate_context) {
-        let message = format!("{} — {} — not failing the gate", adv.subject, adv.detail);
+    for adv in canon_gate::risk::collect_advisories(&gate_context)
+        .into_iter()
+        .filter(|adv| ours(&adv.subject))
+    {
+        let detail = crate::served::risk_detail(adv.rule, &adv.subject, adv.detail);
+        // The advisory of the policy's approval has the policy's file for its subject.
+        let subject = if adv.subject == canon_model::paths::POLICY_FILE {
+            crate::served::or(canon_model::paths::POLICY_FILE, "the policy")
+        } else {
+            &adv.subject
+        };
+        let message = format!("{subject} — {detail} — not failing the gate");
         crate::say_raw!(json, "\nadvisory: [{}] {message}\n", adv.rule);
-        advisories.push(advisory(adv.rule, message, vec![adv.detail]));
+        advisories.push(advisory(adv.rule, message, vec![detail]));
     }
-    if let Some(summary) = canon_gate::binding_summary(&gate_context) {
+    if let Some(summary) = canon_gate::binding_summary(&gate_context).filter(|_| scope.is_none()) {
         crate::say_raw!(json, "{}", format_binding_summary(&summary));
         let gaps = if summary.mode == canon_gate::BindingMode::Warn {
             summary
@@ -659,7 +893,11 @@ pub fn run_check(
             gaps,
         ));
     }
-    let closed_lines = crate::set_aside::lines(&gate_context);
+    let closed_lines = if scope.is_none() {
+        crate::set_aside::lines(&gate_context)
+    } else {
+        Vec::new()
+    };
     if !closed_lines.is_empty() {
         crate::say_raw!(
             json,
@@ -680,7 +918,8 @@ pub fn run_check(
             closed_lines,
         ));
     }
-    if let Some(review) = canon_gate::review_advisories(&gate_context) {
+    if let Some(mut review) = canon_gate::review_advisories(&gate_context) {
+        review.retain(|waived| ours(&waived.violation.subject));
         crate::say_raw!(json, "{}", format_review_advisories(&review));
         if !review.is_empty() {
             advisories.push(advisory(
@@ -691,12 +930,13 @@ pub fn run_check(
                 ),
                 review
                     .iter()
-                    .map(canon_gate::ReviewAdvisory::line)
+                    .map(|waived| crate::served::gate_said(waived.line()))
                     .collect(),
             ));
         }
     }
-    let accepted = canon_gate::acceptance::accepted_divergences(&gate_context);
+    let mut accepted = canon_gate::acceptance::accepted_divergences(&gate_context);
+    accepted.retain(|gap| ours(gap.scenario_id.as_str()));
     if !accepted.is_empty() {
         let lines: Vec<String> = accepted
             .iter()
@@ -712,12 +952,15 @@ pub fn run_check(
             lines,
         ));
     }
-    if let Some(note) = canon_gate::review_gate::unmigrated_review_note(&gate_context) {
+    if let Some(note) = canon_gate::review_gate::unmigrated_review_note(&gate_context)
+        .filter(|_| scope.is_none())
+        .map(crate::served::gate_said)
+    {
         crate::say_raw!(json, "\nadvisory: {}\n", note);
         advisories.push(advisory("unmigrated_review", note, Vec::new()));
     }
     // Only a plain check says what it left out: `--change` and `--diff` name what the caller wanted judged.
-    if diff.is_none() && change.is_none() {
+    if diff.is_none() && change.is_none() && scope.is_none() {
         let unjudged = crate::workflow::commands::unjudged_unsettled(&repo, &gate_context);
         if !unjudged.is_empty() {
             let named: Vec<String> = unjudged
@@ -735,8 +978,10 @@ pub fn run_check(
             advisories.push(advisory("unjudged_workflows", message, named));
         }
     }
-    // An approved brief edited since (0.62.2): the approval holds, and the check says what changed.
-    let carried = crate::brief::carried_in(&repo, &gate_context);
+    // An approved brief edited since (0.62.2): the approval holds, and the check says what changed. A pull request hears it
+    // of its own changes only.
+    let mut carried = crate::brief::carried_in(&repo, &gate_context);
+    carried.retain(|carried| ours(&carried.note.subject));
     if !carried.is_empty() {
         crate::brief::say_carried("canon gate check", &carried);
         advisories.push(advisory(
@@ -748,22 +993,31 @@ pub fn run_check(
             carried.into_iter().map(|carried| carried.line).collect(),
         ));
     }
-    let overrides = crate::brief::override_lines(&gate_context);
+    let overrides = if scope.is_none() {
+        crate::brief::override_lines(&gate_context)
+    } else {
+        Vec::new()
+    };
     crate::say_raw!(json, "{}", format_brief_overrides(&overrides));
     if !overrides.is_empty() {
         advisories.push(advisory("brief_overrides", format!("{} evidence record(s) attested before their brief was approved — not failing the gate", overrides.len()), overrides));
     }
-    let unstored = canon_gate::unstored_attachments(&gate_context);
+    let mut unstored = canon_gate::unstored_attachments(&gate_context);
+    unstored.retain(|attachment| ours(&attachment.subject));
     crate::say_raw!(json, "{}", format_unstored_attachments(&unstored));
     if !unstored.is_empty() {
         advisories.push(advisory(
             "unstored_attachments",
             format!("{} bound file(s) not in the artifact store; run `canon artifacts store` to store them", unstored.len()),
-            unstored.iter().map(canon_gate::UnstoredAttachment::line).collect(),
+            unstored
+                .iter()
+                .map(|attachment| crate::served::gate_said(attachment.line()))
+                .collect(),
         ));
     }
     // 0.58a F3: ALCOA+ Original, Complete, and Consistent summary.
-    let alcoa_raw = canon_gate::alcoa::summarize(&gate_context);
+    let mut alcoa_raw = canon_gate::alcoa::summarize(&gate_context);
+    alcoa_raw.inconsistent.retain(|item| ours(&item.subject));
     crate::say_raw!(
         json,
         "\nalcoa+: original(report-bound={}, artifact-only={}, no-bound-source={}, no-digest={}) complete(verified={}/{}, unverified={})\n",
@@ -823,34 +1077,20 @@ pub fn run_check(
         },
         inconsistent: alcoa_raw.inconsistent.len(),
     };
-    // remote mode's three checks (0.51), fixed in the gate: the copy is fetched already (`remote::write::begin_for_call`)
-    let remote = remote_failures(&repo, from_ci, branch);
-    for failure in &remote {
-        crate::say_raw!(
-            json,
-            "{} {} — {}\n",
-            failure.class,
-            failure.check,
-            failure.detail
-        );
-    }
-    let clean = report.is_clean() && remote.is_empty();
-    let violations: Vec<GateViolation> = report
-        .violations
-        .iter()
-        .map(violation_row)
-        .chain(remote.iter().map(|failure| GateViolation {
-            class: failure.class,
-            subject: failure.check,
-            message: &failure.detail,
-            line: format!("{} {} — {}", failure.class, failure.check, failure.detail),
-            reason: None,
-        }))
-        .collect();
+    let clean = report.is_clean();
+    let violations: Vec<GateViolation> = report.violations.iter().map(violation_row).collect();
     let count = violations.len();
+    let verdict = if !reasons.is_empty() {
+        Verdict::Unverifiable
+    } else if clean {
+        Verdict::Pass
+    } else {
+        Verdict::Fail
+    };
     let mut data = GateCheckReport {
-        clean,
-        unverifiable: None,
+        clean: clean && reasons.is_empty(),
+        unverifiable: (verdict == Verdict::Unverifiable).then_some(true),
+        asked: GateAsked::of(asked_for.as_ref(), verdict, reasons),
         violations,
         warnings: advisory_mode
             .is_some()
@@ -860,8 +1100,17 @@ pub fn run_check(
         advisories,
         alcoa,
     };
+    if let Some(asked) = &data.asked {
+        crate::say_raw!(json, "\nverdict: {}\n", asked.verdict.as_str());
+        if asked.verdict == Verdict::Unverifiable {
+            return emit_unread(&asked.reasons, &data, coverage.meta(), json);
+        }
+    }
     if unverifiable {
         // Nothing was examined: a vacuous pass must not read as clean (D3).
+        if let Some(asked) = &mut data.asked {
+            asked.verdict = Verdict::Unverifiable;
+        }
         data.clean = false;
         data.unverifiable = Some(true);
         return crate::coverage::unverifiable_error("canon gate check", "no scenario, subject, change or evidence record", "run `canon inventory sync` after authoring specs, or `canon context` to see what can be authored, then run `canon gate check` again")
@@ -890,22 +1139,42 @@ fn violation_row(violation: &canon_gate::Violation) -> GateViolation<'_> {
     }
 }
 
-/// The failed remote-mode checks of the repository at `repo` (none in local mode). `--from-ci` on the default branch adds
-/// `remote_land`.
-fn remote_failures(
-    repo: &Path,
-    from_ci: bool,
-    branch: Option<&str>,
-) -> Vec<crate::remote::checks::Failure> {
-    if !matches!(crate::remote::settings(repo), Ok(Some(_))) {
-        return Vec::new();
+/// The clap parser of `--rev` of `gate check`: a full commit id, in lower case.
+pub fn parse_commit(text: &str) -> Result<String, String> {
+    code_commit::commit_id(text)
+        .ok_or_else(|| "a full commit id is 40 or 64 hexadecimal digits".to_string())
+}
+
+/// The failure of a check that could not read what it was asked about, because of `reasons`, with its report.
+fn emit_unread(
+    reasons: &[String],
+    data: &GateCheckReport<'_>,
+    meta: serde_json::Value,
+    json: bool,
+) -> u8 {
+    let message = format!(
+        "`canon gate check` cannot say whether this holds: {}",
+        reasons.join("; ")
+    );
+    crate::cli_error::failed("UNVERIFIABLE", message)
+        .hint(atip::Hint::text(crate::served::or(
+            "bring the commit or the record named to where canon reads it, then run `canon gate check` again; nothing was judged as passing",
+            "name a commit the server has, or have whoever runs the server restore the record named, then run `canon gate check` again; nothing was judged as passing",
+        )))
+        .emit_with_data_and_meta("canon gate check", json, data, meta)
+}
+
+/// The answer of a check that stops before it judges, because of `reasons`.
+fn unverifiable_check(asked: Option<&PullRequest>, reasons: Vec<String>, json: bool) -> u8 {
+    for reason in &reasons {
+        crate::say_raw!(json, "canon gate check: unverifiable — {reason}\n");
     }
-    let copy = crate::remote::copy::Copy::new(repo, None);
-    let Some(default) = copy.default_branch() else {
-        return Vec::new();
+    let data = GateCheckReport {
+        unverifiable: Some(true),
+        asked: GateAsked::of(asked, Verdict::Unverifiable, reasons.clone()),
+        ..GateCheckReport::default()
     };
-    let on_default = crate::remote::product_branch(repo, branch, from_ci) == Some(default.clone());
-    crate::remote::checks::failures(repo, &default, from_ci && on_default)
+    emit_unread(&reasons, &data, serde_json::Value::Null, json)
 }
 
 /// What the gate looked at: the configured spec roots with the scenarios
@@ -948,7 +1217,10 @@ fn gate_coverage(repo: &Path, gate: &canon_gate::GateContext) -> crate::coverage
 /// of them is checked for evidence. Stdout, after the gate result, like
 /// every other gate advisory; it never changes the exit code.
 fn format_coverage_off_advisory(count: usize) -> String {
-    format!("\nadvisory: spec_coverage is off — {count} scenario(s) are not checked for evidence; see .canon/policy.yaml\n")
+    format!(
+        "\nadvisory: spec_coverage is off — {count} scenario(s) are not checked for evidence; see {}\n",
+        crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
+    )
 }
 
 /// Bound files with no stored blob that the gate verified against the
@@ -960,11 +1232,15 @@ fn format_unstored_attachments(unstored: &[canon_gate::UnstoredAttachment]) -> S
         return String::new();
     }
     let mut out = format!(
-        "\nevidence artifacts: {} bound file(s) not in the artifact store — not failing the gate; run `canon artifacts store` to store them before the working tree changes:\n",
-        unstored.len()
+        "\nevidence artifacts: {} bound file(s) not in the artifact store — not failing the gate; run `canon artifacts store` to store them{}:\n",
+        unstored.len(),
+        crate::served::or(" before the working tree changes", "")
     );
     for attachment in unstored {
-        out.push_str(&format!("  unstored {}\n", attachment.line()));
+        out.push_str(&format!(
+            "  unstored {}\n",
+            crate::served::gate_said(attachment.line())
+        ));
     }
     out
 }
@@ -996,7 +1272,10 @@ fn format_review_advisories(advisories: &[canon_gate::ReviewAdvisory]) -> String
         advisories.len()
     );
     for advisory in advisories {
-        out.push_str(&format!("  waived {}\n", advisory.line()));
+        out.push_str(&format!(
+            "  waived {}\n",
+            crate::served::gate_said(advisory.line())
+        ));
     }
     out
 }
@@ -1122,8 +1401,9 @@ fn locate_task(repo: &Path, task_id: &TaskId) -> Result<LocatedTask, LocateFailu
         // so there is no plan corpus for ANY task id to live in — the same
         // refusal `crate::dispatch::DispatchError::NoPlanSources` makes for `--task`.
         return Err(LocateFailure::NotFound(format!(
-            "this repo configures no plan sources (no `{}` and no `plans.sources` entries in canon.yaml), so no plan document exists for {task_id} to live in — write the change with `canon changes create`, or list your external plans under `plans.sources`",
-            canon_model::paths::CHANGES_DIR
+            "this repo configures no plan sources (no `{}` and no `plans.sources` entries in canon.yaml), so no plan document exists for {task_id} to live in — write the change with `canon changes create`, or list your external plans under `plans.sources`{}",
+            canon_model::paths::CHANGES_DIR,
+            crate::served::within("canon.yaml")
         )));
     }
     let mut consulted: Vec<String> = Vec::new();
@@ -1150,9 +1430,14 @@ fn locate_task(repo: &Path, task_id: &TaskId) -> Result<LocatedTask, LocateFailu
             });
         }
     }
+    // On a server the sources are folders of its own.
+    let consulted = if crate::served::served() {
+        String::new()
+    } else {
+        format!(" (consulted: {})", consulted.join("; "))
+    };
     Err(LocateFailure::NotFound(format!(
-        "no plan source locates {task_id} (consulted: {})",
-        consulted.join("; ")
+        "no plan source locates {task_id}{consulted}"
     )))
 }
 
@@ -1236,7 +1521,14 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
         Ok(located) => located,
         Err(LocateFailure::Corpus(error)) => return error.emit("canon tasks done", json),
         Err(LocateFailure::NotFound(e)) => {
-            return crate::cli_error::refused("TASK_NOT_FOUND", e).hint(atip::Hint::text("task ids look like <change_id>#<n>; open the change's plan document to find the right number")).emit("canon tasks done", json);
+            let hint = if crate::served::served() {
+                format!("task ids look like <change_id>#<n>; `canon files get tasks.md --parent {}` reads the change's task list", task_id.change_id().as_str())
+            } else {
+                "task ids look like <change_id>#<n>; open the change's plan document to find the right number".to_string()
+            };
+            return crate::cli_error::refused("TASK_NOT_FOUND", e)
+                .hint(atip::Hint::text(hint))
+                .emit("canon tasks done", json);
         }
     };
 
@@ -1248,9 +1540,9 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
                 code,
                 format!("cannot read {}: {e}", document_path.display()),
             )
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "make the plan document a readable text file, then run the command again",
-            ))
+            )))
             .emit("canon tasks done", json);
         }
     };
@@ -1361,7 +1653,10 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
     ) {
         Ok(o) => o,
         Err(e @ WriteBackError::RowNotFound(_)) => {
-            return crate::cli_error::failed("PLAN_DOCUMENT_INVALID", e.to_string()).hint(atip::Hint::text("check that the task number exists in the plan document; `canon ingest-plans` re-reads the plans")).emit("canon tasks done", json);
+            return crate::cli_error::failed("PLAN_DOCUMENT_INVALID", e.to_string()).hint(atip::Hint::text(crate::served::or(
+                "check that the task number exists in the plan document; `canon ingest-plans` re-reads the plans",
+                "check that the task number exists in the plan document (`canon files get tasks.md --parent <change>` reads a change's)",
+            ))).emit("canon tasks done", json);
         }
         // Gate-red, not usage (the variant's own doc): the offending
         // text came from an already-COMMITTED ledger record's approved
@@ -1409,7 +1704,7 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
                 return code;
             }
             if let Err(e) = std::fs::write(&document_path, &flip.document) {
-                return crate::cli_error::refused("WRITE_FAILED", format!("failed to write {}: {e}", document_path.display())).hint(atip::Hint::text("check that the path is writable and the disk has room, then run the command again")).emit("canon tasks done", json);
+                return crate::cli_error::refused("WRITE_FAILED", format!("failed to write {}: {e}", document_path.display())).hint(atip::Hint::text(crate::served::operators("check that the path is writable and the disk has room, then run the command again"))).emit("canon tasks done", json);
             }
             crate::say!(
                 json,
@@ -1499,8 +1794,8 @@ fn canon_command_proof_warning(task_id: &TaskId, raw_records: &[RawRecord]) -> O
 fn refresh_task_status(repo: &Path, change_id: &ChangeId) {
     match crate::plans::refresh_change(repo, change_id) {
         Ok(refresh) if refresh.changes_parsed > 0 && refresh.malformed == 0 => {}
-        Ok(_) => crate::warn_err!("TASK_REIMPORT_INCOMPLETE", "canon tasks done: WARN the change `{}` did not re-import cleanly; run `canon ingest-plans` to see why", change_id.as_str()),
-        Err(e) => crate::warn_err!("TASK_STATUS_NOT_REFRESHED", "canon tasks done: WARN the task status record was not refreshed ({e}); run `canon ingest-plans` so `canon query --kind task` matches the plan"),
+        Ok(_) => crate::warn_err!("TASK_REIMPORT_INCOMPLETE", "canon tasks done: WARN the change `{}` did not re-import cleanly; {}", change_id.as_str(), crate::served::or("run `canon ingest-plans` to see why", "whoever runs the server reads why")),
+        Err(e) => crate::warn_err!("TASK_STATUS_NOT_REFRESHED", "canon tasks done: WARN the task status record was not refreshed ({e}); {} so `canon query --kind task` matches the plan", crate::served::or("run `canon ingest-plans`", "whoever runs the server re-imports the change")),
     }
 }
 
@@ -1994,7 +2289,10 @@ impl StagedOutcome {
     /// already moved (dogfood eval 3 H2).
     pub(crate) fn landed(&self, staged: &str) -> String {
         match self {
-            Self::Promoted { target } => format!("wrote {target}"),
+            Self::Promoted { target } => crate::served::wrote(target),
+            Self::Staged | Self::Refused if crate::served::served() => {
+                "staged the record".to_string()
+            }
             Self::Staged | Self::Refused => format!("staged {staged}"),
         }
     }

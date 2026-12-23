@@ -20,6 +20,7 @@ use crate::cli::finding::FindingCommand;
 use crate::cli::policy::PolicyCommand;
 use crate::cli::review::ReviewCommand;
 use crate::cli::scenario::ScenarioCommand;
+use crate::cli::text::TextCommand;
 use crate::cli::workflow::WorkflowCommand;
 use crate::cli::DivergenceCliCommand;
 use crate::cli::{Cli, Command};
@@ -164,6 +165,15 @@ pub fn refusal(
                 args.author.session_id.as_ref(),
             ),
         ),
+        Command::Text {
+            action: TextCommand::Put(args),
+        } => (
+            "canon texts put",
+            crate::authors::check_arguments(
+                args.author.actor.as_deref(),
+                args.author.session_id.as_ref(),
+            ),
+        ),
         Command::Policy {
             action: PolicyCommand::Approve(args),
         } => (
@@ -210,6 +220,23 @@ pub fn refusal(
             ),
         ),
         Command::Change { action } => match action {
+            ChangeCommand::Get(_) | ChangeCommand::List(_) => return None,
+            ChangeCommand::Link(args) => (
+                "canon changes link",
+                crate::links::check_url(&args.url).and_then(|()| {
+                    crate::authors::check_arguments(
+                        args.author.actor.as_deref(),
+                        args.author.session_id.as_ref(),
+                    )
+                }),
+            ),
+            ChangeCommand::Unlink(args) => (
+                "canon changes unlink",
+                crate::authors::check_arguments(
+                    args.author.actor.as_deref(),
+                    args.author.session_id.as_ref(),
+                ),
+            ),
             ChangeCommand::Defer(args) => (
                 "canon changes defer",
                 crate::relay::check_arguments(

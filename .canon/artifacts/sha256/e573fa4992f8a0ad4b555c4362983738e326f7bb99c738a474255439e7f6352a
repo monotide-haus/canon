@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="nextest-run" tests="3" skipped="0" failures="0" errors="0" uuid="27079381-77c0-4411-8bd4-9471424196e7" timestamp="2026-12-23T22:23:27.437+00:00" time="0.743">
+    <testsuite name="canon-cli::authoring_skills_subject_lifecycle" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="skills_install_21_only_the_seven_human_acts_name_no_agent_role" classname="canon-cli::authoring_skills_subject_lifecycle" timestamp="2026-12-23T22:23:27.443+00:00" time="0.587" />
+    </testsuite>
+    <testsuite name="canon-cli::record_format_058b" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="format_stages_01_first_run_says_a_second_run_follows_and_the_second_run_migrates_the_ledger" classname="canon-cli::record_format_058b" timestamp="2026-12-23T22:23:27.443+00:00" time="0.736" />
+        <testcase name="format_journal_02_external_mutation_and_invalid_recovery_refuse_with_journal_mismatch" classname="canon-cli::record_format_058b" timestamp="2026-12-23T22:23:27.443+00:00" time="0.736" />
+    </testsuite>
+</testsuites>

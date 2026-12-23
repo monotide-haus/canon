@@ -232,7 +232,7 @@ pub fn canon_in(dir: &Path, home: &Path, args: &[String], envs: &[(&str, &str)])
         .env("CANON_ACTOR", "grammar-tests")
         .env("HOME", home)
         .env("CANON_SKILLS_SOURCE", repo_root().join("canon/skills"));
-    // a credential `remote login` keeps goes to the scratch home, whatever the caller's XDG_CONFIG_HOME says
+    // a credential `login` keeps goes to the scratch home, whatever the caller's XDG_CONFIG_HOME says
     command.env("XDG_CONFIG_HOME", home.join(".config"));
     for (key, value) in envs {
         command.env(key, value);
@@ -240,17 +240,14 @@ pub fn canon_in(dir: &Path, home: &Path, args: &[String], envs: &[(&str, &str)])
     output_with_example_stdin(&mut command, args)
 }
 
-/// The token an example of `remote login --token-stdin` pipes in.
+/// The token an example of `login --token-stdin` pipes in.
 pub const EXAMPLE_TOKEN: &str = "0123456789abcdef0123456789abcdef01234567";
 
-/// The output of `command`, the canon call `args`: `remote login` reads its token from stdin, so the call gets
+/// The output of `command`, the canon call `args`: `login` reads its token from stdin, so the call gets
 /// [`EXAMPLE_TOKEN`] there; any other call gets an empty stdin.
 pub fn output_with_example_stdin(command: &mut Command, args: &[String]) -> Output {
     use std::io::Write as _;
-    let login = args
-        .iter()
-        .position(|arg| arg == "remote")
-        .is_some_and(|at| args.get(at + 1).is_some_and(|next| next == "login"));
+    let login = args.first().is_some_and(|word| word == "login");
     if !login {
         return command.output().expect("spawn the canon binary");
     }
@@ -747,6 +744,8 @@ pub fn prepare_report_example(repo: &Path, home: &Path, operation: &str) {
             "test-results.xml",
             "<testsuite><testcase name=\"auth.login.01 signs in\"/></testsuite>",
         ),
+        "files.get" => put(repo, ".canon/changes/add-login/receipt.json", "{}\n"),
+        "files.put" => put(repo, "out/receipt.json", "{}\n"),
         "migrate-revert" => {
             let ignore = std::fs::read_to_string(repo.join(".gitignore")).unwrap();
             put(

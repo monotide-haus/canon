@@ -11,12 +11,14 @@
 //!   `set_aside`, and `scenario_state`-closed scenarios. For every attachment carrying
 //!   `test_file: Some(rel_path)`, it verifies `rel_path` stays inside the repository, exists as a
 //!   regular file, and still contains `test_symbol` when present, emitting
-//!   [`FailureClass::StaleEvidence`] otherwise.
+//!   [`FailureClass::StaleEvidence`] otherwise. On a server the file is the one the commit it judges
+//!   holds ([`canon_store::code_commit`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Component, Path, PathBuf};
 
 use canon_model::{EvidenceRecord, EvidenceVerdict, ProjectId, ScenarioId, ScenarioState};
+use canon_store::code_commit;
 use canon_store::fold_latest_by_key;
 use chrono::{DateTime, Utc};
 
@@ -202,6 +204,7 @@ impl GateCheck for TestTargetCheck {
         let repo = &ctx.ctx.repo;
         let canonical_repo = repo.canonicalize().ok();
         let mut content_cache: HashMap<PathBuf, Option<String>> = HashMap::new();
+        let mut committed: HashMap<&str, bool> = HashMap::new();
         let mut violations = Vec::new();
 
         for (subject, record) in green {
@@ -219,9 +222,21 @@ impl GateCheck for TestTargetCheck {
                     .as_deref()
                     .map_or_default(|c| format!(" (case `{c}`)"));
 
-                let Some(resolved) =
+                // Keyed as the file would lie in a checkout, so its text is read once however many cells bind it.
+                let in_commit = *committed.entry(rel_path).or_insert_with(|| {
+                    let held = code_commit::committed(repo, rel_path).ok().flatten();
+                    if let Some(bytes) = held {
+                        content_cache.insert(repo.join(rel_path), String::from_utf8(bytes).ok());
+                        return true;
+                    }
+                    false
+                });
+                let resolved = if in_commit {
+                    Some(repo.join(rel_path))
+                } else {
                     resolve_safe_repo_file(repo, canonical_repo.as_deref(), rel_path)
-                else {
+                };
+                let Some(resolved) = resolved else {
                     violations.push(Violation::new(
                         FailureClass::StaleEvidence,
                         subject.clone(),

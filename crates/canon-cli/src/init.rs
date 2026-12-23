@@ -1119,12 +1119,7 @@ pub fn run_check_config(repo: &Path, json: bool) -> u8 {
                 report.push_str("[FAIL] storage: attachments is lfs but .canon/artifacts/.gitattributes lacks the filter line; fix: `canon migrate`\n");
             }
             attachments => report.push_str(&format!(
-                "[PASS] storage (mode: {}, attachments: {})\n",
-                if config.is_remote() {
-                    "remote"
-                } else {
-                    "local"
-                },
+                "[PASS] storage (mode: local, attachments: {})\n",
                 attachments.as_str()
             )),
         },

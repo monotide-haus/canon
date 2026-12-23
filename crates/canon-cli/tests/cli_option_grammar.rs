@@ -65,6 +65,7 @@ const PLACEHOLDERS: &[&str] = &[
     "LIMIT",
     "MEANING",
     "SHA256",
+    "PULL_REQUEST",
     "JSON|FILE|-",
     "FORMAT:PATH", // used by table rows
     "COLLECTION",
@@ -96,8 +97,8 @@ const NO_REPO: &[&str] = &[
     "regime-show",
     "skills get",
     "skills list",
-    "remote login",
-    "remote logout",
+    "login",
+    "logout",
 ];
 
 /// Short aliases the grammar allows; `-h` and `-V` are clap's own, `-o` is `--output`.

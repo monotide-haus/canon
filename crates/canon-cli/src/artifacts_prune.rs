@@ -394,12 +394,12 @@ fn store_blobs(repo: &Path) -> Result<BTreeMap<String, Blob>, CliError> {
     let mut blobs: BTreeMap<String, Blob> = BTreeMap::new();
     let (local, _) = local_blobs(repo).map_err(|e| {
         let message = format!("cannot read the artifact store: {e}");
-        crate::artifacts::store_refusal(&ArtifactStoreError::Io(e), message).hint(atip::Hint::text("check that .canon/artifacts/sha256 is a readable directory, then run the command again"))
+        crate::artifacts::store_refusal(&ArtifactStoreError::Io(e), message).hint(atip::Hint::text(crate::served::operators("check that .canon/artifacts/sha256 is a readable directory, then run the command again")))
     })?;
     for blob in local {
         let bytes = std::fs::metadata(&blob.path).map(|meta| meta.len()).map_err(|e| {
             let message = format!("cannot read {}: {e}", blob.path.display());
-            crate::artifacts::store_refusal(&ArtifactStoreError::Io(e), message).hint(atip::Hint::text("check that .canon/artifacts/sha256 is a readable directory, then run the command again"))
+            crate::artifacts::store_refusal(&ArtifactStoreError::Io(e), message).hint(atip::Hint::text(crate::served::operators("check that .canon/artifacts/sha256 is a readable directory, then run the command again")))
         })?;
         blobs.insert(
             blob.digest.clone(),
@@ -465,7 +465,7 @@ pub fn run_prune(
         Ok(temps) => temps,
         Err(e) => {
             let message = format!("cannot read the artifact store: {e}");
-            return crate::artifacts::store_refusal(&ArtifactStoreError::Io(e), message).hint(atip::Hint::text("check that .canon/artifacts/sha256 is a readable directory, then run the command again")).emit("canon artifacts prune", json);
+            return crate::artifacts::store_refusal(&ArtifactStoreError::Io(e), message).hint(atip::Hint::text(crate::served::operators("check that .canon/artifacts/sha256 is a readable directory, then run the command again"))).emit("canon artifacts prune", json);
         }
     };
     let temp_bytes: u64 = temps.iter().map(|temp| temp.bytes).sum();
@@ -556,7 +556,9 @@ pub fn run_prune(
                 bytes: temp.bytes,
             })
             .collect(),
-        git_note: (!temps.is_empty()).then(|| TEMP_GIT_NOTE.to_string()),
+        // nothing follows from it for a server's caller, who has no commit to take a file out of
+        git_note: (!temps.is_empty() && !crate::served::served())
+            .then(|| TEMP_GIT_NOTE.to_string()),
     };
     let mut kept_reasons: BTreeMap<String, usize> = BTreeMap::new();
     for blob in &kept {
@@ -697,12 +699,14 @@ pub fn run_prune(
         keep.bytes,
         canon_model::paths::ARTIFACTS_SHA256_DIR
     );
-    if done.blobs > 0 {
+    if done.blobs > 0 && !crate::served::served() {
         crate::say!(json, "commit the removal of {} blob(s) from {}/ with the ledger; they stay in git history until the repo owner shrinks it", done.blobs, canon_model::paths::ARTIFACTS_SHA256_DIR);
     }
     if done_temps.files > 0 {
         crate::say!(json, "deleted {} stale temp file(s) ({} bytes) a write that died left; they were no finished blobs, so no record changed", done_temps.files, done_temps.bytes);
-        crate::say!(json, "{TEMP_GIT_NOTE}");
+        if !crate::served::served() {
+            crate::say!(json, "{TEMP_GIT_NOTE}");
+        }
     }
     if doomed.is_empty() && temps.is_empty() {
         crate::json_out::mark_unchanged();

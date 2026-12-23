@@ -332,7 +332,7 @@ fn read_states(registry: &Store) -> Result<Vec<ScenarioState>, CliError> {
                     "a stored scenario_state record is malformed: {e}"
                 ))
                 .hint(atip::Hint::text(
-                    "fix or remove the malformed record in `.canon/ledger/kind=scenario_state/`, then run the command again",
+                    crate::served::or("fix or remove the malformed record in `.canon/ledger/kind=scenario_state/`, then run the command again", "the server keeps that record: whoever runs the server repairs it"),
                 ))
             })
         })
@@ -346,9 +346,11 @@ fn load_context(root: &Path) -> Result<GateContext, CliError> {
         Utc::now(),
     )
     .map_err(|e| {
-        crate::read_cause::config_error(e.to_string()).hint(atip::Hint::text(
-            "fix canon.yaml (`canon init-check` names the problem), then run the command again",
-        ))
+        crate::read_cause::config_error(e.to_string()).hint(atip::Hint::text(format!(
+            "fix {}{}, then run the command again",
+            crate::served::place("canon.yaml", "canon.yaml"),
+            crate::served::or(" (`canon init-check` names the problem)", "")
+        )))
     })
 }
 
@@ -586,7 +588,7 @@ fn execute(
         )
         .reason("FORKED_STATE")
         .hint(atip::Hint::text(
-            "inspect `.canon/ledger/kind=scenario_state/` and remove the conflicting duplicate before recording another decision",
+            crate::served::operators("inspect `.canon/ledger/kind=scenario_state/` and remove the conflicting duplicate before recording another decision"),
         )));
     }
 
@@ -624,9 +626,10 @@ fn execute(
                 ),
             )
             .field("/id")
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::or(
                 "check the scenario id against `.feature` files or `canon query --kind evidence`",
-            )));
+                "check the scenario id against `canon query --kind evidence` or the feature texts (`canon texts list`, then `canon texts get <id>`)",
+            ))));
         }
 
         // 3. Supersede-specific validations: no self-supersede, every replacement active, no cycles.
@@ -805,10 +808,10 @@ fn execute(
             persisted.map_err(|e| {
                 let message = format!("failed to record scenario_state: {e}; nothing was written");
                 crate::cli_error::refused(crate::read_cause::write_code_of_text(&message), message)
-                    .hint(atip::Hint::text(format!(
+                    .hint(atip::Hint::text(crate::served::operators(&format!(
                         "check that the ledger directory is writable, then run `{}` again",
                         leaf.command()
-                    )))
+                    ))))
             })?;
             tolerance.say(leaf.command());
             (stored, now)
@@ -826,7 +829,11 @@ fn execute(
     if gitignored {
         crate::json_out::warn(
             "SCENARIO_STATE_GITIGNORED",
-            "`.gitignore` ignores `.canon/ledger/kind=scenario_state/`; add `!.canon/ledger/kind=scenario_state/` so other checkouts and CI see this decision".to_string(),
+            crate::served::or(
+                "`.gitignore` ignores `.canon/ledger/kind=scenario_state/`; add `!.canon/ledger/kind=scenario_state/` so other checkouts and CI see this decision",
+                "the server's repository ignores its records of scenario decisions; whoever runs the server removes that ignore rule",
+            )
+            .to_string(),
         );
     }
 
@@ -906,10 +913,13 @@ fn execute(
             report.approver, report.reason
         ));
         if feature_present {
-            out.push_str("  note: scenario lines are still in `.feature`; you may delete them and run `canon inventory sync`\n");
+            out.push_str(&format!("  note: scenario lines are still in `.feature`; you may delete them{} and run `canon inventory sync`\n", crate::served::within(".canon/specs")));
         }
         if gitignored {
-            out.push_str("  warning (SCENARIO_STATE_GITIGNORED): `.gitignore` ignores `.canon/ledger/kind=scenario_state/`; add `!.canon/ledger/kind=scenario_state/`\n");
+            out.push_str(crate::served::or(
+                "  warning (SCENARIO_STATE_GITIGNORED): `.gitignore` ignores `.canon/ledger/kind=scenario_state/`; add `!.canon/ledger/kind=scenario_state/`\n",
+                "  warning (SCENARIO_STATE_GITIGNORED): the server's repository ignores its records of scenario decisions; whoever runs the server removes that ignore rule\n",
+            ));
         }
         for line in after.lines() {
             out.push_str(&format!("{line}\n"));

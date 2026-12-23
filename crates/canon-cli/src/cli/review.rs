@@ -55,6 +55,9 @@ pub struct ReviewBriefArgs {
     /// The digest of the brief the reviewer read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed; needed only for a text shown elsewhere. Without it the review binds to the text `canon briefs get <change> --body` showed the reviewing session. A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused
     #[arg(long = "digest", value_name = "DIGEST")]
     pub digest: Option<String>,
+    /// The commit the reviewer had before them, as the review's pin: any git revision; the full sha is recorded. Outside git, or with no commit, the command refuses (COMMIT_REQUIRED)
+    #[arg(long, value_name = "REV", default_value = crate::git_rev::DEFAULT_REV)]
+    pub rev: String,
     /// The human's decision that lets a round past the policy's review round cap (`reviews.max_rounds`) be written: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL. Stored with the actor as `plan.escalation`; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded is refused with or without it
     #[arg(long, value_name = "REF", value_parser = crate::round_cap::parse_escalation)]
     pub escalation: Option<String>,

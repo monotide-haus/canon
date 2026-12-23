@@ -43,10 +43,9 @@ const WRITES_NO_RECORDS: &[&str] = &[
     "prompts create",
     "export",
     "tasks done",
-    // remote mode (0.51): they write only the user's credentials file
-    "remote login",
-    "remote logout",
-    "remote exchange",
+    // they write only the user's credentials file
+    "login",
+    "logout",
 ];
 
 /// What a 0.29 repo holds.
@@ -84,8 +83,12 @@ impl Found {
     /// The warning of a read command and the reason of a refused write.
     pub fn message(&self) -> String {
         format!(
-            "this repo's ledger is laid out by canon 0.29 ({}); canon 0.30 does not use those files for any judgement. Hint: run `canon migrate --json` to preview the move (a bare run only previews; `--commit --plan-digest <digest>` applies it)",
-            self.what()
+            "this repo's ledger is laid out by canon 0.29 ({}); canon 0.30 does not use those files for any judgement. {}",
+            self.what(),
+            crate::served::or(
+                "Hint: run `canon migrate --json` to preview the move (a bare run only previews; `--commit --plan-digest <digest>` applies it)",
+                "Whoever runs the server upgrades the repository",
+            )
         )
     }
 }
@@ -228,7 +231,7 @@ pub fn refuse_write(command_tree: &clap::Command, parsed: &clap::ArgMatches) -> 
         .flatten()
         .copied()
         .unwrap_or(false);
-    let error = crate::cli_error::refused("LAYOUT_MIGRATION_REQUIRED", found.message()).hint(atip::Hint::text("run `canon migrate --json` to preview the move, then `canon migrate --commit --plan-digest <digest>`; nothing was written"));
+    let error = crate::cli_error::refused("LAYOUT_MIGRATION_REQUIRED", found.message()).hint(atip::Hint::text(crate::served::or("run `canon migrate --json` to preview the move, then `canon migrate --commit --plan-digest <digest>`; nothing was written", "whoever runs the server upgrades the repository; nothing was written")));
     Some(ExitCode::from(
         error.emit(&format!("canon {command}"), json),
     ))

@@ -35,6 +35,7 @@ pub mod skills;
 pub mod strategy;
 pub mod subject;
 pub mod task;
+pub mod text;
 pub mod top;
 pub mod workflow;
 
@@ -57,7 +58,6 @@ pub use plugin::PluginCommand;
 pub use policy::PolicyCommand;
 pub use prompt::PromptCommand;
 pub use regime::RegimeCommand;
-pub use remote::RemoteCommand;
 pub use report::ReportCommand;
 pub use review::ReviewCommand;
 pub use roadmap::{RoadmapCheckArgs, RoadmapCommand};
@@ -66,6 +66,7 @@ pub use skills::SkillsCommand;
 pub use strategy::StrategyCommand;
 pub use subject::SubjectCommand;
 pub use task::TaskCommand;
+pub use text::{FileCommand, TextCommand};
 pub use top::*;
 pub use workflow::WorkflowCommand;
 
@@ -101,7 +102,6 @@ fn command_without_negatives() -> clap::Command {
     let root = Cli::command()
         .subcommand(atip::project::schema_command())
         .subcommand(skills);
-    let root = crate::remote::with_branch_argument(root);
     atip::project::point_help_at_schema(root, "canon", atip::doc::Level::L2)
 }
 
@@ -126,6 +126,12 @@ Examples:
   canon demo-init           Scaffold a throwaway demo repo to try the evidence loop
   canon format spec         Validate a spec corpus
   canon gate check          Run the evidence gate
+
+On a canon server:
+  With `--server <URL> --repository <owner>/<name>` on any command, `CANON_SERVER` and
+  `CANON_REPOSITORY` set, or a `remote:` block (`url`, `repository`) in canon.yaml, a
+  command works on that repository of the server and needs no checkout and no git.
+  `canon login` keeps the token for a server.
 
 Learn more:
   Use `canon <command> --help` for details on any command.
@@ -267,6 +273,18 @@ pub enum Command {
     Brief {
         #[command(subcommand)]
         action: BriefCommand,
+    },
+    /// Read and save the repository's texts: briefs, feature files, workflow definitions and settings files
+    #[command(name = "texts")]
+    Text {
+        #[command(subcommand)]
+        action: TextCommand,
+    },
+    /// The files a change holds beside its brief
+    #[command(name = "files")]
+    File {
+        #[command(subcommand)]
+        action: FileCommand,
     },
     /// Index a validated .feature corpus into the scenario ledger
     Inventory {
@@ -415,14 +433,14 @@ pub enum Command {
         #[command(subcommand)]
         action: LedgerCommand,
     },
-    /// Remote mode: the records in a records repository of a canon server, `.canon/` its local copy
+    /// Keep a token for a canon server, read from stdin
     #[command(
-        after_help = "Examples:\n  canon remote get\n  canon remote login --url https://canon.example.com --token-stdin < token.txt\n  canon remote enable --url https://canon.example.com\n  canon remote sync\n  canon remote publish\n  canon remote land --from-ci\n\nIn remote mode (`storage.mode: remote` in canon.yaml) every record write is one commit\npushed to the records branch of the product branch before the command answers; reads\nfetch for two seconds and answer from the copy when the server is slow."
+        after_help = "Examples:\n  canon login --server https://canon.example.com --token-stdin < token.txt\n\nThe token is kept per server in canon/credentials.json of the user's configuration directory, mode 0600."
     )]
-    Remote {
-        #[command(subcommand)]
-        action: RemoteCommand,
-    },
+    Login(remote::LoginArgs),
+    /// Forget the token kept for a canon server
+    #[command(after_help = "Examples:\n  canon logout --server https://canon.example.com")]
+    Logout(remote::LogoutArgs),
     /// Run canon's built-in fixture self-tests
     Selftest(SelftestArgs),
     /// Write the shell completion script for canon (bash, zsh or fish)

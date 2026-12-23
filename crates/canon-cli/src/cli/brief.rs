@@ -24,6 +24,20 @@ pub enum BriefCommand {
         after_help = "Examples:\n  canon briefs approve add-login --approver Ana --note 'Go. Ship the failure flow too.'\n  canon briefs approve add-login add-search fix-sync --approver Ana --note 'All three, go.'\n  canon briefs approve add-login --as orchestrator --actor impl-1 --delegated\n  canon briefs approve add-login --as orchestrator --actor impl-1 --delegated --note 'Read it. Matches the design.'\n\nSeveral ids take one name, one answer and one timestamp. Every id is checked\nfirst; one refused id refuses the call (the first refused id's code, with a\ndetail for each) and nothing is\nwritten. Writes `Approved: <who> <when> — \"<words>\" (code tree <id>) (brief sha256:<digest>)` into the\nbrief (the digest covers the brief without its `Approved:` lines; the code tree is the work\ntree's as it is now, uncommitted code included, and is left out outside git or with no commit: a\nchore whose approval saw the code tree that is still the current one asks for no evidence) and records\n`canon policy approve` in the same call. Edit the brief afterwards and it reads as\nnot approved (BRIEF_APPROVAL_STALE) until a human answers again and this\nruns again. Run it only from the human's answer, with their words as --note.\n\n--delegated is the one call an agent makes when the owner delegated the approval in\n.canon/policy.yaml (`delegation:`): canon checks the entry and that the policy is approved. Under\n`requires: clean-plan-review` the brief's latest plan review is an approve by another actor with no\nopen blocker. Under `requires: approver-reading` no review is needed: --note carries your own words,\nand an open review only warns. It then writes\n`Approved: <owner> <when> — \"<words>\" (delegated to <role> <actor> under policy <digest> after review <id>) …`,\nwith `after own reading` when no review was needed. It records no policy approval."
     )]
     Approve(BriefApproveArgs),
+    /// List every change's brief: waiting, approved or edited since its approval, and its open findings
+    #[command(after_help = "Examples:\n  canon briefs list --json")]
+    List(BriefListArgs),
+}
+
+/// The flags of `briefs list`.
+#[derive(Debug, Args)]
+pub struct BriefListArgs {
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[command(flatten)]
+    pub page: crate::paging::PageFlags,
+    #[arg(from_global)]
+    pub json: bool,
 }
 
 /// The flags of `briefs get`.
@@ -85,7 +99,7 @@ pub struct BriefApproveArgs {
     /// With --relayed-via or --delegated, the agent's actor id (default: the CANON_ACTOR environment variable)
     #[arg(long, env = "CANON_ACTOR", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
     pub actor: Option<String>,
-    /// The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it
+    /// The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it. A person who approves in their own name may give it, as a click on a page does: the approval is refused (BRIEF_PAGE_STALE) when the brief has changed since
     #[arg(long = "digest", value_name = "DIGEST")]
     pub digests: Vec<String>,
     /// Approve under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a human's answer: the declared role (--as or CANON_ROLE) must hold a `brief-approve` entry. Under `requires: clean-plan-review` the latest plan review of each brief (`canon reviews brief`) must be an `approve` by another actor with no open blocker finding; under `requires: approver-reading` your own reading is enough, said with --note. Takes no --approver, --relayed-via or --relay-ref; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written

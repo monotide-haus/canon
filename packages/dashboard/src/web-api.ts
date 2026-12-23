@@ -1,0 +1,222 @@
+// What the server's calls under `/web/api/` answer (crates/canon-server/src/web.rs): canon's own report of the
+// operation, in its envelope. Only the fields the pages draw are named.
+
+import type { Section } from "./briefs-render";
+
+export interface Me {
+  /** The listed name of an approver, else the person's sign-on id. */
+  name: string;
+  email: string | null;
+  mayApprove: boolean;
+  /** The listed names of those who may approve. */
+  approvers: string[];
+  /** `owner/name`. */
+  repositories: string[];
+}
+
+export type BriefStatus = "waiting" | "approved" | "edited" | "deferred" | "dropped" | "unreadable";
+
+export interface BriefRow {
+  change: string;
+  title?: string;
+  status: BriefStatus;
+  approver?: string;
+  at?: string;
+  openFindings: number;
+  openBlockers: number;
+  openShouldFix: number;
+}
+
+export interface BriefList {
+  complete: boolean;
+  briefs: BriefRow[];
+}
+
+export type PartState = "present" | "missing" | "unreadable";
+
+export interface Part<T> {
+  state: PartState;
+  items: T[];
+}
+
+export interface Actor {
+  agent_id: string;
+}
+
+export interface FindingRecord {
+  at: string;
+  actor: Actor;
+  round: number;
+  seq: number;
+  severity: string;
+  disposition: string;
+  reviewer: string;
+  summary: string;
+  file_ref?: string;
+}
+
+export interface ReviewRecord {
+  at: string;
+  actor: Actor;
+  reviewer: string;
+  scenario_id?: string;
+  change_id?: string;
+  outcome?: string;
+  plan?: { round: number; verdict: string; digest: string };
+}
+
+export interface EvidenceRecord {
+  at: string;
+  actor: Actor;
+  scenario_id?: string;
+  verification?: string;
+  validation?: string;
+  verdict?: string;
+}
+
+export interface RecordItem<R> {
+  id: string;
+  commit?: string;
+  freshness?: "current" | "stale" | "unknown";
+  record: R;
+}
+
+export interface Blocker {
+  line: number;
+  message: string;
+}
+
+export interface FileEntry {
+  /** What `files.get` takes: the name with `/` written `~`. */
+  id: string;
+  name: string;
+  state: PartState;
+  bytes?: number;
+}
+
+export interface Link {
+  url: string;
+  kind: "pullRequest" | "branch" | "commit";
+}
+
+export interface ChangeView {
+  change: string;
+  title?: string;
+  /** Where the brief stands, as the list shows it. */
+  status: BriefStatus;
+  /** False when any part is there and cannot be read: such a change is read again, not judged. */
+  complete: boolean;
+  links: Part<Link>;
+  brief: {
+    state: PartState;
+    approvalDigest?: string;
+    body?: string;
+    blockers: Blocker[];
+    sections: Section[];
+  };
+  approval: { state: PartState; approver?: string; at?: string; current: boolean };
+  reviews: Part<RecordItem<ReviewRecord>>;
+  findings: Part<RecordItem<FindingRecord>>;
+  evidence: Part<RecordItem<EvidenceRecord>>;
+  files: Part<FileEntry>;
+}
+
+interface Envelope<T> {
+  data?: T;
+  error?: { code: string; message: string };
+}
+
+/** Why a call brought nothing to draw. */
+export type Failure =
+  /** The sign-on ran out: the server said so, or the sign-on in front of it sent the call elsewhere. */
+  | "signed-out"
+  /** No answer of the server's came back, so what the call did is not known. */
+  | "unanswered"
+  /** The server refused the call: nothing was done. */
+  | "refused";
+
+export class Failed extends Error {
+  constructor(
+    readonly kind: Failure,
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const RELOADED = "canon.signon-reload";
+
+/**
+ * A read that finds the sign-on expired loads the page again, which is how the sign-on in front of the server gets a
+ * new token. Once: when that happens again right after, it is shown.
+ */
+function reloadForSignOn(): boolean {
+  const last = Number(sessionStorage.getItem(RELOADED) ?? 0);
+  if (Date.now() - last < 30_000) return false;
+  sessionStorage.setItem(RELOADED, String(Date.now()));
+  window.location.reload();
+  return true;
+}
+
+/** How long a call waits for its answer. */
+const ANSWER_MS = 30_000;
+
+const NO_ANSWER = "The server did not answer.";
+
+/** `reloads`: whether an expired sign-on loads the page again by itself; never for a call a person made. */
+async function call<T>(path: string, init?: RequestInit, reloads = !init): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers: { accept: "application/json", ...init?.headers },
+      // the sign-on in front of the server may answer with a redirect to its own page: a call must not follow it
+      redirect: "manual",
+      signal: AbortSignal.timeout(ANSWER_MS),
+    });
+  } catch {
+    throw new Failed("unanswered", 0, "NO_ANSWER", NO_ANSWER);
+  }
+  if (response.type === "opaqueredirect" || response.status === 401) {
+    // the page is going away: nothing more is drawn
+    if (reloads && reloadForSignOn()) return new Promise<T>(() => {});
+    throw new Failed("signed-out", 401, "AUTHENTICATION_REQUIRED", "Sign in again to go on.");
+  }
+  const answer = (await response.json().catch(() => ({}))) as Envelope<T>;
+  if (response.ok && answer.data !== undefined) return answer.data;
+  // a 4xx is the server's refusal; a fault or an answer that is not its own leaves the outcome unknown
+  throw new Failed(
+    response.status >= 400 && response.status < 500 ? "refused" : "unanswered",
+    response.status,
+    answer.error?.code ?? "UNKNOWN",
+    answer.error?.message ?? NO_ANSWER,
+  );
+}
+
+const repositoryPath = (repository: string) =>
+  `/web/api/repos/${repository.split("/").map(encodeURIComponent).join("/")}`;
+
+const changePath = (repository: string, change: string) =>
+  `${repositoryPath(repository)}/changes/${encodeURIComponent(change)}`;
+
+export const readMe = () => call<Me>("/web/api/me");
+
+export const readBriefs = (repository: string) =>
+  call<BriefList>(`${repositoryPath(repository)}/briefs`);
+
+/** `reloads` as in every read; a re-read after a press does not load the page away from its answer. */
+export const readChange = (repository: string, change: string, reloads = true) =>
+  call<ChangeView>(changePath(repository, change), undefined, reloads);
+
+export const fileHref = (repository: string, change: string, id: string) =>
+  `${changePath(repository, change)}/files/${encodeURIComponent(id)}`;
+
+/** Approve the brief the page shows: `digest` is the one it was read with. */
+export const approveBrief = (repository: string, change: string, digest: string) =>
+  call<unknown>(`${changePath(repository, change)}/approve`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ digest }),
+  });

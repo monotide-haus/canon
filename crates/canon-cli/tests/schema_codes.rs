@@ -222,6 +222,11 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // `CHANGED_CODE`, picked by `evidence add`'s brief refusal.
     ("brief.rs", &["evidence add", "evidence audit"]),
     ("brief_approve.rs", &["briefs approve"]),
+    // `write_failed` and `not_found`: the writers of a change's own files.
+    (
+        "change_read.rs",
+        &["changes link", "changes unlink", "files put"],
+    ),
     // `required_now`: the refusal of a `canon.yaml` that cannot be read or parsed, made through `bind` and `Judge::new`. A
     // caller that only words it (`status`, `migrate`, the gate) gives no code.
     (
@@ -276,7 +281,12 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("divergence.rs", &["divergences"]),
     ("evidence.rs", &["evidence add", "evidence audit"]),
     ("finding.rs", &["findings create", "findings close"]),
+    ("files.rs", &["files put"]),
     ("finding_settle.rs", &["findings settle"]),
+    // A record that does not read: the writers of links, and `changes list` through the pull request it asks about.
+    ("links.rs", &["changes link", "changes unlink"]),
+    ("write_log.rs", &["changes link", "changes unlink"]),
+    ("texts.rs", &["texts put"]),
     // `COMMIT_REQUIRED`: `git_rev::bind` refuses the leaves that take a commit option (`--rev`, `--resolution-rev`, `--introduced-rev`).
     (
         "git_rev.rs",
@@ -1200,15 +1210,15 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
                         }
                         None => leaves_under(&command),
                     },
-                    // remote mode (0.51): the refusals are built in helpers that the remote leaves share and that `main` runs before
-                    // a records command (`remote::write::codes_of`), and emitted by `run/remote.rs` or `main`; a code goes to those of
-                    // these leaves that declare it, and one none of them declares is attributed to no command
+                    // canon as a client (0.63): the refusals are built in helpers that every command shares which may work on a server
+                    // (`remote::client::codes_of`), some of them also `login` and `logout`; a code goes to those that declare it, and
+                    // one none of them declares is attributed to no command
                     None if name.starts_with("remote/") => META
                         .iter()
                         .map(|m| m.path)
                         .filter(|leaf| {
-                            (leaf.starts_with("remote ")
-                                || canon_cli::remote::write::codes_of(leaf).contains(code))
+                            (matches!(*leaf, "login" | "logout")
+                                || canon_cli::remote::client::codes_of(leaf).contains(code))
                                 && declares(leaf, code)
                         })
                         .collect(),
@@ -1262,12 +1272,12 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
                 .insert("BATCH_INCOMPLETE");
         }
     }
-    // The refusals remote mode (0.51) gives a records command before it runs (`remote::write::begin_for_call`, run by `main`).
+    // What a command can answer because it may work on a canon server (`remote::client::answer`, run by `main`).
     for leaf in META {
         table
             .get_mut(leaf.path)
             .expect("leaf has a row")
-            .extend(canon_cli::remote::write::codes_of(leaf.path));
+            .extend(canon_cli::remote::client::codes_of(leaf.path));
     }
     // `LAYOUT_MIGRATION_REQUIRED` (`old_layout::refuse_write`, run by `main` before the command): every leaf that writes records.
     for leaf in META

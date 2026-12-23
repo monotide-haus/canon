@@ -44,6 +44,7 @@ use canon_model::{
     RecordKind, RoleId, ScenarioId, Subject, SubjectId, SubjectStatus,
 };
 use canon_policy::SchemaRegistry;
+use canon_store::code_commit;
 use canon_store::git::GitCall;
 use canon_store::git_tier::SharedRead;
 use canon_store::snapshot::Snapshot;
@@ -486,14 +487,9 @@ pub fn shipped(
 /// to the brief at `path`; `Ok(None)` when no commit did. Every git call goes through [`canon_store::git`].
 fn committed_first_approval(repo: &Path, path: &str) -> Result<Option<DateTime<Utc>>, String> {
     let out = match GitCall::new(repo)
-        .args([
-            "log",
-            "--reverse",
-            "--format=%H",
-            "-G^Approved:",
-            "--",
-            path,
-        ])
+        .args(["log"])
+        .args(code_commit::records_ref())
+        .args(["--reverse", "--format=%H", "-G^Approved:", "--", path])
         .run()
     {
         Ok(out) => out,
@@ -728,7 +724,10 @@ fn refuse_shipped(repo: &Path, ctx: &GateContext, change: &ChangeId) -> Result<(
     let id = change.as_str();
     let unreadable = |why: String| {
         crate::cli_error::refused("CHANGE_CONFLICT", format!("cannot tell whether change `{id}` shipped, so it is treated as shipped: {why}"))
-            .reason("SHIPPED").hint(atip::Hint::text("a shipped change is not closed; if the history is only short (a shallow clone), run `git fetch --unshallow` and call again, otherwise write a new change that removes the behavior (`canon changes create --id <slug> --subject <id> --title <title>`, naming this change in its `Source:`)"))
+            .reason("SHIPPED").hint(atip::Hint::text(crate::served::or(
+                "a shipped change is not closed; if the history is only short (a shallow clone), run `git fetch --unshallow` and call again, otherwise write a new change that removes the behavior (`canon changes create --id <slug> --subject <id> --title <title>`, naming this change in its `Source:`)",
+                "a shipped change is not closed; if the server's history is only short, whoever runs the server restores it, otherwise write a new change that removes the behavior (`canon changes create --id <slug> --subject <id> --title <title>`, naming this change in its `Source:`)",
+            )))
     };
     match ship_state(repo, ctx, &subject_versions(ctx), change) {
         Shipped::No => Ok(()),
@@ -821,7 +820,10 @@ fn read_states(registry: &Store) -> Result<Vec<ChangeState>, CliError> {
                     "a stored change_state record is malformed: {e}"
                 ))
                 .hint(atip::Hint::text(
-                    "fix or remove the record the message names, then run the command again",
+                    crate::served::or(
+                        "fix or remove the record the message names, then run the command again",
+                        "whoever runs the server repairs the record the message names; then run the command again",
+                    ),
                 ))
             })
         })
@@ -853,9 +855,11 @@ fn load_context(root: &Path) -> Result<GateContext, CliError> {
         Utc::now(),
     )
     .map_err(|e| {
-        crate::read_cause::config_error(e.to_string()).hint(atip::Hint::text(
-            "fix canon.yaml (`canon init-check` names the problem), then run the command again",
-        ))
+        crate::read_cause::config_error(e.to_string()).hint(atip::Hint::text(format!(
+            "fix {}{}, then run the command again",
+            crate::served::place("canon.yaml", "canon.yaml"),
+            crate::served::or(" (`canon init-check` names the problem)", "")
+        )))
     })
 }
 
@@ -889,7 +893,7 @@ fn execute(
         .map_err(|e| crate::read_cause::store_cli_error(&e))?;
     let states = read_states(&registry)?;
     let Some(record) = read_change(&registry, change)? else {
-        return Err(crate::cli_error::refused("CHANGE_NOT_FOUND", format!("change `{id}` does not exist (it has no change record, so there is nothing to {})", leaf.word())).hint(atip::Hint::text(format!("import the change first: `canon ingest-plans` reads `.canon/changes/{id}/brief.md` into a change record and `canon subjects adopt <subject> --change {id}` links it to its subject; check the id against the changes `canon status` lists"))));
+        return Err(crate::cli_error::refused("CHANGE_NOT_FOUND", format!("change `{id}` does not exist (it has no change record, so there is nothing to {})", leaf.word())).hint(atip::Hint::text(if crate::served::served() { format!("check the id against the changes `canon status` lists; `canon changes create` writes a change and `canon subjects adopt <subject> --change {id}` links one to its subject") } else { format!("import the change first: `canon ingest-plans` reads `.canon/changes/{id}/brief.md` into a change record and `canon subjects adopt <subject> --change {id}` links it to its subject; check the id against the changes `canon status` lists") })));
     };
     let group: Vec<&ChangeState> = states.iter().filter(|s| &s.change_id == change).collect();
     let current = resolve_chain_head(change, &group).map_err(|violation| {
@@ -898,7 +902,7 @@ fn execute(
             violation.detail
         ))
         .hint(atip::Hint::text(
-            "inspect `.canon/ledger/kind=change_state/` and resolve the fork before recording another decision",
+            crate::served::or("inspect `.canon/ledger/kind=change_state/` and resolve the fork before recording another decision", "the server keeps those records: whoever runs the server resolves the fork"),
         ))
     })?;
     let verdict = judge(leaf, current, call);
@@ -1029,10 +1033,10 @@ fn execute(
         persisted.map_err(|e| {
             let message = format!("failed to record the decision: {e}; nothing was written");
             crate::cli_error::refused(crate::read_cause::write_code_of_text(&message), message)
-                .hint(atip::Hint::text(format!(
+                .hint(atip::Hint::text(crate::served::operators(&format!(
                     "check that the ledger directory is writable, then run `{}` again",
                     leaf.command()
-                )))
+                ))))
         })?;
     }
 

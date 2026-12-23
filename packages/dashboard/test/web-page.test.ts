@@ -1,0 +1,434 @@
+import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import type { Server } from "bun";
+import type { Browser, Page } from "puppeteer-core";
+import type { BriefList, ChangeView, Me } from "../src/web-api";
+import { launchBrowser } from "./browser";
+
+// The server's pages as built (`dist-web`, so `bun run build` first) in a real browser, over a stand-in that keeps the
+// calls under `/web/api/` in memory.
+
+const DIST = new URL("../dist-web", import.meta.url).pathname;
+const PAGE = "/web/acme/widget/changes/sign-in";
+const LIST = "/web/acme/widget";
+const CALLS = "/web/api/repos/acme/widget/changes/sign-in";
+const DIGEST = `sha256:${"3f9c2a71".repeat(8)}`;
+
+interface Api {
+  me: Me;
+  change: ChangeView;
+  briefs: BriefList;
+  approve: (body: unknown) => Response;
+  /** The status the change's call is refused with, when it is. */
+  refused?: number;
+  /** How many calls of `/web/api/me` find the sign-on expired before one answers. */
+  expired: number;
+  /** What the sign-on in front of the server does with such a call. */
+  signedOut: () => Response;
+}
+
+let api: Api;
+let server: Server<undefined>;
+/** The sign-on's own page, on another origin. */
+let signOn: Server<undefined>;
+let browser: Browser;
+
+const unauthorized = () =>
+  Response.json(
+    { ok: false, error: { code: "AUTHENTICATION_REQUIRED", message: "expired" } },
+    { status: 401 },
+  );
+const redirected = () => Response.redirect(`http://127.0.0.1:${signOn.port}/login`, 302);
+
+function waitingChange(): ChangeView {
+  return {
+    change: "sign-in",
+    title: "The sign-in page",
+    status: "waiting",
+    complete: true,
+    links: { state: "present", items: [] },
+    brief: {
+      state: "present",
+      approvalDigest: DIGEST,
+      body: "# The sign-in page\n",
+      blockers: [],
+      sections: [
+        {
+          key: "flow",
+          role: "contract",
+          heading: "User flow",
+          line: 3,
+          body: [
+            "People arrive here from a link in an invitation.",
+            "",
+            "1. F1 A person types their name → the page shows it.",
+          ],
+          steps: [{ id: "F1", text: "F1 A person types their name → the page shows it.", line: 7 }],
+        },
+      ],
+    },
+    approval: { state: "missing", current: false },
+    reviews: { state: "present", items: [] },
+    findings: {
+      state: "present",
+      items: [
+        {
+          id: "sign-in_1_1_5d0c19ab",
+          record: {
+            at: "2026-12-20T09:00:00Z",
+            actor: { agent_id: "rev" },
+            round: 1,
+            seq: 1,
+            severity: "note",
+            disposition: "open",
+            reviewer: "rev",
+            summary: "The empty field has no words",
+          },
+        },
+      ],
+    },
+    evidence: { state: "present", items: [] },
+    files: { state: "present", items: [] },
+  };
+}
+
+const APPROVER: Me = {
+  name: "Ana",
+  email: "ana@example.com",
+  mayApprove: true,
+  approvers: ["Ana", "Sam"],
+  repositories: ["acme/widget"],
+};
+
+beforeAll(async () => {
+  signOn = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("sign on") });
+  server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    async fetch(request) {
+      const { pathname } = new URL(request.url);
+      if (pathname === "/web/api/me") {
+        if (api.expired > 0) {
+          api.expired -= 1;
+          return api.signedOut();
+        }
+        return Response.json({ ok: true, data: api.me });
+      }
+      if (pathname === "/web/api/repos/acme/widget/briefs")
+        return Response.json({ ok: true, data: api.briefs });
+      if (pathname === CALLS)
+        return api.refused
+          ? Response.json(
+              { ok: false, error: { code: "INPUT_INVALID", message: "the input is not taken" } },
+              { status: api.refused },
+            )
+          : Response.json({ ok: true, data: api.change });
+      if (pathname === `${CALLS}/approve` && request.method === "POST")
+        return api.approve(await request.json());
+      if (pathname.startsWith("/web/api/")) return new Response(null, { status: 404 });
+      const file = pathname.startsWith("/web/assets/")
+        ? `${DIST}${pathname.slice("/web".length)}`
+        : `${DIST}/web.html`;
+      return new Response(Bun.file(file));
+    },
+  });
+  browser = await launchBrowser();
+}, 60_000);
+
+afterAll(async () => {
+  await browser?.close();
+  await server?.stop(true);
+  await signOn?.stop(true);
+}, 60_000);
+
+beforeEach(() => {
+  api = {
+    me: APPROVER,
+    change: waitingChange(),
+    briefs: { complete: true, briefs: [] },
+    approve: () => new Response(null, { status: 500 }),
+    expired: 0,
+    signedOut: unauthorized,
+  };
+});
+
+async function open(width = 1200, path = PAGE): Promise<Page> {
+  const page = await browser.newPage();
+  const touch = width < 768;
+  await page.setViewport({ width, height: 800, hasTouch: touch, isMobile: touch });
+  await page.goto(`http://127.0.0.1:${server.port}${path}`);
+  await page.waitForSelector('body[data-status="ready"]');
+  return page;
+}
+
+/** The words of every button that can be pressed inside the approval box. */
+const approvalButtons = (page: Page) =>
+  page.$$eval("[data-approval] button:not([disabled])", (buttons) =>
+    buttons.map((button) => (button as HTMLElement).innerText.trim()),
+  );
+
+const shows = (page: Page, words: string) =>
+  page.evaluate((words) => document.body.innerText.includes(words), words);
+
+/** Waits until the page says `words`; fails well within the test's time, showing what it says instead. */
+const says = (page: Page, words: string) =>
+  page
+    .waitForFunction((words) => document.body.innerText.includes(words), { timeout: 5_000 }, words)
+    .catch(async () => {
+      const text = await page.evaluate(() => document.body.innerText);
+      throw new Error(`the page does not say "${words}": ${text}`);
+    });
+
+test("server.web.07 a person who may not approve sees no button to approve", async () => {
+  api.me = { ...APPROVER, name: "sub-9", email: "bo@example.com", mayApprove: false };
+  const page = await open();
+  await says(page, "Waiting for Ana or Sam.");
+  expect(await approvalButtons(page)).toEqual([]);
+  const approving = await page.$$eval(
+    "button, a",
+    (all) => all.filter((one) => /approv/i.test(one.textContent ?? "")).length,
+  );
+  expect(approving).toBe(0);
+  await page.close();
+}, 30_000);
+
+test("server.web.03 the click sends the digest the page showed, and the page then says who approved", async () => {
+  let sent: unknown;
+  // the line canon writes into the brief when it records the approval
+  const record = `Approved: Ana 2026-12-24T03:00:00Z (approval) — "Approved on the web" (brief ${DIGEST})`;
+  api.approve = (body) => {
+    sent = body;
+    const change = waitingChange();
+    change.status = "approved";
+    change.approval = {
+      state: "present",
+      approver: "Ana",
+      at: "2026-12-24T03:00:00Z",
+      current: true,
+    };
+    change.brief.body = `# The sign-in page\n\n## Out of scope\n\nSocial sign-in.\n\n${record}\n`;
+    change.brief.sections.push({
+      key: "out_of_scope",
+      role: "contract",
+      heading: "Out of scope",
+      line: 9,
+      body: ["Social sign-in.", "", record],
+      steps: [],
+    });
+    api.change = change;
+    return Response.json({ ok: true, data: {} });
+  };
+  const page = await open();
+  expect(await approvalButtons(page)).toEqual(["Approve brief"]);
+  await says(
+    page,
+    `Approving as Ana (${DIGEST.slice(7, 15)}), with 1 open finding. Once approved, work on it can start.`,
+  );
+  await page.locator("[data-approval] button").click();
+  await says(page, "Approved by Ana");
+  await says(page, "All briefs");
+  expect(sent).toEqual({ digest: DIGEST });
+  expect(await approvalButtons(page)).toEqual([]);
+  // the approval box says it; the brief's text does not repeat it, the raw brief keeps it
+  await says(page, "Social sign-in.");
+  expect(await shows(page, "(brief sha256:")).toBe(false);
+  const raw = '[data-part="Brief"]';
+  expect(await page.$eval(`${raw} pre`, (one) => one.textContent)).toContain("(brief sha256:");
+  // opened by keyboard
+  await page.focus(`${raw} button`);
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(`${raw} button[aria-expanded="true"]`, { timeout: 5_000 });
+  await page.waitForSelector(`${raw} pre`, { visible: true, timeout: 5_000 });
+  await page.close();
+}, 30_000);
+
+test("server.web.03 an approval that is recorded stays approved when the page cannot be read again", async () => {
+  api.approve = () => {
+    api.refused = 500;
+    return Response.json({ ok: true, data: {} });
+  };
+  const page = await open();
+  await page.locator("[data-approval] button").click();
+  await says(page, "This page could not be read again.");
+  await says(page, "Approved by Ana");
+  expect(await approvalButtons(page)).toEqual(["Reload"]);
+  expect(await shows(page, "Waiting for approval")).toBe(false);
+  await page.close();
+}, 30_000);
+
+test("server.web.03 a click that gets no answer does not say that nothing was approved", async () => {
+  api.approve = () => new Response("bad gateway", { status: 502 });
+  const page = await open();
+  await page.locator("[data-approval] button").click();
+  await says(page, "It is not known whether your approval was recorded.");
+  expect(await shows(page, "Nothing was approved")).toBe(false);
+  expect(await approvalButtons(page)).toEqual(["Reload"]);
+  await page.close();
+}, 30_000);
+
+test("server.web.04 a press the server does not take says why under Details, and does not blame a wrong address on the person", async () => {
+  const cases = [
+    {
+      code: "ORIGIN_MISMATCH",
+      status: 403,
+      why: "the approval came from http://10.0.0.9, and this server is set up for https://canon.example.com",
+      says: "this address is not the one the server is set up for. Tell whoever runs it.",
+      buttons: ["Details"],
+    },
+    {
+      code: "GATE_BLOCKED",
+      status: 409,
+      why: "the brief has a problem canon names here",
+      says: "Nothing was approved. Reload the page, then approve again.",
+      buttons: ["Reload", "Details"],
+    },
+  ];
+  for (const { code, status, why, says: line, buttons } of cases) {
+    api.approve = () => Response.json({ ok: false, error: { code, message: why } }, { status });
+    const page = await open(375);
+    await page.locator("[data-approval] button").click();
+    await says(page, line);
+    expect(await shows(page, "you may not approve")).toBe(false);
+    expect(await approvalButtons(page)).toEqual(buttons);
+    expect(await shows(page, why)).toBe(false);
+    await page.locator('[data-approval] button[aria-expanded="false"]').click();
+    await says(page, why);
+    await page.close();
+  }
+}, 30_000);
+
+test("a brief that cannot be read is offered a reload where it stands", async () => {
+  api.change.brief = { state: "unreadable", blockers: [], sections: [] };
+  api.change.complete = false;
+  const page = await open();
+  await says(page, "The brief cannot be read now.");
+  await says(page, "Part of this brief cannot be read.");
+  expect(await approvalButtons(page)).toEqual(["Reload"]);
+  await page.close();
+}, 30_000);
+
+test("server.web.08 a brief changed since the page opened is not approved, and the page asks to reload", async () => {
+  api.approve = () =>
+    Response.json(
+      { ok: false, error: { code: "BRIEF_PAGE_STALE", message: "it changed" } },
+      { status: 409 },
+    );
+  const page = await open();
+  await page.locator("[data-approval] button").click();
+  await says(page, "This brief changed after you opened the page. Nothing was approved.");
+  expect(await approvalButtons(page)).toEqual(["Read the new version"]);
+  await page.close();
+}, 30_000);
+
+test("server.web.09 an expired sign-on loads the page again, as a 401 or as a redirect to the sign-on", async () => {
+  for (const signedOut of [unauthorized, redirected]) {
+    api.expired = 1;
+    api.signedOut = signedOut;
+    const page = await browser.newPage();
+    await page.goto(`http://127.0.0.1:${server.port}${PAGE}`);
+    await page.waitForSelector('[data-change="sign-in"] h1');
+    expect(api.expired).toBe(0);
+    await page.close();
+  }
+}, 30_000);
+
+test("server.web.09 a click with an expired sign-on says nothing was approved and offers to sign in", async () => {
+  for (const signedOut of [unauthorized, redirected]) {
+    api.approve = signedOut;
+    const page = await open(375);
+    await page.locator("[data-approval] button").click();
+    await says(page, "You were signed out. Nothing was approved. Sign in, then approve again.");
+    expect(await approvalButtons(page)).toEqual(["Sign in"]);
+    // signing in loads the page again and comes back to the approval
+    await page.setViewport({ width: 375, height: 300, hasTouch: true, isMobile: true });
+    await Promise.all([page.waitForNavigation(), page.locator("[data-approval] button").click()]);
+    await page.waitForSelector('body[data-status="ready"]');
+    await page.waitForFunction(() => {
+      const box = document.querySelector("#approval")!.getBoundingClientRect();
+      return box.top < window.innerHeight && box.bottom > 0;
+    });
+    await page.close();
+  }
+}, 30_000);
+
+test("server.web.06 on a phone the brief reads whole, what it says before its first step too, with no sideways scroll", async () => {
+  const page = await open(375);
+  await says(page, "People arrive here from a link in an invitation.");
+  await says(page, "The empty field has no words");
+  await says(page, "5d0c19ab");
+  // a part that holds nothing has no card
+  const parts = await page.$$eval("[data-part]", (all) =>
+    all.map((one) => one.getAttribute("data-part")),
+  );
+  expect(parts).toEqual(["Brief", "Open findings"]);
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(375);
+  // what a finger presses above the brief is 44 px tall
+  const heights = await page.$$eval("header a", (all) =>
+    all.filter((one) => one.checkVisibility()).map((one) => one.getBoundingClientRect().height),
+  );
+  expect(heights.length).toBeGreaterThanOrEqual(3);
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+  // the way to the approval is at the foot of the screen until the box is on it
+  await page.setViewport({ width: 375, height: 300, hasTouch: true, isMobile: true });
+  await page.locator("[data-approval-bar] a").click();
+  await page.waitForSelector("[data-approval-bar]", { hidden: true });
+  await page.close();
+}, 30_000);
+
+test("server.web.06 the list counts what waits and goes page by page, what waits first", async () => {
+  api.briefs = {
+    complete: true,
+    briefs: Array.from({ length: 27 }, (_, index) => ({
+      change: `change-${String(index).padStart(2, "0")}`,
+      status: index < 4 ? "approved" : "waiting",
+      openFindings: index === 4 ? 2 : 0,
+      openBlockers: 0,
+      openShouldFix: index === 4 ? 1 : 0,
+    })),
+  };
+  const rows = (page: Page) =>
+    page.$$eval("li[data-change]", (all) => all.map((one) => one.getAttribute("data-change")));
+  const first = await open(375, LIST);
+  await says(first, "23 briefs waiting for you");
+  await says(first, "of 27");
+  // the heading says what these wait for, so their rows do not say it again
+  await says(first, "2 open findings, 1 marked Should fix");
+  expect(await shows(first, "Waiting for approval")).toBe(false);
+  expect(await rows(first)).toHaveLength(20);
+  expect((await rows(first))[0]).toBe("change-04");
+  await first.close();
+  const second = await open(375, `${LIST}?page=2`);
+  await says(second, "Approved");
+  expect(await rows(second)).toEqual([
+    "change-24",
+    "change-25",
+    "change-26",
+    "change-00",
+    "change-01",
+    "change-02",
+    "change-03",
+  ]);
+  await second.close();
+  // a person who may not approve is not told that the briefs wait for them
+  api.me = { ...APPROVER, name: "sub-9", mayApprove: false };
+  const reader = await open(375, LIST);
+  await says(reader, "23 briefs waiting for approval");
+  await reader.close();
+}, 30_000);
+
+test("server.web.06 a repository with no brief says what will be there", async () => {
+  const page = await open(375, LIST);
+  await says(page, "No brief yet");
+  await says(page, "All repositories");
+  await page.close();
+}, 30_000);
+
+test("a page the server refuses says so, offers a reload and does not stay loading", async () => {
+  api.refused = 422;
+  const page = await browser.newPage();
+  await page.goto(`http://127.0.0.1:${server.port}${PAGE}`);
+  await page.waitForSelector('body[data-status="error"]');
+  await says(page, "Reload");
+  expect(await page.evaluate(() => document.body.innerText.includes("Loading"))).toBe(false);
+  await page.close();
+}, 30_000);

@@ -747,7 +747,8 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
     for ((location, deduped), (review, _)) in written.iter().zip(&reviews) {
         crate::say!(
             args.json,
-            "{cmd}: wrote {location} ({}) — {}; review id {review_id} of {}",
+            "{cmd}: {} ({}) — {}; review id {review_id} of {}",
+            crate::served::wrote(location),
             if *deduped { "deduped" } else { "new" },
             crate::write_mode::DIRECT,
             review.target()
@@ -829,9 +830,9 @@ fn same_review_kind(stored: &serde_json::Value, body: &serde_json::Value) -> boo
 /// The ledger's review directory can be written: made if absent, and not read-only. Refused with nothing written otherwise.
 fn ensure_review_dir(ledger_root: &Path) -> Result<(), CliError> {
     let unwritable = |code: &'static str, message: String| {
-        crate::cli_error::refused(code, message).hint(atip::Hint::text(
+        crate::cli_error::refused(code, message).hint(atip::Hint::text(crate::served::operators(
             "make the review directory writable, then run the command again; nothing was written",
-        ))
+        )))
     };
     let dir = ledger_root.join(format!("kind={}", RecordKind::Review.as_str()));
     match std::fs::create_dir_all(&dir).and_then(|()| std::fs::metadata(&dir)) {
@@ -857,6 +858,8 @@ pub struct PlanArgs {
     pub verdict: canon_model::PlanVerdict,
     /// `--digest`, as given: `<change>=sha256:<hex>`; absent, the noted text stands (0.62.3).
     pub digest: Option<String>,
+    /// `--rev`: the commit the review pins.
+    pub rev: String,
     /// `--escalation` (0.61): the human's decision an over-cap round rests on, stored only when it lifts the round.
     pub escalation: Option<String>,
     pub session_id: Option<SessionId>,
@@ -942,7 +945,7 @@ pub(crate) fn check_escalation(escalation: Option<&str>) -> Result<(), CliError>
 
 /// `canon reviews brief` (module doc, 0.46): one plan review of `change`'s brief, bound to the contract digest the reviewer read. The brief must exist and be
 /// open (`BRIEF_NOT_FOUND`, `CHANGE_CONFLICT`), the digest must be the brief's now (`RELAY_DIGEST_STALE`); every refusal writes nothing. The review's
-/// provenance is the brief's own path (the thing reviewed), its `pin` the commit at `HEAD`, and it records what it read of the brief (`brief_read`, 0.62), no pins, code tree or dirty flag.
+/// provenance is the brief's own path (the thing reviewed), its `pin` the commit of `--rev`, and it records what it read of the brief (`brief_read`, 0.62), no pins, code tree or dirty flag.
 /// A repeat of the latest plan review by this reviewer is `unchanged`. Returns the process exit code.
 pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     const COMMAND: &str = "canon reviews brief";
@@ -1038,18 +1041,20 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Ok(id) => id,
         Err(code) => return code,
     };
-    let pin =
-        match crate::git_rev::resolve_rev(&repo, crate::git_rev::DEFAULT_REV).and_then(|sha| {
-            canon_model::Sha::parse(&sha).map_err(|e| {
-                crate::cli_error::refused(
-                    "COMMIT_REQUIRED",
-                    format!("HEAD resolves to `{sha}`, which is not a 40-digit sha: {e}"),
-                )
-            })
-        }) {
-            Ok(sha) => sha,
-            Err(error) => return error.emit(COMMAND, args.json),
-        };
+    let pin = match crate::git_rev::resolve_rev(&repo, &args.rev).and_then(|sha| {
+        canon_model::Sha::parse(&sha).map_err(|e| {
+            crate::cli_error::refused(
+                "COMMIT_REQUIRED",
+                format!(
+                    "`{}` resolves to `{sha}`, which is not a 40-digit sha: {e}",
+                    args.rev
+                ),
+            )
+        })
+    }) {
+        Ok(sha) => sha,
+        Err(error) => return error.emit(COMMAND, args.json),
+    };
     let tag = match crate::workflow::commands::check_tag(
         &repo,
         args.workflow.as_deref(),
@@ -1099,6 +1104,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         },
     )
     .with_review_id(ReviewId::new());
+    review.commit_defaulted = crate::served::filled_commit(&args.rev);
     // An approving review records the pinned citations it read, beside the touches.
     let pins = checked
         .evaluation
@@ -1223,17 +1229,17 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     let receipt = match GitTier::new(ledger_root).write(&review) {
         Ok(receipt) => receipt,
         Err(e) => return crate::cli_error::refused("WRITE_FAILED", e.to_string())
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit(COMMAND, args.json),
     };
     tolerance.say(COMMAND);
     let review_id = review.review_id.map(|id| id.to_string());
     crate::say!(
         args.json,
-        "{COMMAND}: wrote {} ({}) — {}; plan review round {} {} of {} at {digest}; review id {}{}",
-        receipt.location,
+        "{COMMAND}: {} ({}) — {}; plan review round {} {} of {} at {digest}; review id {}{}",
+        crate::served::wrote(&receipt.location),
         if receipt.deduped { "deduped" } else { "new" },
         crate::write_mode::DIRECT,
         args.round,
@@ -1337,7 +1343,7 @@ fn write_reviews(
                 held.rollback();
                 if reviews.len() == 1 {
                     return Err(crate::cli_error::refused("WRITE_FAILED", e.to_string())
-                        .hint(atip::Hint::text(WRITE_HINT)));
+                        .hint(atip::Hint::text(crate::served::operators(WRITE_HINT))));
                 }
                 return Err(crate::cli_error::refused(
                     "WRITE_FAILED",
@@ -1347,7 +1353,7 @@ fn write_reviews(
                         reviews.len()
                     ),
                 )
-                .hint(atip::Hint::text(WRITE_HINT)));
+                .hint(atip::Hint::text(crate::served::operators(WRITE_HINT))));
             }
         }
     }

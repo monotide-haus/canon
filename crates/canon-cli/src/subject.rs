@@ -667,9 +667,9 @@ pub fn run_new(repo: &Path, new: &NewSubject, actor: Actor, json: bool) -> u8 {
             0
         }
         Err(e) => crate::cli_error::refused("WRITE_FAILED", e.to_string())
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit("canon subjects create", json),
     }
 }
@@ -825,7 +825,7 @@ fn unadopt_change(
         return Err(crate::cli_error::refused("SUBJECT_NOT_FOUND", format!("subject `{}` does not exist (author it with `canon subjects create` first)", subject_id.as_str())).hint(atip::Hint::text("author the subject with `canon subjects create --id <id> --domain <domain> --title <title>`, or check the id against the subjects `canon status` lists, then run `canon subjects unadopt` again")));
     };
     let Some(mut change) = change else {
-        return Err(crate::cli_error::refused("CHANGE_NOT_FOUND", format!("change `{}` does not exist (import it with `canon ingest-plans` first)", change_id.as_str())).hint(atip::Hint::text("import the change with `canon ingest-plans`, or check the id against the changes `canon status` lists, then run `canon subjects unadopt` again")));
+        return Err(crate::cli_error::refused("CHANGE_NOT_FOUND", format!("change `{}` does not exist{}", change_id.as_str(), crate::served::or(" (import it with `canon ingest-plans` first)", ""))).hint(atip::Hint::text(format!("{}check the id against the changes `canon status` lists, then run `canon subjects unadopt` again", crate::served::or("import the change with `canon ingest-plans`, or ", "")))));
     };
     let on_subject = subject.change_ids.contains(change_id);
     let on_change = change.subject_ids.contains(subject_id);
@@ -995,7 +995,7 @@ pub(crate) fn adopt_change(
         return Err(crate::cli_error::refused("SUBJECT_NOT_FOUND", format!("subject `{}` does not exist (author it with `canon subjects create` first)", subject_id.as_str())).hint(atip::Hint::text("author the subject with `canon subjects create --id <id> --domain <domain> --title <title>`, or check the id against the subjects `canon status` lists, then run `canon subjects adopt` again")));
     };
     let Some(change) = change else {
-        return Err(crate::cli_error::refused("CHANGE_NOT_FOUND", format!("change `{}` does not exist (import it with `canon ingest-plans` first)", change_id.as_str())).hint(atip::Hint::text("import the change with `canon ingest-plans`, or check the id against the changes `canon status` lists, then run `canon subjects adopt` again")));
+        return Err(crate::cli_error::refused("CHANGE_NOT_FOUND", format!("change `{}` does not exist{}", change_id.as_str(), crate::served::or(" (import it with `canon ingest-plans` first)", ""))).hint(atip::Hint::text(format!("{}check the id against the changes `canon status` lists, then run `canon subjects adopt` again", crate::served::or("import the change with `canon ingest-plans`, or ", "")))));
     };
     let adopted = if dry_run {
         preview_adoption(repo, change, subject)
@@ -1355,7 +1355,7 @@ pub fn run_move(
                 }
                 crate::policy_approval::Closed::Changed => {
                     crate::cli_error::failed("POLICY_APPROVAL_STALE", detail)
-                        .hint(atip::Hint::text(crate::policy_approval::REAPPROVE_HINT))
+                        .hint(atip::Hint::text(crate::policy_approval::reapprove_hint()))
                 }
             };
             return error.emit("canon subjects move", json);
@@ -1450,7 +1450,9 @@ pub fn run_move(
                 violation.detail
             );
         }
-        if let Some(note) = canon_gate::review_gate::unmigrated_review_note(ctx) {
+        if let Some(note) =
+            canon_gate::review_gate::unmigrated_review_note(ctx).map(crate::served::gate_said)
+        {
             crate::warn_err!(
                 "REVIEW_RECORDS_UNMIGRATED",
                 "canon subjects move: advisory: {note}"
@@ -1684,9 +1686,9 @@ pub fn run_move(
             0
         }
         Err(e) => crate::cli_error::refused("WRITE_FAILED", e.to_string())
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit("canon subjects move", json),
     }
 }
@@ -1744,6 +1746,7 @@ fn ship_blocking(
         SHIP_PREFIX,
         true,
     ));
+    crate::served::violations(&mut blocking);
     blocking
 }
 
@@ -1934,7 +1937,7 @@ fn report_review_guard(
             ..
         }) => rr,
         Some(SpecCoverage::Invalid { .. }) => {
-            crate::warn_err!("POLICY_SPEC_COVERAGE_INVALID", "canon subjects move: review guard skipped — policy.yaml's `spec_coverage` section is invalid, so whether review is required cannot be read; `canon gate check` reports why");
+            crate::warn_err!("POLICY_SPEC_COVERAGE_INVALID", "canon subjects move: review guard skipped — policy.yaml's `spec_coverage` section{} is invalid, so whether review is required cannot be read; `canon gate check` reports why", crate::served::within(canon_model::paths::POLICY_FILE));
             return;
         }
         _ => return,
@@ -2119,9 +2122,9 @@ fn ship_gate_violations(gate_context: &GateContext, subject_id: &SubjectId) -> V
             .filter(|s| s.subject_id.as_ref() == Some(subject_id))
             .count();
         let why = if set_aside > 0 {
-            format!("every scenario tagged `@subject:{subject}` ({set_aside}) was set aside by a closed change — shipping needs evidence, not an empty set; tag the scenarios of a change that is still planned")
+            format!("every scenario tagged `@subject:{subject}` ({set_aside}) was set aside by a closed change — shipping needs evidence, not an empty set; tag the scenarios of a change that is still planned{}", crate::served::within(".canon/specs"))
         } else {
-            format!("no scenario is tagged `@subject:{subject}` — tag its scenarios and run `canon inventory sync`; shipping needs evidence, not an empty set")
+            format!("no scenario is tagged `@subject:{subject}` — tag its scenarios{} and run `canon inventory sync`; shipping needs evidence, not an empty set", crate::served::within(".canon/specs"))
         };
         return vec![Violation::new(
             FailureClass::UncoveredCell,

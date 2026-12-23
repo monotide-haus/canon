@@ -141,7 +141,14 @@ pub fn open(
     let (nodes, edges) = (graph.nodes.len(), graph.edges.len());
     if let Some(reason) = broken {
         match std::fs::remove_file(&file) {
-            Ok(()) => warnings.push(("SEARCH_INDEX_REBUILT", format!("the index file `{}` is not a usable database ({reason}); deleted it and rebuilt it", paths::INDEX_FILE))),
+            Ok(()) => warnings.push((
+                "SEARCH_INDEX_REBUILT",
+                if crate::served::served() {
+                    format!("the search index was not a usable database ({reason}); deleted it and rebuilt it")
+                } else {
+                    format!("the index file `{}` is not a usable database ({reason}); deleted it and rebuilt it", paths::INDEX_FILE)
+                },
+            )),
             Err(error) => return in_memory(&graph, corpus, warnings, &format!("the index file `{}` is not a usable database ({reason}) and cannot be deleted ({error})", paths::INDEX_FILE), info(nodes, edges, true, true)),
         }
     }
@@ -205,10 +212,12 @@ fn in_memory(
 ) -> Result<Index, IndexError> {
     let conn = Connection::open_in_memory()?;
     populate(&conn, graph, corpus)?;
-    warnings.push((
-        "SEARCH_INDEX_IN_MEMORY",
-        format!("{why}; built the index in memory for this run"),
-    ));
+    let message = if crate::served::served() {
+        "the server cannot write its search index (whoever runs the server repairs it); built the index in memory for this run".to_string()
+    } else {
+        format!("{why}; built the index in memory for this run")
+    };
+    warnings.push(("SEARCH_INDEX_IN_MEMORY", message));
     Ok(Index { conn, info })
 }
 

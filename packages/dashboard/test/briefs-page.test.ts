@@ -6,7 +6,7 @@ import { launchBrowser } from "./browser";
 
 // The built briefs page (`dist/briefs.html`, so `bun run build` first) in a real browser, over a server that
 // keeps `/api/briefs` and `/api/briefs/approve` in memory. As in the smoke test, every host but localhost
-// routes through a closed port, and the browser comes from `PUPPETEER_EXECUTABLE_PATH` or a standard path.
+// routes through a closed port (test/browser.ts).
 
 const DIST = new URL("../dist", import.meta.url).pathname;
 
