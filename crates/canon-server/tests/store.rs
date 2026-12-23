@@ -25,7 +25,7 @@ use canon_server::run::{
     Code as _, Folder, Found, Placed, Records as _, Repository, StoreError, Writer, RECORDS_REF,
 };
 use canon_server::store::{is_left_out, Store};
-use fixture::{canon, canon_command, files, finding, git, Fixture, REPOSITORY};
+use fixture::{canon, canon_command, files, finding, git, Fixture, CHANGE, REPOSITORY};
 use git_host::Host;
 use serde_json::{json, Value};
 

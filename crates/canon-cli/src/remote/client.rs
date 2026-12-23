@@ -14,7 +14,8 @@ use std::io::Write as _;
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
-use atip::doc::ValueType;
+use atip::doc::{Argument, ValueType};
+use atip::input::{Host, Received, Spec};
 use atip::Hint;
 use canon_model::server::{self, Run};
 use serde_json::{json, Map, Value};
@@ -22,7 +23,9 @@ use serde_json::{json, Map, Value};
 use super::address::{self, Address};
 use super::http::{self, Request, Server};
 use super::pending::Key;
+use crate::authors::SESSION_ENV;
 use crate::cli_error::{failed, refused, CliError, CliErrorExt as _};
+use crate::relay::ACTOR_ENV;
 
 /// The operations that work on this machine and never ask a server.
 pub const LOCAL: &[&str] = &[
@@ -88,6 +91,112 @@ fn root_of(parsed: &clap::ArgMatches) -> PathBuf {
 /// As [`address::resolve`].
 pub fn address_of(parsed: &clap::ArgMatches) -> Result<Option<Address>, CliError> {
     address::resolve(&root_of(parsed))
+}
+
+/// Who writes, for a write on a canon server: the environment says it once for every operation that takes an `actor` or a
+/// `session`, also for those that locally read no variable or have a default of their own.
+#[derive(Debug)]
+pub struct Caller {
+    /// The arguments of the operation, those of [`Caller::filled`] with the variable that fills them.
+    arguments: Vec<Argument>,
+    /// The arguments that go into the document. One that is optional, has no default and reads its variable already is not
+    /// among them: the server's canon reads it from the header, and a constraint judges only what the caller gave.
+    filled: Vec<String>,
+}
+
+impl Caller {
+    /// The caller of the operation of `spec` that `parsed` asks for; `None` for a read and for the files here.
+    pub fn of(spec: &Spec<'_>, parsed: &clap::ArgMatches) -> Option<Caller> {
+        if LOCAL.contains(&spec.operation) || !writes(spec.operation) {
+            return None;
+        }
+        // what is wrong with the address is said where the call is sent
+        address::resolve(&root_of(parsed)).ok().flatten()?;
+        let mut arguments = spec.arguments.to_vec();
+        let mut filled = Vec::new();
+        for argument in &mut arguments {
+            let variable = match argument.name.as_str() {
+                "actor" => ACTOR_ENV,
+                "session" => SESSION_ENV,
+                _ => continue,
+            };
+            let cli = argument.cli.get_or_insert_default();
+            if cli.env.is_some() && !argument.required && argument.default.is_none() {
+                continue;
+            }
+            cli.env = Some(variable.to_string());
+            filled.push(argument.name.clone());
+        }
+        Some(Caller { arguments, filled })
+    }
+
+    /// `atip::input::read` for this caller: what the environment says counts as given, in each element of a batch too.
+    ///
+    /// # Errors
+    /// As `atip::input::read`; a missing actor names its variable.
+    pub fn read(
+        &self,
+        spec: &Spec<'_>,
+        command: &clap::Command,
+        matches: &clap::ArgMatches,
+    ) -> Result<Received, CliError> {
+        let spec = Spec {
+            arguments: &self.arguments,
+            ..*spec
+        };
+        let mut received =
+            atip::input::read(&spec, command, matches, &Environment).map_err(|error| {
+                let of_actor = error
+                    .field_pointer()
+                    .is_some_and(|at| at.ends_with("/actor"));
+                if of_actor && error.reason_name() == Some("MISSING_ARGUMENT") {
+                    error.hint(Hint::text(NAME_THE_ACTOR))
+                } else {
+                    error
+                }
+            })?;
+        let requests = match &mut received {
+            Received::One(request) => std::slice::from_mut(request),
+            Received::Batch(requests) => requests.as_mut_slice(),
+        };
+        for request in requests {
+            let carried = request.carried();
+            for name in &self.filled {
+                if let Some(value) = carried.get(name) {
+                    request.given.insert(name.clone(), value.clone());
+                }
+            }
+        }
+        Ok(received)
+    }
+}
+
+/// What to do about a write whose actor nobody named.
+pub(super) const NAME_THE_ACTOR: &str = "set CANON_ACTOR to who writes, one word, for every command; `--actor` names another one for a single command that takes it";
+
+/// The process around a request, with the actor and the session as the headers of the request have them.
+struct Environment;
+
+impl Host for Environment {
+    fn env(&self, name: &str) -> Option<String> {
+        match name {
+            ACTOR_ENV => actor_of_environment(),
+            SESSION_ENV => crate::authors::session_of_environment(),
+            _ => atip::Process.env(name),
+        }
+    }
+
+    fn stdin_is_terminal(&self) -> bool {
+        atip::Process.stdin_is_terminal()
+    }
+
+    fn stdin(&self) -> Box<dyn std::io::Read> {
+        atip::Process.stdin()
+    }
+
+    fn open(&self, path: &str) -> std::io::Result<Box<dyn std::io::Read>> {
+        atip::Process.open(path)
+    }
 }
 
 /// Answers the request of this run from its canon server; `None` when it works on the files here.
@@ -290,18 +399,21 @@ fn text(document: &Map<String, Value>, name: &str) -> Option<String> {
     document.get(name)?.as_str().map(str::to_string)
 }
 
-/// The actor of the environment, else the one the request names.
-fn actor(document: &Map<String, Value>) -> Option<String> {
-    std::env::var("CANON_ACTOR")
+fn actor_of_environment() -> Option<String> {
+    std::env::var(ACTOR_ENV)
         .ok()
         .map(|actor| actor.trim().to_string())
         .filter(|actor| !actor.is_empty())
-        .or_else(|| text(document, "actor"))
 }
 
-/// The session of the environment (canon's variable, else the harness's), else the one the request names.
+/// The actor the request names, else the one of the environment.
+fn actor(document: &Map<String, Value>) -> Option<String> {
+    text(document, "actor").or_else(actor_of_environment)
+}
+
+/// The session the request names, else the one of the environment (canon's variable, else the harness's).
 fn session(document: &Map<String, Value>) -> Option<String> {
-    crate::authors::session_of_environment().or_else(|| text(document, "session"))
+    text(document, "session").or_else(crate::authors::session_of_environment)
 }
 
 /// The digest of everything the request says, for the key of a repeat.

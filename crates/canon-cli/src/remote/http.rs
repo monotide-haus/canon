@@ -273,6 +273,10 @@ pub fn refusal(answer: &Answer, address: &Address) -> CliError {
             "check the repository name, `{}`; whoever runs the server adds one with `canon-server import`",
             address.repository
         ),
+        // a write by nobody: an operation without an `actor` argument is refused by the server alone
+        _ if body["field"] == "/actor" && body["reason"] == "MISSING_ARGUMENT" => {
+            super::client::NAME_THE_ACTOR.to_string()
+        }
         _ => return error,
     };
     error.hint(Hint::text(hint))
