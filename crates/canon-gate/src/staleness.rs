@@ -403,6 +403,7 @@ struct GitMemo {
     changed: HashMap<String, Option<Vec<String>>>,
     behind: HashMap<String, Option<u32>>,
     base: HashMap<String, Base>,
+    shallow: Option<bool>,
     stopped: bool,
 }
 
@@ -450,6 +451,8 @@ impl GitMemo {
         if self.stopped {
             return Probe::Unanswered;
         }
+        #[cfg(test)]
+        tests::ASKED.with_borrow_mut(|asked| asked.push(args.join(" ")));
         match GitCall::new(repo).args(args).no_lazy_fetch().run() {
             Ok(_) => Probe::Yes,
             Err(GitError::Exit { code: Some(1), .. }) => Probe::No,
@@ -462,8 +465,14 @@ impl GitMemo {
 
     /// Whether the repository is a shallow clone, asked when a report needs it.
     fn shallow(&mut self, repo: &Path) -> bool {
-        self.run_git(repo, &["rev-parse", "--is-shallow-repository"])
-            .is_some_and(|out| out.trim() == "true")
+        if let Some(known) = self.shallow {
+            return known;
+        }
+        let shallow = self
+            .run_git(repo, &["rev-parse", "--is-shallow-repository"])
+            .is_some_and(|out| out.trim() == "true");
+        self.shallow = Some(shallow);
+        shallow
     }
 
     /// The ONE subprocess boundary this module ever crosses — swallows
@@ -475,6 +484,8 @@ impl GitMemo {
         if self.stopped {
             return None;
         }
+        #[cfg(test)]
+        tests::ASKED.with_borrow_mut(|asked| asked.push(args.join(" ")));
         match GitCall::new(repo).args(args).run() {
             Ok(output) => String::from_utf8(output.stdout).ok(),
             Err(error) => {
@@ -602,7 +613,12 @@ impl GateCheck for StalenessCheck {
 /// [`GateContext::staleness_violations`] and [`GateContext::staleness_unresolvable`], which hold the result for the
 /// command: the staleness check, the risk check and the reports of what could not be read share it.
 pub(crate) fn compute(ctx: &GateContext) -> Staleness {
-    evaluate(ctx, ctx.code_tree.as_deref())
+    evaluate(
+        ctx,
+        &fold_latest_green_cells(ctx),
+        ctx.code_tree.as_deref(),
+        &mut GitMemo::default(),
+    )
 }
 
 /// The cells whose base commit git could not read, without the violations: `canon status` says what `canon gate
@@ -617,23 +633,34 @@ pub fn unresolvable_cells(
     if ctx.policy.staleness.mode == StalenessMode::Off {
         return Unresolvable::none();
     }
-    let without = evaluate(ctx, None).unresolvable;
+    let cells = fold_latest_green_cells(ctx);
+    // The look with the code tree asks git nothing this one asked.
+    let mut memo = GitMemo::default();
+    let without = evaluate(ctx, &cells, None, &mut memo).unresolvable;
     if without.is_empty() {
         return without;
     }
-    evaluate(ctx, code_tree().as_deref()).unresolvable
+    if memo.stopped {
+        // A git that ran out of time may answer the second look.
+        memo = GitMemo::default();
+    }
+    evaluate(ctx, &cells, code_tree().as_deref(), &mut memo).unresolvable
 }
 
-/// The staleness of every green cell as of `code_tree` (the code now, `None` when unknown), and the cells whose
+/// The staleness of `cells`, the green ones of `ctx`, as of `code_tree` (the code now, `None` when unknown), and the cells whose
 /// base commit could not be read, or whose changed paths or commits behind git could not answer.
-fn evaluate(ctx: &GateContext, code_tree: Option<&str>) -> Staleness {
-    let mut memo = GitMemo::default();
+fn evaluate(
+    ctx: &GateContext,
+    cells: &[GreenCell],
+    code_tree: Option<&str>,
+    memo: &mut GitMemo,
+) -> Staleness {
     let repo = &ctx.ctx.repo;
     let now = ctx.now;
     let mut violations = Vec::new();
     let mut unread: Vec<(String, Unresolved)> = Vec::new();
 
-    for cell in fold_latest_green_cells(ctx) {
+    for cell in cells {
         // No `evidence_sha` at all: neither tier has a starting
         // ref to query. Unresolvable, never assumed stale (module
         // doc).
@@ -767,6 +794,11 @@ mod tests {
     use crate::context::GateCtx;
     use crate::policy::{PolicyField, PolicyResolution, StalenessPolicy};
     use canon_policy::SchemaRegistry;
+
+    thread_local! {
+        /// What this thread asked git, kept outside [`GitMemo`]: a memo thrown away must not take the count with it.
+        pub(super) static ASKED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
 
     fn git(repo: &Path, args: &[&str]) {
         GitCall::new(repo)
@@ -1685,6 +1717,24 @@ mod tests {
         assert_eq!(&alone, ctx.staleness_unresolvable());
         assert_eq!(asked.get(), 1);
         assert_eq!(alone.base_missing, 2);
+    }
+
+    /// The look that knows the code tree asks git nothing the look before it asked (#374).
+    #[test]
+    fn git_is_asked_once_about_each_base_commit() {
+        let (dir, ledger_root, sha) = repo_with_records(&["src/a.rs"], &[("s1#1.1", &["src/"])]);
+        let missing = "3".repeat(40);
+        write_green_record(&ledger_root, "s1#1.2", "implementer", &missing, &["src/"]);
+        let ctx = ctx_for(dir.path(), &ledger_root, policy_with(50, true), fixed_now());
+        ASKED.take();
+        let found = unresolvable_cells(&ctx, || Some("another tree".to_string()));
+        let asked = ASKED.take();
+        assert_eq!(found.base_missing, 1);
+        for base in [sha.as_str(), &missing] {
+            assert!(asked.iter().any(|call| call.contains(base)), "{base}");
+        }
+        let once: std::collections::BTreeSet<&String> = asked.iter().collect();
+        assert_eq!(once.len(), asked.len(), "{asked:?}");
     }
 
     /// A repo of one commit, one green scenario record `gone.leaf.01` of project `root`, and then `behind` commits: the context of it, with an empty corpus.

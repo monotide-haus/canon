@@ -2,6 +2,7 @@
 //! (`canon-0-61-2-write-cost`): the id is the one plain git gives when it reads every file, in every state of the index
 //! and the work tree, and the repository's index is neither written nor locked.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
@@ -14,7 +15,11 @@ type Named = (&'static str, fn(&Path));
 /// A conversion rule, and the file's bytes on disk, as committed, and after an edit.
 type Conversion<'a> = (&'a str, &'a [u8], &'a [u8], &'a [u8]);
 
-fn run(repo: &Path, envs: &[(&str, &Path)], args: &[&str]) -> Result<Vec<u8>, String> {
+fn run<S: AsRef<OsStr>>(
+    repo: &Path,
+    envs: &[(&str, &Path)],
+    args: &[S],
+) -> Result<Vec<u8>, String> {
     let out = Command::new("git")
         .current_dir(repo)
         .envs(envs.iter().copied())
@@ -94,6 +99,14 @@ fn repo() -> TempDir {
     dir
 }
 
+/// The file name of these bytes, as git lists it.
+fn name(bytes: &[u8]) -> &OsStr {
+    #[cfg(unix)]
+    return std::os::unix::ffi::OsStrExt::from_bytes(bytes);
+    #[cfg(not(unix))]
+    return OsStr::new(std::str::from_utf8(bytes).unwrap());
+}
+
 /// [`plain_without`] what is not code by default: `*.md`, `docs/`, `.canon/`.
 fn plain_git(repo: &Path) -> Result<String, String> {
     plain_without(repo, |path| {
@@ -133,9 +146,10 @@ fn plain_without(repo: &Path, not_code: impl Fn(&str) -> bool) -> Result<String,
     call(&["add", "-A", "--", "."])?;
     let listing = call(&["ls-files", "-z"])?;
     for path in listing.split(|&b| b == 0).filter(|p| !p.is_empty()) {
-        let path = std::str::from_utf8(path).unwrap();
-        if not_code(path) {
-            call(&["update-index", "--force-remove", "--", path])?;
+        if not_code(&String::from_utf8_lossy(path)) {
+            let step = ["-c", "core.splitIndex=false", "update-index"].map(OsStr::new);
+            let path = [OsStr::new("--force-remove"), OsStr::new("--"), name(path)];
+            run(repo, &envs, &[step, path].concat())?;
         }
     }
     let tree = call(&["write-tree"])?;
@@ -826,6 +840,50 @@ fn an_index_listing_in_another_shape() {
     }
 }
 
+/// Git moves every later entry of an index for each one it removes, so what is not code is never removed from the scratch
+/// index (#374). This git refuses to.
+#[cfg(unix)]
+#[test]
+fn no_record_is_removed_from_an_index() {
+    use std::os::unix::fs::PermissionsExt as _;
+    const NAME: &str = "no_record_is_removed_from_an_index";
+    const REPO: &str = "CODE_TREE_REMOVES_REPO";
+    if let Some(repo) = std::env::var_os(REPO) {
+        for rev in [None, Some("HEAD")] {
+            println!("tree={}", code_tree(Path::new(&repo), rev).unwrap().tree);
+        }
+        return;
+    }
+    let dir = repo();
+    let r = dir.path();
+    write(r, ".canon/r.json", "one\n");
+    commit_all(r, "a record");
+    let want = plain_git(r).unwrap();
+
+    let path = std::env::var_os("PATH").unwrap();
+    let real = std::env::split_paths(&path)
+        .map(|dir| dir.join("git"))
+        .find(|git| git.is_file())
+        .unwrap();
+    let bin = TempDir::new().unwrap();
+    let shim = bin.path().join("git");
+    let script = format!(
+        "#!/bin/sh\nfor arg; do\n  [ \"$arg\" = --force-remove ] && exit 1\ndone\nexec '{}' \"$@\"\n",
+        real.display()
+    );
+    std::fs::write(&shim, script).unwrap();
+    std::fs::set_permissions(&shim, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let dirs = std::iter::once(bin.path().to_path_buf()).chain(std::env::split_paths(&path));
+    let out = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", NAME, "--nocapture"])
+        .env("PATH", std::env::join_paths(dirs).unwrap())
+        .env(REPO, r)
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(said.matches(&format!("tree={want}")).count(), 2, "{said}");
+}
+
 /// While another git rewrites the index as fast as it can, every answer is still the one of the work tree.
 #[test]
 fn an_index_that_another_git_rewrites_meanwhile() {
@@ -913,6 +971,45 @@ fn names_with_spaces_quotes_and_line_breaks() {
     as_committed(r);
     write(r, "in/tab\tname.rs", "changed\n");
     differs(r);
+}
+
+/// Linux alone takes any bytes for a name.
+#[cfg(target_os = "linux")]
+#[test]
+fn names_that_are_not_utf_8() {
+    let dir = repo();
+    let r = dir.path();
+    std::fs::create_dir_all(r.join("docs")).unwrap();
+    for file in [&b"in/\xff\xfe.rs"[..], b"in/\xff\n.rs", b"docs/\xff.rs"] {
+        std::fs::write(r.join(name(file)), "x\n").unwrap();
+    }
+    commit_all(r, "names");
+    as_committed(r);
+    std::fs::write(r.join(name(b"in/\xff\xfe.rs")), "changed\n").unwrap();
+    differs(r);
+}
+
+/// The files outside the directory of canon's repository stay in the id, whatever its settings say of their names.
+#[test]
+fn everything_excluded_leaves_what_is_outside_the_directory() {
+    let dir = repo();
+    let r = dir.path();
+    let within = r.join("in");
+    write(&within, "canon.yaml", excluding("\"**\""));
+    commit_all(r, "excluded");
+    settle(r);
+    write(&within, "new.rs", "new\n");
+    let now = code_tree(&within, None).unwrap();
+    assert_eq!(now.tree, plain_without(&within, |_| true).unwrap());
+    assert!(!now.dirty);
+    // Git's empty tree, which the same settings give at the top.
+    let empty = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+    assert_ne!(now.tree, empty);
+
+    write(r, "canon.yaml", excluding("\"**\""));
+    let now = code_tree(r, None).unwrap().tree;
+    assert_eq!(now, plain_without(r, |_| true).unwrap());
+    assert_eq!(now, empty);
 }
 
 /// `canon.yaml`'s `code.exclude`, as a whole file.

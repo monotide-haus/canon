@@ -414,6 +414,7 @@ pub fn run_check(
     json: bool,
 ) -> u8 {
     let repo = resolve_repo_root(repo);
+    let _one_answer = crate::one_answer::hold();
     crate::legacy::announce(&repo);
     let pull_request = match diff {
         Some(range) => match crate::gate_diff::read(&repo, range) {

@@ -959,6 +959,8 @@ fn resolve_for_status(repo: &Path) -> StatusReport {
 }
 
 fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
+    // The report reads the repository and writes nothing.
+    let _one_answer = crate::one_answer::hold();
     let registry = SchemaRegistry::load();
     let mut warnings = Vec::new();
     let mut next = Vec::new();

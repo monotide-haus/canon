@@ -12,9 +12,13 @@ use canon_model::ChangeId;
 
 use crate::brief_history;
 use crate::cli_error::CliError;
+use crate::one_answer;
 
 /// The section titles `repo`'s `canon.yaml` requires of a brief now; none without the file.
 pub fn required_now(repo: &Path) -> Result<Vec<String>, CliError> {
+    if let Some(doc) = one_answer::config(repo) {
+        return Ok(contract::required_sections(&doc));
+    }
     let path = repo.join("canon.yaml");
     let text = match canon_store::eio::read_to_string(&path) {
         Ok(text) => text,
@@ -26,7 +30,7 @@ pub fn required_now(repo: &Path) -> Result<Vec<String>, CliError> {
             )))
         }
     };
-    let doc: serde_yaml::Value = serde_yaml::from_str(&text)
+    let doc = one_answer::parse_config(&text)
         .map_err(|e| crate::read_cause::config_error(format!("canon.yaml does not parse: {e}")))?;
     Ok(contract::required_sections(&doc))
 }

@@ -100,6 +100,8 @@
 //! yet, as before. A `specced` subject's brief is not read. The ship
 //! guard reads the brief on `verifying → shipped` only.
 
+use std::cell::OnceCell;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use canon_gate::spec_coverage::{latest_scenario, latest_subjects, subject_change_ids};
@@ -242,7 +244,7 @@ pub fn approval_in(
         approval_value(text).map_or_else(|| format_record_display_line(head), str::to_string);
     match head.state {
         canon_model::ChangeDecision::Approved => match head.brief_digest.as_deref() {
-            Some(recorded) => {
+            Some(recorded) => crate::one_answer::approval(repo, change, &group, text, || {
                 // A record of 0.62 is judged by the sections it read, so `canon.yaml` is read for the others alone;
                 // one that does not parse is the refusal of the command itself.
                 let read = head.brief_read.as_ref();
@@ -252,7 +254,9 @@ pub fn approval_in(
                 };
                 let judge = crate::brief_bind::Judge::with_required(repo, change, required.clone());
                 let changes = match judge.standing(recorded, read, text) {
-                    Standing::Stands { .. } => return Approval::Bound { line: display_line },
+                    Standing::Stands { .. } => {
+                        return Approval::Bound { line: display_line };
+                    }
                     Standing::Changed(changes) => Some(changes),
                     Standing::Unrecoverable => None,
                 };
@@ -263,7 +267,7 @@ pub fn approval_in(
                     current: contract::digest(&contract::contract(text, required)),
                     changes,
                 }
-            }
+            }),
             None if head.legacy_line.is_some() => Approval::Unbound { line: display_line },
             None => Approval::Missing,
         },
@@ -595,6 +599,7 @@ pub fn brief_of(
     subject: &Subject,
     changes: &[ChangeId],
 ) -> Option<BriefStatus> {
+    crate::work_count::add(|work| work.briefs += 1);
     let proposed = subject.status == SubjectStatus::Proposed;
     if !proposed
         && !matches!(
@@ -826,6 +831,7 @@ pub fn governing(
     subject: &Subject,
     changes: &[ChangeId],
 ) -> Governing {
+    crate::work_count::add(|work| work.governed += 1);
     let tagged: Vec<ChangeId> =
         canon_gate::spec_coverage::subject_scenarios(ctx, &subject.subject_id)
             .into_iter()
@@ -992,41 +998,134 @@ pub fn old_format_governing(
     out
 }
 
-/// The changes whose briefs a scenario without a `@flow:` tag answers to
-/// (0.25 D1, 0.31), among the subject's adopted `changes`:
-/// 1. every one whose canon `brief.md` carries an `Approved:` line (approved
-///    now, or edited since: [`BriefState::Changed`] still refuses; a chore
-///    with one included), so a change adopted later does not freeze
-///    scenarios an approved scope already covers, and an unapproved chore
-///    never blocks evidence;
-/// 2. otherwise, when the scenario already has an evidence record, recorded
-///    before the subject first adopted a change and carrying no brief
-///    override (`evidenced`), none: it is existing
-///    behavior, attested before any approved scope, so a subject built
-///    before briefs existed keeps re-verifying (a waiver never becomes a
-///    standing exemption);
-/// 3. otherwise the change the subject waits on for a first approval: its
-///    newest tagged change, or, with no governing change at all, its newest
-///    adopted change ([`Governing::awaiting`]). A chore or a pending draft
-///    is never it, so neither blocks evidence.
-fn untagged_scope(
-    states: &[canon_model::ChangeState],
-    changes: &[ChangeId],
-    waiting_on: Option<ChangeId>,
-    evidenced: impl FnOnce() -> bool,
-) -> Vec<ChangeId> {
-    let approved: Vec<ChangeId> = changes
-        .iter()
-        .filter(|change| crate::change_state::has_any_approved(states, change))
-        .cloned()
-        .collect();
-    if !approved.is_empty() {
-        return approved;
+/// The changes the scenarios of one subject answer to. What is the same for every scenario of the subject is worked out
+/// once, however many are asked about.
+struct Answers<'a> {
+    repo: &'a Path,
+    ctx: &'a GateContext,
+    flow_changes: &'a crate::brief_check::FlowChangesIndex,
+    subject: &'a Subject,
+    /// The subject's adopted changes ([`subject_change_ids`]).
+    changes: Vec<ChangeId>,
+    /// Those with an approved line, which every untagged scenario answers to.
+    approved: OnceCell<Vec<ChangeId>>,
+    /// The change the subject waits on for a first approval.
+    waiting_on: OnceCell<Option<ChangeId>>,
+    first_adopted: OnceCell<Option<DateTime<Utc>>>,
+}
+
+impl<'a> Answers<'a> {
+    fn of(
+        repo: &'a Path,
+        ctx: &'a GateContext,
+        flow_changes: &'a crate::brief_check::FlowChangesIndex,
+        subject: &'a Subject,
+    ) -> Self {
+        Self {
+            repo,
+            ctx,
+            flow_changes,
+            subject,
+            changes: subject_change_ids(ctx, subject),
+            approved: OnceCell::new(),
+            waiting_on: OnceCell::new(),
+            first_adopted: OnceCell::new(),
+        }
     }
-    if evidenced() {
-        return Vec::new();
+
+    /// The changes a scenario of the subject answers to, each once: the ones its `@flow:<change>.<F-id>` tags name among
+    /// those the subject adopted, else [`Self::untagged`].
+    fn of_scenario(&self, project: &ProjectId, id: &ScenarioId) -> Vec<ChangeId> {
+        let mut counted: Vec<ChangeId> = Vec::new();
+        for change in self.flow_changes.changes_of(self.repo, project, id) {
+            // A tag counts only for a change this subject adopted.
+            if self.changes.contains(change) && !counted.contains(change) {
+                counted.push(change.clone());
+            }
+        }
+        if counted.is_empty() {
+            self.untagged(project, id)
+        } else {
+            counted
+        }
     }
-    waiting_on.into_iter().collect()
+
+    /// The changes whose briefs a scenario without a `@flow:` tag answers to
+    /// (0.25 D1, 0.31), among the subject's adopted `changes`:
+    /// 1. every one whose canon `brief.md` carries an `Approved:` line (approved
+    ///    now, or edited since: [`BriefState::Changed`] still refuses; a chore
+    ///    with one included), so a change adopted later does not freeze
+    ///    scenarios an approved scope already covers, and an unapproved chore
+    ///    never blocks evidence;
+    /// 2. otherwise, when the scenario already has an evidence record, recorded
+    ///    before the subject first adopted a change and carrying no brief
+    ///    override ([`Self::evidenced`]), none: it is existing
+    ///    behavior, attested before any approved scope, so a subject built
+    ///    before briefs existed keeps re-verifying (a waiver never becomes a
+    ///    standing exemption);
+    /// 3. otherwise the change the subject waits on for a first approval: its
+    ///    newest tagged change, or, with no governing change at all, its newest
+    ///    adopted change ([`Governing::awaiting`]). A chore or a pending draft
+    ///    is never it, so neither blocks evidence.
+    fn untagged(&self, project: &ProjectId, id: &ScenarioId) -> Vec<ChangeId> {
+        let approved = self.approved.get_or_init(|| {
+            let states = &self.ctx.change_states;
+            let mut approved = self.changes.clone();
+            approved.retain(|change| crate::change_state::has_any_approved(states, change));
+            approved
+        });
+        if !approved.is_empty() {
+            return approved.clone();
+        }
+        if self.evidenced(project, id) {
+            return Vec::new();
+        }
+        self.waiting_on
+            .get_or_init(|| {
+                let governing = governing(
+                    self.repo,
+                    self.ctx,
+                    self.flow_changes,
+                    self.subject,
+                    &self.changes,
+                );
+                governing
+                    .governed
+                    .into_iter()
+                    .rev()
+                    .find(|(_, reason)| *reason == Reason::Tagged)
+                    .map(|(change, _)| change)
+                    .or(governing.awaiting)
+            })
+            .iter()
+            .cloned()
+            .collect()
+    }
+
+    /// Whether the scenario was attested, with no brief override, before the subject first adopted a change.
+    fn evidenced(&self, project: &ProjectId, id: &ScenarioId) -> bool {
+        // The adoption first: a subject that never adopted a change has nothing a record could be older
+        // than, and the archived evidence is not opened for it (#374).
+        let first = self
+            .first_adopted
+            .get_or_init(|| first_adopted_at(self.ctx, self.subject));
+        first.is_some_and(|first| {
+            let attested_before = |r: &canon_model::EvidenceRecord| {
+                r.brief_override.is_none()
+                    && r.project_id.as_ref() == Some(project)
+                    && r.scenario_id.as_ref() == Some(id)
+                    && r.envelope.at < first
+            };
+            self.ctx
+                .evidence
+                .iter()
+                .chain(&self.ctx.audits)
+                .any(attested_before)
+                || canon_gate::history::archived_evidence_naming(self.ctx, id)
+                    .iter()
+                    .any(attested_before)
+        })
+    }
 }
 
 /// Every subject an attestation for `task` and/or `scenario` builds
@@ -1035,7 +1134,7 @@ fn untagged_scope(
 ///
 /// - a scenario, through its `@subject` owner, answers to the change of
 ///   each `@flow:<change>.<F-id>` tag it carries; with no such tag, to the
-///   owner's [`untagged_scope`] (which may be none);
+///   owner's [`Answers::untagged`] (which may be none);
 /// - a task answers to its own change only, under every subject that
 ///   adopted it (joined from both sides, [`subject_change_ids`]).
 ///
@@ -1054,72 +1153,24 @@ pub fn attested_briefs<'a>(
         latest_scenario(ctx, project, id).and_then(|s| s.subject_id.as_ref())
     });
     let task_change = task.map(TaskId::change_id);
-    let tagged = scenario
-        .map_or_default(|(project, id)| flow_changes.changes_of(repo, project, id).to_vec());
-    let mut subjects: Vec<(&Subject, Vec<ChangeId>)> = latest_subjects(ctx)
-        .into_iter()
-        .map(|s| (s, subject_change_ids(ctx, s)))
-        .collect();
-    subjects.sort_by(|a, b| a.0.subject_id.as_str().cmp(b.0.subject_id.as_str()));
+    let mut subjects = latest_subjects(ctx);
+    subjects.sort_by(|a, b| a.subject_id.as_str().cmp(b.subject_id.as_str()));
     let mut out: Vec<(&Subject, BriefStatus)> = Vec::new();
-    for (subject, changes) in subjects {
-        let mut answers: Vec<ChangeId> = Vec::new();
-        if owner == Some(&subject.subject_id) {
-            // A tag counts only for a change this subject adopted.
-            let counted: Vec<ChangeId> = tagged
-                .iter()
-                .filter(|c| changes.contains(c))
-                .cloned()
-                .collect();
-            if counted.is_empty() {
-                let evidenced = || {
-                    scenario.is_some_and(|(project, id)| {
-                        // The adoption first: a subject that never adopted a change has nothing a record could be older
-                        // than, and the archived evidence is not opened for it (#374).
-                        first_adopted_at(ctx, subject).is_some_and(|first| {
-                            let attested_before = |r: &canon_model::EvidenceRecord| {
-                                r.brief_override.is_none()
-                                    && r.project_id.as_ref() == Some(project)
-                                    && r.scenario_id.as_ref() == Some(id)
-                                    && r.envelope.at < first
-                            };
-                            ctx.evidence.iter().chain(&ctx.audits).any(attested_before)
-                                || canon_gate::history::archived_evidence_naming(ctx, id)
-                                    .iter()
-                                    .any(attested_before)
-                        })
-                    })
-                };
-                let governing = governing(repo, ctx, flow_changes, subject, &changes);
-                let waiting_on = governing
-                    .governed
-                    .iter()
-                    .rev()
-                    .find(|(_, reason)| *reason == Reason::Tagged)
-                    .map(|(change, _)| change.clone())
-                    .or(governing.awaiting.clone());
-                answers.extend(untagged_scope(
-                    &ctx.change_states,
-                    &changes,
-                    waiting_on,
-                    evidenced,
-                ));
-            } else {
-                answers.extend(counted);
-            }
+    for subject in subjects {
+        let scenario = scenario.filter(|_| owner == Some(&subject.subject_id));
+        if scenario.is_none() && task_change.is_none() {
+            continue;
         }
+        let scope = Answers::of(repo, ctx, flow_changes, subject);
+        let mut answers: Vec<ChangeId> =
+            scenario.map_or_default(|(project, id)| scope.of_scenario(project, id));
         if let Some(change) = task_change
             .as_ref()
-            .filter(|change| changes.contains(change))
+            .filter(|change| scope.changes.contains(change) && !answers.contains(change))
         {
             answers.push(change.clone());
         }
-        answers.dedup();
-        let mut seen: Vec<ChangeId> = Vec::new();
         for change in answers {
-            if seen.contains(&change) {
-                continue;
-            }
             if let Some(brief) = brief_of(
                 repo,
                 &ctx.change_states,
@@ -1128,7 +1179,6 @@ pub fn attested_briefs<'a>(
             ) {
                 out.push((subject, brief));
             }
-            seen.push(change);
         }
     }
     out
@@ -1151,8 +1201,9 @@ pub fn hold_code(brief: &BriefStatus) -> Option<&'static str> {
 }
 
 /// How many of `subject`'s scenarios `canon evidence add` stops for each of `briefs` (0.48): one count per entry, by the
-/// same [`attested_briefs`] and [`hold_code`] the batch skips by. Computed only when some entry is not approved or is in the
-/// 0.30 format; otherwise every count is `0` and nothing is read.
+/// same [`Answers`] and [`hold_code`] the batch skips by. Computed only when some entry is not approved or is in the
+/// 0.30 format; otherwise every count is `0` and nothing is read. Each brief is read once, however many scenarios answer
+/// to it.
 pub fn held_scenarios(
     repo: &Path,
     ctx: &GateContext,
@@ -1164,18 +1215,18 @@ pub fn held_scenarios(
     if briefs.iter().all(|brief| hold_code(brief).is_none()) {
         return held;
     }
+    let scope = Answers::of(repo, ctx, flow_changes, subject);
+    // The entry of `briefs` a change counts for; `None` for one whose brief stops nothing.
+    let mut entries: BTreeMap<ChangeId, Option<usize>> = BTreeMap::new();
     for scenario in canon_gate::spec_coverage::subject_scenarios(ctx, &subject.subject_id) {
-        for (owner, brief) in attested_briefs(
-            repo,
-            ctx,
-            flow_changes,
-            None,
-            Some((&scenario.project_id, &scenario.scenario_id)),
-        ) {
-            if owner.subject_id != subject.subject_id || hold_code(&brief).is_none() {
-                continue;
-            }
-            if let Some(at) = briefs.iter().position(|entry| entry.change == brief.change) {
+        for change in scope.of_scenario(&scenario.project_id, &scenario.scenario_id) {
+            let at = *entries.entry(change).or_insert_with_key(|change| {
+                let change = std::slice::from_ref(change);
+                let brief = brief_of(repo, &ctx.change_states, subject, change)?;
+                hold_code(&brief)?;
+                briefs.iter().position(|entry| entry.change == brief.change)
+            });
+            if let Some(at) = at {
                 held[at] += 1;
             }
         }

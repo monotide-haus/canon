@@ -177,6 +177,9 @@ fn file_and_anchor(raw: &str) -> Option<(&str, &str)> {
 impl RequireRefs {
     /// The section of `canon.yaml` under `repo`: `None` when the file or the section is not there.
     pub fn load(repo: &Path) -> Result<Option<RequireRefs>, CliError> {
+        if let Some(doc) = crate::one_answer::config(repo) {
+            return Self::from_value(repo, &doc).map_err(|p| p.refusal());
+        }
         let path = repo.join("canon.yaml");
         let text = match std::fs::read_to_string(&path) {
             Ok(text) => text,
@@ -188,7 +191,7 @@ impl RequireRefs {
                 )))
             }
         };
-        let doc: Value = serde_yaml::from_str(&text).map_err(|e| {
+        let doc = crate::one_answer::parse_config(&text).map_err(|e| {
             crate::read_cause::config_error(format!("canon.yaml does not parse: {e}"))
         })?;
         Self::from_value(repo, &doc).map_err(|p| p.refusal())
