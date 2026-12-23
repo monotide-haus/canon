@@ -21385,7 +21385,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/GateCheckReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           }
         ],
         "summary": "Run the coverage/ledger/staleness/trust checks (0 clean, 1 red, 2 usage)",
@@ -21609,6 +21609,13 @@
                 },
                 "type": "array"
               },
+              "waivedRequirements": {
+                "description": "The waivers among the answers to the requirements a `--diff` check met (0.62.2): a waiver speaks for the other\nchanges of the pull request.",
+                "items": {
+                  "$ref": "#/schemas/GateWaivedRequirement"
+                },
+                "type": "array"
+              },
               "warnings": {
                 "description": "The process problems advisory mode lets pass (0.62), shaped like violations; absent while the mode is off.",
                 "items": {
@@ -21658,6 +21665,33 @@
               "subject",
               "message",
               "line"
+            ],
+            "type": "object"
+          },
+          "GateWaivedRequirement": {
+            "description": "A requirement a waiver is among the answers to: whose waiver, and why.",
+            "properties": {
+              "change": {
+                "description": "The change the waiver is recorded on.",
+                "type": "string"
+              },
+              "rationale": {
+                "type": "string"
+              },
+              "role": {
+                "description": "The workflow role that waived.",
+                "type": "string"
+              },
+              "trigger": {
+                "description": "The trigger id.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "trigger",
+              "change",
+              "role",
+              "rationale"
             ],
             "type": "object"
           },
@@ -53418,7 +53452,7 @@
                 ]
               },
               "askedAgain": {
-                "description": "A scale level, a trigger or the brief asks for the retired version, so its steps are asked again.",
+                "description": "A scale level, the brief or a trigger on a path of its `touches` asks for the retired version, so its steps are\nasked again. The status reads no `--diff` range.",
                 "type": "boolean"
               },
               "at": {
@@ -59966,6 +60000,11 @@
             "meaning": "a brief was approved under a delegation that takes the approver's own reading (`requires: approver-reading`) while the latest plan review of the brief says revise or a blocker finding of one is open; the approval stands and the finding stays open"
           },
           {
+            "code": "BRIEF_DESIGN_PATH_UNMATCHED",
+            "fix": "Fix the path in canon.yaml (braces are not expanded: write each alternative as its own path), or add the file it names to git.",
+            "meaning": "a brief was approved, or checked for an approval, while a design path of `briefs.require_refs` matches no tracked file, so no link can name a design file through it"
+          },
+          {
             "code": "BRIEF_DRAFT_PENDING",
             "fix": "Tag a scenario for the draft change or have the human approve its brief if it belongs to this transition; otherwise ignore the note.",
             "meaning": "a subject transition ran while a change of the subject is a pending draft (never approved, not a chore, no scenario tagged for it), so the transition does not judge that change"
@@ -60324,6 +60363,21 @@
             "code": "WORKFLOW_STEP_CONFLICT",
             "fix": "Settle the step the message names; a step skipped against its definition fails `canon gate check` after the mode ends until it is done.",
             "meaning": "the change's progress does not allow the event or tag: a step it `requires` is still pending (reason `WORKFLOW_STEP_OUT_OF_ORDER`, also a `verify` of a step with no `done`), or `workflows skip` named a selected step that is not skippable (reason `WORKFLOW_STEP_NOT_SKIPPABLE`); the message names the step; nothing was written; under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
+          },
+          {
+            "code": "WORKFLOW_SUBJECT_SHIPPED",
+            "fix": "Open a new change under the subject (`canon changes create`) and record there, or reopen the subject (`canon subjects move <id> --to verifying --reason <why>`).",
+            "meaning": "`workflows waive` or `workflows judge` wrote its record on a change of a shipped subject: `gate check --diff` counts it only in the pull request that adds the change"
+          },
+          {
+            "code": "WORKFLOW_WAIVER_COVERS_PULL_REQUEST",
+            "fix": "Nothing to do when the waiver is meant for the whole pull request.",
+            "meaning": "a waiver answers its trigger for the whole pull request that records it, every change in it included, except one whose brief lists a file the trigger covers"
+          },
+          {
+            "code": "WORKFLOW_WAIVER_KEEPS_STEPS",
+            "fix": "Finish the steps of the workflow the change started.",
+            "meaning": "a waiver was recorded on a change that already has recorded steps of a workflow the trigger requires: a waiver discards no record, so that workflow stays asked in full"
           }
         ]
       }

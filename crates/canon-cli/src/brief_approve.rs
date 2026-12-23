@@ -391,6 +391,12 @@ fn check_one(
         };
         verify_page(&checked.brief, now.as_deref(), expected)?;
     }
+    // Said once per configured path, whatever the number of briefs of the call.
+    for found in &checked.evaluation.findings {
+        if found.rule == crate::brief_refs::DESIGN_PATH_RULE {
+            crate::json_out::warn("BRIEF_DESIGN_PATH_UNMATCHED", found.hint.clone());
+        }
+    }
     // Coverage rules (a flow step with no scenario or no failure case) gate
     // shipping, not approval: the human approves the scope before its
     // scenarios exist, and re-approves a changed scope mid-build (0.19 D3).

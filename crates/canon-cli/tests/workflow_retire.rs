@@ -493,6 +493,31 @@ fn workflow_retire_05_a_version_an_unwaived_trigger_requires_is_still_required()
     assert!(message(r, &retire_args(&["a"])).contains("`ui-surface`"));
 }
 
+/// #398 point 1: where a trigger requires the retired version and no path of the brief asks for it, the refusal of a
+/// record names the two ways on, since a `--diff` check can ask for the version still.
+#[test]
+fn a_record_refused_as_retired_names_touches_and_the_waiver_where_a_trigger_requires_the_version() {
+    let dir = repo_with(TRIGGER, &[]);
+    let r = dir.path();
+    done(r, "a", OLD, "plan");
+    retire(r, &["a"]);
+    let args = [
+        "workflows",
+        "done",
+        "a",
+        "--workflow",
+        OLD,
+        "--step",
+        "ship",
+    ];
+    assert_eq!(refused(r, &args), conflict("WORKFLOW_RETIRED"));
+    let said = message(r, &args);
+    assert!(
+        said.contains("`touches`") && said.contains("canon workflows waive a --trigger ui-surface"),
+        "{said}"
+    );
+}
+
 /// workflow.retire.06 (F1): the brief's `workflow` tag keeps the version asked for, and the refusal names it; once the tag
 /// names the newer version and the brief is approved again, the retirement passes and the gate asks for 1.4.0 alone.
 #[test]
@@ -644,7 +669,9 @@ fn workflow_retire_11_the_gate_asks_only_for_the_newer_version() {
         .any(|e| e["workflow"] == OLD && e["event"] == "done"));
 
     done(r, "a", NEW, "release");
-    assert_eq!(gate(r, "a"), Vec::<String>::new());
+    // The whole gate, not the workflow violations alone.
+    let out = run(r, &["gate", "check", "--change", "a"]);
+    assert_eq!(json(&out)["data"]["violations"], serde_json::json!([]));
 }
 
 /// workflow.retire.12 (F2, failure path): a later judgement to a level that names the old version brings its steps back.

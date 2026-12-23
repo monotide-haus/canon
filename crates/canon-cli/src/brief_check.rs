@@ -151,7 +151,7 @@ impl Severity {
 }
 
 /// Every rule id and its severity. A waiver names one of these.
-pub const RULES: [(&str, Severity); 39] = [
+pub const RULES: [(&str, Severity); 40] = [
     ("brief.section-missing", Severity::Blocker),
     ("brief.section-duplicate", Severity::Blocker),
     ("brief.section-order", Severity::Blocker),
@@ -175,6 +175,7 @@ pub const RULES: [(&str, Severity); 39] = [
     ("brief.unattributed", Severity::Blocker),
     ("brief.legacy", Severity::Advisory),
     (crate::brief_refs::PINS_CHANGED_RULE, Severity::Advisory),
+    (crate::brief_refs::DESIGN_PATH_RULE, Severity::Advisory),
     ("prose.evaluative", Severity::Advisory),
     ("prose.connective", Severity::Advisory),
     ("prose.contrast", Severity::Advisory),
@@ -3313,7 +3314,7 @@ pub fn check_for(
                 "check that brief.md is a readable UTF-8 file, then run the command again",
             ))
     })?;
-    judge_text(repo, change, &path, &text, None, tolerance)
+    judge_text(repo, change, &path, &text, None, tolerance, true)
 }
 
 /// Judges `text`, the brief of `change` read from `path`: [`check`] for a
@@ -3327,7 +3328,15 @@ pub fn check_text(
     text: &str,
     held: Option<&GateContext>,
 ) -> Result<Checked, CliError> {
-    judge_text(repo, change, path, text, held, &mut Tolerance::none())
+    judge_text(
+        repo,
+        change,
+        path,
+        text,
+        held,
+        &mut Tolerance::none(),
+        false,
+    )
 }
 
 fn judge_text(
@@ -3337,6 +3346,7 @@ fn judge_text(
     text: &str,
     held: Option<&GateContext>,
     tolerance: &mut Tolerance<'_>,
+    check_paths: bool,
 ) -> Result<Checked, CliError> {
     let resolved = crate::language::for_brief(repo, text)
         .map_err(|e| crate::read_cause::config_error(e.to_string()))?;
@@ -3368,8 +3378,14 @@ fn judge_text(
     };
     let approval = crate::brief::approval_in(repo, states, &change, text);
     let approved_head = crate::change_state::approved_head(states, &change);
-    let refs = Refs::load(repo, path, approval.approved())?
-        .map(|refs| refs.with_approval(approved_head.as_ref()));
+    let refs = Refs::load(repo, path, approval.approved())?.map(|refs| {
+        let refs = refs.with_approval(approved_head.as_ref());
+        if check_paths {
+            refs.with_path_check()
+        } else {
+            refs
+        }
+    });
     let mut evaluation = evaluate_with_approval(
         text,
         &resolved,

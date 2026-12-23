@@ -30,11 +30,12 @@
 //! the code computes the working tree's code once and holds it ([`hold_one_reading`]).
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use canon_model::path_glob::{Anchor, Glob};
 use canon_store::git::{GitCall, GitError, GitOutput, ScratchIndex};
@@ -237,6 +238,34 @@ pub fn code_exclude(repo: &Path) -> Result<Vec<String>, CliError> {
         )));
     }
     Ok(globs)
+}
+
+/// The paths git tracks, one answer per repository asked about.
+static TRACKED: Mutex<BTreeMap<PathBuf, Option<Arc<[String]>>>> = Mutex::new(BTreeMap::new());
+
+/// Every path git tracks below `repo`, repo-relative with `/` separators, listed once per process and repository.
+/// `None` when git cannot list them: no git, or outside a work tree.
+pub fn tracked_files(repo: &Path) -> Option<Arc<[String]>> {
+    TRACKED
+        .lock()
+        .expect("the tracked-files cache is not poisoned")
+        .entry(repo.to_path_buf())
+        .or_insert_with(|| {
+            let listed = GitCall::new(repo)
+                .args(["ls-files", "-z"])
+                .tree_listing()
+                .run()
+                .ok()?;
+            Some(
+                listed
+                    .stdout
+                    .split(|&b| b == 0)
+                    .filter(|name| !name.is_empty())
+                    .map(|name| String::from_utf8_lossy(name).into_owned())
+                    .collect(),
+            )
+        })
+        .clone()
 }
 
 /// Every file of the working tree, repo-relative with `/` separators: the tracked ones that are still there and the
@@ -605,7 +634,8 @@ fn seed_index(scratch: &Scratch, sha: &str) -> Result<(), String> {
             Some(&unproven),
         )?;
     }
-    if !others.is_empty() {
+    // With no code among the entries nothing is skipped: git refuses a `git add -- .` whose every match is skip-worktree.
+    if !others.is_empty() && !entries.is_empty() {
         let mut skipped = Vec::new();
         for entry in &others {
             skipped.extend_from_slice(entry.path);
@@ -1024,6 +1054,21 @@ mod tests {
         let scratch = Scratch::open(r).unwrap();
         let head = resolve_rev(r, DEFAULT_REV).unwrap();
         assert!(seed_index(&scratch, &head).is_err());
+    }
+
+    /// #398 point 2: every tracked file excluded, `canon.yaml` included, is an empty code tree, not a refusal.
+    #[test]
+    fn a_tree_with_every_tracked_file_excluded_is_computed() {
+        let dir = repo(&[
+            (
+                "canon.yaml",
+                "code:\n  exclude: [\"*.rs\", \"canon.yaml\"]\n",
+            ),
+            ("plain.rs", "plain\n"),
+        ]);
+        let read = code_tree(dir.path(), None).unwrap();
+        assert!(!read.dirty);
+        assert_eq!(read.tree, code_tree(dir.path(), Some("HEAD")).unwrap().tree);
     }
 
     /// One command reads the working tree once; the next one, and a process that holds nothing, read it again.

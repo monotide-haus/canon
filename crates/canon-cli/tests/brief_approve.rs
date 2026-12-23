@@ -989,7 +989,7 @@ impl Watch {
             .unwrap();
         // A search is a `log` limited to briefs. Its range comes on stdin, which goes on to git unchanged.
         let script = format!(
-            "#!/bin/sh\nnotes='{}'\ncase \" $* \" in\n  *' log '*brief.md*) echo >> \"$notes/searches\" ;;\n  *' --no-walk'*) ;;\n  *' rev-list --all '*) echo >> \"$notes/walks\" ;;\nesac\ncase \" $* \" in\n  *' log '*--stdin*brief.md*) cat > \"$notes/range\"; exec '{real}' \"$@\" < \"$notes/range\" ;;\nesac\nexec '{real}' \"$@\"\n",
+            "#!/bin/sh\nnotes='{}'\ncase \" $* \" in\n  *' log '*brief.md*) echo >> \"$notes/searches\" ;;\n  *' --no-walk'*) ;;\n  *' rev-list --all '*) echo >> \"$notes/walks\" ;;\nesac\ncase \" $* \" in\n  *' for-each-ref '*|*' show-ref '*|*' --all '*) echo >> \"$notes/refs\" ;;\nesac\ncase \" $* \" in\n  *' ls-files -z ') [ -n \"$GIT_INDEX_FILE\" ] || echo >> \"$notes/lists\" ;;\nesac\ncase \" $* \" in\n  *' log '*--stdin*brief.md*) cat > \"$notes/range\"; exec '{real}' \"$@\" < \"$notes/range\" ;;\nesac\nexec '{real}' \"$@\"\n",
             dir.path().display(),
             real = real.display()
         );
@@ -1000,7 +1000,7 @@ impl Watch {
     }
 
     fn run(&self, repo: &Path, args: &[&str]) -> Output {
-        for notes in ["searches", "walks", "range"] {
+        for notes in ["searches", "walks", "refs", "range", "lists"] {
             let _ = std::fs::remove_file(self.0.path().join(notes));
         }
         let path = std::env::var_os("PATH").unwrap();
@@ -1164,6 +1164,53 @@ fn many_edited_briefs_of_061_take_one_search_and_a_later_command_of_any_worktree
     assert_eq!(watch.commits_searched(&other), 1, "only the new commit");
     assert_eq!(watch.briefs(repo), first);
     assert_eq!(watch.noted("searches"), 0, "the copy is shared");
+}
+
+/// #398 point 7: a replace ref and `info/grafts` give a commit other parents, so the kept list is made again when
+/// either changes; and a command that finds them unchanged asks no more of the refs than the one listing of the tips.
+#[cfg(unix)]
+#[test]
+fn a_replace_ref_or_a_graft_added_or_removed_searches_the_history_again() {
+    let (dir, approved) = repo_approved_on_a_branch();
+    let repo = dir.path();
+    let rev = |name: &str| {
+        let out = Command::new("git")
+            .args(["rev-parse", name])
+            .current_dir(repo)
+            .output()
+            .expect("spawn git");
+        stdout(&out).trim().to_string()
+    };
+    git(repo, &["switch", "-q", "draft"]);
+    std::fs::write(brief_path(repo), en_brief("")).unwrap();
+    commit_all(repo);
+    let tip = rev("HEAD");
+    git(repo, &["switch", "-q", "main"]);
+    let base = rev("HEAD");
+    assert_ne!(tip, approved);
+    let watch = Watch::new();
+    let status = |searches: usize| {
+        let (brief, searched) = watch.brief(repo);
+        assert_eq!(searched, searches, "{brief}");
+        brief["status"].clone()
+    };
+
+    // The tip of `draft` is given `main` as its parent: no ref reaches the approved text.
+    git(repo, &["replace", "--graft", &tip, &base]);
+    assert_ne!(status(1), "approved");
+    git(repo, &["replace", "-d", &tip]);
+    assert_eq!(status(1), "approved");
+
+    // Nothing changed: no search, and of the refs only the listing of the tips.
+    assert_eq!(status(0), "approved");
+    assert_eq!((watch.noted("walks"), watch.noted("refs")), (0, 1));
+
+    let grafts = repo.join(".git/info/grafts");
+    std::fs::create_dir_all(grafts.parent().unwrap()).unwrap();
+    std::fs::write(&grafts, format!("{tip} {base}\n")).unwrap();
+    assert_ne!(status(1), "approved");
+    std::fs::remove_file(&grafts).unwrap();
+    assert_eq!(status(1), "approved");
 }
 
 #[cfg(unix)]
@@ -1415,4 +1462,72 @@ fn the_newest_commit_of_a_061_approval_is_the_one_history_lists_first_whatever_i
         (&json!(["Rollback"]), 1),
         "{brief}"
     );
+}
+
+// ── a design path that matches no tracked file (#402) ──
+
+#[cfg(unix)]
+#[test]
+fn a_call_approving_several_briefs_lists_the_files_once_and_says_each_path_once() {
+    let dir = repo_with_clean_brief();
+    let repo = dir.path();
+    let config = repo.join("canon.yaml");
+    let mut yaml = std::fs::read_to_string(&config).unwrap();
+    yaml.push_str("\nbriefs:\n  require_refs:\n    design:\n      paths: [\"docs/design/*.md\", \"specs/**/*.md\"]\n");
+    std::fs::write(&config, yaml).unwrap();
+    std::fs::create_dir_all(repo.join("docs/design")).unwrap();
+    std::fs::write(repo.join("docs/design/x.md"), "# Design\n").unwrap();
+    for change in ["add-logout", "add-reset"] {
+        ok(
+            repo,
+            &[
+                "changes",
+                "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
+                "--id",
+                change,
+                "--subject",
+                "demo",
+                "--title",
+                "Add it",
+            ],
+        );
+    }
+    let changes = ["add-login", "add-logout", "add-reset"];
+    for change in changes {
+        std::fs::write(
+            repo.join(format!(".canon/changes/{change}/brief.md")),
+            en_brief("## Materials\n\n- [design](docs/design/x.md)\n\n"),
+        )
+        .unwrap();
+    }
+    commit_all(repo);
+    let watch = Watch::new();
+    let out = watch.run(
+        repo,
+        &[
+            "briefs",
+            "approve",
+            changes[0],
+            changes[1],
+            changes[2],
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+        ],
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(watch.noted("lists"), 1);
+    let said = stderr(&out);
+    assert_eq!(
+        said.matches("matches the design path `specs/**/*.md`")
+            .count(),
+        1,
+        "{said}"
+    );
+    assert!(!said.contains("`docs/design/*.md`"), "{said}");
 }

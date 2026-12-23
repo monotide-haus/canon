@@ -216,19 +216,19 @@ pub fn warn_at(code: &'static str, field: Option<&str>, message: String) {
         crate::cli_error::warning_info(code).is_some(),
         "warning code {code} is not in cli_error::all_warnings()"
     );
-    if atip::json_mode() {
-        let warning = Warning {
-            code: code.to_string(),
-            message,
-            field: field.map(str::to_string),
-        };
-        let mut warnings = WARNINGS.lock().expect("the warnings list is not poisoned");
-        if !warnings.contains(&warning) {
-            warnings.push(warning);
-        }
-    } else {
-        eprintln!("{message}");
+    let warning = Warning {
+        code: code.to_string(),
+        message,
+        field: field.map(str::to_string),
+    };
+    let mut warnings = WARNINGS.lock().expect("the warnings list is not poisoned");
+    if warnings.contains(&warning) {
+        return;
     }
+    if !atip::json_mode() {
+        eprintln!("{}", warning.message);
+    }
+    warnings.push(warning);
 }
 
 /// Puts `step` first in the `meta.next` of whatever envelope this run prints, a failure's included

@@ -15,8 +15,9 @@ use std::path::Path;
 
 use canon_model::files::workflow::{AnswerType, EvidenceSpec, ScaleFile, VerifyMode};
 use canon_model::{
-    Actor, ChangeId, Envelope, RecordKind, ReviewId, RoleId, ScenarioId, SessionId, VerifyVerdict,
-    WorkflowEvent, WorkflowEventId, WorkflowEventKind,
+    Actor, Change, ChangeId, Envelope, RecordKind, ReviewId, RoleId, ScenarioId, SessionId,
+    Subject, SubjectId, SubjectStatus, VerifyVerdict, WorkflowEvent, WorkflowEventId,
+    WorkflowEventKind,
 };
 use chrono::Utc;
 use schemars::JsonSchema;
@@ -394,7 +395,15 @@ fn write_event(
                 &mut |refusal| tolerance.allow(refusal, &step_subject(change, effective, step)),
             )?;
             check_role(&step.role, done.workflow_role, step, "role")?;
-            check_handoff(&ctx, change, effective, step, done.from, &mut tolerance)?;
+            check_handoff(
+                repo,
+                &ctx,
+                change,
+                effective,
+                step,
+                done.from,
+                &mut tolerance,
+            )?;
             event.event = WorkflowEventKind::Done;
             fill_step(&mut event, effective, step);
             event.evidence = done.evidence.map(str::to_string);
@@ -623,6 +632,8 @@ fn write_event(
     }
     event.envelope.advisory = tolerance.mark();
     let mut events = ctx.change_events(change);
+    // What the writer is told the record will not do, asked before the record is written so that a failure writes nothing.
+    let notices = notices(repo, &ctx, &events, call)?;
     // the same step recorded by a run whose push ended without an answer: that event is the answer, not a second one
     let repeated = crate::remote::write::already_recorded(&events, &event);
     let recorded = repeated.is_some();
@@ -657,6 +668,9 @@ fn write_event(
         )
     })?;
     tolerance.say(call.command());
+    for (code, message) in notices {
+        crate::json_out::warn(code, message);
+    }
     let step = match (effective_of, &event.step) {
         (Some(effective), Some(step)) => {
             let level = ctx.level(change)?;
@@ -832,8 +846,91 @@ fn check_evidence(
     Err(super::define::refusal("WORKFLOW_EVIDENCE_INVALID", "WORKFLOW_EVIDENCE_PATTERN", format!("--evidence `{value}` does not fit evidence kind `{kind}` of step `{step_id}`: it must be {form}")).field("/evidence").hint(atip::Hint::text(format!("pass --evidence as {form}"))))
 }
 
+/// What a `waive` or a `judge` will not do (0.62.2 F5), as warnings. `events` are the change's, before this one.
+fn notices(
+    repo: &Path,
+    ctx: &Context<'_>,
+    events: &[WorkflowEvent],
+    call: &EventCall<'_>,
+) -> Result<Vec<(&'static str, String)>, CliError> {
+    let (change, waived) = match call {
+        EventCall::Waive(waive) => (waive.change, Some(waive.trigger)),
+        EventCall::Judge(judge) => (judge.change, None),
+        EventCall::Done(_) | EventCall::Skip(_) | EventCall::Verify(_) => return Ok(Vec::new()),
+    };
+    let mut warnings = Vec::new();
+    for subject in shipped_subjects(repo, change)? {
+        warnings.push((
+            "WORKFLOW_SUBJECT_SHIPPED",
+            format!(
+                "warning: change `{}` belongs to the shipped subject `{subject}`: `gate check --diff` counts this record only in the pull request that adds the change — open a new change under the subject (`canon changes create`), or reopen it (`canon subjects move {subject} --to verifying --reason <why>`)",
+                change.as_str()
+            ),
+        ));
+    }
+    let Some(waived) = waived else {
+        return Ok(warnings);
+    };
+    warnings.push((
+        "WORKFLOW_WAIVER_COVERS_PULL_REQUEST",
+        format!("note: this waiver answers trigger `{waived}` for the whole pull request that records it, every change in it included, except one whose brief lists a file the trigger covers"),
+    ));
+    let started: Vec<&str> = ctx
+        .defs
+        .config
+        .triggers
+        .iter()
+        .filter(|trigger| trigger.id == waived)
+        .flat_map(|trigger| trigger.require_workflows.iter().map(|w| w.0.as_str()))
+        .filter(|workflow| {
+            events
+                .iter()
+                .any(|e| e.step.is_some() && e.workflow.as_deref() == Some(*workflow))
+        })
+        .collect();
+    if !started.is_empty() {
+        warnings.push((
+            "WORKFLOW_WAIVER_KEEPS_STEPS",
+            format!(
+                "warning: change `{}` already has recorded steps of `{}`: the waiver discards no record, so these workflows stay asked in full",
+                change.as_str(),
+                started.join("`, `")
+            ),
+        ));
+    }
+    Ok(warnings)
+}
+
+/// The shipped subjects `change` belongs to, by the subject's list or the change's own record.
+fn shipped_subjects(repo: &Path, change: &ChangeId) -> Result<Vec<String>, CliError> {
+    let store = crate::stores::open_store_for_read(&repo.join("canon.yaml"))
+        .map_err(|e| crate::read_cause::store_cli_error(&e))?;
+    let latest = |kind: RecordKind| {
+        crate::subject::latest_records(&store, kind)
+            .map_err(|e| crate::read_cause::repo_error(e.to_string()))
+    };
+    let named: Vec<SubjectId> = latest(RecordKind::Change)?
+        .into_iter()
+        .filter_map(|raw| serde_json::from_value::<Change>(raw.0).ok())
+        .filter(|record| record.change_id == *change)
+        .flat_map(|record| record.subject_ids)
+        .collect();
+    let mut shipped: Vec<String> = latest(RecordKind::Subject)?
+        .into_iter()
+        .filter_map(|raw| serde_json::from_value::<Subject>(raw.0).ok())
+        .filter(|subject| {
+            subject.status == SubjectStatus::Shipped
+                && (subject.change_ids.contains(change) || named.contains(&subject.subject_id))
+        })
+        .map(|subject| subject.subject_id.as_str().to_string())
+        .collect();
+    shipped.sort();
+    Ok(shipped)
+}
+
 /// The handoff checks of a `done` (F10).
 fn check_handoff(
+    repo: &Path,
     ctx: &Context<'_>,
     change: &ChangeId,
     effective: &Effective,
@@ -842,11 +939,14 @@ fn check_handoff(
     tolerance: &mut Tolerance<'_>,
 ) -> Result<(), CliError> {
     let senders = ctx.defs.handoff_senders(&effective.workflow, &step.id);
-    let listed = senders
-        .iter()
-        .map(|(w, s)| format!("{w}:{s}"))
-        .collect::<Vec<_>>()
-        .join(", ");
+    let names = |senders: Vec<&(String, String)>| {
+        senders
+            .iter()
+            .map(|(w, s)| format!("{w}:{s}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let listed = names(senders.iter().collect());
     if senders.is_empty() {
         if let Some(from) = from {
             return Err(super::define::refusal("WORKFLOW_HANDOFF_INVALID", "WORKFLOW_HANDOFF_WRONG_SOURCE", format!("--from `{from}`: step `{}` of `{}` receives no handoff (no step names it in `handsTo`)", step.id, effective.workflow)).field("/from").hint(atip::Hint::text("drop --from")));
@@ -861,8 +961,17 @@ fn check_handoff(
     });
     let Some(from) = from else {
         if first_done {
-            let refusal = super::define::refusal("WORKFLOW_HANDOFF_REQUIRED", "WORKFLOW_HANDOFF_MISSING", format!("step `{}` of `{}` receives a handoff from {listed}; its first `done` in change `{}` must name the handing `done` event with --from", step.id, effective.workflow, change.as_str())).field("/from").hint(atip::Hint::text("pass --from <event-id>: the handing step's current `done` (`canon workflows status <handing change>` prints it)"));
-            tolerance.allow(refusal, &step_subject(change, effective, step))?;
+            // Asked of a change that follows a handing workflow, and never once a waiver released one (0.62.2 F6, F7).
+            let (followed, released) = super::commands::handover_workflows(repo, ctx, change)?;
+            let asked: Vec<&(String, String)> = senders
+                .iter()
+                .filter(|(w, _)| followed.contains(w))
+                .collect();
+            if !asked.is_empty() && !senders.iter().any(|(w, _)| released.contains(w)) {
+                let listed = names(asked);
+                let refusal = super::define::refusal("WORKFLOW_HANDOFF_REQUIRED", "WORKFLOW_HANDOFF_MISSING", format!("step `{}` of `{}` receives a handoff from {listed}; its first `done` in change `{}` must name the handing `done` event with --from", step.id, effective.workflow, change.as_str())).field("/from").hint(atip::Hint::text("pass --from <event-id>: the handing step's current `done` (`canon workflows status <handing change>` prints it)"));
+                tolerance.allow(refusal, &step_subject(change, effective, step))?;
+            }
         }
         return Ok(());
     };
