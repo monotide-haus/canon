@@ -272,8 +272,12 @@ impl Setup {
 
     /// Move the fixture into the server's data, with one more change whose brief waits.
     fn import(&self) -> Fixture {
+        self.import_with(BRIEF)
+    }
+
+    /// [`Self::import`] with `brief` as the text of the change that waits.
+    fn import_with(&self, brief: &str) -> Fixture {
         let fixture = Fixture::new();
-        let work = fixture.work();
         let planner = |operation: &str, input: Value| {
             let (code, answer) = canon(&work, &[], operation, "planner", "plan", &input);
             assert_eq!(code, 0, "canon {operation}: {answer}");
@@ -284,7 +288,7 @@ impl Setup {
         );
         std::fs::write(
             work.join(format!(".canon/changes/{WAITING}/brief.md")),
-            BRIEF,
+            brief,
         )
         .expect("write the brief");
         planner("briefs.attribute", json!({"id": WAITING}));
@@ -501,6 +505,22 @@ fn server_web_03_a_listed_person_approves_a_brief_by_one_click() {
     assert_eq!(answer.0, 200, "{}", answer.1);
     let (after, _) = setup.waiting_brief();
     assert!(after.contains("\nApproved: Ana "), "{after}");
+}
+
+#[test]
+fn a_persons_refused_click_is_told_the_calls_of_a_server_and_no_file() {
+    let setup = Setup::new();
+    let _fixture =
+        setup.import_with(&BRIEF.replace("## Out of scope\n\nSigning out other browsers.\n", ""));
+    let server = setup.start();
+    let (_, digest) = setup.waiting_brief();
+
+    let answer = server.click(&setup.issuer.person("sub-ana"), Some(URL), &digest);
+    assert_eq!(code(&answer), (422, "BRIEF_INVALID"), "{}", answer.1);
+    let hint = answer.1["error"]["hint"].to_string();
+    let way = format!("canon texts put .canon~changes~{WAITING}~brief.md --content");
+    assert!(hint.contains(&way), "{hint}");
+    assert!(!hint.contains(".canon/"), "{hint}");
 }
 
 #[test]

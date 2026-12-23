@@ -61,7 +61,8 @@ const ENV_VARS: &[EnvVar] = &[
 
 /// Variables canon reads or sets that are not a user's to set: what a canon server tells the binary it runs (`CANON_CODE_COMMIT`, the
 /// commit whose code is read; `CANON_RECORDS_REF`, the ref that holds the history of `.canon/`; `CANON_TOKEN_NAME`, the name of
-/// the token the caller signed in with), a build input,
+/// the token the caller signed in with; `CANON_SERVED`, set on every call, so that no text tells the caller to write a file of a
+/// folder), a build input,
 /// the roots canon points its own DuckDB views at, and debug-build test seams (`CANON_WITNESS_DIR`:
 /// where a debug build records which (command, report) pairs it emitted, for the T9 witness; `CANON_TEST_PANIC`:
 /// a debug build panics at start, for the test of the `INTERNAL` error; `CANON_TEST_REPO_LOCK_WAIT_MS`: how long a debug
@@ -87,6 +88,7 @@ pub const INTERNAL_ENV: &[&str] = &[
     "CANON_PROGRESS_ROOT",
     "CANON_LEARN_ROOT",
     "CANON_RECORDS_REF",
+    "CANON_SERVED",
     "CANON_TEST_BATCH_ITEM",
     "CANON_TEST_EIO",
     "CANON_TEST_FAIL_MIGRATE_AT",

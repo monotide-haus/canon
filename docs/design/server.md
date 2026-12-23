@@ -153,7 +153,7 @@ The folder of a repository is a git folder that has the product's commits, with 
 - **SQLite was rejected.** canon's checks read these files, so its judge would have to be rewritten. Waits over 2 seconds at the 95th percentile, a second server instance, or questions across repositories would reopen this.
 - **Backup:** a git bundle and a copy of the progress database every hour, to other storage. The serving process writes it, because one process owns the folder and its volume can be mounted by one machine only.
 
-The server calls `canon <operation> --repo <folder> --input - --json` with an environment that holds only `PATH`, `HOME`, `TMPDIR`, `CANON_ACTOR`, `CANON_SESSION`, `CANON_ROLE`, `CANON_TOKEN_NAME`, `CANON_CODE_COMMIT` and `CANON_RECORDS_REF`. The token name is the configured name, never the token. The code commit stands for the working tree and `HEAD` everywhere, and the server's `canon.yaml` never counts as code. The records ref is where canon reads the history of `.canon/`.
+The server calls `canon <operation> --repo <folder> --input - --json` with an environment that holds only `PATH`, `HOME`, `TMPDIR`, `CANON_ACTOR`, `CANON_SESSION`, `CANON_ROLE`, `CANON_TOKEN_NAME`, `CANON_SERVED`, `CANON_CODE_COMMIT` and `CANON_RECORDS_REF`. The token name is the configured name, never the token. `CANON_SERVED` is set on every call, a person's on the web pages too, and makes hints and next steps name the calls of a server where local canon names a file. The code commit stands for the working tree and `HEAD` everywhere, and the server's `canon.yaml` never counts as code. The records ref is where canon reads the history of `.canon/`.
 
 ## The client
 

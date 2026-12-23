@@ -261,12 +261,12 @@ fn hint_for(code: &str) -> Cow<'static, str> {
     }
     Cow::Borrowed(match code {
         "APPROVAL_INVALID" => "pass --approver <name> and --note <the human's answer>, each one non-empty line",
-        "BRIEF_DENIED" => "make brief.md readable by this user, then run `canon briefs approve` again",
-        "BRIEF_UNAVAILABLE" => "the system failed the read of brief.md in a way a repeat can pass: wait a moment, then run `canon briefs approve` again",
-        "BRIEF_NOT_FOUND" => "check that the change has a brief.md, then run `canon briefs approve` again",
+        "BRIEF_DENIED" => crate::served::or("make brief.md readable by this user, then run `canon briefs approve` again", "whoever runs the server makes the brief readable to it, then approve again"),
+        "BRIEF_UNAVAILABLE" => crate::served::or("the system failed the read of brief.md in a way a repeat can pass: wait a moment, then run `canon briefs approve` again", "the server failed to read the brief in a way a repeat can pass: wait a moment, then approve again"),
+        "BRIEF_NOT_FOUND" => crate::served::or("check that the change has a brief.md, then run `canon briefs approve` again", "check that the change has a brief (`canon texts list` names them), then approve again"),
         "RELAY_DIGEST_STALE" => "run `canon briefs get <change> --body` again, put the brief in front of the human, ask again, and run the approval again: it takes the text just shown (a `--digest` given names the one just printed)",
-        "POLICY_APPROVAL_FAILED" => "check that .canon/policy.yaml is readable and writable, then run `canon briefs approve` again",
-        _ => "check that the change's brief.md is writable, then run `canon briefs approve` again",
+        "POLICY_APPROVAL_FAILED" => crate::served::or("check that .canon/policy.yaml is readable and writable, then run `canon briefs approve` again", "the server keeps the policy approval: whoever runs the server repairs it, then approve again"),
+        _ => crate::served::or("check that the change's brief.md is writable, then run `canon briefs approve` again", "whoever runs the server makes the brief writable, then approve again"),
     })
 }
 
@@ -462,7 +462,7 @@ fn check_one(
             "BRIEF_INVALID",
             &format!("{} has {} blocker finding(s): {}; `canon briefs check` shows them, and the human approves a brief only once they are cleared", checked.brief, blockers.len(), lines_of(&blockers)),
         )
-        .reason("BLOCKERS").hint(atip::Hint::text("run `canon briefs check`, clear the blockers it lists, then ask the human to approve")));
+        .reason("BLOCKERS").hint(atip::Hint::text(format!("run `canon briefs check`, clear the blockers it lists{}, then ask the human to approve", crate::served::in_brief(checked.change.as_str())))));
     }
     let passed = (!passed.is_empty()).then(|| lines_of(&passed));
     let (bound, read) = crate::brief_bind::bind(repo, &text)?;
