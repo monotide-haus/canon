@@ -1,0 +1,457 @@
+//! canon as a client of a canon server: a command whose [`super::address`] names one is one HTTP call with the input
+//! document the command line makes, and its answer is what the server's canon printed.
+//!
+//! - The document is what the caller gave; the files it names are uploaded first. The actor, the session and the role of
+//!   the environment travel beside it, as they stand beside a command run here.
+//! - The server runs the same `canon` and returns its output, its messages and its exit status, in the form this command
+//!   was asked for; they are printed as they came. So text and JSON are those of local mode, by one path.
+//! - Nothing is read from or written to the folder here, and git does not run.
+//!
+//! The commands of [`LOCAL`] work on this machine in both modes.
+
+use std::collections::BTreeMap;
+use std::io::Write as _;
+use std::path::{Component, Path, PathBuf};
+use std::process::ExitCode;
+
+use atip::doc::ValueType;
+use atip::Hint;
+use canon_model::server::{self, Run};
+use serde_json::{json, Map, Value};
+use sha2::Digest as _;
+
+use super::address::{self, Address};
+use super::http::{self, Request, Server};
+use super::pending::Key;
+use crate::cli_error::{failed, refused, CliError, CliErrorExt as _};
+
+/// The operations that work on this machine and never ask a server.
+pub const LOCAL: &[&str] = &[
+    "completion",
+    "init",
+    "init-check",
+    "login",
+    "logout",
+    "schema",
+    "skills-check",
+    "skills-doctor",
+    "skills-install",
+    "skills.get",
+    "skills.list",
+];
+
+/// The arguments that name a place in the server's folder, not a file here.
+const SERVER_PATHS: &[(&str, &str)] = &[
+    ("export", "output"),
+    ("format", "dir"),
+    ("report.snapshot", "dir"),
+    ("scenarios.create", "feature"),
+];
+
+/// Answers the request of this run from its canon server; `None` when it works on the files here.
+pub fn answer(parsed: &clap::ArgMatches) -> Option<ExitCode> {
+    let call = crate::call::get()?;
+    if LOCAL.contains(&call.operation.as_str()) {
+        return None;
+    }
+    let mut leaf = parsed;
+    while let Some((_, sub)) = leaf.subcommand() {
+        leaf = sub;
+    }
+    let repo = leaf.try_get_one::<PathBuf>("repo").ok().flatten();
+    let root = repo.map_or_else(crate::context::discover_repo_root, |dir| {
+        crate::context::resolve_repo_root(dir)
+    });
+    let run = match address::resolve(&root) {
+        Ok(None) => return None,
+        Ok(Some(address)) => ask(&address, &root, &call),
+        Err(error) => Err(error),
+    };
+    Some(match run.and_then(|run| print(&run)) {
+        Ok(code) => code,
+        Err(error) => {
+            // no folder was worked in: the answer names none
+            crate::json_out::set_repo_unused();
+            let command = format!("canon {}", crate::spec::path_of(&call.operation));
+            ExitCode::from(error.emit(&command, atip::json_mode()))
+        }
+    })
+}
+
+/// Says what the server's canon said.
+fn print(run: &Run) -> Result<ExitCode, CliError> {
+    let mut out = std::io::stdout().lock();
+    std::io::stderr()
+        .write_all(run.stderr.as_bytes())
+        .and_then(|()| out.write_all(run.stdout.as_bytes()))
+        .and_then(|()| out.flush())
+        .map_err(|e| failed("WRITE_FAILED", format!("cannot print the answer: {e}")))?;
+    Ok(ExitCode::from(run.exit))
+}
+
+/// One call of the operation of `call`.
+fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<Run, CliError> {
+    let mut document = call.given.clone();
+    for name in ["repo", "as"] {
+        document.remove(name);
+    }
+    let files = files_of(&call.operation, &mut document, root)?;
+    let output = if atip::json_mode() { "json" } else { "text" };
+    let caller = [
+        (server::ACTOR_HEADER, actor(&document)),
+        (server::SESSION_HEADER, session(&document)),
+        (
+            server::ROLE_HEADER,
+            crate::role::declared().map(|role| role.as_str().to_string()),
+        ),
+    ];
+    let key = writes(&call.operation).then(|| {
+        document
+            .get("idempotencyKey")
+            .and_then(Value::as_str)
+            .map_or_else(
+                || Key::of(&fingerprint(address, call, &document, &files, &caller, output)),
+                Key::given,
+            )
+    });
+    if let Some(key) = &key {
+        document.insert("idempotencyKey".into(), Value::from(key.text.as_str()));
+    }
+
+    let server = Server::new(address, super::credentials::token(&address.server));
+    let http = atip::Step::new(call.operation.clone(), document)
+        .to_http(crate::spec::structure().for_crate(), "")
+        .map_err(|problem| match problem {
+            atip::step::RenderError::PathArgument(name) => refused(
+                "INPUT_INVALID",
+                format!("the value of `{name}` names no item: it is a word of letters, digits and `.`, `_`, `~`, `:`, `@`, `-`"),
+            )
+            .reason("INVALID_VALUE")
+            .field(format!("/{name}")),
+            atip::step::RenderError::UnknownOperation(id) => failed(
+                "INTERNAL",
+                format!("canon hit a bug: `{id}` is no operation of its catalog"),
+            ),
+        })?;
+    // the catalog's paths begin with the surface of the command line; the server's has its own
+    let route = http
+        .path
+        .trim_start_matches('/')
+        .split_once('/')
+        .map_or("", |(_, rest)| rest);
+    let mut headers: Vec<(&'static str, String)> = caller
+        .into_iter()
+        .filter_map(|(name, value)| Some((name, atip::step::encode_component(&value?))))
+        .collect();
+    headers.push(("Accept", server::RUN_JSON.to_string()));
+    headers.push((server::OUTPUT_HEADER, output.to_string()));
+    if let Some(key) = http.idempotency_key {
+        headers.push(("Idempotency-Key", key));
+    }
+    if http.body.is_some() {
+        headers.push(("Content-Type", "application/json".to_string()));
+    }
+    headers.extend(files.iter().map(|(name, file)| {
+        (
+            server::FILE_HEADER,
+            format!("{} {}", file.sha256, atip::step::encode_component(name)),
+        )
+    }));
+    let request = Request {
+        method: http.method,
+        path: format!("{}/{}/{route}", server.base(), server::SURFACE),
+        headers,
+        body: http
+            .body
+            .map(|body| serde_json::to_vec(&body).expect("a JSON value serializes")),
+    };
+
+    upload(&server, address, &files)?;
+    let mut answer = server.send(&request)?;
+    if !files.is_empty() && code_of(&answer) == "UPLOAD_NOT_FOUND" {
+        // the server dropped a file between the two calls
+        upload(&server, address, &files)?;
+        answer = server.send(&request)?;
+    }
+    if let Some(theirs) = answer
+        .version
+        .as_deref()
+        .filter(|theirs| *theirs != env!("CARGO_PKG_VERSION"))
+    {
+        eprintln!("canon {}, server {theirs}", env!("CARGO_PKG_VERSION"));
+    }
+    if answer.status >= 500 {
+        // nothing was recorded, and the same command asks again with the same key
+        return Err(http::refusal(&answer, address));
+    }
+    if let Some(key) = key {
+        key.answered();
+    }
+    if answer.status != 200 {
+        return Err(if code_of(&answer) == "OPERATION_NOT_FOUND" {
+            not_served(&call.operation)
+        } else {
+            http::refusal(&answer, address)
+        });
+    }
+    serde_json::from_slice(&answer.body).map_err(|e| {
+        refused(
+            "REMOTE_SERVER_UNSUPPORTED",
+            format!("the canon server's answer is not the output of a run: {e}"),
+        )
+    })
+}
+
+fn not_served(operation: &str) -> CliError {
+    let command = crate::spec::path_of(operation);
+    refused(
+        "REMOTE_OPERATION_UNSUPPORTED",
+        format!("the canon server does not run `canon {command}`: it works on the files or the store of one machine"),
+    )
+    .hint(Hint::text(
+        "run it where those files are, in a folder in local mode; `canon status` shows what the server holds",
+    ))
+}
+
+fn code_of(answer: &http::Answer) -> String {
+    if answer.status == 200 {
+        return String::new();
+    }
+    serde_json::from_slice::<Value>(&answer.body)
+        .ok()
+        .and_then(|envelope| envelope["error"]["code"].as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
+/// Whether the operation `id` writes, so that its request carries a key.
+fn writes(id: &str) -> bool {
+    crate::spec::structure()
+        .for_crate()
+        .operation(id)
+        .is_some_and(|operation| operation["effect"] != "read")
+}
+
+fn text(document: &Map<String, Value>, name: &str) -> Option<String> {
+    document.get(name)?.as_str().map(str::to_string)
+}
+
+/// The actor of the environment, else the one the request names.
+fn actor(document: &Map<String, Value>) -> Option<String> {
+    std::env::var("CANON_ACTOR")
+        .ok()
+        .map(|actor| actor.trim().to_string())
+        .filter(|actor| !actor.is_empty())
+        .or_else(|| text(document, "actor"))
+}
+
+/// The session of the environment (canon's variable, else the harness's), else the one the request names.
+fn session(document: &Map<String, Value>) -> Option<String> {
+    crate::authors::session_of_environment().or_else(|| text(document, "session"))
+}
+
+/// The digest of everything the request says, for the key of a repeat.
+fn fingerprint(
+    address: &Address,
+    call: &crate::call::Call,
+    document: &Map<String, Value>,
+    files: &BTreeMap<String, File>,
+    caller: &[(&'static str, Option<String>); 3],
+    output: &str,
+) -> String {
+    let files: Vec<[&str; 2]> = files
+        .iter()
+        .map(|(name, file)| [name.as_str(), file.sha256.as_str()])
+        .collect();
+    let caller: Vec<&Option<String>> = caller.iter().map(|(_, value)| value).collect();
+    let whole = json!([
+        address.server,
+        address.repository,
+        call.operation,
+        document,
+        files,
+        caller,
+        output
+    ]);
+    sha256(whole.to_string().as_bytes())
+}
+
+fn sha256(bytes: &[u8]) -> String {
+    crate::brief_approve::sha256_hex(bytes)
+}
+
+// ---------------------------------------------------------------- files
+
+/// A file the request names.
+#[derive(Debug)]
+struct File {
+    sha256: String,
+    bytes: Vec<u8>,
+}
+
+/// The files the arguments of `operation` in `document` name, by the name the server puts them under for the run. That is
+/// the path as it was given where the server's folder can hold it; another path is renamed in `document` too. A path
+/// that names no readable file here stays as it is: the server's canon answers for it, as it does for a missing file.
+fn files_of(
+    operation: &str,
+    document: &mut Map<String, Value>,
+    root: &Path,
+) -> Result<BTreeMap<String, File>, CliError> {
+    let mut files = BTreeMap::new();
+    let Some(spec) = crate::spec::input_spec(operation) else {
+        return Ok(files);
+    };
+    for argument in spec.arguments {
+        let name = argument.name.as_str();
+        // `<format>:<path>`, `<scenario>=<path>`, or the path alone
+        let separator = match (operation, name) {
+            (_, "report") => Some(':'),
+            ("evidence.add-all", "artifact") => Some('='),
+            _ if argument.value_type != ValueType::Path => continue,
+            place if SERVER_PATHS.contains(&place) => continue,
+            _ => None,
+        };
+        let values: Vec<&mut Value> = match document.get_mut(name) {
+            Some(Value::Array(values)) => values.iter_mut().collect(),
+            Some(value) => vec![value],
+            None => continue,
+        };
+        for value in values {
+            let Some(given) = value.as_str() else {
+                continue;
+            };
+            let path = match separator {
+                None => given,
+                Some(separator) => match given.split_once(separator) {
+                    Some((_, path)) => path,
+                    None => continue,
+                },
+            };
+            let Some(bytes) = read(path, root, name)? else {
+                continue;
+            };
+            let sha256 = sha256(&bytes);
+            let sent = name_there(path, &sha256);
+            if sent != path {
+                *value = Value::from(format!(
+                    "{}{sent}",
+                    &given[..given.len() - path.len()]
+                ));
+            }
+            files.insert(sent, File { sha256, bytes });
+        }
+    }
+    Ok(files)
+}
+
+/// The bytes of the file `path` names from the current directory, else from the repository's; `None` for none.
+fn read(path: &str, root: &Path, argument: &str) -> Result<Option<Vec<u8>>, CliError> {
+    let Some((file, size)) = [PathBuf::from(path), root.join(path)]
+        .into_iter()
+        .find_map(|file| {
+            let meta = std::fs::metadata(&file).ok()?;
+            meta.is_file().then(|| (file, meta.len()))
+        })
+    else {
+        return Ok(None);
+    };
+    if size > server::UPLOAD_MAX_BYTES {
+        return Err(refused(
+            "REMOTE_FILE_TOO_LARGE",
+            format!(
+                "`{path}` is {size} bytes and a canon server takes files up to {}; nothing was sent",
+                server::UPLOAD_MAX_BYTES
+            ),
+        )
+        .field(format!("/{argument}")));
+    }
+    Ok(std::fs::read(file).ok())
+}
+
+/// What the server calls the file given as `path`: the same relative path, or `uploads/<8 of its digest>/<name>` for one
+/// outside the current directory or in a place that is the server's own.
+fn name_there(path: &str, sha256: &str) -> String {
+    let given = Path::new(path);
+    let inside = if given.is_absolute() {
+        std::env::current_dir()
+            .ok()
+            .and_then(|cwd| given.strip_prefix(cwd).ok().map(Path::to_path_buf))
+    } else {
+        Some(given.to_path_buf())
+    };
+    let kept: Option<Vec<&str>> = inside.as_deref().and_then(|inside| {
+        inside
+            .components()
+            .filter(|part| !matches!(part, Component::CurDir))
+            .map(|part| match part {
+                Component::Normal(word) => word.to_str(),
+                _ => None,
+            })
+            .collect()
+    });
+    match kept.as_deref() {
+        Some([first, ..]) if !matches!(*first, ".canon" | ".git" | "canon.yaml") => {
+            kept.unwrap_or_default().join("/")
+        }
+        _ => {
+            let name = given
+                .file_name()
+                .map_or_else(|| "file".into(), |name| name.to_string_lossy());
+            format!("uploads/{}/{name}", &sha256[..8])
+        }
+    }
+}
+
+/// Sends the bytes of `files`, each once.
+fn upload(
+    server: &Server<'_>,
+    address: &Address,
+    files: &BTreeMap<String, File>,
+) -> Result<(), CliError> {
+    let distinct: BTreeMap<&str, &File> = files
+        .values()
+        .map(|file| (file.sha256.as_str(), file))
+        .collect();
+    for (sha256, file) in distinct {
+        let answer = server.send(&Request {
+            method: "PUT",
+            path: format!("{}/uploads/{sha256}", server.base()),
+            headers: vec![("Content-Type", "application/octet-stream".to_string())],
+            body: Some(file.bytes.clone()),
+        })?;
+        if !(200..300).contains(&answer.status) {
+            return Err(http::refusal(&answer, address));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_keeps_its_relative_name_and_no_other_place_of_the_server_is_named() {
+        let sha = "0123456789abcdef";
+        for (path, there) in [
+            ("out/junit.xml", "out/junit.xml"),
+            ("./out/junit.xml", "out/junit.xml"),
+            ("../junit.xml", "uploads/01234567/junit.xml"),
+            ("a/../../junit.xml", "uploads/01234567/junit.xml"),
+            ("/var/tmp/shot.png", "uploads/01234567/shot.png"),
+            (".canon/changes/x/brief.md", "uploads/01234567/brief.md"),
+            ("canon.yaml", "uploads/01234567/canon.yaml"),
+        ] {
+            assert_eq!(name_there(path, sha), there, "{path}");
+        }
+    }
+
+    #[test]
+    fn every_local_operation_is_one_of_the_catalog() {
+        for id in LOCAL {
+            assert!(
+                crate::spec::structure().is_operation(id),
+                "`{id}` is no operation"
+            );
+        }
+    }
+}
