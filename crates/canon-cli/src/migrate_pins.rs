@@ -11,28 +11,35 @@
 //!   they saw. Current under that rule means the spec pin still matches the
 //!   scenario and the latest evidence record per role is the pinned file.
 //! - **pre-0.15 reviews** pin nothing, only the commit they reviewed.
-//!   Current means the scenario's digest at that commit is its digest now
-//!   ([`crate::migrate_legacy_pins`], read out of git) and no declared
-//!   evidence is newer than the review. A commit or scenario this clone
-//!   cannot read leaves the review undecidable; it counted unchecked before
-//!   0.23, so it is pinned as it stands, and the count says how many.
+//!   Current means no declared evidence is newer than the review and the
+//!   scenario's digest at that commit is its digest now
+//!   ([`crate::migrate_legacy_pins`], read out of git). Newer evidence
+//!   settles it without git.
 //!
 //! A *current* one is rewritten in place with the 0.23 pin of the scenario
-//! as it reads now, keeping its envelope, reviewer and artifacts. A *stale*
-//! one is left alone: it stays stale (the gate reads a review without the
-//! 0.23 pin as stale and says why), and the scenario needs a new review, as
-//! it did before. A review of a scenario no `.feature` file declares any
-//! more reviews nothing the gate reads, and is left alone too.
+//! as it reads now, keeping its envelope, reviewer and artifacts. Every
+//! other one is left alone and listed ([`LeftReview`]): its scenario
+//! changed, its evidence is newer, or it cannot be checked (no commit id, a
+//! commit or scenario that is not there, not a git checkout). The gate reads
+//! a review without the 0.23 pin as stale, so the scenario needs a new
+//! review; a later run judges the old one again. A review of a scenario no
+//! `.feature` file declares any more reviews nothing the gate reads, and is
+//! left alone too.
+//!
+//! # History a clone leaves out
+//! When the answer of a review the gate still waits for is in history the
+//! clone leaves out, the run refuses whole, before its first write
+//! ([`MissingHistory`]): a preview and a commit judge every review first.
 //!
 //! The old record is replaced, not appended to: the new one carries the
 //! same `at`, so two versions would tie, and git keeps the history.
 //! Running it again finds nothing more to convert.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use canon_gate::freshness::{current_checks, current_pins, scenario_evidence};
-use canon_gate::review_gate::in_effect_reviews;
+use canon_gate::review_gate::{active_require_review, in_effect_reviews, review_gap};
 use canon_gate::spec_coverage::{latest_by_key, latest_scenarios};
 use canon_gate::{GateContext, GateCtx};
 use canon_model::EvidenceViolation;
@@ -44,19 +51,102 @@ use canon_policy::SchemaRegistry;
 use canon_store::git_tier::GitTier;
 use canon_store::partition::expected_relative_path;
 use canon_store::tier::{StoreError, Tier, TierQuery};
-use chrono::Utc;
+use chrono::{SecondsFormat, Utc};
+use schemars::JsonSchema;
+use serde::Serialize;
 
-use crate::migrate_legacy_pins::{self, LegacyPins, PinnedScenario};
+use crate::migrate_legacy_pins::{self, HistoryError, Lack, LegacyPins, PinnedScenario};
 use crate::migrate_names::{v029, OldWorld};
 
-/// How one old review or acceptance stands under the rule it was written
-/// under.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Currency {
+/// How one old review stands under the rule it was written under.
+enum Judgement {
     Current,
-    Stale,
-    /// Only a pre-0.15 review: its commit or scenario at it is not here.
-    Undecidable,
+    /// Left as it is: why, and what was found.
+    Left(LeftReason, String),
+    /// Only a pre-0.15 review: its answer is in history the clone leaves out.
+    NotFetched(Lack),
+}
+
+/// Why an old review stays as it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum LeftReason {
+    ScenarioChanged,
+    NewerEvidence,
+    CannotCheck,
+}
+
+impl LeftReason {
+    fn words(self) -> &'static str {
+        match self {
+            Self::ScenarioChanged => "scenario changed",
+            Self::NewerEvidence => "newer evidence",
+            Self::CannotCheck => "cannot check",
+        }
+    }
+}
+
+/// An old review a run leaves as it is, so it does not count.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LeftReview {
+    pub project_id: String,
+    pub scenario_id: String,
+    pub reviewer: String,
+    /// When the review was written (RFC 3339).
+    pub at: String,
+    pub reason: LeftReason,
+    /// What was found.
+    pub detail: String,
+}
+
+impl LeftReview {
+    fn new(review: &Review, scenario: &Scenario, reason: LeftReason, detail: String) -> Self {
+        Self {
+            project_id: scenario.project_id.as_str().to_string(),
+            scenario_id: scenario.scenario_id.as_str().to_string(),
+            reviewer: review.reviewer.as_str().to_string(),
+            at: review
+                .envelope
+                .at
+                .to_rfc3339_opts(SecondsFormat::Micros, true),
+            reason,
+            detail,
+        }
+    }
+}
+
+/// The old reviews whose answer is in history this clone leaves out: the
+/// run's refusal, with what brings the history in.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct MissingHistory {
+    pub reviews: usize,
+    pub scenarios: BTreeSet<String>,
+    /// The git commands, in the order to run them.
+    pub commands: Vec<String>,
+}
+
+impl MissingHistory {
+    /// The refusal's hint. Its second half is the way through for a clone
+    /// nothing can complete: without git data the reviews cannot be checked,
+    /// so the run leaves them instead of refusing.
+    pub const HINT: &'static str = "complete the clone with the commands the message lists, or migrate from a fresh full clone; with no remote, or a remote that is itself shallow or partial, nothing completes the history: move the checkout's `.git` out of the checkout, run `canon migrate`, apply its plan with `canon migrate --commit --plan-digest <digest>` and move `.git` back, which leaves these reviews unchecked, so they do not count until each scenario is reviewed again (`canon reviews scenario`)";
+}
+
+impl std::fmt::Display for MissingHistory {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let scenarios: Vec<&str> = self.scenarios.iter().map(String::as_str).collect();
+        write!(
+            f,
+            "cannot check {} review(s) written before canon 0.15, because this clone lacks the history they reviewed; scenario(s): {}. Nothing was written. Complete the clone, then run `canon migrate` again:",
+            self.reviews,
+            scenarios.join(", ")
+        )?;
+        for command in &self.commands {
+            write!(f, "\n  {command}")?;
+        }
+        f.write_str("\nA fresh full clone (`git clone` without `--depth`, `--filter` or `--single-branch`) works too.")
+    }
 }
 
 /// What a run found and (unless it was a dry run) did.
@@ -66,10 +156,8 @@ pub struct Report {
     pub record_pinned: usize,
     /// Pre-0.15 reviews that checked out against their commit, now rewritten.
     pub unpinned_current: usize,
-    /// Pre-0.15 reviews whose commit could not be read, rewritten as they stand.
-    pub undecidable: usize,
-    /// Old reviews left as they are because they were already stale.
-    pub stale: usize,
+    /// Old reviews left as they are.
+    pub left: Vec<LeftReview>,
     /// Old reviews of a scenario no `.feature` file declares any more.
     pub gone: usize,
     /// Accepted divergences rewritten.
@@ -90,7 +178,7 @@ pub struct Rewrite {
 
 impl Report {
     fn converted(&self) -> usize {
-        self.record_pinned + self.unpinned_current + self.undecidable
+        self.record_pinned + self.unpinned_current
     }
 
     /// The lines `canon migrate` prints: nothing when nothing was old.
@@ -98,25 +186,30 @@ impl Report {
         let mut lines = Vec::new();
         let verb = if dry_run { "would pin" } else { "pinned" };
         if self.converted() > 0 {
-            let mut line = format!(
+            lines.push(format!(
                 "canon migrate: {verb} {} review(s) to what their evidence says (the verdict and the checks of its latest record): {} were pinned to evidence records, {} to a commit before 0.15",
                 self.converted(),
                 self.record_pinned,
-                self.unpinned_current + self.undecidable
-            );
-            if self.undecidable > 0 {
-                line.push_str(&format!(
-                    "; {} of those could not be checked because their commit, or the scenario at it, is not in this clone, so they are pinned as the scenario stands (check out full history, `fetch-depth: 0` in CI, to check them)",
-                    self.undecidable
+                self.unpinned_current
+            ));
+        }
+        if !self.left.is_empty() {
+            lines.push(format!(
+                "canon migrate: {} {} old review(s) as they are; none of them counts until its scenario is reviewed again (`canon reviews scenario`), and a later `canon migrate` judges them again:",
+                if dry_run { "would leave" } else { "left" },
+                self.left.len()
+            ));
+            for left in &self.left {
+                lines.push(format!(
+                    "  {} (project {}), reviewed by {} at {}: {}: {}",
+                    left.scenario_id,
+                    left.project_id,
+                    left.reviewer,
+                    left.at,
+                    left.reason.words(),
+                    left.detail
                 ));
             }
-            lines.push(line);
-        }
-        if self.stale > 0 {
-            lines.push(format!(
-                "canon migrate: left {} stale review(s) as they are: the scenario or its evidence changed since the review, so each stays stale until it is reviewed again (`canon reviews scenario`)",
-                self.stale
-            ));
         }
         if self.gone > 0 {
             lines.push(format!(
@@ -143,6 +236,12 @@ pub enum MigratePinsError {
     /// The ledger cannot be read into a gate context.
     #[error(transparent)]
     Context(#[from] canon_gate::GateContextError),
+    /// The clone leaves out history a review's answer is in.
+    #[error("{0}")]
+    HistoryMissing(MissingHistory),
+    /// Git cannot be asked about the reviewed commits.
+    #[error("cannot read the reviewed commits: {0}")]
+    History(#[from] HistoryError),
     /// A record kind's ledger cannot be read.
     #[error("cannot read the {kind} ledger: {source}")]
     ReadLedger {
@@ -201,7 +300,7 @@ pub fn run_in(
     let mut ctx = GateContext::load(ctx, &SchemaRegistry::load(), Utc::now())?;
     if !apply {
         // A preview judges the reviews against the scenario index the migration rebuilds first, in memory, so it names the records the commit rewrites.
-        crate::inventory::overlay_stale_index(&mut ctx);
+        crate::inventory::overlay_migration_index(&mut ctx);
     }
     let prefix = GateCtx::from_repo(repo)
         .ledger_root
@@ -214,10 +313,9 @@ pub fn run_in(
         .collect();
     let tier = GitTier::new(&ctx.ctx.ledger_root);
     let file_digests = evidence_file_digests(old);
-    let legacy = migrate_legacy_pins::resolve(&ctx, || crate::inventory::spec_sources(repo));
     let mut report = Report::default();
 
-    let on_disk = records_of::<Review>(&tier, RecordKind::Review)?;
+    let mut old_reviews: Vec<(&Review, &Scenario)> = Vec::new();
     for review in in_effect_reviews(&ctx)
         .into_iter()
         .filter(|r| r.pins.as_ref().is_none_or(|p| p.checks.is_none()))
@@ -225,20 +323,69 @@ pub fn run_in(
         let Some(scenario_id) = &review.scenario_id else {
             continue;
         };
-        let Some(scenario) = live.get(&(&review.project_id, scenario_id)).copied() else {
-            report.gone += 1;
-            continue;
-        };
-        let currency = review_currency(&ctx, review, scenario, &legacy, &file_digests);
-        match (currency, review.pins.is_some()) {
-            (Currency::Stale, _) => report.stale += 1,
-            (Currency::Current, true) => report.record_pinned += 1,
-            (Currency::Current, false) => report.unpinned_current += 1,
-            (Currency::Undecidable, _) => report.undecidable += 1,
+        match live.get(&(&review.project_id, scenario_id)) {
+            Some(&scenario) => old_reviews.push((review, scenario)),
+            None => report.gone += 1,
         }
-        if currency == Currency::Stale {
-            continue;
+    }
+    let to_read: Vec<&Review> = old_reviews
+        .iter()
+        .filter(|(review, scenario)| {
+            review.pins.is_none() && !has_newer_evidence(&ctx, review, scenario)
+        })
+        .map(|(review, _)| *review)
+        .collect();
+    let legacy =
+        migrate_legacy_pins::resolve(repo, &to_read, || crate::inventory::spec_sources(repo))?;
+
+    // Every review is judged before the first write: a run that cannot judge one refuses whole.
+    let distinct_actor = active_require_review(&ctx).is_some_and(|(rule, _)| rule.distinct_actor);
+    let mut current = Vec::new();
+    let mut missing = MissingHistory::default();
+    let (mut commits, mut files) = (false, false);
+    for (review, scenario) in old_reviews {
+        match judge(&ctx, review, scenario, &legacy, &file_digests) {
+            Judgement::Current => {
+                if review.pins.is_some() {
+                    report.record_pinned += 1;
+                } else {
+                    report.unpinned_current += 1;
+                }
+                current.push((review, scenario));
+            }
+            Judgement::Left(reason, detail) => {
+                report
+                    .left
+                    .push(LeftReview::new(review, scenario, reason, detail));
+            }
+            // A scenario another review covers is owed nothing, so it asks for no history.
+            Judgement::NotFetched(_) if review_gap(&ctx, scenario, distinct_actor).is_none() => {
+                report.left.push(LeftReview::new(
+                    review,
+                    scenario,
+                    LeftReason::CannotCheck,
+                    "this clone lacks the history it reviewed; another review of the scenario is current, so nothing is owed".to_string(),
+                ));
+            }
+            Judgement::NotFetched(lack) => {
+                missing.reviews += 1;
+                missing
+                    .scenarios
+                    .insert(scenario.scenario_id.as_str().to_string());
+                match lack {
+                    Lack::Commit => commits = true,
+                    Lack::Files => files = true,
+                }
+            }
         }
+    }
+    if missing.reviews > 0 {
+        missing.commands = legacy.clone_history().completion_commands(commits, files);
+        return Err(MigratePinsError::HistoryMissing(missing));
+    }
+
+    let on_disk = records_of::<Review>(&tier, RecordKind::Review)?;
+    for (review, scenario) in current {
         let mut pinned = review.clone();
         let mut pins = current_pins(&ctx, scenario);
         if let Some(checks) = pins.checks.take() {
@@ -368,14 +515,22 @@ fn checks_for_schema(checks: Vec<CheckPin>, schema: u32, current: u32) -> Vec<Ch
         .collect()
 }
 
-/// Whether `review` is current under the rule it was written under.
-fn review_currency(
+/// Whether `scenario` has declared evidence recorded after `review`.
+fn has_newer_evidence(ctx: &GateContext, review: &Review, scenario: &Scenario) -> bool {
+    scenario_evidence(ctx, scenario)
+        .iter()
+        .any(|e| e.envelope.at > review.envelope.at)
+}
+
+/// How `review` stands under the rule it was written under.
+fn judge(
     ctx: &GateContext,
     review: &Review,
     scenario: &Scenario,
     legacy: &LegacyPins,
     file_digests: &BTreeMap<String, String>,
-) -> Currency {
+) -> Judgement {
+    let left = |reason, detail: &str| Judgement::Left(reason, detail.to_string());
     if let Some(pins) = &review.pins {
         let spec_current = match pins.scenario_digest_scope {
             PinnedSpec::File => pins.scenario_digest == scenario.source_digest,
@@ -384,27 +539,53 @@ fn review_currency(
             }
             PinnedSpec::Brief => false,
         };
+        if !spec_current {
+            return left(
+                LeftReason::ScenarioChanged,
+                "the spec it pinned is not the spec now",
+            );
+        }
         let mut pinned = pins.evidence.clone();
         pinned.sort();
-        if spec_current && pinned == legacy_evidence_pins(ctx, scenario, file_digests) {
-            Currency::Current
+        return if pinned == legacy_evidence_pins(ctx, scenario, file_digests) {
+            Judgement::Current
         } else {
-            Currency::Stale
-        }
-    } else {
-        let (Some(PinnedScenario::Digest(at_pin)), Some(now)) =
-            (legacy.get(review), scenario.scenario_digest.as_ref())
-        else {
-            return Currency::Undecidable;
+            left(
+                LeftReason::NewerEvidence,
+                "the evidence it pinned is not the latest",
+            )
         };
-        let newer_evidence = scenario_evidence(ctx, scenario)
-            .iter()
-            .any(|e| e.envelope.at > review.envelope.at);
-        if at_pin != now || newer_evidence {
-            Currency::Stale
-        } else {
-            Currency::Current
+    }
+    if has_newer_evidence(ctx, review, scenario) {
+        return left(
+            LeftReason::NewerEvidence,
+            "evidence was recorded after the review",
+        );
+    }
+    let pin = &review.pin;
+    let cannot_check = |detail: String| Judgement::Left(LeftReason::CannotCheck, detail);
+    match legacy.get(review) {
+        Some(PinnedScenario::Digest(at_pin)) => match &scenario.scenario_digest {
+            Some(now) if now == at_pin => Judgement::Current,
+            Some(_) => Judgement::Left(
+                LeftReason::ScenarioChanged,
+                format!("it differs from the scenario at the reviewed commit {pin}"),
+            ),
+            None => cannot_check("the scenario index holds no digest of it".to_string()),
+        },
+        Some(PinnedScenario::NoCommit) | None => {
+            cannot_check(format!("the review names no commit id (`pin`: {pin:?})"))
         }
+        Some(PinnedScenario::NotCheckout) => {
+            cannot_check("this folder is not a git checkout".to_string())
+        }
+        Some(PinnedScenario::CommitMissing) => cannot_check(format!(
+            "commit {pin} is not in this repository; if it exists elsewhere, run `git fetch <remote> {pin}` and preview again"
+        )),
+        Some(PinnedScenario::ScenarioMissing) => cannot_check(format!(
+            "no feature file at commit {pin} holds the scenario"
+        )),
+        Some(PinnedScenario::NotFetched(lack)) => Judgement::NotFetched(*lack),
     }
 }
 

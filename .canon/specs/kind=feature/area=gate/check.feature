@@ -306,13 +306,14 @@ Feature: gate check
 
   # canon: {"schema":1,"at":"2026-10-10T19:30:46Z","actor":{"agent_id":"canon"}}
   @subject:gate-trust-spine
-  @case:edge
+  @case:happy
+  @flow:canon-0-61-4-migrate-truth.F4
   @gate.check.40
-  Scenario: A review that predates 0.23 pinning does not count and the gate says canon migrate
-    Given require_review and a review written before 0.23, pinned to nothing or to evidence record files
-    When `canon gate check` runs
-    Then the gate exits 1 with unreviewed-promotion on that scenario, saying the review predates 0.23 review pinning and that `canon migrate` rewrites it
-    And one advisory line counts the scenarios whose review is not migrated, and `canon subjects move` and `canon status` print the same advisory
+  Scenario: A review that predates 0.23 pinning does not count and every surface names what clears it
+    Given require_review and a review written before 0.23 pinning
+    When `canon subjects move`, `canon gate check` and `canon status` read it
+    Then each says the review does not count and that `canon migrate` rewrites it only if it can show the review is still current, else `canon reviews scenario`
+    And the move to verifying is refused, and for a subject already verifying the gate exits 1 with unreviewed-promotion on that scenario
 
   # canon: {"schema":1,"at":"2026-10-10T20:02:32Z","actor":{"agent_id":"canon"}}
   @subject:gate-trust-spine
@@ -369,12 +370,13 @@ Feature: gate check
   # canon: {"schema":1,"at":"2026-10-12T00:00:00Z","actor":{"agent_id":"canon"}}
   @subject:gate-trust-spine
   @case:edge
+  @flow:canon-0-61-4-migrate-truth.F2
   @gate.check.93
-  Scenario: canon migrate pins a review whose commit or scenario is not in the clone as the scenario stands
-    Given require_review and reviews written before 0.15, one pinned to a commit this clone does not have and one to a commit that predates its scenario
+  Scenario: canon migrate leaves a review it cannot check and lists it
+    Given require_review and reviews written before 0.15, pinned to a commit the repository does not have, to a commit that predates the scenario, and to no commit id
     When `canon migrate` is previewed and committed and then `canon gate check` runs
-    Then both reviews are pinned and count and the gate exits 0, never reporting a missing commit as a violation
-    And migrate counts them as unchecked and suggests checking out full history with fetch-depth 0
+    Then each is listed as cannot check with what was missing and left as it is
+    And the gate exits 1 with unreviewed-promotion on their scenarios
 
   # canon: {"schema":1,"at":"2026-10-12T00:00:00Z","actor":{"agent_id":"canon"}}
   @subject:gate-trust-spine
@@ -389,13 +391,14 @@ Feature: gate check
   # canon: {"schema":1,"at":"2026-10-12T11:44:52Z","actor":{"agent_id":"canon"}}
   @subject:gate-trust-spine
   @case:edge
+  @flow:canon-0-61-4-migrate-truth.F2
   @gate.check.96
   Scenario: A moved spec root is searched at its former path and only for its own project
     Given a spec root moved from specs to .canon/specs with former_roots [specs], and a second root declaring the same scenario ids with the same text
     And reviews written before 0.15 for both projects, pinned to a commit from before the move, when only the first project existed
     When canon migrate is previewed and committed
     Then the first project's review is found at its former root and pinned as current
-    And the second project's review is undecidable and pinned as the scenario stands, never matched against the first project's scenario
+    And the second project's review cannot be checked and is left as it is, never matched against the first project's scenario
 
   # canon: {"schema":1,"at":"2026-10-21T09:00:03Z","actor":{"agent_id":"canon-impl-0241"}}
   @subject:gate-trust-spine
@@ -546,3 +549,14 @@ Feature: gate check
     When canon selftest --suite trust-spine-gate is run with --json
     Then it exits 0 with clean true
     And data.suites holds that one suite, clean, with a positive passed count and no failures
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:27Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:record-format
+  @case:failure
+  @flow:canon-0-61-4-migrate-truth.F4
+  @gate.check.110
+  Scenario: A current old review is led to canon migrate, which pins it
+    Given require_review and reviews written before 0.15 of scenarios unchanged since
+    When `canon gate check` runs, then `canon migrate` is committed
+    Then the gate first exits 1, saying `canon migrate` rewrites a review only if it can show it is still current
+    And migrate pins each review, keeping its reviewer, the gate exits 0, and a second migrate changes nothing

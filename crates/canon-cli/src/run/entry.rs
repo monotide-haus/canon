@@ -297,6 +297,8 @@ pub(crate) fn usage_parts(error: &clap::Error, root: &clap::Command) -> (String,
     let mut suggested: Vec<String> = Vec::new();
     // For an unknown option: what the leaf does take, and why an attribution flag cannot apply to a read leaf.
     let mut unknown_option: Option<String> = None;
+    // The option an unknown one is the schema name of: the hint leads with it.
+    let mut schema_named: Option<String> = None;
     let missing_command = matches!(
         error.kind(),
         ErrorKind::MissingSubcommand | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
@@ -324,6 +326,7 @@ pub(crate) fn usage_parts(error: &clap::Error, root: &clap::Command) -> (String,
             let arg = first_word(string(ContextKind::InvalidArg).unwrap_or_default());
             if arg.starts_with("--") {
                 suggested = crate::suggest::options(root, &path, &arg);
+                schema_named = crate::suggest::schema_named(node, &arg);
                 unknown_option = Some(arg.clone());
                 usage = crate::cli_error::refused(
                     "INPUT_INVALID",
@@ -423,6 +426,10 @@ pub(crate) fn usage_parts(error: &clap::Error, root: &clap::Command) -> (String,
         && usage.field_pointer() == Some("/kind")
     {
         hint = "`--kind` takes `run` or `trajectory`; `session` and `event` are removed, and `canon migrate` deletes the records of those kinds an older canon stored: `canon purge --kind run --before <date>`".to_string();
+    }
+    if let Some(option) = schema_named {
+        hint =
+            format!("{option} is the option to type: the word typed is its `--input` key; {hint}");
     }
     (joined, usage.hint(atip::Hint::text(hint)))
 }

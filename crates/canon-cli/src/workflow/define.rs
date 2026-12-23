@@ -4,7 +4,8 @@
 //! `<root>/<id>/<version>.yaml` (`workflow/1`), the scale file `workflows.scale` names (`scale/1`), and
 //! `.canon/workflows.lock`. It never fails on a definition: everything wrong with one is a [`Problem`] with its file and
 //! JSON Pointer, and a version with a problem of its own (or of a workflow it extends) is `broken`, so no command can
-//! record against it.
+//! record against it. One thing is only reported for a version locked as it stands: separate branches that each hold a
+//! required step, a [`Definitions::warnings`] entry that refuses nothing.
 //!
 //! # Composition
 //! A workflow with `extends: <id>@<version>` starts from its parent's effective steps and applies its own entries in
@@ -447,6 +448,9 @@ pub struct Definitions {
     /// The versions whose effective definition passes every check.
     pub effective: BTreeMap<String, Effective>,
     pub problems: Vec<Problem>,
+    /// What `canon workflows check` reports and nothing refuses: a version locked as it stands whose separate branches
+    /// each hold a required step.
+    pub warnings: Vec<Problem>,
     /// The versions with a problem of their own or of a version they extend.
     pub broken: BTreeSet<String>,
     pub lock: Lock,
@@ -1251,7 +1255,7 @@ impl Definitions {
     // ------------------------------------------------------------------------------------------------ checks
 
     /// The checks of one effective workflow: edges that name no step, self-loops, reachability, terminal steps,
-    /// evidence kinds and `handsTo` outputs.
+    /// evidence kinds, `handsTo` outputs and separate required branches.
     fn check_graph(&mut self, file: &str, effective: &Effective) {
         if effective.steps.is_empty() {
             self.problems.push(Problem::new(
@@ -1342,6 +1346,54 @@ impl Definitions {
                         step.id
                     ),
                 ));
+            }
+        }
+        self.check_branches(file, effective);
+    }
+
+    /// Separate branches that each hold a required step (0.61.2): canon asks for every step, so they cannot be taken as
+    /// alternatives. A version locked as it stands is only warned about, so it stays in use and its fix can be locked;
+    /// in any other it is a problem.
+    fn check_branches(&mut self, file: &str, effective: &Effective) {
+        for (split, branches) in separate_required_branches(effective) {
+            let locked = effective.chain.iter().all(|key| {
+                self.versions.get(key).is_some_and(|version| {
+                    self.lock_state(key, &version.digest) == LockState::Locked
+                })
+            });
+            let named = branches
+                .iter()
+                .map(|(start, required)| {
+                    format!(
+                        "the branch from `{start}` (required: `{}`)",
+                        required.join("`, `")
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            let fix = if locked {
+                "the version is locked and stays in use; in a new version file, make a branch skippable, or join the branches"
+            } else {
+                "make a branch skippable, or join the branches"
+            };
+            // An inherited step's entry is in another file: the shape is this version's all the same.
+            let pointer = if split.origin.file == file {
+                format!("{}/next", split.origin.pointer)
+            } else {
+                "/steps".to_string()
+            };
+            let found = Problem::new(
+                file,
+                pointer,
+                format!(
+                    "step `{}` splits into separate branches that each hold a required step: {named}; canon asks for every step, so they cannot be alternatives: {fix}",
+                    split.id
+                ),
+            );
+            if locked {
+                self.warnings.push(found);
+            } else {
+                self.problems.push(found);
             }
         }
     }
@@ -1492,6 +1544,90 @@ impl Definitions {
         }
         Some((text, missing.into_iter().map(|(key, _)| key).collect()))
     }
+}
+
+/// A branch of a splitting step: the `next` that starts it, and its required steps in canonical order.
+type Branch<'a> = (&'a str, Vec<&'a str>);
+
+/// The splitting steps of `effective` (two or more `next`) with their separate branches that each hold a required step.
+///
+/// A branch holds every step reached from one `next` without passing the splitting step or an earlier step, one every
+/// path from the first step to the splitting step passes. Only a branch that holds a terminal step is judged: one that
+/// cannot end is a loop. Two branches are separate when they share no step. Every `next` names a step of `effective`.
+fn separate_required_branches(effective: &Effective) -> Vec<(&Step, Vec<Branch<'_>>)> {
+    let Some(first) = effective.steps.first() else {
+        return Vec::new();
+    };
+    let splits: Vec<&Step> = effective
+        .steps
+        .iter()
+        .filter(|step| step.next.len() > 1)
+        .collect();
+    if splits.is_empty() {
+        return Vec::new();
+    }
+    let steps: BTreeMap<&str, &Step> = effective
+        .steps
+        .iter()
+        .map(|step| (step.id.as_str(), step))
+        .collect();
+    let mut found = Vec::new();
+    for split in splits {
+        let mut wall: BTreeSet<&str> = steps
+            .keys()
+            .copied()
+            .filter(|&id| {
+                id != split.id
+                    && !walk(&steps, &first.id, &BTreeSet::from([id])).contains(split.id.as_str())
+            })
+            .collect();
+        wall.insert(&split.id);
+        let judged: Vec<(&str, BTreeSet<&str>, Vec<&str>)> = split
+            .next
+            .iter()
+            .map(|start| (start.as_str(), walk(&steps, start, &wall)))
+            .filter(|(_, held)| held.iter().any(|id| steps[id].next.is_empty()))
+            .map(|(start, held)| {
+                let required = effective
+                    .steps
+                    .iter()
+                    .filter(|step| !step.skippable && held.contains(step.id.as_str()))
+                    .map(|step| step.id.as_str())
+                    .collect();
+                (start, held, required)
+            })
+            .collect();
+        let at_fault: Vec<Branch<'_>> = judged
+            .iter()
+            .filter(|(_, held, required)| {
+                !required.is_empty()
+                    && judged
+                        .iter()
+                        .any(|(_, other, others)| !others.is_empty() && held.is_disjoint(other))
+            })
+            .map(|(start, _, required)| (*start, required.clone()))
+            .collect();
+        if !at_fault.is_empty() {
+            found.push((split, at_fault));
+        }
+    }
+    found
+}
+
+/// The steps reached from `start` (itself included) along `next` without entering a step of `wall`.
+fn walk<'a>(
+    steps: &BTreeMap<&'a str, &'a Step>,
+    start: &'a str,
+    wall: &BTreeSet<&str>,
+) -> BTreeSet<&'a str> {
+    let mut reached = BTreeSet::new();
+    let mut todo = vec![start];
+    while let Some(id) = todo.pop() {
+        if !wall.contains(id) && reached.insert(id) {
+            todo.extend(steps[id].next.iter().map(String::as_str));
+        }
+    }
+    reached
 }
 
 /// Whether `sender`'s `handsTo` names `step` of `workflow`.

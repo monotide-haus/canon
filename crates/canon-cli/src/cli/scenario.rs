@@ -36,8 +36,8 @@ pub struct ScenarioRetireArgs {
     /// Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`)
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub relayed_via: Option<String>,
-    /// With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL)
-    #[arg(long, value_name = "REF", value_parser = crate::cli::trimmed)]
+    /// With --relayed-via, where the human answered (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL)
+    #[arg(long, value_name = "REF", value_parser = crate::relay::parse_relay_ref)]
     pub relay_ref: Option<String>,
     /// With --relayed-via, the agent's actor id (default: CANON_ACTOR)
     #[arg(long, env = "CANON_ACTOR", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
@@ -76,8 +76,8 @@ pub struct ScenarioSupersedeArgs {
     /// Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`)
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub relayed_via: Option<String>,
-    /// With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL)
-    #[arg(long, value_name = "REF", value_parser = crate::cli::trimmed)]
+    /// With --relayed-via, where the human answered (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL)
+    #[arg(long, value_name = "REF", value_parser = crate::relay::parse_relay_ref)]
     pub relay_ref: Option<String>,
     /// With --relayed-via, the agent's actor id (default: CANON_ACTOR)
     #[arg(long, env = "CANON_ACTOR", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]

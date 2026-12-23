@@ -1958,3 +1958,218 @@ fn format_consumer_02_mixed_generation_corrupt_record_fails_gate_and_query() {
     );
     assert_eq!(json_of(&stale)["error"]["code"], "INPUT_INVALID");
 }
+
+// ── The ticket spelling `GT-<number>` as a relayed source (`canon-0-61-5-ticket-notation`, `review.ticket-ref.*`) ──
+
+/// `canon briefs approve add-login` relayed by a planner with `source` as `--relay-ref`. `seed_repo` approved the change
+/// in the human's shell, so the brief is edited and this approves the new text.
+fn relayed_approval(repo: &Path, source: &str) -> Output {
+    let digest = format!("add-login={}", shown_digest(repo, "add-login"));
+    canon_as(
+        repo,
+        "planner",
+        &[
+            "briefs",
+            "approve",
+            "add-login",
+            "--approver",
+            "Ana",
+            "--note",
+            "Ship login.",
+            "--relayed-via",
+            "ask",
+            "--relay-ref",
+            source,
+            "--actor",
+            "plan-1",
+            "--digest",
+            &digest,
+            "--json",
+        ],
+    )
+}
+
+/// [`seed_repo`] with the brief changed since its approval, so it waits for a new one.
+fn repo_awaiting_approval() -> TempDir {
+    let dir = seed_repo();
+    write_file(
+        dir.path(),
+        ".canon/changes/add-login/brief.md",
+        &complete_brief().replace("OAuth.", "OAuth and passkeys."),
+    );
+    dir
+}
+
+/// `canon changes <verb> add-login` relayed by a planner with `source` as `--relay-ref`.
+fn relayed_change(repo: &Path, verb: &str, source: &str) -> Output {
+    canon_as(
+        repo,
+        "planner",
+        &[
+            "changes",
+            verb,
+            "add-login",
+            "--approver",
+            "Ana",
+            "--reason",
+            "Decided.",
+            "--ref",
+            "issue:12",
+            "--relayed-via",
+            "chat",
+            "--relay-ref",
+            source,
+            "--actor",
+            "plan-1",
+            "--json",
+        ],
+    )
+}
+
+fn succeeded(out: &Output) {
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+}
+
+/// The relayed sources of the `change_state` records in `state`, sorted.
+fn sources_of(repo: &Path, state: &str) -> Vec<String> {
+    let mut sources: Vec<String> = ledger_files(repo, "change_state")
+        .iter()
+        .map(|path| read_json(path))
+        .filter(|record| record["state"] == state)
+        .filter_map(|record| record["quoted_from"]["source"].as_str().map(str::to_string))
+        .collect();
+    sources.sort();
+    sources
+}
+
+/// The classes of the `gate check` violations that say a record is invalid.
+fn invalid_records(repo: &Path) -> Vec<Value> {
+    json_of(&canon(repo, &["gate", "check", "--json"]))["data"]["violations"]
+        .as_array()
+        .expect("violations")
+        .iter()
+        .filter(|v| v["class"].as_str().unwrap().starts_with("record-"))
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn review_ticket_ref_05_an_approval_relayed_from_a_gt_ticket_reads_back_and_passes_the_gate() {
+    let dir = repo_awaiting_approval();
+    let r = dir.path();
+    succeeded(&relayed_approval(r, "GT-1263"));
+    assert_eq!(sources_of(r, "approved"), ["GT-1263"]);
+    let read = ok(r, &["query", "--kind", "change_state", "--json"]);
+    assert!(String::from_utf8_lossy(&read.stdout).contains("decision:GT-1263"));
+    assert_eq!(invalid_records(r), Vec::<Value>::new());
+}
+
+#[test]
+fn review_ticket_ref_06_a_small_gt_relay_ref_is_recorded_in_capitals() {
+    let dir = repo_awaiting_approval();
+    let r = dir.path();
+    succeeded(&relayed_approval(r, "gt-1263"));
+    // The same answer typed in capitals is the same provenance, not a conflicting one.
+    succeeded(&relayed_approval(r, "GT-1263"));
+    assert_eq!(sources_of(r, "approved"), ["GT-1263"]);
+    succeeded(&relayed_change(r, "defer", "gt-7"));
+    assert_eq!(sources_of(r, "deferred"), ["GT-7"]);
+    succeeded(&canon_as(
+        r,
+        "planner",
+        &[
+            "policy",
+            "approve",
+            "--approver",
+            "Ana",
+            "--note",
+            "Looks good.",
+            "--relayed-via",
+            "chat",
+            "--relay-ref",
+            "gt-8",
+            "--actor",
+            "plan-1",
+        ],
+    ));
+    let policy = read_json(&r.join(".canon/policy.approval.json"));
+    assert_eq!(policy["quoted_from"]["source"], "GT-8", "{policy}");
+}
+
+#[test]
+fn review_ticket_ref_07_the_older_relay_ref_shapes_are_recorded_as_given() {
+    let dir = seed_repo();
+    let r = dir.path();
+    succeeded(&relayed_change(r, "defer", "session:sess-human#4"));
+    succeeded(&relayed_change(r, "reopen", "issue:9"));
+    assert_eq!(sources_of(r, "deferred"), ["session:sess-human#4"]);
+    succeeded(&relayed_change(
+        r,
+        "defer",
+        "https://example.com/decision/1",
+    ));
+    assert_eq!(
+        sources_of(r, "deferred"),
+        ["https://example.com/decision/1", "session:sess-human#4"]
+    );
+}
+
+#[test]
+fn review_ticket_ref_08_a_malformed_ticket_relay_ref_is_refused_and_nothing_is_written() {
+    let dir = repo_awaiting_approval();
+    let r = dir.path();
+    let before = snapshot_tree(r);
+    for source in ["GT-", "GT-0", "GT-012", "GT-12x", "gt-0", "guillotine#1263"] {
+        for out in [
+            relayed_approval(r, source),
+            relayed_change(r, "defer", source),
+        ] {
+            let body = json_of(&out);
+            assert_eq!(
+                (out.status.code(), &body["error"]["reason"]),
+                (Some(2), &json!("QUOTE_INVALID")),
+                "{source}: {body}"
+            );
+            let message = body["error"]["message"].to_string();
+            assert!(message.contains("GT-<number>"), "{source}: {message}");
+        }
+    }
+    // White space inside is outside the option's domain, which refuses it before the source grammar reads it.
+    for out in [
+        relayed_approval(r, "GT 1263"),
+        relayed_change(r, "defer", "GT 1263"),
+    ] {
+        assert_eq!(out.status.code(), Some(2), "{}", json_of(&out));
+    }
+    assert_eq!(snapshot_tree(r), before);
+}
+
+#[test]
+fn review_ticket_ref_11_a_stored_malformed_ticket_source_is_reported_as_an_invalid_source() {
+    let dir = repo_awaiting_approval();
+    let r = dir.path();
+    succeeded(&relayed_approval(r, "GT-1263"));
+    let (path, record) = ledger_files(r, "change_state")
+        .into_iter()
+        .map(|path| (path.clone(), read_json(&path)))
+        .find(|(_, record)| record["quoted_from"]["source"] == "GT-1263")
+        .expect("the relayed approval");
+    for source in ["GT-0", "gt-1263"] {
+        // Sealed again, so the source is the only thing wrong with the record.
+        let mut stored = record.clone();
+        stored["quoted_from"]["source"] = json!(source);
+        stored["digest"] = json!(record_jcs_digest(&stored).unwrap());
+        std::fs::write(&path, serde_json::to_vec_pretty(&stored).unwrap()).unwrap();
+        let out = canon(r, &["gate", "check", "--json"]);
+        let report = String::from_utf8_lossy(&out.stdout);
+        assert!(!out.status.success(), "{source}: {report}");
+        assert!(
+            report.contains("record-malformed") && report.contains("carries an invalid source"),
+            "{source}: {report}"
+        );
+    }
+}

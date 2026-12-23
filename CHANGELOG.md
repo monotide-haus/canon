@@ -2,6 +2,36 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.61.5 (2026-12-23)
+
+A blocker of a brief review is settled by a brief review (`canon-0-61-4-brief-findings`, #369), a review round cap can have a start time (`canon-0-61-4-review-cap-since`, #360), `canon migrate` says only what it checked and wrote (`canon-0-61-4-migrate-truth`, #367, #368), a workflow no change can finish is refused (`canon-0-61-2-cli-guards`, #338, #343), a decision ticket is written `GT-<number>` (`canon-0-61-5-ticket-notation`), and two messages say what is true (`canon-0-61-5-true-messages`, #384).
+
+### Added
+
+- `reviews.since` in the policy gives `reviews.max_rounds` a start time. Rounds recorded before it are never violations; in each change and stage the limit is the larger of the cap and one past the highest round before the start. An older canon refuses the key, so raise the canon a repository pins before you add it.
+- `--escalation` and `--relay-ref` take a decision ticket as `GT-<number>`; `gt-<number>` is recorded as `GT-<number>`. Records that hold `guillotine#<number>` read as before. An older canon refuses to read a record whose relayed answer names `GT-<number>`: raise the canon a repository pins before anyone writes the new spelling in it.
+- `canon schema` says how each option argument is typed.
+
+### Fixed
+
+- A blocker that a brief review raised, that names no scenario and is closed `fixed`, is settled by a later approving brief review of the text as it stands. Until now only new evidence of every evidenced scenario of the subject settled it. No repository gets a new `open-blocker` report.
+- `canon migrate` makes an old review current only after it read the scenario at the reviewed commit. In a clone that lacks the history it refuses before it writes and names the commands that complete the clone. The preview lists every old review it leaves, with the reason.
+- The record of a ledger migration lists the files the run left on disk, and no version a later step of the run replaced and no file git ignores.
+- `canon workflows check` and `canon workflows lock` refuse a step whose separate branches each hold a step that cannot be skipped. A version already locked in that shape keeps working and is reported as a warning.
+- An option typed by its schema name, such as `--workflowRole`, is answered with the option it means.
+- A request refused because its idempotency key was used for another request no longer prints the key, and neither does the text answer of a repeated request.
+- `canon gate check` names `canon reviews scenario` alone for a scenario without a current review. It also named `canon reviews change` for a chore, which does not count for a scenario.
+
+### If you migrated old reviews in an incomplete clone
+
+canon before 0.61.5 could make a review from before canon 0.15 current without checking it when the clone was shallow, single-branch or blob-filtered. To find such reviews:
+
+1. In a full clone, add a worktree at the commit before the one that rewrote the reviews.
+2. Run `canon migrate` there without `--commit`.
+3. Look up each review it lists with `canon query --kind review` in the repository as it is today. Record a new review for each one that still counts.
+
+Without the commit before the migration, review again every scenario whose review is older than the migration.
+
 ## 0.61.4 (2026-12-23)
 
 A command reads each record kind once (`canon-0-61-4-read-once`, #364). In a repository with about 18,000 record files `canon status` took two minutes, nearly all of it canon's own computing; the numbers before and after are in #364.

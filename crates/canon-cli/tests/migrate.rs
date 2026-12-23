@@ -466,9 +466,9 @@ fn authoring_migrate_04_an_existing_destination_is_refused() {
 /// authoring.migrate.07: a review written before review pinning, pinned to
 /// a commit from before the move, is pinned as current by `canon migrate`
 /// after `specs` moves to `.canon/specs`: the lookup reads `former_roots` at
-/// the pin, so the review is checked, not undecidable. Without
-/// `former_roots` (the same move made by hand, nothing recording the old
-/// root) the same review could not be checked.
+/// the pin, so the review is checked. Without `former_roots` (the same move
+/// made by hand, nothing recording the old root) the same review could not be
+/// checked.
 #[test]
 fn authoring_migrate_07_legacy_reviews_pinned_before_the_move_are_pinned_current() {
     // The 0.17 P1 layout at the old default root, as canon's own corpus was, with a legacy review pinned to it.

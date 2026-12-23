@@ -41,13 +41,13 @@ pub fn check(root: &Command, matches: &ArgMatches) -> Option<(String, CliError)>
         let Some(long) = arg.get_long() else { continue };
         let judge: fn(&str) -> Result<(), String> = if long == "approval-at" {
             |text| {
-                crate::timestamp::parse_date_time(text)
+                canon_model::timestamp::parse_date_time(text)
                     .map(|_| ())
                     .map_err(|error| error.to_string())
             }
         } else if super::value_name(arg) == "TIMESTAMP" {
             |text| {
-                crate::timestamp::parse(text)
+                canon_model::timestamp::parse(text)
                     .map(|_| ())
                     .map_err(|error| error.to_string())
             }
