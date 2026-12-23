@@ -797,7 +797,7 @@ mod tests {
 
     thread_local! {
         /// What this thread asked git, kept outside [`GitMemo`]: a memo thrown away must not take the count with it.
-        pub(super) static ASKED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+        pub(crate) static ASKED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     }
 
     fn git(repo: &Path, args: &[&str]) {
