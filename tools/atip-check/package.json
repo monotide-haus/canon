@@ -1,6 +1,6 @@
 {
   "name": "canon-atip-check",
-  "version": "0.61.4",
+  "version": "0.61.5",
   "private": true,
   "dependencies": {
     "@monotide/atip-check": "0.10.1"

@@ -19,7 +19,7 @@ Each release pushes the image `ghcr.io/monotide-haus/canon-server:<version>` for
 release also tags it `latest`, with the same digest. The image runs as the non-root user `canon` (uid 1000) and holds git,
 which `check` and `backup` run. The release also pushes the chart `oci://ghcr.io/monotide-haus/charts/canon-remote:<version>`.
 The release run's summary (the GitHub Actions run of `publish.yml` for the tag) names the image's digest, for example
-`ghcr.io/monotide-haus/canon-server:0.61.4@sha256:…`. A tag can be moved; a digest names fixed bytes. To run exactly what
+`ghcr.io/monotide-haus/canon-server:0.61.5@sha256:…`. A tag can be moved; a digest names fixed bytes. To run exactly what
 the release pushed, pin that digest as shown below.
 
 ## What you need
