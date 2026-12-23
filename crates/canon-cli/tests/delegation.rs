@@ -689,10 +689,15 @@ fn subject_lifecycle_61_two_changes_are_approved_in_one_call_and_a_repeat_change
     assert!(again.status.success(), "{}", text(&again));
     assert_eq!(state(r), before, "the repeat is unchanged");
 
-    // An edit after the approval: the approval is stale.
+    // An edit after the approval, of Out of scope: the delegated approval holds and says what changed.
     std::fs::write(brief_path(r, "a"), format!("{}x", read(r, "a"))).unwrap();
     let show = json(&ok(r, &["briefs", "get", "a", "--json"]));
-    assert_ne!(show["data"]["state"], "approved");
+    assert_eq!(show["data"]["state"], "approved", "{show}");
+    assert_eq!(
+        show["data"]["changedContract"]["sections"],
+        serde_json::json!(["Out of scope"]),
+        "{show}"
+    );
 }
 
 #[test]

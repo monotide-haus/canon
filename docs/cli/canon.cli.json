@@ -57092,7 +57092,7 @@
           {
             "code": "BRIEF_APPROVAL_STALE",
             "fix": "Read the changed sections in the refusal or `canon briefs get <change>`, then restore their text, or have the human review the brief and run `canon briefs approve` again.",
-            "meaning": "the scope a person approved changed (User flow, Out of scope or the kind of the brief), or the brief was marked, after a delegated approval, as touching a risk the delegation keeps for a person; any other edit of an approved brief keeps the approval and is a warning with this code, and an edit of Materials or the title is not even that; under advisory mode a missing process step is a warning with this code too: the write is made and its record names it",
+            "meaning": "an approved brief was edited after its approval; a refusal when the scope a person approved changed (User flow, Out of scope or the kind of the brief), or when the brief was marked, after a delegated approval, as touching a risk the delegation keeps for a person; after any other edit the approval holds, and this is a warning: the command goes on and the record it writes names the changed sections; an edit of Materials or the title is neither; under advisory mode the refusal is a warning too",
             "refused": true,
             "retryable": false
           },
@@ -60000,7 +60000,7 @@
           {
             "code": "BRIEF_APPROVAL_STALE",
             "fix": "Nothing has to be done. Run `canon briefs approve` again to bind the approval to the text as it is now, or restore the text.",
-            "meaning": "an approved brief was edited after its approval; the approval holds, the command went on and the record it wrote names the changed sections; under advisory mode also a change of the approved scope that is otherwise refused"
+            "meaning": "an approved brief was edited after its approval; a refusal when the scope a person approved changed (User flow, Out of scope or the kind of the brief), or when the brief was marked, after a delegated approval, as touching a risk the delegation keeps for a person; after any other edit the approval holds, and this is a warning: the command goes on and the record it writes names the changed sections; an edit of Materials or the title is neither; under advisory mode the refusal is a warning too"
           },
           {
             "code": "BRIEF_APPROVED_OVER_REVIEW",
