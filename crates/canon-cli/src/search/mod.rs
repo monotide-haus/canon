@@ -147,7 +147,7 @@ fn load_corpus(command: &str, repo: &std::path::Path, json: bool) -> Result<Corp
     let corpus: Corpus = match inputs::load(repo) {
         Ok(corpus) => corpus,
         Err(InputError::Config(why)) => {
-            return Err(ExitCode::from(crate::read_cause::config_error(why).hint(atip::Hint::text("fix canon.yaml so it parses and names usable spec roots (`canon init-check` reports what is wrong), then run the command again")).emit(command, json)));
+            return Err(ExitCode::from(crate::read_cause::config_error(why).hint(atip::Hint::text(format!("fix {} so it parses and names usable spec roots{}, then run the command again", crate::served::place("canon.yaml", "canon.yaml"), crate::served::or(" (`canon init-check` reports what is wrong)", "")))).emit(command, json)));
         }
         Err(InputError::Storage(error)) => {
             return Err(ExitCode::from(
@@ -176,7 +176,7 @@ fn persist_index(
     for (code, warning) in warnings {
         crate::json_out::warn(code, format!("{command}: {warning}"));
     }
-    opened.map_err(|error| ExitCode::from(crate::cli_error::failed("SEARCH_INDEX_FAILED", error.to_string()).hint(atip::Hint::text("delete `.canon/index` and run the command again; the index is rebuilt from the records")).emit(command, json)))
+    opened.map_err(|error| ExitCode::from(crate::cli_error::failed("SEARCH_INDEX_FAILED", error.to_string()).hint(atip::Hint::text(crate::served::or("delete `.canon/index` and run the command again; the index is rebuilt from the records", "run the command again; if it fails again, whoever runs the server deletes its search index"))).emit(command, json)))
 }
 
 /// Read the inputs and bring the index up to date; the failure is the exit code already emitted.
@@ -186,7 +186,7 @@ fn open_index(command: &str, repo: &std::path::Path, json: bool) -> Result<Index
 }
 
 fn index_failed(command: &str, json: bool, error: &IndexError) -> ExitCode {
-    ExitCode::from(crate::cli_error::failed("SEARCH_INDEX_FAILED", error.to_string()).hint(atip::Hint::text("delete `.canon/index` and run the command again; the index is rebuilt from the records")).emit(command, json))
+    ExitCode::from(crate::cli_error::failed("SEARCH_INDEX_FAILED", error.to_string()).hint(atip::Hint::text(crate::served::or("delete `.canon/index` and run the command again; the index is rebuilt from the records", "run the command again; if it fails again, whoever runs the server deletes its search index"))).emit(command, json))
 }
 
 /// `canon search "<text>"`.

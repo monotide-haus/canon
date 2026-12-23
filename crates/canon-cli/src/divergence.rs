@@ -607,13 +607,23 @@ pub fn run_accept(repo: &Path, args: &AcceptArgs) -> u8 {
         Ok(ctx) => ctx,
         Err(e) => return e.emit(CMD, args.json),
     };
-    let context = match canon_gate::GateContext::load(checked, &SchemaRegistry::load(), Utc::now()).map_err(|e| e.to_string()).map(|mut ctx| {
-        // The index a refresh would write, in memory: a refusal below must leave the files as they were (spec 8.2).
-        crate::inventory::overlay_stale_index(&mut ctx);
-        ctx
-    }) {
+    let context = match canon_gate::GateContext::load(checked, &SchemaRegistry::load(), Utc::now())
+        .map_err(|e| e.to_string())
+        .map(|mut ctx| {
+            // The index a refresh would write, in memory: a refusal below must leave the files as they were (spec 8.2).
+            crate::inventory::overlay_stale_index(&mut ctx);
+            ctx
+        }) {
         Ok(context) => context,
-        Err(e) => return crate::read_cause::config_error(e).hint(atip::Hint::text("fix canon.yaml (`canon init-check` names the problem), then run `canon divergences accept` again")).emit(CMD, args.json),
+        Err(e) => {
+            return crate::read_cause::config_error(e)
+                .hint(atip::Hint::text(format!(
+                    "fix {}{}, then run `canon divergences accept` again",
+                    crate::served::place("canon.yaml", "canon.yaml"),
+                    crate::served::or(" (`canon init-check` names the problem)", "")
+                )))
+                .emit(CMD, args.json)
+        }
     };
     let indexed = canon_gate::spec_coverage::all_scenarios(&context);
     let mut scenarios = Vec::new();

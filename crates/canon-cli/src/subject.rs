@@ -825,7 +825,7 @@ fn unadopt_change(
         return Err(crate::cli_error::refused("SUBJECT_NOT_FOUND", format!("subject `{}` does not exist (author it with `canon subjects create` first)", subject_id.as_str())).hint(atip::Hint::text("author the subject with `canon subjects create --id <id> --domain <domain> --title <title>`, or check the id against the subjects `canon status` lists, then run `canon subjects unadopt` again")));
     };
     let Some(mut change) = change else {
-        return Err(crate::cli_error::refused("CHANGE_NOT_FOUND", format!("change `{}` does not exist (import it with `canon ingest-plans` first)", change_id.as_str())).hint(atip::Hint::text("import the change with `canon ingest-plans`, or check the id against the changes `canon status` lists, then run `canon subjects unadopt` again")));
+        return Err(crate::cli_error::refused("CHANGE_NOT_FOUND", format!("change `{}` does not exist{}", change_id.as_str(), crate::served::or(" (import it with `canon ingest-plans` first)", ""))).hint(atip::Hint::text(format!("{}check the id against the changes `canon status` lists, then run `canon subjects unadopt` again", crate::served::or("import the change with `canon ingest-plans`, or ", "")))));
     };
     let on_subject = subject.change_ids.contains(change_id);
     let on_change = change.subject_ids.contains(subject_id);
@@ -995,7 +995,7 @@ pub(crate) fn adopt_change(
         return Err(crate::cli_error::refused("SUBJECT_NOT_FOUND", format!("subject `{}` does not exist (author it with `canon subjects create` first)", subject_id.as_str())).hint(atip::Hint::text("author the subject with `canon subjects create --id <id> --domain <domain> --title <title>`, or check the id against the subjects `canon status` lists, then run `canon subjects adopt` again")));
     };
     let Some(change) = change else {
-        return Err(crate::cli_error::refused("CHANGE_NOT_FOUND", format!("change `{}` does not exist (import it with `canon ingest-plans` first)", change_id.as_str())).hint(atip::Hint::text("import the change with `canon ingest-plans`, or check the id against the changes `canon status` lists, then run `canon subjects adopt` again")));
+        return Err(crate::cli_error::refused("CHANGE_NOT_FOUND", format!("change `{}` does not exist{}", change_id.as_str(), crate::served::or(" (import it with `canon ingest-plans` first)", ""))).hint(atip::Hint::text(format!("{}check the id against the changes `canon status` lists, then run `canon subjects adopt` again", crate::served::or("import the change with `canon ingest-plans`, or ", "")))));
     };
     let adopted = if dry_run {
         preview_adoption(repo, change, subject)
@@ -1355,7 +1355,7 @@ pub fn run_move(
                 }
                 crate::policy_approval::Closed::Changed => {
                     crate::cli_error::failed("POLICY_APPROVAL_STALE", detail)
-                        .hint(atip::Hint::text(crate::policy_approval::REAPPROVE_HINT))
+                        .hint(atip::Hint::text(crate::policy_approval::reapprove_hint()))
                 }
             };
             return error.emit("canon subjects move", json);

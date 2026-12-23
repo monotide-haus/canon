@@ -217,7 +217,8 @@ fn scoped(report: &StatusReport, scope: &Scope) -> Vec<NextStep> {
 }
 
 /// [`scoped`] under `role`, limited to [`NEXT_LIMIT`].
-fn present(steps: Vec<NextStep>, role: Option<Role>) -> After {
+fn present(mut steps: Vec<NextStep>, role: Option<Role>) -> After {
+    steps.retain(|step| crate::served::runs(&step.command));
     let (steps, waiting_on) = match role {
         Some(role) => {
             let (mine, waiting) = status::split_by_role(steps, role);

@@ -17,7 +17,7 @@ use crate::json_out::Report;
 use crate::texts::{id_of, path_of};
 
 /// The files of a change's directory that canon writes and reads through their own operations.
-const OWN: [&str; 4] = [
+pub(crate) const OWN: [&str; 4] = [
     "brief.md",
     crate::authors::FILE,
     "approval-relay.json",

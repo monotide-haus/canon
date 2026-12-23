@@ -37,6 +37,7 @@
 //! Canon cannot tell a human from an agent running this command: the
 //! skill makes it a human stop, and `--note` carries their words.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -254,17 +255,19 @@ impl Report for ApprovedMany {
 }
 
 /// The next step for each code [`approve`] refuses with.
-fn hint_for(code: &str) -> &'static str {
-    match code {
+fn hint_for(code: &str) -> Cow<'static, str> {
+    if code == "BRIEF_INVALID" {
+        return format!("fix the brief{} as the message says (`canon briefs check` re-reads it), then run `canon briefs approve` again", crate::served::within(canon_model::paths::CHANGES_DIR)).into();
+    }
+    Cow::Borrowed(match code {
         "APPROVAL_INVALID" => "pass --approver <name> and --note <the human's answer>, each one non-empty line",
-        "BRIEF_INVALID" => "fix the brief as the message says (`canon briefs check` re-reads it), then run `canon briefs approve` again",
         "BRIEF_DENIED" => "make brief.md readable by this user, then run `canon briefs approve` again",
         "BRIEF_UNAVAILABLE" => "the system failed the read of brief.md in a way a repeat can pass: wait a moment, then run `canon briefs approve` again",
         "BRIEF_NOT_FOUND" => "check that the change has a brief.md, then run `canon briefs approve` again",
         "RELAY_DIGEST_STALE" => "run `canon briefs get <change> --body` again, put the brief in front of the human, ask again, and run the approval again: it takes the text just shown (a `--digest` given names the one just printed)",
         "POLICY_APPROVAL_FAILED" => "check that .canon/policy.yaml is readable and writable, then run `canon briefs approve` again",
         _ => "check that the change's brief.md is writable, then run `canon briefs approve` again",
-    }
+    })
 }
 
 fn refuse(code: &'static str, message: &str) -> CliError {
@@ -512,9 +515,10 @@ fn check_one(
                 checked.change.as_str(),
                 violation.detail
             ))
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::or(
                 "inspect `.canon/ledger/kind=change_state/` and resolve the fork before approving",
-            ))
+                "the server keeps those records: whoever runs the server resolves the fork",
+            )))
         })?;
     let head_approved =
         current_head.filter(|head| head.state == canon_model::ChangeDecision::Approved);
@@ -596,7 +600,7 @@ fn check_one(
                     .reason("APPROVAL_PROVENANCE_CONFLICT")
                     .field("/relayRef")
                     .hint(atip::Hint::text(
-                        "do not overwrite existing approval provenance; reopen or edit the brief before recording a new human decision",
+                        format!("do not overwrite existing approval provenance; reopen or edit the brief{} before recording a new human decision", crate::served::in_brief(checked.change.as_str())),
                     )));
                 }
             }
@@ -783,9 +787,9 @@ const DIRECT_NEEDS_DIGEST: &str = "an approval that gives --digest needs, for ea
 const DELEGATED_NEEDS_DIGEST: &str = "a delegated approval that gives --digest needs, for each change it approves, the digest the approver read: pass --digest <change>=<the digest `canon briefs get <change> --body` printed> for every change, or none";
 
 /// What recovers from a `--digest` that does not match: the human is asked again for a relayed approval; a delegated approver just reads the brief again.
-fn stale_hint(delegated: bool) -> &'static str {
+fn stale_hint(delegated: bool) -> Cow<'static, str> {
     if delegated {
-        "run `canon briefs get <change> --body` again, read the brief as it is, and run the delegated approval again with the digest it prints; no human is asked again"
+        "run `canon briefs get <change> --body` again, read the brief as it is, and run the delegated approval again with the digest it prints; no human is asked again".into()
     } else {
         hint_for("RELAY_DIGEST_STALE")
     }

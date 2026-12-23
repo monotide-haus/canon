@@ -491,7 +491,7 @@ impl Planner {
                     return Err(crate::cli_error::refused("FEATURE_PATH_INVALID", format!("`{}` does not resolve under any configured `specs.roots[]` entry ({}); never a silent orphan write outside the validated corpus",
                         resolved.display(),
                         self.roots.iter().map(|r| r.root.display().to_string()).collect::<Vec<_>>().join(", ")
-                    )).hint(atip::Hint::text("put the file under a configured `specs.roots[]` entry, or add its root to canon.yaml")).field("/feature"));
+                    )).hint(atip::Hint::text(format!("put the file under a configured `specs.roots[]` entry, or add its root to {}", crate::served::place("canon.yaml", "canon.yaml")))).field("/feature"));
                 }
                 resolved
             }
@@ -873,9 +873,10 @@ pub fn run_feature_new(
                 feature_path.display()
             ),
         )
-        .hint(atip::Hint::text(
-            "choose another area.surface, or edit the existing feature file",
-        ))
+        .hint(atip::Hint::text(format!(
+            "choose another area.surface, or edit the existing feature file{}",
+            crate::served::or("", " (`canon texts list` names its id)")
+        )))
         .emit("canon features create", json),
         Err(e) => crate::cli_error::refused(
             "WRITE_FAILED",

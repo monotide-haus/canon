@@ -123,7 +123,7 @@ impl Problem {
     fn refusal(&self) -> CliError {
         crate::cli_error::refused("CONFIG_INVALID", self.to_string())
             .reason("BRIEFS")
-            .hint(atip::Hint::text(format!("fix `{}` in canon.yaml (`{SECTION}` takes `design` {{ paths, anchor, pin }}, `modules` {{ map }} and `imports` {{ required }}), then run the command again", self.key)))
+            .hint(atip::Hint::text(format!("fix `{}` in {} (`{SECTION}` takes `design` {{ paths, anchor, pin }}, `modules` {{ map }} and `imports` {{ required }}), then run the command again", self.key, crate::served::place("canon.yaml", "canon.yaml"))))
     }
 }
 
@@ -952,8 +952,10 @@ impl Refs {
                 line: 1,
                 excerpt: format!("design path `{glob}` matches no tracked file"),
                 hint: format!(
-                    "no tracked file matches the design path `{glob}` of canon.yaml `{SECTION}`, so no link can name a design file through it; fix the path{}, or add the file to git",
-                    braces_note(glob)
+                    "no tracked file matches the design path `{glob}` of canon.yaml `{SECTION}`, so no link can name a design file through it; fix the path{}{}, or add the file to {}",
+                    braces_note(glob),
+                    crate::served::within("canon.yaml"),
+                    crate::served::or("git", "the repository")
                 ),
                 matched: Some(glob.clone()),
                 failed_pin: false,

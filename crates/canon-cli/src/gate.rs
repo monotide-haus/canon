@@ -1371,8 +1371,9 @@ fn locate_task(repo: &Path, task_id: &TaskId) -> Result<LocatedTask, LocateFailu
         // so there is no plan corpus for ANY task id to live in — the same
         // refusal `crate::dispatch::DispatchError::NoPlanSources` makes for `--task`.
         return Err(LocateFailure::NotFound(format!(
-            "this repo configures no plan sources (no `{}` and no `plans.sources` entries in canon.yaml), so no plan document exists for {task_id} to live in — write the change with `canon changes create`, or list your external plans under `plans.sources`",
-            canon_model::paths::CHANGES_DIR
+            "this repo configures no plan sources (no `{}` and no `plans.sources` entries in canon.yaml), so no plan document exists for {task_id} to live in — write the change with `canon changes create`, or list your external plans under `plans.sources`{}",
+            canon_model::paths::CHANGES_DIR,
+            crate::served::within("canon.yaml")
         )));
     }
     let mut consulted: Vec<String> = Vec::new();

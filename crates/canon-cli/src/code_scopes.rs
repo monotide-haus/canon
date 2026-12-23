@@ -109,7 +109,7 @@ impl CodeScopes {
                     } else {
                         ""
                     };
-                    out.push(format!("code scope `{key}`: the pattern `{pattern}` matches no file of the code tree{rule}; fix it in {} and have the human approve the policy again", paths::POLICY_FILE));
+                    out.push(format!("code scope `{key}`: the pattern `{pattern}` matches no file of the code tree{rule}; fix it in {} and have the human approve the policy again", crate::served::place(paths::POLICY_FILE, paths::POLICY_FILE)));
                 }
             }
         }

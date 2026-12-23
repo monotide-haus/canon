@@ -69,19 +69,25 @@ pub fn relative(change: &ChangeId) -> String {
     format!("{}/{}/{FILE}", paths::CHANGES_DIR, change.as_str())
 }
 
+/// The file of `change` as a hint names it.
+fn kept(change: &ChangeId) -> String {
+    let file = relative(change);
+    crate::served::place(&format!("`{file}`"), &file).into_owned()
+}
+
 /// What recovers from line `line` of the file of `change` that does not parse: `canon briefs attribute` cannot repair it.
 pub fn repair_hint(change: &ChangeId, line: usize) -> String {
     format!(
-        "fix or remove line {line} of `{}` (a merge conflict marker or a truncated write), then run the call again; `{COMMAND}` cannot repair it, and a line that names no author gives none the right to approve",
-        relative(change)
+        "fix or remove line {line} of {} (a merge conflict marker or a truncated write), then run the call again; `{COMMAND}` cannot repair it, and a line that names no author gives none the right to approve",
+        kept(change)
     )
 }
 
 /// What recovers from an `authors.jsonl` that cannot be read as UTF-8 text (invalid UTF-8, a directory, permissions).
 pub fn file_repair_hint(change: &ChangeId) -> String {
     format!(
-        "repair or replace `{}` so it is a readable UTF-8 JSONL file, then run the call again; `{COMMAND}` cannot repair unreadable bytes",
-        relative(change)
+        "repair or replace {} so it is a readable UTF-8 JSONL file, then run the call again; `{COMMAND}` cannot repair unreadable bytes",
+        kept(change)
     )
 }
 
