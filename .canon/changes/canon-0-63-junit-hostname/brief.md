@@ -51,3 +51,5 @@ Test runners such as cargo-nextest, bun and pytest write the name of the machine
 ## Materials
 
 - [Every completion has evidence](ARCHITECTURE.md#3-every-completion-has-evidence): a record holds the digest of what is stored.
+
+Approved: journey 2026-12-23T16:05:01Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAHSG8NDQZNQS5YA4WX96KJD)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHSG8NDQZNQS5YA4WX96KJD) (code tree 90423744d7e06ddc80aa1bb3608c60c5e73647c6) (brief sha256:c759b6dc90d0c807849605e4652b155c2515956f5172f5e32320eccaec517298)
