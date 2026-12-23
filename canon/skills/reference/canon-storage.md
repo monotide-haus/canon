@@ -33,8 +33,8 @@ A command works on a repository of a canon server instead of the files here when
 - **The token**: `canon login --server <URL> --token-stdin < token.txt` keeps one per server, readable by you alone; `canon logout` forgets it. A missing or wrong one is `AUTHENTICATION_REQUIRED`.
 - **The answer** is the one the command gives in local mode: same text, same JSON, same exit status. Files you name are sent with the command.
 - **The commit you judged**: a review, finding or evidence names it by its full id, because the server does not see your working tree. Push the commit first.
-- **A text** (a brief, a feature file, `canon.yaml`, the policy): `canon texts get <id>`, then `canon texts update <id> --body … --expected <the sha256 you read>`. `TEXT_CONFLICT` means somebody saved it since: read it again and make your change on the new text.
-- **A pull request**: `canon changes link <change> --url <pull request>`, then `canon gate check --pull-request <n> --rev <its head commit>`. `unverifiable` is not a pass; `none` means that no change is linked.
+- **A text** (a brief, a feature file, `canon.yaml`, the policy): `canon texts get <id>`, then `canon texts update <id> --body <TEXT> --expected <SHA256>` with the sha256 you read. `TEXT_CONFLICT` means somebody saved it since: read it again and make your change on the new text.
+- **A pull request**: `canon changes link <change> --url <URL>`, then `canon gate check --pull-request <n> --rev <commit>` with its head commit. `unverifiable` is not a pass; `none` means that no change is linked.
 - **No answer**: every command, reads too, fails with `REMOTE_UNAVAILABLE`; there is no copy. Run the same command again: a write the server already recorded is answered, not repeated.
 - **A folder with the copy of the old remote mode** (`storage.mode: remote`, `.canon/.git`) is `REMOTE_COPY_CONFLICT`, and nothing in it is touched, because it may hold records that never reached a server. The hint says how to bring them in.
 - `init`, `login`, `logout`, `schema`, `completion` and the `skills` commands always work on this machine. `REMOTE_OPERATION_UNSUPPORTED` names a command the server does not run.
