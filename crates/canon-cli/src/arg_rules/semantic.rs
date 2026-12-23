@@ -74,10 +74,16 @@ pub fn check(root: &Command, matches: &ArgMatches) -> Option<(String, CliError)>
                     "INPUT_INVALID",
                     format!("the value of `--{long}` breaks its rule: {broken}"),
                 )
-                .hint(atip::Hint::text(format!(
-                    "`canon schema {} --json` lists the validators of the command",
-                    words.join(".")
-                )))
+                .hint(atip::Hint::text({
+                    let local = format!(
+                        "`canon schema {} --json` lists the validators of the command",
+                        words.join(".")
+                    );
+                    crate::served::named(&local, || {
+                        format!("`canon {} --help` describes the arguments", words.join(" "))
+                    })
+                    .into_owned()
+                }))
                 .field(atip::pointer([atip::id::clap_argument_name(arg).as_str()]))
                 .reason("INVALID_VALUE");
                 return Some((label, error));

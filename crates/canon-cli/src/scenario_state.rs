@@ -626,9 +626,10 @@ fn execute(
                 ),
             )
             .field("/id")
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::or(
                 "check the scenario id against `.feature` files or `canon query --kind evidence`",
-            )));
+                "check the scenario id against `canon query --kind evidence` or the feature texts (`canon texts list`, then `canon texts get <id>`)",
+            ))));
         }
 
         // 3. Supersede-specific validations: no self-supersede, every replacement active, no cycles.

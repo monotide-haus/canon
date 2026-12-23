@@ -1653,7 +1653,10 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
     ) {
         Ok(o) => o,
         Err(e @ WriteBackError::RowNotFound(_)) => {
-            return crate::cli_error::failed("PLAN_DOCUMENT_INVALID", e.to_string()).hint(atip::Hint::text("check that the task number exists in the plan document; `canon ingest-plans` re-reads the plans")).emit("canon tasks done", json);
+            return crate::cli_error::failed("PLAN_DOCUMENT_INVALID", e.to_string()).hint(atip::Hint::text(crate::served::or(
+                "check that the task number exists in the plan document; `canon ingest-plans` re-reads the plans",
+                "check that the task number exists in the plan document (`canon files get tasks.md --parent <change>` reads a change's)",
+            ))).emit("canon tasks done", json);
         }
         // Gate-red, not usage (the variant's own doc): the offending
         // text came from an already-COMMITTED ledger record's approved

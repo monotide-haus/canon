@@ -134,6 +134,11 @@ pub trait CliErrorExt {
 impl CliErrorExt for CliError {
     fn body(&self) -> CliError {
         let mut error = self.clone();
+        if let Some(hint) = self.hint_value() {
+            if let Some(said) = hint.text.as_deref().and_then(crate::served::hint_said) {
+                error = error.hint(hint.clone().with_text(said));
+            }
+        }
         if let Some(field) = self.field_pointer() {
             error = error.field(crate::input::field_for_body(field).into_owned());
         }
@@ -237,12 +242,13 @@ pub fn with_usage_hint<'a>(error: &'a CliError, command: &str) -> std::borrow::C
         return std::borrow::Cow::Borrowed(error);
     }
     let id = crate::json_out::command_id(command);
-    let hint = if id.is_empty() {
+    let local = if id.is_empty() {
         "canon schema --json".to_string()
     } else {
         format!("canon schema {} --json", crate::spec::op_id(&id))
     };
-    std::borrow::Cow::Owned(error.clone().hint(Hint::text(hint)))
+    let hint = crate::served::named(&local, || format!("{command} --help"));
+    std::borrow::Cow::Owned(error.clone().hint(Hint::text(hint.into_owned())))
 }
 
 /// A debug build's check of what an error answers, for the error and for every entry of its `error.details` (each is a code of its own, spec

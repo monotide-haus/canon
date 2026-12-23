@@ -665,9 +665,10 @@ pub fn validate_config(root: &Path) -> Result<(), CliError> {
         return Err(
             crate::cli_error::refused("CONFIG_INVALID", error.to_string())
                 .reason("ARTIFACTS")
-                .hint(atip::Hint::text(
-                    "remove the key from the `artifacts:` section; nothing replaces it",
-                )),
+                .hint(atip::Hint::text(format!(
+                    "remove the key from the `artifacts:` section{}; nothing replaces it",
+                    crate::served::within("canon.yaml")
+                ))),
         );
     }
     match canon_yaml_problems(&text) {

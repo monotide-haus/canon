@@ -474,7 +474,7 @@ fn warn_unmatched_surface_refs(repo: &Path, values: &[String]) {
             crate::json_out::warn_at(
                 "SURFACE_REF_UNMATCHED",
                 Some("/surfaceRef"),
-                format!("--surface-ref `{value}` matches no file of the working tree, so this evidence never goes stale for it; it is a path pattern from the repository root (`src/` or `src` the directory, `src/**`, `src/*.rs`; `*` and `?` stop at `/`, `**` does not), recorded as given"),
+                format!("--surface-ref `{value}` matches no file of {}, so this evidence never goes stale for it; it is a path pattern from the repository root (`src/` or `src` the directory, `src/**`, `src/*.rs`; `*` and `?` stop at `/`, `**` does not), recorded as given", crate::served::or("the working tree", "the repository")),
             );
         }
     }

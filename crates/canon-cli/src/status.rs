@@ -2522,7 +2522,7 @@ fn subject_steps(
                 blocker.round,
                 blocker.seq
             ),
-            why: format!("{id}: {} open blocker finding(s) (first: {}); fix it, commit, then close it", summary.open_blockers, blocker.summary),
+            why: format!("{id}: {} open blocker finding(s) (first: {}); fix it, {}then close it", summary.open_blockers, blocker.summary, crate::served::or("commit, ", "")),
         });
     }
 

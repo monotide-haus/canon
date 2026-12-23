@@ -207,6 +207,98 @@ pub(crate) fn approval_page(text: String) -> String {
     }
 }
 
+/// A refusal's hint in a server's words; `None` in a folder. `canon schema` is not served, so the command's own `--help`
+/// stands for it, and what only the server's machine can do is for whoever runs it.
+pub(crate) fn hint_said(hint: &str) -> Option<String> {
+    if !served() {
+        return None;
+    }
+    let said = [
+        (", or pass --repo <path> for another root", ""),
+        (", or pass --repo <path> for its root", ""),
+        (", relative to the current directory or to --repo", ""),
+        (
+            "check that --repo names a directory that holds canon.yaml and that",
+            "check that the repository holds canon.yaml and that",
+        ),
+        (
+            "(`specs.roots[]` in canon.yaml)",
+            "(`specs.roots[]` in canon.yaml: `canon texts get canon.yaml`)",
+        ),
+        (
+            "run the command inside a git work tree that has at least one commit (`git init` and `git commit`)",
+            "whoever runs the server checks its repository",
+        ),
+        (
+            "pass a git revision range such as `origin/main..HEAD` or `<base>..<head>`",
+            "pass two full commit ids, `<base>..<head>`",
+        ),
+        (
+            "verify that both revisions exist in git and pass a valid range such as `origin/main..HEAD` or `<base>..<head>`",
+            "pass two full commit ids the server holds, `<base>..<head>`",
+        ),
+    ]
+    .iter()
+    .fold(
+        help_for_schema(&approval_page(hint.to_string())),
+        |hint, (here, there)| hint.replace(here, there),
+    );
+    Some(if for_operator(&said) {
+        format!("tell whoever runs the server: {said}")
+    } else {
+        said
+    })
+}
+
+/// Each `` `canon schema <id>` `` of `text` as the `--help` of that command.
+fn help_for_schema(text: &str) -> String {
+    let mut parts = text.split("`canon schema ");
+    let mut said = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        let Some((call, rest)) = part.split_once('`') else {
+            said.push_str("`canon schema ");
+            said.push_str(part);
+            continue;
+        };
+        said.push_str("`canon ");
+        if let Some(id) = call.split_whitespace().find(|word| !word.starts_with('-')) {
+            said.push_str(&id.replace('.', " "));
+            said.push(' ');
+        }
+        said.push_str("--help`");
+        said.push_str(rest);
+    }
+    said
+}
+
+/// Whether `hint` asks for what only the server's own machine has: a command it does not serve, or a hand on its files.
+fn for_operator(hint: &str) -> bool {
+    if hint.contains("whoever runs the server") {
+        return false;
+    }
+    if hint
+        .split("`canon ")
+        .skip(1)
+        .any(|rest| !runs(rest.split('`').next().unwrap_or_default()))
+    {
+        return true;
+    }
+    let hint = hint.to_lowercase();
+    ["check that ", "make ", "inspect ", "remove "]
+        .iter()
+        .any(|verb| hint.contains(verb))
+        && [
+            "writable",
+            "readable",
+            "disk",
+            "has space",
+            "the user can",
+            "`.canon/",
+        ]
+        .iter()
+        .any(|of| hint.contains(of))
+}
+
 /// ` in <what to change>`, for a sentence that names no file in a folder; empty there.
 pub(crate) fn within(path: &str) -> Cow<'static, str> {
     if served() {
