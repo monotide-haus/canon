@@ -27,15 +27,16 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
-/// Keys a write or a promotion stamps; they never make two records differ. The note of advisory mode (0.62) is one: it says how
-/// the record was let through, not what it says.
-const STAMPED: [&str; 6] = [
+/// Keys a write or a promotion stamps; they never make two records differ. The notes of advisory mode (0.62) and of an approval
+/// that held past an edit (0.62.2) are such: they say how the record was let through, not what it says.
+const STAMPED: [&str; 7] = [
     "at",
     "digest",
     "run_seq",
     "staging_id",
     "operation_id",
     crate::advisory::KEY,
+    "approval_carried",
 ];
 
 /// A review is stamped with the ULID of the run that wrote it (0.30), as it is

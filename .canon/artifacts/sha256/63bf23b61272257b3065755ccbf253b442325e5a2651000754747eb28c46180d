@@ -1,0 +1,53 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="nextest-run" tests="30" skipped="0" failures="0" errors="0" uuid="c28af135-7314-4102-a9bb-aa4c0293dfa2" timestamp="2026-12-23T16:29:01.362+00:00" time="14.456">
+    <testsuite name="canon-cli::atip_codeexit" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="atip_codeexit_02_an_approved_brief_takes_the_call_and_an_edit_after_the_approval_is_stale" classname="canon-cli::atip_codeexit" timestamp="2026-12-23T16:29:01.366+00:00" time="0.928" />
+    </testsuite>
+    <testsuite name="canon-cli::brief_approve" tests="11" skipped="0" errors="0" failures="0">
+        <testcase name="brief_contract_08_ship_refuses_a_changed_scope_naming_the_section" classname="canon-cli::brief_approve" timestamp="2026-12-23T16:29:01.366+00:00" time="0.980" />
+        <testcase name="brief_contract_05_a_changed_number_keeps_the_approval_and_is_named" classname="canon-cli::brief_approve" timestamp="2026-12-23T16:29:01.366+00:00" time="1.001" />
+        <testcase name="brief_contract_12_a_source_line_added_in_a_section_is_contract_text" classname="canon-cli::brief_approve" timestamp="2026-12-23T16:29:02.346+00:00" time="0.777" />
+        <testcase name="brief_contract_13_an_approved_line_typed_in_a_section_is_contract_text" classname="canon-cli::brief_approve" timestamp="2026-12-23T16:29:02.367+00:00" time="0.960" />
+        <testcase name="brief_contract_15_a_section_the_repository_requires_is_contract_and_is_named" classname="canon-cli::brief_approve" timestamp="2026-12-23T16:29:02.543+00:00" time="0.982" />
+        <testcase name="brief_contract_19_a_contract_edit_keeps_a_061_approval_and_names_the_section" classname="canon-cli::brief_approve" timestamp="2026-12-23T16:29:03.124+00:00" time="0.891" />
+        <testcase name="brief_contract_20_a_061_approval_of_an_uncommitted_text_holds_and_says_it_is_unrecoverable" classname="canon-cli::brief_approve" timestamp="2026-12-23T16:29:03.327+00:00" time="0.724" />
+        <testcase name="brief_contract_47_a_history_git_cannot_read_is_asked_again" classname="canon-cli::brief_approve" timestamp="2026-12-23T16:29:03.526+00:00" time="0.613" />
+        <testcase name="brief_contract_11_restored_text_leaves_no_warning" classname="canon-cli::brief_approve" timestamp="2026-12-23T16:29:02.294+00:00" time="1.887" />
+        <testcase name="brief_contract_49_a_relayed_answer_is_a_persons_own" classname="canon-cli::brief_approve" timestamp="2026-12-23T16:29:04.051+00:00" time="1.024" />
+        <testcase name="brief_contract_48_a_new_approval_covers_the_edited_text" classname="canon-cli::brief_approve" timestamp="2026-12-23T16:29:04.015+00:00" time="1.210" />
+    </testsuite>
+    <testsuite name="canon-cli::approver_reading" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="gate_approver_reading_08_an_edit_after_the_approval_keeps_it_and_a_new_one_covers_the_text" classname="canon-cli::approver_reading" timestamp="2026-12-23T16:29:01.366+00:00" time="1.177" />
+    </testsuite>
+    <testsuite name="canon-cli::brief_scope" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_add_101_an_override_attestation_does_not_exempt_the_scenario_later" classname="canon-cli::brief_scope" timestamp="2026-12-23T16:29:04.182+00:00" time="1.245" />
+        <testcase name="evidence_add_101_an_unapproved_only_change_and_an_edited_approval_still_refuse" classname="canon-cli::brief_scope" timestamp="2026-12-23T16:29:05.076+00:00" time="3.390" />
+    </testsuite>
+    <testsuite name="canon-cli::dashboard_briefs" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="brief_contract_24_an_approved_brief_returns_to_the_page_only_when_it_is_asked_again" classname="canon-cli::dashboard_briefs" timestamp="2026-12-23T16:29:05.226+00:00" time="0.716" />
+    </testsuite>
+    <testsuite name="canon-cli::delegation" tests="5" skipped="0" errors="0" failures="0">
+        <testcase name="brief_contract_51_a_delegated_approval_holds_past_an_edited_flow" classname="canon-cli::delegation" timestamp="2026-12-23T16:29:05.427+00:00" time="3.785" />
+        <testcase name="brief_contract_52_a_risk_marked_after_a_delegated_approval_is_a_persons_to_answer" classname="canon-cli::delegation" timestamp="2026-12-23T16:29:05.942+00:00" time="4.178" />
+        <testcase name="brief_contract_53_a_delegated_approval_does_not_replace_a_persons_scope" classname="canon-cli::delegation" timestamp="2026-12-23T16:29:08.466+00:00" time="1.675" />
+        <testcase name="brief_contract_54_a_brief_outside_its_delegation_now_keeps_the_approval_and_says_so" classname="canon-cli::delegation" timestamp="2026-12-23T16:29:09.213+00:00" time="1.876" />
+        <testcase name="brief_contract_55_a_delegated_approval_of_a_changed_persons_scope_is_refused" classname="canon-cli::delegation" timestamp="2026-12-23T16:29:09.729+00:00" time="1.927" />
+    </testsuite>
+    <testsuite name="canon-cli::brief_findings" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="gate_brief_findings_20_only_a_contract_edit_reopens_a_settled_finding_and_the_approval" classname="canon-cli::brief_findings" timestamp="2026-12-23T16:29:04.139+00:00" time="5.589" />
+    </testsuite>
+    <testsuite name="canon-cli::governing_changes" tests="6" skipped="0" errors="0" failures="0">
+        <testcase name="brief_contract_50_a_corrected_step_stops_nothing_and_is_said_and_recorded" classname="canon-cli::governing_changes" timestamp="2026-12-23T16:29:10.141+00:00" time="2.241" />
+        <testcase name="evidence_add_124_an_untagged_scenario_is_refused_while_an_approved_change_is_edited" classname="canon-cli::governing_changes" timestamp="2026-12-23T16:29:11.656+00:00" time="1.817" />
+        <testcase name="evidence_add_123_a_tagged_scenario_waits_only_for_its_tagged_changes" classname="canon-cli::governing_changes" timestamp="2026-12-23T16:29:11.089+00:00" time="2.526" />
+        <testcase name="subject_lifecycle_43_an_edited_tagged_change_refuses_and_removing_its_tags_does_not_help" classname="canon-cli::governing_changes" timestamp="2026-12-23T16:29:12.382+00:00" time="2.923" />
+        <testcase name="subject_lifecycle_44_an_edited_approved_brief_no_scenario_tags_refuses_ship" classname="canon-cli::governing_changes" timestamp="2026-12-23T16:29:13.347+00:00" time="2.463" />
+        <testcase name="subject_lifecycle_45_a_chore_that_is_not_approved_now_refuses_reopen_and_ship" classname="canon-cli::governing_changes" timestamp="2026-12-23T16:29:13.474+00:00" time="2.343" />
+    </testsuite>
+    <testsuite name="canon-cli::evidence_batch_briefs" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_add_129_the_reason_follows_the_brief_and_a_rerun_after_approval_records_the_rest" classname="canon-cli::evidence_batch_briefs" timestamp="2026-12-23T16:29:10.121+00:00" time="3.226" />
+    </testsuite>
+    <testsuite name="canon-cli::subject" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_add_68_an_unapproved_brief_refuses_the_attestation_and_stages_nothing" classname="canon-cli::subject" timestamp="2026-12-23T16:29:13.616+00:00" time="0.762" />
+    </testsuite>
+</testsuites>

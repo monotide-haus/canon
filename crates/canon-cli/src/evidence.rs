@@ -218,6 +218,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::advisory::Tolerance;
+use crate::brief::Carried;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::gate::{evidence_staging_dir, typed_evidence_contract_for_task};
@@ -310,13 +311,15 @@ fn load_gate_context_refreshed(repo: &Path) -> Result<GateContext, String> {
 /// class and subject the ship guard's brief check prints. The subjects
 /// come from [`crate::brief::attested_briefs`]: the scenario's
 /// `@subject` owner and every subject adopting the task's change.
+///
+/// Beside them, the briefs edited since an approval that holds (0.62.2), which refuse nothing.
 fn brief_refusals(
     repo: &Path,
     ctx: &GateContext,
     flow_changes: &crate::brief_check::FlowChangesIndex,
     task_id: Option<&TaskId>,
     scenario: Option<(&ProjectId, &ScenarioId)>,
-) -> Result<Vec<BriefRefusal>, CliError> {
+) -> Result<(Vec<BriefRefusal>, Vec<Carried>), CliError> {
     let what = [
         scenario.map(|(_, s)| s.as_str().to_string()),
         task_id.map(ToString::to_string),
@@ -347,14 +350,31 @@ fn brief_refusals(
     if let Some(error) = crate::old_briefs::refusal(&old) {
         return Err(error);
     }
-    Ok(attested
+    let carried = carried_among(ctx, &attested);
+    let refusals = attested
         .into_iter()
         .filter(|(_, brief)| brief.enforced)
         .map(|(subject, brief)| BriefRefusal {
             violation: unapproved(&what, subject.subject_id.as_str(), &brief),
             changed: brief.changed,
         })
-        .collect())
+        .collect();
+    Ok((refusals, carried))
+}
+
+/// The briefs among `attested` whose approval holds past an edit, each once.
+fn carried_among(
+    ctx: &GateContext,
+    attested: &[(&canon_model::Subject, crate::brief::BriefStatus)],
+) -> Vec<Carried> {
+    let mut out: Vec<Carried> = Vec::new();
+    for (_, brief) in attested {
+        if let Some(found) = crate::brief::carried(ctx, brief).filter(|found| !out.contains(found))
+        {
+            out.push(found);
+        }
+    }
+    out
 }
 
 /// One brief refusal: the `unreviewed-promotion` violation it prints, and
@@ -1410,20 +1430,21 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             return error.emit(&args.full(), args.json);
         }
     }
-    let refusals = match brief_refusals(
+    let (refusals, carried) = match brief_refusals(
         &repo,
         &gate_context,
         &crate::brief_check::FlowChangesIndex::lazy(),
         args.task_id.as_ref(),
         args.project_id.as_ref().zip(args.scenario_id.as_ref()),
     ) {
-        Ok(refusals) => refusals,
+        Ok(found) => found,
         Err(error) => return error.emit(&args.full(), args.json),
     };
     let mut tolerance = Tolerance::of(&repo);
     if let Err(error) = report_brief_refusals(args, &refusals, &mut tolerance) {
         return error.emit(&args.full(), args.json);
     }
+    crate::brief::say_carried("canon evidence add", &carried);
     let brief_override = brief_override_of(args, &refusals);
     // Experimental binding: read (never run) the files the caller names,
     // before anything is staged, so a refused binding leaves no record.
@@ -1581,6 +1602,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         record = record.with_project_id(project_id.clone());
     }
     record.envelope.advisory = tolerance.mark();
+    record.approval_carried = carried.into_iter().map(|carried| carried.note).collect();
     let mut pending_sig_event: Option<(String, PreservationEvent)> = None;
     if approval_requested {
         let approver = args
@@ -2741,18 +2763,20 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
     let flow_changes = crate::brief_check::FlowChangesIndex::lazy();
     // 0.48: every scenario answers to its own briefs ([`crate::brief::attested_briefs`], [`crate::brief::hold_code`]). Unlike a single add, which also refuses on the 0.30-format briefs of every change governing the subject, the batch looks only at the briefs the scenario answers to.
     // A scenario a brief stops is skipped and reported; the rest are recorded. `--override-reason` waives the approval refusals, never a brief in the 0.30 format.
-    let held: Vec<Vec<BriefHold>> = scenario_ids
+    let (held, carried): (Vec<Vec<BriefHold>>, Vec<Vec<Carried>>) = scenario_ids
         .iter()
         .map(|id| {
-            holds_of(crate::brief::attested_briefs(
+            let attested = crate::brief::attested_briefs(
                 repo,
                 &gate_context,
                 &flow_changes,
                 None,
                 Some((project_id, id)),
-            ))
+            );
+            let carried = carried_among(&gate_context, &attested);
+            (holds_of(attested), carried)
         })
-        .collect();
+        .unzip();
     // Advisory mode (0.62) records a scenario an unanswered brief would skip, and its record says so.
     let mut tolerance = Tolerance::of(repo);
     let skips_held = args.override_reason.is_none()
@@ -2790,6 +2814,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             return error.emit(operation, args.json);
         }
     }
+    crate::brief::say_carried("canon evidence add", kept.iter().flat_map(|&i| &carried[i]));
     // A file only a skipped scenario binds is not stored.
     let mut batch = batch;
     if !held_back.is_empty() {
@@ -2885,6 +2910,10 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
                         refusal.code() == passed.code && refusal.violation.subject == passed.subject
                     })
             });
+            record.approval_carried = carried[i]
+                .iter()
+                .map(|carried| carried.note.clone())
+                .collect();
             record
         })
         .collect();

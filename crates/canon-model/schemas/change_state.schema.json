@@ -184,6 +184,16 @@
         "null"
       ]
     },
+    "untouched": {
+      "description": "The risks the delegation of a delegated approval kept for a person when it was given (0.62.2): one marked in the\nbrief later is asked about, whatever the policy says by then. Absent on any other approval and before 0.62.2.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/Touch"
+      }
+    },
     "words": {
       "description": "Approver's verbatim words when `state == Approved` (0.58b F4).",
       "type": [

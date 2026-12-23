@@ -2,7 +2,7 @@ providers: claude
 stale: <repo>/.claude/skills/canon/SKILL.md (claude)
 missing: <repo>/.claude/skills/canon/scripts/canon-retrieve-pre-dispatch.sh (claude)
 stale: <repo>/.canon/skills/.install-lock.json
-outdated: <repo>/.canon/skills/.install-lock.json installed by canon 0.13.1, this canon is 0.62.1 — run `canon skills-install --harness claude`
+outdated: <repo>/.canon/skills/.install-lock.json installed by canon 0.13.1, this canon is 0.62.2 — run `canon skills-install --harness claude`
 owned-paths: canon writes these; exclude them from formatters and linters:
   .claude/skills/canon/**
   .canon/REPORT.md
