@@ -180,7 +180,7 @@ fn approval_digest(repo: &Path) -> String {
     )
 }
 
-fn approve<'a>(digest: &'a str) -> [&'a str; 9] {
+fn approve(digest: &str) -> [&str; 9] {
     [
         "briefs",
         "approve",
