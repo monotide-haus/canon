@@ -120,7 +120,7 @@ afterAll(async () => {
   await server?.stop(true);
   await plain?.stop(true);
   rmSync(scratch, { recursive: true, force: true });
-});
+}, PLAYED.timeout);
 
 async function newPage(isReduced = false, width = 1440): Promise<Page> {
   const page = await browser.newPage();
