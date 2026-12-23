@@ -48,6 +48,14 @@ infra
 - Time, peak memory and files opened of a batch of 21 items, before and after, in canon's repository and in one other large repository, are written to #374.
 - Formatting, lints, the git boundary check and the whole test suite pass.
 
+## Materials
+
+Measured on one Linux host, a batch of 21 findings, two runs each. Before is the batch in one process with the last commit read for each item; after is one code tree a call and one kept index a batch.
+
+- canon's repository: 40 to 42 s before, 6.1 to 6.4 s after. Peak memory 156 to 168 MB after, 141 to 157 MB for one item.
+- Another large repository: 13.9 to 15 s before, 3.0 to 4.9 s after. Peak memory 121 to 129 MB after, 134 to 137 MB for one item.
+- git processes: 94 for the batch, 14 for one call.
+
 ## Out of scope
 
 - Running items at the same time, or writing all of them as one step.
