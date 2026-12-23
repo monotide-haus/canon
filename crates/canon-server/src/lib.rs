@@ -4,10 +4,12 @@
 
 pub mod backup;
 pub mod catalog;
+pub mod checks;
 pub mod code;
 pub mod config;
 pub mod errors;
 pub mod git;
+pub mod github;
 pub mod http;
 pub mod identity;
 pub mod import;
@@ -16,6 +18,7 @@ pub mod run;
 pub mod store;
 pub mod uploads;
 pub mod web;
+pub mod webhook;
 
 /// The version of this server.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

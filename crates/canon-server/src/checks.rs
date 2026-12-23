@@ -1,0 +1,928 @@
+//! The verdict of the server on the pull requests of the owners that use the GitHub App.
+//!
+//! - **One way.** News of any kind (a webhook, a record written here, a look at the open pull requests) only says which
+//!   pull request to look at again. One thread then reads its head from GitHub, asks the gate about that commit and posts
+//!   the answer when it differs from the check run that is there. So news that is lost, late or sent twice ends in the same
+//!   state, and nothing has to be kept over a restart.
+//! - **Nobody waits.** Saying what to look at takes a lock for a moment and no input or output. What fails is tried again
+//!   after a growing pause; GitHub's own pauses are kept.
+//! - **Repair.** At the start, and when a repository has not been heard of for a while, its open pull requests are read from
+//!   GitHub: the webhook may be off, and GitHub does not send a lost delivery again.
+//! - **Conclusions.** `unverifiable` is `action_required`, not `neutral`: a required check that is `neutral` lets a commit
+//!   be merged, and nobody has judged this one
+//!   (<https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#require-status-checks-before-merging>).
+//! - **What GitHub is told.** The verdict, the names of changes and scenarios, counts and addresses of the server's pages.
+//!   The text of a record, a violation's message included, stays here.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::fmt::{self, Write as _};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use canon_model::{ChangeId, ScenarioId};
+use serde_json::{json, Map, Value};
+
+use crate::github::{is_sha, App, Head, Posted, Trouble};
+use crate::run::{Code, Found, Operations, Records, Repository, StoreError, Written};
+
+/// The name of the check run.
+pub const NAME: &str = "canon";
+/// How many pull requests and pushes may wait. Past it their repository is read as a whole instead, so nothing is lost.
+const WAITING: usize = 5_000;
+/// How long a repository may be silent, in seconds, before its open pull requests are read.
+const QUIET: i64 = 30 * 60;
+/// How often every linked pull request is judged again without news, in seconds: a verdict can turn with the date.
+const AFRESH: i64 = 6 * 60 * 60;
+/// How often the thread looks for repositories to read.
+const LOOK: Duration = Duration::from_secs(30);
+/// How long a written record waits for the next one, so that a burst of them is judged once.
+const SETTLE: Duration = Duration::from_millis(500);
+/// The first and the longest pause after a failure.
+const PAUSES: (Duration, Duration) = (Duration::from_secs(5), Duration::from_secs(300));
+/// After so many refusals GitHub will not change its mind; the next reading of the repository tries again.
+const REFUSALS: u32 = 6;
+/// GitHub asks for a second between two calls that write.
+const BETWEEN_POSTS: Duration = Duration::from_secs(1);
+/// How many names a list in the summary holds.
+const NAMES: usize = 50;
+/// The longest summary; GitHub takes 65535 characters.
+const SUMMARY: usize = 60_000;
+
+/// Who judges a pull request.
+pub trait Gate: Send + Sync {
+    /// The answer of canon's `gate.check` for `input`, its envelope, whatever the verdict.
+    ///
+    /// # Errors
+    /// Why there is no answer.
+    fn judge(&self, repository: &Repository, input: Map<String, Value>) -> Result<Value, String>;
+}
+
+impl Gate for Operations {
+    fn judge(&self, repository: &Repository, input: Map<String, Value>) -> Result<Value, String> {
+        self.gate(repository, input)
+            .map_err(|refusal| refusal.message().to_string())
+    }
+}
+
+/// Something to look at.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Task {
+    /// Every open pull request, read from GitHub.
+    Repository(Repository),
+    /// The linked pull requests, after a record was written.
+    Written(Repository),
+    /// A branch went from one commit to another, or GitHub asked for a check of a commit (both the same then).
+    Commit {
+        repository: Repository,
+        from: String,
+        to: String,
+    },
+    Pull(Repository, u64),
+}
+
+impl Task {
+    fn repository(&self) -> &Repository {
+        match self {
+            Task::Repository(repository)
+            | Task::Written(repository)
+            | Task::Commit { repository, .. }
+            | Task::Pull(repository, _) => repository,
+        }
+    }
+
+    /// Whether there can be any number of these.
+    fn is_counted(&self) -> bool {
+        matches!(self, Task::Commit { .. } | Task::Pull(..))
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Waiting {
+    due: Instant,
+    failures: u32,
+    /// Post even when GitHub has this verdict already: someone asked for the check again.
+    again: bool,
+}
+
+#[derive(Debug, Default)]
+struct Queue {
+    tasks: HashMap<Task, Waiting>,
+    /// When a webhook last spoke of a repository, by the app's clock.
+    heard: BTreeMap<Repository, i64>,
+}
+
+impl Queue {
+    fn add(&mut self, task: Task, due: Instant, again: bool) {
+        let task = if task.is_counted()
+            && self.tasks.len() >= WAITING
+            && !self.tasks.contains_key(&task)
+        {
+            Task::Repository(task.repository().clone())
+        } else {
+            task
+        };
+        self.tasks
+            .entry(task)
+            .and_modify(|held| {
+                held.again |= again;
+                // news does not shorten the pause after a failure
+                if held.failures == 0 {
+                    held.due = held.due.min(due);
+                }
+            })
+            .or_insert(Waiting {
+                due,
+                failures: 0,
+                again,
+            });
+    }
+
+    /// Put a task back after a failure.
+    fn retry(&mut self, task: Task, waiting: Waiting) {
+        let again = waiting.again;
+        self.tasks
+            .entry(task)
+            .and_modify(|held| {
+                held.due = waiting.due;
+                held.failures = waiting.failures;
+                held.again |= again;
+            })
+            .or_insert(waiting);
+    }
+}
+
+/// The verdicts of the pull requests, and what is still to be done about them.
+pub struct Checks {
+    app: Arc<App>,
+    records: Arc<dyn Records>,
+    code: Arc<dyn Code>,
+    /// The server's own address, for links to its pages.
+    url: String,
+    queue: Mutex<Queue>,
+    news: Condvar,
+}
+
+impl fmt::Debug for Checks {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Checks").finish_non_exhaustive()
+    }
+}
+
+impl Written for Checks {
+    /// A record of `repository` was written by `operation`. This returns at once.
+    fn wrote(&self, repository: &Repository, operation: &str, input: &Map<String, Value>) {
+        if !self.app.serves(repository.owner()) {
+            return;
+        }
+        let mut tasks = vec![Task::Written(repository.clone())];
+        if matches!(operation, "changes.link" | "changes.unlink") {
+            // one that was not linked before, or that no webhook spoke of, is not among the linked ones known here
+            let number = input
+                .get("url")
+                .and_then(Value::as_str)
+                .and_then(|url| pull_number(url, repository));
+            tasks.extend(number.map(|number| Task::Pull(repository.clone(), number)));
+        }
+        self.add(tasks, SETTLE, false);
+    }
+}
+
+impl Checks {
+    /// Nothing happens until [`Checks::run`]. `url` is the server's outside address without a trailing `/`.
+    pub fn new(app: Arc<App>, records: Arc<dyn Records>, code: Arc<dyn Code>, url: &str) -> Checks {
+        Checks {
+            app,
+            records,
+            code,
+            url: url.to_string(),
+            queue: Mutex::default(),
+            news: Condvar::new(),
+        }
+    }
+
+    /// Whether news about `repository` is for this server: its owner uses the app and the server holds it.
+    ///
+    /// # Errors
+    /// When the server cannot say which repositories it holds.
+    pub fn holds(&self, repository: &Repository) -> Result<bool, StoreError> {
+        Ok(
+            self.app.serves(repository.owner())
+                && self.records.repositories()?.contains(repository),
+        )
+    }
+
+    /// GitHub spoke of `repository`: look at `tasks`. This returns at once.
+    pub fn heard(&self, repository: &Repository, tasks: Vec<Task>, again: bool) {
+        let now = self.app.now();
+        self.queue().heard.insert(repository.clone(), now);
+        self.add(tasks, Duration::ZERO, again);
+    }
+
+    fn queue(&self) -> MutexGuard<'_, Queue> {
+        self.queue.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn add(&self, tasks: impl IntoIterator<Item = Task>, wait: Duration, again: bool) {
+        let due = Instant::now() + wait;
+        let mut queue = self.queue();
+        for task in tasks {
+            queue.add(task, due, again);
+        }
+        drop(queue);
+        self.news.notify_one();
+    }
+
+    /// Do what is to be done, asking `gate`, for one thread of the serving process. It does not return.
+    pub fn run(&self, gate: &dyn Gate) {
+        let mut worker = Worker {
+            checks: self,
+            gate,
+            known: BTreeMap::new(),
+            posted_at: None,
+        };
+        let mut look = Instant::now();
+        loop {
+            if Instant::now() >= look {
+                worker.look_around();
+                look = Instant::now() + LOOK;
+            }
+            if let Some((task, mut waiting)) = self.next(look) {
+                if let Err(trouble) = worker.work(&task, &mut waiting.again) {
+                    self.failed(task, waiting, &trouble);
+                }
+            }
+        }
+    }
+
+    /// The task that is due first, once it is; `None` at `until`.
+    fn next(&self, until: Instant) -> Option<(Task, Waiting)> {
+        let mut queue = self.queue();
+        loop {
+            let first = queue
+                .tasks
+                .iter()
+                .min_by_key(|(_, waiting)| waiting.due)
+                .map(|(task, waiting)| (task.clone(), waiting.due));
+            let now = Instant::now();
+            let due = match first {
+                Some((task, due)) if due <= now => {
+                    return queue.tasks.remove_entry(&task);
+                }
+                Some((_, due)) => due.min(until),
+                None => until,
+            };
+            if now >= until {
+                return None;
+            }
+            queue = self
+                .news
+                .wait_timeout(queue, due.saturating_duration_since(now))
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+        }
+    }
+
+    fn failed(&self, task: Task, waiting: Waiting, trouble: &Trouble) {
+        let failures = waiting.failures.saturating_add(1);
+        let refused = matches!(trouble, Trouble::Refused { .. } | Trouble::NotThere(_));
+        let gives_up = refused && failures >= REFUSALS;
+        log(
+            task.repository(),
+            &json!({"error": trouble.to_string(), "failures": failures, "again": !gives_up}),
+        );
+        if gives_up {
+            return;
+        }
+        let mut pause = pause_after(failures);
+        if let Trouble::Limited { until } = trouble {
+            let seconds = u64::try_from(until - self.app.now()).unwrap_or_default();
+            pause = pause.max(Duration::from_secs(seconds));
+        }
+        self.queue().retry(
+            task,
+            Waiting {
+                due: Instant::now() + pause,
+                failures,
+                again: waiting.again,
+            },
+        );
+    }
+}
+
+fn pause_after(failures: u32) -> Duration {
+    let doubled = 2_u32.saturating_pow(failures.saturating_sub(1));
+    PAUSES.0.saturating_mul(doubled).min(PAUSES.1)
+}
+
+fn log(repository: &Repository, what: &Value) {
+    eprintln!(
+        "{}",
+        json!({"event": "checks", "repository": repository.to_string(), "what": what})
+    );
+}
+
+/// The number of the pull request `url` names in `repository`.
+fn pull_number(url: &str, repository: &Repository) -> Option<u64> {
+    let (_, rest) = url.split_once("://")?;
+    let mut parts = rest.split('/').skip(1);
+    let (owner, name) = (parts.next()?, parts.next()?);
+    let ours = owner.eq_ignore_ascii_case(repository.owner())
+        && name.eq_ignore_ascii_case(repository.name());
+    let is_pull = ours && parts.next()? == "pull";
+    let digits = parts.next()?.split(['?', '#']).next()?;
+    digits.parse().ok().filter(|_| is_pull)
+}
+
+/// An open pull request as last seen.
+#[derive(Debug)]
+struct Pull {
+    head: String,
+    /// The gate's answer for that head; `None` until it was asked.
+    judged: Option<Judged>,
+}
+
+#[derive(Debug, Default)]
+struct Known {
+    /// When the open pull requests were last read, and when they were last all judged, by the app's clock.
+    read: Option<i64>,
+    afresh: Option<i64>,
+    pulls: BTreeMap<u64, Pull>,
+    /// The check run on each head, as GitHub is known to have it.
+    posted: BTreeMap<String, Posted>,
+}
+
+impl Known {
+    /// Forget the check runs of heads no open pull request has.
+    fn tidy(&mut self) {
+        let heads: BTreeSet<&str> = self.pulls.values().map(|pull| pull.head.as_str()).collect();
+        self.posted.retain(|head, _| heads.contains(head.as_str()));
+    }
+
+    /// The other open pull requests of the commit `head`.
+    fn beside(&self, number: u64, head: &str) -> Vec<u64> {
+        self.pulls
+            .iter()
+            .filter(|(other, pull)| **other != number && pull.head == head)
+            .map(|(other, _)| *other)
+            .collect()
+    }
+}
+
+/// What only the one thread knows.
+struct Worker<'a> {
+    checks: &'a Checks,
+    gate: &'a dyn Gate,
+    known: BTreeMap<Repository, Known>,
+    posted_at: Option<Instant>,
+}
+
+impl Worker<'_> {
+    /// Say which repositories are to be read from GitHub.
+    fn look_around(&mut self) {
+        let held = match self.checks.records.repositories() {
+            Ok(held) => held,
+            Err(failure) => {
+                eprintln!(
+                    "{}",
+                    json!({"event": "checks", "error": failure.to_string()})
+                );
+                return;
+            }
+        };
+        let now = self.checks.app.now();
+        self.known.retain(|repository, _| held.contains(repository));
+        let mut silent = Vec::new();
+        {
+            let mut queue = self.checks.queue();
+            queue
+                .heard
+                .retain(|repository, _| held.contains(repository));
+            for repository in held {
+                if !self.checks.app.serves(repository.owner()) {
+                    continue;
+                }
+                let known = self.known.get(&repository);
+                let read = known.and_then(|known| known.read);
+                let afresh = known.and_then(|known| known.afresh);
+                let last = read.max(queue.heard.get(&repository).copied());
+                let is_due = read.is_none()
+                    || last.is_none_or(|last| now - last >= QUIET)
+                    || afresh.is_none_or(|afresh| now - afresh >= AFRESH);
+                if is_due {
+                    silent.push(Task::Repository(repository));
+                }
+            }
+        }
+        self.checks.add(silent, Duration::ZERO, false);
+    }
+
+    /// Do `task`; `again` is taken back once the run that was asked for is posted.
+    fn work(&mut self, task: &Task, again: &mut bool) -> Result<(), Trouble> {
+        match task {
+            Task::Repository(repository) => self.read(repository),
+            Task::Written(repository) => {
+                let linked = self.pulls(repository, |pull| {
+                    pull.judged
+                        .as_ref()
+                        .is_none_or(|judged| judged.verdict != Verdict::None)
+                });
+                self.checks.add(linked, Duration::ZERO, false);
+                Ok(())
+            }
+            Task::Commit {
+                repository,
+                from,
+                to,
+            } => {
+                let moved = self.pulls(repository, |pull| pull.head == *from || pull.head == *to);
+                self.checks.add(moved, Duration::ZERO, *again);
+                // the commit is here before someone names it; if not, the request that names it fetches it
+                if let Some(why) = self.missing(repository, to) {
+                    log(repository, &json!({"commit": to, "error": why}));
+                }
+                Ok(())
+            }
+            Task::Pull(repository, number) => self.look_at(repository, *number, again),
+        }
+    }
+
+    fn pulls(&self, repository: &Repository, which: impl Fn(&Pull) -> bool) -> Vec<Task> {
+        self.known
+            .get(repository)
+            .into_iter()
+            .flat_map(|known| &known.pulls)
+            .filter(|(_, pull)| which(pull))
+            .map(|(number, _)| Task::Pull(repository.clone(), *number))
+            .collect()
+    }
+
+    /// Read the open pull requests, and look at those that are news here.
+    fn read(&mut self, repository: &Repository) -> Result<(), Trouble> {
+        let open = self.checks.app.open_pulls(repository)?;
+        let now = self.checks.app.now();
+        let known = self.known.entry(repository.clone()).or_default();
+        let all = known.afresh.is_none_or(|afresh| now - afresh >= AFRESH);
+        let mut before = std::mem::take(&mut known.pulls);
+        let mut news = Vec::new();
+        for Head { number, sha } in open {
+            let held = before.remove(&number).filter(|pull| pull.head == sha);
+            let is_news = held.as_ref().is_none_or(|pull| pull.judged.is_none());
+            // a commit whose check run could not be posted is news too
+            if all || is_news || !known.posted.contains_key(&sha) {
+                news.push(Task::Pull(repository.clone(), number));
+            }
+            known.pulls.insert(
+                number,
+                held.unwrap_or(Pull {
+                    head: sha,
+                    judged: None,
+                }),
+            );
+        }
+        // one that is gone may have shared its commit with one that is not
+        for pull in before.into_values() {
+            let shared = known.beside(0, &pull.head);
+            news.extend(
+                shared
+                    .into_iter()
+                    .map(|number| Task::Pull(repository.clone(), number)),
+            );
+        }
+        known.tidy();
+        known.read = Some(now);
+        if all {
+            known.afresh = Some(now);
+        }
+        log(
+            repository,
+            &json!({"open": known.pulls.len(), "toJudge": news.len()}),
+        );
+        self.checks.add(news, Duration::ZERO, false);
+        Ok(())
+    }
+
+    /// Why the commit is not here, `None` when it is.
+    fn missing(&self, repository: &Repository, sha: &str) -> Option<String> {
+        match self.checks.code.ensure(repository, sha) {
+            Ok(Found::Found) => None,
+            Ok(Found::NotThere) => Some("GitHub has no such commit".to_string()),
+            Ok(Found::Unreachable(why)) => Some(why),
+            Err(failure) => Some(failure.to_string()),
+        }
+    }
+
+    /// Bring the check run of the pull request `number` up to date.
+    fn look_at(
+        &mut self,
+        repository: &Repository,
+        number: u64,
+        again: &mut bool,
+    ) -> Result<(), Trouble> {
+        let head = match self.checks.app.pull(repository, number) {
+            Ok(Some(head)) => head.sha,
+            Ok(None) => return self.gone(repository, number),
+            Err(Trouble::NotThere(what)) => {
+                log(
+                    repository,
+                    &json!({"pullRequest": number, "notThere": what}),
+                );
+                return self.gone(repository, number);
+            }
+            Err(trouble) => return Err(trouble),
+        };
+        let known = self.known.entry(repository.clone()).or_default();
+        let before = known.pulls.insert(
+            number,
+            Pull {
+                head: head.clone(),
+                judged: None,
+            },
+        );
+        if let Some(before) = before.filter(|before| before.head != head) {
+            self.parted(repository, number, &before.head);
+        }
+        // the gate fetches the commit, and calls one it cannot get unverifiable
+        let answer = self.gate.judge(repository, question(number, &head));
+        let judged = Judged::read(answer.as_ref().ok(), &head);
+        let is_open = judged.verdict == Verdict::Unverifiable;
+        let known = self.known.entry(repository.clone()).or_default();
+        if let Some(pull) = known.pulls.get_mut(&number) {
+            pull.judged = Some(judged);
+        }
+        self.post(repository, &head, *again)?;
+        // what is asked again from here on is no new run
+        *again = false;
+        if is_open {
+            // what is posted says so; ask again, because the answer may be there later
+            let why = answer.err().unwrap_or_else(|| "unverifiable".to_string());
+            return Err(Trouble::Unreachable(format!(
+                "pull request {number} is not judged: {why}"
+            )));
+        }
+        Ok(())
+    }
+
+    /// The pull request is not open any more.
+    fn gone(&mut self, repository: &Repository, number: u64) -> Result<(), Trouble> {
+        let known = self.known.entry(repository.clone()).or_default();
+        if let Some(pull) = known.pulls.remove(&number) {
+            self.parted(repository, number, &pull.head);
+        }
+        Ok(())
+    }
+
+    /// The pull request `number` left the commit `head`: what is posted there is now of the others alone.
+    fn parted(&mut self, repository: &Repository, number: u64, head: &str) {
+        let known = self.known.entry(repository.clone()).or_default();
+        let others = known.beside(number, head);
+        known.tidy();
+        self.checks.add(
+            others
+                .into_iter()
+                .map(|other| Task::Pull(repository.clone(), other)),
+            Duration::ZERO,
+            false,
+        );
+    }
+
+    /// Post the verdict on `head`. A check run is of a commit, so pull requests with the same head share one: it is the
+    /// worst of their verdicts, and there is none before each has its own.
+    fn post(&mut self, repository: &Repository, head: &str, again: bool) -> Result<(), Trouble> {
+        let known = self.known.entry(repository.clone()).or_default();
+        let mut judged = Vec::new();
+        let mut open = Vec::new();
+        for (number, pull) in known.pulls.iter().filter(|(_, pull)| pull.head == head) {
+            match &pull.judged {
+                Some(answer) => judged.push((*number, answer)),
+                None => open.push(Task::Pull(repository.clone(), *number)),
+            }
+        }
+        if !open.is_empty() {
+            self.checks.add(open, Duration::ZERO, again);
+            return Ok(());
+        }
+        let run = check_run(&self.checks.url, repository, head, &judged);
+        let mark = run["external_id"].as_str().unwrap_or_default().to_string();
+        let app = &self.checks.app;
+        let there = match known.posted.get(head) {
+            Some(posted) => Some(posted.clone()),
+            None => app.check_run(repository, head, NAME)?,
+        };
+        if let Some(there) = there.as_ref().filter(|there| !again && there.mark == mark) {
+            known.posted.insert(head.to_string(), there.clone());
+            return Ok(());
+        }
+        // GitHub may take the run and its answer be lost: until it says so, what it has is not known
+        known.posted.remove(head);
+        if let Some(at) = self.posted_at {
+            std::thread::sleep(BETWEEN_POSTS.saturating_sub(at.elapsed()));
+        }
+        self.posted_at = Some(Instant::now());
+        // asked for again, GitHub expects a new run; else the old verdict goes with its run
+        let replaces = there.filter(|_| !again).map(|there| there.id);
+        let id = app.post_check_run(repository, replaces, &run)?;
+        log(
+            repository,
+            &json!({"commit": head, "conclusion": run["conclusion"], "pullRequests": judged.iter().map(|(number, _)| number).collect::<Vec<_>>()}),
+        );
+        known.posted.insert(head.to_string(), Posted { id, mark });
+        Ok(())
+    }
+}
+
+/// The input of `gate.check` for the pull request `number` at `head`.
+fn question(number: u64, head: &str) -> Map<String, Value> {
+    Map::from_iter([
+        ("pullRequest".to_string(), json!(number)),
+        ("rev".to_string(), json!(head)),
+    ])
+}
+
+/// What the gate says of a pull request, the one that decides over the others last.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Verdict {
+    None,
+    Pass,
+    Unverifiable,
+    Fail,
+}
+
+/// The part of the gate's answer GitHub may be told.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Judged {
+    verdict: Verdict,
+    changes: BTreeSet<String>,
+    /// The scenarios something is held against.
+    scenarios: BTreeSet<String>,
+    problems: usize,
+}
+
+impl Judged {
+    /// The answer of `gate.check` for the commit `head`. Whatever does not read as an answer about that commit is
+    /// unverifiable, so that no broken answer is ever green.
+    fn read(answer: Option<&Value>, head: &str) -> Judged {
+        let mut judged = Judged {
+            verdict: Verdict::Unverifiable,
+            changes: BTreeSet::new(),
+            scenarios: BTreeSet::new(),
+            problems: 0,
+        };
+        let Some(data) = answer.and_then(|answer| answer.get("data")) else {
+            return judged;
+        };
+        judged.changes = data["pullRequest"]["changes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            // nothing but a name gets out
+            .filter(|name| ChangeId::parse(*name).is_ok())
+            .map(str::to_string)
+            .collect();
+        let violations = data["violations"].as_array().map_or(&[][..], Vec::as_slice);
+        judged.problems = violations.len();
+        judged.scenarios = violations
+            .iter()
+            .filter_map(|violation| violation["subject"].as_str())
+            .filter(|subject| ScenarioId::parse(*subject).is_ok())
+            .map(str::to_string)
+            .collect();
+        judged.verdict = match data["verdict"].as_str() {
+            Some("none") => Verdict::None,
+            Some("fail") => Verdict::Fail,
+            Some("pass") if data["commit"] == head => Verdict::Pass,
+            _ => Verdict::Unverifiable,
+        };
+        judged
+    }
+}
+
+fn count(number: usize, one: &str) -> String {
+    let plural = if number == 1 { "" } else { "s" };
+    format!("{number} {one}{plural}")
+}
+
+/// The check run GitHub is sent for the pull requests `judged` at `head`. Its `external_id` is a digest of the rest, by
+/// which a run is known again.
+fn check_run(url: &str, repository: &Repository, head: &str, judged: &[(u64, &Judged)]) -> Value {
+    let verdict = judged
+        .iter()
+        .map(|(_, judged)| judged.verdict)
+        .max()
+        .unwrap_or(Verdict::Unverifiable);
+    let changes: BTreeSet<&str> = judged
+        .iter()
+        .flat_map(|(_, judged)| &judged.changes)
+        .map(String::as_str)
+        .collect();
+    let problems = judged.iter().map(|(_, judged)| judged.problems).sum();
+    let (conclusion, title) = match verdict {
+        Verdict::Pass => (
+            "success",
+            format!("Pass: {} judged", count(changes.len(), "change")),
+        ),
+        Verdict::Fail => (
+            "failure",
+            format!(
+                "Fail: {} in {}",
+                count(problems, "problem"),
+                count(changes.len(), "change")
+            ),
+        ),
+        Verdict::Unverifiable => (
+            "action_required",
+            "Unverifiable: the commit or the records could not be read".to_string(),
+        ),
+        Verdict::None => ("success", "Nothing judged: no change is linked".to_string()),
+    };
+    let page = format!("{url}/web/{repository}");
+    let change_page = |change: &str| format!("{page}/changes/{change}");
+    let mut summary = String::new();
+    for (number, judged) in judged {
+        summary.push_str(&section(*number, judged, &change_page));
+    }
+    if summary.len() > SUMMARY {
+        let end = summary[..SUMMARY].rfind('\n').unwrap_or_default();
+        summary.truncate(end);
+    }
+    let details = match changes.iter().next() {
+        Some(change) if changes.len() == 1 => change_page(change),
+        _ => page.clone(),
+    };
+    let mark = ring::digest::digest(
+        &ring::digest::SHA256,
+        format!("{conclusion}\n{title}\n{details}\n{summary}").as_bytes(),
+    );
+    let mark = mark.as_ref().iter().fold(String::new(), |mut hex, byte| {
+        // writing to a string does not fail
+        drop(write!(hex, "{byte:02x}"));
+        hex
+    });
+    json!({
+        "name": NAME,
+        "head_sha": head,
+        "status": "completed",
+        "conclusion": conclusion,
+        "external_id": mark,
+        "details_url": details,
+        "output": {"title": title, "summary": summary},
+    })
+}
+
+/// What the summary says of one pull request.
+fn section(number: u64, judged: &Judged, page: &dyn Fn(&str) -> String) -> String {
+    let mut text = format!("**Pull request #{number}**: ");
+    text.push_str(match judged.verdict {
+        Verdict::Pass => "nothing is held against the linked changes.\n",
+        Verdict::Fail => "the server's page of each change says what is missing.\n",
+        Verdict::Unverifiable => {
+            "nothing is said of the changes. The server asks again by itself; a record that does not read needs a person.\n"
+        }
+        Verdict::None => {
+            "nothing was judged. `canon changes link <change> <address of this pull request>` links a change, and the check runs again.\n"
+        }
+    });
+    list(&mut text, "Changes", &judged.changes, |change| {
+        format!("[`{change}`]({})", page(change))
+    });
+    list(
+        &mut text,
+        "Scenarios with a problem",
+        &judged.scenarios,
+        |scenario| format!("`{scenario}`"),
+    );
+    text.push('\n');
+    text
+}
+
+fn list(text: &mut String, title: &str, names: &BTreeSet<String>, item: impl Fn(&str) -> String) {
+    if names.is_empty() {
+        return;
+    }
+    text.push_str(&format!("\n{title}:\n"));
+    for name in names.iter().take(NAMES) {
+        text.push_str(&format!("- {}\n", item(name)));
+    }
+    if names.len() > NAMES {
+        text.push_str(&format!("- and {} more\n", names.len() - NAMES));
+    }
+}
+
+/// The task of a push from `from` to `to`, or of a check asked for `to`; `None` when `to` is no commit.
+pub fn commit_task(repository: &Repository, from: &str, to: &str) -> Option<Task> {
+    let is_commit = is_sha(to) && to.bytes().any(|byte| byte != b'0');
+    is_commit.then(|| Task::Commit {
+        repository: repository.clone(),
+        from: from.to_string(),
+        to: to.to_string(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HEAD: &str = "ce587453ced02b1526dfb4cb910479d431683101";
+
+    fn repository() -> Repository {
+        Repository::parse("acme/widget").unwrap()
+    }
+
+    fn answer(verdict: &str, commit: &str) -> Value {
+        json!({"ok": verdict == "pass", "data": {"verdict": verdict, "commit": commit,
+        "pullRequest": {"number": 7, "changes": ["add-cart"]},
+        "violations": [
+            {"class": "stale", "subject": "cart.add.01", "message": "private words", "line": "private words"},
+            {"class": "open-blocker", "subject": "private subject", "message": "private words", "line": "x"},
+        ]}})
+    }
+
+    #[test]
+    fn an_answer_that_is_not_about_the_head_is_never_green() {
+        let verdict = |answer: Option<&Value>| Judged::read(answer, HEAD).verdict;
+        assert_eq!(verdict(Some(&answer("pass", HEAD))), Verdict::Pass);
+        let other = "0".repeat(40);
+        for broken in [
+            answer("pass", &other),
+            answer("maybe", HEAD),
+            json!({"ok": false}),
+        ] {
+            assert_eq!(verdict(Some(&broken)), Verdict::Unverifiable, "{broken}");
+        }
+        assert_eq!(verdict(None), Verdict::Unverifiable);
+    }
+
+    #[test]
+    fn an_unverifiable_commit_cannot_be_merged_and_an_unlinked_one_can() {
+        let conclusion = |verdict: &str| {
+            let judged = Judged::read(Some(&answer(verdict, HEAD)), HEAD);
+            check_run(
+                "https://canon.example",
+                &repository(),
+                HEAD,
+                &[(7, &judged)],
+            )["conclusion"]
+                .clone()
+        };
+        assert_eq!(conclusion("unverifiable"), "action_required");
+        assert_eq!(conclusion("none"), "success");
+    }
+
+    #[test]
+    fn a_check_run_holds_names_and_no_text_of_a_record() {
+        let judged = Judged::read(Some(&answer("fail", HEAD)), HEAD);
+        let run = check_run(
+            "https://canon.example",
+            &repository(),
+            HEAD,
+            &[(7, &judged)],
+        );
+        let text = run.to_string();
+        assert!(!text.contains("private"), "{text}");
+        assert!(
+            text.contains("add-cart") && text.contains("cart.add.01"),
+            "{text}"
+        );
+        assert_eq!(run["output"]["title"], "Fail: 2 problems in 1 change");
+        assert_eq!(
+            run["details_url"],
+            "https://canon.example/web/acme/widget/changes/add-cart"
+        );
+    }
+
+    #[test]
+    fn two_pull_requests_with_one_head_get_the_worse_verdict() {
+        let pass = Judged::read(Some(&answer("pass", HEAD)), HEAD);
+        let fail = Judged::read(Some(&answer("fail", HEAD)), HEAD);
+        let run = check_run(
+            "https://canon.example",
+            &repository(),
+            HEAD,
+            &[(7, &fail), (8, &pass)],
+        );
+        assert_eq!(run["conclusion"], "failure");
+    }
+
+    #[test]
+    fn news_past_the_limit_becomes_a_reading_of_the_repository() {
+        let mut queue = Queue::default();
+        let now = Instant::now();
+        for number in 0..=WAITING as u64 {
+            queue.add(Task::Pull(repository(), number), now, false);
+        }
+        assert_eq!(queue.tasks.len(), WAITING + 1);
+        assert!(queue.tasks.contains_key(&Task::Repository(repository())));
+    }
+
+    #[test]
+    fn a_link_names_a_pull_request_of_this_repository_only() {
+        let number = |url: &str| pull_number(url, &repository());
+        assert_eq!(number("https://github.com/Acme/widget/pull/57"), Some(57));
+        assert_eq!(
+            number("https://github.com/acme/widget/pull/57/files"),
+            Some(57)
+        );
+        assert_eq!(number("https://github.com/acme/other/pull/57"), None);
+        assert_eq!(number("https://github.com/acme/widget/issues/57"), None);
+    }
+}

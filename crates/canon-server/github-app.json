@@ -1,0 +1,22 @@
+{
+  "name": "CANON_APP_NAME",
+  "description": "Reads code and pull requests for a canon server and posts its verdict as a check.",
+  "url": "CANON_URL",
+  "hook_attributes": {
+    "url": "CANON_WEBHOOK_URL",
+    "active": true
+  },
+  "redirect_url": "CANON_URL/web/",
+  "public": true,
+  "default_permissions": {
+    "metadata": "read",
+    "contents": "read",
+    "pull_requests": "read",
+    "checks": "write"
+  },
+  "default_events": [
+    "push",
+    "pull_request",
+    "check_suite"
+  ]
+}
