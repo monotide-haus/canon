@@ -2,6 +2,12 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.62.2
+
+### Fixed
+
+- A write that takes many items with `--input` runs them all in one process instead of starting canon once for each, so a record that was there before the batch is read once, not once for each item (`canon-0-62-2-batch-one-process`, #374). The report, the errors, the exit codes and the records written are as before, and each item still takes the write lock and gives it back.
+
 ## 0.62.1 (2026-12-24)
 
 A command searches the git history of briefs at most once, and later commands only what is new (`canon-0-62-1-history-walk`, #401). If 0.62.0 is slow in a repository with many branches, this release is for you.

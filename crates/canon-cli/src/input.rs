@@ -437,7 +437,7 @@ fn forget_element() {
     crate::call::forget();
     crate::role::forget();
     crate::json_out::forget();
-    crate::brief_bind::forget_histories();
+    crate::brief_history::forget_histories();
     crate::remote::journal::leave();
     canon_store::storage::forget_refused_progress_db();
 }
