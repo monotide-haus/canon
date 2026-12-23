@@ -202,6 +202,8 @@
     },
     {"operation": "scenarios.create", "arguments": {"id": "fixture.probe.01", "title": "Exercise fixture behavior"}},
     {"operation": "evidence.add", "arguments": {"scenario": "fixture.probe.01", "class": "test-run", "ref": "fixture failing test", "role": "implementer", "verification": "divergent"}},
+    {"operation": "files.put", "arguments": {"id": "fixture.txt", "parent": "add-login", "file": "fixture-doc.md"}},
+    {"operation": "files.put", "arguments": {"id": "fixture-two.txt", "parent": "add-login", "file": "fixture-doc.md"}},
     {"operation": "changes.create", "arguments": {"id": "fixture-deferred", "subject": "alpha", "title": "Deferred fixture change", "actor": "fixture-planner", "session": "fixture-planner-session"}},
     {"operation": "changes.defer", "arguments": {"id": "fixture-deferred", "reason": "Fixture setup", "ref": ["fixture decision"], "approver": "Fixture owner"}},
     {"operation": "changes.create", "arguments": {"id": "fixture-chore", "subject": "alpha", "title": "Fixture chore", "changeKind": "chore", "actor": "fixture-planner", "session": "fixture-planner-session"}},
@@ -223,6 +225,29 @@
   ],
   "registry": "from-schema",
   "operations": {
+    "changes.link": {
+      "batchFailsAt": [{"input":[{"id":"add-login","url":"https://github.com/acme/widget/pull/57","actor":"fixture-planner","session":"fixture-planner-session"},{"id":"add-login","url":"https://github.com/acme/widget/pull/57","actor":"fixture-planner","session":"fixture-planner-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "changes.link", "arguments": {"id": "add-login", "url": "https://github.com/acme/widget/pull/57", "actor": "fixture-planner", "session": "fixture-planner-session"}}]
+    },
+    "changes.unlink": {
+      "batchFailsAt": [{"input":[{"id":"add-login","url":"https://github.com/acme/widget/pull/57","actor":"fixture-planner","session":"fixture-planner-session"},{"id":"add-login","url":"https://github.com/acme/widget/pull/57","actor":"fixture-planner","session":"fixture-planner-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "changes.unlink", "arguments": {"id": "add-login", "url": "https://github.com/acme/widget/pull/57", "actor": "fixture-planner", "session": "fixture-planner-session"}}]
+    },
+    "texts.update": {
+      "batchFailsAt": [{"input":[{"id":".canon~specs~fixture-text.feature","body":"Feature: fixture text\n  # canon: {\"schema\":1,\"at\":\"2026-01-01T00:00:00Z\",\"actor\":{\"agent_id\":\"fixture\"}}\n","expected":"none","actor":"fixture-planner","session":"fixture-planner-session"},{"id":".canon~specs~fixture-text.feature","body":"Feature: fixture text\n  # canon: {\"schema\":1,\"at\":\"2026-01-01T00:00:00Z\",\"actor\":{\"agent_id\":\"fixture\"}}\n","expected":"none","actor":"fixture-planner","session":"fixture-planner-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "texts.update", "arguments": {"id": ".canon~specs~fixture-text.feature", "body": "Feature: fixture text\n  # canon: {\"schema\":1,\"at\":\"2026-01-01T00:00:00Z\",\"actor\":{\"agent_id\":\"fixture\"}}\n", "expected": "none", "actor": "fixture-planner", "session": "fixture-planner-session"}}]
+    },
+    "files.put": {
+      "batchFailsAt": [{"input":[{"id":"receipt.txt","parent":"add-login","file":"fixture-doc.md"},{"id":"receipt.txt","parent":"add-login","file":"fixture-doc.md","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "files.put", "arguments": {"id": "receipt.txt", "parent": "add-login", "file": "fixture-doc.md"}}]
+    },
+    "changes.get": {"ok": [{"operation": "changes.get", "arguments": {"id": "add-login"}}]},
+    "changes.list": {"ok": [{"operation": "changes.list", "arguments": {}}], "paged": [{"operation": "changes.list", "arguments": {"limit": 1}}]},
+    "briefs.list": {"ok": [{"operation": "briefs.list", "arguments": {}}], "paged": [{"operation": "briefs.list", "arguments": {"limit": 1}}]},
+    "texts.get": {"ok": [{"operation": "texts.get", "arguments": {"id": "canon.yaml"}}]},
+    "texts.list": {"ok": [{"operation": "texts.list", "arguments": {}}], "paged": [{"operation": "texts.list", "arguments": {"limit": 1}}]},
+    "files.list": {"ok": [{"operation": "files.list", "arguments": {"parent": "add-login"}}], "paged": [{"operation": "files.list", "arguments": {"parent": "add-login", "limit": 1}}]},
+    "files.get": {"ok": [{"operation": "files.get", "arguments": {"id": "fixture.txt", "parent": "add-login"}}]},
     "artifacts.store": {
       "batchFailsAt": [{"input":[{},{"repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "artifacts.store", "arguments": {}}]

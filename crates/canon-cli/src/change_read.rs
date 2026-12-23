@@ -252,7 +252,7 @@ fn not_found(change: &ChangeId) -> CliError {
 
 /// Every change of the repository that has a directory, sorted.
 fn change_ids(repo: &Path) -> Result<Vec<ChangeId>, CliError> {
-    let entries = match canon_store::eio::read_dir(&repo.join(paths::CHANGES_DIR)) {
+    let entries = match canon_store::eio::read_dir(repo.join(paths::CHANGES_DIR)) {
         Ok(entries) => entries,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(read_failed(paths::CHANGES_DIR, &e)),
