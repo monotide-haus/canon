@@ -377,6 +377,8 @@ const REVIEW: &[&str] = &[
     "reviews",
     "scenario",
     "auth.login.01",
+    "--actor",
+    "alice",
     "--session",
     "reviewer-session",
     "--role",
@@ -390,10 +392,7 @@ fn server_client_01_a_review_written_in_one_empty_folder_is_read_in_another_with
     let server = Double::start();
     server.login();
     let (here, there) = (TempDir::new().unwrap(), TempDir::new().unwrap());
-    let wrote = server.canon(
-        here.path(),
-        &[REVIEW, &["--idempotency-key", "review-1", "--json"]].concat(),
-    );
+    let wrote = server.canon(here.path(), &[REVIEW, &["--json"]].concat());
     assert!(wrote.status.success(), "{}", said(&wrote));
     let read = server.canon(there.path(), &["query", "--kind", "review", "--json"]);
     assert!(read.status.success(), "{}", said(&read));
@@ -403,11 +402,9 @@ fn server_client_01_a_review_written_in_one_empty_folder_is_read_in_another_with
         "{found}"
     );
     assert!(is_empty(here.path()) && is_empty(there.path()));
-    assert_eq!(
-        server.script.lock().unwrap().keys,
-        [Some("review-1".to_string()), None],
-        "a write carries its key, a read none"
-    );
+    let script = server.script.lock().unwrap();
+    let keyed: Vec<bool> = script.keys.iter().map(Option::is_some).collect();
+    assert_eq!(keyed, [true, false], "a write carries a key, a read none");
 }
 
 /// The reads and refusals people run every day print what they print in the folder itself, byte for byte.
@@ -421,7 +418,7 @@ fn server_client_02_a_command_prints_what_it_prints_in_local_mode() {
         &["findings", "list", "--change", "add-login"],
         &["scenarios", "list"],
         &["scenarios", "list", "--limit", "1"],
-        &["subjects", "list"],
+        &["subjects", "get", "demo"],
         &["briefs", "get", "add-login"],
         &["briefs", "check", "add-login"],
         &["workflows", "status", "add-login"],
@@ -468,6 +465,8 @@ const FINDING: &[&str] = &[
     "7",
     "--severity",
     "note",
+    "--actor",
+    "alice",
     "--summary",
     "Lost once",
 ];
@@ -597,7 +596,7 @@ fn server_client_05_the_server_comes_from_the_options_the_environment_or_the_poi
     .unwrap();
     let below = dir.path().join("src/deep");
     std::fs::create_dir_all(&below).unwrap();
-    let list = &["subjects", "list", "--json"][..];
+    let list = &["changes", "list", "--json"][..];
     let run = |args: &[&str], env: &[(&str, &str)]| client(&below, server.home.path(), args, env);
     let pointed = run(list, &[]);
     assert!(pointed.status.success(), "{}", said(&pointed));
@@ -664,7 +663,7 @@ fn server_client_07_a_batch_is_one_call_for_each_element() {
     let server = Double::start();
     server.login();
     let dir = TempDir::new().unwrap();
-    let finding = |seq: u8| json!({"change": "add-login", "round": 3, "seq": seq, "severity": "note", "summary": "one of two"});
+    let finding = |seq: u8| json!({"change": "add-login", "round": 3, "seq": seq, "severity": "note", "actor": "alice", "summary": "one of two"});
     let out = server.canon(
         dir.path(),
         &[
@@ -821,7 +820,7 @@ fn server_client_11_a_folder_without_its_old_copy_works_by_the_pointer() {
     harness::put(root, "canon.yaml", &pointer);
     harness::put(root, ".canon/ledger/kind=finding/draft.json", "{}\n");
     harness::git(&root.join(".canon"), &["init", "-q", "."]);
-    let list = &["subjects", "list", "--json"][..];
+    let list = &["changes", "list", "--json"][..];
     let run = || client(root, server.home.path(), list, &[]);
     assert_eq!(code(&run()), (Some(2), "REMOTE_COPY_CONFLICT".into()));
     let away = TempDir::new().unwrap();

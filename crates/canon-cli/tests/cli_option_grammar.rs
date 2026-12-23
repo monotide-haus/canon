@@ -65,6 +65,7 @@ const PLACEHOLDERS: &[&str] = &[
     "LIMIT",
     "MEANING",
     "SHA256",
+    "PULL_REQUEST",
     "JSON|FILE|-",
     "FORMAT:PATH", // used by table rows
     "COLLECTION",
