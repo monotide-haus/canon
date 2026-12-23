@@ -2,7 +2,6 @@
 //! `canon_cli::cli`; running a parsed command is `canon_cli::run`.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
 use std::process::ExitCode;
 
 use canon_cli::cli::{self, Cli};
@@ -24,13 +23,13 @@ fn main() -> ExitCode {
     set_sigpipe(true);
     install_panic_hook();
     let args: Vec<OsString> = std::env::args_os().collect();
-    let request = args
-        .get(2)
-        .filter(|_| args[1] == *canon_cli::input::BATCH_WORKER)
-        .map(PathBuf::from);
-    let code = match request {
-        Some(request) => canon_cli::input::serve_batch(&request, answer),
-        None => answer(args),
+    let code = if args
+        .get(1)
+        .is_some_and(|word| word == canon_cli::input::BATCH_WORKER)
+    {
+        canon_cli::input::serve_batch(answer)
+    } else {
+        answer(args)
     };
     #[cfg(debug_assertions)]
     count_reads_for_test();
