@@ -549,7 +549,7 @@ pub fn run_check(
         Some(asked) => match PullRequest::read(&repo, asked) {
             Ok(read) => Some(read),
             // The number names no one pull request: the caller's to say which.
-            Err(error) if error.code() == "INPUT_INVALID" => {
+            Err(error) if error.field_pointer().is_some() => {
                 return error.emit("canon gate check", json);
             }
             Err(error) => {
