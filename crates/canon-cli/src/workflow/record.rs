@@ -401,7 +401,7 @@ impl<'a> Context<'a> {
         if !self.defs.config.required || self.defs.config.scale.is_none() {
             return Ok(());
         }
-        if progress::latest_judge(&self.change_events(change)).is_some() {
+        if progress::latest_judge(&self.change_events(change), None).is_some() {
             return Ok(());
         }
         tolerance.allow(crate::cli_error::refused("WORKFLOW_SCALE_REQUIRED", format!("change `{}` has no scale judgement yet, and canon.yaml sets `workflows.required: true` with a scale file", change.as_str())).hint(atip::Hint::text(format!("judge the change first: `canon workflows judge {} --level <id> --answer <criterion>=<value>` once per criterion", change.as_str()))), change.as_str())

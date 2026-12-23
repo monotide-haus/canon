@@ -544,6 +544,7 @@ fn write_event(
             event.event = WorkflowEventKind::Verify;
             fill_step(&mut event, effective, step);
             event.verdict = Some(verify.verdict);
+            event.verifies = Some(done.event_id);
             event.workflow_role = verify.workflow_role.map(str::to_string);
             event.evidence = verify.evidence.map(str::to_string);
             event.evidence_digest = verify_digest;

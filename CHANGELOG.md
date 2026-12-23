@@ -2,6 +2,19 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.63.1
+
+Two clones that each record a step and merge get one reading, and a merge that did no harm turns no gate red (`canon-0-63-1-workflow-seq`, #348, #361).
+
+### Changed
+
+- `canon gate check` no longer fails on two events of one change with one sequence number. Every clone reads them in one order: verifications and first settlements before what settles a step anew, a skip before a done, then the time written and the event id. What was recorded beside a new round of an earlier step is reopened by it.
+- Where one of two such records replaces the other (one step settled twice, or two scale judgements, of which the heavier level counts), `canon workflows status` lists both writers, which record counts and the call that records the other (`data.concurrent`, `schemaVersion` 1.2), and `canon gate check` says it in an advisory (`concurrent_events`).
+- A new `verify` names the `done` its writer read (`verifies`) and counts for that `done` alone. Earlier ones name none and count as before.
+- `canon gate check` judges evidence, independence, sessions and roles only on the events that count now, so an event reopened or replaced since no longer fails it.
+- One case that passed now fails: a step recorded `done` in one clone and, with a lower number, `done` and verified in another, where the verification has the highest number of the three. The `done` with the higher number counts and was never verified; `canon workflows status` names the call that verifies it.
+- An older canon reads the new records, ignores `verifies` and still fails equal numbers, so upgrade every checkout and CI together.
+
 ## 0.62.3 (2026-12-24)
 
 canon uses less memory and fewer processes, its text shows short numbers, and a pull request is asked for a workflow once.

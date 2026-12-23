@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "WorkflowEvent",
-  "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+  "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
   "type": "object",
   "properties": {
     "activity": {
@@ -183,6 +183,17 @@
       "anyOf": [
         {
           "$ref": "#/$defs/VerifyVerdict"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "verifies": {
+      "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WorkflowEventId"
         },
         {
           "type": "null"
