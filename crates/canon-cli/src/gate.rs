@@ -743,7 +743,10 @@ pub fn run_check(
         crate::say_raw!(json, "{}", format_coverage_off_advisory(count));
         advisories.push(advisory(
             "spec_coverage_off",
-            format!("{count} scenario(s) are not checked for evidence; see .canon/policy.yaml"),
+            format!(
+                "{count} scenario(s) are not checked for evidence; see {}",
+                crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
+            ),
             Vec::new(),
         ));
     }
@@ -781,8 +784,9 @@ pub fn run_check(
     if !scope_warnings.is_empty() {
         crate::say_raw!(
             json,
-            "\nadvisory: {} code scope problem(s) in .canon/policy.yaml:\n{}\n",
+            "\nadvisory: {} code scope problem(s) in {}:\n{}\n",
             scope_warnings.len(),
+            crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE),
             scope_warnings
                 .iter()
                 .map(|l| format!("  {l}"))
@@ -792,8 +796,9 @@ pub fn run_check(
         advisories.push(advisory(
             "code_scopes",
             format!(
-                "{} code scope problem(s) in .canon/policy.yaml — not failing the gate",
-                scope_warnings.len()
+                "{} code scope problem(s) in {} — not failing the gate",
+                scope_warnings.len(),
+                crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
             ),
             scope_warnings,
         ));
@@ -856,9 +861,16 @@ pub fn run_check(
         .into_iter()
         .filter(|adv| ours(&adv.subject))
     {
-        let message = format!("{} — {} — not failing the gate", adv.subject, adv.detail);
+        let detail = crate::served::risk_detail(adv.rule, &adv.subject, adv.detail);
+        // The advisory of the policy's approval has the policy's file for its subject.
+        let subject = if adv.subject == canon_model::paths::POLICY_FILE {
+            crate::served::or(canon_model::paths::POLICY_FILE, "the policy")
+        } else {
+            &adv.subject
+        };
+        let message = format!("{subject} — {detail} — not failing the gate");
         crate::say_raw!(json, "\nadvisory: [{}] {message}\n", adv.rule);
-        advisories.push(advisory(adv.rule, message, vec![adv.detail]));
+        advisories.push(advisory(adv.rule, message, vec![detail]));
     }
     if let Some(summary) = canon_gate::binding_summary(&gate_context).filter(|_| scope.is_none()) {
         crate::say_raw!(json, "{}", format_binding_summary(&summary));
@@ -917,7 +929,7 @@ pub fn run_check(
                 ),
                 review
                     .iter()
-                    .map(canon_gate::ReviewAdvisory::line)
+                    .map(|waived| crate::served::gate_said(waived.line()))
                     .collect(),
             ));
         }
@@ -941,7 +953,7 @@ pub fn run_check(
     }
     if let Some(note) = canon_gate::review_gate::unmigrated_review_note(&gate_context)
         .filter(|_| scope.is_none())
-        .map(crate::served::review_note)
+        .map(crate::served::gate_said)
     {
         crate::say_raw!(json, "\nadvisory: {}\n", note);
         advisories.push(advisory("unmigrated_review", note, Vec::new()));
@@ -996,7 +1008,10 @@ pub fn run_check(
         advisories.push(advisory(
             "unstored_attachments",
             format!("{} bound file(s) not in the artifact store; run `canon artifacts store` to store them", unstored.len()),
-            unstored.iter().map(canon_gate::UnstoredAttachment::line).collect(),
+            unstored
+                .iter()
+                .map(|attachment| crate::served::gate_said(attachment.line()))
+                .collect(),
         ));
     }
     // 0.58a F3: ALCOA+ Original, Complete, and Consistent summary.
@@ -1141,7 +1156,10 @@ fn emit_unread(
         reasons.join("; ")
     );
     crate::cli_error::failed("UNVERIFIABLE", message)
-        .hint(atip::Hint::text("bring the commit or the record named to where canon reads it, then run `canon gate check` again; nothing was judged as passing"))
+        .hint(atip::Hint::text(crate::served::or(
+            "bring the commit or the record named to where canon reads it, then run `canon gate check` again; nothing was judged as passing",
+            "name a commit the server has, or have whoever runs the server restore the record named, then run `canon gate check` again; nothing was judged as passing",
+        )))
         .emit_with_data_and_meta("canon gate check", json, data, meta)
 }
 
@@ -1198,7 +1216,10 @@ fn gate_coverage(repo: &Path, gate: &canon_gate::GateContext) -> crate::coverage
 /// of them is checked for evidence. Stdout, after the gate result, like
 /// every other gate advisory; it never changes the exit code.
 fn format_coverage_off_advisory(count: usize) -> String {
-    format!("\nadvisory: spec_coverage is off — {count} scenario(s) are not checked for evidence; see .canon/policy.yaml\n")
+    format!(
+        "\nadvisory: spec_coverage is off — {count} scenario(s) are not checked for evidence; see {}\n",
+        crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
+    )
 }
 
 /// Bound files with no stored blob that the gate verified against the
@@ -1210,11 +1231,15 @@ fn format_unstored_attachments(unstored: &[canon_gate::UnstoredAttachment]) -> S
         return String::new();
     }
     let mut out = format!(
-        "\nevidence artifacts: {} bound file(s) not in the artifact store — not failing the gate; run `canon artifacts store` to store them before the working tree changes:\n",
-        unstored.len()
+        "\nevidence artifacts: {} bound file(s) not in the artifact store — not failing the gate; run `canon artifacts store` to store them{}:\n",
+        unstored.len(),
+        crate::served::or(" before the working tree changes", "")
     );
     for attachment in unstored {
-        out.push_str(&format!("  unstored {}\n", attachment.line()));
+        out.push_str(&format!(
+            "  unstored {}\n",
+            crate::served::gate_said(attachment.line())
+        ));
     }
     out
 }
@@ -1246,7 +1271,10 @@ fn format_review_advisories(advisories: &[canon_gate::ReviewAdvisory]) -> String
         advisories.len()
     );
     for advisory in advisories {
-        out.push_str(&format!("  waived {}\n", advisory.line()));
+        out.push_str(&format!(
+            "  waived {}\n",
+            crate::served::gate_said(advisory.line())
+        ));
     }
     out
 }

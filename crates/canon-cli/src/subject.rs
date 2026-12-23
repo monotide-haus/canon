@@ -1451,7 +1451,7 @@ pub fn run_move(
             );
         }
         if let Some(note) =
-            canon_gate::review_gate::unmigrated_review_note(ctx).map(crate::served::review_note)
+            canon_gate::review_gate::unmigrated_review_note(ctx).map(crate::served::gate_said)
         {
             crate::warn_err!(
                 "REVIEW_RECORDS_UNMIGRATED",

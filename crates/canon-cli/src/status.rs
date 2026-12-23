@@ -1054,7 +1054,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     if let Some(note) = canon_gate::review_gate::unmigrated_review_note(&ctx) {
         warnings.push(Warning::new(
             "REVIEW_RECORDS_UNMIGRATED",
-            crate::served::review_note(note),
+            crate::served::gate_said(note),
         ));
     }
     warnings.extend(

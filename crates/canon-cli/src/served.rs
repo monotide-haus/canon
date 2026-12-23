@@ -62,15 +62,38 @@ pub(crate) fn unresolvable(cells: &Unresolvable) -> String {
     )
 }
 
-/// The note of reviews from before review pinning, without `canon migrate` on a server, which does not run it.
-pub(crate) fn review_note(note: String) -> String {
+/// A line of the gate's own crate, which words it for a folder, in a server's words: a server runs no `canon migrate`,
+/// judges a commit it was named and keeps no working tree of its caller's.
+pub(crate) fn gate_said(line: String) -> String {
     if !served() {
-        return note;
+        return line;
     }
-    note.replace(
-        "`canon migrate` rewrites it only if it can show the review is still current; otherwise review",
-        "review",
-    )
+    [
+        (
+            "`canon migrate` rewrites it only if it can show the review is still current; otherwise review",
+            "review",
+        ),
+        (" commits behind HEAD", " commits behind the commit judged"),
+        ("the .feature file's", "the feature text's"),
+        (
+            "is verified against the working tree only",
+            "is not in the artifact store",
+        ),
+    ]
+    .iter()
+    .fold(line, |line, (here, there)| line.replace(here, there))
+}
+
+/// What a risk advisory says of `subject`: a server's caller has no `brief.md` and repairs no operation.
+pub(crate) fn risk_detail(rule: &str, subject: &str, detail: String) -> String {
+    if !served() {
+        return detail;
+    }
+    match rule {
+        "approval-line-missing" => format!("approved change `{subject}` has no matching `Approved:` display line in its brief (`canon briefs get {subject} --body` reads it)"),
+        _ if detail.contains(".canon/") => format!("operation `{subject}` has no promoted preservation_event; whoever runs the server repairs it"),
+        _ => detail,
+    }
 }
 
 /// How a message names what it tells someone to change at `path`: `local`, as it reads in a folder; on a server, the

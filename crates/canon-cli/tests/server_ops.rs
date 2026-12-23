@@ -866,3 +866,91 @@ fn a_server_s_refusals_of_a_task_and_a_plugin_ask_for_no_folder() {
     assert!(hint.contains("whoever runs the server"), "{hint}");
     assert!(!hint.contains(".canon/"), "{hint}");
 }
+
+/// The kinds `gate check` raised, and every word of its advisories and warnings.
+fn advised(answer: &Value) -> (Vec<String>, String) {
+    let advisories = answer["data"]["advisories"].as_array().expect("advisories");
+    let kinds = advisories
+        .iter()
+        .map(|advisory| string(&advisory["kind"]))
+        .collect();
+    let said = format!(
+        "{}{}",
+        answer["data"]["advisories"], answer["meta"]["warnings"]
+    );
+    (kinds, said)
+}
+
+#[test]
+fn a_server_s_advisories_and_warnings_name_no_file_of_a_folder() {
+    let dir = repo();
+    let r = dir.path();
+    let served = [("CANON_SERVED", "1")];
+    let policy = r.join(".canon/policy.yaml");
+    std::fs::remove_file(&policy).unwrap();
+    ok(r, &approve(&approval_digest(r)));
+    ok(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "shop.cart.01",
+            "--subject",
+            "s",
+            "--title",
+            "The cart is kept",
+            "--case",
+            "happy",
+            "--change",
+            CHANGE,
+            "--flow",
+            "F1",
+            "--actor",
+            "a1",
+        ],
+    );
+    for status in ["specced", "building"] {
+        ok(r, &["subjects", "move", "s", "--to", status]);
+    }
+    // A policy nobody approved, with no `spec_coverage` section and code scopes that match nothing.
+    std::fs::write(
+        &policy,
+        "code_scopes:\n  shop: [\"nowhere/**\"]\n  nothing: [\"src/**\"]\n",
+    )
+    .unwrap();
+    // A step corrected after the approval: the approval holds and the check says so.
+    let text = std::fs::read_to_string(brief_path(r)).unwrap();
+    std::fs::write(brief_path(r), text.replace("issues the", "opens the")).unwrap();
+
+    let check = ["gate", "check"];
+    let (_, here) = advised(&ok(r, &check));
+    assert!(here.contains(".canon/policy.yaml"), "{here}");
+
+    let (kinds, there) = advised(&ok_env(r, &check, &served));
+    for kind in [
+        "spec_coverage_off",
+        "policy_approval",
+        "code_scopes",
+        "approval_carried",
+    ] {
+        assert!(kinds.iter().any(|raised| raised == kind), "{kind}: {there}");
+    }
+    assert!(there.contains("BRIEF_APPROVAL_STALE"), "{there}");
+    assert!(!there.contains(".canon/"), "{there}");
+    let lines = printed(r, &check, &served);
+    assert!(!lines.contains(".canon/"), "{lines}");
+
+    ok_env(r, &["search", "login"], &served);
+    std::fs::write(r.join(".canon/index/search.db"), "not a database").unwrap();
+    let rebuilt = ok_env(r, &["search", "login"], &served);
+    assert!(warned(&rebuilt, "SEARCH_INDEX_REBUILT"), "{rebuilt}");
+    let warnings = rebuilt["meta"]["warnings"].to_string();
+    assert!(!warnings.contains(".canon/"), "{warnings}");
+
+    std::fs::remove_file(&policy).unwrap();
+    let status = ok_env(r, &["status"], &served);
+    assert!(warned(&status, "POLICY_MISSING"), "{status}");
+    let warnings = status["meta"]["warnings"].to_string();
+    assert!(!warnings.contains(".canon/"), "{warnings}");
+}

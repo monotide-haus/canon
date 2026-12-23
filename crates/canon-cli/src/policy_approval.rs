@@ -221,18 +221,25 @@ pub fn advisory(repo: &Path) -> Option<crate::json_out::Warning> {
     let warning = |code: &str, message: String| Some(crate::json_out::Warning::new(code, message));
     match approval_state(repo) {
         ApprovalState::NoPolicy | ApprovalState::Approved(_) => None,
-        ApprovalState::Unapproved => warning("POLICY_NOT_APPROVED", format!("policy not approved: {} has no approval record ({}); {FIX}", paths::POLICY_FILE, paths::POLICY_APPROVAL_FILE)),
+        ApprovalState::Unapproved => {
+            let record = if crate::served::served() {
+                String::new()
+            } else {
+                format!(" ({})", paths::POLICY_APPROVAL_FILE)
+            };
+            warning("POLICY_NOT_APPROVED", format!("policy not approved: {} has no approval record{record}; {FIX}", crate::served::or(paths::POLICY_FILE, "the policy")))
+        }
         ApprovalState::Changed { approval, current_digest } => warning(
             "POLICY_CHANGED_SINCE_APPROVAL",
             format!(
                 "policy changed since approval: {} is {current_digest}, but `{}` approved {} at {}; {FIX}",
-                paths::POLICY_FILE,
+                crate::served::or(paths::POLICY_FILE, "the policy"),
                 approval.approved_by,
                 approval.policy_digest,
                 approval.approved_at
             ),
         ),
-        ApprovalState::Unreadable { detail } => warning("POLICY_APPROVAL_UNREADABLE", format!("policy approval unreadable: {} ({detail}); {}", paths::POLICY_APPROVAL_FILE, unreadable_hint(&detail, "canon status"))),
+        ApprovalState::Unreadable { detail } => warning("POLICY_APPROVAL_UNREADABLE", format!("policy approval unreadable: {} ({detail}); {}", crate::served::or(paths::POLICY_APPROVAL_FILE, "the approval record"), unreadable_hint(&detail, "canon status"))),
     }
 }
 
