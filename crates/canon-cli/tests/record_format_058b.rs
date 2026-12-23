@@ -2889,7 +2889,7 @@ fn format_premis_regression_atip_idempotency_key_replay_conflict_and_concurrent(
 }
 
 /// The arguments of one `evidence add` under the key `secret-key-1`.
-fn keyed_evidence<'a>(reference: &'a str, json: bool) -> Vec<&'a str> {
+fn keyed_evidence(reference: &str, json: bool) -> Vec<&str> {
     let mut args = vec![
         "evidence",
         "add",
