@@ -87,6 +87,8 @@ schema --errors` lists them). All are refusals (exit 2, not retryable); `WORKFLO
 - A judgement below the level its answers force: `WORKFLOW_SCALE_TOO_LOW`.
 - A `--workflow-role` outside the step's list: `WORKFLOW_ROLE_MISMATCH`; a verification from the session or actor that
   recorded the step done: `WORKFLOW_SELF_VERIFY`.
+- A verification of a round that another verification already failed: `WORKFLOW_STEP_CONFLICT` /
+  `WORKFLOW_STEP_OUT_OF_ORDER`. The message says so; nothing more is needed and the verdict is not recorded.
 - A receiving step's first `done` without `--from`, from another step, or from a handing event that was reopened,
   superseded or failed: `WORKFLOW_HANDOFF_MISSING`, `WORKFLOW_HANDOFF_WRONG_SOURCE`, `WORKFLOW_HANDOFF_STALE`.
 
@@ -94,6 +96,16 @@ schema --errors` lists them). All are refusals (exit 2, not retryable); `WORKFLO
 change carry the same sequence number (two checkouts), and when a change it judges has a step of a followed workflow
 that is not done, skipped or not selected. When no event of that workflow touches the step and a followed workflow
 inherits it unchanged, the message ends with `; or record it under <id>@<version>` (the nearest such workflow).
+
+The changes whose steps `canon gate check` judges are:
+
+- the change given with `--change`;
+- the governing changes of shipped subjects;
+- the changes in the `--diff` range (their brief or workflow events), when a workflow trigger matches that range.
+
+A closed change (deferred or dropped) is not judged. A plain `canon gate check` (no `--change`, no `--diff`) says in one
+advisory line (`unjudged_workflows`) how many changes it did not judge have a workflow event and an unsettled step, and
+names up to five of them. The line changes neither the exit status nor the violations.
 
 ## How the rules read
 

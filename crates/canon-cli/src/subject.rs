@@ -1347,13 +1347,11 @@ pub fn run_move(
         if let Some((closed, detail)) = crate::policy_approval::closed_failure(&repo) {
             let error = match closed {
                 crate::policy_approval::Closed::Unreadable => {
-                    let code = crate::read_cause::policy_approval_code_of_text(&detail);
-                    let hint = if code == "POLICY_APPROVAL_UNAVAILABLE" {
-                        "the system failed the read of the approval in a way a repeat can pass: wait a moment, then run `canon subjects move` again"
-                    } else {
-                        crate::policy_approval::REAPPROVE_HINT
+                    let detail = match crate::policy_approval::approval_state(&repo) {
+                        crate::policy_approval::ApprovalState::Unreadable { detail } => detail,
+                        _ => detail,
                     };
-                    crate::cli_error::failed(code, detail).hint(atip::Hint::text(hint))
+                    crate::policy_approval::unreadable_refusal(&detail, "canon subjects move")
                 }
                 crate::policy_approval::Closed::Changed => {
                     crate::cli_error::failed("POLICY_APPROVAL_STALE", detail)

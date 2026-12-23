@@ -2195,6 +2195,117 @@ fn workflow_verify_04_a_step_waits_for_its_verification_and_a_failure_reopens_it
     assert_ok(&publish(r));
 }
 
+/// workflow.verify.05 (0.61.6 F6, failure path): after one verifier failed a round, the other reads that nothing more is
+/// needed, keeps today's code and reason, is not told to record the step done, and writes nothing.
+#[test]
+fn workflow_verify_05_a_second_verdict_of_a_failed_round_says_nothing_more_is_needed() {
+    let dir = verify_repo();
+    let r = dir.path();
+    assert_ok(&do_write(r, Some("writer")));
+    assert_ok(&verify(r, "rev-1", "s-rev", "reviewer", "fail"));
+    let before = state(r);
+    for verdict in ["pass", "fail"] {
+        let out = verify(r, "rev-2", "s-lead", "lead", verdict);
+        assert_eq!(
+            refusal(&out),
+            (
+                Some(2),
+                "WORKFLOW_STEP_CONFLICT".into(),
+                "WORKFLOW_STEP_OUT_OF_ORDER".into()
+            ),
+            "{}",
+            text(&out)
+        );
+        let error = &json(&out)["error"];
+        let message = error["message"].as_str().unwrap();
+        assert!(
+            message.contains("already ended in a fail") && message.contains("nothing more"),
+            "{message}"
+        );
+        let hint = error["hint"]["text"].as_str().unwrap_or_default();
+        assert!(!hint.contains("canon workflows done"), "{hint}");
+    }
+    assert_eq!(state(r), before);
+}
+
+/// The `unjudged_workflows` advisory of `canon gate check` with `extra` arguments, and the exit status and violations.
+fn gate_unjudged(r: &Path, extra: &[&str]) -> (Option<Value>, Option<i32>, Value) {
+    let mut args = vec!["gate", "check", "--json"];
+    args.extend_from_slice(extra);
+    let out = run(r, &args);
+    let body = json(&out);
+    let advisory = body["data"]["advisories"]
+        .as_array()
+        .and_then(|all| all.iter().find(|a| a["kind"] == "unjudged_workflows"))
+        .cloned();
+    (
+        advisory,
+        out.status.code(),
+        body["data"]["violations"].clone(),
+    )
+}
+
+/// workflow.unjudged.01 (0.61.6 F7): the workflow guide names the three kinds of judged change.
+#[test]
+fn workflow_unjudged_01_the_guide_names_the_judged_changes() {
+    let dir = bare();
+    let out = run(dir.path(), &["skills", "get", "canon-workflows"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let guide = String::from_utf8_lossy(&out.stdout);
+    for named in [
+        "given with `--change`",
+        "governing changes of shipped subjects",
+        "in the `--diff` range",
+    ] {
+        assert!(guide.contains(named), "{named}");
+    }
+}
+
+/// workflow.unjudged.02 (0.61.6 F7): a plain gate check names an open change with an unsettled step in one advisory line,
+/// in the text and in JSON, and stays clean.
+#[test]
+fn workflow_unjudged_02_a_plain_gate_check_names_the_open_change_it_did_not_judge() {
+    let dir = verify_repo();
+    let r = dir.path();
+    assert_ok(&do_write(r, Some("writer")));
+    let (advisory, status, violations) = gate_unjudged(r, &[]);
+    let advisory = advisory.expect("the advisory");
+    assert_eq!(advisory["items"], serde_json::json!(["a"]), "{advisory}");
+    assert_eq!(status, Some(0));
+    assert_eq!(violations, serde_json::json!([]));
+    let printed = run(r, &["gate", "check"]);
+    assert!(
+        text(&printed).contains("were not judged (a)"),
+        "{}",
+        text(&printed)
+    );
+}
+
+/// workflow.unjudged.03 (0.61.6 F7, failure path): no line under `--change`, which judges the change, nor once every step
+/// is settled.
+#[test]
+fn workflow_unjudged_03_there_is_no_line_with_change_or_with_every_step_settled() {
+    let dir = verify_repo();
+    let r = dir.path();
+    assert_ok(&do_write(r, Some("writer")));
+    let (advisory, status, _) = gate_unjudged(r, &["--change", "a"]);
+    assert_eq!((advisory, status), (None, Some(1)));
+    assert_ok(&verify(r, "rev-1", "s-rev", "reviewer", "pass"));
+    assert_ok(&run(
+        r,
+        &[
+            "workflows",
+            "done",
+            "a",
+            "--workflow",
+            RW,
+            "--step",
+            "publish",
+        ],
+    ));
+    assert_eq!(gate_unjudged(r, &[]).0, None);
+}
+
 // ------------------------------------------------------------------------------------------------ F10 handoffs
 
 const RESEARCH: &str = "schema: workflow/1

@@ -94,7 +94,7 @@ pub fn archive_root_of(ledger_root: &Path) -> Option<PathBuf> {
 
 /// The order a group's winner is picked by: the first rung compared
 /// first. `(at, schema, 0, digest)` for the `fold_latest_by_key` order,
-/// `(run_seq, round, 0, "")` for the divergence fold.
+/// `(run_seq, round, at, "")` for the divergence fold.
 type Rank = (i128, i128, i128, String);
 
 /// What [`classify`] decides about one record.
@@ -215,10 +215,10 @@ fn classify_divergence(raw: &RawRecord) -> Judged {
         return unjudged();
     };
     let (run_seq, round) = (i128::from(run_seq), i128::from(round));
-    // The fold winner per `(project, scenario)`: `(run_seq, round)`.
+    // The fold winner per `(project, scenario)`: `(run_seq, round)`, the newer record of a tie (#312).
     let mut groups = vec![(
         format!("div|{project}|{scenario}"),
-        (run_seq, round, 0, String::new()),
+        (run_seq, round, nanos(raw), String::new()),
     )];
     // `canon_gate::acceptance::held` reads the latest ACCEPTED divergence
     // by `(at, run_seq, round)`, which a later non-accepted one does not
@@ -242,7 +242,7 @@ fn classify_divergence(raw: &RawRecord) -> Judged {
     ) {
         groups.push((
             format!("div-seq|{project}|{role}|{}", scenario_id.surface_key()),
-            (run_seq, 0, 0, String::new()),
+            (run_seq, nanos(raw), 0, String::new()),
         ));
     }
     Judged {

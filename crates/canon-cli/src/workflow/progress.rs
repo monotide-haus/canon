@@ -220,6 +220,21 @@ fn replay_tracks(effective: &Effective, events: &[WorkflowEvent]) -> BTreeMap<St
     tracks
 }
 
+/// Whether a verification failed the round of the `done` whose event id is `done`: a fail of the same step recorded after
+/// it. A step reopened because an earlier step's round failed has none.
+pub fn round_failed(events: &[WorkflowEvent], done: &str) -> bool {
+    let Some(done) = events.iter().find(|e| e.event_id.to_string() == done) else {
+        return false;
+    };
+    events.iter().any(|verify| {
+        verify.event == WorkflowEventKind::Verify
+            && verify.verdict != Some(VerifyVerdict::Pass)
+            && verify.seq > done.seq
+            && verify.workflow == done.workflow
+            && verify.step == done.step
+    })
+}
+
 /// Active per-role passing verifications for `step_id`'s current `done` (`role -> (event_id, session_id)`).
 pub fn current_verified_roles(
     effective: &Effective,

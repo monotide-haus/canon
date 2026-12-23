@@ -222,9 +222,6 @@ fn hint_for(code: &str) -> &'static str {
         "BRIEF_NOT_FOUND" => "check that the change has a brief.md, then run `canon briefs approve` again",
         "RELAY_DIGEST_STALE" => "run `canon briefs get <change> --body` again, put the brief and its digest in front of the human, ask again, and relay the digest of what they saw",
         "POLICY_APPROVAL_FAILED" => "check that .canon/policy.yaml is readable and writable, then run `canon briefs approve` again",
-        "POLICY_APPROVAL_CORRUPT" => "restore .canon/policy.approval.json from git, or have a person run `canon policy approve --approver <human> --note \"<words>\"`, then run `canon briefs approve` again",
-        "POLICY_APPROVAL_DENIED" => "give this user read permission on .canon/policy.approval.json again, or restore .canon/policy.approval.json from git, or have a person run `canon policy approve --approver <human> --note \"<words>\"`, then run `canon briefs approve` again",
-        "POLICY_APPROVAL_UNAVAILABLE" => "the system failed the read of .canon/policy.approval.json in a way a repeat can pass: wait a moment, then run `canon briefs approve` again",
         _ => "check that the change's brief.md is writable, then run `canon briefs approve` again",
     }
 }
@@ -308,7 +305,7 @@ struct PolicyPlan {
     co_approve: bool,
     /// The policy keys that keep the call from approving the policy ([`held_note`]).
     held: Option<Vec<String>>,
-    /// The refusal of an approval file that does not read ([`unreadable_approval`]).
+    /// The refusal of an approval file that does not read ([`crate::policy_approval::unreadable_refusal`]).
     unreadable: Option<CliError>,
 }
 
@@ -406,6 +403,11 @@ fn check_one(
     })?;
     if let Some(expected) = item.expected_sha256 {
         verify_bytes(&checked.brief, Some(text.as_bytes()), expected)?;
+    }
+    // A delegated approval cannot tell an approval file that does not read from a policy nobody approved, so it is refused by
+    // that cause before its conditions are judged (0.61.6, #353).
+    if let (Some(_), Some(refusal)) = (opts.delegated, &policy.unreadable) {
+        return Err(refusal.clone());
     }
     // Under a delegation (0.46) the name, the words and the marker are read per id from the entry and what the approval rests on; the
     // conditions are checked here, after the refusals every approval makes, so an unmet one writes nothing.
@@ -694,10 +696,17 @@ fn write_one(
         at_dt += chrono::Duration::microseconds(1);
     }
     let actor = match (&checked.delegation, relay) {
-        (Some(del), _) => canon_model::RoleId::parse(del.role.clone()).map_or_else(
-            |_| canon_model::Actor::new_unattributed(&del.actor),
-            |role| canon_model::Actor::new(&del.actor, role),
-        ),
+        (Some(del), _) => {
+            let mut actor = canon_model::RoleId::parse(del.role.clone()).map_or_else(
+                |_| canon_model::Actor::new_unattributed(&del.actor),
+                |role| canon_model::Actor::new(&del.actor, role),
+            );
+            actor.session_id = del
+                .session
+                .as_deref()
+                .and_then(|session| canon_model::SessionId::parse(session).ok());
+            actor
+        }
         (None, Some(r)) => canon_model::RoleId::parse(r.role.clone()).map_or_else(
             |_| canon_model::Actor::new_unattributed(&r.actor),
             |role| canon_model::Actor::new(&r.actor, role),
@@ -917,7 +926,7 @@ fn approve_checked(
 
 /// The error of a call with several ids when any is refused (0.31): the first refused id's own code and reason, with an
 /// `error.details` entry for each refused id (spec 7.2.2); no `data`, and nothing was written. The refusal of an approval
-/// file that does not read (0.61, [`unreadable_approval`]) keeps its own code and hint in each entry.
+/// file that does not read (0.61, [`crate::policy_approval::unreadable_refusal`]) keeps its own code and hint in each entry.
 fn refused_many(refused: Vec<(String, CliError)>) -> CliError {
     let hint = "fix what each refused id names (`canon briefs check` lists blocker findings, a missing brief needs `canon changes create`, an unclosed fence needs closing, a deferred or dropped change takes no approval), then ask the human to approve again";
     let named = |id: &str, e: &CliError| {
@@ -1135,20 +1144,24 @@ pub fn approve_all_with(
     })
 }
 
-/// What the call does about the policy approval ([`PolicyPlan`]). A delegated call records none (0.46) and reads nothing here: its
-/// delegation check refuses an unapproved, changed or unreadable policy. Otherwise, in order: an approval file that does not read refuses
-/// the call whatever keys are held; the `code_scopes` keys (0.38) and `delegation` (0.46) hold the policy approval back, because a policy
+/// What the call does about the policy approval ([`PolicyPlan`]). An approval file that does not read refuses every call, delegated or
+/// not (0.61.6). Otherwise a delegated call records none (0.46): its delegation check refuses an unapproved or changed policy. For the
+/// rest, in order: the `code_scopes` keys (0.38) and `delegation` (0.46) hold the policy approval back, because a policy
 /// whose `code_scopes` or `delegation` is not the last approved policy's is not approved by the approval of a brief: a human re-approves
 /// it with `canon policy approve`, having been shown them, so an agent cannot widen the scopes or write itself a delegation with its next
 /// brief approval; an approval of the current digest is kept; a policy with none, or one of another digest, is approved with the brief.
 fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
-    if delegated {
+    let state = crate::policy_approval::approval_state(repo);
+    if delegated && !matches!(state, ApprovalState::Unreadable { .. }) {
         return PolicyPlan::default();
     }
-    let co_approve = match crate::policy_approval::approval_state(repo) {
+    let co_approve = match state {
         ApprovalState::Unreadable { detail } => {
             return PolicyPlan {
-                unreadable: Some(unreadable_approval(&detail)),
+                unreadable: Some(crate::policy_approval::unreadable_refusal(
+                    &detail,
+                    "canon briefs approve",
+                )),
                 ..PolicyPlan::default()
             }
         }
@@ -1172,21 +1185,6 @@ fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
         co_approve: co_approve == Some(true),
         ..PolicyPlan::default()
     }
-}
-
-/// The refusal of a `.canon/policy.approval.json` that does not read, by cause (the codes `canon subjects move` gives it): a brief
-/// approval cannot tell whether the record covers the policy in force, and never replaces it. The message names the file; the
-/// refusal has no `field`, because the file is no part of the call's input (ATIP-0002 1.1).
-fn unreadable_approval(detail: &str) -> CliError {
-    let code = crate::read_cause::policy_approval_code_of_text(detail);
-    crate::cli_error::failed(
-        code,
-        format!(
-            "{} does not read, so the brief approval cannot tell whether it covers the policy in force and writes nothing: {detail}",
-            canon_model::paths::POLICY_APPROVAL_FILE
-        ),
-    )
-    .hint(atip::Hint::text(hint_for(code)))
 }
 
 /// What the output says when the policy approval was held back ([`policy_plan`]).

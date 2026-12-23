@@ -299,6 +299,12 @@ pub(crate) fn delegation_from_record(
         approver: head.approver.clone(),
         role,
         actor: head.envelope.actor.agent_id.clone(),
+        session: head
+            .envelope
+            .actor
+            .session_id
+            .as_ref()
+            .map(ToString::to_string),
         policy_digest,
         requires,
         review_id: head.review_id.as_ref().map(ToString::to_string),

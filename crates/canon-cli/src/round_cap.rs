@@ -157,17 +157,16 @@ pub fn record_corrupt(message: &str) -> CliError {
 
 /// The refusal of a round-taking write whose read of a store fails: an entry the store refuses to read (a symlink, a
 /// misplaced file) is a record that does not read (`RECORD_CORRUPT`, with `consequence` after its detail); a store that
-/// cannot be read at all (permissions, I/O, also when the store reports it as a failed scan) is the read error of the
-/// repository.
+/// cannot be read at all (permissions, I/O, a directory that cannot be listed) is the read error of the repository, told
+/// by the system's own error.
 pub fn store_unreadable(error: canon_store::tier::StoreError, consequence: &str) -> CliError {
     match error {
-        canon_store::tier::StoreError::Policy(detail)
-            if matches!(
-                crate::read_cause::of_text(&detail),
-                crate::read_cause::Cause::Denied | crate::read_cause::Cause::Unavailable
-            ) =>
-        {
-            crate::read_cause::repo_error(format!("the ledger: {detail}"))
+        canon_store::tier::StoreError::Io(ref source)
+        | canon_store::tier::StoreError::Scan { ref source, .. } => {
+            crate::read_cause::repo_error_of(
+                crate::read_cause::of_io(source),
+                format!("the ledger: {error}"),
+            )
         }
         canon_store::tier::StoreError::Policy(detail) => {
             record_corrupt(&format!("the ledger: {detail}; {consequence}"))
@@ -425,35 +424,33 @@ mod tests {
         }
     }
 
-    fn code_of(detail: &str) -> String {
-        store_unreadable(
-            StoreError::Policy(detail.to_string()),
-            "nothing was written",
-        )
-        .code()
-        .to_string()
+    fn code_of(error: StoreError) -> String {
+        store_unreadable(error, "nothing was written")
+            .code()
+            .to_string()
+    }
+
+    #[cfg(unix)]
+    fn scan(number: i32) -> StoreError {
+        StoreError::Scan {
+            path: ".canon/ledger/kind=review".into(),
+            source: std::io::Error::from_raw_os_error(number),
+        }
     }
 
     /// A review store scan the system refuses or fails is a repository read error, never a corrupt record.
     #[test]
     fn a_refused_or_failed_store_scan_is_a_repository_read_error() {
-        assert_eq!(
-            code_of(
-                "failed to scan `.canon/ledger/kind=review`: IO error for operation on .canon/ledger/kind=review: Permission denied (os error 13)"
-            ),
-            "REPO_DENIED"
-        );
         #[cfg(unix)]
+        {
+            assert_eq!(code_of(scan(13)), "REPO_DENIED");
+            assert_eq!(code_of(scan(5)), "REPO_UNAVAILABLE");
+        }
         assert_eq!(
-            code_of(
-                "failed to scan `.canon/archive/kind=review`: IO error for operation on .canon/archive/kind=review: Input/output error (os error 5)"
-            ),
-            "REPO_UNAVAILABLE"
-        );
-        assert_eq!(
-            code_of(
+            code_of(StoreError::Policy(
                 "`.canon/ledger/kind=review/x.json` is a symlink; the store does not follow links"
-            ),
+                    .to_string()
+            )),
             "RECORD_CORRUPT"
         );
     }

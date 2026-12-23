@@ -494,7 +494,12 @@ by a brief review: the latest one of the brief's text as it is now, with
 raised it, by a reviewer and a session that wrote no version of the brief.
 Until then the violation names `canon reviews brief` and the round to
 record. Before the change ships, an edit of the brief or a later `revise`
-brings the report back; after it ships, neither does.
+brings the report back; after it ships, neither does. Only a ship canon can
+prove counts. When the history cannot tell, the change is judged as not
+shipped; where an older approval would otherwise settle the finding, the
+violation says why the ship cannot be told and which command could tell it
+(`git fetch --unshallow` in a shallow clone), and its `reason` in `--json` is
+`ship_unproven`.
 
 Findings on changes no in-scope subject has adopted do not block.
 

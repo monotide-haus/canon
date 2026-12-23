@@ -1103,3 +1103,62 @@ fn gate_self_approval_17_reviews_brief_corrupt_or_non_utf8_authors_and_stale_dig
     );
     assert_eq!(state(r), before);
 }
+
+/// The `actor` of the approved `change_state` record of the change `a`.
+fn approving_actor(r: &Path) -> Value {
+    tree(&r.join(".canon/ledger"))
+        .into_iter()
+        .filter(|(path, _)| path.contains("/kind=change_state/"))
+        .map(|(_, bytes)| serde_json::from_slice::<Value>(&bytes).unwrap())
+        .find(|record| record["change_id"] == "a" && record["state"] == "approved")
+        .expect("an approved change_state")["actor"]
+        .clone()
+}
+
+/// gate.self-approval.18 (0.61.6 F3): a delegated approval by another session stores that session on its record.
+#[test]
+fn gate_self_approval_18_a_delegated_approval_records_the_approving_session() {
+    let dir = repo();
+    let r = dir.path();
+    review(r, "a", "r3");
+    let out = approve(r, "o2", Some("s2"));
+    assert!(out.status.success(), "{}", text(&out));
+    let actor = approving_actor(r);
+    assert_eq!(actor["agent_id"], "o2", "{actor}");
+    assert_eq!(actor["session_id"], "s2", "{actor}");
+}
+
+/// gate.self-approval.19 (0.61.6 F3, failure path): the writer's session is refused under another actor name, and under
+/// another label while the harness names the session; neither writes anything.
+#[test]
+fn gate_self_approval_19_the_writers_session_is_refused_under_another_actor_or_label() {
+    let dir = repo();
+    let r = dir.path();
+    review(r, "a", "r3");
+    let before = state(r);
+    refused(
+        &approve(r, "o2", Some("s1")),
+        "DELEGATION_REQUIRED",
+        "SELF_APPROVAL",
+    );
+    let out = run_env(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--as",
+            "orchestrator",
+            "--actor",
+            "o2",
+            "--session",
+            "a-label",
+            "--delegated",
+            "--json",
+        ],
+        &[("PI_SESSION_ID", "s1")],
+    );
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert_eq!(error_of(&out, "code"), "INPUT_INVALID", "{}", text(&out));
+    assert_eq!(state(r), before, "nothing is written");
+}

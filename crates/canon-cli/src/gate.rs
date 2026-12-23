@@ -115,13 +115,18 @@ pub struct GateViolation<'a> {
     pub message: &'a str,
     /// The grep-stable wire line: `<class> <subject> — <message>`.
     pub line: String,
+    /// The name of the violation's reason, for a class that has several: a reader counts on it and never reads it back
+    /// out of `message`. `ship_unproven` is an `open-blocker` an older brief approval would settle, had the history
+    /// proven the ship.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<&'a str>,
 }
 
 /// A condition `canon gate check` reports without failing on it.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateAdvisory {
-    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `brief_overrides` or `unstored_attachments`.
+    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `brief_overrides` or `unstored_attachments`.
     pub kind: String,
     pub message: String,
     pub items: Vec<String>,
@@ -548,6 +553,25 @@ pub fn run_check(
         crate::say_raw!(json, "\nadvisory: {}\n", note);
         advisories.push(advisory("unmigrated_review", note, Vec::new()));
     }
+    // Only a plain check says what it left out: `--change` and `--diff` name what the caller wanted judged.
+    if diff.is_none() && change.is_none() {
+        let unjudged = crate::workflow::commands::unjudged_unsettled(&repo, &gate_context);
+        if !unjudged.is_empty() {
+            let named: Vec<String> = unjudged
+                .iter()
+                .take(5)
+                .map(|change| change.as_str().to_string())
+                .collect();
+            let message = format!(
+                "{} change(s) with unsettled workflow steps were not judged ({}{}); `canon gate check --change <id>` judges one",
+                unjudged.len(),
+                named.join(", "),
+                if unjudged.len() > named.len() { ", …" } else { "" }
+            );
+            crate::say_raw!(json, "\nadvisory: {}\n", message);
+            advisories.push(advisory("unjudged_workflows", message, named));
+        }
+    }
     let overrides = crate::brief::override_lines(&gate_context);
     crate::say_raw!(json, "{}", format_brief_overrides(&overrides));
     if !overrides.is_empty() {
@@ -643,12 +667,14 @@ pub fn run_check(
             subject: &v.subject,
             message: &v.detail,
             line: v.line(),
+            reason: v.reason.as_deref(),
         })
         .chain(remote.iter().map(|failure| GateViolation {
             class: failure.class,
             subject: failure.check,
             message: &failure.detail,
             line: format!("{} {} — {}", failure.class, failure.check, failure.detail),
+            reason: None,
         }))
         .collect();
     let count = violations.len();

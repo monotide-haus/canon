@@ -400,6 +400,25 @@ fn write_event(
                 .and_then(|s| s.event.clone())
                 .and_then(|id| ctx.events.iter().find(|e| e.event_id.to_string() == id));
             let Some(done) = done else {
+                // Parallel verifiers of one round: the first fail ended it, so the others have nothing left to do (#365).
+                let failed = current
+                    .filter(|s| s.status == StepStatus::Reopened)
+                    .and_then(|s| s.event.as_deref())
+                    .is_some_and(|done| super::progress::round_failed(&ctx.events, done));
+                if failed {
+                    return Err(super::define::refusal(
+                        "WORKFLOW_STEP_CONFLICT",
+                        "WORKFLOW_STEP_OUT_OF_ORDER",
+                        format!(
+                            "the round of step `{}` of `{}` in change `{}` already ended in a fail: nothing more is needed, and this verdict is not recorded",
+                            step.id,
+                            effective.workflow,
+                            change.as_str()
+                        ),
+                    )
+                    .field("/step")
+                    .hint(atip::Hint::text("do not retry: the step waits for whoever does it, and a new round opens when they record it done again")));
+                }
                 return Err(super::define::refusal(
                     "WORKFLOW_STEP_CONFLICT",
                     "WORKFLOW_STEP_OUT_OF_ORDER",
