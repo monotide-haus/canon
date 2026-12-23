@@ -1225,11 +1225,9 @@ impl Operations {
                 }
                 let mut answered = check_unread(folder.path, &call.input, &call.files)
                     .and_then(|()| self.spawn(folder, call));
-                if left_to_the_tip(call) {
-                    if let Ok(run) = &mut answered {
-                        if run.exit == 0 {
-                            name_the_tip(run, folder.commit, call.output);
-                        }
+                if let Ok(run) = &mut answered {
+                    if run.exit == 0 && left_to_the_tip(call) {
+                        name_the_tip(run, folder.commit, call.output);
                     }
                 }
                 let mut commit = keep && answered.as_ref().is_ok_and(|run| run.exit == 0);
