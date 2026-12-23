@@ -92,9 +92,9 @@ pub struct ChangeGetArgs {
     /// The change to read
     #[arg(id = "id", value_name = "ID", value_parser = crate::subject::parse_change_id)]
     pub change_id: ChangeId,
-    /// Freshness is judged for this revision
-    #[command(flatten)]
-    pub rev: crate::cli::RevArgs,
+    /// The commit whose code freshness is judged for, by its full id, in the place of HEAD and the working tree: read from git, so it need not be checked out
+    #[arg(long, value_name = "SHA", value_parser = crate::gate::parse_commit)]
+    pub rev: Option<String>,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
     #[arg(from_global)]
@@ -107,9 +107,9 @@ pub struct ChangeListArgs {
     /// Only the changes linked to this pull request
     #[arg(long, value_name = "N", value_parser = crate::cli::safe_min1)]
     pub pull_request: Option<u64>,
-    /// Freshness is judged for this revision
-    #[command(flatten)]
-    pub rev: crate::cli::RevArgs,
+    /// The commit whose code freshness is judged for, by its full id, in the place of HEAD and the working tree: read from git, so it need not be checked out
+    #[arg(long, value_name = "SHA", value_parser = crate::gate::parse_commit)]
+    pub rev: Option<String>,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
     #[command(flatten)]

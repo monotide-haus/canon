@@ -12,6 +12,7 @@ use canon_model::{
     paths, ChangeDecision, ChangeId, EvidenceRecord, EvidenceVerdict, Finding, FindingDisposition,
     Review,
 };
+use canon_store::code_commit;
 use canon_store::git::GitCall;
 use chrono::Utc;
 use schemars::JsonSchema;
@@ -195,6 +196,25 @@ pub struct BriefListReport {
 }
 
 impl Report for BriefListReport {}
+
+/// Lets the commit `--rev` names stand for the working tree and `HEAD`, for a command before it reads any code; refused
+/// (`INPUT_INVALID`) when the environment names another one.
+pub(crate) fn name_commit(rev: Option<&str>) -> Result<(), CliError> {
+    match rev.map(code_commit::name) {
+        Some(Err(other)) => Err(crate::cli_error::refused(
+            "INPUT_INVALID",
+            format!(
+                "--rev names another commit than {}, which names {other}",
+                code_commit::CODE_COMMIT_ENV
+            ),
+        )
+        .field("/rev")
+        .hint(atip::Hint::text(
+            "name the same commit in both, or in one of them",
+        ))),
+        _ => Ok(()),
+    }
+}
 
 /// A read the system refused: `REPO_DENIED`, `REPO_UNAVAILABLE` or `REPO_INVALID`, never an empty answer.
 pub(crate) fn read_failed(path: &str, error: &std::io::Error) -> CliError {
@@ -387,8 +407,6 @@ struct Freshly {
     repo: PathBuf,
     /// The code tree of the commit asked about.
     now: Option<String>,
-    /// The commit asked about is the one the code is read at, so the gate's own staleness rule answers for evidence.
-    gate_rule: bool,
     trees: BTreeMap<String, Option<String>>,
 }
 
@@ -427,7 +445,6 @@ impl Freshly {
         let commit = record.evidence_sha.as_ref().map(canon_model::Sha::as_str);
         let by_code = self.of(commit, record.code_tree.as_deref());
         if by_code == Freshness::Current
-            || !self.gate_rule
             || commit.is_none()
             || record.verification_verdict() != Some(EvidenceVerdict::Faithful)
         {
@@ -461,16 +478,16 @@ struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
-    fn open(repo: &'a Path, rev: &str) -> Result<Reader<'a>, CliError> {
+    fn open(repo: &'a Path) -> Result<Reader<'a>, CliError> {
         let ctx = crate::gate::checked_ctx(repo)?;
         let root = ctx.ledger_root.clone();
         let registry = canon_policy::SchemaRegistry::load();
         let ledger = GateContext::load(ctx, &registry, Utc::now())
             .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
-        let now =
-            crate::git_rev::code_tree(repo, (rev != crate::git_rev::DEFAULT_REV).then_some(rev))
-                .ok()
-                .map(|code| code.tree);
+        // The working tree, or the commit that stands for it ([`name_commit`]).
+        let now = crate::git_rev::code_tree(repo, None)
+            .ok()
+            .map(|code| code.tree);
         Ok(Reader {
             repo,
             ledger,
@@ -485,7 +502,6 @@ impl<'a> Reader<'a> {
             freshly: Freshly {
                 repo: repo.to_path_buf(),
                 now,
-                gate_rule: rev == crate::git_rev::DEFAULT_REV,
                 trees: BTreeMap::new(),
             },
         })
@@ -839,7 +855,7 @@ fn part<T>(name: &str, items: Vec<T>, damaged: Vec<String>, lines: &mut Vec<Stri
 /// of it reads.
 pub fn unreadable(repo: &Path, change: &ChangeId) -> Vec<String> {
     let read = change_dir(repo, change).and_then(|_| {
-        let mut reader = Reader::open(repo, crate::git_rev::DEFAULT_REV)?;
+        let mut reader = Reader::open(repo)?;
         let states = crate::scenario_state::local_states(repo);
         let scenarios = FlowScenarios::lazy(repo, &states);
         Ok(reader.view(change, &scenarios).unreadable)
@@ -849,28 +865,28 @@ pub fn unreadable(repo: &Path, change: &ChangeId) -> Vec<String> {
 
 /// The number of writes on record: the commits of the ref that holds the history of `.canon/`, when a server names one.
 fn revision(repo: &Path) -> Option<u64> {
-    let reference = std::env::var("CANON_RECORDS_REF").ok()?;
+    let reference = code_commit::records_ref()?;
     let counted = GitCall::new(repo)
-        .args(["rev-list", "--count", &reference, "--"])
+        .args(["rev-list", "--count", reference, "--"])
         .run()
         .ok()?;
     String::from_utf8(counted.stdout).ok()?.trim().parse().ok()
 }
 
 /// `meta.x-canon`: the revision of the records and the commit freshness was judged for.
-fn about(repo: &Path, rev: &str) -> Value {
+fn about(repo: &Path) -> Value {
     json!({ "x-canon": {
         "revision": revision(repo),
-        "commit": crate::git_rev::resolve_rev(repo, rev).ok(),
+        "commit": crate::git_rev::resolve_rev(repo, crate::git_rev::DEFAULT_REV).ok(),
     } })
 }
 
 /// The views of `changes`, and the ledger reading they share.
-fn views(repo: &Path, rev: &str, changes: &[ChangeId]) -> Result<Vec<ChangeView>, CliError> {
+fn views(repo: &Path, changes: &[ChangeId]) -> Result<Vec<ChangeView>, CliError> {
     if changes.is_empty() {
         return Ok(Vec::new());
     }
-    let mut reader = Reader::open(repo, rev)?;
+    let mut reader = Reader::open(repo)?;
     let states = crate::scenario_state::local_states(repo);
     let scenarios = FlowScenarios::lazy(repo, &states);
     Ok(changes
@@ -919,13 +935,13 @@ fn word(status: BriefStatus) -> &'static str {
 
 pub(crate) fn run_get(args: &ChangeGetArgs) -> u8 {
     let repo = resolve_repo_root(&args.repo);
-    let rev = args.rev.rev.as_str();
-    let view = change_dir(&repo, &args.change_id)
-        .and_then(|_| views(&repo, rev, std::slice::from_ref(&args.change_id)));
+    let view = name_commit(args.rev.as_deref())
+        .and_then(|()| change_dir(&repo, &args.change_id))
+        .and_then(|_| views(&repo, std::slice::from_ref(&args.change_id)));
     match view.map(|views| views.into_iter().next()) {
         Ok(Some(view)) => {
             if args.json {
-                crate::json_out::data_with_meta("changes get", &view, about(&repo, rev));
+                crate::json_out::data_with_meta("changes get", &view, about(&repo));
             } else {
                 human(&view);
             }
@@ -938,24 +954,24 @@ pub(crate) fn run_get(args: &ChangeGetArgs) -> u8 {
 
 pub(crate) fn run_list(args: &ChangeListArgs) -> u8 {
     let repo = resolve_repo_root(&args.repo);
-    let rev = args.rev.rev.as_str();
-    let listed = match args.pull_request {
-        Some(number) => crate::links::for_pull_request(&repo, number),
-        None => change_ids(&repo),
-    }
-    .and_then(|changes| {
-        crate::paging::paginate(
-            "changes list",
-            changes,
-            |change| change.as_str().to_string(),
-            &args.page.page(),
-        )
-    })
-    .and_then(|(changes, page)| Ok((views(&repo, rev, &changes)?, page)));
+    let listed = name_commit(args.rev.as_deref())
+        .and_then(|()| match args.pull_request {
+            Some(number) => crate::links::for_pull_request(&repo, number),
+            None => change_ids(&repo),
+        })
+        .and_then(|changes| {
+            crate::paging::paginate(
+                "changes list",
+                changes,
+                |change| change.as_str().to_string(),
+                &args.page.page(),
+            )
+        })
+        .and_then(|(changes, page)| Ok((views(&repo, &changes)?, page)));
     match listed {
         Ok((changes, page)) => {
             if args.json {
-                let mut meta = about(&repo, rev);
+                let mut meta = about(&repo);
                 meta["page"] = json!(page);
                 let report = ChangeListReport {
                     complete: changes.iter().all(|change| change.complete),
@@ -999,7 +1015,7 @@ pub(crate) fn run_briefs(args: &BriefListArgs) -> u8 {
             )
         })
         .and_then(|(changes, page)| {
-            let reader = Reader::open(&repo, crate::git_rev::DEFAULT_REV)?;
+            let reader = Reader::open(&repo)?;
             let mut complete =
                 reader.findings.damaged.is_empty() && reader.states.damaged.is_empty();
             let briefs = changes

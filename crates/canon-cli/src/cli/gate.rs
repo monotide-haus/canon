@@ -23,7 +23,7 @@ pub struct GateCheckArgs {
     #[arg(long, value_name = "N", value_parser = crate::cli::safe_min1)]
     pub pull_request: Option<u64>,
     /// The commit whose code is judged, by its full id, in the place of HEAD and the working tree: read from git, so it need not be checked out. For a pull request its head commit. One that is not in the repository is `unverifiable`
-    #[arg(long, value_name = "REV", value_parser = crate::gate::parse_commit)]
+    #[arg(long, value_name = "SHA", value_parser = crate::gate::parse_commit)]
     pub rev: Option<String>,
     /// Git revision range (`<base>..<head>`) whose changed paths activate `workflows.triggers` before shipping
     #[arg(long, value_name = "REF")]

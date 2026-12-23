@@ -314,9 +314,9 @@ fn last_writer(repo: &Path, path: &str) -> (Option<String>, Option<String>) {
     if let Some(write) = crate::write_log::last_of(repo, path) {
         return (Some(write.actor), Some(write.at.to_rfc3339()));
     }
-    let reference = std::env::var("CANON_RECORDS_REF").unwrap_or_else(|_| "HEAD".to_string());
+    let reference = canon_store::code_commit::records_ref().unwrap_or("HEAD");
     let logged = GitCall::new(repo)
-        .args(["log", "-1", "--format=%an%x09%aI", &reference, "--"])
+        .args(["log", "-1", "--format=%an%x09%aI", reference, "--"])
         .args([path])
         .run()
         .ok()
