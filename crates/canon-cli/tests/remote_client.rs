@@ -498,11 +498,16 @@ fn server_client_02_a_command_prints_what_it_prints_in_local_mode() {
     }
 }
 
-/// The actor and the session of each record of `kind` in the served folder, by the record's file.
+/// The actor and the session of each record of `kind` in the served folder, by the record's file; none before the first
+/// record of that kind.
 fn writers(folder: &Path, kind: &str) -> BTreeMap<String, (String, String)> {
     let ledger = folder.join(".canon/ledger").join(format!("kind={kind}"));
-    std::fs::read_dir(ledger)
-        .unwrap()
+    let entries = match std::fs::read_dir(&ledger) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return BTreeMap::new(),
+        Err(error) => panic!("{}: {error}", ledger.display()),
+    };
+    entries
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.extension().is_some_and(|end| end == "json"))
         .map(|path| {
