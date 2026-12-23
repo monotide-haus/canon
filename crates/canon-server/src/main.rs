@@ -125,6 +125,7 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
         code,
         operations,
     } = parts(config)?;
+    operations.check_canon()?;
     let identities = Arc::new(Identities::new(config));
     let web = config.sign_on.is_some().then(|| {
         Arc::new(Pages::new(
