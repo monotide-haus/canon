@@ -256,7 +256,9 @@ canon workflows retire add-login add-cart --workflow delivery@1.3.0 --successor 
   workflows verify` verifies the named workflow's own `done`.
 - A step with `verify` is done only once a passing `verify` follows its latest `done`. `independent: true` (the
   default when `verify` is set) refuses a verification from the session or actor of that `done`; `independent: false`
-  lets the doer verify.
+  lets the doer verify. canon compares the actor and session the caller gives and authenticates neither. Where a harness
+  sets its session variable, a different `--session` is refused. This stops a mistake, not intent: the same process can
+  set or unset the variable.
 - The events that hold a role are the `done` that settles a step now (awaiting verification included) and that `done`'s
   current passes: the latest, or each role's latest under `verify.mode: all`. An event that was replaced or reopened
   holds none, and what a write replaces or reopens is left out when that write is judged. A write that breaks no rule

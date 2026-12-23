@@ -422,7 +422,9 @@ spec_coverage:
   that session differs from every session on those evidence records. An
   agent cannot review its own attested work, under another id or from
   the same session. A record with no session never matches one, so
-  records written before sessions were recorded count by actor alone.
+  records written before sessions were recorded count by actor alone. canon
+  compares what each caller gave and authenticates no one: a process that names another actor, under a session it set
+  itself, passes. The rule stops a mistake, not intent.
 - **`block_on_findings`** — fail on open blocker findings (below).
 
 A malformed `require_review` (an unknown key, an unknown status, `null`,
