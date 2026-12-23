@@ -67,7 +67,7 @@ Step 1: The gate and the move to `shipped` ask for no step of the retired versio
 
 Step 2: `canon workflows status` shows the retirement with its target, reason, approver, writer and time, beside the old events and tags. Steps done under the old version do not count for the newer one.
 
-Step 3 (failure): A retirement never releases what a scale level or a trigger asks for. If the change is later judged to a level, or its diff fires a trigger, that names the old version, the gate asks for its steps again. Rules on how events were written, such as self-verification, still apply to the old events.
+Step 3 (failure): A retirement never releases what a scale level or a trigger asks for. If the change is later judged to a level, or its diff fires a trigger, that names the old version, the gate asks for its steps again. Rules on how events were written, such as self-verification, still apply to the old events. The newer version's rules on who may hold which role do not count them, nor do the old version's own: a retired version takes no record that could replace one.
 
 ### F3 After retiring
 
