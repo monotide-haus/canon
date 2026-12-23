@@ -11,6 +11,7 @@ Feature: server github
     When a change is linked to it, then a reviewer records a blocker, then the change is unlinked
     Then the canon check on its head commit says in turn that nothing was judged, pass, fail and that nothing was judged
     And it stays one check, which holds names of changes and scenarios and no text of a record
+    And no secret is in the server's log, its data folder or a git setting
 
   # canon: {"schema":1,"at":"2026-12-23T16:38:01Z","actor":{"agent_id":"srv-github","role":"planner"}}
   @subject:remote-mode
@@ -97,7 +98,6 @@ Feature: server github
     Given a server that has posted a check, and a pull request opened since then of which it heard nothing
     When its access to GitHub is about to end after an hour
     Then the new pull request gets its check, and no call to GitHub was made with an ended access
-    And no secret is in the server's log, its data folder or a git setting
 
   # canon: {"schema":1,"at":"2026-12-23T16:46:33Z","actor":{"agent_id":"srv-github","role":"planner"}}
   @subject:remote-mode

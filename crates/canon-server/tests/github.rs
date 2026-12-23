@@ -4,17 +4,25 @@
 
 #[path = "support/fixture.rs"]
 mod fixture;
+#[path = "support/git_host.rs"]
+mod git_host;
 
 use std::fs::{self, File};
 use std::io::{Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
+use canon_server::checks::{Checks, Gate};
+use canon_server::config::Config;
+use canon_server::github::App;
+use canon_server::run::{Code, Folder, Found, Placed, Records, Repository, StoreError, Writer};
 use fixture::{canon_binary, files, finding, Fixture, CHANGE, REPOSITORY};
+use git_host::Host;
 use ring::{hmac, signature};
 use serde_json::{json, Map, Value};
 
@@ -43,7 +51,7 @@ struct Held {
     tokens: Vec<i64>,
     /// Requests that came with an ended or unknown token.
     refused: usize,
-    /// How far the clock is ahead, as the server under test is told.
+    /// How far the clock is ahead.
     ahead: i64,
     /// Answers for the next calls that write a check run: a status and `Retry-After`.
     write_failures: Vec<(u16, Option<u64>)>,
@@ -89,6 +97,19 @@ fn is_the_app(token: &str, now: i64) -> bool {
 }
 
 impl Held {
+    /// Whether `token` is one of GitHub's that has not ended.
+    fn takes(&mut self, token: &str) -> bool {
+        let now = now() + self.ahead;
+        let holds = token
+            .strip_prefix(&format!("{TOKEN}_"))
+            .and_then(|number| self.tokens.get(number.parse::<usize>().ok()? - 1))
+            .is_some_and(|ends| now < *ends);
+        if !holds {
+            self.refused += 1;
+        }
+        holds
+    }
+
     /// The answer to one request: status, body, and headers.
     fn answer(
         &mut self,
@@ -123,12 +144,7 @@ impl Held {
                 _ => plain(404, json!({"message": "Not Found"})),
             };
         }
-        let holds = token
-            .strip_prefix(&format!("{TOKEN}_"))
-            .and_then(|number| self.tokens.get(number.parse::<usize>().ok()? - 1))
-            .is_some_and(|ends| now < *ends);
-        if !holds {
-            self.refused += 1;
+        if !self.takes(token) {
             return plain(401, json!({"message": "Bad credentials"}));
         }
         let (method, path) = call.split_once(' ').unwrap();
@@ -248,6 +264,7 @@ impl Github {
 struct Server {
     fixture: Fixture,
     github: Github,
+    _git: Host,
     child: Option<Child>,
     settings: PathBuf,
     url: String,
@@ -292,42 +309,53 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
+/// The settings file in `dir`, with the files it names: GitHub is on loopback by its two addresses.
+fn settings(dir: &Path, url: &str, api: &str, git: &str) -> PathBuf {
+    let write = |name: &str, text: &str| {
+        let path = dir.join(name);
+        fs::write(&path, text).unwrap();
+        path.display().to_string()
+    };
+    let settings = json!({
+        "url": url,
+        "data": dir.join("data"),
+        "canon": canon_binary(),
+        "owners": [{"name": "acme", "code": "github-app"}, {"name": "widgets", "code": "mirror"}],
+        "githubApp": {
+            "apiUrl": api,
+            "gitUrl": git,
+            "appIdFile": write("app-id", APP_ID),
+            "privateKeyFile": write("key.pem", &github_pem()),
+            "webhookSecretFile": write("webhook-secret", WEBHOOK_SECRET),
+            "webhookPath": WEBHOOK,
+        },
+        // nothing listens there: whoever asked it would fail
+        "mirror": {
+            "url": "http://127.0.0.1:1",
+            "usernameFile": write("username", "reader"),
+            "tokenFile": write("token", "the-mirror-token-of-this-test"),
+        },
+    });
+    PathBuf::from(write("settings.yaml", &settings.to_string()))
+}
+
 impl Server {
     /// The fixture moved into a server that reads `acme` through the app. Pull request 1 is open, and nothing is running.
     fn prepare() -> Server {
         let fixture = Fixture::new();
         let github = Github::start(vec![(1, fixture.reviewed.clone())]);
         let dir = fixture.scratch("server");
-        let write = |name: &str, text: &str| {
-            let path = dir.join(name);
-            fs::write(&path, text).unwrap();
-            path.display().to_string()
-        };
-        let url = format!("http://127.0.0.1:{}", free_port());
-        let settings = json!({
-            "url": url,
-            "data": dir.join("data"),
-            "canon": canon_binary(),
-            "owners": [{"name": "acme", "code": "github-app"}, {"name": "widgets", "code": "mirror"}],
-            "githubApp": {
-                "appIdFile": write("app-id", APP_ID),
-                "privateKeyFile": write("key.pem", &github_pem()),
-                "webhookSecretFile": write("webhook-secret", WEBHOOK_SECRET),
-                "webhookPath": WEBHOOK,
-            },
-            // nothing listens there: whoever asked it would fail
-            "mirror": {
-                "url": "http://127.0.0.1:1",
-                "usernameFile": write("username", "reader"),
-                "tokenFile": write("token", "the-mirror-token-of-this-test"),
-            },
+        let held = Arc::clone(&github.held);
+        let git = Host::start(fixture.hosts(), move |user, secret| {
+            user == "x-access-token" && held.lock().unwrap().takes(secret)
         });
-        write("clock", "0");
+        let url = format!("http://127.0.0.1:{}", free_port());
         let mut server = Server {
-            settings: PathBuf::from(write("settings.yaml", &settings.to_string())),
+            settings: settings(&dir, &url, &github.url, &git.url),
             log: dir.join("log"),
             fixture,
             github,
+            _git: git,
             child: None,
             url,
             token: String::new(),
@@ -355,10 +383,6 @@ impl Server {
         server
     }
 
-    fn clock(&self) -> PathBuf {
-        self.log.with_file_name("clock")
-    }
-
     fn command(&self, args: &[&str]) -> Command {
         let log = File::options()
             .create(true)
@@ -370,12 +394,6 @@ impl Server {
             .args(args)
             .arg("--config")
             .arg(&self.settings)
-            .env("CANON_SERVER_TEST_GITHUB_API", &self.github.url)
-            .env(
-                "CANON_SERVER_TEST_GITHUB_GIT",
-                format!("file://{}", self.fixture.hosts().display()),
-            )
-            .env("CANON_SERVER_TEST_CLOCK", self.clock())
             .stdin(Stdio::null())
             .stderr(log);
         command
@@ -785,25 +803,107 @@ fn server_github_05_a_pull_request_no_webhook_spoke_of_is_found_by_the_next_requ
     );
 }
 
+/// How far [`later`] is ahead of the system's clock.
+static AHEAD: AtomicI64 = AtomicI64::new(0);
+
+fn later() -> i64 {
+    now() + AHEAD.load(Ordering::SeqCst)
+}
+
+/// One repository whose commits are all there and whose gate has nothing to judge: what stands around the checks when
+/// only their clock is of interest.
+struct Around;
+
+impl Records for Around {
+    fn repositories(&self) -> Result<Vec<Repository>, StoreError> {
+        Repository::parse(REPOSITORY).map(|repository| vec![repository])
+    }
+
+    fn read(
+        &self,
+        _: &Repository,
+        _: &str,
+        _: &mut dyn FnMut(&Folder<'_>),
+    ) -> Result<u64, StoreError> {
+        Err(StoreError::NotFound)
+    }
+
+    fn write(
+        &self,
+        _: &Repository,
+        _: &str,
+        _: &Writer<'_>,
+        _: &str,
+        _: &[Placed],
+        _: &mut dyn FnMut(&Folder<'_>) -> bool,
+    ) -> Result<u64, StoreError> {
+        Err(StoreError::NotFound)
+    }
+}
+
+impl Code for Around {
+    fn ensure(&self, _: &Repository, _: &str) -> Result<Found, StoreError> {
+        Ok(Found::Found)
+    }
+
+    fn tip(&self, _: &Repository) -> Result<Option<String>, StoreError> {
+        Ok(None)
+    }
+}
+
+impl Gate for Around {
+    fn judge(&self, _: &Repository, input: Map<String, Value>) -> Result<Value, String> {
+        Ok(json!({"data": {"verdict": "none", "commit": input["rev"]}}))
+    }
+}
+
 #[test]
 fn server_github_09_after_an_hour_the_token_is_new_and_a_silent_repository_is_read_again() {
-    let server = Server::started();
-    server.wait_for(&server.fixture.reviewed, "success", "Nothing judged");
-    let tokens = || server.github.held().tokens.len();
-    let before = tokens();
-    let head = server.fixture.push_code(
-        &server.fixture.main,
-        "pub fn sign_out() {}\n",
-        "refs/pull/6/head",
+    let (first, second) = ("1".repeat(40), "2".repeat(40));
+    let github = Github::start(vec![(1, first.clone())]);
+    let dir = tempfile::tempdir().unwrap();
+    let file = settings(
+        dir.path(),
+        "http://127.0.0.1:1",
+        &github.url,
+        "http://127.0.0.1:1",
     );
-    server.github.held().pulls.push((6, head.clone()));
+    let config = Config::load(&file).unwrap();
+    let app = Arc::new(App::new(&config, later).unwrap());
+    let around = Arc::new(Around);
+    let checks = Checks::new(
+        Arc::clone(&app),
+        Arc::<Around>::clone(&around),
+        Arc::<Around>::clone(&around),
+        &config.url,
+    );
+    std::thread::spawn(move || checks.run(&*around));
+    let posted = |sha: &str| {
+        let started = Instant::now();
+        while github.check(sha).is_none() {
+            assert!(
+                started.elapsed() < Duration::from_mins(1),
+                "no check on {sha}"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    };
+    posted(&first);
+    assert_eq!(github.held().tokens.len(), 1);
+
     // 55 minutes: the token holds for five more, and nothing was heard of the repository
-    server.github.held().ahead = 55 * 60;
-    fs::write(server.clock(), "3300").unwrap();
-    server.wait_for(&head, "success", "Nothing judged");
-    assert_eq!(tokens(), before + 1);
-    // no request was ever sent with a token that had ended
-    assert_eq!(server.github.held().refused, 0);
+    {
+        let mut held = github.held();
+        held.pulls.push((6, second.clone()));
+        held.ahead = 55 * 60;
+        AHEAD.store(held.ahead, Ordering::SeqCst);
+    }
+    posted(&second);
+    let held = github.held();
+    assert_eq!(held.tokens.len(), 2);
+    assert_eq!(held.refused, 0, "a token that had ended was sent");
+    let shown = format!("{app:?}");
+    assert!(!shown.contains(TOKEN), "{shown}");
 }
 
 #[test]

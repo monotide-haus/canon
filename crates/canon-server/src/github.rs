@@ -26,7 +26,6 @@ use crate::code::{Credential, Credentials};
 use crate::config::{CodeSource, Config, GithubApp};
 use crate::run::Repository;
 
-const API: &str = "https://api.github.com";
 const API_VERSION: &str = "2022-11-28";
 /// How long one call may take.
 const ANSWER: Duration = Duration::from_secs(10);
@@ -44,34 +43,11 @@ const FAILED_FOR: Duration = Duration::from_secs(5);
 /// The pause after a rate limit that names none.
 const UNNAMED_PAUSE: i64 = 60;
 
-/// The time in unix seconds.
+/// The time in unix seconds: [`system_clock`], or a test's own.
 pub type Clock = fn() -> i64;
 
-/// The system's clock. A debug build adds the seconds in the file `CANON_SERVER_TEST_CLOCK` names, so that a test moves
-/// the time of the real server; a release build has no such variable.
 pub fn system_clock() -> i64 {
-    let now = chrono::Utc::now().timestamp();
-    #[cfg(debug_assertions)]
-    {
-        let ahead = std::env::var_os("CANON_SERVER_TEST_CLOCK")
-            .and_then(|path| std::fs::read_to_string(path).ok())
-            .and_then(|text| text.trim().parse::<i64>().ok());
-        if let Some(ahead) = ahead {
-            return now + ahead;
-        }
-    }
-    now
-}
-
-/// Where GitHub's API is; a debug build takes `CANON_SERVER_TEST_GITHUB_API` instead.
-fn api() -> String {
-    #[cfg(debug_assertions)]
-    {
-        if let Ok(test) = std::env::var("CANON_SERVER_TEST_GITHUB_API") {
-            return test.trim_end_matches('/').to_string();
-        }
-    }
-    API.to_string()
+    chrono::Utc::now().timestamp()
 }
 
 /// Why GitHub gave no answer that can be used. No text here holds a secret.
@@ -209,7 +185,7 @@ impl App {
             .build()
             .into();
         Some(App {
-            api: api(),
+            api: files.api_url.clone(),
             files,
             places: config
                 .owners
@@ -694,6 +670,7 @@ mod tests {
         let link = |host: &str| {
             format!("<{host}/x?page=1>; rel=\"prev\", <{host}/x?page=3>; rel=\"next\"")
         };
+        const API: &str = "https://api.github.com";
         assert_eq!(next_page(&link(API), API).as_deref(), Some("/x?page=3"));
         assert_eq!(next_page(&link("https://elsewhere.example"), API), None);
         assert_eq!(
