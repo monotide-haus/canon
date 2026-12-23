@@ -100,12 +100,16 @@ pub fn archived_evidence(ctx: &GateContext) -> &[EvidenceRecord] {
 
 /// The archive's declared evidence records that can name `scenario`, for a write that asks about one scenario (#374): the
 /// files under that scenario's name and the task-keyed ones, whose bodies may name it. The names are listed once per context
-/// and no other file is opened; a context that already holds the whole archive answers from it. A record naming another
-/// scenario may be among them. As [`archived_evidence`], an archive that cannot be listed or read contributes none.
+/// and no other file is opened; a context that already holds the whole archive, or that judges every record and so reads it
+/// whole anyway, answers from it. A record naming another scenario may be among them. As [`archived_evidence`], an archive
+/// that cannot be listed or read contributes none.
 pub fn archived_evidence_naming<'a>(
     ctx: &'a GateContext,
     scenario: &ScenarioId,
 ) -> Cow<'a, [EvidenceRecord]> {
+    if ctx.judges_every_record() {
+        return Cow::Borrowed(archived_evidence(ctx));
+    }
     if let Some(archive) = ctx.built_archive() {
         return Cow::Borrowed(&archive.records);
     }
@@ -166,12 +170,21 @@ pub fn scenario_history<'a>(ctx: &'a GateContext, scenario: &Scenario) -> Vec<&'
 }
 
 /// What [`archived_evidence`] caches: read the archive and drop what the
-/// ledger would have refused or classed as audit.
+/// ledger would have refused or classed as audit. A context that judges every
+/// record holds what is made here and nothing else of the files; any other
+/// keeps them as read, so a later question of the process opens none again.
 pub(crate) fn read_archive(ctx: &GateContext) -> Vec<EvidenceRecord> {
-    let Ok(Some(read)) = ctx.records().archive(RecordKind::Evidence) else {
+    let records = ctx.records();
+    if !ctx.judges_every_record() && records.archive(RecordKind::Evidence).is_err() {
         return Vec::new();
-    };
-    declared(&read.records)
+    }
+    let mut found = Vec::new();
+    match records.archive_each(RecordKind::Evidence, |raw| {
+        found.extend(declared(std::slice::from_ref(raw)));
+    }) {
+        Ok(()) => found,
+        Err(_) => Vec::new(),
+    }
 }
 
 /// `records` less what the ledger would have refused or classed as audit.

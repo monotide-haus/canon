@@ -293,6 +293,11 @@ pub(crate) fn collect_violations(
     change: Option<&ChangeId>,
     judge_records: bool,
 ) -> Vec<canon_gate::Violation> {
+    // A release check also judges the original text of the archived evidence: it is read, and so held, before a rule
+    // makes its typed form of it, so no file is opened twice. What cannot be read is reported with the other damage.
+    if release {
+        let _ = gate_context.records().archive(RecordKind::Evidence);
+    }
     let checks = canon_gate::check_set(release);
     // An index the `.feature` edits are not in grades specs that no longer
     // exist (0.16 M6): fail closed, one violation per unrefreshable root.

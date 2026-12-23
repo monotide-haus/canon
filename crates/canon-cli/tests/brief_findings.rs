@@ -9,9 +9,11 @@
 mod hermetic;
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, ExitCode, Output};
 
+use canon_store::git_tier::{reads_under, FileStamp};
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
+use clap::Parser as _;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tempfile::TempDir;
@@ -560,6 +562,76 @@ fn gate_brief_findings_01_the_gate_status_and_a_refused_move_name_the_brief_revi
         "the refusal gives the gate's message: {error}"
     );
     assert!(!error.to_string().contains("canon evidence"), "{error}");
+}
+
+/// The record files under `dir`, each given the age it has in a repository in use: a file written in the last seconds
+/// ([`FileStamp::SETTLE`]) is read again each time, whoever asks.
+fn settled_records(dir: &Path) -> usize {
+    let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
+    std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .map(|path| {
+            if path.is_dir() {
+                return settled_records(&path);
+            }
+            if path.extension().is_none_or(|extension| extension != "json") {
+                return 0;
+            }
+            std::fs::File::options()
+                .write(true)
+                .open(path)
+                .unwrap()
+                .set_modified(written)
+                .unwrap();
+            1
+        })
+        .sum()
+}
+
+/// Scenario `ledger.unread.06`: a brief review is asked after the ledger is judged, and a release check judges the archived
+/// text too; neither opens an archived record a second time. No round cap is declared, so only the blocker asks.
+#[test]
+fn ledger_unread_06_the_gate_opens_each_archived_record_once_when_a_brief_review_is_asked() {
+    // A fixture each: what one check read, this process would not open again for the other.
+    for more in [&[][..], &["--release"]] {
+        let (fixture, _) = fixed_brief_blocker();
+        let repo = fixture.repo();
+        // A second review of the scenario moves the first to the archive.
+        ok(
+            repo,
+            &[
+                "reviews",
+                "scenario",
+                SCENARIOS[0],
+                "--project",
+                "root",
+                "--original-spec-ref",
+                "docs/design.md",
+                "--actor",
+                "scenario-reviewer",
+                "--role",
+                "reviewer",
+                "--session",
+                "s-scenario-reviewer",
+            ],
+        );
+        waits_for_review(repo, 2);
+        let archive = repo.join(".canon/archive");
+        assert!(
+            archive.join("kind=review").is_dir(),
+            "an archived review is there to be asked for"
+        );
+        let records = settled_records(&archive);
+        let line = ["canon", "gate", "check", "--json", "--repo"]
+            .into_iter()
+            .chain([repo.to_str().unwrap()])
+            .chain(more.iter().copied());
+        let before = reads_under(&archive).files;
+        let code = canon_cli::run::run(canon_cli::cli::Cli::try_parse_from(line).unwrap());
+        assert_eq!(code, ExitCode::FAILURE, "the blocker is open: {more:?}");
+        assert_eq!(reads_under(&archive).files - before, records, "{more:?}");
+    }
 }
 
 /// F1, failure: while no author record carries the fixed brief, the gate and status name `canon briefs attribute` before the review.

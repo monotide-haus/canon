@@ -2,6 +2,12 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.62.2
+
+### Fixed
+
+- `canon gate check` opens each archived record once and no longer holds a second copy of an archived test result, or a whole record of a past migration or approval, so it uses less memory on a repository with a long history (`canon-0-62-2-fewer-reads`, #374). Its verdict, messages and exit code are as before.
+
 ## 0.62.1 (2026-12-24)
 
 A command searches the git history of briefs at most once, and later commands only what is new (`canon-0-62-1-history-walk`, #401). If 0.62.0 is slow in a repository with many branches, this release is for you.
