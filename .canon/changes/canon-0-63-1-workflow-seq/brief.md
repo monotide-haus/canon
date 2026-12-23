@@ -78,3 +78,5 @@ Read on this host: one repository holds 9 such pairs in one change, among 2,838 
 ## Out of scope
 
 - Writers who never saw each other and took different numbers: their order stays by number. Only a verification names what it read.
+
+Approved: journey 2026-12-23T17:43:39Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAHZVG941R1ZZ5HMEF1ATBFW)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHZVG941R1ZZ5HMEF1ATBFW) (code tree c31e7b53a6355d03730c0ff00fa8db5494fd9be4) (brief sha256:4dedf381853055b7a17a293ef4f4d43f74564758a90426d8bf6367297017f9a0)
