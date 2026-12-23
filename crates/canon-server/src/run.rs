@@ -43,6 +43,9 @@ const ROLES: [&str; 4] = ["planner", "implementer", "reviewer", "orchestrator"];
 /// The collections whose records name the commit they were made on.
 const COMMIT_BOUND: [&str; 3] = ["evidence", "findings", "reviews"];
 
+/// The operations whose `pullRequest` argument asks about a pull request.
+const PULL_REQUEST_OPERATIONS: [&str; 2] = ["gate.check", "changes.list"];
+
 /// One repository the server serves: `<owner>/<name>`, lowercase, safe as two path segments.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Repository {
@@ -872,6 +875,9 @@ impl Operations {
         }
         permit(&call, facts)?;
         check_paths(&call, facts)?;
+        if PULL_REQUEST_OPERATIONS.contains(&call.operation) {
+            name_pull_request(call.repository, &mut call.input)?;
+        }
         let commit = self.commit(&call, facts)?;
         if !facts.takes_key {
             call.input.remove("idempotencyKey");

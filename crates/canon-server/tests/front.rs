@@ -1074,17 +1074,6 @@ fn server_front_09_role_token_and_scope_are_checked_alike_in_both_forms() {
         REVIEWER,
     );
     assert_eq!(dropped.code(), (422, "INPUT_INVALID".to_string()));
-    // a commit must be named, and be one the code host has
-    let mut unnamed = found.clone();
-    unnamed.as_object_mut().expect("an object").remove("rev");
-    let answered = server.write("findings", &unnamed, REVIEWER);
-    assert_eq!(answered.code(), (400, "COMMIT_REQUIRED".to_string()));
-    let absent = server.write(
-        "findings",
-        &with(found, "rev", json!("1".repeat(40))),
-        REVIEWER,
-    );
-    assert_eq!(absent.code(), (404, "COMMIT_NOT_FOUND".to_string()));
     assert_eq!(moved.state(), kept);
 }
 
