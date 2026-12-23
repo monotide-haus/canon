@@ -14,7 +14,6 @@ path = "src/lib.rs"
 [features]
 # Builds the man-page generator (`cargo run -p canon-cli --features man --example canon-man -- <dir>`); packaging only.
 man = ["dep:clap_mangen"]
-remote-fake = []
 
 [[example]]
 name = "canon-man"

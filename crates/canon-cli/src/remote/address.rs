@@ -196,7 +196,7 @@ fn refuse_old_copy(root: &Path) -> Result<(), CliError> {
         format!("`{shown}` is a local copy of records that canon's remote mode before 0.63 made, and it may hold records that never reached a server; nothing was sent, and nothing in it was touched"),
     )
     .hint(atip::Hint::text(format!(
-        "the records are the files under `{shown}` and the commits of `{shown}/.git`: bring them in with `canon-server import` on the server, check them there, then move `{shown}` out of this folder and run the command again"
+        "the records are the files under `{shown}` and the commits of `{shown}/.git`. `git -C {shown} status` and `git -C {shown} log --branches --not --remotes` show the ones only this folder has: commit them and push them to the old git host, because `canon-server import --repository <owner>/<name> --records <git url>` reads that host and not this folder. Once the server has them, move `{shown}` out of this folder and run the command again"
     ))))
 }
 
