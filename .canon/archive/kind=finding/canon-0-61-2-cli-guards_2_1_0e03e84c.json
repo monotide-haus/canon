@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "signer0615",
+    "role": "reviewer",
+    "session_id": "01a2a075-86bc-74ec-87c4-2389af8a52ae"
+  },
+  "at": "2026-12-23T02:24:07.021951173Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-2-cli-guards",
+  "code_tree": "242159a5e66351d7ae68c014c7b8081923d3e6e5",
+  "digest": "sha256:5b1c3bc04298712f403ac2a66ec04d9d5a08a44bed56582b3ba29110aa29f560",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "  @workflow.branches.01",
+    "prefix": "flow:canon-0-61-2-cli-guards.F1\n",
+    "suffix": "\n  Scenario: Two required separa"
+  },
+  "file_ref": ".canon/specs/kind=feature/area=workflow/branches.feature:8",
+  "introduced_by": "dc84f9250a879b3a3f645aa124f7fca10a2574cb",
+  "kind": "finding",
+  "review_id": "01MAG9THWVXNBASGH79WNFX4ZR",
+  "reviewed_sha": "dc84f9250a879b3a3f645aa124f7fca10a2574cb",
+  "reviewer": "signer0615",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "F1 has no canon proof: workflow.branches.01-08 have no evidence and no review, and the gate is silent because the subject workflows is still proposed; their eight tests are not among the 63 cases of CI run 51213244134",
+  "worktree_dirty": false
+}

@@ -26,7 +26,8 @@
 //! moved: the spec (`spec`, and which kind of digest), the evidence
 //! (`evidence`), or the pin itself being of the pre-0.23 kind
 //! (`unmigrated`): a review pinned to evidence record ids says nothing the
-//! gate can compare, so it does not count until `canon migrate` rewrites it.
+//! gate can compare, so it does not count until `canon migrate` rewrites it,
+//! which it does only for one it can show is still current.
 
 use std::collections::BTreeSet;
 
@@ -226,7 +227,7 @@ pub struct Drift {
     /// The latest evidence's verdict or checks are not the pinned ones.
     pub evidence: bool,
     /// The pin is of the pre-0.23 kind (evidence record ids, or none at
-    /// all), which the gate cannot compare: `canon migrate` rewrites it.
+    /// all), which the gate cannot compare: it does not count.
     pub unmigrated: bool,
 }
 

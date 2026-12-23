@@ -546,7 +546,7 @@
       "additionalProperties": false
     },
     "ReviewsSection": {
-      "description": "`reviews:` (0.61). Strict: an unknown key, a missing `max_rounds` or one that is not a whole number of at least 1 is\na malformed section, which the gate reports and the two round-taking write commands refuse.",
+      "description": "`reviews:` (0.61). Strict: an unknown key, a missing `max_rounds` or one that is not a whole number of at least 1, and\na `since` that names no time or a time later than now are each a malformed section, which the gate reports and the two round-taking write commands refuse.",
       "type": "object",
       "properties": {
         "max_rounds": {
@@ -554,6 +554,14 @@
           "type": "integer",
           "format": "uint32",
           "minimum": 1
+        },
+        "since": {
+          "description": "The cap's start time (0.61.5): a date `YYYY-MM-DD` (00:00 UTC of that day) or an RFC 3339 date-time with `Z` or an\noffset, not later than now. Only a round recorded at or after it can break the cap, and a stage's limit is the\nlarger of `max_rounds` and one past the highest round recorded before it. Untyped so a number, a `null` and an\nunknown word are each refused by name.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "additionalProperties": false,

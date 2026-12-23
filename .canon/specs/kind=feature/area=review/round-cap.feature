@@ -100,3 +100,80 @@ Feature: review round-cap
     Given an existing repository whose policy has no reviews section
     When canon migrate runs
     Then the policy gains no reviews section and its digest is unchanged
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:28Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:review-attestation
+  @case:happy
+  @flow:canon-0-61-4-review-cap-since.F1
+  @review.round-cap.11
+  Scenario: Rounds recorded before the start time never break the cap
+    Given plan review rounds 4 to 7 recorded with no cap, and a policy that then caps rounds at 3
+    When `reviews.since` is set to now and `canon gate check` runs
+    Then the four rounds reported without the start time are no longer reported
+    And a later round past the limit is reported until the start time is moved past it
+    And the policy `canon init` writes has no start time
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:29Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:review-attestation
+  @case:failure
+  @flow:canon-0-61-4-review-cap-since.F1
+  @review.round-cap.12
+  Scenario: An unusable start time is one violation and refuses both writes
+    Given a start time that is not a time, does not exist, has no offset, is empty or lies in the future
+    When `canon gate check`, `canon reviews brief` and `canon findings create` run
+    Then the gate reports one review-round-cap violation and both writes are refused with nothing written
+    And editing the start time of an approved policy fails the gate until a human approves the policy again
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:29Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:review-attestation
+  @case:happy
+  @flow:canon-0-61-4-review-cap-since.F2
+  @review.round-cap.13
+  Scenario: A stage ends at the cap or one past its highest earlier round
+    Given a cap of 3 and stages that reached round 2, 3 and 5 before the start time
+    When findings are recorded at rounds 3, 4 and 6 of those stages
+    Then each is written and the next round is refused as over the cap
+    And round 7 of the last stage is written with an escalation and nothing is reported
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:30Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:review-attestation
+  @case:failure
+  @flow:canon-0-61-4-review-cap-since.F2
+  @review.round-cap.14
+  Scenario: Rounds past the limit, backward rounds and unneeded escalations are refused
+    Given a cap of 3 and a stage that reached round 5 before the start time, and a new change
+    When rounds 7 and 4 without escalation, round 6 with an escalation, and round 4 of the new change are recorded
+    Then each is refused with nothing written, the round 7 refusal naming the limit 6
+    And closing an old finding changes no limit: round 7 is still refused and round 6 is written
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:31Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:review-attestation
+  @case:edge
+  @flow:canon-0-61-4-review-cap-since.F2
+  @review.round-cap.15
+  Scenario: The delegation hint and canon context follow the start time
+    Given a delegated brief approval, a cap of 3 and a plan stage that reached round 5 before the start time
+    When the brief changes and `canon briefs get` runs, at round 6 and again at round 7
+    Then the hint asks for round 6 without an escalation and for round 7 with one
+    And `canon context` shows the start time beside the cap
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:31Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:review-attestation
+  @case:happy
+  @flow:canon-0-61-4-review-cap-since.F3
+  @review.round-cap.16
+  Scenario: A round past the cap recorded since the start time is reported and blocks shipping
+    Given a new change whose round 4 was recorded after the start time while the policy had no cap
+    When the cap is restored, `canon gate check` runs and the subject is moved to shipped
+    Then the gate reports that round and the move is refused for the round cap
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:32Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:review-attestation
+  @case:failure
+  @flow:canon-0-61-4-review-cap-since.F3
+  @review.round-cap.17
+  Scenario: An unreadable old version of a finding is reported and refuses the next round
+    Given a closed finding whose archived first version cannot be read
+    When a start time is set, `canon gate check` runs and another finding is recorded
+    Then the gate reports the change, and the write is refused as a corrupt record with nothing written
+    And without a start time the cap does not read that version

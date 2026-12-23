@@ -215,3 +215,80 @@ Feature: canon migrate
     Then the revert restores the old briefs, the old digests and the old reviews byte for byte
     And a revert is refused naming the file when a brief, an approval or a review version changed since the migrate, and writes nothing
     And the next run finishes a stopped one, and the revert then restores every original
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:24Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:record-format
+  @case:happy
+  @flow:canon-0-61-4-migrate-truth.F1
+  @authoring.migrate.26
+  Scenario: A clone lacking history is refused until the named commands complete it
+    Given a shallow, a one-branch and a blob-filtered clone that lack the commit old reviews were made at
+    When `canon migrate` previews in each
+    Then each is refused with no file changed, naming the scenarios and the git commands for that clone and saying a fresh full clone works
+    And after those commands each preview lists the same reviews as a full clone
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:25Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:record-format
+  @case:failure
+  @flow:canon-0-61-4-migrate-truth.F1
+  @authoring.migrate.27
+  Scenario: A tree-filtered clone is refused even with the plan digest of a full clone
+    Given a tree-filtered clone and the plan digest a full clone previewed
+    When `canon migrate` is previewed, then committed with that digest
+    Then both are refused and the preview names `git fetch --refetch --no-filter origin`
+    And after that command the preview lists the same reviews as a full clone
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:25Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:record-format
+  @case:edge
+  @flow:canon-0-61-4-migrate-truth.F1
+  @authoring.migrate.28
+  Scenario: Without a full remote the refusal gives a way through that leaves the reviews unchecked
+    Given a shallow clone with no remote, and a clone whose remote is itself shallow
+    When `canon migrate` is run, and run again after the named git commands
+    Then it is refused both times, the hint saying to move the checkout's `.git` out of the checkout
+    And with `.git` moved out, the run lists every old review as cannot check and rewrites none
+    And once `.git` is back, `canon gate check` still reports the scenario as unreviewed
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:26Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:record-format
+  @case:happy
+  @flow:canon-0-61-4-migrate-truth.F2
+  @authoring.migrate.29
+  Scenario: A full clone pins only the unchanged old review and lists the rest
+    Given a full clone with three old reviews: one of an unchanged scenario, one of a changed scenario and one of a commit nobody has
+    When `canon migrate` is previewed and committed
+    Then the preview, as text and JSON, lists the other two with scenario, reviewer, time and reason, and names `git fetch <remote> <commit>` for the missing commit
+    And only the unchanged review is pinned and counts, and the others are left as they were
+    And a later run lists the same two again
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:26Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:record-format
+  @case:failure
+  @flow:canon-0-61-4-migrate-truth.F2
+  @authoring.migrate.30
+  Scenario: A shallow clone is not refused for history that decides nothing
+    Given shallow clones that hold every reviewed commit they must read, or where newer evidence or another current review settles the answer
+    When `canon migrate` previews
+    Then none is refused, and each preview lists the old reviews it leaves with their reason
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:26Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:record-format
+  @case:happy
+  @flow:canon-0-61-4-migrate-truth.F5
+  @authoring.migrate.31
+  Scenario: The commit before a migration lists a wrongly pinned review
+    Given a migrated repository where a review of a changed scenario was pinned without being checked, so it counts
+    When `canon migrate` previews in a worktree of the commit before the migration
+    Then the preview lists that review as scenario changed
+    And a new review by the same reviewer takes its place as the one the gate judges
+
+  # canon: {"schema":1,"at":"2026-12-23T00:09:27Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:record-format
+  @case:failure
+  @flow:canon-0-61-4-migrate-truth.F5
+  @authoring.migrate.32
+  Scenario: An incomplete clone's preview of the commit before a migration is refused
+    Given a migrated repository cloned without the reviewed history
+    When `canon migrate` previews in a worktree of the commit before the migration
+    Then it is refused instead of answering

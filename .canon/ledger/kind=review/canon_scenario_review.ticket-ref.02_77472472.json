@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "signer0615",
+    "role": "reviewer",
+    "session_id": "01a2a075-86bc-74ec-87c4-2389af8a52ae"
+  },
+  "at": "2026-12-23T02:10:47.942154758Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "242159a5e66351d7ae68c014c7b8081923d3e6e5",
+  "digest": "sha256:0fbaf370d27d18240374ebc8ade06c45b990c1f17cc88d024f8351c5e1289dc7",
+  "kind": "review",
+  "pin": "dc84f9250a879b3a3f645aa124f7fca10a2574cb",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:review_ticket_ref_02_a_small_gt_ticket_is_recorded_in_capitals"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "54163533c1cf4766faa5da6938f131b141779270623d3a95535c5c53aef5e9d7",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-61-5-ticket-notation/brief.md"
+  },
+  "review_id": "01MAGAMP0GFT9XT3PKVEYBAQ21",
+  "reviewer": "signer0615",
+  "scenario_id": "review.ticket-ref.02",
+  "schema": 3,
+  "worktree_dirty": false
+}

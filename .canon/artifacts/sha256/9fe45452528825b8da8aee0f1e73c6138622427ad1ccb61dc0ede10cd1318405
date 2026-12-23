@@ -1,0 +1,84 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="nextest-run" tests="63" skipped="0" failures="0" errors="0" uuid="f628efa5-fcef-4cb1-8ef2-d5419ef99265" timestamp="2026-12-23T00:59:15.414+00:00" time="52.681">
+    <testsuite name="canon-cli::atip_optionspelling" tests="5" skipped="0" errors="0" failures="0">
+        <testcase name="atip_optionspelling_01_the_schema_name_typed_as_an_option_is_answered_with_its_spelling" classname="canon-cli::atip_optionspelling" timestamp="2026-12-23T00:59:15.419+00:00" time="0.652" />
+        <testcase name="atip_optionspelling_04_paging_arguments_listed_by_name_are_typed_as_named" classname="canon-cli::atip_optionspelling" timestamp="2026-12-23T00:59:15.419+00:00" time="1.579" />
+        <testcase name="atip_optionspelling_05_a_word_that_names_no_argument_of_the_command_is_refused_as_before" classname="canon-cli::atip_optionspelling" timestamp="2026-12-23T00:59:16.072+00:00" time="1.723" />
+        <testcase name="atip_optionspelling_03_every_option_entry_states_an_accepted_spelling_and_no_operand_does" classname="canon-cli::atip_optionspelling" timestamp="2026-12-23T00:59:15.419+00:00" time="4.856" />
+        <testcase name="atip_optionspelling_02_every_command_answers_each_schema_name_with_its_option" classname="canon-cli::atip_optionspelling" timestamp="2026-12-23T00:59:15.419+00:00" time="8.529" />
+    </testsuite>
+    <testsuite name="canon-cli::brief_findings" tests="19" skipped="0" errors="0" failures="0">
+        <testcase name="gate_brief_findings_02_an_unattributed_brief_is_attributed_first" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:17.796+00:00" time="8.211" />
+        <testcase name="gate_brief_findings_03_past_the_round_cap_the_message_names_the_escalation" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:20.276+00:00" time="6.192" />
+        <testcase name="gate_brief_findings_01_the_gate_status_and_a_refused_move_name_the_brief_review" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:16.998+00:00" time="9.573" />
+        <testcase name="gate_brief_findings_04_an_independent_approve_settles_every_blocker_of_the_change" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:23.949+00:00" time="5.092" />
+        <testcase name="gate_brief_findings_05_an_approve_recorded_before_the_close_settles_it" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:26.007+00:00" time="4.400" />
+        <testcase name="gate_brief_findings_06_an_approve_settles_it_on_a_brief_with_no_author_record" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:26.468+00:00" time="4.400" />
+        <testcase name="gate_brief_findings_07_new_evidence_settles_it_without_an_approve" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:26.572+00:00" time="4.714" />
+        <testcase name="gate_brief_findings_08_after_the_ship_an_edit_or_a_revise_reopens_nothing" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:29.042+00:00" time="5.539" />
+        <testcase name="gate_brief_findings_10_an_approve_of_the_findings_own_round_does_not_settle_it" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:30.869+00:00" time="4.369" />
+        <testcase name="gate_brief_findings_09_an_authors_approve_does_not_settle_it" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:30.407+00:00" time="4.847" />
+        <testcase name="gate_brief_findings_11_a_later_revise_reopens_it" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:31.286+00:00" time="4.812" />
+        <testcase name="gate_brief_findings_12_the_owners_approval_alone_does_not_settle_it" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:34.581+00:00" time="4.225" />
+        <testcase name="gate_brief_findings_13_an_edit_before_the_ship_reopens_it_until_a_round_3_approve" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:35.238+00:00" time="5.385" />
+        <testcase name="gate_brief_findings_15_a_blocker_naming_no_review_waits_for_new_evidence" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:36.098+00:00" time="5.247" />
+        <testcase name="gate_brief_findings_14_what_cannot_be_read_settles_nothing_and_new_evidence_still_does" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:35.254+00:00" time="6.571" />
+        <testcase name="gate_brief_findings_16_a_blocker_naming_a_scenario_review_waits_for_new_evidence" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:38.807+00:00" time="6.106" />
+        <testcase name="gate_brief_findings_17_a_brief_review_blocker_naming_a_scenario_asks_its_evidence_alone" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:40.623+00:00" time="5.982" />
+        <testcase name="gate_brief_findings_18_a_blocker_whose_review_does_not_read_waits_for_new_evidence" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:41.345+00:00" time="5.536" />
+        <testcase name="gate_brief_findings_19_a_finding_evidence_settled_is_never_reported_again" classname="canon-cli::brief_findings" timestamp="2026-12-23T00:59:41.826+00:00" time="6.361" />
+    </testsuite>
+    <testsuite name="canon-cli::ledger_migrate" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="ledger_migrate_13_stale_and_uncheckable_reviews_are_left_and_listed" classname="canon-cli::ledger_migrate" timestamp="2026-12-23T00:59:44.913+00:00" time="1.323" />
+    </testsuite>
+    <testsuite name="canon-cli::migrate_pins" tests="10" skipped="0" errors="0" failures="0">
+        <testcase name="authoring_migrate_27_a_tree_filtered_clone_refuses_a_full_clones_plan_digest" classname="canon-cli::migrate_pins" timestamp="2026-12-23T00:59:46.605+00:00" time="2.516" />
+        <testcase name="authoring_migrate_26_a_clone_lacking_history_is_refused_until_the_named_commands_complete_it" classname="canon-cli::migrate_pins" timestamp="2026-12-23T00:59:46.236+00:00" time="3.239" />
+        <testcase name="authoring_migrate_28_without_a_full_remote_the_hint_gives_a_way_through" classname="canon-cli::migrate_pins" timestamp="2026-12-23T00:59:46.881+00:00" time="3.577" />
+        <testcase name="authoring_migrate_29_a_full_clone_pins_only_the_unchanged_review_and_lists_the_rest" classname="canon-cli::migrate_pins" timestamp="2026-12-23T00:59:48.187+00:00" time="3.002" />
+        <testcase name="authoring_migrate_30_a_shallow_clone_is_not_refused_for_history_that_decides_nothing" classname="canon-cli::migrate_pins" timestamp="2026-12-23T00:59:49.121+00:00" time="3.004" />
+        <testcase name="authoring_migrate_31_the_commit_before_a_migration_lists_a_wrongly_pinned_review" classname="canon-cli::migrate_pins" timestamp="2026-12-23T00:59:49.476+00:00" time="2.966" />
+        <testcase name="authoring_migrate_32_an_incomplete_clones_preview_of_the_old_commit_is_refused" classname="canon-cli::migrate_pins" timestamp="2026-12-23T00:59:50.459+00:00" time="2.192" />
+        <testcase name="gate_check_110_a_current_old_review_is_led_to_migrate_which_pins_it" classname="canon-cli::migrate_pins" timestamp="2026-12-23T00:59:51.190+00:00" time="2.154" />
+        <testcase name="gate_check_96_a_moved_root_is_searched_at_its_former_path_and_only_for_its_own_project" classname="canon-cli::migrate_pins" timestamp="2026-12-23T00:59:52.441+00:00" time="1.251" />
+        <testcase name="gate_check_93_a_review_that_cannot_be_checked_is_left_and_listed" classname="canon-cli::migrate_pins" timestamp="2026-12-23T00:59:52.125+00:00" time="1.834" />
+    </testsuite>
+    <testsuite name="canon-cli::record_format_058a" tests="5" skipped="0" errors="0" failures="0">
+        <testcase name="review_ticket_ref_05_an_approval_relayed_from_a_gt_ticket_reads_back_and_passes_the_gate" classname="canon-cli::record_format_058a" timestamp="2026-12-23T00:59:52.651+00:00" time="1.368" />
+        <testcase name="review_ticket_ref_07_the_older_relay_ref_shapes_are_recorded_as_given" classname="canon-cli::record_format_058a" timestamp="2026-12-23T00:59:53.692+00:00" time="1.148" />
+        <testcase name="review_ticket_ref_06_a_small_gt_relay_ref_is_recorded_in_capitals" classname="canon-cli::record_format_058a" timestamp="2026-12-23T00:59:53.344+00:00" time="1.682" />
+        <testcase name="review_ticket_ref_11_a_stored_malformed_ticket_source_is_reported_as_an_invalid_source" classname="canon-cli::record_format_058a" timestamp="2026-12-23T00:59:54.019+00:00" time="1.419" />
+        <testcase name="review_ticket_ref_08_a_malformed_ticket_relay_ref_is_refused_and_nothing_is_written" classname="canon-cli::record_format_058a" timestamp="2026-12-23T00:59:53.959+00:00" time="3.494" />
+    </testsuite>
+    <testsuite name="canon-cli::record_format_058b" tests="6" skipped="0" errors="0" failures="0">
+        <testcase name="format_idempotency_01_a_repeated_request_says_so_and_prints_no_key" classname="canon-cli::record_format_058b" timestamp="2026-12-23T00:59:54.841+00:00" time="0.694" />
+        <testcase name="format_idempotency_02_a_conflicting_request_is_refused_and_the_key_is_printed_nowhere" classname="canon-cli::record_format_058b" timestamp="2026-12-23T00:59:55.026+00:00" time="0.809" />
+        <testcase name="format_migrate_03_the_record_lists_each_record_the_run_left_on_disk_at_its_digest" classname="canon-cli::record_format_058b" timestamp="2026-12-23T00:59:55.439+00:00" time="0.498" />
+        <testcase name="format_migrate_04_an_ignored_record_is_migrated_but_neither_listed_nor_counted" classname="canon-cli::record_format_058b" timestamp="2026-12-23T00:59:55.536+00:00" time="1.001" />
+        <testcase name="format_migrate_06_in_remote_mode_the_records_repository_decides_what_is_ignored" classname="canon-cli::record_format_058b" timestamp="2026-12-23T00:59:55.938+00:00" time="0.734" />
+        <testcase name="format_migrate_05_a_stopped_and_resumed_run_lists_what_an_unbroken_run_lists" classname="canon-cli::record_format_058b" timestamp="2026-12-23T00:59:55.836+00:00" time="1.769" />
+    </testsuite>
+    <testsuite name="canon-cli::review_pins" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="review_add_106_the_gate_names_only_the_review_that_clears_a_scenario" classname="canon-cli::review_pins" timestamp="2026-12-23T00:59:56.537+00:00" time="2.554" />
+    </testsuite>
+    <testsuite name="canon-cli::review_round_cap" tests="13" skipped="0" errors="0" failures="0">
+        <testcase name="review_round_cap_11_rounds_recorded_before_the_start_time_never_break_the_cap" classname="canon-cli::review_round_cap" timestamp="2026-12-23T00:59:56.672+00:00" time="3.053" />
+        <testcase name="review_round_cap_13_a_stage_ends_at_the_cap_or_one_past_its_highest_earlier_round" classname="canon-cli::review_round_cap" timestamp="2026-12-23T00:59:57.605+00:00" time="3.999" />
+        <testcase name="review_round_cap_15_the_delegation_hint_and_the_context_follow_the_start_time" classname="canon-cli::review_round_cap" timestamp="2026-12-23T00:59:59.725+00:00" time="2.015" />
+        <testcase name="review_round_cap_12_an_unusable_start_time_is_one_violation_and_refuses_both_writes" classname="canon-cli::review_round_cap" timestamp="2026-12-23T00:59:57.454+00:00" time="4.323" />
+        <testcase name="review_round_cap_14_rounds_past_the_limit_backward_rounds_and_unneeded_escalations_are_refused" classname="canon-cli::review_round_cap" timestamp="2026-12-23T00:59:59.092+00:00" time="3.561" />
+        <testcase name="review_round_cap_16_a_round_past_the_cap_recorded_since_the_start_is_reported_and_blocks_shipping" classname="canon-cli::review_round_cap" timestamp="2026-12-23T01:00:01.604+00:00" time="1.115" />
+        <testcase name="review_round_cap_17_an_unreadable_old_version_of_a_finding_is_reported_and_refuses_the_write" classname="canon-cli::review_round_cap" timestamp="2026-12-23T01:00:01.741+00:00" time="1.602" />
+        <testcase name="review_ticket_ref_01_a_round_past_the_cap_is_written_with_a_gt_ticket_by_both_commands" classname="canon-cli::review_round_cap" timestamp="2026-12-23T01:00:01.777+00:00" time="2.130" />
+        <testcase name="review_ticket_ref_02_a_small_gt_ticket_is_recorded_in_capitals" classname="canon-cli::review_round_cap" timestamp="2026-12-23T01:00:02.653+00:00" time="2.173" />
+        <testcase name="review_ticket_ref_09_closing_a_finding_keeps_an_older_ticket_reference" classname="canon-cli::review_round_cap" timestamp="2026-12-23T01:00:03.907+00:00" time="1.811" />
+        <testcase name="review_ticket_ref_04_a_malformed_ticket_escalation_is_refused_and_nothing_is_written" classname="canon-cli::review_round_cap" timestamp="2026-12-23T01:00:03.343+00:00" time="3.771" />
+        <testcase name="review_ticket_ref_10_records_with_older_spellings_read_without_being_rewritten" classname="canon-cli::review_round_cap" timestamp="2026-12-23T01:00:04.826+00:00" time="2.620" />
+        <testcase name="review_ticket_ref_03_the_older_escalation_shapes_are_recorded_as_given" classname="canon-cli::review_round_cap" timestamp="2026-12-23T01:00:02.719+00:00" time="5.376" />
+    </testsuite>
+    <testsuite name="canon-cli::subject" tests="3" skipped="0" errors="0" failures="0">
+        <testcase name="gate_check_40_an_old_review_does_not_count_and_every_surface_names_what_clears_it" classname="canon-cli::subject" timestamp="2026-12-23T01:00:05.718+00:00" time="0.769" />
+        <testcase name="gate_check_40_the_gate_refuses_a_verifying_subject_whose_review_predates_pinning" classname="canon-cli::subject" timestamp="2026-12-23T01:00:06.488+00:00" time="0.490" />
+        <testcase name="review_add_61_the_guard_and_status_judge_a_review_that_predates_pinning_as_the_gate_does" classname="canon-cli::subject" timestamp="2026-12-23T01:00:06.980+00:00" time="0.858" />
+    </testsuite>
+</testsuites>

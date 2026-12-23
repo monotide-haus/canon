@@ -1,4 +1,4 @@
-description: "0.30 F2 + 0.23 D6 + 0.58b F1: in a 0.29 repo the write is refused (LAYOUT_MIGRATION_REQUIRED) and `gate check` refuses (MIGRATION_REQUIRED), then `canon migrate` renames the 0.29 ledger and pins the review in pass 1; after pass 1, commands still refuse with MIGRATION_REQUIRED until the 0.58b format cutover runs in pass 2"
+description: "0.30 F2 + 0.23 D6 + 0.58b F1: in a 0.29 repo the write is refused (LAYOUT_MIGRATION_REQUIRED) and `gate check` refuses (MIGRATION_REQUIRED), then `canon migrate` renames the 0.29 ledger in pass 1 and leaves the review it cannot check (its commit is not in the repository), listing it; after pass 1, commands still refuse with MIGRATION_REQUIRED until the 0.58b format cutover runs in pass 2"
 steps:
   - args: [subjects, move, cart, --to, verifying]
     exit: 2
@@ -6,7 +6,7 @@ steps:
     exit: 2
   - args: [migrate]
     exit: 0
-  - args: [migrate, --commit, --plan-digest, "sha256:0abcaa9660b27fcd2b2bd5a5bdbb7423e071b11fc22412260b906068b2c4c441"]
+  - args: [migrate, --commit, --plan-digest, "sha256:6aac13ce8a357be36abb81e5d1dd211de26c20515fa93e9b21090fd79a2dbd5d"]
     exit: 0
   - args: [subjects, move, cart, --to, verifying]
     exit: 2

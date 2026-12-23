@@ -427,8 +427,8 @@ fn atip_optionforms_01_an_instant_in_any_rfc_3339_spelling_is_one_payload_and_th
     );
     // Both approval-payload leaves and the two commands that record the time read it as the same date-time: the parser is one.
     let (utc, offset) = (
-        canon_cli::timestamp::parse_date_time("2030-01-01T10:00:00Z"),
-        canon_cli::timestamp::parse_date_time("2030-01-01T19:00:00+09:00"),
+        canon_model::timestamp::parse_date_time("2030-01-01T10:00:00Z"),
+        canon_model::timestamp::parse_date_time("2030-01-01T19:00:00+09:00"),
     );
     assert_eq!(utc.expect("a date-time"), offset.expect("a date-time"));
 }
@@ -884,11 +884,11 @@ fn atip_optionforms_07_the_date_options_take_a_full_date_or_a_date_time_and_a_da
     }
     // A date is that day's UTC midnight: the same instant as the date-time, and what a deferral records.
     assert_eq!(
-        canon_cli::timestamp::parse("2030-01-01").expect("a date"),
-        canon_cli::timestamp::parse("2030-01-01T00:00:00Z").expect("a date-time")
+        canon_model::timestamp::parse("2030-01-01").expect("a date"),
+        canon_model::timestamp::parse("2030-01-01T00:00:00Z").expect("a date-time")
     );
     assert_eq!(
-        canon_cli::timestamp::parse("2030-01-01")
+        canon_model::timestamp::parse("2030-01-01")
             .expect("a date")
             .to_rfc3339(),
         "2030-01-01T00:00:00+00:00"
@@ -1219,8 +1219,8 @@ fn atip_optionforms_12_the_table_of_values_inside_and_outside_each_domain_agrees
         );
         // The parser of the value.
         let parsed = match *option {
-            "approval-at" => canon_cli::timestamp::parse_date_time(value).is_ok(),
-            _ => canon_cli::timestamp::parse(value).is_ok(),
+            "approval-at" => canon_model::timestamp::parse_date_time(value).is_ok(),
+            _ => canon_model::timestamp::parse(value).is_ok(),
         };
         assert_eq!(parsed, *taken, "the parser of `--{option}` and {value:?}");
     }
@@ -1239,14 +1239,14 @@ fn atip_optionforms_12_the_table_of_values_inside_and_outside_each_domain_agrees
             "the pattern is the spelling: {value}"
         );
         assert!(
-            canon_cli::timestamp::parse_date_time(value).is_err(),
+            canon_model::timestamp::parse_date_time(value).is_err(),
             "{value}"
         );
-        assert!(canon_cli::timestamp::parse(value).is_err(), "{value}");
+        assert!(canon_model::timestamp::parse(value).is_err(), "{value}");
     }
     assert!(
         admits("query", "since", &json!("2026-02-30"))
-            && canon_cli::timestamp::parse("2026-02-30").is_err()
+            && canon_model::timestamp::parse("2026-02-30").is_err()
     );
     // The seeded faults: a command that declares another domain for the same option fails the sweep, by option and command.
     let real: Vec<Value> = docs().into_iter().cloned().collect();
@@ -1593,7 +1593,7 @@ fn atip_daterefusals_01_a_leap_second_is_refused_in_every_place_and_the_second_b
         assert_taken(&payload_args(at), "/approvalAt");
     }
     // A date alone has no second.
-    canon_cli::timestamp::parse("2030-01-01").expect("a date alone has no second");
+    canon_model::timestamp::parse("2030-01-01").expect("a date alone has no second");
 }
 
 #[test]
@@ -1624,7 +1624,7 @@ fn atip_daterefusals_02_a_date_a_time_or_an_offset_that_does_not_exist_is_refuse
             }
         }
     }
-    canon_cli::timestamp::parse("2028-02-29").expect("a day of the calendar");
+    canon_model::timestamp::parse("2028-02-29").expect("a day of the calendar");
 }
 
 #[test]

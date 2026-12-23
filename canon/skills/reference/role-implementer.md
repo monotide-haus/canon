@@ -449,7 +449,9 @@ canon evidence add --input '[{"scenario":"auth.login.01","class":"test-run","ref
 7. **After a fix or a chore, record again only where the code changed.**
    A blocker the reviewer closed `fixed` is not done until the scenarios it
    names (the whole suite when it names none) have evidence newer than the
-   close. An approved chore asks for new evidence only on the scenarios whose
+   close. A blocker of a brief review that names no scenario is the exception:
+   the gate names `canon reviews brief`, another session's approving review of
+   the brief settles it, and you record nothing. An approved chore asks for new evidence only on the scenarios whose
    latest evidence was recorded on a different `codeTree` than the current
    code (`code.exclude` in `canon.yaml` decides what is not code; the default
    is `docs/**` and `*.md`). A docs-only chore needs its change-level review
