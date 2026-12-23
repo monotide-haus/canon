@@ -1,5 +1,5 @@
 import { InlineCode, Prose } from "@rhodeve/rhei-ui";
-import { inline, parseBody, type Inline, type Section } from "./briefs-render";
+import { inline, leadIn, parseBody, type Inline, type Section } from "./briefs-render";
 
 /** Runs of brief text as text nodes, with the bold and code marks the brief subset has. */
 function Runs({ text }: { text: Inline[] }) {
@@ -47,20 +47,24 @@ export function BriefSection({ section, lang }: { section: Section; lang: string
       {/* A sub-heading of the brief reads under its section's heading. */}
       <Prose lang={lang} className="[&_h4]:text-muted-foreground">
         {section.key === "flow" && section.steps.length > 0 ? (
-          <ol>
-            {section.steps.map((step, index) => (
-              <li key={index} data-step={step.id}>
-                <strong>{step.id}</strong>{" "}
-                <Runs
-                  text={inline(
-                    step.text.startsWith(step.id)
-                      ? step.text.slice(step.id.length).trimStart()
-                      : step.text,
-                  )}
-                />
-              </li>
-            ))}
-          </ol>
+          <>
+            {/* What the section says before its first step belongs to no step. */}
+            <Body lines={leadIn(section)} />
+            <ol>
+              {section.steps.map((step, index) => (
+                <li key={index} data-step={step.id}>
+                  <strong>{step.id}</strong>{" "}
+                  <Runs
+                    text={inline(
+                      step.text.startsWith(step.id)
+                        ? step.text.slice(step.id.length).trimStart()
+                        : step.text,
+                    )}
+                  />
+                </li>
+              ))}
+            </ol>
+          </>
         ) : (
           <Body lines={section.body} />
         )}
