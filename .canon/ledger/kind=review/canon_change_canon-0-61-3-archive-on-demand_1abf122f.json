@@ -1,0 +1,28 @@
+{
+  "activity": "change-review",
+  "actor": {
+    "agent_id": "sign0613",
+    "role": "reviewer",
+    "session_id": "sign0613-review-20261223"
+  },
+  "at": "2026-12-22T23:02:38.372300244Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-3-archive-on-demand",
+  "code_tree": "4a4efbda97e69072475cea8ea55f66c1a57c1286",
+  "digest": "sha256:d257802a66e120aa2740256ab9cff1d0e0779c2b359e67654dc092fdc0c695dc",
+  "kind": "review",
+  "pin": "3e4eaeb42f3abe8767341072573ddbc91773c3e4",
+  "pins": {
+    "checks": [],
+    "scenario_digest": "207705b148917b7c14e2344014b5c88be0fa179d1ae09296a005f8382515ecf7",
+    "scenario_digest_scope": "brief"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-61-3-archive-on-demand/brief.md"
+  },
+  "review_id": "01MAFZW5149A44NMQCACR4T8WV",
+  "reviewer": "sign0613",
+  "schema": 3,
+  "worktree_dirty": false
+}

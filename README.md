@@ -85,7 +85,9 @@ Approvals are a human's answer, an agent's record of that answer (`--relayed-via
 the owner writes a `delegation:` entry in `.canon/policy.yaml` (valid only while a human has approved the policy), an
 independent reviewer records a plan review of the brief (`canon reviews brief <ID>`), and the agent role the entry names approves
 with `canon briefs approve --delegated` once the latest review is an `approve` with no open blocker finding. The `Approved:`
-line says it was delegated, to which role and actor, under which policy and after which review; canon cannot tell that the
+line says it was delegated, to which role and actor, under which policy and after which review. Since 0.61.3 an entry may say
+`requires: approver-reading` instead: the agent role reads the brief itself and approves it with its own `--note`, with no plan
+review. With a review, canon cannot tell that the
 reviewer was a separate session, only that the actor ids differ. Since 0.53 an entry may be scoped with `kinds`, `untouched` (against the
 brief's frontmatter `touches`) and `when` (a CEL expression over the brief's `Change` record: `record.change_id` and `record.subject_ids`);
 a brief outside the scope is refused with `DELEGATION_REQUIRED` and a `SCOPE_*` reason, and a human approves it.

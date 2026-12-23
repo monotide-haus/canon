@@ -284,13 +284,13 @@ fn typed<T: serde::de::DeserializeOwned>(
 /// Every blob the records bind, with why (the module doc's list), and what the plan read to know it.
 fn read_bindings(context: &GateContext, keep_days: Option<u64>) -> Result<Bindings, CliError> {
     // The gate reads only what it can: a record it cannot read is a binding it would miss.
-    if let Some(violation) = context.violations.first() {
+    if let Some(violation) = context.every_violation().next() {
         return Err(unreadable(
             "the evidence ledger",
             format!(
                 "{} ({} problem(s) in all)",
                 problem(violation),
-                context.violations.len()
+                context.every_violation().count()
             ),
         ));
     }

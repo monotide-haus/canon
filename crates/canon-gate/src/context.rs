@@ -145,6 +145,9 @@ pub struct GateContext {
     pub findings: Vec<Finding>,
     pub strategy_items: Vec<canon_model::StrategyItem>,
     pub preservation_events: Vec<canon_model::PreservationEvent>,
+    /// The read problems of the ledger's own records. The archive's and the overlays' are
+    /// [`GateContext::deferred_violations`]: what reports or fails on every problem reads
+    /// [`GateContext::every_violation`].
     pub violations: Vec<EvidenceViolation>,
     /// Read problems from the corpus kinds above, each tagged with the
     /// kind it was read as, kept OUT of `violations` deliberately.
@@ -257,8 +260,8 @@ impl GateContext {
             .collect();
         violations.extend(blocking_corpus.into_iter().map(|(_, violation)| violation));
 
-        // 0.58a F1: also verify remaining closed-kind dirs in ledger, committed archive records,
-        // and namespaced overlay records carrying a JCS `digest`.
+        // 0.58a F1: also verify the remaining closed-kind dirs of the ledger. The archive and the overlays wait for
+        // a reader ([`GateContext::deferred_violations`]).
         for extra_kind in [
             RecordKind::Task,
             RecordKind::Run,
@@ -278,34 +281,6 @@ impl GateContext {
                     }
                 }
             }
-        }
-        if let Some(archive_root) = canon_store::archive::archive_root_of(&ctx.ledger_root) {
-            if archive_root.is_dir() {
-                let archive_tier = GitTier::new(&archive_root);
-                // An archive that cannot be scanned (an unreadable directory, a symlink) is reported, never a clean
-                // scan: its records are history some rules judge (PR 323 AR-1).
-                match archive_tier.scan_corpus() {
-                    Ok(scan) => {
-                        for v in scan.violations {
-                            if matches!(
-                                v.class,
-                                canon_model::FailureClass::RecordDigestMismatch
-                                    | canon_model::FailureClass::RecordMalformed
-                            ) {
-                                violations.push(v);
-                            }
-                        }
-                    }
-                    Err(e) => violations.push(EvidenceViolation::new(
-                        canon_model::FailureClass::RecordMalformed,
-                        archive_root.display().to_string(),
-                        format!("the archive cannot be scanned: {e}"),
-                    )),
-                }
-            }
-        }
-        if let Ok(overlay_violations) = tier.verify_overlay_digests() {
-            violations.extend(overlay_violations);
         }
         Ok(Self {
             ctx,
