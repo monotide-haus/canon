@@ -1,0 +1,44 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "reviewer-0623-3",
+    "role": "reviewer",
+    "session_id": "01a2a339-b9e2-72e6-a6c7-19084af570ce"
+  },
+  "at": "2026-12-23T18:33:24.930037467Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "05669522f712d8252a7b23b4250ee75ef1ceb6b7",
+  "digest": "sha256:1fe86c3fff46466460ef3839f40503c359fb2c0d2b41b2f79da073a007582969",
+  "kind": "review",
+  "pin": "0662a9b875d542eff16cf0d0b2b4fc80bc85a7e3",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:canonical_check_and_doctor_report_legacy_codex_remnant_with_fix",
+          "junit:canonical_codex_projects_agents_skill_with_frontmatter_and_sidecars",
+          "junit:canonical_legacy_codex_migration_keeps_files_the_lock_does_not_prove",
+          "junit:canonical_legacy_codex_migration_keeps_user_files_and_is_idempotent",
+          "junit:canonical_legacy_codex_migration_never_deletes_through_a_symlinked_legacy_dir",
+          "junit:canonical_legacy_codex_migration_removes_emptied_skills_dir_but_keeps_codex_root",
+          "junit:install_materializes_claude_and_codex_and_lock",
+          "junit:skills_install_50_codex_is_detected_from_codex_never_from_agents_alone"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "ba5d0dba0ffe3a4268a8802f6add98411f2b258d98fb234f351cbcff858d4129",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/specs/kind=feature/area=skills/install.feature"
+  },
+  "review_id": "01MAJ2VX62404MBD2SP9REDMW6",
+  "reviewer": "reviewer-0623-3",
+  "reviewer_harness": "omp",
+  "scenario_id": "skills.install.08",
+  "schema": 3,
+  "worktree_dirty": false
+}
