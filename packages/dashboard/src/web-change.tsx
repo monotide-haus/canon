@@ -252,7 +252,7 @@ export function ChangePage({
   repository: string;
   me: Me;
   change: ChangeView;
-  onApproved: () => void;
+  onApproved: () => Promise<void>;
 }) {
   const open = openFindings(change.findings.items).length + change.brief.blockers.length;
   const approved = change.status === "approved";

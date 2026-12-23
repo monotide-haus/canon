@@ -24,6 +24,34 @@ function Body({ lines }: { lines: string[] }) {
           <Runs text={block.text} />
         </h4>
       );
+    if (block.kind === "table")
+      return (
+        // a table wider than a phone scrolls in its own frame
+        <div key={index} className="overflow-x-auto">
+          <table>
+            <thead>
+              <tr>
+                {block.head.map((cell, at) => (
+                  <th key={at}>
+                    <Runs text={cell} />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.rows.map((row, at) => (
+                <tr key={at}>
+                  {row.map((cell, column) => (
+                    <td key={column}>
+                      <Runs text={cell} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
     const List = block.ordered ? "ol" : "ul";
     return (
       <List key={index}>

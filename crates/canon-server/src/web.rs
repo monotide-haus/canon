@@ -32,6 +32,29 @@ const CLICK_NOTE: &str = "Approved on the web";
 /// What the pages load: everything from this server, and no page of another may frame them.
 const CONTENT_POLICY: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
+/// What a browser shows for a page asked without a good sign-on; no colour of its own.
+const SIGNED_OUT: &str = concat!(
+    "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">",
+    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+    "<meta name=\"color-scheme\" content=\"light dark\"><title>canon</title></head>",
+    "<body style=\"font-family: system-ui, sans-serif; margin: 1.5rem\">",
+    "<p>Sign in again to go on.</p><p><a href=\"\">Reload</a></p></body></html>",
+);
+
+/// [`CONTENT_POLICY`] for a page, which may also run its own inline scripts, named by their hashes: the theme is set
+/// before the first paint.
+fn page_policy(html: &str) -> String {
+    let mut policy = format!("{CONTENT_POLICY}; script-src 'self'");
+    let scripts = html.split("<script>").skip(1);
+    for (script, _) in scripts.filter_map(|rest| rest.split_once("</script>")) {
+        let hash = ring::digest::digest(&ring::digest::SHA256, script.as_bytes());
+        policy.push_str(" 'sha256-");
+        policy.push_str(&base64::engine::general_purpose::STANDARD.encode(hash));
+        policy.push('\'');
+    }
+    policy
+}
+
 /// The pages and their calls.
 #[derive(Debug)]
 pub struct Pages {
@@ -233,7 +256,13 @@ impl Pages {
         };
         match std::fs::read(&path) {
             Ok(bytes) => {
+                let policy = asset
+                    .is_none()
+                    .then(|| page_policy(&String::from_utf8_lossy(&bytes)));
                 let mut answer = response(200, content_type(name), bytes);
+                if let Some(policy) = policy {
+                    set(&mut answer, "Content-Security-Policy", policy);
+                }
                 if asset.is_some() {
                     // the name holds a hash of the content
                     set(
@@ -451,7 +480,14 @@ impl Web for Pages {
     ) -> WebResponse {
         let caller = match self.identities.identify(target, headers) {
             Ok(caller) => caller,
-            Err(failure) => return refused(&failure),
+            Err(failure) => {
+                let wants_page =
+                    header(headers, "Accept").is_some_and(|accept| accept.contains("text/html"));
+                if wants_page && failure.code() == "AUTHENTICATION_REQUIRED" {
+                    return response(401, "text/html; charset=utf-8", SIGNED_OUT.into());
+                }
+                return refused(&failure);
+            }
         };
         let path = target.split(['?', '#']).next().unwrap_or_default();
         let Some(rest) = path.strip_prefix("/web") else {
@@ -493,6 +529,17 @@ impl Web for Pages {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_may_run_its_own_inline_script_and_no_other() {
+        let policy = page_policy("<html><script>a</script></html>");
+        assert!(
+            policy.ends_with(
+                "; script-src 'self' 'sha256-ypeBEsobvcr6wjGzmiPcTaeG7/gUfE5yuYB3ha/uSLs='"
+            ),
+            "{policy}"
+        );
+    }
 
     #[test]
     fn the_origin_has_no_path_and_no_default_port() {

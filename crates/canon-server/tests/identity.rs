@@ -8,7 +8,7 @@ mod fixture;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::{BufRead as _, BufReader};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
@@ -164,6 +164,14 @@ impl Issuer {
     }
 }
 
+/// A change whose brief waits for approval, with the severity and words of each open finding on it.
+struct Waiting<'a> {
+    change: &'a str,
+    title: &'a str,
+    brief: &'a str,
+    findings: &'a [(&'a str, &'a str)],
+}
+
 /// The settings and data of one server, with the issuer it trusts.
 struct Setup {
     dir: TempDir,
@@ -177,6 +185,11 @@ impl Setup {
 
     /// Settings whose sign-on keys are at `jwks`; the test's issuer when `None`.
     fn with_jwks(jwks: Option<String>) -> Setup {
+        Setup::at(URL, None, jwks)
+    }
+
+    /// Settings of a server whose own address is `url` and whose pages are `pages`; a stand-in page when `None`.
+    fn at(url: &str, pages: Option<&Path>, jwks: Option<String>) -> Setup {
         let dir = tempfile::tempdir().expect("a folder");
         let issuer = Issuer::new();
         let at = |name: &str| dir.path().join(name);
@@ -187,10 +200,10 @@ impl Setup {
         std::fs::write(at("token"), "secret").expect("a file");
         // YAML takes JSON
         let settings = json!({
-            "url": URL,
+            "url": url,
             "data": at("data"),
             "canon": canon_binary(),
-            "web": at("web"),
+            "web": pages.map_or_else(|| at("web"), Path::to_path_buf),
             "owners": [{"name": "acme", "code": "mirror"}],
             "mirror": {"url": "http://127.0.0.1:9", "usernameFile": at("username"), "tokenFile": at("token")},
             "signOn": {"header": "X-Id-Token", "emailHeader": EMAIL.0, "issuer": format!("{}/person", issuer.url),
@@ -243,8 +256,12 @@ impl Setup {
     }
 
     fn start(&self) -> Server {
+        self.start_on("127.0.0.1:0")
+    }
+
+    fn start_on(&self, listen: &str) -> Server {
         let mut child = self
-            .command(&["serve", "--listen", "127.0.0.1:0"])
+            .command(&["serve", "--listen", listen])
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .spawn()
@@ -272,22 +289,47 @@ impl Setup {
 
     /// Move the fixture into the server's data, with one more change whose brief waits.
     fn import(&self) -> Fixture {
+        self.import_with(&[])
+    }
+
+    /// [`Setup::import`] with the changes of `more` waiting too.
+    fn import_with(&self, more: &[Waiting<'_>]) -> Fixture {
         let fixture = Fixture::new();
         let work = fixture.work();
-        let planner = |operation: &str, input: Value| {
-            let (code, answer) = canon(&work, &[], operation, "planner", "plan", &input);
+        let run = |operation: &str, role: &str, actor: &str, input: Value| {
+            let (code, answer) = canon(&work, &[], operation, role, actor, &input);
             assert_eq!(code, 0, "canon {operation}: {answer}");
         };
-        planner(
-            "changes.create",
-            json!({"id": WAITING, "subject": "sign-in", "title": "Signing out", "actor": "plan"}),
-        );
-        std::fs::write(
-            work.join(format!(".canon/changes/{WAITING}/brief.md")),
-            BRIEF,
-        )
-        .expect("write the brief");
-        planner("briefs.attribute", json!({"id": WAITING}));
+        let first = Waiting {
+            change: WAITING,
+            title: "Signing out",
+            brief: BRIEF,
+            findings: &[],
+        };
+        for waiting in std::iter::once(&first).chain(more) {
+            let change = waiting.change;
+            run(
+                "changes.create",
+                "planner",
+                "plan",
+                json!({"id": change, "subject": "sign-in", "title": waiting.title, "actor": "plan"}),
+            );
+            std::fs::write(
+                work.join(format!(".canon/changes/{change}/brief.md")),
+                waiting.brief,
+            )
+            .expect("write the brief");
+            run("briefs.attribute", "planner", "plan", json!({"id": change}));
+            for (seq, (severity, summary)) in (1..).zip(waiting.findings) {
+                run(
+                    "findings.create",
+                    "reviewer",
+                    "rev",
+                    json!({"change": change, "round": 1, "seq": seq, "severity": severity, "summary": summary,
+                        "rev": fixture.main, "actor": "rev", "session": "rev-1"}),
+                );
+            }
+        }
         git(&work, &["add", "-A"]);
         git(&work, &["commit", "-q", "-m", "canon: a brief that waits"]);
         git(
@@ -619,6 +661,11 @@ fn server_web_05_a_sign_on_token_is_taken_only_under_web_and_only_when_it_verifi
     // no page without a sign-on either
     let page = format!("{}/web/{REPOSITORY}", server.base);
     assert_eq!(send("GET", &page, &[], None).0, 401);
+    let (status, body) = send("GET", &page, &[("Accept", "text/html")], None);
+    assert!(
+        status == 401 && body.to_string().contains("Sign in again"),
+        "{status}: {body}"
+    );
     let shown = send("GET", &page, &[("X-Id-Token", &token)], None);
     assert_eq!(
         shown,
@@ -686,6 +733,18 @@ fn server_web_10_a_ci_job_reads_its_own_repository_and_adds_evidence() {
         Some(&evidence),
     );
     assert_eq!(answer.0, 200, "{}", answer.1);
+
+    // the call every CI job makes: its own repository's gate judges, a job of another one is refused
+    let gate = server.repos(&job, "implementer", "gate/check", None);
+    assert!(
+        gate.0 == 200 || code(&gate) == (422, "GATE_CHECK_FAILED"),
+        "{}: {}",
+        gate.0,
+        gate.1
+    );
+    let other = setup.issuer.job("acme/other");
+    let gate = server.repos(&other, "implementer", "gate/check", None);
+    assert_eq!(code(&gate), (403, "OWNER_DENIED"), "{}", gate.1);
 }
 
 #[test]
@@ -926,4 +985,160 @@ fn server_web_18_a_revoked_token_is_refused_at_once_with_no_restart() {
     assert!(revoked.status.success());
     assert_eq!(reason(&read(&token)), (401, "INVALID"));
     assert_eq!(read(&other).0, 200);
+}
+
+/// A long brief in Korean with a table, for the pictures.
+const KOREAN_BRIEF: &str = "\
+---
+touches: []
+---
+# 공유 캘린더 초대
+
+## Intent
+
+팀이 같은 일정을 보려면 지금은 화면을 찍어 메신저로 보낸다. 일정이 바뀌면 찍어 보낸 그림은 그대로라 서로 다른 시간을 믿게 된다.
+
+## Desired outcome
+
+==초대를 받은 사람이 링크 하나로 같은 캘린더를 보고, 일정이 바뀌면 바로 바뀐 시간을 본다.==
+
+- 초대한 사람은 누가 들어왔는지 본다.
+- 초대를 거두면 그 사람에게는 캘린더가 더는 보이지 않는다.
+- 지난 일정은 초대받은 사람에게 보이지 않는다.
+
+## User flow
+
+초대는 캘린더 화면에서 시작한다.
+
+1. F1 캘린더 주인이 초대를 누른다 → 링크가 만들어진다 → 주인이 링크를 보낸다.
+2. F2 받은 사람이 링크를 연다 → 이름을 적고 들어온다 → 일정이 보인다.
+3. F3 주인이 초대를 거둔다 → 그 사람의 화면에서 일정이 사라진다 → 다시 링크를 열어도 들어올 수 없다.
+
+## Step detail
+
+### F1 초대 만들기
+
+- 링크는 한 사람에게 하나씩 만든다.
+- 만든 지 7일이 지나면 새로 만들어야 한다.
+
+| 권한 | 일정 보기 | 일정 고치기 | 초대하기 |
+|---|---|---|---|
+| 주인 | 예 | 예 | 예 |
+| 함께 고치는 사람 | 예 | 예 | 아니오 |
+| 보기만 하는 사람 | 예 | 아니오 | 아니오 |
+
+### F2 들어오기
+
+- 이름은 1자 이상 20자 이하입니다. 비우면 들어올 수 없다.
+- 휴대폰에서도 같은 링크를 쓴다.
+
+### F3 초대 거두기
+
+- 거둔 초대는 되살리지 않는다. 새 링크를 만든다.
+
+## Acceptance
+
+- F1: 초대를 누르면 링크가 하나 만들어진다. Failure: 주인이 아닌 사람에게는 초대 버튼이 없다.
+- F2: 링크를 열고 이름을 적으면 일정이 보인다. Failure: 7일이 지난 링크는 만료됐다고 알려 준다.
+- F3: 거두면 1분 안에 그 사람의 화면에서 일정이 사라진다. Failure: 거둔 링크로는 다시 들어올 수 없다.
+
+## Questions and assumptions
+
+- Assumption: 한 캘린더의 초대는 50명까지다.
+
+## Out of scope
+
+외부 캘린더 가져오기와 알림 보내기는 하지 않는다.
+";
+
+const EXPORT_BRIEF: &str = "\
+---
+touches: []
+---
+# Exporting a report
+
+## Intent
+
+A report can be read on the page only, so it is copied by hand into other documents.
+
+## Desired outcome
+
+A reader takes the report away as a file.
+
+## User flow
+
+1. F1 A reader presses export → a file is made → the browser saves it.
+
+## Step detail
+
+### F1 Exporting
+
+- The file holds the rows the page shows.
+
+## Acceptance
+
+- F1: The file holds what the page shows. Failure: a report that cannot be read makes no file.
+
+## Questions and assumptions
+
+- Assumption: one file format is enough.
+
+## Out of scope
+
+Sending the file by mail.
+";
+
+/// Pictures and a recording of the pages in a real browser, for a person to look at. It needs the built pages
+/// (`bun run build` in packages/dashboard), Chrome, ffmpeg, and `WEB_SHOTS_DIR`, the folder they are written to.
+#[test]
+#[ignore = "writes pictures of the pages for a person to look at"]
+fn web_shots() {
+    let out =
+        std::env::var("WEB_SHOTS_DIR").expect("WEB_SHOTS_DIR names the folder of the pictures");
+    let dashboard = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/dashboard");
+    // the pages' own address is their `Origin`, so it is known before the server starts
+    let listen = {
+        let free = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+        free.local_addr().expect("its address").to_string()
+    };
+    let url = format!("http://{listen}");
+    let setup = Setup::at(&url, Some(&dashboard.join("dist-web")), None);
+    let _fixture = setup.import_with(&[
+        Waiting {
+            change: "shared-calendar",
+            title: "공유 캘린더 초대",
+            brief: KOREAN_BRIEF,
+            findings: &[
+                (
+                    "should-fix",
+                    "링크를 받은 사람이 이름을 적지 않고 닫으면 어떻게 되는지 정해지지 않았다",
+                ),
+                ("note", "권한 표에 '지난 일정 보기'가 빠져 있다"),
+            ],
+        },
+        Waiting {
+            change: "export-report",
+            title: "Exporting a report",
+            brief: EXPORT_BRIEF,
+            findings: &[],
+        },
+    ]);
+    let _server = setup.start_on(&listen);
+    let mut expired = setup.issuer.person_claims("sub-ana");
+    expired["exp"] = json!(now() - 1);
+    let scene = json!({
+        "url": url,
+        "out": out,
+        "approver": setup.issuer.person("sub-ana"),
+        "reader": setup.issuer.person("sub-bo"),
+        "expired": setup.issuer.key.sign(&expired),
+        "agent": setup.token("host-a", "*", &[]),
+    });
+    let status = Command::new("bun")
+        .args(["run", "test/web-shots.ts"])
+        .current_dir(&dashboard)
+        .env("WEB_SHOTS", scene.to_string())
+        .status()
+        .expect("run bun");
+    assert!(status.success(), "{status}");
 }

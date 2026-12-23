@@ -2,7 +2,14 @@ import "./style.css";
 import { I18nProvider, InlineAlert } from "@rhodeve/rhei-ui";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { mountPage } from "./page";
-import { readBriefs, readChange, readMe, type BriefList, type ChangeView, type Me } from "./web-api";
+import {
+  readBriefs,
+  readChange,
+  readMe,
+  type BriefList,
+  type ChangeView,
+  type Me,
+} from "./web-api";
 import { ChangePage } from "./web-change";
 import { Briefs, Repositories, repositoryHref } from "./web-list";
 
@@ -45,7 +52,15 @@ async function read(route: Route): Promise<Content> {
   return route;
 }
 
-function Frame({ me, repository, children }: { me?: Me; repository?: string; children: ReactNode }) {
+function Frame({
+  me,
+  repository,
+  children,
+}: {
+  me?: Me;
+  repository?: string;
+  children: ReactNode;
+}) {
   return (
     <I18nProvider locale="en-US">
       <div className="mx-auto flex max-w-5xl flex-col gap-6 px-margin py-4">
@@ -110,14 +125,17 @@ function Web({ route }: { route: Route }) {
           repository={content.repository}
           me={me}
           change={content.change}
-          onApproved={() => void load()}
+          onApproved={load}
         />
       );
     else page = <InlineAlert tone="error" message="There is no such page." />;
   }
 
   return (
-    <Frame me={me} repository={route.page === "home" || route.page === "none" ? undefined : route.repository}>
+    <Frame
+      me={me}
+      repository={route.page === "home" || route.page === "none" ? undefined : route.repository}
+    >
       {failure ? <InlineAlert tone="error" message={failure} className="wrap-anywhere" /> : null}
       {failure && !content ? null : page}
     </Frame>

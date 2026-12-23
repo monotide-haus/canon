@@ -148,8 +148,9 @@ test("server.web.07 a person who may not approve sees no button to approve", asy
   const page = await open();
   await says(page, "Waiting for an approver.");
   expect(await approvalButtons(page)).toEqual([]);
-  const approving = await page.$$eval("button, a", (all) =>
-    all.filter((one) => /approv/i.test(one.textContent ?? "")).length,
+  const approving = await page.$$eval(
+    "button, a",
+    (all) => all.filter((one) => /approv/i.test(one.textContent ?? "")).length,
   );
   expect(approving).toBe(0);
   await page.close();

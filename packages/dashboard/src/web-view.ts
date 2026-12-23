@@ -56,9 +56,7 @@ export function count(n: number, one: string, many = `${one}s`): string {
 }
 
 /** The findings still open, the gravest first. */
-export function openFindings(
-  items: RecordItem<FindingRecord>[],
-): RecordItem<FindingRecord>[] {
+export function openFindings(items: RecordItem<FindingRecord>[]): RecordItem<FindingRecord>[] {
   const rank = (severity: string) => ["blocker", "should_fix", "note"].indexOf(severity);
   return items
     .filter((item) => item.record.disposition === "open")

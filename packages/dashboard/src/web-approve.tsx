@@ -21,7 +21,7 @@ export interface ApprovalBoxProps {
   /** Records the approval of `digest`. */
   approve: (digest: string) => Promise<unknown>;
   /** Reads the page's content again. */
-  onApproved: () => void;
+  onApproved: () => Promise<void>;
 }
 
 export function ApprovalBox({
@@ -46,7 +46,8 @@ export function ApprovalBox({
     setFailure("");
     try {
       await approve(shown);
-      onApproved();
+      // the button waits until the page shows the approval
+      await onApproved();
     } catch (error) {
       // canon's codes for a text that is not the one this page showed
       const code = error instanceof Refused ? error.code : "";
@@ -58,7 +59,12 @@ export function ApprovalBox({
   }
 
   return (
-    <section id="approval" aria-label="Approval" data-approval className="flex scroll-mt-4 flex-col gap-2">
+    <section
+      id="approval"
+      aria-label="Approval"
+      data-approval
+      className="flex scroll-mt-4 flex-col gap-2"
+    >
       <Card>
         <CardContent className="flex flex-col items-start gap-3">
           {approved ? (
@@ -84,8 +90,8 @@ export function ApprovalBox({
           ) : (
             <>
               <p>
-                Approving as <strong>{name}</strong>. It covers the {what} as shown here
-                <span className="text-muted-foreground"> ({short(digest)})</span>.
+                Approving as <strong>{name}</strong>
+                <span className="text-muted-foreground"> ({short(digest)})</span>
               </p>
               <Button isPending={isBusy} onPress={() => void press(digest)}>
                 Approve {what}
