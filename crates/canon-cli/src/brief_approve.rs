@@ -282,7 +282,7 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 pub struct Opts<'a> {
     pub relay: Option<&'a ApprovalRelay>,
     pub relay_ref: Option<&'a str>,
-    /// `change id -> shown digest`; required for every id of a relayed call.
+    /// `change id -> shown digest`; required for every id of a relayed call, and of any other call that gives one.
     pub shown: Option<&'a BTreeMap<String, String>>,
     /// A call under the policy's delegation (`--delegated`): the name and the marker are canon's, per id, and so are the words unless the
     /// entry takes the approver's own reading.
@@ -414,7 +414,11 @@ fn check_one(
             &checked.brief,
             &path,
             shown,
-            opts.delegated.is_some(),
+            match (opts.delegated, opts.relay) {
+                (Some(_), _) => Reader::Delegate,
+                (None, Some(_)) => Reader::Relayed,
+                (None, None) => Reader::Person,
+            },
         )?;
     }
     if let Some(expected) = item.expected_sha256 {
@@ -697,26 +701,38 @@ fn same_delegation(
     }
 }
 
-/// `Err` unless the digest the human was shown for `change` (`shown`) is the
-/// contract digest of the brief now: a relayed approval is of what they read.
+/// Whose reading a shown digest is of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reader {
+    /// The person who approves in their own name (their shell, or a page that shows them the brief).
+    Person,
+    /// The person whose answer an agent relays.
+    Relayed,
+    /// The agent that approves under the policy's delegation.
+    Delegate,
+}
+
+/// `Err` unless the digest that was read for `change` (`shown`) is the
+/// contract digest of the brief now: an approval is of what was read.
 fn verify_shown(
     repo: &Path,
     change: &ChangeId,
     brief: &str,
     path: &Path,
     shown: &BTreeMap<String, String>,
-    delegated: bool,
+    reader: Reader,
 ) -> Result<(), CliError> {
+    let delegated = reader == Reader::Delegate;
     // A relayed approval that names no digest takes the text `briefs get --body` showed (0.62.3).
     let noted = match shown.get(change.as_str()) {
-        None if !delegated => crate::shown::relayed_brief(repo, change.as_str()),
+        None if reader == Reader::Relayed => crate::shown::relayed_brief(repo, change.as_str()),
         _ => None,
     };
     let Some(digest) = shown.get(change.as_str()).or(noted.as_ref()) else {
-        let message = if delegated {
-            DELEGATED_NEEDS_DIGEST
-        } else {
-            RELAYED_NEEDS_DIGEST
+        let message = match reader {
+            Reader::Delegate => DELEGATED_NEEDS_DIGEST,
+            Reader::Relayed => RELAYED_NEEDS_DIGEST,
+            Reader::Person => DIRECT_NEEDS_DIGEST,
         };
         return Err(crate::cli_error::refused("INPUT_INVALID", message)
             .reason("VALIDATOR")
@@ -733,6 +749,14 @@ fn verify_shown(
     if crate::shown::named(repo, change.as_str(), path, digest, &now)? == now {
         return Ok(());
     }
+    if reader == Reader::Person {
+        return Err(crate::cli_error::refused(
+            crate::dashboard_briefs::CHANGED_SINCE_PAGE_LOAD,
+            format!("{brief} is {now} now, but the approval names {digest}, the text that was read; nothing was recorded"),
+        )
+        .field("/digest")
+        .hint(atip::Hint::text("read the brief as it is now (reload the page), then approve it again")));
+    }
     let message = if delegated {
         format!("{brief} is {now} now, but the approver read {digest}; a delegated approval binds to the brief as it was read, so nothing was recorded")
     } else {
@@ -744,6 +768,7 @@ fn verify_shown(
 }
 
 const RELAYED_NEEDS_DIGEST: &str = "a relayed approval needs, for each change it approves, the text the human was shown, and canon noted none for this session: show it with `canon briefs get <change> --body` in this session, or pass --digest <change>=<the digest it printed>";
+const DIRECT_NEEDS_DIGEST: &str = "an approval that gives --digest needs, for each change it approves, the digest of the text read: pass --digest <change>=<the digest `canon briefs get <change> --body` printed> for every change, or none";
 const DELEGATED_NEEDS_DIGEST: &str = "a delegated approval that gives --digest needs, for each change it approves, the digest the approver read: pass --digest <change>=<the digest `canon briefs get <change> --body` printed> for every change, or none";
 
 /// What recovers from a `--digest` that does not match: the human is asked again for a relayed approval; a delegated approver just reads the brief again.
@@ -1398,9 +1423,6 @@ pub(crate) fn check_approve(
             check_digests_cover(args, &shown)
         };
     }
-    if !args.digests.is_empty() && args.relayed_via.is_none() {
-        return Err(crate::cli_error::refused("INPUT_INVALID", "--digest names the digest the human was shown (--relayed-via) or the one the approver read (--delegated): a human's own approval takes none").reason("VALIDATOR").field("/digest").hint(atip::Hint::text("drop --digest in the human's own shell, or add --relayed-via <the question tool> (a human's answer) or --delegated (the policy's delegation)")));
-    }
     if given.contains_key("actor") && args.relayed_via.is_none() {
         return Err(crate::cli_error::refused("INPUT_INVALID", "--actor names the agent that records a relayed or a delegated approval: pass it with --relayed-via or --delegated").reason("VALIDATOR").field("/actor").hint(atip::Hint::text("drop --actor in the human's own shell, or add --relayed-via <the question tool> (a human's answer) or --delegated (the policy's delegation)")));
     }
@@ -1419,15 +1441,16 @@ pub(crate) fn check_approve(
         },
     )?;
     answer(approver, note)?;
+    // A person's own approval may name the text it is of, as a click on a page does: then it names every change it approves.
     let shown = shown_digests(&args.digests)?;
-    if args.relayed_via.is_some() {
+    if args.relayed_via.is_some() || !shown.is_empty() {
         check_digests_cover(args, &shown)?;
     }
     Ok(())
 }
 
-/// Every id of the call has a digest, and no other change is named: what a relayed approval (the human's) and a delegated one that gives
-/// `--digest` (the approver's) both owe. A relayed approval's digest may be the noted one (0.62.3). With no change operand the repo's only
+/// Every id of the call has a digest, and no other change is named: what a relayed approval (the human's) owes, and any other that
+/// gives `--digest`. A relayed approval's digest may be the noted one (0.62.3). With no change operand the repo's only
 /// live change is read later, and its digest checked then.
 fn check_digests_cover(
     args: &crate::cli::brief::BriefApproveArgs,
@@ -1435,14 +1458,16 @@ fn check_digests_cover(
 ) -> Result<(), CliError> {
     let missing = args.change_ids.iter().any(|c| {
         !shown.contains_key(c.as_str())
-            && (args.delegated || crate::shown::relayed_brief(&args.repo, c.as_str()).is_none())
+            && (args.relayed_via.is_none()
+                || crate::shown::relayed_brief(&args.repo, c.as_str()).is_none())
     });
     let stray = shown.keys().any(|k| {
         !args.change_ids.is_empty() && !args.change_ids.iter().any(|c| c.as_str() == k.as_str())
     });
     let refusal = match (missing, stray) {
         (true, _) if args.delegated => Some(DELEGATED_NEEDS_DIGEST),
-        (true, _) => Some(RELAYED_NEEDS_DIGEST),
+        (true, _) if args.relayed_via.is_some() => Some(RELAYED_NEEDS_DIGEST),
+        (true, _) => Some(DIRECT_NEEDS_DIGEST),
         (_, true) => Some("--digest names a change that is not one of the changes approved"),
         _ => None,
     };

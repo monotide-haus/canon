@@ -126,7 +126,7 @@ pub fn run(cmd: BriefCommand) -> ExitCode {
             let opts = crate::brief_approve::Opts {
                 relay: relay.as_ref(),
                 relay_ref: relay_ref.as_deref(),
-                shown: relay.as_ref().map(|_| &shown_digests),
+                shown: (relay.is_some() || !shown_digests.is_empty()).then_some(&shown_digests),
                 delegated: None,
                 idempotency_key: idempotency_key.as_deref(),
             };

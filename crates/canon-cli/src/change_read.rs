@@ -3,16 +3,27 @@
 //! Every part says [`PartState::Present`], [`PartState::Missing`] (looked, none there) or [`PartState::Unreadable`] (there,
 //! and cannot be read); an unreadable part makes `complete` false, so a caller asks again and does not judge.
 
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
-use canon_model::ChangeId;
+use canon_gate::GateContext;
+use canon_model::layout::{split_stem, unescape};
+use canon_model::{
+    paths, ChangeDecision, ChangeId, EvidenceRecord, EvidenceVerdict, Finding, FindingDisposition,
+    Review,
+};
+use canon_store::git::GitCall;
+use chrono::Utc;
 use schemars::JsonSchema;
-use serde::Serialize;
-use serde_json::Value;
+use serde::{Deserialize as _, Serialize};
+use serde_json::{json, Value};
 
+use crate::brief_approve::sha256_hex;
+use crate::brief_check::FlowScenarios;
 use crate::cli::brief::BriefListArgs;
 use crate::cli::change::{ChangeGetArgs, ChangeListArgs};
 use crate::cli_error::{CliError, CliErrorExt as _};
+use crate::context::resolve_repo_root;
 use crate::dashboard_briefs::BriefFinding;
 use crate::files::FileEntry;
 use crate::json_out::Report;
@@ -109,8 +120,12 @@ pub struct ChangeView {
     pub change: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    pub status: BriefStatus,
     /// False when any part is unreadable.
     pub complete: bool,
+    /// One line per part that is there and cannot be read.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unreadable: Vec<String>,
     pub links: Part<Link>,
     pub brief: BriefPart,
     pub approval: ApprovalPart,
@@ -146,6 +161,8 @@ pub enum BriefStatus {
     Edited,
     Deferred,
     Dropped,
+    /// The change has no brief.
+    Missing,
     Unreadable,
 }
 
@@ -179,25 +196,842 @@ pub struct BriefListReport {
 
 impl Report for BriefListReport {}
 
-/// The answer of the parts not written yet.
-pub(crate) fn not_built() -> CliError {
-    crate::cli_error::failed("INTERNAL", "this operation is not built yet")
+/// A read the system refused: `REPO_DENIED`, `REPO_UNAVAILABLE` or `REPO_INVALID`, never an empty answer.
+pub(crate) fn read_failed(path: &str, error: &std::io::Error) -> CliError {
+    crate::read_cause::repo_error_of(
+        crate::read_cause::of_io(error),
+        format!("cannot read `{path}`: {error}"),
+    )
+}
+
+pub(crate) fn write_failed(path: &str, error: &std::io::Error) -> CliError {
+    crate::cli_error::failed("WRITE_FAILED", format!("cannot write `{path}`: {error}")).hint(
+        atip::Hint::text(
+            "check that the repository is writable and has space, then run the command again",
+        ),
+    )
+}
+
+/// The directory of `change`; `CHANGE_NOT_FOUND` when there is none.
+pub(crate) fn change_dir(repo: &Path, change: &ChangeId) -> Result<PathBuf, CliError> {
+    let relative = format!("{}/{}", paths::CHANGES_DIR, change.as_str());
+    let dir = repo.join(&relative);
+    match std::fs::metadata(&dir) {
+        Ok(meta) if meta.is_dir() => Ok(dir),
+        Ok(_) => Err(not_found(change)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(not_found(change)),
+        Err(e) => Err(read_failed(&relative, &e)),
+    }
+}
+
+fn not_found(change: &ChangeId) -> CliError {
+    crate::cli_error::refused("CHANGE_NOT_FOUND", format!("there is no change `{change}`"))
+        .field("/id")
+        .hint(atip::Hint::text("run `canon briefs list` for the changes"))
+}
+
+/// Every change of the repository that has a directory, sorted.
+fn change_ids(repo: &Path) -> Result<Vec<ChangeId>, CliError> {
+    let entries = match canon_store::eio::read_dir(&repo.join(paths::CHANGES_DIR)) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(read_failed(paths::CHANGES_DIR, &e)),
+    };
+    let mut slugs = BTreeSet::new();
+    for entry in entries {
+        let entry = entry.map_err(|e| read_failed(paths::CHANGES_DIR, &e))?;
+        if entry.path().is_dir() && entry.file_name() != "archive" {
+            slugs.extend(entry.file_name().into_string().ok());
+        }
+    }
+    Ok(slugs
+        .iter()
+        .filter_map(|slug| ChangeId::parse(slug).ok())
+        .collect())
+}
+
+/// One ledger record file that reads.
+struct Stored<T> {
+    id: String,
+    bytes: u64,
+    sha256: String,
+    record: T,
+    body: Value,
+}
+
+impl<T> Stored<T> {
+    fn item(&self, commit: Option<&str>, freshness: Option<Freshness>) -> RecordItem {
+        RecordItem {
+            id: self.id.clone(),
+            bytes: self.bytes,
+            sha256: self.sha256.clone(),
+            commit: commit.map(str::to_string),
+            freshness,
+            record: self.body.clone(),
+        }
+    }
+}
+
+/// The record files of one kind: those that read, and the names of those that do not.
+struct Kind<T> {
+    records: Vec<Stored<T>>,
+    damaged: Vec<String>,
+    /// The directory is there and cannot be listed.
+    closed: Option<String>,
+}
+
+impl<T> Kind<T> {
+    fn load(ledger: &Path, kind: &str, parse: impl Fn(&Value) -> Option<T>) -> Kind<T> {
+        let mut found = Kind {
+            records: Vec::new(),
+            damaged: Vec::new(),
+            closed: None,
+        };
+        let dir = ledger.join(format!("kind={kind}"));
+        let entries = match canon_store::eio::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return found,
+            Err(e) => {
+                found.closed = Some(format!("kind={kind}: {e}"));
+                return found;
+            }
+        };
+        let mut files = Vec::new();
+        for entry in entries {
+            match entry {
+                Ok(entry) => files.push(entry.path()),
+                Err(e) => found.closed = Some(format!("kind={kind}: {e}")),
+            }
+        }
+        files.sort();
+        for file in files {
+            if file.extension().is_none_or(|extension| extension != "json") {
+                continue;
+            }
+            let Some(id) = file.file_stem().and_then(|stem| stem.to_str()) else {
+                continue;
+            };
+            let read = canon_store::eio::read(&file).ok().and_then(|bytes| {
+                let body: Value = serde_json::from_slice(&bytes).ok()?;
+                let record = parse(&body)?;
+                Some(Stored {
+                    id: id.to_string(),
+                    bytes: bytes.len() as u64,
+                    sha256: sha256_hex(&bytes),
+                    record,
+                    body,
+                })
+            });
+            match read {
+                Some(stored) => found.records.push(stored),
+                None => found.damaged.push(id.to_string()),
+            }
+        }
+        found
+    }
+
+    /// The files of this kind that do not read and may belong to the change `owns` answers for.
+    fn damaged_for(&self, owns: &Owner<'_>) -> Vec<String> {
+        self.closed
+            .iter()
+            .cloned()
+            .chain(
+                self.damaged
+                    .iter()
+                    .filter(|stem| owns.may_own(stem))
+                    .map(|stem| format!("{stem}.json")),
+            )
+            .collect()
+    }
+}
+
+/// Whose records are being read: a change and the scenarios tagged with its flow steps.
+struct Owner<'a> {
+    change: &'a ChangeId,
+    scenarios: BTreeSet<String>,
+}
+
+impl Owner<'_> {
+    fn task(&self, task: &str) -> bool {
+        task.split_once('#')
+            .is_some_and(|(change, _)| change == self.change.as_str())
+    }
+
+    /// Whether the record file named `stem` can be this change's: a name that says another owner is left out, and one that
+    /// says nothing is counted, so a damaged record is never read as absent.
+    fn may_own(&self, stem: &str) -> bool {
+        let key = split_stem(stem).map_or(stem, |(key, _)| key);
+        let parts: Vec<String> = key
+            .split('_')
+            .map(|part| unescape(part).unwrap_or_else(|| part.to_string()))
+            .collect();
+        match parts.as_slice() {
+            // A finding: `<change>_<round>_<seq>`.
+            [change, round, seq] if round.parse::<u32>().is_ok() && seq.parse::<u32>().is_ok() => {
+                change == self.change.as_str()
+            }
+            [_, axis, id, ..] => match axis.as_str() {
+                "change" => id == self.change.as_str(),
+                "scenario" => self.scenarios.contains(id),
+                "task" => self.task(id),
+                "run" => false,
+                _ => true,
+            },
+            _ => true,
+        }
+    }
+}
+
+/// How fresh a record is for the commit asked about.
+struct Freshly {
+    repo: PathBuf,
+    /// The code tree of the commit asked about.
+    now: Option<String>,
+    /// The commit asked about is the one the code is read at, so the gate's own staleness rule answers for evidence.
+    gate_rule: bool,
+    trees: BTreeMap<String, Option<String>>,
+}
+
+impl Freshly {
+    fn tree_of(&mut self, commit: &str) -> Option<&str> {
+        let repo = &self.repo;
+        self.trees
+            .entry(commit.to_string())
+            .or_insert_with(|| {
+                crate::git_rev::code_tree(repo, Some(commit))
+                    .ok()
+                    .map(|code| code.tree)
+            })
+            .as_deref()
+    }
+
+    /// By the code alone: the record saw the code asked about, or other code.
+    fn of(&mut self, commit: Option<&str>, tree: Option<&str>) -> Freshness {
+        let Some(now) = self.now.clone() else {
+            return Freshness::Unknown;
+        };
+        let seen = match tree {
+            Some(tree) => Some(tree.to_string()),
+            None => commit.and_then(|commit| self.tree_of(commit).map(str::to_string)),
+        };
+        match seen {
+            Some(seen) if seen == now => Freshness::Current,
+            Some(_) => Freshness::Stale,
+            None => Freshness::Unknown,
+        }
+    }
+
+    /// Evidence that passes is judged as the gate judges it: other code need not make it stale when its declared surface
+    /// stands.
+    fn of_evidence(&mut self, ledger: &mut GateContext, record: &EvidenceRecord) -> Freshness {
+        let commit = record.evidence_sha.as_ref().map(canon_model::Sha::as_str);
+        let by_code = self.of(commit, record.code_tree.as_deref());
+        if by_code == Freshness::Current
+            || !self.gate_rule
+            || commit.is_none()
+            || record.verification_verdict() != Some(EvidenceVerdict::Faithful)
+        {
+            return by_code;
+        }
+        let all = std::mem::replace(&mut ledger.evidence, vec![record.clone()]);
+        ledger.code_tree.clone_from(&self.now);
+        ledger.invalidate_derived();
+        let judged = if !ledger.staleness_violations().is_empty() {
+            Freshness::Stale
+        } else if !ledger.staleness_unresolvable().is_empty() {
+            Freshness::Unknown
+        } else {
+            Freshness::Current
+        };
+        ledger.evidence = all;
+        ledger.invalidate_derived();
+        judged
+    }
+}
+
+/// What one call reads of the repository, once for all the changes it answers for.
+struct Reader<'a> {
+    repo: &'a Path,
+    ledger: GateContext,
+    reviews: Kind<Review>,
+    findings: Kind<Finding>,
+    evidence: Kind<EvidenceRecord>,
+    states: Kind<()>,
+    freshly: Freshly,
+}
+
+impl<'a> Reader<'a> {
+    fn open(repo: &'a Path, rev: &str) -> Result<Reader<'a>, CliError> {
+        let ctx = crate::gate::checked_ctx(repo)?;
+        let root = ctx.ledger_root.clone();
+        let registry = canon_policy::SchemaRegistry::load();
+        let ledger = GateContext::load(ctx, &registry, Utc::now())
+            .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
+        let now =
+            crate::git_rev::code_tree(repo, (rev != crate::git_rev::DEFAULT_REV).then_some(rev))
+                .ok()
+                .map(|code| code.tree);
+        Ok(Reader {
+            repo,
+            ledger,
+            reviews: Kind::load(&root, "review", |body| Review::deserialize(body).ok()),
+            findings: Kind::load(&root, "finding", |body| Finding::from_body(body).ok()),
+            evidence: Kind::load(&root, "evidence", |body| {
+                EvidenceRecord::deserialize(body).ok()
+            }),
+            states: Kind::load(&root, "change_state", |body| {
+                canon_model::ChangeState::deserialize(body).ok().map(|_| ())
+            }),
+            freshly: Freshly {
+                repo: repo.to_path_buf(),
+                now,
+                gate_rule: rev == crate::git_rev::DEFAULT_REV,
+                trees: BTreeMap::new(),
+            },
+        })
+    }
+
+    /// The findings of `change`, each at its latest version, by round and seq.
+    fn findings_of(&self, change: &ChangeId) -> Vec<&Stored<Finding>> {
+        let mut latest: BTreeMap<(u32, u32, String), &Stored<Finding>> = BTreeMap::new();
+        for stored in &self.findings.records {
+            let finding = &stored.record;
+            if &finding.change_id != change {
+                continue;
+            }
+            let key = (finding.round, finding.seq, finding.identity_key());
+            let held = latest.entry(key).or_insert(stored);
+            let version = |f: &Stored<Finding>| (f.record.envelope.at, f.record.envelope.schema);
+            if version(stored) > version(held) {
+                *held = stored;
+            }
+        }
+        latest.into_values().collect()
+    }
+
+    fn status(&self, change: &ChangeId, approval: Option<&crate::brief::Approval>) -> BriefStatus {
+        let state = crate::change_state::current_state(&self.ledger.change_states, change);
+        match (state.map(|state| state.state), approval) {
+            (Some(ChangeDecision::Deferred), _) => BriefStatus::Deferred,
+            (Some(ChangeDecision::Dropped), _) => BriefStatus::Dropped,
+            (_, Some(approval)) if approval.approved() => BriefStatus::Approved,
+            (_, Some(crate::brief::Approval::Changed { .. })) => BriefStatus::Edited,
+            (_, Some(_)) => BriefStatus::Waiting,
+            (_, None) => BriefStatus::Missing,
+        }
+    }
+
+    /// The brief's text, `None` when there is none. `Err` says why the one that is there does not read.
+    fn text(&self, change: &ChangeId) -> Result<Option<(PathBuf, String)>, String> {
+        let file = self
+            .repo
+            .join(paths::CHANGES_DIR)
+            .join(change.as_str())
+            .join("brief.md");
+        match canon_store::eio::read_to_string(&file) {
+            Ok(text) => Ok(Some((file, text))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(format!("{}/{change}/brief.md: {e}", paths::CHANGES_DIR)),
+        }
+    }
+
+    fn brief(
+        &self,
+        change: &ChangeId,
+        text: Option<(PathBuf, String)>,
+        lines: &mut Vec<String>,
+    ) -> BriefPart {
+        let mut part = BriefPart {
+            state: PartState::Missing,
+            bytes: None,
+            sha256: None,
+            approval_digest: None,
+            body: None,
+            blockers: Vec::new(),
+            sections: Vec::new(),
+        };
+        let Some((file, text)) = text else {
+            return part;
+        };
+        part.state = PartState::Present;
+        part.bytes = Some(text.len() as u64);
+        part.sha256 = Some(sha256_hex(text.as_bytes()));
+        let judged = crate::brief_bind::bind(self.repo, &text).and_then(|(digest, _)| {
+            let checked = crate::brief_check::check_text(
+                self.repo,
+                change.clone(),
+                &file,
+                &text,
+                Some(&self.ledger),
+            )?;
+            Ok((digest, checked))
+        });
+        match judged {
+            Ok((digest, checked)) => {
+                part.approval_digest = Some(digest);
+                part.blockers =
+                    crate::brief_approve::approval_blockers(&checked.evaluation.findings)
+                        .into_iter()
+                        .map(|f| BriefFinding {
+                            severity: f.severity,
+                            rule: f.rule.clone(),
+                            line: f.line,
+                            message: f.excerpt.clone(),
+                            hint: f.hint.clone(),
+                            section: f.section.clone(),
+                            blocks_approval: true,
+                        })
+                        .collect();
+                part.sections = crate::brief_check::parse_sections(&text);
+            }
+            Err(e) => {
+                part.state = PartState::Unreadable;
+                lines.push(format!(
+                    "brief: {}/{change}/brief.md: {}",
+                    paths::CHANGES_DIR,
+                    e.message()
+                ));
+            }
+        }
+        part.body = Some(text);
+        part
+    }
+
+    fn approval(
+        &self,
+        change: &ChangeId,
+        approval: Option<&crate::brief::Approval>,
+        owner: &Owner<'_>,
+        lines: &mut Vec<String>,
+    ) -> ApprovalPart {
+        let head = crate::change_state::approved_head(&self.ledger.change_states, change);
+        let damaged: Vec<String> = self
+            .states
+            .closed
+            .iter()
+            .cloned()
+            .chain(
+                self.states
+                    .damaged
+                    .iter()
+                    // A change-state file is named `<change>_<digest>`.
+                    .filter(|stem| {
+                        split_stem(stem).is_none_or(|(key, _)| key == owner.change.as_str())
+                    })
+                    .map(|stem| format!("{stem}.json")),
+            )
+            .collect();
+        let given = approval.is_some_and(|a| !matches!(a, crate::brief::Approval::Missing));
+        let state = if !damaged.is_empty() {
+            PartState::Unreadable
+        } else if head.is_some() || given {
+            PartState::Present
+        } else {
+            PartState::Missing
+        };
+        lines.extend(damaged.into_iter().map(|file| format!("approval: {file}")));
+        ApprovalPart {
+            state,
+            approver: head.as_ref().map(|head| head.approver.clone()),
+            at: head.as_ref().map(|head| head.envelope.at.to_rfc3339()),
+            digest: head.as_ref().and_then(|head| head.brief_digest.clone()),
+            relay: head.and_then(|head| head.relay),
+            current: approval.is_some_and(crate::brief::Approval::approved),
+        }
+    }
+
+    fn view(&mut self, change: &ChangeId, scenarios: &FlowScenarios<'_>) -> ChangeView {
+        let mut lines = Vec::new();
+        let owner = Owner {
+            change,
+            scenarios: match scenarios.of(change) {
+                Ok(flows) => flows
+                    .values()
+                    .flatten()
+                    .map(|scenario| scenario.id.as_str().to_string())
+                    .collect(),
+                Err(e) => {
+                    lines.push(format!("evidence: the feature files do not read: {e}"));
+                    BTreeSet::new()
+                }
+            },
+        };
+        let (text, unread) = match self.text(change) {
+            Ok(text) => (text, None),
+            Err(why) => (None, Some(why)),
+        };
+        let approval = text.as_ref().map(|(_, text)| {
+            crate::brief::approval_in(self.repo, &self.ledger.change_states, change, text)
+        });
+        let title = text
+            .as_ref()
+            .and_then(|(_, text)| crate::brief_approve::brief_title(text));
+        let mut brief = self.brief(change, text, &mut lines);
+        if let Some(why) = unread {
+            brief.state = PartState::Unreadable;
+            lines.push(format!("brief: {why}"));
+        }
+        let status = if brief.state == PartState::Unreadable {
+            BriefStatus::Unreadable
+        } else {
+            self.status(change, approval.as_ref())
+        };
+        let approval = self.approval(change, approval.as_ref(), &owner, &mut lines);
+
+        let mut reviews = Vec::new();
+        for stored in &self.reviews.records {
+            let review = &stored.record;
+            let named = review.change_id.as_ref() == Some(change);
+            let scenario = review
+                .scenario_id
+                .as_ref()
+                .is_some_and(|id| owner.scenarios.contains(id.as_str()));
+            if named || scenario {
+                let commit = Some(review.pin.as_str()).filter(|pin| !pin.is_empty());
+                let freshness = self.freshly.of(commit, review.code_tree.as_deref());
+                reviews.push(stored.item(commit, Some(freshness)));
+            }
+        }
+        let mut findings = Vec::new();
+        let current: Vec<(RecordItem, Option<String>)> = self
+            .findings_of(change)
+            .into_iter()
+            .map(|stored| {
+                let commit = stored
+                    .record
+                    .reviewed_sha
+                    .as_ref()
+                    .map(|sha| sha.as_str().to_string());
+                (stored.item(commit.as_deref(), None), commit)
+            })
+            .collect();
+        for (mut item, commit) in current {
+            item.freshness = Some(self.freshly.of(commit.as_deref(), None));
+            findings.push(item);
+        }
+        let mut evidence = Vec::new();
+        for stored in &self.evidence.records {
+            let record = &stored.record;
+            let task = record
+                .task_id
+                .as_ref()
+                .is_some_and(|task| owner.task(task.as_str()));
+            let scenario = record
+                .scenario_id
+                .as_ref()
+                .is_some_and(|id| owner.scenarios.contains(id.as_str()));
+            if task || scenario {
+                let commit = record.evidence_sha.as_ref().map(canon_model::Sha::as_str);
+                let freshness = self.freshly.of_evidence(&mut self.ledger, record);
+                evidence.push(stored.item(commit, Some(freshness)));
+            }
+        }
+        let reviews = part(
+            "reviews",
+            reviews,
+            self.reviews.damaged_for(&owner),
+            &mut lines,
+        );
+        let findings = part(
+            "findings",
+            findings,
+            self.findings.damaged_for(&owner),
+            &mut lines,
+        );
+        let evidence = part(
+            "evidence",
+            evidence,
+            self.evidence.damaged_for(&owner),
+            &mut lines,
+        );
+
+        let files = match crate::files::entries(self.repo, change) {
+            Ok(files) => {
+                let damaged = files
+                    .iter()
+                    .filter(|file| file.state == PartState::Unreadable)
+                    .map(|file| file.path.clone())
+                    .collect();
+                part("files", files, damaged, &mut lines)
+            }
+            Err(why) => part("files", Vec::new(), vec![why], &mut lines),
+        };
+        let links = match crate::links::load(self.repo, change.as_str()) {
+            Ok(links) => part("links", links.unwrap_or_default(), Vec::new(), &mut lines),
+            Err(why) => part("links", Vec::new(), vec![why], &mut lines),
+        };
+        let moved_since_approval = crate::write_log::since_approval(self.repo, change)
+            .unwrap_or_else(|e| {
+                lines.push(format!("movedSinceApproval: {}", e.message()));
+                Vec::new()
+            });
+        ChangeView {
+            id: change.as_str().to_string(),
+            change: change.as_str().to_string(),
+            title,
+            status,
+            complete: lines.is_empty(),
+            unreadable: lines,
+            links,
+            brief,
+            approval,
+            reviews,
+            findings,
+            evidence,
+            files,
+            moved_since_approval,
+        }
+    }
+
+    fn row(&self, change: &ChangeId) -> (BriefRow, bool) {
+        let text = self.text(change);
+        let head = crate::change_state::approved_head(&self.ledger.change_states, change);
+        let (status, title, digest, complete) = match &text {
+            Ok(text) => {
+                let approval = text.as_ref().map(|(_, text)| {
+                    crate::brief::approval_in(self.repo, &self.ledger.change_states, change, text)
+                });
+                (
+                    self.status(change, approval.as_ref()),
+                    text.as_ref()
+                        .and_then(|(_, text)| crate::brief_approve::brief_title(text)),
+                    text.as_ref()
+                        .and_then(|(_, text)| crate::brief_bind::bind(self.repo, text).ok())
+                        .map(|(digest, _)| digest),
+                    true,
+                )
+            }
+            Err(_) => (BriefStatus::Unreadable, None, None, false),
+        };
+        let open_findings = self
+            .findings_of(change)
+            .iter()
+            .filter(|stored| stored.record.disposition() == FindingDisposition::Open)
+            .count() as u64;
+        let row = BriefRow {
+            id: change.as_str().to_string(),
+            change: change.as_str().to_string(),
+            title,
+            status,
+            approver: head.as_ref().map(|head| head.approver.clone()),
+            at: head.map(|head| head.envelope.at.to_rfc3339()),
+            approval_digest: digest,
+            open_findings,
+        };
+        (row, complete)
+    }
+}
+
+/// A list part: unreadable when anything of it is, else missing when empty.
+fn part<T>(name: &str, items: Vec<T>, damaged: Vec<String>, lines: &mut Vec<String>) -> Part<T> {
+    let state = if !damaged.is_empty() {
+        PartState::Unreadable
+    } else if items.is_empty() {
+        PartState::Missing
+    } else {
+        PartState::Present
+    };
+    lines.extend(damaged.into_iter().map(|why| format!("{name}: {why}")));
+    Part { state, items }
 }
 
 /// One line per part of the change that is there and cannot be read, the change itself when it is not found; empty when all
 /// of it reads.
-pub fn unreadable(_repo: &Path, _change: &ChangeId) -> Vec<String> {
-    Vec::from(["the change cannot be read yet".to_string()])
+pub fn unreadable(repo: &Path, change: &ChangeId) -> Vec<String> {
+    let read = change_dir(repo, change).and_then(|_| {
+        let mut reader = Reader::open(repo, crate::git_rev::DEFAULT_REV)?;
+        let states = crate::scenario_state::local_states(repo);
+        let scenarios = FlowScenarios::lazy(repo, &states);
+        Ok(reader.view(change, &scenarios).unreadable)
+    });
+    read.unwrap_or_else(|e| vec![e.message().to_string()])
+}
+
+/// The number of writes on record: the commits of the ref that holds the history of `.canon/`, when a server names one.
+fn revision(repo: &Path) -> Option<u64> {
+    let reference = std::env::var("CANON_RECORDS_REF").ok()?;
+    let counted = GitCall::new(repo)
+        .args(["rev-list", "--count", &reference, "--"])
+        .run()
+        .ok()?;
+    String::from_utf8(counted.stdout).ok()?.trim().parse().ok()
+}
+
+/// `meta.x-canon`: the revision of the records and the commit freshness was judged for.
+fn about(repo: &Path, rev: &str) -> Value {
+    json!({ "x-canon": {
+        "revision": revision(repo),
+        "commit": crate::git_rev::resolve_rev(repo, rev).ok(),
+    } })
+}
+
+/// The views of `changes`, and the ledger reading they share.
+fn views(repo: &Path, rev: &str, changes: &[ChangeId]) -> Result<Vec<ChangeView>, CliError> {
+    if changes.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut reader = Reader::open(repo, rev)?;
+    let states = crate::scenario_state::local_states(repo);
+    let scenarios = FlowScenarios::lazy(repo, &states);
+    Ok(changes
+        .iter()
+        .map(|change| reader.view(change, &scenarios))
+        .collect())
+}
+
+fn human(view: &ChangeView) {
+    println!(
+        "{}  {}{}",
+        view.change,
+        word(view.status),
+        if view.complete { "" } else { "  (incomplete)" }
+    );
+    println!(
+        "  reviews {}, findings {}, evidence {}, files {}, links {}",
+        view.reviews.items.len(),
+        view.findings.items.len(),
+        view.evidence.items.len(),
+        view.files.items.len(),
+        view.links.items.len()
+    );
+    for line in &view.unreadable {
+        println!("  unreadable: {line}");
+    }
+    for write in &view.moved_since_approval {
+        println!(
+            "  moved since approval: {} by {}",
+            write.target, write.actor
+        );
+    }
+}
+
+fn word(status: BriefStatus) -> &'static str {
+    match status {
+        BriefStatus::Waiting => "waiting",
+        BriefStatus::Approved => "approved",
+        BriefStatus::Edited => "edited",
+        BriefStatus::Deferred => "deferred",
+        BriefStatus::Dropped => "dropped",
+        BriefStatus::Missing => "missing",
+        BriefStatus::Unreadable => "unreadable",
+    }
 }
 
 pub(crate) fn run_get(args: &ChangeGetArgs) -> u8 {
-    not_built().emit("canon changes get", args.json)
+    let repo = resolve_repo_root(&args.repo);
+    let rev = args.rev.rev.as_str();
+    let view = change_dir(&repo, &args.change_id)
+        .and_then(|_| views(&repo, rev, std::slice::from_ref(&args.change_id)));
+    match view.map(|views| views.into_iter().next()) {
+        Ok(Some(view)) => {
+            if args.json {
+                crate::json_out::data_with_meta("changes get", &view, about(&repo, rev));
+            } else {
+                human(&view);
+            }
+            0
+        }
+        Ok(None) => not_found(&args.change_id).emit("canon changes get", args.json),
+        Err(e) => e.emit("canon changes get", args.json),
+    }
 }
 
 pub(crate) fn run_list(args: &ChangeListArgs) -> u8 {
-    not_built().emit("canon changes list", args.json)
+    let repo = resolve_repo_root(&args.repo);
+    let rev = args.rev.rev.as_str();
+    let listed = match args.pull_request {
+        Some(number) => crate::links::for_pull_request(&repo, number),
+        None => change_ids(&repo),
+    }
+    .and_then(|changes| {
+        crate::paging::paginate(
+            "changes list",
+            changes,
+            |change| change.as_str().to_string(),
+            &args.page.page(),
+        )
+    })
+    .and_then(|(changes, page)| Ok((views(&repo, rev, &changes)?, page)));
+    match listed {
+        Ok((changes, page)) => {
+            if args.json {
+                let mut meta = about(&repo, rev);
+                meta["page"] = json!(page);
+                let report = ChangeListReport {
+                    complete: changes.iter().all(|change| change.complete),
+                    changes,
+                };
+                crate::json_out::data_with_meta("changes list", &report, meta);
+            } else {
+                for view in &changes {
+                    human(view);
+                }
+                if let Some(line) = page.human_line() {
+                    println!("{line}");
+                }
+            }
+            0
+        }
+        Err(e) => e.emit("canon changes list", args.json),
+    }
 }
 
 pub(crate) fn run_briefs(args: &BriefListArgs) -> u8 {
-    not_built().emit("canon briefs list", args.json)
+    let repo = resolve_repo_root(&args.repo);
+    let listed = change_ids(&repo)
+        .map(|changes| {
+            changes
+                .into_iter()
+                .filter(|change| {
+                    repo.join(paths::CHANGES_DIR)
+                        .join(change.as_str())
+                        .join("brief.md")
+                        .exists()
+                })
+                .collect::<Vec<_>>()
+        })
+        .and_then(|changes| {
+            crate::paging::paginate(
+                "briefs list",
+                changes,
+                |change| change.as_str().to_string(),
+                &args.page.page(),
+            )
+        })
+        .and_then(|(changes, page)| {
+            let reader = Reader::open(&repo, crate::git_rev::DEFAULT_REV)?;
+            let mut complete =
+                reader.findings.damaged.is_empty() && reader.states.damaged.is_empty();
+            let briefs = changes
+                .iter()
+                .map(|change| {
+                    let (row, read) = reader.row(change);
+                    complete &= read;
+                    row
+                })
+                .collect();
+            Ok((BriefListReport { complete, briefs }, page))
+        });
+    match listed {
+        Ok((report, page)) => {
+            if args.json {
+                crate::json_out::data_with_meta("briefs list", &report, page.to_json());
+            } else {
+                for row in &report.briefs {
+                    println!(
+                        "{}  {}  open findings {}  {}",
+                        row.change,
+                        word(row.status),
+                        row.open_findings,
+                        row.title.as_deref().unwrap_or_default()
+                    );
+                }
+                if let Some(line) = page.human_line() {
+                    println!("{line}");
+                }
+            }
+            0
+        }
+        Err(e) => e.emit("canon briefs list", args.json),
+    }
 }
