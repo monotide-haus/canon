@@ -837,7 +837,7 @@ fn followed_workflows(
 
 /// What the handover check of a receiving step asks of `change` (0.62.2 F6, F7): the workflows it follows, and the ones
 /// a waiver released from it. A requirement raised only by a pull request's files is not seen: no range is read here.
-pub(super) fn handover_workflows(
+pub(crate) fn handover_workflows(
     repo: &Path,
     ctx: &Context<'_>,
     change: &ChangeId,

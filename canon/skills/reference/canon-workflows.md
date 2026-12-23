@@ -176,7 +176,7 @@ The changes whose steps `canon gate check` judges are:
 
 - the change given with `--change`;
 - the governing changes of shipped subjects;
-- the changes of the `--diff` range (their brief or workflow events), when a workflow trigger matches that range and
+- the changes in the `--diff` range (their brief or workflow events), when a workflow trigger matches that range and
   they still owe something (below).
 
 A closed change (deferred or dropped) is not judged. A plain `canon gate check` (no `--change`, no `--diff`) says in one
