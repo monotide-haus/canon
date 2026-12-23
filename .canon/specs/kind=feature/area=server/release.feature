@@ -24,7 +24,7 @@ Feature: server release
   @flow:canon-0-63-server.F6
   @server.release.03
   Scenario: The image answers on an empty volume with a read-only root
-    Given the image, an empty volume and the settings the chart renders
+    Given the image, an empty volume and the settings the chart renders, naming a code host that does not answer
     When the server is started as a user that is not root
     Then /healthz answers with the version, both binaries say that version, and a stop signal ends the server within ten seconds
 

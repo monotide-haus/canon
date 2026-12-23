@@ -109,7 +109,7 @@ const REFUSALS: &[Row] = &[
     lit("changes drop", &["changes", "drop", "no-such-change", "--reason", "never", "--ref", "chat", "--approver", "alice"], "CHANGE_NOT_FOUND"),
     lit("changes link", &["changes", "link", "no-such-change", "--url", "https://github.com/acme/widget/pull/57", "--actor", "impl-1", "--session", "s1"], "CHANGE_NOT_FOUND"),
     lit("changes unlink", &["changes", "unlink", "no-such-change", "--url", "https://github.com/acme/widget/pull/57", "--actor", "impl-1", "--session", "s1"], "CHANGE_NOT_FOUND"),
-    lit("texts update", &["texts", "update", "canon.yaml", "--body", "storage: { mode: local }", "--expected", "none", "--actor", "impl-1", "--session", "s1"], "TEXT_CONFLICT"),
+    lit("texts put", &["texts", "put", "canon.yaml", "--content", "storage: { mode: local }", "--expected", "none", "--actor", "impl-1", "--session", "s1"], "TEXT_CONFLICT"),
     lit("files put", &["files", "put", "receipt.json", "--parent", "no-such-change", "--file", "canon.yaml"], "CHANGE_NOT_FOUND"),
     lit("changes create", &["changes", "create", "--actor", "test-author", "--session", "test-author-session", "--id", "add-login", "--subject", "demo", "--title", "Again"], "CHANGE_EXISTS"),
     lit("changes reopen", &["changes", "reopen", "no-such-change", "--reason", "now", "--approver", "alice"], "CHANGE_NOT_FOUND"),
@@ -185,8 +185,7 @@ const KNOWN_BUGS: &[(&str, &str, &str)] = &[];
 const IDEMPOTENCY_NEEDS_STATE: &[(&str, &str)] = &[
     ("workflows retire", "a newer locked version of the workflow: the fixture has delivery@1.0.0 alone (WORKFLOW_NOT_FOUND)"),
     ("reviews brief", "the digest `canon brief show <change> --body` prints for the brief as it is now: the example's is a stale one (RELAY_DIGEST_STALE)"),
-    ("texts update", "the sha256 `texts get` answers for the text as it is now: the example's `none` is for a text that does not exist (TEXT_CONFLICT)"),
-    ("files put", "a file at out/receipt.json for the example to put (FILE_NOT_FOUND)"),
+    ("texts put", "the sha256 `texts get` answers for the text as it is now: the example's `none` is for a text that does not exist (TEXT_CONFLICT)"),
     ("changes reopen", "a deferred change: the scratch repo's add-login was never closed, so the reopen is refused (CHANGE_CONFLICT, NOT_DEFERRED)"),
     (
         "strategies rollback",

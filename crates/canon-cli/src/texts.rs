@@ -12,7 +12,7 @@ use serde::Serialize;
 
 use crate::brief_approve::sha256_hex;
 use crate::change_read::{read_failed, write_failed, PartState};
-use crate::cli::text::{TextGetArgs, TextListArgs, TextUpdateArgs};
+use crate::cli::text::{TextGetArgs, TextListArgs, TextPutArgs};
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
@@ -34,7 +34,7 @@ pub enum TextKind {
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TextEntry {
-    /// What `texts get` and `texts update` take; absent for a path that has no id ([`id_of`]).
+    /// What `texts get` and `texts put` take; absent for a path that has no id ([`id_of`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     pub path: String,
@@ -69,10 +69,10 @@ pub struct TextReport {
 
 impl Report for TextReport {}
 
-/// The `texts update` report.
+/// The `texts put` report.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct TextUpdateReport {
+pub struct TextPutReport {
     pub id: String,
     pub path: String,
     pub kind: TextKind,
@@ -83,7 +83,7 @@ pub struct TextUpdateReport {
     pub previous: Option<String>,
 }
 
-impl Report for TextUpdateReport {}
+impl Report for TextPutReport {}
 
 /// The id of a repository path: `/` written `~` and `=` written `:`, so that it has the shape of an `id`. A path that itself
 /// holds `~` or `:`, or a character an id cannot hold, has none: it is refused, never written as another path's id.
@@ -265,7 +265,7 @@ fn get(repo: &Path, id: &str) -> Result<TextReport, CliError> {
         crate::cli_error::refused("TEXT_NOT_FOUND", format!("`{path}` does not exist"))
             .field("/id")
             .hint(atip::Hint::text(
-                "save a new text with `canon texts update <id> --expected none`",
+                "save a new text with `canon texts put <id> --expected none`",
             ))
     };
     let bytes = read_bytes(repo, &path)?.ok_or_else(missing)?;
@@ -484,24 +484,24 @@ fn put_back(file: &Path, previous: Option<&[u8]>) -> std::io::Result<()> {
 }
 
 struct Saved {
-    report: TextUpdateReport,
+    report: TextPutReport,
     changed: bool,
 }
 
-fn update(repo: &Path, args: &TextUpdateArgs) -> Result<Saved, CliError> {
+fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
     let Named { path, kind } = named(repo, &args.id)?;
     let previous = read_bytes(repo, &path)?;
     let current = previous.as_deref().map(sha256_hex);
-    let report = |previous: Option<String>| TextUpdateReport {
+    let report = |previous: Option<String>| TextPutReport {
         id: args.id.clone(),
         path: path.clone(),
         kind,
-        bytes: args.body.len() as u64,
-        sha256: sha256_hex(args.body.as_bytes()),
+        bytes: args.content.len() as u64,
+        sha256: sha256_hex(args.content.as_bytes()),
         previous,
     };
     // A save repeated after its answer was lost finds its own text there.
-    if previous.as_deref() == Some(args.body.as_bytes()) {
+    if previous.as_deref() == Some(args.content.as_bytes()) {
         return Ok(Saved {
             report: report(current),
             changed: false,
@@ -529,7 +529,7 @@ fn update(repo: &Path, args: &TextUpdateArgs) -> Result<Saved, CliError> {
     if let Some(parent) = file.parent() {
         std::fs::create_dir_all(parent).map_err(|e| write_failed(&path, &e))?;
     }
-    canon_store::atomic::write_atomic(&file, args.body.as_bytes())
+    canon_store::atomic::write_atomic(&file, args.content.as_bytes())
         .map_err(|e| write_failed(&path, &e))?;
     // `canon.yaml` says where the others are, so it is read again after its own save.
     let layout = Layout::read(repo);
@@ -546,14 +546,14 @@ fn update(repo: &Path, args: &TextUpdateArgs) -> Result<Saved, CliError> {
                 new.join("; ")
             ),
         )
-        .field("/body")
+        .field("/content")
         .hint(atip::Hint::text(
             "fix what the message names, then save again",
         )));
     }
     let actor = args.author.actor.as_deref().unwrap_or_default().trim();
     if let Some(change) = &brief {
-        attribute(repo, change, &args.body, actor, args)?;
+        attribute(repo, change, &args.content, actor, args)?;
     }
     crate::write_log::record(
         repo,
@@ -577,7 +577,7 @@ fn attribute(
     change: &ChangeId,
     text: &str,
     actor: &str,
-    args: &TextUpdateArgs,
+    args: &TextPutArgs,
 ) -> Result<(), CliError> {
     let (digest, _) = crate::brief_bind::bind(repo, text)?;
     let judge = crate::brief_bind::Judge::new(repo, change)?;
@@ -646,18 +646,18 @@ pub(crate) fn run_list(args: &TextListArgs) -> u8 {
     }
 }
 
-pub(crate) fn run_update(args: &TextUpdateArgs) -> u8 {
+pub(crate) fn run_put(args: &TextPutArgs) -> u8 {
     let repo = resolve_repo_root(&args.repo);
-    match update(&repo, args) {
+    match put(&repo, args) {
         Ok(saved) => {
             if !saved.changed {
                 crate::json_out::mark_unchanged();
             }
             if args.json {
-                crate::json_out::data("texts update", &saved.report);
+                crate::json_out::data("texts put", &saved.report);
             } else {
                 println!(
-                    "canon texts update: {} {} (sha256 {})",
+                    "canon texts put: {} {} (sha256 {})",
                     saved.report.path,
                     if saved.changed { "saved" } else { "unchanged" },
                     saved.report.sha256.get(..8).unwrap_or_default()
@@ -665,7 +665,7 @@ pub(crate) fn run_update(args: &TextUpdateArgs) -> u8 {
             }
             0
         }
-        Err(e) => e.emit("canon texts update", args.json),
+        Err(e) => e.emit("canon texts put", args.json),
     }
 }
 

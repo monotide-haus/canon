@@ -37,6 +37,7 @@ Feature: subject machine-digest
     Then the review records the shown digest and answers with the brief's title
     When a relayed approval without --digest runs in a session that was shown nothing
     Then it records the only text the work tree was shown and answers with the title
+    And the same holds where neither the showing nor the approval has a session id
 
   # canon: {"schema":1,"at":"2026-12-23T16:13:43Z","actor":{"agent_id":"machine-digests","role":"implementer"}}
   @subject:subject-lifecycle

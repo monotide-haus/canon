@@ -121,7 +121,7 @@ Secrets are files. Git gets them from a credential helper. They are never in an 
 
 ## Texts and files
 
-`texts.update` saves a brief, a feature file, a workflow definition or a settings file (`canon.yaml`, the policy, the scale) whole, with the `sha256` of the text that was read, or `none` for a new one.
+`texts.put` saves a brief, a feature file, a workflow definition or a settings file (`canon.yaml`, the policy, the scale) whole, with the `sha256` of the text that was read, or `none` for a new one.
 
 - If the text has moved, the answer is 409 with the current hash, writer and time, and nothing is saved. An `If-Match` header was rejected: atip does not carry it, and its weak entity tags do not qualify for it.
 - A text that does not pass canon's own check is taken back. A published workflow version cannot change.

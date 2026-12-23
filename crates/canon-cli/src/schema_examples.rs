@@ -26,7 +26,7 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ("changes unlink", "canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c"),
     ("texts get", "canon texts get canon.yaml"),
     ("texts list", "canon texts list"),
-    ("texts update", "canon texts update canon.yaml --body \"storage: { mode: local }\" --expected none --actor planner-1 --session 0f3a9c"),
+    ("texts put", "canon texts put canon.yaml --content \"storage: { mode: local }\" --expected none --actor planner-1 --session 0f3a9c"),
     ("files get", "canon files get receipt.json --parent add-login"),
     ("files list", "canon files list --parent add-login"),
     ("files put", "canon files put receipt.json --parent add-login --file out/receipt.json"),

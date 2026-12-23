@@ -1,6 +1,5 @@
 {"id": "abort", "concept": "mode: roll back an unfinished migrate"}
 {"id": "actor", "valueName": "ACTOR_ID", "concept": "the actor a record is attributed to"}
-{"id": "adopt", "valueName": "REV", "concept": "last commit of a branch open at the move to remote mode, whose .canon/ becomes the records branch"}
 {"id": "after", "valueName": "TIMESTAMP", "concept": "lower time bound, inclusive"}
 {"id": "all", "concept": "mode: every record from the cursor on, or every item"}
 {"id": "answer", "valueName": "TEXT", "concept": "answer to one criterion of the workflow scale, as <criterion>=<value>"}
@@ -17,7 +16,6 @@
 {"id": "backup", "valueName": "DIR", "concept": "with migrate-revert: the backup directory to restore"}
 {"id": "before", "valueName": "TIMESTAMP", "concept": "upper time bound, exclusive"}
 {"id": "body", "concept": "mode: print the brief file as it is, then its digest"}
-{"id": "branch", "valueName": "REF", "concept": "branch a remote-mode command reads, writes or merges"}
 {"id": "by", "valueName": "SCENARIO_ID", "concept": "replacement scenario that supersedes another"}
 {"id": "case", "valueName": "NAME", "concept": "case tag of a scenario"}
 {"id": "change", "valueName": "CHANGE_ID", "concept": "change"}
@@ -27,6 +25,7 @@
 {"id": "command", "valueName": "TEXT", "concept": "command line a hook runs"}
 {"id": "command-result", "valueName": "TEXT", "concept": "captured output backing a summary"}
 {"id": "commit", "concept": "mode: act on the previewed plan"}
+{"id": "content", "valueName": "TEXT", "concept": "whole new text to save"}
 {"id": "contradicting-trajectory", "valueName": "TRAJECTORY_ID", "concept": "trajectory that contradicts a strategy"}
 {"id": "cursor", "valueName": "CURSOR", "concept": "paging position"}
 {"id": "delegated", "concept": "mode: approve under the policy's delegation, not a human's answer"}
@@ -50,6 +49,7 @@
 {"id": "evidence", "valueName": "TEXT", "concept": "evidence of a workflow step or of its verification"}
 {"id": "evidence-role", "valueName": "ROLE", "concept": "evidence role whose divergent judgment is accepted"}
 {"id": "expand", "valueName": "N", "concept": "hops from a hit out to the neighbors listed with it"}
+{"id": "expected", "valueName": "SHA256", "concept": "sha256 of what was read, or none for something new"}
 {"id": "expiry", "valueName": "TIMESTAMP", "concept": "when a deferral or acceptance lapses"}
 {"id": "feature", "valueName": "FILE", "concept": "feature file"}
 {"id": "fields", "valueName": "FIELDS", "concept": "comma list of top-level report fields"}
@@ -95,7 +95,7 @@
 {"id": "output", "valueName": "FILE", "concept": "file to write instead of stdout"}
 {"id": "override-reason", "valueName": "TEXT", "concept": "reason for proceeding although refused"}
 {"id": "owner-role", "valueName": "ROLE", "concept": "role that owns a strategy"}
-{"id": "parent", "valueName": "ID", "concept": "change whose plan holds a task"}
+{"id": "parent", "valueName": "ID", "concept": "change whose plan holds a task, or that holds a file"}
 {"id": "parent-run", "valueName": "RUN_ID", "concept": "run a run descends from"}
 {"id": "plan-digest", "valueName": "PLAN_DIGEST", "concept": "digest of the previewed plan"}
 {"id": "plan-source", "valueName": "DIR", "concept": "plan source root"}
@@ -103,14 +103,13 @@
 {"id": "pointer", "valueName": "POINTER", "concept": "JSON Pointer into a committed record that a finding points at"}
 {"id": "policy", "valueName": "LEVEL", "concept": "policy level"}
 {"id": "port", "valueName": "N", "concept": "local port"}
-{"id": "product", "valueName": "NAME", "concept": "product repository, as github.com/<owner>/<name>"}
-{"id": "product-rev", "valueName": "REV", "concept": "product commit to land"}
 {"id": "project", "valueName": "PROJECT_ID", "concept": "spec root a record belongs to"}
 {"id": "promote", "concept": "mode: promote the record staged in this run"}
 {"id": "prompt-bundle", "valueName": "NAME@VERSION", "concept": "prompt bundle version"}
 {"id": "proof", "valueName": "LEVEL", "concept": "where the code under test runs or must be proven: package, stack or live"}
 {"id": "provider", "valueName": "NAME", "concept": "declared provider"}
 {"id": "prune-backup", "concept": "mode: remove the retained pre-migration backup"}
+{"id": "pull-request", "valueName": "PULL_REQUEST", "concept": "pull request whose linked changes are read or judged"}
 {"id": "rationale", "valueName": "TEXT", "concept": "why a workflow step is skipped or a trigger waived"}
 {"id": "reason", "valueName": "TEXT", "concept": "why a record or refusal waiver exists"}
 {"id": "ref", "valueName": "TEXT", "concept": "what the evidence refers to"}
@@ -122,6 +121,7 @@
 {"id": "repo-name", "valueName": "NAME", "concept": "repository segment of a regime key"}
 {"id": "report", "valueName": "FORMAT:PATH", "concept": "test report in a named format"}
 {"id": "report-case", "valueName": "NAME", "concept": "case of a test report"}
+{"id": "repository", "valueName": "OWNER/NAME", "concept": "repository on the canon server"}
 {"id": "resolution-rev", "valueName": "REV", "concept": "commit that resolved a finding"}
 {"id": "response", "valueName": "FILE", "concept": "adapter response document"}
 {"id": "restore-progress", "concept": "mode: restore the pre-migration progress rows"}
@@ -142,6 +142,7 @@
 {"id": "schemas", "concept": "mode: print the JSON Schemas a command's refs reach"}
 {"id": "search", "valueName": "TASK", "concept": "task the operations are ranked for"}
 {"id": "seq", "valueName": "N", "concept": "sequence number within a round"}
+{"id": "server", "valueName": "URL", "concept": "canon server"}
 {"id": "session", "valueName": "SESSION_ID", "concept": "agent session"}
 {"id": "severity", "valueName": "SEVERITY", "concept": "severity of a finding"}
 {"id": "signature-file", "valueName": "FILE", "concept": "detached signature"}
@@ -169,7 +170,7 @@
 {"id": "tracking", "valueName": "TEXT", "concept": "where an accepted gap is tracked"}
 {"id": "trigger", "valueName": "ID", "concept": "workflow trigger"}
 {"id": "upstream-ref", "valueName": "TEXT", "concept": "upstream provenance reference"}
-{"id": "url", "valueName": "URL", "concept": "canon server"}
+{"id": "url", "valueName": "URL", "concept": "pull request, branch or commit a change is linked to"}
 {"id": "validation", "valueName": "VERDICT", "concept": "judgment of whether the work serves its real user on a real device"}
 {"id": "verdict", "valueName": "VERDICT", "concept": "verdict of a piece of evidence"}
 {"id": "verification", "valueName": "VERDICT", "concept": "verification judgment of a piece of evidence"}

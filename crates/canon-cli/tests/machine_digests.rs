@@ -216,7 +216,7 @@ fn approved(repo: &Path, change: &str) -> bool {
 
 /// The reviews recorded in `repo`, of any brief.
 fn reviews(repo: &Path) -> usize {
-    std::fs::read_dir(repo.join(".canon/ledger/kind=review")).map_or(0, |records| records.count())
+    std::fs::read_dir(repo.join(".canon/ledger/kind=review")).map_or(0, Iterator::count)
 }
 
 /// The digest `approve` or `review` recorded.
@@ -277,6 +277,11 @@ fn subject_machine_digest_03_approval_and_review_take_the_shown_text() {
     assert_eq!(recorded["digest"], shown.as_str());
     assert_eq!(recorded["title"], "Change");
     assert!(approved(r, "a"));
+
+    // Without a session id on either side, the work tree's note serves.
+    let shown = show(r, None, "b");
+    let recorded = done(&approve(r, None, "b", None));
+    assert_eq!(recorded["digest"], shown.as_str());
 }
 
 /// subject.machine-digest.04 (F2, failure): a brief never shown is refused, and so is a review by a session that never

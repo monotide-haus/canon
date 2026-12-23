@@ -8,7 +8,7 @@ pub fn run_text(cmd: TextCommand) -> ExitCode {
     ExitCode::from(match cmd {
         TextCommand::Get(args) => crate::texts::run_get(&args),
         TextCommand::List(args) => crate::texts::run_list(&args),
-        TextCommand::Update(args) => crate::texts::run_update(&args),
+        TextCommand::Put(args) => crate::texts::run_put(&args),
     })
 }
 

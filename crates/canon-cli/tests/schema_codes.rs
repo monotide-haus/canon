@@ -286,7 +286,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // A record that does not read: the writers of links, and `changes list` through the pull request it asks about.
     ("links.rs", &["changes link", "changes unlink"]),
     ("write_log.rs", &["changes link", "changes unlink"]),
-    ("texts.rs", &["texts update"]),
+    ("texts.rs", &["texts put"]),
     // `COMMIT_REQUIRED`: `git_rev::bind` refuses the leaves that take a commit option (`--rev`, `--resolution-rev`, `--introduced-rev`).
     (
         "git_rev.rs",

@@ -6,7 +6,7 @@ Feature: format stages
   @case:happy
   @flow:canon-0-60-1-migrate-fixes.F1
   @format.stages.01
-  Scenario: migrate with earlier-format steps and no 0.58 marker says a second run follows in preview and after a finished commit, with meta.next canon migrate, in local and remote mode; the second run applies the ledger stage
+  Scenario: migrate with earlier-format steps and no 0.58 marker says a second run follows in preview and after a finished commit, with meta.next canon migrate; the second run applies the ledger stage
     Given a step
 
   # canon: {"schema":1,"at":"2026-12-19T23:30:29Z","actor":{"agent_id":"canon-owner","role":"planner"}}

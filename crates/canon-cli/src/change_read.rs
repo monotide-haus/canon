@@ -27,7 +27,7 @@ use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::dashboard_briefs::BriefFinding;
 use crate::files::FileEntry;
-use crate::json_out::Report;
+use crate::json_out::{LedgerRecord, Report};
 use crate::links::{Link, NotCounted};
 
 /// Whether a part of a change could be read.
@@ -54,7 +54,7 @@ pub struct BriefPart {
     pub state: PartState,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bytes: Option<u64>,
-    /// The sha256 of the file's bytes: what `texts update --expected` takes.
+    /// The sha256 of the file's bytes: what `texts put --expected` takes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sha256: Option<String>,
     /// What an approval binds (`sha256:<hex>`): what `briefs approve --digest` takes.
@@ -109,7 +109,7 @@ pub struct RecordItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub freshness: Option<Freshness>,
     /// The record as the ledger holds it.
-    pub record: Value,
+    pub record: LedgerRecord,
 }
 
 /// A whole change.
@@ -290,7 +290,7 @@ impl<T> Stored<T> {
             sha256: self.sha256.clone(),
             commit: commit.map(str::to_string),
             freshness,
-            record: self.body.clone(),
+            record: LedgerRecord(self.body.clone()),
         }
     }
 }
@@ -854,16 +854,27 @@ fn part<T>(name: &str, items: Vec<T>, damaged: Vec<String>, lines: &mut Vec<Stri
     Part { state, items }
 }
 
-/// One line per part of the change that is there and cannot be read, the change itself when it is not found; empty when all
-/// of it reads.
-pub fn unreadable(repo: &Path, change: &ChangeId) -> Vec<String> {
-    let read = change_dir(repo, change).and_then(|_| {
-        let mut reader = Reader::open(repo)?;
-        let states = crate::scenario_state::local_states(repo);
-        let scenarios = FlowScenarios::lazy(repo, &states);
-        Ok(reader.view(change, &scenarios).unreadable)
-    });
-    read.unwrap_or_else(|e| vec![e.message().to_string()])
+/// One line per part of `changes` that is there and cannot be read, ``change `<id>`: `` first, a change that is not found
+/// being such a part; empty when all of them read. The repository is read once for all of them.
+pub fn unreadable(repo: &Path, changes: &[ChangeId]) -> Vec<String> {
+    let line = |change: &str, part: &str| format!("change `{change}`: {part}");
+    let mut lines = Vec::new();
+    let mut there = Vec::with_capacity(changes.len());
+    for change in changes {
+        match change_dir(repo, change) {
+            Ok(_) => there.push(change.clone()),
+            Err(e) => lines.push(line(change.as_str(), e.message())),
+        }
+    }
+    match views(repo, &there) {
+        Ok(views) => lines.extend(views.iter().flat_map(|view| {
+            view.unreadable
+                .iter()
+                .map(move |part| line(&view.change, part))
+        })),
+        Err(e) => lines.push(e.message().to_string()),
+    }
+    lines
 }
 
 /// The number of writes on record: the commits of the ref that holds the history of `.canon/`, when a server names one.

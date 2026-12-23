@@ -744,6 +744,8 @@ pub fn prepare_report_example(repo: &Path, home: &Path, operation: &str) {
             "test-results.xml",
             "<testsuite><testcase name=\"auth.login.01 signs in\"/></testsuite>",
         ),
+        "files.get" => put(repo, ".canon/changes/add-login/receipt.json", "{}\n"),
+        "files.put" => put(repo, "out/receipt.json", "{}\n"),
         "migrate-revert" => {
             let ignore = std::fs::read_to_string(repo.join(".gitignore")).unwrap();
             put(

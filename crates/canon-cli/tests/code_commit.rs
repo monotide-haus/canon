@@ -591,9 +591,9 @@ fn server_code_09_what_moved_since_the_approval_is_named_and_an_unlinked_change_
         Some(&world.first),
         &[
             "texts",
-            "update",
+            "put",
             "canon.yaml",
-            "--body",
+            "--content",
             &format!("# saved\n{config}"),
             "--expected",
             read["data"]["sha256"].as_str().unwrap(),
