@@ -72,6 +72,11 @@ pub struct Fixture {
 impl Fixture {
     /// The repository, made anew.
     pub fn new() -> Fixture {
+        Fixture::with(records)
+    }
+
+    /// The repository with the records `records` makes in its checkout, about the commit of pull request 1.
+    pub fn with(records: impl FnOnce(&Path, &str)) -> Fixture {
         let dir = tempfile::tempdir().expect("a folder for the fixture");
         let work = dir.path().join("work");
         fs::create_dir_all(work.join("src")).expect("make the work tree");

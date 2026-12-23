@@ -4,7 +4,7 @@
 #[path = "support/fixture.rs"]
 mod fixture;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{SocketAddr, TcpStream};
@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use canon_server::catalog::Served;
 use canon_server::code::{Code, Source, Sources};
 use canon_server::http::Front;
 use canon_server::import::{import, Request};
@@ -190,8 +191,11 @@ fn moved() -> Moved {
 fn moved_with(reviewing: bool) -> Moved {
     let fixture = Fixture::new();
     let main = prepare(&fixture, reviewing);
-    let data = fixture.scratch("data");
-    let store = Arc::new(Store::open(&data).expect("open the store"));
+    imported(fixture, main)
+}
+
+/// The fixture moved into a store of its own, its `main` at `main`.
+fn imported(fixture: Fixture, main: String) -> Moved {
     let source = Source {
         base: format!("file://{}", fixture.hosts().display()),
         credentials: None,
@@ -1774,4 +1778,449 @@ fn server_front_19_the_binary_serves_with_its_own_tokens_and_logs_no_secret() {
     assert_eq!(requests[1]["caller"], "host-a");
     assert_eq!(requests[1]["repository"], REPOSITORY);
     assert_eq!(requests[1]["operation"], "status");
+}
+
+/// The operations no server runs, by name or `<collection>.`, and why.
+const NOT_ON_A_SERVER: &[(&str, &str)] = &[
+    (
+        "adapter-authorize",
+        "reads a provider's response file of the caller's machine",
+    ),
+    (
+        "adapter-validate",
+        "reads a provider's response file of the caller's machine",
+    ),
+    ("completion", "prints a script for the caller's shell"),
+    ("context-packs.", "packs the files of a checkout"),
+    ("dashboard", "serves a port of the caller's machine"),
+    ("demo-init", "makes a folder on the caller's machine"),
+    ("demo-review", "plays a demonstration in a scratch folder"),
+    ("export", "writes a file on the caller's machine"),
+    ("gate.install-hooks", "installs git hooks in a checkout"),
+    ("ingest-plans", "reads the plan files of a checkout"),
+    ("ingest-records", "reads the record files of a checkout"),
+    ("init", "sets up a folder"),
+    ("init-check", "checks the folder it is run in"),
+    ("login", "keeps a token on the caller's machine"),
+    ("logout", "forgets a token of the caller's machine"),
+    ("migrate", "changes the layout of a folder"),
+    ("migrate-revert", "changes the layout of a folder"),
+    ("prompts.", "bundles files of the caller's machine"),
+    ("regime-show", "describes the caller's harness"),
+    ("remote.", "belongs to the removed remote mode"),
+    ("report.", "writes a report file into a checkout"),
+    ("runs.", "records the runs of the caller's harness"),
+    ("schema", "describes the binary of the caller's machine"),
+    ("selftest", "tests the binary of the caller's machine"),
+    (
+        "skills-check",
+        "reads the skill files of the caller's machine",
+    ),
+    (
+        "skills-doctor",
+        "reads the skill files of the caller's machine",
+    ),
+    (
+        "skills-install",
+        "writes skill files on the caller's machine",
+    ),
+    ("skills.", "prints the skill files of the caller's binary"),
+];
+
+/// The operations whose schema example is refused in the story of the examples, and the state each needs. One that
+/// succeeds must leave this list.
+const REFUSED_IN_THIS_STORY: &[(&str, &str)] = &[
+    (
+        "briefs.approve",
+        "a brief of `add-search`, which the example names before it exists; .01 approves one",
+    ),
+    (
+        "briefs.check",
+        "a finished brief: the scaffolded one has blocker findings",
+    ),
+    (
+        "divergences.accept",
+        "a divergent attestation of another actor",
+    ),
+    (
+        "gate.check",
+        "a repository that passes: the story's scenario has no evidence",
+    ),
+    ("plugins.sync", "an installed plugin"),
+    (
+        "reviews.brief",
+        "the digest of the brief as it is, the example's being a stale one; .01 records one",
+    ),
+    ("reviews.change", "a chore change"),
+    (
+        "scenarios.supersede",
+        "the replacement it names, which is made afterwards",
+    ),
+    (
+        "strategies.approval-payload",
+        "a strategy and its evaluation",
+    ),
+    ("strategies.promote", "a strategy in the store"),
+    (
+        "strategies.rollback",
+        "a person's signed approval, which the server takes from nobody",
+    ),
+    ("tasks.done", "a plan corpus with the task row"),
+    (
+        "texts.put",
+        "the digest of the text as it is, the example's `none` being for no text",
+    ),
+    (
+        "workflows.retire",
+        "a newer locked version of the workflow; .23 retires one",
+    ),
+];
+
+/// Every operation that writes, in an order in which each example finds the state it needs.
+const WRITES: &[&str] = &[
+    "files.put",
+    "briefs.approve",
+    "changes.create",
+    "briefs.attribute",
+    "subjects.move",
+    "subjects.create",
+    "features.create",
+    "subjects.adopt",
+    "subjects.unadopt",
+    "changes.link",
+    "changes.unlink",
+    "findings.create",
+    "findings.close",
+    "findings.settle",
+    "reviews.brief",
+    "reviews.change",
+    "reviews.scenario",
+    "divergences.accept",
+    "evidence.add",
+    "evidence.add-all",
+    "evidence.audit",
+    "divergences.add",
+    "divergences.defer",
+    "divergences.resolve",
+    "workflows.lock",
+    "workflows.done",
+    "workflows.skip",
+    "workflows.verify",
+    "workflows.waive",
+    "workflows.judge",
+    "workflows.retire",
+    "tasks.done",
+    "texts.put",
+    "plugins.sync",
+    "strategies.promote",
+    "strategies.rollback",
+    "artifacts.store",
+    "artifacts.prune",
+    "gate.promote",
+    "inventory.sync",
+    "ledger.compact",
+    "purge",
+    "scenarios.supersede",
+    "scenarios.create",
+    "scenarios.retire",
+    "changes.defer",
+    "changes.reopen",
+    "changes.drop",
+    "policy.approve",
+];
+
+/// The records every schema example speaks of, as canon's own test of the examples makes them: subject `demo`, change
+/// `add-login`, scenario `auth.login.01`, one finding, and the workflow `delivery@1.0.0` with `build` done.
+fn story(work: &Path, _reviewed: &str) {
+    let run = |operation: &str, role: &str, actor: &str, input: Value| {
+        let (code, answer) = canon(work, &[], operation, role, actor, &input);
+        assert_eq!(code, 0, "canon {operation} {input}: {answer}");
+    };
+    run("init", "planner", "plan", json!({"noHarness": true}));
+    let settings = work.join("canon.yaml");
+    let config = fs::read_to_string(&settings).expect("read canon.yaml");
+    let workflows = "workflows:\n  root: workflows\n  scale: workflows-scale/1.0.0.yaml\n  triggers:\n    - id: ui-surface\n      paths: [\"ui/**\"]\n      require_workflows: [\"delivery@1.0.0\"]\n      waive_roles: [\"reviewer\"]\n";
+    fs::write(&settings, format!("{workflows}{config}")).expect("write canon.yaml");
+    let delivery = "schema: workflow/1\nid: delivery\nversion: 1.0.0\ntitle: Delivery\nsteps:\n  - {id: build, title: Build, requires: [], evidence: {required: true, kind: command}, next: [design]}\n  - {id: design, title: Design, requires: [], skippable: true, evidence: {required: false, kind: path}, next: [ship]}\n  - {id: ship, title: Ship, evidence: {required: false, kind: path}, next: []}\n";
+    let scale = "schema: scale/1\nversion: 1.0.0\nlevels:\n  - id: standard\n    title: Standard\n    criteria:\n      - {id: touches-users, text: Does the change touch what users see?, yes: true}\n      - {id: files, text: How many files change?, atLeast: 3}\n    steps: all\n";
+    for (path, text) in [
+        ("workflows/delivery/1.0.0.yaml", delivery),
+        ("workflows-scale/1.0.0.yaml", scale),
+    ] {
+        let path = work.join(path);
+        fs::create_dir_all(path.parent().expect("a folder")).expect("make the folder");
+        fs::write(path, text).expect("write the workflow");
+    }
+    run("workflows.lock", "orchestrator", "lead", json!({}));
+    let subject = json!({"id": "demo", "domain": "dev", "title": "Demo"});
+    run("subjects.create", "planner", "plan", subject);
+    let change = json!({
+        "id": "add-login", "subject": "demo", "title": "Add login", "actor": "test-author",
+        "session": "test-author-session",
+    });
+    run("changes.create", "planner", "plan", change);
+    let feature = json!({"id": "auth.login", "title": "Login"});
+    run("features.create", "planner", "plan", feature);
+    let scenario = json!({
+        "id": "auth.login.01", "title": "Sign in", "feature": ".canon/specs/kind=feature/area=auth/login.feature",
+    });
+    run("scenarios.create", "planner", "plan", scenario);
+    run("inventory.sync", "planner", "plan", json!({}));
+    let finding = json!({
+        "change": "add-login", "round": 1, "seq": 1, "severity": "note", "actor": "bob", "summary": "Naming nit",
+        "introducedUnknown": true,
+    });
+    run("findings.create", "reviewer", "bob", finding);
+    let done = json!({
+        "change": "add-login", "workflow": "delivery@1.0.0", "step": "build", "evidence": "cargo test",
+        "actor": "impl", "session": "s1",
+    });
+    run("workflows.done", "implementer", "impl", done);
+}
+
+/// Whether the operation document `document` takes the argument `name`.
+fn takes(document: &Value, name: &str) -> bool {
+    document["arguments"]
+        .as_array()
+        .expect("arguments")
+        .iter()
+        .any(|argument| argument == name || argument["name"] == name)
+}
+
+/// One call of `operation` with its schema example, over HTTP and as the same call in `folder`: the server's answer, and
+/// how the two differ. `query` and `options` carry the same control arguments to each side.
+fn example_call(
+    moved: &Moved,
+    server: &Server,
+    served: &Served,
+    operation: &str,
+    query: &str,
+    options: &[&str],
+    folder: &Path,
+) -> (Value, Option<String>) {
+    let document = served
+        .catalog
+        .operation(operation)
+        .expect("a served operation");
+    let facts = served.operation(operation).expect("a served operation");
+    let mut input = document["examples"][0]
+        .as_object()
+        .expect("an example")
+        .clone();
+    // what the server asks beyond canon: an agent's approval is a relayed one, and a record about code names its commit
+    if facts.writes && input.contains_key("approver") && takes(document, "relayedVia") {
+        input.insert("relayedVia".into(), "chat".into());
+        input.insert("relayRef".into(), "chat:1".into());
+    }
+    let about_code = ["evidence.", "findings.", "reviews."]
+        .iter()
+        .any(|collection| operation.starts_with(collection));
+    if facts.writes && about_code && takes(document, "rev") {
+        input.insert("rev".into(), moved.main.as_str().into());
+    }
+    let role = match input.get("role").and_then(Value::as_str) {
+        Some("implementer") => "implementer",
+        Some("reviewer") => "reviewer",
+        _ if operation.starts_with("reviews.") || operation.starts_with("findings.") => "reviewer",
+        _ => "orchestrator",
+    };
+    let caller = As::agent(role, "lead");
+
+    let files: &[(&str, &str)] = match operation {
+        "evidence.add-all" => &[(
+            "test-results.xml",
+            "<testsuite><testcase name=\"auth.login.01 signs in\"/></testsuite>",
+        )],
+        "files.put" => &[("out/receipt.json", "{}\n")],
+        _ => &[],
+    };
+    let uploaded: Vec<(String, &str)> = files
+        .iter()
+        .map(|(name, text)| {
+            let path = folder.join(name);
+            fs::create_dir_all(path.parent().expect("a folder")).expect("make the folder");
+            fs::write(path, text).expect("write the file");
+            (server.upload(text.as_bytes()).0, *name)
+        })
+        .collect();
+    let uploads: Vec<(&str, &str)> = uploaded
+        .iter()
+        .map(|(sha256, name)| (sha256.as_str(), *name))
+        .collect();
+
+    let http = atip::Step::new(operation, input.clone())
+        .to_http(&served.catalog, "")
+        .expect("the example has a route");
+    let (_, route) = http
+        .path
+        .trim_start_matches('/')
+        .split_once('/')
+        .expect("a route under the surface");
+    let key = facts
+        .writes
+        .then(|| format!("sweep-{operation}-{}", options.len()));
+    let answered = server.request(
+        http.method,
+        &format!("{route}{query}"),
+        &http.body.unwrap_or(Value::Null),
+        caller,
+        Form::Envelope,
+        key.as_deref(),
+        &uploads,
+    );
+    let status = answered.status;
+    let answered = answered.json();
+    // canon refuses nobody's signed approval by itself the way the server does, before it runs
+    if operation == "strategies.rollback" {
+        let refused = status == 403 && answered["error"]["code"] == "ACTOR_DENIED";
+        let problem = (!refused).then(|| format!("{operation}: {status} {answered}"));
+        return (answered, problem);
+    }
+
+    if let (Some(key), true) = (key, facts.takes_key) {
+        input.insert("idempotencyKey".into(), key.into());
+    }
+    let (_, stdout) = canon_in(
+        folder,
+        operation,
+        options,
+        &moved.main,
+        caller,
+        &Value::Object(input),
+        true,
+    );
+    let place = folder.display().to_string();
+    let stdout = stdout
+        .replace(&format!("{place}/"), "")
+        .replace(&place, ".");
+    let local: Value = serde_json::from_str(&stdout).expect("canon answers JSON");
+    let problem = (said(&answered) != said(&local)).then(|| {
+        format!("{operation}{query}: over HTTP {status} {answered}\n  in the folder {local}")
+    });
+    (answered, problem)
+}
+
+/// What is wrong with the outcome of the example of `operation`: it succeeds unless it is listed as needing state.
+fn unexpected(operation: &str, answered: &Value) -> Option<String> {
+    let needs = REFUSED_IN_THIS_STORY
+        .iter()
+        .find(|(name, _)| *name == operation);
+    match (answered["ok"] == true, needs) {
+        (true, None) | (false, Some(_)) => None,
+        (true, Some((_, state))) => Some(format!(
+            "{operation} works: drop it from the list ({state})"
+        )),
+        (false, None) => Some(format!("{operation} is refused: {answered}")),
+    }
+}
+
+#[test]
+fn server_front_24_every_operation_answers_its_schema_example_as_the_folder_does() {
+    let listed: Value = serde_json::from_str(include_str!("../../../docs/cli/canon.cli.json"))
+        .expect("the operation list");
+    let ids: BTreeSet<&str> = listed["answers"]
+        .as_array()
+        .expect("answers")
+        .iter()
+        .filter(|answer| answer["data"]["kind"] == "operation")
+        .filter_map(|answer| answer["data"]["operation"].as_str())
+        .collect();
+    let served = Served::new(canon_server::VERSION);
+    let named = |name: &str, id: &str| id == name || (name.ends_with('.') && id.starts_with(name));
+    for id in &ids {
+        let excluded = NOT_ON_A_SERVER.iter().any(|(name, _)| named(name, id));
+        assert_eq!(served.operation(id).is_none(), excluded, "{id}");
+    }
+    for (name, _) in NOT_ON_A_SERVER {
+        assert!(
+            ids.iter().any(|id| named(name, id)),
+            "`{name}` is no operation"
+        );
+    }
+    for (name, _) in REFUSED_IN_THIS_STORY {
+        assert!(served.operation(name).is_some(), "`{name}` is not served");
+    }
+    let (writes, reads): (Vec<&str>, Vec<&str>) = ids
+        .iter()
+        .copied()
+        .filter(|id| served.operation(id).is_some())
+        .partition(|id| served.operation(id).is_some_and(|facts| facts.writes));
+    assert_eq!(
+        writes.iter().copied().collect::<BTreeSet<_>>(),
+        WRITES.iter().copied().collect::<BTreeSet<_>>(),
+        "every operation that writes has its place in the order"
+    );
+
+    let fixture = Fixture::with(story);
+    let main = fixture.main.clone();
+    let moved = imported(fixture, main);
+    let server = serving(&moved);
+    let mut problems = Vec::new();
+
+    let write = |operation: &str, problems: &mut Vec<String>| {
+        let copy = moved.copy(&format!("sweep-{operation}"));
+        let (answered, differs) = example_call(&moved, &server, &served, operation, "", &[], &copy);
+        problems.extend(differs);
+        problems.extend(unexpected(operation, &answered));
+        let document = served.catalog.operation(operation).expect("served");
+        if !takes(document, "planDigest") {
+            return;
+        }
+        // a previewed write is committed with its digest, whether or not canon takes the commit
+        let zeros = format!("sha256:{}", "0".repeat(64));
+        let digest = answered["data"]["planDigest"].as_str().unwrap_or(&zeros);
+        let copy = moved.copy(&format!("sweep-commit-{operation}"));
+        let (_, differs) = example_call(
+            &moved,
+            &server,
+            &served,
+            operation,
+            &format!("?commit=true&planDigest={digest}"),
+            &["--commit", &format!("--plan-digest={digest}")],
+            &copy,
+        );
+        problems.extend(differs);
+    };
+    // the file the reads of `files` speak of
+    write(WRITES[0], &mut problems);
+
+    let folder = moved.folder();
+    let found: Vec<String> = std::thread::scope(|scope| {
+        let calls: Vec<_> = reads
+            .iter()
+            .map(|&operation| {
+                let (moved, server, served, folder) = (&moved, &server, &served, &folder);
+                scope.spawn(move || {
+                    let (answered, differs) =
+                        example_call(moved, server, served, operation, "", &[], folder);
+                    let mut found: Vec<String> = differs.into_iter().collect();
+                    found.extend(unexpected(operation, &answered));
+                    let document = served.catalog.operation(operation).expect("served");
+                    if takes(document, "limit") {
+                        let paged = example_call(
+                            moved,
+                            server,
+                            served,
+                            operation,
+                            "?limit=1",
+                            &["--limit=1"],
+                            folder,
+                        );
+                        found.extend(paged.1);
+                    }
+                    found
+                })
+            })
+            .collect();
+        calls
+            .into_iter()
+            .flat_map(|call| call.join().expect("a read"))
+            .collect()
+    });
+    problems.extend(found);
+
+    for operation in &WRITES[1..] {
+        write(operation, &mut problems);
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
