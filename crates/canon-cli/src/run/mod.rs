@@ -30,6 +30,7 @@ pub mod skills;
 pub mod strategy;
 pub mod subject;
 pub mod task;
+pub mod text;
 mod top;
 pub mod workflow;
 
@@ -79,6 +80,8 @@ pub fn run(cli: Cli) -> ExitCode {
         Command::Subject { action } => subject::run(action),
         Command::Change { action } => change::run(action),
         Command::Brief { action } => brief::run(action),
+        Command::Text { action } => text::run_text(action),
+        Command::File { action } => text::run_file(action),
         Command::Inventory { action } => inventory::run(action),
         Command::Gate { action } => gate::run(action),
         Command::Evidence { action } => evidence::run(*action),
