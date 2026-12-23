@@ -66,3 +66,5 @@ An approved brief is corrected while the work goes on: a number, an acceptance l
 - The plan review a delegated approval needs, and the check that the text shown is the text approved.
 - What a review of a chore covers.
 - The deletion of a brief.
+
+Approved: journey 2026-12-23T15:40:02Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAHRTKSYFPGMJBTW981AQCCK)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHRTKSYFPGMJBTW981AQCCK) (code tree df637cee74e2e2f9319e14d5b6fd731b17a74c0f) (brief sha256:78ee7c0b4448ab76c0297d7dda869339afcfef121d777267ba13213b345d0a10)
