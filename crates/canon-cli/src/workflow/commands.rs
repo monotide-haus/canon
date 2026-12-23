@@ -164,9 +164,10 @@ pub fn run_check(repo: &Path, json: bool) -> u8 {
                 unlocked.join(", ")
             ),
         )
-        .hint(atip::Hint::text(
+        .hint(atip::Hint::text(crate::served::or(
             "run `canon workflows lock` and commit .canon/workflows.lock with the definitions",
-        ))
+            "run `canon workflows lock`",
+        )))
         .emit(CMD, json);
     }
     crate::say!(

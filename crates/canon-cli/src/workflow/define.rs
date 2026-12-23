@@ -645,7 +645,7 @@ impl Definitions {
         } = standing;
         match state {
             LockState::Locked => None,
-            LockState::Unlocked => Some(super::define::refusal("WORKFLOW_LOCK_REQUIRED", "WORKFLOW_UNLOCKED", format!("`{key}` ({file}) has no line in {LOCK_FILE}: a version is published by locking it")).field("/workflow").hint(atip::Hint::text("run `canon workflows lock` and commit .canon/workflows.lock with the definition, then run the command again"))),
+            LockState::Unlocked => Some(super::define::refusal("WORKFLOW_LOCK_REQUIRED", "WORKFLOW_UNLOCKED", format!("`{key}` ({file}) has no line in {LOCK_FILE}: a version is published by locking it")).field("/workflow").hint(atip::Hint::text(crate::served::or("run `canon workflows lock` and commit .canon/workflows.lock with the definition, then run the command again", "run `canon workflows lock`, then run the command again")))),
             LockState::Changed { locked } => {
                 let (subject, remedy) = if schema {
                     (format!("{file} (a schema of `{key}`)"), "put the new rule in a new schema file a new version names")
