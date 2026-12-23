@@ -65,3 +65,5 @@ Since 0.62 a draft brief may not name code. A brief that was reviewed with an ea
 - A waiver that clears the rule on a new text.
 - A reviewed text that was never committed and was edited after its review: canon cannot recover it.
 - The stray-heading rule.
+
+Approved: journey 2026-12-23T17:10:54Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAHXZ2VB0J64WDXR8E45GEDZ)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHXZ2VB0J64WDXR8E45GEDZ) (code tree d6664b8d94c8ae091cde6d6944b37ed5ac0f9ce6) (brief sha256:4b6703dd9219b8e8d253257f91fe381e96d2325e11b20dfbcda5acd0d59f3a9d)
