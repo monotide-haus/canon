@@ -30,22 +30,28 @@ canon's CI judges its command line with atip-check 0.10.1. Contract 2.1, which c
 | an option that takes a value is given none | `INPUT_INVALID` `INVALID_VALUE` at the option | `INPUT_INVALID` `SYNTAX` at `""` |
 | an option that takes one value is given twice | `INPUT_INVALID` `CONSTRAINT` at the option | `INPUT_INVALID` `SYNTAX` at `""` |
 | a value is joined to a switch | `INPUT_INVALID` `SYNTAX` at the switch | `INPUT_INVALID` `SYNTAX` at `""` |
+| a value given apart starts with `-` (`--summary -x`) | refused, at `""` or at the option | `INPUT_INVALID` `SYNTAX` at `""`; write it `--summary=-x` |
 | an unknown option and no command | `INPUT_INVALID` `UNKNOWN_ARGUMENT` | `OPERATION_REQUIRED` |
 
+- `-abc`, `-f=v` and an operand too many stay `INPUT_INVALID` `SYNTAX` at `""`.
+- With `field` `""`, the message and the hint name the option as canon declares it, and never the value given. Where the element is no option or is an operand too many, the hint names the operation's schema.
 - All stay refusals with exit 2. Message texts may change with the reason.
 - What canon accepts stays accepted: a switch given again, `canon help <command>`, `--json` before the command.
-- The conformance expectations show any further answer that changes; the changelog lists each as old → new.
+- The conformance expectations show any further answer that changes; the changelog lists each as old → new, and says that a value starting with `-` is written `--option=value`.
 
 ### F2 Keys
 
 - canon writes a key's receipt only after the call succeeded, under the write lock, so a refused call leaves its key free. A dry run takes no key. No destructive command takes one.
+- A call that failed halfway or was killed leaves no receipt, and running it again is safe. `briefs approve`, `policy approve` and a signed `strategies promote` or `rollback` note their writes before the first one. So does `evidence add` with a signed risk approval. The next call of the same operation finishes or drops what was noted, and answers `unchanged` where it is done.
+- An unsigned `evidence add` writes its record in one rename and does not write the same record twice; the files it binds are stored by their content.
+- One thing the retry does not finish: an `evidence add` killed after staging its record leaves it staged. The retry answers `unchanged`, and `canon gate promote` moves the record to the ledger.
 - Nothing changes for a caller here. The checker's fixture gains the keyed batches it sends twice.
 
 ### F3 Nothing to check
 
 - `gate check` and `format` over nothing already fail as `UNVERIFIABLE`; the checker's fixture now asks them.
-- `workflows check` in a repository with no workflow keeps answering ok, and so does `roadmap check` without a roadmap.
-- ==**Both are optional to configure: their absence is what the answer reports.**==
+- `workflows check` in a repository with no workflow keeps answering ok, and so does `roadmap check` where `canon.yaml` has no `roadmap:`: both are optional to configure. The checker's fixture names the two in its notes, with this reason.
+- ==**A roadmap that `canon.yaml` configures and whose file is missing no longer answers ok.**== Today `roadmap check` reports it as missing and still answers ok, unless `roadmap.require_present` or `--strict`. Now it fails, exit 1, and `gate check` carries the same finding. `require_present` then decides for the status file only.
 
 ### F4 No silent exemption
 
@@ -54,14 +60,15 @@ canon's CI judges its command line with atip-check 0.10.1. Contract 2.1, which c
 
 ## Acceptance
 
-- F1: ==**each case of the table is refused as the last column says.**== Failure: a switch given twice is not refused.
-- F2: a commit refused for a stale digest leaves its key usable. Failure: the key of a call that succeeded answers that call again and writes nothing.
-- F3: `gate check` over an empty repository is `UNVERIFIABLE`. Failure: a repository with records and no violation is clean.
+- F1: ==**each case of the table, and `-abc`, `-f=v` and an operand too many, is refused as written, without the value in the answer.**== Failure: a switch given twice is not refused.
+- F2: a commit refused for a stale digest leaves its key usable; a keyed `briefs approve` stopped after its first write is finished by the same call. Failure: the key of a call that succeeded answers that call again and writes nothing.
+- F3: `gate check` over an empty repository is `UNVERIFIABLE`; with `roadmap:` configured and no file, `roadmap check` fails for the missing file and `gate check` names it. Failure: without `roadmap:`, `roadmap check` answers ok, and a repository with records and no violation is clean.
 - F4: `atip check --level L2 --deep` with 0.18.0 passes. Failure: a rule it could not judge for want of a fixture entry fails the run.
 
 ## Questions and assumptions
 
 - Decision: the refusals follow the contract even where canon's own reason said more; `field` is `""` because the fault is the command line's.
+- Decision: `require_present: false` no longer excuses a missing roadmap file; the key stays for the status file, so a `canon.yaml` that sets it still reads.
 - Assumption: no caller branches on `CONSTRAINT` for a repeated option.
 
 ## Out of scope
