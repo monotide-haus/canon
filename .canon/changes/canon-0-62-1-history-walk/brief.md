@@ -21,13 +21,15 @@ infra
 - An approval or a review whose decisions did not change still stands, wherever in the history its text is, on any branch.
 - A text that no commit holds is still reported as not recoverable, and a shallow clone still says so.
 - After a `git fetch` that brings the text, the next command finds it.
-- canon keeps nothing in the repository's tracked files for this, and a damaged or missing local copy changes no answer.
+- What a search found, and what it did not find, is kept in the git folder that all worktrees of a clone share, never in tracked files. A damaged or missing copy changes no answer.
+- After a `git fetch` only the commits that came with it are searched.
 
 ## Checks
 
-- A count of git calls shows that a command searches the history at most once, however many briefs need it, and not at all when no answer needs it. The count fails on the code of 0.62.0.
+- A count of git calls shows that a command searches the history at most once, however many briefs need it. It searches nothing when no answer needs it, or when an earlier command in any worktree of the clone already did. The count fails on the code of 0.62.0.
 - The answers of 0.62.0 and of this change are compared on a repository with edited, archived, renamed and unrecoverable briefs, and are the same.
-- ==**In a full clone of pelago, `canon status`, `canon briefs approve` and `canon evidence add` take no more time and no more peak memory than with 0.61.5. The numbers are written to #401. If one of them is worse, 0.62.1 is not released.**==
+- ==**In a full clone of pelago, from the second command on, no command below is slower or uses more peak memory than with 0.61.5. If one is worse, 0.62.1 is not released.**== The commands are `canon status`, `canon briefs approve` and `canon evidence add`.
+- The first command in a clone may search once. It costs no more than one search of today, 15 seconds of processor time in pelago. Its time, and the time of the first command after a fetch, are written to #401 beside the other numbers.
 - Formatting, lints, the git boundary check and the whole test suite pass.
 
 ## Out of scope
