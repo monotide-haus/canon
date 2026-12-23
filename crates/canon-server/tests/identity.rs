@@ -885,7 +885,7 @@ fn server_web_14_an_approvers_file_without_a_name_stops_the_server_naming_the_en
     assert_eq!(output.status.code(), Some(2), "{said}");
     assert!(
         said.contains("entry 2") && !said.contains("sub-secret"),
-        "{said}"
+        "the refusal does not name entry 2, or holds the approver's sub"
     );
 }
 

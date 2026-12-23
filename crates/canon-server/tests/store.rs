@@ -810,13 +810,17 @@ fn server_store_11_the_secret_of_the_mirror_is_in_no_argument_address_setting_lo
     );
     let folder = dir.join("data").join("repos").join(REPOSITORY);
     let config = fs::read_to_string(folder.join(".git/config")).unwrap();
-    for secret in [SECRET, &basic(), "wrong-secret-9f1c"] {
+    for (kind, secret) in [
+        ("the token", SECRET),
+        ("its Basic form", &basic()),
+        ("the wrong token", "wrong-secret-9f1c"),
+    ] {
         for (place, text) in [
             ("the command lines", &logged),
             ("the answers and the log", &said),
             ("the settings", &config),
         ] {
-            assert!(!text.contains(secret), "{place} hold {secret}:\n{text}");
+            assert!(!text.contains(secret), "{place} hold {kind}");
         }
     }
     let left: Vec<_> = fs::read_dir(&temp)
@@ -904,7 +908,10 @@ fn server_store_19_a_credential_goes_to_the_host_of_the_settings_and_not_where_i
         .contains(&format!("Basic {}", basic())));
     let asked = asked.lock().unwrap();
     assert!(!asked.is_empty(), "the redirect was followed");
-    assert!(asked.iter().all(String::is_empty), "{asked:?}");
+    assert!(
+        asked.iter().all(String::is_empty),
+        "the redirect was sent an Authorization header"
+    );
 }
 
 // ── in, out and back ──
