@@ -1056,7 +1056,7 @@ fn remote_any_worktree_17_a_commit_hook_that_finds_no_branch_in_a_rebase_only_wa
             )
             .current_dir(&team.b);
         team.product.env(&mut command);
-        hermetic::scrub(&mut command);
+        crate::hermetic::scrub(&mut command);
         let bin = Path::new(env!("CARGO_BIN_EXE_canon"))
             .parent()
             .expect("the binary's directory");

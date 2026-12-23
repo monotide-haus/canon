@@ -57884,14 +57884,14 @@
                 "reason": "PLAN_STALE"
               },
               {
-                "fix": "Name only sources that are gone; `canon findings settle` without the filter lists them.",
-                "meaning": "`findings settle` was narrowed with `--change` or `--review` to a change or review that still exists; nothing was written",
-                "reason": "SOURCE_PRESENT"
-              },
-              {
                 "fix": "Fix or remove what the message names, then run the command again.",
                 "meaning": "`findings settle` cannot read the sources a finding's reference may resolve in (the plan sources, the spec roots, or a change or review record), so it calls no reference missing; nothing was written",
                 "reason": "SOURCES_UNREADABLE"
+              },
+              {
+                "fix": "Name only sources that are gone; `canon findings settle` without the filter lists them.",
+                "meaning": "`findings settle` was narrowed with `--change` or `--review` to a change or review that still exists; nothing was written",
+                "reason": "SOURCE_PRESENT"
               },
               {
                 "fix": "Run `canon gate promote` to commit the staged finding, then close it.",

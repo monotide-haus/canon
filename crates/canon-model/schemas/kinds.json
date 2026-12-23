@@ -24,7 +24,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:1304a8cdc8701e532ce2b569488db88d635097609630c0f0cdce96f7bc8056ec",
-      "decision": "pr:262"
+      "decision": "issue:330"
     },
     {
       "id": "task",
@@ -38,7 +38,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:4e3db037d2c66d155d7a7fc9c22bc4bab7b2f86dbb6ebb828251fab42ac6ebdf",
-      "decision": "pr:262"
+      "decision": "issue:330"
     },
     {
       "id": "scenario",
@@ -52,7 +52,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:a131d2b11b7e5716b495af920f1036d0ec6a34225e1bb1235c96eb0e7f16ebdf",
-      "decision": "pr:262"
+      "decision": "issue:330"
     },
     {
       "id": "run",
@@ -66,7 +66,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:cfb97a45c30ccfce8b3c0826580e671da83661cfea6ea6820c30e162d1c88353",
-      "decision": "pr:262"
+      "decision": "issue:330"
     },
     {
       "id": "handoff",
@@ -80,7 +80,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:e32bf46adfbe87b08b52df855ff8d533f10b18f5384c639ec254d5f348471aa2",
-      "decision": "pr:262"
+      "decision": "issue:330"
     },
     {
       "id": "review",
@@ -94,7 +94,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:14d75cf5b9abf72e2be499af7c4143527780419f3ffafe8cb60912b1e1c53f8b",
-      "decision": "pr:262"
+      "decision": "issue:330"
     },
     {
       "id": "divergence",
@@ -108,7 +108,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:44b7db566c1a76306ab8901a603513221fbe741e8143cce0404bc591d4237f46",
-      "decision": "pr:262"
+      "decision": "issue:330"
     },
     {
       "id": "trajectory",
@@ -122,7 +122,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:68765bf47665216c4486bf70e59e0432cdeb54c8fc202fbbd27035b8807c74e5",
-      "decision": "pr:262"
+      "decision": "issue:330"
     },
     {
       "id": "strategy_item",
@@ -136,7 +136,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:293c290069a7661a82d9741d88807c191a6ead7c81e784462d048a103d55d505",
-      "decision": "pr:301"
+      "decision": "issue:330"
     },
     {
       "id": "evidence",
@@ -150,7 +150,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:df65f967167cc0f694d4a50adb91bb59469c030f546b1b8524d5333ce64d8a75",
-      "decision": "pr:301"
+      "decision": "issue:330"
     },
     {
       "id": "subject",
@@ -164,7 +164,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:0c9c1e2d89fb74a631e33c1252ee8b338cdf2ddcf04dfd99b84d0bcce4b72787",
-      "decision": "pr:262"
+      "decision": "issue:330"
     },
     {
       "id": "finding",
@@ -178,7 +178,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:340de0f292ae1cec1e4234b9898c0578aee954ad246c79bc079bf7bf955b436b",
-      "decision": "pr:262"
+      "decision": "issue:330"
     },
     {
       "id": "change_state",
@@ -192,7 +192,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:c0a9c83d5c7c42d110989e6d139dcef9b6869d25472e2fc812b80d1fdfac1b73",
-      "decision": "pr:301"
+      "decision": "issue:330"
     },
     {
       "id": "workflow_event",
@@ -206,7 +206,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:ddab3f1956adb774f24beb619bb852ec014afe88ae906e0b422481d07ad5893e",
-      "decision": "pr:262"
+      "decision": "issue:330"
     },
     {
       "id": "preservation_event",
@@ -220,7 +220,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:0d9fe8ffd275ac418507da817accc9b4f339464af53fed09c5bb04dc1c0ca266",
-      "decision": "pr:301"
+      "decision": "issue:330"
     },
     {
       "id": "scenario_state",
@@ -234,7 +234,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:b5551440ec2255550bf69e2ad0d3f2debf45066d7a6028d691c124bb4d8d577b",
-      "decision": "pr:307"
+      "decision": "issue:330"
     },
     {
       "id": "finding_settlement",

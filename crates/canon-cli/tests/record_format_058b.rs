@@ -1698,7 +1698,7 @@ fn format_compat_01_fifteen_closed_kinds_distinct_058b_decisions_and_zero_ssh_sk
         assert_eq!(entry.state, KindStabilityState::Stable);
         assert_ne!(
             entry.decision.as_deref(),
-            Some(canon_model::kind_registry::DECISION_058A),
+            Some("pr:262"),
             "{id} must carry a fresh 0.58b decision reference"
         );
     }

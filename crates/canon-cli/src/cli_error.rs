@@ -468,8 +468,8 @@ const FINDING_INCOMPLETE_REASONS: &[ReasonInfo] = &[
 const FINDING_CONFLICT_REASONS: &[ReasonInfo] = &[
     ReasonInfo { reason: "AMBIGUOUS", meaning: "the id `<change>_<round>_<seq>` names two or more different findings (two reviewers recorded one id in separate checkouts), so a close of it would move one of them, not necessarily the one meant", fix: "Record one of the findings again under the next free seq (`canon findings create`, the message names the seq) and remove its old record file, then close the other." },
     ReasonInfo { reason: "PLAN_STALE", meaning: "`findings settle --commit` computed another list of findings and missing sources than the one its `--plan-digest` was printed for; nothing was written", fix: "Run `canon findings settle` again without --commit, read the list, then commit the digest it prints." },
-    ReasonInfo { reason: "SOURCE_PRESENT", meaning: "`findings settle` was narrowed with `--change` or `--review` to a change or review that still exists; nothing was written", fix: "Name only sources that are gone; `canon findings settle` without the filter lists them." },
     ReasonInfo { reason: "SOURCES_UNREADABLE", meaning: "`findings settle` cannot read the sources a finding's reference may resolve in (the plan sources, the spec roots, or a change or review record), so it calls no reference missing; nothing was written", fix: "Fix or remove what the message names, then run the command again." },
+    ReasonInfo { reason: "SOURCE_PRESENT", meaning: "`findings settle` was narrowed with `--change` or `--review` to a change or review that still exists; nothing was written", fix: "Name only sources that are gone; `canon findings settle` without the filter lists them." },
     ReasonInfo { reason: "STAGED", meaning: "the finding `canon findings close` names is still staged, never committed, so there is no recorded disposition to move", fix: "Run `canon gate promote` to commit the staged finding, then close it." },
 ];
 

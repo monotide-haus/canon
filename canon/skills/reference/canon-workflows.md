@@ -194,7 +194,8 @@ canon workflows retire add-login add-cart --workflow delivery@1.3.0 --successor 
 ```
 
 - A person decides. An agent role records the person's relayed answer (`--approver <name> --relayed-via <tool>
-  --relay-ref <source> --actor <id>`), or retires under a delegation (`--delegated`, see `canon-policy.md`).
+  --relay-ref <source> --actor <id>`; how to show and ask is in `role-planner.md`), or retires under a delegation
+  (`--delegated`, see `canon-policy.md`).
 - It is all or nothing: one change that cannot retire is named and no event is written for any. The refusals are reasons of
   `WORKFLOW_RETIRE_CONFLICT`: `WORKFLOW_RETIRE_NOT_NEWER` (the successor is not a higher version of the same id),
   `WORKFLOW_RETIRE_NOT_FOLLOWED` (the change does not follow the version, or has retired it: a retirement is final),

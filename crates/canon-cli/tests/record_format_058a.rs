@@ -1410,11 +1410,10 @@ fn format_registry_01_kinds_registry_lists_stable_and_withdrawn_kinds() {
         let bytes = std::fs::read(root.join(schema_path)).unwrap();
         let actual = format!("sha256:{:x}", Sha256::digest(&bytes));
         assert_eq!(entry["schema_digest"].as_str(), Some(actual.as_str()));
-        let expected_decision = match entry["id"].as_str() {
-            Some("evidence" | "strategy_item" | "change_state") => "pr:301",
-            _ => "pr:262",
-        };
-        assert_eq!(entry["decision"].as_str(), Some(expected_decision));
+        assert_eq!(
+            entry["decision"].as_str(),
+            Some(canon_model::kind_registry::LAST_KIND_DECISION)
+        );
     }
     assert!(kinds.get("dublin_core").is_some());
 }
