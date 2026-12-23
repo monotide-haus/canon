@@ -208,6 +208,19 @@ fn validate_file(
     Ok(raw)
 }
 
+/// A walk of `dir` that failed: the entry it failed on (`dir` itself when the walk names none) and the system's error.
+fn unscannable(dir: &Path, err: walkdir::Error) -> StoreError {
+    let path = err.path().unwrap_or(dir).to_path_buf();
+    let text = err.to_string();
+    StoreError::Scan {
+        path,
+        // `None` only for a symlink loop, which a walk that follows no link cannot meet.
+        source: err
+            .into_io_error()
+            .unwrap_or_else(|| std::io::Error::other(text)),
+    }
+}
+
 /// A record file found by a scan, before it is read.
 struct Candidate {
     absolute: PathBuf,
@@ -433,7 +446,12 @@ impl GitTier {
         let kind_metadata = match std::fs::symlink_metadata(&kind_dir) {
             Ok(metadata) => metadata,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(err) => return Err(err.into()),
+            Err(source) => {
+                return Err(StoreError::Scan {
+                    path: kind_dir,
+                    source,
+                })
+            }
         };
         if kind_metadata.file_type().is_symlink() {
             let relative = kind_dir
@@ -449,9 +467,7 @@ impl GitTier {
         }
         let mut candidates: Vec<Candidate> = Vec::new();
         for entry in walkdir::WalkDir::new(&kind_dir).sort_by_file_name() {
-            let entry = entry.map_err(|err| {
-                StoreError::Policy(format!("failed to scan `{}`: {err}", kind_dir.display()))
-            })?;
+            let entry = entry.map_err(|err| unscannable(&kind_dir, err))?;
             let file_type = entry.file_type();
             if file_type.is_symlink() {
                 let relative = entry
@@ -637,9 +653,7 @@ impl GitTier {
         }
         let mut found = Vec::new();
         for entry in walkdir::WalkDir::new(&dir).sort_by_file_name() {
-            let entry = entry.map_err(|err| {
-                StoreError::Policy(format!("failed to scan `{}`: {err}", dir.display()))
-            })?;
+            let entry = entry.map_err(|err| unscannable(&dir, err))?;
             if entry.file_type().is_file() {
                 let relative = entry
                     .path()
@@ -670,7 +684,12 @@ impl GitTier {
         let entries = match crate::eio::read_dir(&self.root) {
             Ok(entries) => entries,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(result),
-            Err(e) => return Err(e.into()),
+            Err(source) => {
+                return Err(StoreError::Scan {
+                    path: self.root.clone(),
+                    source,
+                })
+            }
         };
         for entry in entries {
             let entry = entry?;
@@ -955,7 +974,12 @@ impl GitTier {
         let entries = match std::fs::read_dir(&self.root) {
             Ok(entries) => entries,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(violations),
-            Err(err) => return Err(err.into()),
+            Err(source) => {
+                return Err(StoreError::Scan {
+                    path: self.root.clone(),
+                    source,
+                })
+            }
         };
         for entry in entries.flatten() {
             if !entry.file_type().is_ok_and(|t| t.is_dir()) {
@@ -1069,7 +1093,12 @@ impl GitTier {
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
                 return Ok((records, violations))
             }
-            Err(err) => return Err(err.into()),
+            Err(source) => {
+                return Err(StoreError::Scan {
+                    path: self.absolute(dir),
+                    source,
+                })
+            }
         };
         let mut names: Vec<String> = Vec::new();
         for entry in entries {

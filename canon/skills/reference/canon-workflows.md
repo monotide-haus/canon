@@ -119,6 +119,8 @@ schema --errors` lists them). All are refusals (exit 2, not retryable); `WORKFLO
 - A writer that does not fit the version's rule for the role it names: `WORKFLOW_WRITER_MISMATCH`; one whose actor or
   session already holds a role `separate` keeps apart from it: `WORKFLOW_ROLE_SEPARATION`. Both are reasons of
   `WORKFLOW_ROLE_DENIED`, also under `--dry-run`, and the hint is the command a permitted writer runs.
+- A verification of a round that another verification already failed: `WORKFLOW_STEP_CONFLICT` /
+  `WORKFLOW_STEP_OUT_OF_ORDER`. The message says so; nothing more is needed and the verdict is not recorded.
 - A receiving step's first `done` without `--from`, from another step, or from a handing event that was reopened,
   superseded or failed: `WORKFLOW_HANDOFF_MISSING`, `WORKFLOW_HANDOFF_WRONG_SOURCE`, `WORKFLOW_HANDOFF_STALE`.
 
@@ -132,6 +134,16 @@ a dropped or deferred change is not judged by them. The message names the events
 recording again, from a writer that fits, is the fix. Of two events in conflict the verification is recorded again, else
 the later step. A new `done` needs its verification again and reopens the steps after it, which the write lists in
 `data.reopened`.
+
+The changes whose steps `canon gate check` judges are:
+
+- the change given with `--change`;
+- the governing changes of shipped subjects;
+- the changes in the `--diff` range (their brief or workflow events), when a workflow trigger matches that range.
+
+A closed change (deferred or dropped) is not judged. A plain `canon gate check` (no `--change`, no `--diff`) says in one
+advisory line (`unjudged_workflows`) how many changes it did not judge have a workflow event and an unsettled step, and
+names up to five of them. The line changes neither the exit status nor the violations.
 
 ## How the rules read
 

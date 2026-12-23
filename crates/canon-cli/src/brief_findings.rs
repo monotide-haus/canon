@@ -17,7 +17,7 @@
 //! plan review valid keeps the finding settled: an edit outside the contract does, and an edit of a contract section or a
 //! later `revise` opens it again.
 //!
-//! Once the change shipped, as `canon changes drop` judges it ([`crate::change_state::refused_as_shipped`]), any brief
+//! Once the change shipped, as the history proves it ([`crate::change_state::ship_proof`]), any brief
 //! review that meets those conditions settles it for good, whatever text it was of and whatever was recorded since.
 //!
 //! # Fail closed
@@ -35,6 +35,10 @@ use canon_model::{paths, ChangeId, Finding, FindingStage, PlanVerdict, RecordKin
 
 use crate::authors::{self, Author};
 use crate::brief_bind::Judge;
+use crate::change_state::ShipProof;
+
+/// The `reason` of an `open-blocker` that an older brief approval would settle, had the history proven the ship.
+const SHIP_UNPROVEN: &str = "ship_unproven";
 
 /// Lets `ctx` judge the blockers of brief reviews. Every command that reports or guards on them calls it once after loading.
 pub fn attach(ctx: &mut GateContext) {
@@ -63,6 +67,8 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
             })
     });
     let short = latest.and_then(|review| falls_short(review, after, &records.list));
+    // Set when an older approval would settle the finding, had the history proven the ship.
+    let mut unproven = None;
     if corrupt.is_none() {
         if latest.is_some() && short.is_none() && unreadable.is_none() {
             return Some(BriefReview::Settled);
@@ -73,8 +79,12 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
                 && review.is_plan()
                 && falls_short(review, after, &records.list).is_none()
         });
-        if ever_approved && crate::change_state::refused_as_shipped(ctx, change) {
-            return Some(BriefReview::Settled);
+        if ever_approved {
+            match crate::change_state::ship_proof(ctx, change) {
+                ShipProof::Proven => return Some(BriefReview::Settled),
+                ShipProof::NotShipped => {}
+                ShipProof::Untold { why, cure } => unproven = Some((why, cure)),
+            }
         }
     }
 
@@ -112,6 +122,13 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
     }
 
     let mut text = String::new();
+    if let Some((why, cure)) = &unproven {
+        let cure = match cure {
+            Some(command) => format!("`{command}` gives canon what it lacks"),
+            None => "no command can prove it from this history".to_string(),
+        };
+        text.push_str(&format!("an older brief review approved, but canon cannot prove that `{id}` shipped, so that approval does not settle the finding ({why}; {cure}); "));
+    }
     if let (Some(review), Some(why)) = (latest, &short) {
         text.push_str(&format!(
             "the latest review of the brief as it is now, by `{}`, {why}; ",
@@ -133,6 +150,7 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
         command,
         text,
         planner,
+        reason: unproven.map(|_| SHIP_UNPROVEN),
     }))
 }
 

@@ -11,12 +11,13 @@ use std::path::Path;
 use std::process::Output;
 
 use canon_model::{
-    Actor, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId, RecordActivity, RecordKind,
-    RoleId, ScenarioId, SessionId, Subject, SubjectId, SubjectStatus,
+    Actor, Divergence, DivergenceFields, DivergenceStatus, Envelope, EvidenceRecord,
+    EvidenceVerdict, ProjectId, RecordActivity, RecordKind, RoleId, ScenarioId, SessionId, Sha,
+    Subject, SubjectId, SubjectStatus, TotalOrder,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
-use chrono::Utc;
+use chrono::{Duration, TimeZone, Utc};
 use serde_json::Value;
 use tempfile::TempDir;
 
@@ -608,4 +609,103 @@ fn divergence_lifecycle_15_a_relayed_acceptance_without_name_or_answer_or_with_r
 
 fn out_text(o: &Output) -> String {
     out(o)
+}
+
+/// One divergence record of [`SCENARIO`] at run 1, round 1, `minutes` after a fixed time.
+fn divergence(status: DivergenceStatus, minutes: i64) -> Divergence {
+    let at = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap() + Duration::minutes(minutes);
+    Divergence::new(DivergenceFields {
+        envelope: Envelope::current(
+            RecordKind::Divergence,
+            at,
+            Actor::new("reviewer-2", role("reviewer")),
+        ),
+        project_id: ProjectId::parse("demo").unwrap(),
+        scenario_id: ScenarioId::parse(SCENARIO).unwrap(),
+        sha: Sha::parse("a".repeat(40)).unwrap(),
+        status,
+        run_seq: TotalOrder::new(1),
+        round: 1,
+        reviewer: "reviewer-2".to_string(),
+        detail: "the engine drops the event".to_string(),
+    })
+}
+
+/// The file `record` is stored in, written to a scratch ledger: its name and bytes.
+fn stored(record: &Divergence) -> (String, Vec<u8>) {
+    let scratch = TempDir::new().unwrap();
+    ledger(scratch.path()).write(record).unwrap();
+    let entry = std::fs::read_dir(scratch.path().join(".canon/ledger/kind=divergence"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap();
+    (
+        entry.file_name().into_string().unwrap(),
+        std::fs::read(entry.path()).unwrap(),
+    )
+}
+
+/// An older open record and a newer deferred one of the same run and round, both in the ledger, the older one's file name
+/// sorting first or last as asked; compacted, and the gate run.
+fn compacts_to_the_newer(older_sorts_first: bool) {
+    let dir = repo();
+    let root = dir.path();
+    attest(root, EvidenceVerdict::Faithful);
+    std::fs::write(
+        root.join(".canon/policy.yaml"),
+        "spec_coverage:\n  require_evidence: true\n",
+    )
+    .unwrap();
+    let older = stored(&divergence(DivergenceStatus::Open, 0));
+    let newer = (1..200)
+        .map(|minutes| {
+            stored(&divergence(
+                DivergenceStatus::Deferred {
+                    reason: "after the release".to_string(),
+                    expiry: Utc::now() + Duration::days(30),
+                },
+                minutes,
+            ))
+        })
+        .find(|(name, _)| (older.0 < *name) == older_sorts_first)
+        .expect("a newer record whose name sorts as asked");
+    let kind = root.join(".canon/ledger/kind=divergence");
+    std::fs::create_dir_all(&kind).unwrap();
+    for (name, bytes) in [&older, &newer] {
+        std::fs::write(kind.join(name), bytes).unwrap();
+    }
+
+    let preview = canon(root, &["ledger", "compact", "--json"]);
+    let preview: Value = serde_json::from_slice(&preview.stdout).unwrap();
+    let digest = preview["data"]["planDigest"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no planDigest: {preview}"));
+    let commit = canon(
+        root,
+        &["ledger", "compact", "--commit", "--plan-digest", digest],
+    );
+    assert!(commit.status.success(), "{}", out(&commit));
+
+    assert!(kind.join(&newer.0).exists(), "the newer record stays");
+    assert!(!kind.join(&older.0).exists(), "the older one is archived");
+    let gate = canon(root, &["gate", "check"]);
+    assert!(
+        !out(&gate).contains(&format!("uncovered-cell {SCENARIO}")),
+        "{}",
+        out(&gate)
+    );
+}
+
+/// divergence.lifecycle.16 (0.61.6 F2): of two divergence records of one run and round, compaction keeps the newer deferred
+/// one and the gate reports no gap.
+#[test]
+fn divergence_lifecycle_16_compaction_keeps_the_newer_record_of_one_run_and_round() {
+    compacts_to_the_newer(true);
+}
+
+/// divergence.lifecycle.17 (0.61.6 F2, failure path): the newer record wins whichever of the two file names sorts first.
+#[test]
+fn divergence_lifecycle_17_the_newer_record_wins_whichever_file_name_sorts_first() {
+    compacts_to_the_newer(false);
 }

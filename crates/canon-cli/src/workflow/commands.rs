@@ -1616,20 +1616,10 @@ pub fn gate_violations_with_scope(
                 }
             }
         }
-        for subject in canon_gate::spec_coverage::latest_subjects(gate_ctx) {
-            if subject.status != SubjectStatus::Shipped {
-                continue;
-            }
-            let changes = canon_gate::spec_coverage::subject_change_ids(gate_ctx, subject);
-            let governing = crate::brief::governing(repo, gate_ctx, &flows, subject, &changes);
-            for change in governing.judged() {
-                if gate_ctx.set_aside.is_closed(&change) {
-                    continue;
-                }
-                scoped
-                    .entry(change)
-                    .or_insert_with(|| (false, BTreeSet::new()));
-            }
+        for change in shipped_judged(repo, gate_ctx, &flows) {
+            scoped
+                .entry(change)
+                .or_insert_with(|| (false, BTreeSet::new()));
         }
         for (change, (require_unconditional, forced_all)) in scoped {
             out.extend(change_completion_violations(
@@ -1643,6 +1633,60 @@ pub fn gate_violations_with_scope(
         }
     }
     out
+}
+
+/// The changes every `canon gate check` judges: those that govern a shipped subject, closed ones left out.
+fn shipped_judged(
+    repo: &Path,
+    gate_ctx: &canon_gate::GateContext,
+    flows: &FlowChangesIndex,
+) -> BTreeSet<ChangeId> {
+    let mut judged = BTreeSet::new();
+    for subject in canon_gate::spec_coverage::latest_subjects(gate_ctx) {
+        if subject.status != SubjectStatus::Shipped {
+            continue;
+        }
+        let changes = canon_gate::spec_coverage::subject_change_ids(gate_ctx, subject);
+        let governing = crate::brief::governing(repo, gate_ctx, flows, subject, &changes);
+        judged.extend(
+            governing
+                .judged()
+                .into_iter()
+                .filter(|change| !gate_ctx.set_aside.is_closed(change)),
+        );
+    }
+    judged
+}
+
+/// The changes a plain `canon gate check` did not judge and `--change` would fail: not closed, not governing a shipped
+/// subject, with a workflow event of their own and an unsettled step (#380). Empty when the workflows cannot be read: the
+/// check has already failed on that.
+pub fn unjudged_unsettled(repo: &Path, gate_ctx: &canon_gate::GateContext) -> Vec<ChangeId> {
+    let records = gate_ctx.records();
+    let (Ok(events), Ok(defs)) = (
+        super::record::read_events(repo, records),
+        Definitions::load(repo),
+    ) else {
+        return Vec::new();
+    };
+    if !defs.configured {
+        return Vec::new();
+    }
+    let with_events: BTreeSet<ChangeId> = events.iter().map(|e| e.change_id.clone()).collect();
+    if with_events.is_empty() {
+        return Vec::new();
+    }
+    let flows = FlowChangesIndex::lazy();
+    let judged = shipped_judged(repo, gate_ctx, &flows);
+    let wf_ctx = Context::new(repo, defs, events, records, &flows);
+    with_events
+        .into_iter()
+        .filter(|change| !judged.contains(change) && !gate_ctx.set_aside.is_closed(change))
+        .filter(|change| {
+            !change_completion_violations(repo, &wf_ctx, change, "", true, &BTreeSet::new())
+                .is_empty()
+        })
+        .collect()
 }
 
 /// The check of a tag given to a tagged command (module doc of [`super::record`]).

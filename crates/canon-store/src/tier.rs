@@ -268,6 +268,12 @@ pub enum StoreError {
     ProgressRenamed(crate::storage::ProgressDbRefusal),
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
+    /// A directory of records that cannot be listed: the system's own error, with the directory it was refused on.
+    #[error("failed to scan `{}`: {source}", path.display())]
+    Scan {
+        path: std::path::PathBuf,
+        source: std::io::Error,
+    },
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
     #[error("yaml: {0}")]

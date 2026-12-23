@@ -277,8 +277,10 @@ unreviewed-promotion policy — policy changed since approval: .canon/policy.yam
 
 `canon gate check` exits `1`; `canon subjects move` (the ship guard and
 the reopen) refuses with `POLICY_APPROVAL_STALE`, or
-`POLICY_APPROVAL_CORRUPT` (or `POLICY_APPROVAL_DENIED` when the file may not be read) for a broken approval, and
-`--override-reason` does not waive either. A policy never approved stays
+`POLICY_APPROVAL_CORRUPT`, `POLICY_APPROVAL_DENIED` or `POLICY_APPROVAL_UNAVAILABLE` for an approval file that does
+not read, and `--override-reason` does not waive any. For those, `gate check`, `policy get`, `status`, `subjects move`
+and `briefs approve` give the same next step: restore read permission (denied), run again (unavailable), or restore the
+file from git or approve again (corrupt). An unreadable file is no reason to approve the policy again. A policy never approved stays
 an advisory. `canon status` prints the same text as a `warning:` line (and
 in `--json` `warnings`). The record names who approved which bytes and
 the gate fails when that no longer holds, whoever ran `policy approve`.

@@ -331,10 +331,11 @@ list is malformed, so that scenario follows the rule above; both are warned.
 `canon briefs approve` records the policy approval in its own call when the
 policy has no approval or its approval names another digest. An approval of
 the policy's current bytes is kept byte for byte, whoever approves the brief,
-and an approval file that does not read refuses the brief approval
-(`POLICY_APPROVAL_CORRUPT`, `POLICY_APPROVAL_DENIED` or
-`POLICY_APPROVAL_UNAVAILABLE`) with nothing written: restore it from git or have
-the human run `canon policy approve`. It records no policy approval when
+and an approval file that does not read refuses the brief approval, delegated or
+not, with nothing written: `POLICY_APPROVAL_DENIED` (restore read permission and
+run it again; the approval on file may still stand),
+`POLICY_APPROVAL_UNAVAILABLE` (run it again) or `POLICY_APPROVAL_CORRUPT`
+(restore it from git or have the human run `canon policy approve`). It records no policy approval when
 the policy's `code_scopes` differs from the last approved policy's: then it
 approves the brief only, leaves the policy approval stale (the gate fails closed
 until a human reads the scopes and runs `canon policy approve`) and names the

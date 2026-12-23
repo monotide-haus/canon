@@ -501,6 +501,10 @@ pub struct ApprovalDelegation {
     pub role: String,
     /// The agent that recorded it.
     pub actor: String,
+    /// The session that approves, for the `change_state` record; `None` when read back from an `Approved:` line, which does
+    /// not carry it.
+    #[serde(skip)]
+    pub session: Option<String>,
     /// The digest of the approved policy the entry stood in (`sha256:<hex>`).
     pub policy_digest: String,
     /// What the approval rests on: a clean plan review, or the approver's own reading of the brief (0.61.3).
@@ -570,6 +574,7 @@ pub fn parse_marker(line: &str) -> Option<ApprovalDelegation> {
         approver: approver.trim().to_string(),
         role: role.to_string(),
         actor: actor.to_string(),
+        session: None,
         policy_digest: digest.to_string(),
         requires,
         review_id,
@@ -1189,6 +1194,7 @@ pub fn evaluate(
             approver: grant.approver.clone(),
             role: role.as_str().to_string(),
             actor: who.actor.to_string(),
+            session: Some(who.session.to_string()),
             policy_digest: standing.policy_digest.clone().unwrap_or_default(),
             requires: grant.requires,
             review_id: met.review.map(|review| review.review_id),

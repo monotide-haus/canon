@@ -120,7 +120,7 @@ pub fn fold_to_current_state(
 fn winning_record(members: Vec<&Divergence>) -> &Divergence {
     members
         .into_iter()
-        .max_by_key(|d| (d.run_seq, d.round))
+        .max_by_key(|d| (d.run_seq, d.round, d.envelope.at))
         .expect("a fold group is never empty")
 }
 

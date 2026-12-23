@@ -77,6 +77,11 @@ versions it supersedes to `.canon/archive`: same `kind=<kind>/…` layout and
 file names, tracked in git. `status`, the gate, the guards and `canon query`
 read the ledger only.
 
+Two divergence records of a scenario with the same `run_seq` and `round` are
+ordered by time: the newer is current. A newer record that canon before 0.61.6
+already archived is not moved back; moving its file from the archive into the
+ledger makes it current, and it stays.
+
 ```bash
 # every version, archive included
 canon query --kind evidence --history

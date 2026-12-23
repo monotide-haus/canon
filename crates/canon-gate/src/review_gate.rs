@@ -830,6 +830,8 @@ pub struct BriefStep {
     pub text: String,
     /// Whether the planner takes it, before any reviewer can.
     pub planner: bool,
+    /// The violation's `reason`, for a wait a reader counts apart from the others.
+    pub reason: Option<&'static str>,
 }
 
 /// Judges a blocker closed `fixed` by the brief reviews of its change; `None`
@@ -1126,7 +1128,7 @@ fn fixed_blocker_violation(
             if fixed.is_scoped() { scoped_reverify_remedy(unmet) } else { reverify_remedy(ctx, unmet, distinct_projects(ctx) > 1) }
         ),
     };
-    Violation::new(
+    let violation = Violation::new(
         FailureClass::OpenBlocker,
         fixed.id(),
         format!(
@@ -1134,7 +1136,14 @@ fn fixed_blocker_violation(
             finding.reviewer,
             finding.change_id.as_str(),
         ),
-    )
+    );
+    match waits {
+        Waits::BriefReview(BriefStep {
+            reason: Some(reason),
+            ..
+        }) => violation.with_reason(*reason),
+        _ => violation,
+    }
 }
 
 /// The change-level reviews of `change` that are a chore's sign-off: a plan review (0.46, `plan`) is the brief's, never a chore's.

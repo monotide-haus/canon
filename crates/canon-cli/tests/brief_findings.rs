@@ -863,3 +863,70 @@ fn gate_brief_findings_20_only_a_contract_edit_reopens_a_settled_finding_and_the
     assert_settled(repo, "restored");
     assert_eq!(shown()["state"], "approved");
 }
+
+/// Makes the repository read as a shallow clone: git then holds its history incomplete.
+fn make_shallow(repo: &Path) {
+    let head = Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(repo)
+        .output()
+        .expect("spawn git");
+    std::fs::write(repo.join(".git/shallow"), head.stdout).unwrap();
+}
+
+/// The `reason` of each `open-blocker` of `canon gate check --json`.
+fn blocker_reasons(repo: &Path) -> Vec<Value> {
+    json_of(&run(repo, &["gate", "check", "--json"]))["data"]["violations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|v| v["class"] == "open-blocker")
+        .map(|v| v["reason"].clone())
+        .collect()
+}
+
+/// gate.brief-findings.21 (0.61.6 F1): where the ship is proven, an approval of an older text settles the blocker, in a
+/// shallow clone too.
+#[test]
+fn gate_brief_findings_21_a_proven_ship_settles_by_an_approval_of_an_older_text() {
+    let (fixture, _) = fixed_brief_blocker();
+    let repo = fixture.repo();
+    review(repo, "r2", 2, "approve");
+    owner_approves(repo, "b");
+    let now = Utc::now();
+    plant_status(repo, "verifying", now);
+    plant_status(repo, "shipped", now + Duration::milliseconds(1));
+    edit_brief(repo, "Social sign-in, passkeys and magic links.");
+    assert_settled(repo, "with the whole history");
+    make_shallow(repo);
+    assert_settled(
+        repo,
+        "in a shallow clone that holds an approval older than the ship",
+    );
+}
+
+/// gate.brief-findings.22 (0.61.6 F1, failure path): the subject moved to `shipped` before the oldest approval a shallow
+/// clone holds. The ship cannot be told, so the older approval settles nothing: the report names why and the command that
+/// could tell, and an approval of the current text clears it.
+#[test]
+fn gate_brief_findings_22_a_ship_that_cannot_be_told_waits_for_an_approval_of_the_current_text() {
+    let (fixture, _) = fixed_brief_blocker();
+    let repo = fixture.repo();
+    review(repo, "r2", 2, "approve");
+    edit_brief(repo, "Social sign-in, passkeys and magic links.");
+    let now = Utc::now();
+    plant_status(repo, "verifying", now);
+    plant_status(repo, "shipped", now + Duration::milliseconds(1));
+    owner_approves(repo, "b");
+
+    waits_for_review(repo, 3);
+    assert_eq!(blocker_reasons(repo), [Value::Null], "proven not shipped");
+
+    make_shallow(repo);
+    let message = waits_for_review(repo, 3);
+    assert_eq!(blocker_reasons(repo), [json!("ship_unproven")]);
+    assert!(message.contains("`git fetch --unshallow`"), "{message}");
+
+    review(repo, "r3", 3, "approve");
+    assert_settled(repo, "after an approve of the current text");
+}

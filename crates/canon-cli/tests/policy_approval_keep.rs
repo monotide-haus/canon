@@ -465,10 +465,10 @@ fn assert_restore_hint(refusal: &Value) {
 }
 
 /// format.approvals.04 (F1, failure path): an approval file that does not read refuses a direct approval ahead of the policy keys held
-/// back (a policy that declares `delegation` holds that key while its approval does not read), and a delegated call over it is still
-/// refused by the delegation check (`DELEGATION_REQUIRED`, `POLICY_UNAPPROVED`); neither writes anything.
+/// back (a policy that declares `delegation` holds that key while its approval does not read), and a delegated call over it is
+/// refused by the same code (0.61.6); neither writes anything.
 #[test]
-fn format_approvals_04_an_unreadable_approval_comes_before_held_keys_and_a_delegated_call_meets_the_delegation_check(
+fn format_approvals_04_an_unreadable_approval_comes_before_held_keys_and_before_the_delegation_check(
 ) {
     let dir = repo(true);
     let r = dir.path();
@@ -535,8 +535,9 @@ fn format_approvals_04_an_unreadable_approval_comes_before_held_keys_and_a_deleg
     );
     assert_eq!(out.status.code(), Some(2), "{}", text(&out));
     let error = &json(&out)["error"];
-    assert_eq!(error["code"], "DELEGATION_REQUIRED", "{error}");
-    assert_eq!(error["reason"], "POLICY_UNAPPROVED", "{error}");
+    assert_eq!(error["code"], "POLICY_APPROVAL_CORRUPT", "{error}");
+    assert_names_the_file(error);
+    assert_restore_hint(error);
     assert_eq!(state(), before, "a delegated call writes nothing");
 }
 
@@ -570,12 +571,9 @@ fn format_approvals_04_an_approval_file_this_user_may_not_read_is_policy_approva
     let error = &json(&out)["error"];
     assert_eq!(error["code"], "POLICY_APPROVAL_DENIED", "{error}");
     assert_names_the_file(error);
-    assert_restore_hint(error);
+    let hint = error["hint"]["text"].as_str().unwrap_or_default();
     assert!(
-        error["hint"]["text"]
-            .as_str()
-            .unwrap_or_default()
-            .contains("read permission"),
+        hint.contains("read permission") && !hint.contains("canon policy approve"),
         "{error}"
     );
     assert_eq!(std::fs::read(&file).unwrap(), kept);
@@ -730,5 +728,119 @@ fn format_approvals_06_a_crash_around_the_policy_target_is_reconciled_into_one_r
                 .contains("\nApproved: Ana "),
             "{target}: the display line"
         );
+    }
+}
+
+/// Every place that meets an approval file that does not read, on a `verifying` subject `s` with the change `b`: the refusals
+/// of `subjects move`, `briefs approve` and its delegated form as `(code, hint without the command's name)`, then what
+/// `gate check` and `policy get` print.
+fn met_by_every_reader(r: &Path) -> (Vec<(String, String)>, Vec<String>) {
+    let refusal = |out: Output, command: &str| {
+        assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+        let error = &json(&out)["error"];
+        assert_names_the_file(error);
+        (
+            error["code"].as_str().unwrap().to_string(),
+            error["hint"]["text"]
+                .as_str()
+                .unwrap_or_default()
+                .replace(command, "<command>"),
+        )
+    };
+    let refusals = vec![
+        refusal(
+            run(r, &["subjects", "move", "s", "--to", "shipped", "--json"]),
+            "canon subjects move",
+        ),
+        refusal(
+            direct(r, "b", "secretariat", "go", true),
+            "canon briefs approve",
+        ),
+        refusal(
+            run(
+                r,
+                &[
+                    "briefs",
+                    "approve",
+                    "b",
+                    "--as",
+                    "orchestrator",
+                    "--actor",
+                    "o2",
+                    "--session",
+                    "s2",
+                    "--delegated",
+                    "--json",
+                ],
+            ),
+            "canon briefs approve",
+        ),
+    ];
+    let reports = ["gate check", "policy get"]
+        .map(|command| text(&run(r, &command.split(' ').collect::<Vec<_>>())))
+        .to_vec();
+    (refusals, reports)
+}
+
+/// A repository whose policy is approved, with the subject `s` at `verifying` and the change `b`; the approval file's mode is
+/// `0000`. `None` where the mode does not stop the read (root).
+fn denied_approval() -> Option<TempDir> {
+    let dir = repo(true);
+    let r = dir.path();
+    create_change(r, "b");
+    for to in ["specced", "building", "verifying"] {
+        ok(r, &["subjects", "move", "s", "--to", to]);
+    }
+    ok(
+        r,
+        &["policy", "approve", "--approver", "journey", "--note", "ok"],
+    );
+    let file = r.join(APPROVAL);
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&file).is_ok() {
+        eprintln!("skipping: the approval file reads despite mode 0000 (running as root)");
+        return None;
+    }
+    Some(dir)
+}
+
+/// format.approvals.07 (0.61.6 F4): with read permission restored the command uses the approval already there, byte for byte.
+#[test]
+fn format_approvals_07_with_read_permission_restored_the_approval_on_file_is_used() {
+    let Some(dir) = denied_approval() else {
+        return;
+    };
+    let r = dir.path();
+    let file = r.join(APPROVAL);
+    let refused = direct(r, "b", "secretariat", "go", true);
+    assert_eq!(json(&refused)["error"]["code"], "POLICY_APPROVAL_DENIED");
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let kept = std::fs::read(&file).unwrap();
+    let out = direct(r, "b", "secretariat", "go", true);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(std::fs::read(&file).unwrap(), kept);
+}
+
+/// format.approvals.08 (0.61.6 F4, failure path): for an unreadable file `subjects move`, `briefs approve` and its delegated
+/// form give one code and hint, and neither they nor `gate check` and `policy get` advise a new approval.
+#[test]
+fn format_approvals_08_an_unreadable_file_is_answered_alike_and_no_reader_advises_a_new_approval() {
+    let Some(dir) = denied_approval() else {
+        return;
+    };
+    let (refusals, reports) = met_by_every_reader(dir.path());
+    std::fs::set_permissions(
+        dir.path().join(APPROVAL),
+        std::fs::Permissions::from_mode(0o644),
+    )
+    .unwrap();
+    for refusal in &refusals {
+        assert_eq!(refusal, &refusals[0]);
+    }
+    assert_eq!(refusals[0].0, "POLICY_APPROVAL_DENIED");
+    assert!(refusals[0].1.contains("read permission"), "{refusals:?}");
+    for said in reports.iter().chain([&refusals[0].1]) {
+        assert!(said.contains("read permission"), "{said}");
+        assert!(!said.contains("canon policy approve"), "{said}");
     }
 }

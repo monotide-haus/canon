@@ -81,6 +81,12 @@ fn refusal(out: &Output) -> (Option<i32>, String, String, String) {
     )
 }
 
+/// The refusal names no input field: the key is absent, not empty or null (ATIP-0002 1.1).
+fn assert_no_field(out: &Output) {
+    let body = json_of(out);
+    assert!(body["error"].get("field").is_none(), "{body}");
+}
+
 fn brief() -> String {
     "# Change\n\n\
 ## Intent\n\nChange\n\nVisitors lose their cart when they switch devices.\n\n\
@@ -478,6 +484,7 @@ fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_
                 "{section}: {}",
                 text(&out)
             );
+            assert_no_field(&out);
         }
     }
     set_policy(r, &format!("{base}\nreviews: [unclosed\n"));
@@ -492,6 +499,7 @@ fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_
             "{}",
             text(&out)
         );
+        assert_no_field(&out);
     }
     assert_eq!(store(r), before, "nothing was written");
     assert_eq!(cap_subjects(r), ["reviews"], "an unparsable policy");
@@ -1763,4 +1771,48 @@ fn review_ticket_ref_10_records_with_older_spellings_read_without_being_rewritte
     ok(r, &["status", "--json"]);
     ok(r, &["briefs", "get", CHANGE, "--body", "--json"]);
     assert_eq!(store(r), before, "no record is rewritten");
+}
+
+/// tier.storage.18 (0.61.6 F5, failure path): a review directory that cannot be listed is refused by its cause, and the
+/// message names it: `REPO_DENIED` for a review write, a finding that names a review, `gate check` and `query`, and
+/// `RETENTION_STORE_DENIED` for `export`. Skipped where the mode does not stop the read (root).
+#[cfg(unix)]
+#[test]
+fn tier_storage_18_a_review_directory_that_cannot_be_listed_is_refused_by_its_cause() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = repo();
+    let r = dir.path();
+    let bound = digest(r, CHANGE);
+    let first = review_of(r, CHANGE, &bound, "r1", 1, &[]);
+    assert!(first.status.success(), "{}", text(&first));
+    let reviews = r.join(".canon/ledger/kind=review");
+    std::fs::set_permissions(&reviews, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read_dir(&reviews).is_ok() {
+        std::fs::set_permissions(&reviews, std::fs::Permissions::from_mode(0o755)).unwrap();
+        eprintln!("skipping: the directory lists despite mode 0000 (running as root)");
+        return;
+    }
+    let refused = [
+        (review_of(r, CHANGE, &bound, "r2", 2, &[]), "REPO_DENIED"),
+        (finding(r, CHANGE, 1, 1, &[]), "REPO_DENIED"),
+        (run(r, &["gate", "check", "--json"]), "REPO_DENIED"),
+        (
+            run(r, &["query", "--kind", "review", "--json"]),
+            "REPO_DENIED",
+        ),
+        (
+            run(r, &["export", "--kind", "review", "--json"]),
+            "RETENTION_STORE_DENIED",
+        ),
+    ];
+    std::fs::set_permissions(&reviews, std::fs::Permissions::from_mode(0o755)).unwrap();
+    for (out, want) in &refused {
+        let error = &json_of(out)["error"];
+        assert_eq!(error["code"], *want, "{}", text(out));
+        assert!(
+            error["message"].as_str().unwrap().contains("kind=review"),
+            "{}",
+            text(out)
+        );
+    }
 }
