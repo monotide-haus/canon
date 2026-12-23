@@ -46,6 +46,14 @@ pub(crate) fn shallow(repo: &Path) -> bool {
     slot(repo).get_or_init(|| History::read(repo)).shallow
 }
 
+/// Whether git could not read the history, or a version of `change`'s brief in it: then a version [`version`] does not
+/// find may well be there.
+pub(crate) fn unread(repo: &Path, change: &ChangeId) -> bool {
+    slot(repo)
+        .get_or_init(|| History::read(repo))
+        .unread(change)
+}
+
 /// Where the history of `repo` is, once it is read.
 fn slot(repo: &Path) -> Arc<OnceLock<History>> {
     let mut histories = HISTORIES.lock().expect("brief history lock poisoned");
@@ -56,6 +64,8 @@ fn slot(repo: &Path) -> Arc<OnceLock<History>> {
 #[derive(Debug)]
 struct History {
     shallow: bool,
+    /// git gave no answer about a repository that is there.
+    failed: bool,
     index: Index,
     reader: Mutex<Reader>,
 }
@@ -64,17 +74,18 @@ impl History {
     /// A git that answers nothing leaves a record unrecoverable, which the refusal says.
     fn read(repo: &Path) -> History {
         let place = Place::of(repo);
+        let index = place.as_ref().and_then(|place| Index::current(repo, place));
         History {
             shallow: place.as_ref().is_some_and(|place| place.shallow.is_some()),
-            index: place
-                .and_then(|place| Index::current(repo, &place))
-                .unwrap_or_default(),
+            failed: index.is_none() && repo.ancestors().any(|dir| dir.join(".git").exists()),
+            index: index.unwrap_or_default(),
             reader: Mutex::new(Reader {
                 repo: repo.to_path_buf(),
                 objects: None,
                 committed: BTreeMap::new(),
                 digests: BTreeMap::new(),
                 found: BTreeMap::new(),
+                unread: BTreeSet::new(),
             }),
         }
     }
@@ -85,16 +96,28 @@ impl History {
             .expect("brief history lock poisoned")
             .version(&self.index, change, recorded)
     }
+
+    fn unread(&self, change: &ChangeId) -> bool {
+        self.failed
+            || self
+                .reader
+                .lock()
+                .expect("brief history lock poisoned")
+                .unread(change)
+    }
 }
 
 /// The format of the copy, in its name: a canon that writes another one keeps a copy of its own.
 const FORMAT: u32 = 1;
 
-/// Where the clone keeps the copy, and what cuts its history short.
+/// Where the clone keeps the copy, and what cuts its history short or rewrites it.
 struct Place {
     file: PathBuf,
     /// The digest of the clone's `shallow` file; `None` for a whole history.
     shallow: Option<String>,
+    /// The digest of the clone's replace refs and `info/grafts`, which give a commit other parents than it has; `None`
+    /// without either.
+    rewrites: Option<String>,
 }
 
 impl Place {
@@ -106,12 +129,19 @@ impl Place {
                 "--git-common-dir",
                 "--show-prefix",
                 "--is-shallow-repository",
+                // Each replace ref's value, then its name, which is the commit it replaces: asked of git here so that
+                // no command runs another for it.
+                "--glob=refs/replace/",
+                "--symbolic-full-name",
+                "--glob=refs/replace/",
             ])
             .run()
             .ok()?;
         let said = String::from_utf8_lossy(&said.stdout);
         let mut lines = said.lines();
         let (common, prefix, shallow) = (Path::new(lines.next()?), lines.next()?, lines.next()?);
+        let mut rewrites = lines.collect::<Vec<_>>().join("\n").into_bytes();
+        rewrites.extend(std::fs::read(common.join("info/grafts")).unwrap_or_default());
         Some(Place {
             // The ledger of a directory below the top of the work tree has briefs of its own.
             file: common.join(format!(
@@ -120,6 +150,7 @@ impl Place {
             )),
             shallow: (shallow == "true")
                 .then(|| sha256(&std::fs::read(common.join("shallow")).unwrap_or_default())),
+            rewrites: (!rewrites.is_empty()).then(|| sha256(&rewrites)),
         })
     }
 }
@@ -143,6 +174,9 @@ struct Index {
     tips: BTreeSet<String>,
     /// [`Place::shallow`] at the search. Deepening a clone brings commits below ones already searched.
     shallow: Option<String>,
+    /// [`Place::rewrites`] at the search: other parents make another history.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rewrites: Option<String>,
     /// Each version once, as its change and its blob: a busy repository has it in dozens of merges.
     versions: Vec<(String, String)>,
     /// In the order `git log --all` lists them, the newest first.
@@ -163,7 +197,8 @@ impl Index {
             .lines()
             .map(str::to_string)
             .collect();
-        let kept = Index::load(&place.file).filter(|kept| kept.shallow == place.shallow);
+        let kept = Index::load(&place.file)
+            .filter(|kept| kept.shallow == place.shallow && kept.rewrites == place.rewrites);
         let index = match kept {
             Some(kept)
                 if kept.tips.len() == tips.len()
@@ -184,6 +219,7 @@ impl Index {
     fn whole(repo: &Path, tips: Vec<String>, place: &Place) -> Option<Index> {
         let mut index = Index {
             shallow: place.shallow.clone(),
+            rewrites: place.rewrites.clone(),
             ..Index::default()
         };
         index.search(repo, &tips)?;
@@ -367,6 +403,8 @@ struct Reader {
     /// The whole-file digests of each version read; `None` for one that is not a text.
     digests: BTreeMap<String, Option<WholeFile>>,
     found: BTreeMap<(ChangeId, String), Option<Arc<Version>>>,
+    /// The versions git did not give.
+    unread: BTreeSet<String>,
 }
 
 impl Reader {
@@ -410,7 +448,18 @@ impl Reader {
     }
 
     fn text(&mut self, blob: &str) -> Option<String> {
-        String::from_utf8(self.object(blob)?).ok()
+        let Some(bytes) = self.object(blob) else {
+            self.unread.insert(blob.to_string());
+            return None;
+        };
+        String::from_utf8(bytes).ok()
+    }
+
+    /// Whether a version of `change`'s brief is among those git did not give.
+    fn unread(&self, change: &ChangeId) -> bool {
+        self.committed
+            .get(change)
+            .is_some_and(|versions| versions.iter().any(|(_, blob)| self.unread.contains(blob)))
     }
 
     /// The sections the `canon.yaml` of `commit` requires; none without a file that parses.

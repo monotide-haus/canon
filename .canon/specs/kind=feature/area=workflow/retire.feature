@@ -211,3 +211,25 @@ Feature: workflow retire
     When the older version is retired, another writer has recorded one role and that writer records the other
     Then the call succeeds and canon gate check --change reports nothing for the change
     And a writer who holds one of the roles under the newer version is still refused the other
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:21Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:gate-trust-spine
+  @case:happy
+  @flow:canon-0-62-2-review-leftovers.F1
+  @workflow.retire.21
+  Scenario: A record refused for a retired version that a trigger requires names touches and the waiver
+    Given a change that retired delivery@1.3.0 in a repository whose trigger requires that version
+    When a step is recorded under the retired version
+    Then it is refused with WORKFLOW_RETIRE_CONFLICT reason WORKFLOW_RETIRED
+    And the message names the brief's touches and the waiver of the trigger
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:21Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-62-2-review-leftovers.F1
+  @workflow.retire.22
+  Scenario: A retired version that no trigger requires is refused as before
+    Given a change that retired a version no trigger requires
+    When a step is recorded under the retired version
+    Then it is refused with WORKFLOW_RETIRED and names the successor
+    And nothing is written

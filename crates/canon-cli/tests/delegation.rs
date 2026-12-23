@@ -689,10 +689,15 @@ fn subject_lifecycle_61_two_changes_are_approved_in_one_call_and_a_repeat_change
     assert!(again.status.success(), "{}", text(&again));
     assert_eq!(state(r), before, "the repeat is unchanged");
 
-    // An edit after the approval: the approval is stale.
+    // An edit after the approval, of Out of scope: the delegated approval holds and says what changed.
     std::fs::write(brief_path(r, "a"), format!("{}x", read(r, "a"))).unwrap();
     let show = json(&ok(r, &["briefs", "get", "a", "--json"]));
-    assert_ne!(show["data"]["state"], "approved");
+    assert_eq!(show["data"]["state"], "approved", "{show}");
+    assert_eq!(
+        show["data"]["changedContract"]["sections"],
+        serde_json::json!(["Out of scope"]),
+        "{show}"
+    );
 }
 
 #[test]
@@ -2131,6 +2136,231 @@ fn brief_contract_43_a_shallow_clone_reports_the_reviewed_text_as_unrecoverable(
     approved_under_scope(r, "a");
 }
 
+// ── an approval holds until its change ends (0.62.2) ──
+
+/// A repo whose change `a` has one task to attest and `text` as its brief, approved under `entry`; the subject is verifying.
+fn delegated_repo(entry: &str, text: &str) -> TempDir {
+    let dir = repo_with(Some(entry));
+    let r = dir.path();
+    let tasks = r.join(".canon/changes/a/tasks.md");
+    std::fs::write(tasks, "# Tasks: a\n\n- [ ] 1 Write the scenarios\n").unwrap();
+    ok(r, &["ingest-plans"]);
+    put(r, "a", text);
+    clean(r, "a");
+    approved_under_scope(r, "a");
+    for to in ["specced", "building", "verifying"] {
+        ok(r, &["subjects", "move", "s", "--to", to]);
+    }
+    dir
+}
+
+/// Evidence for the task of `a`.
+fn attest(r: &Path) -> Output {
+    run(
+        r,
+        &[
+            "evidence",
+            "add",
+            "--task",
+            "a#1",
+            "--class",
+            "test-run",
+            "--ref",
+            "npm test",
+            "--as",
+            "implementer",
+            "--actor",
+            "impl",
+        ],
+    )
+}
+
+fn assert_recorded(r: &Path, warned: &str) {
+    let out = attest(r);
+    assert!(
+        out.status.success() && text(&out).contains(warned),
+        "{warned}: {}",
+        text(&out)
+    );
+}
+
+fn assert_asked(r: &Path, named: &str) {
+    let out = attest(r);
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert!(
+        text(&out).contains(&format!("(BRIEF_APPROVAL_STALE): {named}")),
+        "{named}: {}",
+        text(&out)
+    );
+}
+
+/// brief.contract.51: under a delegated approval an edited User flow is said and nobody is asked.
+#[test]
+fn brief_contract_51_a_delegated_approval_holds_past_an_edited_flow() {
+    let dir = delegated_repo(ENTRY, &brief());
+    let r = dir.path();
+    let edited = read(r, "a").replace("lands on the catalog", "lands on the cart");
+    std::fs::write(brief_path(r, "a"), edited).unwrap();
+    assert_recorded(r, "(BRIEF_APPROVAL_STALE): User flow; the approval holds");
+    let shown = json(&ok(r, &["briefs", "get", "a", "--json"]))["data"].clone();
+    assert_eq!(shown["state"], "approved", "{shown}");
+    assert_eq!(
+        shown["changedContract"]["sections"],
+        serde_json::json!(["User flow"]),
+        "{shown}"
+    );
+    assert!(
+        shown["next"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|step| step["step"] != "approve"),
+        "{shown}"
+    );
+}
+
+/// brief.contract.52 (failure path): a deletion marked after a delegated approval that kept deletions for a person is asked,
+/// whatever the policy says by then, no second delegated approval clears it, and taking the mark back or a person's answer does.
+/// What the approval recorded decides which marks are asked, and a `touches` that does not parse is taken to mark them.
+#[test]
+fn brief_contract_52_a_risk_marked_after_a_delegated_approval_is_a_persons_to_answer() {
+    let harmless = declaring("touches: []");
+    let dir = delegated_repo(&scoped(NO_DELETION), &harmless);
+    let r = dir.path();
+    let approved = read(r, "a");
+    let marked = approved.replace("touches: []", "touches: [deletion]");
+    std::fs::write(brief_path(r, "a"), &marked).unwrap();
+    assert_asked(r, "touches (deletion)");
+
+    set_policy(r, ENTRY);
+    assert_asked(r, "touches (deletion)");
+    refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNTOUCHED");
+
+    // the policy read now would take every mark; the approval recorded that it kept deletions alone
+    let paid = approved.replace("touches: []", "touches: [money]");
+    std::fs::write(brief_path(r, "a"), paid).unwrap();
+    let out = attest(r);
+    assert!(out.status.success(), "{}", text(&out));
+
+    for unread in ["touches: deletion", "touches: [deletion, monye]"] {
+        let broken = approved.replace("touches: []", unread);
+        std::fs::write(brief_path(r, "a"), broken).unwrap();
+        assert_asked(r, "touches (deletion)");
+    }
+    let unclosed = approved.replacen("touches: []\n---\n", "touches: []\n", 1);
+    std::fs::write(brief_path(r, "a"), unclosed).unwrap();
+    let out = attest(r);
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert!(text(&out).contains("touches (deletion)"), "{}", text(&out));
+
+    std::fs::write(brief_path(r, "a"), &approved).unwrap();
+    let out = attest(r);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains("BRIEF_APPROVAL_STALE"));
+    std::fs::write(brief_path(r, "a"), &marked).unwrap();
+    assert_asked(r, "touches (deletion)");
+
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+        ],
+    );
+    let out = attest(r);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains("BRIEF_APPROVAL_STALE"));
+}
+
+/// brief.contract.53 (failure path): a delegated approval after a person's does not stand in for it: the scope the person
+/// agreed to is still asked again.
+#[test]
+fn brief_contract_53_a_delegated_approval_does_not_replace_a_persons_scope() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+        ],
+    );
+    put(r, "a", &read(r, "a").replace("issues the", "opens the"));
+    clean(r, "a");
+    approved_under_scope(r, "a");
+    let state = |text: &str| {
+        std::fs::write(brief_path(r, "a"), text).unwrap();
+        json(&ok(r, &["briefs", "get", "a", "--json"]))["data"]["state"].clone()
+    };
+    let approved = read(r, "a");
+    assert_eq!(
+        state(&approved.replace("opens the", "starts the")),
+        "approved"
+    );
+    assert_eq!(
+        state(&approved.replace("Social sign-in.", "Social sign-in and SSO.")),
+        "changed-since-approval"
+    );
+}
+
+/// brief.contract.55 (failure path): a delegated approval is refused once the scope a person agreed to has changed, so it
+/// cannot clear the question; the person's answer does.
+#[test]
+fn brief_contract_55_a_delegated_approval_of_a_changed_persons_scope_is_refused() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    let by_ana = || {
+        ok(
+            r,
+            &[
+                "briefs",
+                "approve",
+                "a",
+                "--approver",
+                "Ana",
+                "--note",
+                "Go.",
+            ],
+        )
+    };
+    by_ana();
+    let edited = read(r, "a").replace("lands on the catalog", "lands on the cart");
+    put(r, "a", &edited);
+    clean(r, "a");
+    refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNTOUCHED");
+    let refused = text(&approve_delegated(r, &["a"], "orchestrator", "orch-1"));
+    assert!(refused.contains("changed (User flow)"), "{refused}");
+    let state = || json(&ok(r, &["briefs", "get", "a", "--json"]))["data"]["state"].clone();
+    assert_eq!(state(), "changed-since-approval");
+
+    by_ana();
+    assert_eq!(state(), "approved");
+}
+
+/// brief.contract.54: a delegated approval holds for a brief that became another kind, and the warning says that its
+/// delegation does not take it any more.
+#[test]
+fn brief_contract_54_a_brief_outside_its_delegation_now_keeps_the_approval_and_says_so() {
+    let dir = delegated_repo(
+        &scoped("    kinds: [feature]\n"),
+        &declaring("kind: feature"),
+    );
+    let r = dir.path();
+    let edited = read(r, "a").replace("kind: feature", "kind: chore");
+    std::fs::write(brief_path(r, "a"), edited).unwrap();
+    assert_recorded(r, "the brief is now outside its delegation");
+}
+
 // ── Advisory mode (0.62): who may switch it on ──
 
 /// `advisory:` ending five days from now.
@@ -2315,4 +2545,242 @@ fn gate_advisory_06_a_delegated_approval_never_switches_the_mode_on() {
     let out = approve_delegated(r, &["a"], "orchestrator", "orch-1");
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(policy_approval(r), approved);
+}
+
+/// A brief that names a setting in its step detail, which a draft may not.
+fn citing() -> String {
+    brief().replace(
+        "The server issues the session.",
+        "The server issues the session and reads LOG_LEVEL.",
+    )
+}
+
+/// [`citing`] with the waiver canon 0.61 took for it.
+fn waived_citing() -> String {
+    format!("---\nwaive:\n  - rule: prose.code-citation\n    section: detail\n    reason: a setting the user types\n---\n\n{}", citing())
+}
+
+/// A person approves `change`.
+fn approve_as_person(r: &Path, change: &str) -> Output {
+    run(
+        r,
+        &[
+            "briefs",
+            "approve",
+            change,
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+            "--json",
+        ],
+    )
+}
+
+/// The approval of `change` is refused over its own findings; the refusal's message, which names them.
+fn blocked(r: &Path, change: &str) -> String {
+    let before = state(r);
+    let out = approve_as_person(r, change);
+    assert_eq!(
+        (out.status.code(), code(&out), reason(&out)),
+        (Some(2), "BRIEF_INVALID".to_string(), "BLOCKERS".to_string()),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(state(r), before, "a refused call writes nothing");
+    json(&out)["error"]["message"].as_str().unwrap().to_string()
+}
+
+/// brief.contract.64 (F1, failure path): a draft that names code and waives the rule blocks `briefs check` as before.
+#[test]
+fn brief_contract_64_a_draft_that_names_code_blocks_the_check() {
+    let dir = repo_with(None);
+    let r = dir.path();
+    put(r, "a", &waived_citing());
+    let out = run(r, &["briefs", "check", "a"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let said = text(&out);
+    assert!(
+        said.contains("prose.code-citation") && said.contains("brief.waiver-invalid"),
+        "{said}"
+    );
+}
+
+/// brief.contract.58 (F2): an approving plan review of a draft that names code, or waives the rule, is refused and writes
+/// nothing; a review that asks for changes is recorded.
+#[test]
+fn brief_contract_58_no_approving_review_is_recorded_over_a_code_name() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    put(r, "a", &citing());
+    put(
+        r,
+        "b",
+        &declaring("waive:\n  - rule: prose.code-citation\n    section: intent\n    reason: quoted from the ticket"),
+    );
+    for change in ["a", "b"] {
+        let before = state(r);
+        let refused = plan_review(r, change, "rev-1", "1", "approve");
+        assert_eq!(
+            (refused.status.code(), code(&refused), reason(&refused)),
+            (Some(2), "BRIEF_INVALID".to_string(), "BLOCKERS".to_string()),
+            "{}",
+            text(&refused)
+        );
+        assert_eq!(state(r), before, "a refused review writes nothing");
+        review_id(&plan_review(r, change, "rev-1", "1", "revise"));
+    }
+}
+
+/// brief.contract.59 (F3): a brief reviewed before canon refused to record such a review is approved under a delegation, by
+/// a person and by a relayed answer, each with a warning that names the lines, and its text is not changed.
+#[test]
+fn brief_contract_59_a_reviewed_brief_that_names_code_is_approved_with_a_warning() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    for change in ["a", "b", "c"] {
+        put(r, change, &waived_citing());
+        seed_0_61_review(r, change, &waived_citing());
+    }
+    let shown = format!("c={}", shown_digest(r, "c"));
+    let outs = [
+        ("a", approve_delegated(r, &["a"], "orchestrator", "orch-1")),
+        ("b", approve_as_person(r, "b")),
+        (
+            "c",
+            hermetic::canon()
+                .args([
+                    "briefs",
+                    "approve",
+                    "c",
+                    "--approver",
+                    "Ana",
+                    "--note",
+                    "Go.",
+                    "--relayed-via",
+                    "chat",
+                    "--relay-ref",
+                    "issue:1",
+                    "--actor",
+                    "orch-1",
+                    "--digest",
+                    &shown,
+                    "--json",
+                ])
+                .current_dir(r)
+                .env("CANON_ROLE", "orchestrator")
+                .env_remove("CANON_ACTOR")
+                .output()
+                .expect("spawn canon binary"),
+        ),
+    ];
+    for (change, out) in outs {
+        assert!(out.status.success(), "{change}: {}", text(&out));
+        let said = json(&out)["meta"]["warnings"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|warning| warning["code"] == "BRIEF_CITATION_REVIEWED")
+            .and_then(|warning| warning["message"].as_str().map(str::to_string))
+            .unwrap_or_else(|| panic!("{change}: no warning: {}", text(&out)));
+        assert!(
+            said.contains("prose.code-citation line ")
+                && said.contains("brief.waiver-invalid line "),
+            "{said}"
+        );
+        assert!(read(r, change).starts_with(waived_citing().trim_end()));
+    }
+}
+
+/// brief.contract.60 (F3, failure path): without a standing approving review the names block as before (none at all, one a
+/// newer revise follows, one of a contract that has changed since), and a review lets no other blocker by.
+#[test]
+fn brief_contract_60_without_a_standing_approving_review_code_names_block() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    put(r, "a", &citing());
+    assert!(blocked(r, "a").contains("prose.code-citation"));
+    seed_0_61_review(r, "a", &citing());
+    review_id(&plan_review(r, "a", "rev-2", "2", "revise"));
+    assert!(blocked(r, "a").contains("prose.code-citation"));
+
+    put(r, "b", &citing());
+    seed_0_61_review(r, "b", &citing());
+    put(
+        r,
+        "b",
+        &citing().replace("Social sign-in.", "Social sign-in and SSO."),
+    );
+    assert!(blocked(r, "b").contains("prose.code-citation"));
+
+    let stray = citing().replacen("# Change\n\n", "# Change\n\n## Extra\n\nNotes.\n\n", 1);
+    put(r, "c", &stray);
+    seed_0_61_review(r, "c", &stray);
+    let said = blocked(r, "c");
+    assert!(
+        said.contains("brief.stray-heading") && !said.contains("prose.code-citation line"),
+        "{said}"
+    );
+}
+
+/// brief.contract.61 (F3, failure path): a review of 0.61 whose text no committed version holds, edited since outside its
+/// contract, cannot be told to stand, so the names block.
+#[test]
+fn brief_contract_61_a_reviewed_text_that_cannot_be_recovered_blocks() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    put(r, "a", &citing());
+    seed_0_61_review(r, "a", &citing());
+    std::fs::write(brief_path(r, "a"), with_materials(&citing())).unwrap();
+    assert!(blocked(r, "a").contains("prose.code-citation"));
+}
+
+/// brief.contract.62 (F3, failure path): a review by a reviewer who wrote a version of the brief lets nothing by.
+#[test]
+fn brief_contract_62_a_review_by_an_author_lets_nothing_by() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    // `briefs attribute` appends nothing while another author's record stands: the reviewer writes an earlier version.
+    std::fs::write(
+        brief_path(r, "a"),
+        brief().replace("Social sign-in.", "Social sign-in and SSO."),
+    )
+    .unwrap();
+    ok(
+        r,
+        &[
+            "briefs",
+            "attribute",
+            "a",
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev-1",
+        ],
+    );
+    put(r, "a", &citing());
+    seed_0_61_review(r, "a", &citing());
+    assert!(blocked(r, "a").contains("prose.code-citation"));
+}
+
+/// brief.contract.63 (F3, failure path): a section canon.yaml requires only since the review was not read as contract, so a
+/// code name in it blocks.
+#[test]
+fn brief_contract_63_a_name_in_a_section_required_since_the_review_blocks() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    let text = format!(
+        "{}\n## Materials\n\n- The kickoff notes.\n\n## Rollback\n\nThe server reads LOG_LEVEL.\n",
+        brief()
+    );
+    put(r, "a", &text);
+    clean(r, "a");
+    let path = r.join("canon.yaml");
+    let yaml = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(
+        &path,
+        format!("{yaml}\nbriefs:\n  require_refs:\n    conditional:\n      - id: extra\n        when_touches: [\"infra/**\"]\n        required_sections: [Rollback]\n"),
+    )
+    .unwrap();
+    assert!(blocked(r, "a").contains("prose.code-citation"));
 }

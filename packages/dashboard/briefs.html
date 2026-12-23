@@ -3,15 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>canon dashboard: briefs</title>
-    <link rel="stylesheet" href="/src/style.css" />
+    <script>
+      // The theme's dark values hang on a class; it follows the system from before the first paint.
+      const dark = matchMedia("(prefers-color-scheme: dark)");
+      const html = document.documentElement;
+      const follow = () => html.classList.toggle("dark", dark.matches);
+      follow();
+      dark.addEventListener("change", () => {
+        // A later switch is drawn in one frame: the stylesheet stops transitions while this attribute is set.
+        html.dataset.themeSwitching = "";
+        follow();
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => delete html.dataset.themeSwitching),
+        );
+      });
+    </script>
   </head>
   <body>
-    <div id="nav"></div>
-    <div id="notices"></div>
-    <main id="briefs">
-      <p class="empty">Loading briefs…</p>
-    </main>
-    <script type="module" src="/src/briefs.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/briefs.tsx"></script>
   </body>
 </html>

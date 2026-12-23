@@ -1,9 +1,14 @@
 //! `canon-0-40-git-env-allowlist` through the real binary: canon's git calls get only an allow list of `GIT_*` variables, and the diff and status canon reads
 //! have the shape git gives with no configuration, whatever the shell or a gitconfig holds (F1-F3 of the brief). The name test itself is in
 //! `canon-store`'s `git.rs` unit tests (`gate.git-env.02`, `03`).
+//!
+//! `canon-0-62-2-borrowed-objects` (`gate.git-env.10` to `19`; `16` is a unit test beside `02`): the object directories a CI runner lends in
+//! `GIT_ALTERNATE_OBJECT_DIRECTORIES` are read, and nothing else of the answer moves. A borrowing checkout is a repository whose loose
+//! objects were moved out to a directory of their own, so that the same repository answers as the full clone before the move.
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -543,4 +548,335 @@ fn gate_git_env_07_core_autocrlf_is_not_pinned_and_a_crlf_file_is_no_change_wher
     let without = record("crlf-off");
     assert_eq!(without["worktree_dirty"], true, "{without}");
     assert_ne!(without["code_tree"], clean["code_tree"]);
+}
+
+// ── 0.62.3: the object directories a CI runner lends ──
+
+const LENT: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
+
+fn lending(objects: &Path) -> [(&'static str, String); 1] {
+    [(LENT, objects.display().to_string())]
+}
+
+/// [`project`] with a base commit and a head commit that changes code in two directories; returns the base.
+fn two_commits() -> (TempDir, String) {
+    let dir = project();
+    let repo = dir.path();
+    write(repo, "lib/x.rs", "pub fn x() {}\n");
+    let base = commit_all(repo, "base");
+    write(repo, "src/main.rs", "fn main() { one() }\n");
+    write(repo, "lib/x.rs", "pub fn x() { one() }\n");
+    commit_all(repo, "head");
+    (dir, base)
+}
+
+/// The objects of the commit `rev`: the commit, its tree and everything in it.
+fn objects_of(repo: &Path, rev: &str) -> BTreeSet<String> {
+    git(repo, &["rev-list", "--objects", "--no-walk", rev])
+        .lines()
+        .map(|line| line[..40].to_string())
+        .collect()
+}
+
+/// Move the loose object `id` of `repo` into the object directory `to`: git then finds it only when it is told of `to`.
+fn lend(repo: &Path, to: &Path, id: &str) {
+    let (dir, file) = id.split_at(2);
+    std::fs::create_dir_all(to.join(dir)).unwrap();
+    std::fs::rename(
+        repo.join(".git/objects").join(dir).join(file),
+        to.join(dir).join(file),
+    )
+    .unwrap();
+}
+
+/// Lend what only the base commit holds: the checkout has its head, and borrows its history.
+fn lend_the_base(repo: &Path, base: &str, to: &Path) {
+    for id in objects_of(repo, base).difference(&objects_of(repo, "HEAD")) {
+        lend(repo, to, id);
+    }
+}
+
+/// Every file below `dir`, with its content.
+fn contents(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut files = BTreeMap::new();
+    let mut dirs = vec![dir.to_path_buf()];
+    while let Some(at) = dirs.pop() {
+        for entry in std::fs::read_dir(at).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else {
+                let bytes = std::fs::read(&path).unwrap();
+                files.insert(path, bytes);
+            }
+        }
+    }
+    files
+}
+
+/// `canon gate check --diff <base>..HEAD`: its exit code and the document it prints.
+fn gate_diff(repo: &Path, base: &str, env: &[(&str, String)]) -> (Option<i32>, Value) {
+    let range = format!("{base}..HEAD");
+    let out = canon_env(repo, &["gate", "check", "--diff", &range], env);
+    (out.status.code(), body(&out))
+}
+
+/// The answer of [`gate_diff`] in a repository that holds everything: the second run, as the first one of a repository builds what later
+/// ones only read.
+fn full_clone_gate_diff(repo: &Path, base: &str) -> (Option<i32>, Value) {
+    gate_diff(repo, base, &[]);
+    let answer = gate_diff(repo, base, &[]);
+    assert_ne!(answer.0, Some(2), "the full clone is judged: {}", answer.1);
+    answer
+}
+
+fn evidence_args(reference: &str) -> [&str; 12] {
+    [
+        "evidence",
+        "add",
+        "--scenario",
+        SCENARIO,
+        "--project",
+        "root",
+        "--class",
+        "test-run",
+        "--ref",
+        reference,
+        "--role",
+        "implementer",
+    ]
+}
+
+/// Record a test result under `env`; the code tree it was recorded with and whether that tree was dirty.
+fn recorded_tree(repo: &Path, reference: &str, env: &[(&str, String)]) -> (Value, Value) {
+    ok_env(repo, &evidence_args(reference), env);
+    let record = contents(&repo.join(".canon/ledger/kind=evidence"))
+        .values()
+        .map(|bytes| serde_json::from_slice::<Value>(bytes).unwrap())
+        .find(|record| record["evidence"]["ref"] == reference)
+        .unwrap_or_else(|| panic!("no record {reference}"));
+    assert!(record["code_tree"].is_string(), "{record}");
+    (
+        record["code_tree"].clone(),
+        record["worktree_dirty"].clone(),
+    )
+}
+
+/// gate.git-env.18 (F1): a checkout whose base commit is only in a lent directory gets from `gate check --diff` what the full clone gets.
+#[test]
+fn gate_git_env_18_a_checkout_that_borrows_its_base_gets_the_diff_verdict_of_a_full_clone() {
+    let (dir, base) = two_commits();
+    let repo = dir.path();
+    let full = full_clone_gate_diff(repo, &base);
+    let lent = TempDir::new().unwrap();
+    lend_the_base(repo, &base, lent.path());
+    assert_eq!(gate_diff(repo, &base, &lending(lent.path())), full);
+}
+
+/// A bare repository holding 20,000 packed blobs, as a mirror on a CI machine does: with that many objects in view git abbreviates an id
+/// to 8 characters instead of 7.
+fn large_store() -> TempDir {
+    let dir = TempDir::new().unwrap();
+    git(dir.path(), &["init", "-q", "--bare"]);
+    let blobs: String = (0..20_000)
+        .map(|n| {
+            let text = format!("blob {n}\n");
+            format!("blob\ndata {}\n{text}\n", text.len())
+        })
+        .collect();
+    let stream = dir.path().join("stream");
+    std::fs::write(&stream, blobs).unwrap();
+    let out = Command::new("git")
+        .args(["fast-import", "--quiet"])
+        .current_dir(dir.path())
+        .stdin(std::fs::File::open(&stream).unwrap())
+        .output()
+        .expect("git must be on PATH");
+    assert!(
+        out.status.success(),
+        "fast-import: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    dir
+}
+
+/// gate.git-env.19 (F1): a repository that holds everything answers the same with a large store lent to it: the diff verdict, the context
+/// pack's id and state digest (git's own diff would differ) and the code tree of a test result.
+#[test]
+fn gate_git_env_19_a_large_lent_store_changes_no_answer_of_a_repository_that_holds_everything() {
+    let (dir, base) = two_commits();
+    let repo = dir.path();
+    ok(repo, &["init", "--no-harness"]);
+    write(repo, "doc.md", "hi\n");
+    write(repo, "m.json", MANIFEST);
+    commit_all(repo, "pack inputs");
+    write(repo, "src/main.rs", "fn main() { two() }\n");
+    let store = large_store();
+    let lent = lending(&store.path().join("objects"));
+
+    let plain = |env: &[(&str, String)]| {
+        let out = Command::new("git")
+            .args(["diff", "--binary", "HEAD"])
+            .current_dir(repo)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .envs(env.iter().cloned())
+            .output()
+            .expect("git must be on PATH");
+        assert!(out.status.success(), "git diff: {out:?}");
+        out.stdout
+    };
+    assert_ne!(
+        plain(&[]),
+        plain(&lent),
+        "precondition: the lent store lengthens the ids git abbreviates"
+    );
+
+    let full = full_clone_gate_diff(repo, &base);
+    assert_eq!(gate_diff(repo, &base, &lent), full);
+    assert_eq!(pack(repo, &lent), pack(repo, &[]));
+    assert_eq!(
+        recorded_tree(repo, "lent", &lent),
+        recorded_tree(repo, "own", &[])
+    );
+}
+
+/// gate.git-env.10 (F1, failure path): without the variable the borrowing checkout is refused.
+#[test]
+fn gate_git_env_10_without_the_variable_a_borrowing_checkout_is_refused() {
+    let (dir, base) = two_commits();
+    let repo = dir.path();
+    let lent = TempDir::new().unwrap();
+    lend_the_base(repo, &base, lent.path());
+    let (code, report) = gate_diff(repo, &base, &[]);
+    assert_eq!(code, Some(2), "{report}");
+    assert_eq!(report["error"]["code"], "GATE_DIFF_INVALID", "{report}");
+}
+
+/// gate.git-env.11 (F2): with every object lent, the current commit's among them, a test result records the code tree of the full clone,
+/// and no file appears in either object directory.
+#[test]
+fn gate_git_env_11_a_checkout_that_borrows_every_object_records_the_code_tree_of_a_full_clone() {
+    let (dir, base) = two_commits();
+    let repo = dir.path();
+    write(repo, "src/main.rs", "fn main() { two() }\n");
+    let full = recorded_tree(repo, "full", &[]);
+    let lent = TempDir::new().unwrap();
+    for id in objects_of(repo, &base).union(&objects_of(repo, "HEAD")) {
+        lend(repo, lent.path(), id);
+    }
+    let own = repo.join(".git/objects");
+    let before = (contents(&own), contents(lent.path()));
+    assert_eq!(recorded_tree(repo, "borrowed", &lending(lent.path())), full);
+    assert_eq!((contents(&own), contents(lent.path())), before);
+}
+
+/// Change a file in each of two directories, so that git cannot make the two trees of `HEAD` again from the working tree.
+fn change_both_directories(repo: &Path) {
+    write(repo, "src/main.rs", "fn main() { two() }\n");
+    write(repo, "lib/x.rs", "pub fn x() { two() }\n");
+}
+
+/// Move one of those two trees behind the repository's alternates file and the other into a directory that only the variable names.
+/// Returns the two directories and the ids of the two trees.
+fn split_between_alternates_and_lent(repo: &Path) -> (TempDir, TempDir, String, String) {
+    let src = git(repo, &["rev-parse", "HEAD:src"]);
+    let lib = git(repo, &["rev-parse", "HEAD:lib"]);
+    let behind = TempDir::new().unwrap();
+    let lent = TempDir::new().unwrap();
+    lend(repo, behind.path(), &src);
+    lend(repo, lent.path(), &lib);
+    write(
+        repo,
+        ".git/objects/info/alternates",
+        &format!("{}\n", behind.path().display()),
+    );
+    (behind, lent, src, lib)
+}
+
+/// gate.git-env.12 (F2): the repository's alternates file and the variable are both read.
+#[test]
+fn gate_git_env_12_the_alternates_file_and_the_lent_directory_are_both_read() {
+    let (dir, _) = two_commits();
+    let repo = dir.path();
+    change_both_directories(repo);
+    let full = recorded_tree(repo, "full", &[]);
+    let (_behind, lent, _, _) = split_between_alternates_and_lent(repo);
+    assert_eq!(recorded_tree(repo, "split", &lending(lent.path())), full);
+}
+
+/// gate.git-env.13 (F2, failure path): take either directory away and the command refuses, naming what git could not read.
+#[test]
+fn gate_git_env_13_without_either_directory_the_command_refuses_naming_what_git_could_not_read() {
+    let (dir, _) = two_commits();
+    let repo = dir.path();
+    change_both_directories(repo);
+    let (_behind, lent, src, lib) = split_between_alternates_and_lent(repo);
+    let refused = |env: &[(&str, String)], unread: &str| {
+        let out = canon_env(repo, &evidence_args("refused"), env);
+        let report = body(&out);
+        assert_eq!(out.status.code(), Some(2), "{report}");
+        assert_eq!(report["error"]["code"], "COMMIT_REQUIRED", "{report}");
+        let message = report["error"]["message"].as_str().unwrap();
+        assert!(message.contains(unread), "{message}");
+    };
+    refused(&[], &lib);
+    std::fs::remove_file(repo.join(".git/objects/info/alternates")).unwrap();
+    refused(&lending(lent.path()), &src);
+}
+
+/// gate.git-env.14 (F3): a directory that is not there, listed beside the good one, is passed over.
+#[test]
+fn gate_git_env_14_a_missing_lent_directory_beside_a_good_one_is_skipped() {
+    let (dir, base) = two_commits();
+    let repo = dir.path();
+    let full = full_clone_gate_diff(repo, &base);
+    let lent = TempDir::new().unwrap();
+    lend_the_base(repo, &base, lent.path());
+    let missing = lent.path().join("no-such-lent-directory");
+    let both = std::env::join_paths([missing.as_path(), lent.path()]).unwrap();
+    let env = [(LENT, both.into_string().unwrap())];
+    assert_eq!(gate_diff(repo, &base, &env), full);
+}
+
+/// gate.git-env.15 (F3, failure path): when the only directory named is not there, the refusal says which.
+#[test]
+fn gate_git_env_15_only_a_missing_lent_directory_is_refused_naming_it() {
+    let (dir, base) = two_commits();
+    let repo = dir.path();
+    let lent = TempDir::new().unwrap();
+    lend_the_base(repo, &base, lent.path());
+    let missing = lent.path().join("no-such-lent-directory");
+    let (code, report) = gate_diff(repo, &base, &lending(&missing));
+    assert_eq!(code, Some(2), "{report}");
+    assert_eq!(report["error"]["code"], "GATE_DIFF_INVALID", "{report}");
+    let message = report["error"]["message"].as_str().unwrap();
+    assert!(message.contains("no-such-lent-directory"), "{message}");
+}
+
+/// gate.git-env.17 (F4, failure path): a shell that points git at another repository, work tree, index and object directory, and lends that
+/// repository's objects too, changes no verdict and no code tree, and nothing is written there.
+#[test]
+fn gate_git_env_17_a_shell_that_points_git_elsewhere_changes_no_verdict_and_writes_nothing_there() {
+    let (dir, base) = two_commits();
+    let repo = dir.path();
+    let other = project();
+    let empty = TempDir::new().unwrap();
+    let at = |path: PathBuf| path.display().to_string();
+    let elsewhere = [
+        ("GIT_DIR", at(other.path().join(".git"))),
+        ("GIT_WORK_TREE", at(other.path().to_path_buf())),
+        ("GIT_INDEX_FILE", at(other.path().join(".git/index"))),
+        ("GIT_OBJECT_DIRECTORY", at(empty.path().to_path_buf())),
+        (LENT, at(other.path().join(".git/objects"))),
+    ];
+    let full = full_clone_gate_diff(repo, &base);
+    let before = contents(other.path());
+    assert_eq!(gate_diff(repo, &base, &elsewhere), full);
+    assert_eq!(
+        recorded_tree(repo, "elsewhere", &elsewhere),
+        recorded_tree(repo, "here", &[])
+    );
+    assert_eq!(contents(other.path()), before);
+    assert_eq!(contents(empty.path()), BTreeMap::new());
 }

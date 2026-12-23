@@ -245,6 +245,15 @@ fn is_frontmatter_fence(line: &str) -> bool {
     line.trim_end() == "---"
 }
 
+/// Whether `text`, parsed as `brief`, opens a frontmatter that leaves what it `touches` unread: it has no closing
+/// fence, or it has a problem and no list. Such a brief does not say that it marks nothing.
+pub fn touches_unread(brief: &Brief, text: &str) -> bool {
+    match &brief.frontmatter {
+        Some(front) => front.touches.is_none() && !front.problems.is_empty(),
+        None => text.lines().next().is_some_and(is_frontmatter_fence),
+    }
+}
+
 /// The 1-based line of the closing `---`, when the first line is `---` and a later one is too.
 fn frontmatter_end(text: &str) -> Option<usize> {
     let mut lines = text.lines();

@@ -1,0 +1,28 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "reviewer-ui-396",
+    "role": "reviewer",
+    "session_id": "01a2a395-79d1-75a0-838d-e5f3840a6323"
+  },
+  "at": "2026-12-23T15:51:14.039668205Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "ui-on-rhei-ui",
+  "code_tree": "389bb34af43a121694555517989709c27b4484fd",
+  "digest": "sha256:5a1c8f18592911c770dfe6c4674f3fe3fe218948eb6f8cb16004b273fcb4a649",
+  "disposition": "open",
+  "file_ref": "packages/dashboard/test/design.test.ts:39-48,65-72",
+  "kind": "finding",
+  "reviewed_sha": "62060384c5d1ea85d24ccbe4360ebdfd5c857b2f",
+  "reviewer": "reviewer-ui-396",
+  "round": 1,
+  "scenario_ids": [
+    "report.dashboard.24"
+  ],
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "stage": "code",
+  "summary": "The planted-literal cases call design-lint.mjs with their own path list instead of package.json's `check` script, so narrowing that script to index.html keeps all three cases green while a literal in src/ passes the check. The failing line is matched as any number (`:\\d+`).",
+  "worktree_dirty": false
+}

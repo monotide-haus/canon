@@ -1043,7 +1043,7 @@ mod tests {
             set_aside: crate::set_aside::SetAside::default(),
             judge_brief_review: None,
             strategy_items: Vec::new(),
-            preservation_events: Vec::new(),
+            promoted_operations: std::collections::BTreeSet::new(),
             code_tree: None,
             derived: crate::derived::Derived::default(),
             now: Utc::now(),

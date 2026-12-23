@@ -512,11 +512,7 @@ pub struct GateAdvisory {
 /// Collect non-blocking 0.58b advisories (`approval-signature-retired`, `preservation-event-missing`).
 pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
     let mut out = Vec::new();
-    let promoted_ops: BTreeSet<&str> = ctx
-        .preservation_events
-        .iter()
-        .map(|ev| ev.operation_id.as_str())
-        .collect();
+    let promoted_ops = &ctx.promoted_operations;
 
     for record in &ctx.evidence {
         let Some(approval) = record.approval.as_ref() else {
@@ -980,7 +976,7 @@ mod tests {
             set_aside: crate::set_aside::SetAside::default(),
             judge_brief_review: None,
             strategy_items: Vec::new(),
-            preservation_events: Vec::new(),
+            promoted_operations: BTreeSet::new(),
             code_tree: None,
             derived: crate::derived::Derived::default(),
             now: now(),

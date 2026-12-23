@@ -1,0 +1,33 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "reviewer-ui-396",
+    "role": "reviewer",
+    "session_id": "01a2a395-79d1-75a0-838d-e5f3840a6323"
+  },
+  "at": "2026-12-23T15:52:30.366815636Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "ui-on-rhei-ui",
+  "code_tree": "389bb34af43a121694555517989709c27b4484fd",
+  "digest": "sha256:9b7c452416166f240192eac7245bf3469bec998f3d5b6bd23bc21a8eca49b984",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "async function newPage(): Promise<{ page: Page; external: string[] }> {\n  const page = await browser.newPage();\n  const external: string[] = [];\n  page.on(\"request\", (request) => {\n    const { protocol, hostname } = new URL(request.url());\n    if (protocol.startsWith(\"http\") && hostname !== \"localhost\" && hostname !== \"127.0.0.1\") {\n      external.push(request.url());\n    }\n  });\n  return { page, external };\n}",
+    "prefix": " that is not this machine's. */\n",
+    "suffix": "\n\nasync function settled(page: P"
+  },
+  "file_ref": "packages/dashboard/test/smoke.test.ts:135-145",
+  "kind": "finding",
+  "reviewed_sha": "62060384c5d1ea85d24ccbe4360ebdfd5c857b2f",
+  "reviewer": "reviewer-ui-396",
+  "round": 1,
+  "scenario_ids": [
+    "report.dashboard.18"
+  ],
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "stage": "code",
+  "summary": "'No request was made to another host' is read from page.on('request') alone; nothing shows that a request made inside the DuckDB worker would be recorded there (the evidence note says workers are not watched). English is checked as 'no Hangul' on the closed page (no opened column list, no paged-table control).",
+  "worktree_dirty": false
+}

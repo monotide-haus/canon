@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { spawn, type Subprocess } from "bun";
-import { existsSync } from "node:fs";
-import puppeteer, { type Browser } from "puppeteer-core";
-import { COLUMNS as FUNNEL_COLUMNS, NOTE as FUNNEL_NOTE } from "../src/panels/flywheel-funnel";
-import { NOTE as ROLE_MEMORY_NOTE } from "../src/panels/role-memory";
-import { NOTE as BURNDOWN_NOTE } from "../src/panels/review-burndown";
-import { NOTE as REVIEW_ROUNDS_NOTE } from "../src/panels/review-rounds";
-import { NOTE as REVIEW_TOTALS_NOTE } from "../src/panels/review-totals";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Server } from "bun";
+import type { Browser, KeyInput, Page } from "puppeteer-core";
+import { PANELS } from "../src/panels";
+import type { SnapshotManifest } from "../src/snapshot";
+import type { SnapshotStatus } from "../src/status";
+import { launchBrowser } from "./browser";
+import { duckdbAvailable, queryJson, sqlLiteral } from "./duckdb-cli";
 
 // End-to-end proof of task 5.6 / design.md D4: the built app instantiates
 // DuckDB-Wasm (self-hosted mvp/eh bundle + self-hosted `parquet` core
@@ -35,171 +37,883 @@ import { NOTE as REVIEW_TOTALS_NOTE } from "../src/panels/review-totals";
 // (no puppeteer browser download).
 
 const PKG_ROOT = new URL("..", import.meta.url).pathname;
-const PORT = 4319;
-const BASE_URL = `http://localhost:${PORT}/`;
+const DIST = `${PKG_ROOT}dist`;
+const FIXTURE = `${PKG_ROOT}fixtures/snapshot`;
+const MANIFEST = (await Bun.file(`${FIXTURE}/manifest.json`).json()) as SnapshotManifest;
 
-function findChromeExecutable(): string {
-  const candidates = [
-    process.env.PUPPETEER_EXECUTABLE_PATH,
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-  ].filter((candidate): candidate is string => Boolean(candidate));
-  const found = candidates.find((candidate) => existsSync(candidate));
-  if (!found) {
-    throw new Error(
-      "no Chrome/Chromium executable found for the smoke test; set PUPPETEER_EXECUTABLE_PATH",
-    );
-  }
-  return found;
-}
+const LIVE: SnapshotStatus = { available: true, reason: null, fix: null };
+const NO_SNAPSHOT: SnapshotStatus = {
+  available: false,
+  reason: "duckdb is not on PATH",
+  fix: "install DuckDB (https://duckdb.org/docs/installation)",
+};
+const LONG_FILE = "mart_trust_matrix.parquet";
+/** A browser launch and a first DuckDB-Wasm load are external-process latency. */
+const PAGE_TIMEOUT_MS = 60_000;
 
-// `vite preview` is spawned as a real child process serving `dist/`; its
-// startup time is genuine external-process latency, not something this
-// test's own logic can make deterministic, so we await the process's own
-// "ready" log line instead of a wall-clock sleep (a real signal, not a
-// guessed delay).
-function waitForServerReady(server: Subprocess<"ignore", "pipe", "pipe">): Promise<void> {
-  const { promise, resolve, reject } = Promise.withResolvers<void>();
-  const timeout = setTimeout(
-    () => reject(new Error("vite preview did not become ready in time")),
-    20_000,
-  );
-
-  (async () => {
-    const reader = server.stdout.getReader();
-    const decoder = new TextDecoder();
-    let buffered = "";
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffered += decoder.decode(value, { stream: true });
-      if (buffered.includes("Local:") || buffered.includes(String(PORT))) {
-        clearTimeout(timeout);
-        resolve();
-        return;
-      }
-    }
-    reject(new Error("vite preview stdout closed before signaling readiness"));
-  })().catch(reject);
-
-  return promise;
-}
-
-let server: Subprocess<"ignore", "pipe", "pipe">;
+const servers: Server<undefined>[] = [];
+const scratch = mkdtempSync(join(tmpdir(), "canon-dashboard-smoke-"));
 let browser: Browser;
 
-beforeAll(async () => {
-  server = spawn({
-    cmd: ["bun", "x", "vite", "preview", "--port", String(PORT), "--strictPort"],
-    cwd: PKG_ROOT,
-    stdout: "pipe",
-    stderr: "pipe",
-    stdin: "ignore",
+/**
+ * The built app as `canon dashboard` serves it: `/api/status` (absent when `status` is null, as under any other
+ * server) and `/live-snapshot/`. Two more snapshots fail part way: `/torn/` lists a file it does not have, and
+ * `/short/` lacks the last panel's table. `/long/` has the trust matrix `writeLongMatrix` made. `requested` holds
+ * every path asked for, the workers' too. `/empty/` has the tables `writeEmptyTables` made.
+ */
+function serve(status: SnapshotStatus | null, answerAfter?: Promise<void>) {
+  const requested: string[] = [];
+  const notFound = () => new Response("not found", { status: 404, statusText: "Not Found" });
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      const { pathname } = new URL(request.url);
+      requested.push(pathname);
+      if (pathname === "/api/status") {
+        await answerAfter;
+        return status ? Response.json({ data: { snapshot: status } }) : notFound();
+      }
+      if (pathname === "/short/manifest.json") {
+        const tables = MANIFEST.tables.filter(({ table }) => table !== PANELS.at(-1)?.source);
+        return Response.json({ ...MANIFEST, tables });
+      }
+      if (pathname === `/torn/${PANELS.at(-1)?.source}.parquet`) return notFound();
+      const snapshot = /^\/(?:live-snapshot|empty|long|short|torn)\/([\w.-]+)$/.exec(pathname);
+      const file = Bun.file(
+        pathname === `/long/${LONG_FILE}`
+          ? join(scratch, LONG_FILE)
+          : pathname.startsWith("/empty/") && pathname.endsWith(".parquet")
+            ? join(scratch, `empty-${snapshot?.[1]}`)
+            : snapshot
+              ? `${FIXTURE}/${snapshot[1]}`
+              : `${DIST}${pathname === "/" ? "/index.html" : pathname}`,
+      );
+      return (await file.exists()) ? new Response(file) : notFound();
+    },
   });
-  await waitForServerReady(server);
+  servers.push(server);
+  return { url: `http://localhost:${server.port}/`, requested };
+}
 
-  browser = await puppeteer.launch({
-    executablePath: findChromeExecutable(),
-    headless: true,
-    args: [
-      "--no-sandbox",
-      "--disable-gpu",
-      // Every host but localhost routes through an unreachable proxy port
-      // — any accidental external request fails fast at the network
-      // layer instead of merely going unobserved.
-      "--proxy-server=http://127.0.0.1:1",
-      "--proxy-bypass-list=127.0.0.1,localhost",
-    ],
+/** The fixture's trust matrix, each row sixty times over under a task id of its own. */
+function writeLongMatrix(): void {
+  queryJson(
+    `COPY (SELECT matrix.* REPLACE (matrix.task_id || '.' || lpad(copy::VARCHAR, 2, '0') AS task_id)
+       FROM read_parquet(${sqlLiteral(`${FIXTURE}/${LONG_FILE}`)}) AS matrix, range(60) AS copies(copy))
+     TO ${sqlLiteral(join(scratch, LONG_FILE))} (FORMAT parquet)`,
+  );
+}
+
+/** The fixture's tables with no row. */
+function writeEmptyTables(): void {
+  for (const { table } of MANIFEST.tables) {
+    queryJson(
+      `COPY (SELECT * FROM read_parquet(${sqlLiteral(`${FIXTURE}/${table}.parquet`)}) LIMIT 0)
+       TO ${sqlLiteral(join(scratch, `empty-${table}.parquet`))} (FORMAT parquet)`,
+    );
+  }
+}
+
+/** A new page, and every URL it asks for that is not this machine's. */
+async function newPage(): Promise<{ page: Page; external: string[] }> {
+  const page = await browser.newPage();
+  const external: string[] = [];
+  page.on("request", (request) => {
+    const { protocol, hostname } = new URL(request.url());
+    if (protocol.startsWith("http") && hostname !== "localhost" && hostname !== "127.0.0.1") {
+      external.push(request.url());
+    }
   });
-  // bun's default 5s hook budget is not a real budget for this hook: it
-  // spawns `vite preview` AND cold-launches Chrome, both genuine
-  // external-process latency. On a warm machine it finishes in ~2s and
-  // on a cold one it does not, which made the whole suite flake on
-  // first run. The test body's own budget stays 30s.
-}, 60_000);
+  return { page, external };
+}
+
+async function settled(page: Page, status: "ready" | "error" | "no-snapshot"): Promise<void> {
+  await page.waitForSelector(`body[data-status='${status}']`, { timeout: 20_000 });
+  await still(page);
+}
+
+/** What a change on the page replaced has faded out and is gone, and no box glides to a new height. */
+async function still(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      !document.querySelector("[data-present='false']") &&
+      [...document.querySelectorAll("[data-slot='swap']")].every(
+        (box) => box.getAnimations().length === 0,
+      ),
+    { timeout: 5_000 },
+  );
+}
+
+/** Presses one of the page links and waits for the page it loads. */
+async function followLink(page: Page, name: "Panels" | "Briefs"): Promise<void> {
+  const href = name === "Briefs" ? '="briefs.html"' : '^="./"';
+  const link = await page.waitForSelector(`nav[aria-label='Pages'] a[href${href}]`);
+  expect(await link!.evaluate((found) => found.textContent)).toBe(name);
+  await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), link!.click()]);
+}
+
+const bannerText = (page: Page) =>
+  page.$eval("[data-slot='alert-banner']", (banner) => banner.textContent ?? "");
+const panelCount = (page: Page) => page.$$eval("[id^='panel-']", (panels) => panels.length);
+
+/** What each panel shows, as the page draws it. */
+function readPanels(page: Page) {
+  return page.$$eval("main section[id^='panel-']", (sections) =>
+    sections.map((section) => ({
+      id: section.id,
+      title: section.querySelector("h2")?.textContent,
+      source: section.querySelector(".panel-source")?.textContent,
+      headers: [...section.querySelectorAll("th")].map((th) => {
+        const hint = th.querySelector("[title]");
+        return {
+          label: th.textContent,
+          hint: hint?.getAttribute("title") ?? null,
+          underline: hint ? getComputedStyle(hint).textDecorationStyle : null,
+        };
+      }),
+      rows: [...section.querySelectorAll("tbody tr")].map((row) =>
+        [...row.children].map((cell) => cell.textContent),
+      ),
+      // `InlineCode` ends each span of code in a word joiner, which is not part of the sentence.
+      note: section.querySelector(".panel-note")?.textContent?.replaceAll("\u2060", "") ?? null,
+      // Every value and header label is readable whole: none is wider than its box, folded under a name or not.
+      cut: [...section.querySelectorAll("th, td, [data-slot='data-table-secondary'] *")]
+        .filter((box) => box.clientWidth > 0 && box.scrollWidth > box.clientWidth)
+        .map((box) => box.textContent),
+    })),
+  );
+}
+
+/** Each row of a narrow table: its name, and under it each folded label and value. */
+function readFolded(page: Page) {
+  return page.$$eval("main section[id^='panel-']", (sections) =>
+    sections.map((section) => ({
+      headers: [...section.querySelectorAll("th")].map((th) => th.textContent),
+      rows: [...section.querySelectorAll("tbody tr")].map((row) => {
+        const line = row.querySelector("[data-slot='data-table-secondary']")!;
+        return {
+          name: line.previousElementSibling?.textContent,
+          folded: [...line.children].map((item) => {
+            const value = item.querySelector("span > span:last-child.inline-block")!;
+            const label = value.previousElementSibling!;
+            const hint = label.querySelector("[title]");
+            return {
+              label: label.textContent,
+              value: value.textContent,
+              hint: hint?.getAttribute("title") ?? null,
+              underline: hint ? getComputedStyle(hint).textDecorationStyle : null,
+              // A line breaks between values: each of these is short enough to hold one line.
+              lines: Math.round(
+                value.getBoundingClientRect().height /
+                  Number.parseFloat(getComputedStyle(item).lineHeight),
+              ),
+              past: item.getBoundingClientRect().right > line.getBoundingClientRect().right + 0.5,
+            };
+          }),
+        };
+      }),
+    })),
+  );
+}
+
+/** Each panel's rows read from the committed Parquet by the native CLI, as the page words them. */
+function expectedRows(): string[][][] {
+  const views = MANIFEST.tables
+    .map(
+      ({ table, file }) =>
+        `CREATE VIEW ${table} AS SELECT * FROM read_parquet(${sqlLiteral(`${FIXTURE}/${file}`)});`,
+    )
+    .join("");
+  return PANELS.map((panel) =>
+    queryJson(`${views}${panel.query}`).map((row) =>
+      panel.columns.map(({ key, format }) => {
+        const value = row[key];
+        if (value === null || value === undefined) return "-";
+        if (typeof value === "boolean") return value ? "yes" : "no";
+        return format ? format(value) : String(value);
+      }),
+    ),
+  );
+}
+
+beforeAll(async () => {
+  browser = await launchBrowser();
+}, PAGE_TIMEOUT_MS);
 
 afterAll(async () => {
   await browser?.close();
-  server?.kill();
-});
+  for (const server of servers) await server.stop(true);
+  rmSync(scratch, { recursive: true, force: true });
+}, PAGE_TIMEOUT_MS);
 
-test("renders all 6 panels from the fixture snapshot with zero third-party network", async () => {
-  const page = await browser.newPage();
-  const requestedUrls: string[] = [];
-  page.on("request", (req) => requestedUrls.push(req.url()));
+test(
+  "report.dashboard.17 six panels show rows and notes from the snapshot, light and dark",
+  async () => {
+    const dashboard = serve(null);
+    const { page, external } = await newPage();
+    const expected = duckdbAvailable() ? expectedRows() : null;
+    if (!expected)
+      console.error("skipping the row-by-row comparison: `duckdb` CLI not found on PATH");
+    const backgrounds: string[] = [];
 
-  await page.goto(BASE_URL, { waitUntil: "networkidle0" });
-  await page.waitForSelector("body[data-status='ready']", { timeout: 15_000 });
+    await page.setViewport({ width: 1440, height: 900 });
+    for (const scheme of ["light", "dark"]) {
+      await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
+      await page.goto(dashboard.url);
+      await settled(page, "ready");
+      backgrounds.push(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
 
-  const manifest = await Bun.file(`${PKG_ROOT}fixtures/snapshot/manifest.json`).json();
-  const bannerText = await page.$eval("#banner", (el) => el.textContent ?? "");
-  expect(bannerText).toContain(manifest.source_git_sha);
-  expect(bannerText).toContain(manifest.source_digest);
+      const banner = await bannerText(page);
+      expect(banner).toContain("not necessarily the live checkout");
+      for (const field of ["generated_at", "source_git_sha", "source_digest"] as const) {
+        expect(banner).toContain(field);
+        expect(banner).toContain(MANIFEST[field]);
+      }
+      // It can be neither dismissed nor collapsed, and it is no alert.
+      expect(
+        await page.$$eval(
+          "[data-slot='alert-banner'] :is(button, [aria-expanded]), [role='alert']",
+          (found) => found.length,
+        ),
+      ).toBe(0);
 
-  const panelIds = [
-    "panel-trust-matrix",
-    "panel-role-memory",
-    "panel-flywheel-funnel",
-    "panel-review-burndown",
-    "panel-review-rounds",
-    "panel-review-totals",
-  ];
-  for (const panelId of panelIds) {
-    const rowCount = await page.$$eval(`#${panelId} tbody tr`, (rows) => rows.length);
-    expect(rowCount).toBeGreaterThan(0);
-  }
+      // Each note stands under its table.
+      expect(
+        await page.$$eval(".panel-note", (notes) =>
+          notes.map(
+            (note) =>
+              note.getBoundingClientRect().top >=
+              note.closest("section")!.querySelector("table")!.getBoundingClientRect().bottom,
+          ),
+        ),
+      ).toEqual(PANELS.filter((panel) => panel.note).map(() => true));
 
-  // s42 (`close-the-open-loops`) re-review: every annotated panel
-  // states, in prose, the exact computation its columns carry — the
-  // same statement `.canon/REPORT.md` prints. This asserts it actually
-  // REACHES the DOM, because a caveat that never renders annotates
-  // nothing. `renderTable` turns
-  // backticked spans into `<code>`, so the rendered text is the note
-  // with its backticks removed.
-  //
-  // s42 (`close-the-open-loops`) re-review added the panel notes.
-  //
-  // s43 (`findings-are-records`) added review rounds, which is the panel
-  // a release note gets copied FROM — a reader who sees its
-  // `fix_of_fix` number without the floor caveat beside it is exactly
-  // the reader this whole change exists for.
-  //
-  // s43 round 5 added review totals, which is the panel that reader
-  // will actually copy a CELL from: the caveat saying `rounds_recorded`
-  // is not rounds run has to be on the page beside the number, not one
-  // panel up.
-  const annotated = [
-    { panelId: "panel-role-memory", note: ROLE_MEMORY_NOTE },
-    { panelId: "panel-flywheel-funnel", note: FUNNEL_NOTE },
-    { panelId: "panel-review-burndown", note: BURNDOWN_NOTE },
-    { panelId: "panel-review-rounds", note: REVIEW_ROUNDS_NOTE },
-    { panelId: "panel-review-totals", note: REVIEW_TOTALS_NOTE },
-  ];
-  for (const { panelId, note } of annotated) {
-    const noteText = await page.$eval(`#${panelId} .panel-note`, (el) => el.textContent ?? "");
-    expect({ panelId, noteText }).toEqual({ panelId, noteText: note.replaceAll("`", "") });
-  }
+      const panels = await readPanels(page);
+      expect(panels).toHaveLength(6);
+      expect(panels.map((panel) => ({ ...panel, rows: undefined }))).toEqual(
+        PANELS.map((panel) => ({
+          id: `panel-${panel.id}`,
+          title: panel.title,
+          source: panel.source,
+          headers: panel.columns.map((column) => ({
+            label: column.label,
+            hint: column.description ?? null,
+            underline: column.description ? "dotted" : null,
+          })),
+          note: panel.note?.replaceAll("`", "") ?? null,
+          cut: [],
+        })),
+      );
+      for (const panel of PANELS) {
+        expect(MANIFEST.tables.map(({ table }) => table)).toContain(panel.source);
+      }
+      const rows = panels.map((panel) => panel.rows);
+      for (const panelRows of rows) expect(panelRows.length).toBeGreaterThan(0);
+      if (expected) expect(rows).toEqual(expected);
+      // The fixture holds an empty value, and both answers of a true or false.
+      expect(rows.flat(2)).toEqual(expect.arrayContaining(["-", "yes", "no"]));
+    }
+    expect(backgrounds[0]).not.toBe(backgrounds[1]);
 
-  // Every column carrying a `description` must reach the reader as a
-  // real header tooltip, with the dotted-underline affordance that says
-  // one is there.
-  const funnelHeaders = await page.$$eval("#panel-flywheel-funnel th.col-annotated", (ths) =>
-    ths.map((th) => th.getAttribute("title") ?? ""),
-  );
-  expect(funnelHeaders).toEqual(
-    FUNNEL_COLUMNS.filter((column) => column.description).map(
-      (column) => column.description as string,
-    ),
-  );
+    // yes and no keep their words and take the success and destructive roles.
+    const colours = await page.evaluate(() => {
+      const spans = [...document.querySelectorAll("#panel-trust-matrix td span")];
+      const colour = (element: Element | undefined) => element && getComputedStyle(element).color;
+      const role = (name: string) => {
+        const probe = document.body.appendChild(document.createElement("span"));
+        probe.style.color = `var(--${name})`;
+        const found = colour(probe);
+        probe.remove();
+        return found;
+      };
+      return {
+        yes: colour(spans.find((span) => span.textContent === "yes")),
+        no: colour(spans.find((span) => span.textContent === "no")),
+        success: role("success"),
+        destructive: role("destructive"),
+      };
+    });
+    expect([colours.yes, colours.no]).toEqual([colours.success, colours.destructive]);
+    expect(external).toEqual([]);
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
 
-  const nonLocalUrls = requestedUrls.filter((url) => {
-    const hostname = new URL(url).hostname;
-    return hostname !== "localhost" && hostname !== "127.0.0.1";
-  });
-  expect(nonLocalUrls).toEqual([]);
+test(
+  "report.dashboard.17 from 768 px up a wide table scrolls in its own frame and the note stays put",
+  async () => {
+    const dashboard = serve(null);
+    const { page } = await newPage();
+    await page.setViewport({ width: 1440, height: 900 });
+    await page.goto(dashboard.url);
+    await settled(page, "ready");
 
-  await page.close();
-}, 30_000);
+    const found = await page.$eval("#panel-review-totals", async (panel) => {
+      const frame = panel.querySelector<HTMLElement>("[data-slot='scroll-area']")!;
+      const note = panel.querySelector<HTMLElement>(".panel-note")!;
+      const before = note.getBoundingClientRect().x;
+      frame.scrollLeft = frame.scrollWidth;
+      const { promise: drawn, resolve } = Promise.withResolvers<number>();
+      requestAnimationFrame(resolve);
+      await drawn;
+      return {
+        scrolled: frame.scrollLeft,
+        noteMoved: note.getBoundingClientRect().x - before,
+        noteOverflows: note.scrollWidth > note.clientWidth,
+        lastHeaderPastFrame:
+          [...frame.querySelectorAll("th")].at(-1)!.getBoundingClientRect().right -
+          frame.getBoundingClientRect().right,
+        pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+    expect(found.scrolled).toBeGreaterThan(0);
+    expect(found.lastHeaderPastFrame).toBeLessThanOrEqual(1);
+    expect(found).toMatchObject({ noteMoved: 0, noteOverflows: false, pageOverflow: 0 });
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test(
+  "report.dashboard.17 on a phone each row's values fold under its name, with no sideways scroll",
+  async () => {
+    const dashboard = serve(null);
+    const { page } = await newPage();
+    await page.setViewport({ width: 1440, height: 900 });
+    await page.goto(dashboard.url);
+    await settled(page, "ready");
+    const wide = await readPanels(page);
+
+    await page.setViewport({ width: 390, height: 844 });
+    await page.reload();
+    await settled(page, "ready");
+    const expected = PANELS.map((panel, index) => {
+      const name = panel.columns.findIndex((column) => column.key === panel.name);
+      return {
+        headers: [panel.columns[name]!.label],
+        rows: wide[index]!.rows.map((cells) => ({
+          name: cells[name],
+          folded: panel.columns.flatMap((column, at) =>
+            at === name
+              ? []
+              : {
+                  label: column.label,
+                  value: cells[at],
+                  // Nothing opens on a folded label, so it has no cue that something would.
+                  hint: null,
+                  underline: null,
+                  lines: 1,
+                  past: false,
+                },
+          ),
+        })),
+      };
+    });
+    expect(await readFolded(page)).toEqual(expected);
+
+    const fits = () =>
+      page.evaluate(() => ({
+        pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+        // A frame whose content is wider than it scrolls sideways.
+        scrolling: [...document.querySelectorAll("[data-slot='scroll-area']")].filter(
+          (frame) =>
+            getComputedStyle(frame).overflowX !== "visible" &&
+            frame.scrollWidth > frame.clientWidth,
+        ).length,
+      }));
+    expect(await fits()).toEqual({ pageOverflow: 0, scrolling: 0 });
+    expect(
+      await page.$$eval(
+        ".panel-note",
+        (notes) => notes.filter((note) => note.scrollWidth > note.clientWidth).length,
+      ),
+    ).toBe(0);
+    expect((await readPanels(page)).flatMap((panel) => panel.cut)).toEqual([]);
+
+    // With text twice the size, set as a reader sets it in the browser, the same holds and nothing is cut.
+    const devtools = await page.createCDPSession();
+    await devtools.send("Page.enable");
+    await devtools.send("Page.setFontSizes", { fontSizes: { standard: 32 } });
+    await page.reload();
+    await settled(page, "ready");
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
+      "32px",
+    );
+    expect(await fits()).toEqual({ pageOverflow: 0, scrolling: 0 });
+    expect((await readPanels(page)).flatMap((panel) => panel.cut)).toEqual([]);
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test(
+  "report.dashboard.29 on a phone what the columns count opens by tap and by keyboard",
+  async () => {
+    const dashboard = serve(null);
+    const { page } = await newPage();
+    await page.setViewport({ width: 390, height: 844, hasTouch: true });
+    await page.goto(dashboard.url);
+    await settled(page, "ready");
+
+    const explained = PANELS.flatMap((panel) => {
+      const items = panel.columns.flatMap((column) =>
+        // A span in backticks reads as code, as in the notes; the words are the same.
+        column.description ? [[column.label, column.description.replaceAll("`", "")]] : [],
+      );
+      return items.length > 0 ? { id: `panel-${panel.id}`, items } : [];
+    });
+    expect(explained.length).toBeGreaterThan(0);
+    /** Each panel that has the button: whether it is open, and the labels and explanations it shows. */
+    const lists = () =>
+      page.$$eval("main section[id^='panel-']", (sections) =>
+        sections.flatMap((section) => {
+          const button = [...section.querySelectorAll("button")].find(
+            (found) => found.textContent === "What the columns count",
+          );
+          if (!button) return [];
+          return {
+            id: section.id,
+            open: button.getAttribute("aria-expanded"),
+            items: [...section.querySelectorAll("dl > div")]
+              .filter((row) => row.checkVisibility())
+              .map((row) => [
+                row.querySelector("dt")!.textContent,
+                // `InlineCode` ends each span of code in a word joiner, which is not part of the sentence.
+                row.querySelector("dd")!.textContent!.replaceAll("\u2060", ""),
+              ]),
+          };
+        }),
+      );
+    const closed = explained.map(({ id }) => ({ id, open: "false", items: [] }));
+    const open = explained.map(({ id, items }) => ({ id, open: "true", items }));
+    // The page does not scroll sideways, and no explanation reaches past its card.
+    const overflow = () =>
+      page.evaluate(() => ({
+        page: document.documentElement.scrollWidth - window.innerWidth,
+        pastCard: [...document.querySelectorAll("main section[id^='panel-'] dl *")].filter(
+          (box) => {
+            const edge = box.closest("section")!.getBoundingClientRect().right;
+            return [...box.getClientRects()].some((rect) => rect.right > edge);
+          },
+        ).length,
+      }));
+    const tapAll = async () => {
+      for (const button of await page.$$("main section[id^='panel-'] button[aria-expanded]")) {
+        await button.tap();
+      }
+    };
+
+    expect(await lists()).toEqual(closed);
+    await tapAll();
+    expect(await lists()).toEqual(open);
+    expect(await overflow()).toEqual({ page: 0, pastCard: 0 });
+
+    await page.reload();
+    await settled(page, "ready");
+    for (let presses = 0, pressed = 0; pressed < explained.length; presses++) {
+      expect(presses).toBeLessThan(60);
+      await page.keyboard.press("Tab");
+      const onButton = await page.evaluate(
+        () => document.activeElement?.textContent === "What the columns count",
+      );
+      if (!onButton) continue;
+      await page.keyboard.press("Enter");
+      pressed++;
+    }
+    expect(await lists()).toEqual(open);
+
+    // Open, with text twice the size, nothing scrolls sideways.
+    const devtools = await page.createCDPSession();
+    await devtools.send("Page.enable");
+    await devtools.send("Page.setFontSizes", { fontSizes: { standard: 32 } });
+    await page.reload();
+    await settled(page, "ready");
+    await tapAll();
+    expect(await lists()).toEqual(open);
+    expect(await overflow()).toEqual({ page: 0, pastCard: 0 });
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test.skipIf(!duckdbAvailable())(
+  "report.dashboard.26 report.dashboard.27 a table of more than 200 rows is read a page at a time and finds a row in any page",
+  async () => {
+    writeLongMatrix();
+    const dashboard = serve(null);
+    const { page } = await newPage();
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(`${dashboard.url}?snapshot=/long/`);
+    await settled(page, "ready");
+
+    const matrix = "#panel-trust-matrix";
+    const input = `${matrix} input`;
+    const pages = `${matrix} nav[aria-label='Pages of ${PANELS[0]!.title}']`;
+    const press = (button: string) => page.click(`${pages} button[aria-label='${button}']`);
+    const range = () => page.$eval(pages, (nav) => nav.textContent ?? "");
+    const says = (count: string) =>
+      page.waitForFunction(
+        (selector, wanted) => document.querySelector(selector)?.textContent === wanted,
+        { timeout: 5_000 },
+        `${matrix} [role='status']`,
+        count,
+      );
+    /** The rows drawn, whether any is clipped, and whether the table or the page scrolls sideways. */
+    const table = async () => {
+      await still(page);
+      return page.$eval(matrix, (panel) => ({
+        rows: [...panel.querySelectorAll("tbody tr")].map((row) => row.textContent ?? ""),
+        // By role, not by the part's slot names, so a renamed slot cannot pass it.
+        clipped: [...panel.querySelectorAll("[role='rowheader'], [role='gridcell']")].filter(
+          (cell) => cell.scrollHeight > cell.clientHeight + 1,
+        ).length,
+        sideways: [...panel.querySelectorAll("[data-slot='scroll-area']")].reduce(
+          (widest, frame) => Math.max(widest, frame.scrollWidth - frame.clientWidth),
+          document.documentElement.scrollWidth - window.innerWidth,
+        ),
+      }));
+    };
+    const shows = async (count: number, first: string, last: string) => {
+      const found = await table();
+      expect(found).toMatchObject({ clipped: 0, sideways: 0 });
+      expect(found.rows).toHaveLength(count);
+      expect(found.rows[0]).toStartWith(first);
+      expect(found.rows.at(-1)).toStartWith(last);
+      return found;
+    };
+
+    // Only the table past 200 rows has the field and the pages.
+    expect(
+      await page.$$eval("main :is(input, nav)", (controls) =>
+        controls.map((control) => control.closest("section")?.id),
+      ),
+    ).toEqual(["panel-trust-matrix", "panel-trust-matrix"]);
+    await says("300 of 300 rows");
+    await shows(25, "add-json-export#1.1.00", "add-json-export#1.1.24");
+
+    await press("Next page");
+    await shows(25, "add-json-export#1.1.25", "add-json-export#1.1.49");
+
+    // The last page is reached by keyboard, from the field.
+    await page.focus(input);
+    const focused = () =>
+      page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
+    for (let presses = 0; (await focused()) !== "Last page"; presses++) {
+      expect(presses).toBeLessThan(40);
+      await page.keyboard.press("Tab");
+    }
+    await page.keyboard.press("Enter");
+    await shows(25, "fix-retry-backoff#1.2.35", "fix-retry-backoff#1.2.59");
+
+    // What is typed is matched in any column of any page, whatever its case or the spaces at its ends; the order
+    // stays, and the first page of what is found shows.
+    await page.type(input, "  BACKOFF#1.2.5 ");
+    await says("10 of 300 rows");
+    const found = await shows(10, "fix-retry-backoff#1.2.50", "fix-retry-backoff#1.2.59");
+    expect(found.rows[0]).toContain("Green yes");
+    expect(found.rows[0]).toContain("Who agent-s3");
+
+    await page.keyboard.press("Escape");
+    await says("300 of 300 rows");
+    await shows(25, "add-json-export#1.1.00", "add-json-export#1.1.24");
+
+    // Typed from page 3, what is found shows from its first page; past 25 rows it is paged too, and the count line
+    // gives the rows of all its pages.
+    await press("Next page");
+    await press("Next page");
+    await shows(25, "add-json-export#1.1.50", "add-json-export#1.2.14");
+    // Part of the id of tasks on this page: what is found shows from its first page all the same.
+    await page.type(input, "export#1.1.5");
+    await says("10 of 300 rows");
+    await shows(10, "add-json-export#1.1.50", "add-json-export#1.1.59");
+    await page.keyboard.press("Escape");
+    await says("300 of 300 rows");
+    await press("Next page");
+    await press("Next page");
+    await page.type(input, "in_progress");
+    await says("60 of 300 rows");
+    const first = await table();
+    expect(await range()).toContain("1–25 of 60");
+    expect(first.rows).toHaveLength(25);
+    expect(first.rows.filter((row) => row.includes("in_progress"))).toHaveLength(25);
+    await press("Page 3");
+    expect((await table()).rows).toHaveLength(10);
+    expect(await range()).toContain("51–60 of 60");
+    await says("60 of 300 rows");
+
+    await page.$eval(input, (field) => (field as HTMLInputElement).select());
+    await page.type(input, "backoff#1.2.5");
+    await says("10 of 300 rows");
+    await shows(10, "fix-retry-backoff#1.2.50", "fix-retry-backoff#1.2.59");
+
+    await page.$eval(input, (field) => (field as HTMLInputElement).select());
+    await page.type(input, "no such row");
+    await says("0 of 300 rows");
+    expect((await table()).rows).toEqual(["No row contains this text"]);
+    await page.click(`${matrix} button[aria-label='Clear search']`);
+    await says("300 of 300 rows");
+    await shows(25, "add-json-export#1.1.00", "add-json-export#1.1.24");
+
+    // Widened and narrowed again without a reload, the rows fold just as whole.
+    await page.setViewport({ width: 1440, height: 844 });
+    const heads = (count: number) =>
+      page.waitForFunction(
+        (selector, wanted) =>
+          document.querySelectorAll(`${selector} [role='columnheader']`).length === wanted,
+        { timeout: 5_000 },
+        matrix,
+        count,
+      );
+    await heads(PANELS[0]!.columns.length);
+    await page.setViewport({ width: 390, height: 844 });
+    await heads(1);
+    await shows(25, "add-json-export#1.1.00", "add-json-export#1.1.24");
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test.skipIf(!duckdbAvailable())(
+  "report.dashboard.17 a page of rows walked by keyboard keeps the focused cell in sight",
+  async () => {
+    writeLongMatrix();
+    const dashboard = serve(null);
+    const { page } = await newPage();
+    const matrix = "#panel-trust-matrix";
+    // Down the page of 25 rows, up again and on into the column head, back, and to both ends.
+    const walk: { keys: string[]; row: number }[] = [
+      ...Array.from({ length: 24 }, (_, at) => ({ keys: ["ArrowDown"], row: at + 1 })),
+      ...Array.from({ length: 24 }, (_, at) => ({ keys: ["ArrowUp"], row: 23 - at })),
+      { keys: ["ArrowUp"], row: -1 },
+      { keys: ["ArrowDown"], row: 0 },
+      { keys: ["Control", "End"], row: 24 },
+      { keys: ["Control", "Home"], row: 0 },
+    ];
+    const widths = [1440, 820, 390];
+    const walked: { width: number; rows: number[]; outOfSight: string[] }[] = [];
+    for (const width of widths) {
+      await page.setViewport({ width, height: 844 });
+      await page.goto(`${dashboard.url}?snapshot=/long/`);
+      await settled(page, "ready");
+      await page.focus(`${matrix} input`);
+      // Into the table, on its first row, and from the row onto its first cell.
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("ArrowRight");
+
+      const rows: number[] = [];
+      const outOfSight: string[] = [];
+      for (const { keys } of walk) {
+        const key = keys.at(-1) as KeyInput;
+        if (keys.length > 1) await page.keyboard.down("Control");
+        await page.keyboard.press(key);
+        if (keys.length > 1) await page.keyboard.up("Control");
+        const seen = await page.evaluate(async () => {
+          await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+          const focused = document.activeElement as HTMLElement;
+          const box = focused.getBoundingClientRect();
+          // In the window, and on top there at its middle and its upper edge: not under the head, and not drawn for
+          // a screen reader alone.
+          const onTop = (y: number) =>
+            focused.contains(document.elementFromPoint(box.left + box.width / 2, y));
+          const row = focused.closest("tr")!;
+          return {
+            row: [...row.closest("table")!.querySelectorAll("tbody tr")].indexOf(row),
+            inSight:
+              box.top >= 0 &&
+              box.bottom <= window.innerHeight &&
+              onTop(box.top + box.height / 2) &&
+              onTop(box.top + 2),
+          };
+        });
+        rows.push(seen.row);
+        if (!seen.inSight) outOfSight.push(`${rows.length}: ${keys.join("+")} to row ${seen.row}`);
+      }
+      walked.push({ width, rows, outOfSight });
+    }
+    expect(walked).toEqual(
+      widths.map((width) => ({ width, rows: walk.map((step) => step.row), outOfSight: [] })),
+    );
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test.skipIf(!duckdbAvailable())(
+  "report.dashboard.17 a panel with no row keeps its column heads and says so",
+  async () => {
+    writeEmptyTables();
+    const dashboard = serve(null);
+    const { page } = await newPage();
+    await page.setViewport({ width: 1440, height: 900 });
+    await page.goto(`${dashboard.url}?snapshot=/empty/`);
+    await settled(page, "ready");
+    expect(
+      (await readPanels(page)).map(({ headers, rows }) => ({
+        headers: headers.map((header) => header.label),
+        rows,
+      })),
+    ).toEqual(
+      PANELS.map((panel) => ({
+        headers: panel.columns.map((column) => column.label),
+        rows: [["no rows in this snapshot"]],
+      })),
+    );
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test(
+  "report.dashboard.18 in a Korean browser the words are English and no request leaves the app",
+  async () => {
+    const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
+    const dashboard = serve(null, answered);
+    const { page, external } = await newPage();
+    await page.setExtraHTTPHeaders({ "Accept-Language": "ko-KR" });
+    await page.evaluateOnNewDocument(() => {
+      Object.defineProperty(navigator, "language", { get: () => "ko-KR" });
+      Object.defineProperty(navigator, "languages", { get: () => ["ko-KR", "ko"] });
+    });
+    const words = () =>
+      page.evaluate(() =>
+        [
+          document.body.innerText,
+          ...[...document.querySelectorAll("[aria-label], [title]")].flatMap((element) => [
+            element.getAttribute("aria-label"),
+            element.getAttribute("title"),
+          ]),
+        ].join("\n"),
+      );
+
+    // While it loads one placeholder holds the panels' place, and rhei-ui's own words show.
+    await page.goto(dashboard.url);
+    await page.waitForSelector("main [aria-busy='true']");
+    expect(await page.evaluate(() => navigator.language)).toBe("ko-KR");
+    const loading = await words();
+    expect(loading).toContain("Loading snapshot…");
+    expect(loading).toMatch(/^Loading$/m);
+    expect(loading).not.toMatch(/\p{Script=Hangul}/u);
+    expect(await page.$$eval("main [aria-busy='true']", (held) => held.length)).toBe(1);
+    expect(await panelCount(page)).toBe(0);
+    expect(await page.$$eval("tbody tr", (rows) => rows.length)).toBe(0);
+
+    answer();
+    await settled(page, "ready");
+    expect(await words()).not.toMatch(/\p{Script=Hangul}/u);
+    expect(external).toEqual([]);
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test(
+  "report.dashboard.19 Panels, Briefs, Panels ends on the live snapshot and Briefs loads no database engine",
+  async () => {
+    const dashboard = serve(LIVE);
+    const { page, external } = await newPage();
+    await page.goto(dashboard.url);
+    await settled(page, "ready");
+    expect(dashboard.requested).toContain("/live-snapshot/manifest.json");
+
+    const follow = async (name: "Panels" | "Briefs") => {
+      // A mark on this document: an ordinary page load leaves it behind.
+      await page.evaluate(() => Object.assign(window, { left: true }));
+      dashboard.requested.length = 0;
+      await followLink(page, name);
+      expect(await page.evaluate(() => "left" in window)).toBe(false);
+    };
+
+    await follow("Briefs");
+    expect(new URL(page.url()).pathname).toBe("/briefs.html");
+    expect(dashboard.requested.filter((path) => /duckdb|parquet|\.wasm/.test(path))).toEqual([]);
+
+    await follow("Panels");
+    expect(page.url()).toBe(`${dashboard.url}?snapshot=/live-snapshot/`);
+    await settled(page, "ready");
+    expect(dashboard.requested).toContain("/live-snapshot/manifest.json");
+    expect(dashboard.requested.filter((path) => path.startsWith("/snapshot/"))).toEqual([]);
+    // Panels keeps the query it was opened with.
+    expect(await page.$eval("a[aria-current='page']", (link) => link.getAttribute("href"))).toBe(
+      "./?snapshot=/live-snapshot/",
+    );
+    expect(external).toEqual([]);
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test(
+  "report.dashboard.22 report.dashboard.04 no snapshot shows the reason and the fix and no panel",
+  async () => {
+    const dashboard = serve(NO_SNAPSHOT);
+    const { page } = await newPage();
+    await page.goto(dashboard.url, { waitUntil: "networkidle0" });
+    await settled(page, "no-snapshot");
+
+    const alert = await page.$eval("[role='alert']", (banner) => banner.textContent);
+    expect(alert).toContain("No snapshot to show.");
+    expect(alert).toContain(NO_SNAPSHOT.reason!);
+    expect(alert).toContain(NO_SNAPSHOT.fix!);
+    expect(await panelCount(page)).toBe(0);
+    expect(await page.$$("[role='alert'] button")).toHaveLength(0);
+    expect(dashboard.requested.filter((path) => /snapshot|parquet|\.wasm/.test(path))).toEqual([]);
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test(
+  "report.dashboard.23 a load error shows in the banner and no panel is drawn",
+  async () => {
+    const dashboard = serve(null);
+    const { page } = await newPage();
+    const failures = [
+      ["/missing/", "failed to fetch manifest.json (404"],
+      ["/torn/", "failed to fetch mart_review_totals.parquet (404"],
+      // Five panels' queries succeed before the sixth fails.
+      ["/short/", "mart_review_totals"],
+    ] as const;
+    for (const [snapshot, why] of failures) {
+      await page.goto(`${dashboard.url}?snapshot=${snapshot}`);
+      await settled(page, "error");
+      const alert = await page.$eval("[role='alert']", (banner) => banner.textContent);
+      expect(alert).toStartWith("Failed to load snapshot: ");
+      expect(alert).toContain(why);
+      expect(alert).toContain("on the computer that runs it and start it again");
+      expect(await panelCount(page)).toBe(0);
+    }
+
+    // The banner offers a way on: the page reads the snapshot again.
+    const reads = () =>
+      dashboard.requested.filter((path) => path === "/short/manifest.json").length;
+    const before = reads();
+    const button = await page.$("[role='alert'] button");
+    expect(await button!.evaluate((found) => found.textContent)).toBe("Reload the page");
+    await Promise.all([page.waitForNavigation(), button!.click()]);
+    await settled(page, "error");
+    expect(reads()).toBe(before + 1);
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test(
+  "report.dashboard.25 from Briefs, Panels without a snapshot shows why and never asks for demo data",
+  async () => {
+    const dashboard = serve(NO_SNAPSHOT);
+    const { page } = await newPage();
+    await page.goto(`${dashboard.url}briefs.html`, { waitUntil: "networkidle0" });
+    await followLink(page, "Panels");
+    await settled(page, "no-snapshot");
+
+    const alert = await page.$eval("[role='alert']", (banner) => banner.textContent);
+    expect(alert).toContain(NO_SNAPSHOT.reason!);
+    expect(alert).toContain(NO_SNAPSHOT.fix!);
+    expect(
+      dashboard.requested.filter((path) => /^\/(?:live-)?snapshot(?:\/|$)/.test(path)),
+    ).toEqual([]);
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);

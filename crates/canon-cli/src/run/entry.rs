@@ -22,8 +22,8 @@ pub fn set_sigpipe(default: bool) {
     } else {
         libc::SIG_IGN
     };
-    // SAFETY: called on the main thread before any other thread exists or
-    // any output is written; it only changes the process's SIGPIPE action.
+    // SAFETY: it only changes the process's SIGPIPE action, to one of the two predefined ones, which the kernel does for
+    // every thread at once.
     unsafe {
         libc::signal(libc::SIGPIPE, action);
     }

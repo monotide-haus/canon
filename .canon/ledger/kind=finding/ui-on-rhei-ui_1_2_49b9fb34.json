@@ -1,0 +1,33 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "reviewer-ui-396",
+    "role": "reviewer",
+    "session_id": "01a2a395-79d1-75a0-838d-e5f3840a6323"
+  },
+  "at": "2026-12-23T15:51:11.137293317Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "ui-on-rhei-ui",
+  "code_tree": "389bb34af43a121694555517989709c27b4484fd",
+  "digest": "sha256:98b85e6ba2584a543ec155b5c4d90575fad8bcd6592d86426a5e61d7353f7907",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "  expect(await isDisabled(page)).toBe(true);\n  expect(await stillNeeded(page)).toBe(\"Still needed: a brief\");\n  await page.click(box(\"add-script\"));\n  expect(await isDisabled(page)).toBe(true);\n  expect(await stillNeeded(page)).toBe(\"Still needed: your name, your answer\");\n  const cardTop = await top(page, \"article\");\n  await page.type(\"input[name='by']\", \"Ana\");\n  expect(await isDisabled(page)).toBe(true);\n  expect(await stillNeeded(page)).toBe(\"Still needed: your answer\");\n  await page.type(\"input[name='note']\", \"  \");\n  expect(await isDisabled(page)).toBe(true);\n  await page.type(\"input[name='note']\", \"Go.\");\n  expect(await isDisabled(page)).toBe(false);",
+    "prefix": "expect(card).toContain(IMAGE);\n\n",
+    "suffix": "\n  expect(await stillNeeded(page"
+  },
+  "file_ref": "packages/dashboard/test/briefs-page.test.ts:534-546",
+  "kind": "finding",
+  "reviewed_sha": "62060384c5d1ea85d24ccbe4360ebdfd5c857b2f",
+  "reviewer": "reviewer-ui-396",
+  "round": 1,
+  "scenario_ids": [
+    "report.dashboard.21"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "stage": "code",
+  "summary": "Approve's gate is only partly tried: .21 never fills the answer without the name, so removing `by.trim() === \"\"` from approveDisabled (src/briefs-render.ts:182) leaves .21 and .20 green; it never fills both fields with nothing selected either (only .20 does). The .13 component test (briefs-render.test.ts:325) catches the first but was filtered out of this evidence run. The code is right.",
+  "worktree_dirty": false
+}

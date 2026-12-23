@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "reviewer-ui-399",
+    "role": "reviewer",
+    "session_id": "01a2a339-b9e2-72e6-a6c7-19084af570ce"
+  },
+  "at": "2026-12-23T16:55:56.845334495Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "d23c63df388938c4f844e766a34a1c793d32b002",
+  "digest": "sha256:89401a281e177c725baec5c039f231a12ef5750dfebf8ea8b96272409a9fbcd0",
+  "kind": "review",
+  "pin": "6e2a168b863fae500e34ee98a75ebc9588116c0b",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:website.motion.12: the phone menu and the list of the page's headings fade in and out"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "853d11bf1513a0ee3003f753819c4aaeceee8fb8e17323b269e66a13d9bdc3da",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/ui-motion/brief.md"
+  },
+  "review_id": "01MAHX9E5DXTAXQA2GSXQGC038",
+  "reviewer": "reviewer-ui-399",
+  "scenario_id": "website.motion.12",
+  "schema": 3,
+  "worktree_dirty": false
+}

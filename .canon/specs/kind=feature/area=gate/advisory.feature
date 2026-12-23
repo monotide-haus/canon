@@ -264,3 +264,24 @@ Feature: gate advisory
     Then nine days before neither lists anything about the end
     And five days before both name the day blocking starts and the one item that will block
     And once the review exists the list is empty
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:22Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:gate-trust-spine
+  @case:happy
+  @flow:canon-0-62-2-review-leftovers.F4
+  @gate.advisory.25
+  Scenario: A policy that is no YAML document is approved with a warning
+    Given a .canon/policy.yaml that does not parse as YAML
+    When canon policy approve or a brief approval that covers the policy runs
+    Then the policy is approved and the warning POLICY_UNREADABLE is said
+    And a valid policy draws no warning
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:22Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-62-2-review-leftovers.F4
+  @gate.advisory.26
+  Scenario: A policy that breaks its schema is refused as before
+    Given a .canon/policy.yaml that parses and breaks the schema
+    When canon briefs approve would approve the policy with the brief
+    Then it is refused with POLICY_INVALID and nothing is written

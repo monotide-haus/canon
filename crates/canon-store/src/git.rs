@@ -5,9 +5,10 @@
 //! on nothing the shell holds:
 //!
 //! - **Environment.** An allow list (0.40, `canon-0-40-git-env-allowlist`): of the `GIT_*` variables of the process
-//!   only the twenty-one names of [`ALLOWED_ENV`] reach the child, every other one is removed ([`env_to_remove`]);
-//!   `HOME`, `PATH`, `SSH_AUTH_SOCK` and the XDG variables, which are not `GIT_*`, stay. A call sets `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES` only when it
-//!   hands over a [`ScratchIndex`], the three together.
+//!   only the twenty-two names of [`ALLOWED_ENV`] reach the child, every other one is removed ([`env_to_remove`]);
+//!   `HOME`, `PATH`, `SSH_AUTH_SOCK` and the XDG variables, which are not `GIT_*`, stay. A call sets `GIT_INDEX_FILE` and
+//!   `GIT_OBJECT_DIRECTORY` only when it hands over a [`ScratchIndex`], with `GIT_ALTERNATE_OBJECT_DIRECTORIES` naming the
+//!   repository's object directories and after them the ones the process holds.
 //! - **Configuration.** `LC_ALL=C`, `GIT_OPTIONAL_LOCKS=0`, `GIT_TERMINAL_PROMPT=0`, `core.quotepath=false`,
 //!   `core.fsmonitor=false`, `color.ui=false`, `core.abbrev=auto`, `diff.suppressBlankEmpty=false` (a diff has no option for it), no pager and a closed stdin (or the bytes the call feeds).
 //! - **Time and size.** A call ends within [`DEADLINE`] and reads at most [`OUTPUT_LIMIT`] bytes of stdout and of
@@ -40,15 +41,22 @@ const MIB: usize = 1024 * 1024;
 /// How often a running call looks at the clock and at the child.
 const POLL: Duration = Duration::from_millis(2);
 
+/// The object directories a CI runner lends to a checkout (0.62.3, #313).
+const LENT_OBJECTS: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
+
 /// The `GIT_*` names that reach a git child, one by one. Every other `GIT_*` of the process environment is removed
-/// ([`env_to_remove`]); a name git adds later is closed by default. What passes cannot change the bytes of a local
-/// answer:
+/// ([`env_to_remove`]); a name git adds later is closed by default. What passes cannot change which repository a
+/// local answer is about, or what it says of it:
 ///
 /// - the three that choose the host's gitconfig files (what those files hold is pinned by [`DIFF_SHAPE`],
 ///   [`STATUS_SHAPE`] and the `-c` options of [`GitCall::command`]);
 /// - the eighteen that only matter when a partial clone fetches a missing object from its remote (git-remote-http's
-///   transport settings; `GIT_CURL_VERBOSE` is not among them, it fills stderr as `GIT_TRACE` does).
-pub const ALLOWED_ENV: [&str; 21] = [
+///   transport settings; `GIT_CURL_VERBOSE` is not among them, it fills stderr as `GIT_TRACE` does);
+/// - `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which only adds places to read an object from, and an object is named by its
+///   content. The more objects git sees, the longer it abbreviates an id, so a call that hashes such text takes none
+///   of them ([`GitCall::without_lent_objects`]).
+pub const ALLOWED_ENV: [&str; 22] = [
+    LENT_OBJECTS,
     "GIT_CONFIG_GLOBAL",
     "GIT_CONFIG_SYSTEM",
     "GIT_CONFIG_NOSYSTEM",
@@ -225,7 +233,7 @@ pub struct ScratchIndex {
 
 impl ScratchIndex {
     /// `index` is the temporary index file, `objects` the temporary object directory git writes to, and
-    /// `alternates` the repository's own object directory and its alternates, joined as `GIT_ALTERNATE_OBJECT_DIRECTORIES`.
+    /// `alternates` the object directories it reads besides, joined as `GIT_ALTERNATE_OBJECT_DIRECTORIES`.
     pub fn new(index: PathBuf, objects: PathBuf, alternates: OsString) -> Self {
         Self {
             index,
@@ -240,7 +248,8 @@ impl ScratchIndex {
     }
 
     /// The scratch of `repo` kept in `dir`: an index there and an object directory below it, reading the
-    /// repository's objects (and the ones its `objects/info/alternates` lists) through the alternates.
+    /// repository's objects (and the ones its `objects/info/alternates` lists, then the ones the process is lent in
+    /// `GIT_ALTERNATE_OBJECT_DIRECTORIES`) through the alternates.
     pub fn open(repo: &Path, dir: &Path) -> Result<Self, GitError> {
         let real = GitCall::new(repo)
             .args([
@@ -262,8 +271,13 @@ impl ScratchIndex {
                     .map(|l| real.join(l)),
             );
         }
-        let alternates =
+        let mut alternates =
             std::env::join_paths(dirs).map_err(|e| GitError::Scratch(io::Error::other(e)))?;
+        // Appended as it is: git takes a quoted entry, which splitting and joining would break.
+        if let Some(lent) = std::env::var_os(LENT_OBJECTS) {
+            alternates.push(if cfg!(windows) { ";" } else { ":" });
+            alternates.push(lent);
+        }
         let objects = dir.join("objects");
         std::fs::create_dir_all(&objects).map_err(GitError::Scratch)?;
         Ok(Self::new(dir.join("index"), objects, alternates))
@@ -279,6 +293,7 @@ pub struct GitCall<'a> {
     stdin: Option<&'a [u8]>,
     scratch: Option<&'a ScratchIndex>,
     no_lazy_fetch: bool,
+    without_lent_objects: bool,
     output_limit: usize,
     deadline: Duration,
     config: &'a [(String, String)],
@@ -293,6 +308,7 @@ impl<'a> GitCall<'a> {
             stdin: None,
             scratch: None,
             no_lazy_fetch: false,
+            without_lent_objects: false,
             output_limit: OUTPUT_LIMIT,
             deadline: deadline(),
             config: &[],
@@ -349,6 +365,14 @@ impl<'a> GitCall<'a> {
         self
     }
 
+    /// Read no object directory the process is lent: for a call whose text is hashed, since the length of an abbreviated
+    /// id grows with the number of objects git sees.
+    #[must_use]
+    pub fn without_lent_objects(mut self) -> Self {
+        self.without_lent_objects = true;
+        self
+    }
+
     /// The call lists a whole tree: it may write [`TREE_OUTPUT_LIMIT`] instead of [`OUTPUT_LIMIT`].
     #[must_use]
     pub fn tree_listing(mut self) -> Self {
@@ -380,6 +404,9 @@ impl<'a> GitCall<'a> {
         for name in env_to_remove(std::env::vars_os().map(|(name, _)| name)) {
             command.env_remove(name);
         }
+        if self.without_lent_objects {
+            command.env_remove(LENT_OBJECTS);
+        }
         command
             .env("LC_ALL", "C")
             .env("GIT_OPTIONAL_LOCKS", "0")
@@ -391,7 +418,7 @@ impl<'a> GitCall<'a> {
             command
                 .env("GIT_INDEX_FILE", &scratch.index)
                 .env("GIT_OBJECT_DIRECTORY", &scratch.objects)
-                .env("GIT_ALTERNATE_OBJECT_DIRECTORIES", &scratch.alternates);
+                .env(LENT_OBJECTS, &scratch.alternates);
         }
         if !self.config.is_empty() {
             command.env("GIT_CONFIG_COUNT", self.config.len().to_string());
@@ -627,7 +654,8 @@ mod tests {
         "GIT_ICASE_PATHSPECS",
     ];
 
-    /// gate.git-boundary.01 (0.39, kept in 0.40): the thirteen names 0.39 removed are still removed, and the command fixes the rest.
+    /// gate.git-boundary.01 (0.39, kept in 0.40): the names 0.39 removed are still removed, and the command fixes the rest. Of those thirteen,
+    /// 0.62.3 lets the lent object directories through (gate.git-env.16).
     #[test]
     fn gate_git_boundary_01_the_command_clears_the_repository_variables_and_fixes_the_rest() {
         let repo = here();
@@ -635,8 +663,8 @@ mod tests {
         let envs = envs(&command);
         assert_eq!(
             env_to_remove(REMOVED_BY_0_39).len(),
-            13,
-            "the allow list lets none of the 0.39 names through"
+            12,
+            "the allow list lets only the lent object directories of the 0.39 names through"
         );
         assert_eq!(envs["LC_ALL"].as_deref(), Some("C"));
         assert_eq!(envs["GIT_OPTIONAL_LOCKS"].as_deref(), Some("0"));
@@ -695,6 +723,7 @@ mod tests {
         );
         // The independent oracle: the names written out here, not read from the constant under test.
         let named = [
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES",
             "GIT_CONFIG_GLOBAL",
             "GIT_CONFIG_SYSTEM",
             "GIT_CONFIG_NOSYSTEM",
@@ -770,7 +799,7 @@ mod tests {
         );
     }
 
-    /// gate.git-env.03 (F1, failure path): a name off the list is removed whatever its value, and the thirteen names 0.39 removed
+    /// gate.git-env.03 (F1, failure path): a name off the list is removed whatever its value, and the names 0.39 removed
     /// (`GIT_DIR`, `GIT_INDEX_FILE`) are still removed. A child started under a polluted environment really sees none of them.
     #[test]
     fn gate_git_env_03_a_name_off_the_list_is_removed_whatever_its_value_and_the_child_does_not_see_it(
@@ -796,7 +825,7 @@ mod tests {
             "GIT_CANON_TEST_UNKNOWN",
         ];
         assert_eq!(env_to_remove(polluted).len(), polluted.len());
-        assert_eq!(env_to_remove(REMOVED_BY_0_39).len(), 13);
+        assert_eq!(env_to_remove(REMOVED_BY_0_39).len(), 12);
         assert_eq!(env_to_remove(["GIT_DIR", "GIT_INDEX_FILE"]).len(), 2);
 
         // The same through a real child: `env` run with the command's removals applied on top of a polluted environment.
@@ -831,6 +860,39 @@ mod tests {
         );
     }
 
+    /// gate.git-env.16 (0.62.3, F4): the lent object directories are on the allow list, so git gets them as the process holds them; the
+    /// temporary index names them itself, and a call can do without them.
+    #[test]
+    fn gate_git_env_16_the_lent_object_directories_reach_git_unless_a_call_does_without_them() {
+        let name = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
+        assert!(env_to_remove([name]).is_empty());
+        let repo = here();
+        assert!(
+            !envs(&GitCall::new(&repo).command()).contains_key(name),
+            "left as the process holds it"
+        );
+        assert_eq!(
+            envs(&GitCall::new(&repo).without_lent_objects().command()).get(name),
+            Some(&None),
+            "removed from the child"
+        );
+        // the temporary index names its own directory's objects first and the lent ones after them
+        let dir = tempfile::tempdir().expect("a directory");
+        let lent = dir.path().join("lent");
+        std::fs::create_dir(&lent).expect("a lent store");
+        std::env::set_var(name, &lent);
+        let opened = ScratchIndex::open(&repo, dir.path());
+        std::env::remove_var(name);
+        let scratch = opened.expect("a temporary index");
+        let named = envs(&GitCall::new(&repo).scratch(&scratch).command())[name]
+            .clone()
+            .expect("named");
+        let entries: Vec<PathBuf> = std::env::split_paths(&named).collect();
+        assert!(entries.len() > 1, "{entries:?}");
+        assert!(entries[0].ends_with("objects"), "{entries:?}");
+        assert_eq!(entries.last(), Some(&lent), "{entries:?}");
+    }
+
     #[test]
     fn gate_git_boundary_02_a_scratch_index_sets_the_three_variables_together_and_only_then() {
         let repo = here();
@@ -852,7 +914,11 @@ mod tests {
             "GIT_OBJECT_DIRECTORY",
             "GIT_ALTERNATE_OBJECT_DIRECTORIES",
         ] {
-            assert_ne!(without.get(name).map(Option::is_some), Some(true), "{name} is not set when no scratch index is handed over (it is removed when the process holds it: gate.git-env.03)");
+            assert_ne!(
+                without.get(name).map(Option::is_some),
+                Some(true),
+                "{name} is not set when no scratch index is handed over"
+            );
         }
     }
 

@@ -289,7 +289,7 @@ pub enum Sent {
 /// The tests' way into a write: a debug build runs the shell command `CANON_TEST_REMOTE_BEFORE_PUSH` names before each push
 /// and the one of `CANON_TEST_REMOTE_AFTER_PUSH` after a push that landed, so a test makes a race or a kill happen instead of
 /// waiting for it.
-fn at_test(moment: &str) {
+pub(crate) fn at_test(moment: &str) {
     #[cfg(debug_assertions)]
     if let Some(script) = std::env::var_os(moment) {
         let _ = std::process::Command::new("sh")

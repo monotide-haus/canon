@@ -68,7 +68,11 @@ const ENV_VARS: &[EnvVar] = &[
 /// that works in steps with an I/O error after the steps before it made their effects, for the tests of the `<SUBJECT>_INCOMPLETE` codes; `CANON_TEST_EIO`: a debug build fails the reads of the paths a glob names with
 /// `EIO`, the error a repeat can pass, for the tests of every `_UNAVAILABLE` call site (`canon_store::eio`); `CANON_TEST_GIT_DEADLINE_MS`: how long a debug build lets one git call run before it stops the git process, in milliseconds
 /// (a release build has no such variable and always allows 300 seconds), for the tests of the git deadline (`canon_store::git`);
-/// `CANON_BATCH_CHILD`: set by a local batch on the child process of each item (`next.rs`);
+/// `CANON_BATCH_CHILD`: set by a batch on the process that runs its elements (`next.rs`); `CANON_TEST_BATCH_ITEM`: a shell
+/// command a debug build runs in that process before each element, so a test writes or stops between two; `CANON_TEST_PANIC_ARG`:
+/// a debug build panics on a call that has this argument, for the test of an element that hits a bug; `CANON_TEST_READS_UNDER`,
+/// `CANON_TEST_READS_TO`: a debug build appends to the second how many record files under the first each process read, for the
+/// test of what a batch reads;
 /// `CANON_REMOTE_BATCH_CHILD`: set by a remote-mode batch on each element it runs, which then writes its files and pushes nothing (the batch
 /// pushes them as one commit); `CANON_REMOTE_CHILD`: set by a remote-mode records write on the children that make its files, which push nothing
 /// (`remote/`); `CANON_REMOTE_LOST_EVENTS`: the workflow events of its pushes without an answer that did land, handed to those children;
@@ -91,6 +95,7 @@ pub const INTERNAL_ENV: &[&str] = &[
     "CANON_TEST_REMOTE_AFTER_PUSH",
     "CANON_TEST_REMOTE_BEFORE_PUSH",
     "CANON_SERVER_TEST_OIDC_ISSUER",
+    "CANON_TEST_BATCH_ITEM",
     "CANON_TEST_EIO",
     "CANON_TEST_FAIL_MIGRATE_AT",
     "CANON_TEST_FAIL_OP_AT",
@@ -98,7 +103,10 @@ pub const INTERNAL_ENV: &[&str] = &[
     "CANON_TEST_HOLD_AFTER_RUN_MS",
     "CANON_TEST_INDEX_LOCK_WAIT_MS",
     "CANON_TEST_PANIC",
+    "CANON_TEST_PANIC_ARG",
     "CANON_TEST_PAUSE_AFTER_GATE_MS",
+    "CANON_TEST_READS_TO",
+    "CANON_TEST_READS_UNDER",
     "CANON_TEST_REPO_LOCK_WAIT_MS",
     "CANON_TEST_STOP_AT",
     "CANON_WITNESS_DIR",

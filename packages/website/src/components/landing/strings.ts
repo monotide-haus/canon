@@ -398,8 +398,8 @@ const matrix: MatrixRow[] = [
         source: "README",
         href: CANON,
         note: {
-          en: "The brief's approval is bound to its contract sections: a change to one after approval reads as not approved. Risk tiers require policy-pinned SSH approval",
-          ko: "브리프 승인은 브리프의 계약 섹션에 묶여, 승인 후 계약 섹션을 고치면 미승인으로 읽힘. 위험 등급은 policy에 pin된 SSH 승인을 요구",
+          en: "The brief's approval is bound to its contract sections: a later edit is said and recorded, and a changed scope a person approved is asked again. Risk tiers require policy-pinned SSH approval",
+          ko: "브리프 승인은 브리프의 계약 섹션에 묶임. 승인 후 고치면 경고와 기록이 남고, 사람이 승인한 범위가 바뀌면 다시 물음. 위험 등급은 policy에 pin된 SSH 승인을 요구",
         },
       },
       {

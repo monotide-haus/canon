@@ -85,10 +85,14 @@ a feature, a one-line request included. A human is needed once per scope:
   waivable); stop and ask the human. An approval binds the brief's contract,
   its kind and decision sections: `## Materials`, the title, the frontmatter and
   the one `Source:` line above the first section are outside it, and so are
-  wrapping and blank lines. A brief whose contract was edited after its
-  approval is not approved (`BRIEF_APPROVAL_STALE`): it needs a new
-  answer. The ship guard and `canon evidence add` refuse an unapproved or
-  stale brief, but those are backstops: the stop itself is at step 1.
+  wrapping and blank lines. An approval holds until its change ends: an edit of
+  the contract afterwards is a warning (`BRIEF_APPROVAL_STALE`, naming the
+  sections), the records written meanwhile say so, and the work goes on. Two
+  edits are asked again: of the User flow, the Out of scope or the kind of a
+  brief a person approved with their own answer (one you relayed included), and
+  a risk marked in `touches` after a delegated approval that keeps it for a
+  person. The ship guard and `canon evidence add` refuse those and an unapproved
+  brief, but they are backstops: the stop itself is at step 1.
 - **Approval is scoped.** Evidence for a scenario tagged `@flow:<change>.<F-id>`
   needs the approval of the changes its tags name only, so a new unapproved
   change on a live subject waits on its own scenarios; an untagged scenario

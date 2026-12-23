@@ -27,7 +27,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::PoisonError;
 
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -169,11 +169,30 @@ impl Report for NoData {
     clippy::option_option,
     reason = "the three states are named in the doc comment above"
 )]
-static REPO: OnceLock<Option<Option<PathBuf>>> = OnceLock::new();
+static REPO: std::sync::Mutex<Option<Option<PathBuf>>> = std::sync::Mutex::new(None);
 static WARNINGS: std::sync::Mutex<Vec<Warning>> = std::sync::Mutex::new(Vec::new());
 static FIRST_NEXT: std::sync::Mutex<Vec<crate::status::NextStep>> =
     std::sync::Mutex::new(Vec::new());
 static LAST_SUCCESS_ENVELOPE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Forgets what the call said and did: the process of a batch answers one element after another, and nothing of one is
+/// part of the next one's answer.
+pub(crate) fn forget() {
+    UNCHANGED.store(false, std::sync::atomic::Ordering::Relaxed);
+    *REPO.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    WARNINGS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clear();
+    FIRST_NEXT
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clear();
+    LAST_SUCCESS_ENVELOPE
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take();
+}
 
 /// Returns and clears the most recent JSON success envelope printed to stdout during this process
 /// run, for ATIP-0043 1 idempotency-key receipt persistence.
@@ -216,19 +235,19 @@ pub fn warn_at(code: &'static str, field: Option<&str>, message: String) {
         crate::cli_error::warning_info(code).is_some(),
         "warning code {code} is not in cli_error::all_warnings()"
     );
-    if atip::json_mode() {
-        let warning = Warning {
-            code: code.to_string(),
-            message,
-            field: field.map(str::to_string),
-        };
-        let mut warnings = WARNINGS.lock().expect("the warnings list is not poisoned");
-        if !warnings.contains(&warning) {
-            warnings.push(warning);
-        }
-    } else {
-        eprintln!("{message}");
+    let warning = Warning {
+        code: code.to_string(),
+        message,
+        field: field.map(str::to_string),
+    };
+    let mut warnings = WARNINGS.lock().expect("the warnings list is not poisoned");
+    if warnings.contains(&warning) {
+        return;
     }
+    if !atip::json_mode() {
+        eprintln!("{}", warning.message);
+    }
+    warnings.push(warning);
 }
 
 /// Puts `step` first in the `meta.next` of whatever envelope this run prints, a failure's included
@@ -247,12 +266,12 @@ pub fn prepend_next(step: crate::status::NextStep) {
 /// a leaf that takes `--repo`, `None` for one that takes no context option.
 /// Called once by `main`, after the parse.
 pub fn set_repo(repo: Option<PathBuf>) {
-    let _ = REPO.set(Some(repo));
+    *REPO.lock().unwrap_or_else(PoisonError::into_inner) = Some(repo);
 }
 
 /// Records that the command takes no context option: `meta.context` is absent.
 pub fn set_repo_unused() {
-    let _ = REPO.set(None);
+    *REPO.lock().unwrap_or_else(PoisonError::into_inner) = None;
 }
 
 /// `command` as the schema id: `canon gate check`, `gate check` and `canon report check` are `gate check` and `report`.
@@ -307,7 +326,8 @@ pub fn relative_to_cwd(path: &Path) -> String {
 /// current directory, `.` for it) and the role it acted as (`--as`, else `CANON_ROLE`). Empty when it resolved neither.
 pub fn context_map() -> Map<String, Value> {
     let mut context = Map::new();
-    if let Some(given) = REPO.get().and_then(Option::as_ref) {
+    let given = REPO.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    if let Some(given) = &given {
         let repo = crate::context::resolve_repo_root(given.as_deref().unwrap_or(Path::new(".")));
         context.insert("repo".to_string(), Value::String(relative_to_cwd(&repo)));
     }

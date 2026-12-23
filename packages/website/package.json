@@ -1,18 +1,21 @@
 {
   "name": "@canon/website",
-  "version": "0.62.1",
+  "version": "0.62.3",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "check": "node ../../scripts/design-lint.mjs . src astro.config.mjs",
+    "test": "bun test"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.2",
     "@fontsource-variable/geist-mono": "^5.3.0",
     "@fontsource-variable/mona-sans": "^5.3.0",
     "@fontsource-variable/noto-sans-kr": "^5.3.0",
+    "@rhodeve/rhei-ui": "^8.3.0",
     "astro": "^7.4.14",
     "sharp": "^0.35.6"
   }

@@ -1,0 +1,115 @@
+# Scenario review by reading, canon-0-62-2-approval-carries
+
+Mutation: read, not run (no build on the review host). Line numbers are those of commit 3be6fa6b3.
+
+## brief.contract.47
+Test: brief_approve. Finding: A history git cannot search refuses with BRIEF_APPROVAL_STALE. The unreadable-object branch of the same rule has no test.
+Turns red when undone (mutation read, not run): brief.rs:324, drop the unread() condition.
+
+## brief.contract.48
+Test: brief_approve. Finding: Approving an edited brief writes one more record; no warning or note afterwards.
+Turns red when undone (mutation read, not run): brief_approve.rs:478, count a changed text as standing.
+
+## brief.contract.49
+Test: brief_approve. Finding: A relayed answer is judged as a person's: an edited User flow is refused.
+Turns red when undone (mutation read, not run): brief.rs:362, the scope question.
+
+## brief.contract.50
+Test: governing_changes. Finding: Evidence, gate check, ship and reopen go on, and the move records name code, change and section. The canon status warning is not asserted here (brief.contract.05 covers it).
+Turns red when undone (mutation read, not run): subject.rs, the assignment of approval_carried.
+
+## brief.contract.51
+Test: delegation. Finding: A delegated approval holds past an edited User flow and no approve step is offered.
+Turns red when undone (mutation read, not run): brief.rs:361, judge delegated approvals like a person's.
+
+## brief.contract.52
+Test: delegation. Finding: A later deletion mark is refused, also after a policy change. The test stays green without the recorded untouched list, since the fallback keeps every risk. A mark in unreadable form is not noticed (follow-up).
+Turns red when undone (mutation read, not run): brief.rs:348, the kept_for_a_person call.
+
+## brief.contract.53
+Test: delegation. Finding: A delegated approval given after a correction does not replace the person's scope.
+Turns red when undone (mutation read, not run): brief.rs:363, the comparison with the person's approval.
+
+## brief.contract.54
+Test: delegation. Finding: The approval holds and the warning says the brief is outside its delegation.
+Turns red when undone (mutation read, not run): brief.rs:1451, the outside() call.
+
+## brief.contract.55
+Test: delegation. Finding: A delegated approval of a changed person's scope is refused and the person's own is taken. Added after this review found that such an approval was accepted.
+Turns red when undone (mutation read, not run): delegation.rs:1206, the refusal.
+
+## brief.contract.05
+Test: brief_approve. Finding: Evidence is recorded with warning and note; both forms of status name Step detail.
+Turns red when undone (mutation read, not run): evidence.rs, the approval_carried assignment.
+
+## brief.contract.11
+Test: brief_approve. Finding: Restored text leaves no stale report and evidence is taken.
+Turns red when undone (mutation read, not run): contract.rs:666, count Step detail as scope.
+
+## brief.contract.12
+Test: brief_approve. Finding: Status shows approved and names Acceptance.
+Turns red when undone (mutation read, not run): status.rs, the carried line.
+
+## brief.contract.13
+Test: brief_approve. Finding: A typed Approved: line is contract text, said and recorded.
+Turns red when undone (mutation read, not run): evidence.rs, the approval_carried assignment.
+
+## brief.contract.15
+Test: brief_approve. Finding: A required section is named in warning and status.
+Turns red when undone (mutation read, not run): contract.rs standing, the required sections the record read.
+
+## brief.contract.19
+Test: brief_approve. Finding: A 0.61 approval holds past a number change and names Step detail.
+Turns red when undone (mutation read, not run): contract.rs:666, count Step detail as scope.
+
+## brief.contract.20
+Test: brief_approve. Finding: An unrecoverable 0.61 text holds and the warning and status say so.
+Turns red when undone (mutation read, not run): brief.rs:324, refuse every unrecoverable text.
+
+## brief.contract.24
+Test: dashboard_briefs. Finding: The briefs page lists the brief only once Out of scope changed.
+Turns red when undone (mutation read, not run): dashboard_briefs.rs:174.
+
+## gate.approver-reading.08
+Test: approver_reading. Finding: An approver reading holds past an edit and a new approval clears the named section.
+Turns red when undone (mutation read, not run): brief.rs:361, judge delegated approvals like a person's.
+
+## brief.contract.08
+Test: brief_approve. Finding: Ship is refused over a changed Out of scope.
+Turns red when undone (mutation read, not run): brief.rs:362.
+
+## atip.codeexit.02
+Test: atip_codeexit. Finding: Approved brief takes the call; changed Out of scope exits 2.
+Turns red when undone (mutation read, not run): brief.rs:362.
+
+## evidence.add.101
+Test: brief_scope. Finding: Unapproved and changed-scope briefs both refuse; an earlier override does not exempt.
+Turns red when undone (mutation read, not run): brief.rs:362.
+
+## evidence.add.123
+Test: governing_changes. Finding: Only the edited change blocks its tagged scenario; an untagged one answers to all.
+Turns red when undone (mutation read, not run): brief.rs:362.
+
+## evidence.add.124
+Test: governing_changes. Finding: Changed scope refuses the untagged scenario; a new approval lets it through.
+Turns red when undone (mutation read, not run): brief.rs:362.
+
+## evidence.add.129
+Test: evidence_batch_briefs. Finding: The batch skip code and named section follow the brief.
+Turns red when undone (mutation read, not run): brief.rs:362.
+
+## skills.install.44
+Test: subject and brief_scope. Finding: Unapproved refuses; the changed-scope half is proved by the evidence.add.101 test.
+Turns red when undone (mutation read, not run): brief.rs:362.
+
+## subject.lifecycle.43
+Test: governing_changes. Finding: Reopen refuses the changed tagged change, tags removed or not.
+Turns red when undone (mutation read, not run): brief.rs:362.
+
+## subject.lifecycle.44
+Test: governing_changes. Finding: Ship refuses the changed untagged feature brief and names it.
+Turns red when undone (mutation read, not run): brief.rs:362.
+
+## subject.lifecycle.45
+Test: governing_changes. Finding: Unapproved and changed-scope chores refuse reopen and ship.
+Turns red when undone (mutation read, not run): brief.rs:362.

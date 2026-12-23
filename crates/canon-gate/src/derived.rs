@@ -292,6 +292,8 @@ type AcceptanceKey = (ProjectId, ScenarioId, Option<String>, EvidenceJudgmentKin
 pub struct Derived {
     /// The store's own records, read once per kind ([`GateContext::records`]).
     records: OnceLock<Snapshot>,
+    /// Loaded to judge every record ([`GateContext::load_to_judge`]).
+    judges_every_record: bool,
     scenarios: OnceLock<ScenarioFold>,
     subjects: OnceLock<Vec<usize>>,
     changes: OnceLock<ChangeFold>,
@@ -318,9 +320,10 @@ pub struct Derived {
 
 impl Derived {
     /// Nothing derived yet, over records already being read.
-    pub(crate) fn over(records: Snapshot) -> Self {
+    pub(crate) fn over(records: Snapshot, judges_every_record: bool) -> Self {
         Self {
             records: OnceLock::from(records),
+            judges_every_record,
             ..Self::default()
         }
     }
@@ -335,11 +338,18 @@ impl GateContext {
             .get_or_init(|| Snapshot::new(&self.ctx.ledger_root))
     }
 
+    /// Whether [`GateContext::load_to_judge`] made this context.
+    pub(crate) fn judges_every_record(&self) -> bool {
+        self.derived.judges_every_record
+    }
+
     /// Forget every derived value. REQUIRED after changing a corpus vector of
     /// a context whose derived values may already have been read (module doc).
     pub fn invalidate_derived(&mut self) {
         self.derived = Derived {
             records: std::mem::take(&mut self.derived.records),
+            judges_every_record: self.derived.judges_every_record,
+            archive: std::mem::take(&mut self.derived.archive),
             deferred: std::mem::take(&mut self.derived.deferred),
             ..Derived::default()
         };

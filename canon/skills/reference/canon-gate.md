@@ -434,7 +434,8 @@ human and asks, and builds nothing for that scope until the human answers.
 refuses (exit `2`, nothing staged or stored) while a subject the record
 attests for has an enforced, unapproved brief: a change the record
 answers to (below) has a canon `.canon/changes/<change>/brief.md` with no `Approved:`
-line, had its contract edited after its approval (`BRIEF_APPROVAL_STALE`), or
+line, had the scope a person approved edited since (`BRIEF_APPROVAL_STALE`; any other edit is a warning with that code,
+and the record's `approval_carried` names the change and its sections), or
 there is a canon `brief.md` (a pointer brief with a `Source:` line, for a change from an external plan) that holds no approval (the
 check `canon status` and the ship guard use; see
 `canon-subject`; which changes a scenario answers to is scoped by its `@flow:<change>.<F-id>` tags, described there). The subjects are the scenario's `@subject` owner for
@@ -677,8 +678,8 @@ outside the repo or oversized is refused (`EVIDENCE_BINDING_NOT_FOUND`,
 A claimed `faithful` verdict over a failed case or a fabrication marker in
 `--summary` refuses the whole batch, and nothing is written. A brief is
 judged per scenario, as a single add judges it: a scenario whose own brief
-is not approved (`BRIEF_APPROVAL_REQUIRED`), had its contract changed after its
-approval (`BRIEF_APPROVAL_STALE`) or in the 0.30 format (`BRIEF_MIGRATION_REQUIRED`,
+is not approved (`BRIEF_APPROVAL_REQUIRED`), had the scope a person approved changed since
+(`BRIEF_APPROVAL_STALE`) or in the 0.30 format (`BRIEF_MIGRATION_REQUIRED`,
 which `--override-reason` does not waive) is skipped, and the others are
 recorded. The batch exits 0, `data.briefSkipped[]` lists each skipped
 scenario with its briefs (`change`, `subject`, `code`) and each one has a
@@ -776,6 +777,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0           # history readers: staleness (none under `staleness.mode: off`), the risk-tier check, remote mode, `canon migrate`, and the code tree
+      # Records where a pull request began, so `canon gate check --diff` asks a triggered workflow once of the whole request (canon-workflows).
+      - run: git remote set-head origin --auto
       # 0. canon on the runner: the npm package carries the binary (`bunx @monotide/canon` works the same).
       - run: npm install --global @monotide/canon
       # 1. The tests write JUnit to a gitignored path (`target/` here), never beside the sources.

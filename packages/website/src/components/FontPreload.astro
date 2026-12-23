@@ -1,0 +1,36 @@
+---
+// The fonts a page is first drawn with, asked for ahead of the stylesheet that names them. Without
+// this a page arrives in the fallback face and is laid out again when its own has come.
+import sans from "@fontsource-variable/mona-sans/files/mona-sans-latin-wght-normal.woff2?url";
+import mono from "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url";
+import ranges from "@fontsource-variable/noto-sans-kr/unicode.json";
+
+interface Props {
+  /** What stands at the top of the page. Korean is cut into 120 files: only those with its letters are asked for. */
+  text: string;
+}
+
+const korean = import.meta.glob<string>(
+  "../../../../node_modules/@fontsource-variable/noto-sans-kr/files/noto-sans-kr-*-wght-normal.woff2",
+  { eager: true, query: "?url", import: "default" },
+);
+const letters = [...new Set(Astro.props.text.match(/\p{Script=Hangul}/gu))].map((one) => one.codePointAt(0)!);
+const has = (range: string) =>
+  range.split(",").some((part) => {
+    const [from, to = from] = part.replace("U+", "").split("-").map((hex) => parseInt(hex, 16));
+    return letters.some((letter) => letter >= from && letter <= to);
+  });
+const files = Object.entries(ranges).flatMap(([name, range]) => {
+  if (!has(range)) return [];
+  const file = `/noto-sans-kr-${name.replace(/[[\]]/g, "")}-wght-normal.woff2`;
+  const found = Object.entries(korean).find(([path]) => path.endsWith(file));
+  if (!found) throw new Error(`no font file ${file}`);
+  return [found[1]];
+});
+---
+
+{
+  [sans, mono, ...files].map((href) => (
+    <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />
+  ))
+}

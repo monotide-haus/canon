@@ -1,5 +1,4 @@
-import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
-import { renderTable, type ColumnDef } from "../render-table";
+import type { ColumnDef, Panel } from "../render-table";
 
 // Panel 4: flywheel health funnel (verdicts -> distilled -> retrieved ->
 // applied) — thin SELECT over the `mart_flywheel_funnel` view
@@ -84,11 +83,12 @@ export const COLUMNS: ColumnDef[] = [
   },
 ];
 
-export async function renderFlywheelFunnel(
-  conn: AsyncDuckDBConnection,
-  container: HTMLElement,
-): Promise<void> {
-  const result = await conn.query(QUERY);
-  const rows = result.toArray().map((row) => row.toJSON() as Record<string, unknown>);
-  renderTable(container, COLUMNS, rows, NOTE);
-}
+export const FLYWHEEL_FUNNEL: Panel = {
+  id: "flywheel-funnel",
+  title: "Flywheel Funnel",
+  source: "mart_flywheel_funnel",
+  query: QUERY,
+  columns: COLUMNS,
+  name: "role",
+  note: NOTE,
+};

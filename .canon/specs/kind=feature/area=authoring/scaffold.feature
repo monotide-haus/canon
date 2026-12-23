@@ -157,7 +157,7 @@ Feature: authoring scaffold
   Scenario: A scenario batch with one invalid element writes nothing and points at the element
     Given a repo with a subject, and a --input array of two scenarios whose second element carries a case that is not a kebab-case slug
     When canon scenarios create --input runs with --json
-    Then it exits 2 with error.field /items/1/case naming the received value, before the first element is written
+    Then it exits 2 with error.field /1/case, before the first element is written
     And no feature file exists afterwards, though element 0 was valid
 
   # canon: {"schema":1,"at":"2026-10-23T11:49:09Z","actor":{"agent_id":"canon-impl-028","role":"implementer"}}

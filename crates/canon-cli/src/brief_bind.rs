@@ -12,9 +12,13 @@ use canon_model::ChangeId;
 
 use crate::brief_history;
 use crate::cli_error::CliError;
+use crate::one_answer;
 
 /// The section titles `repo`'s `canon.yaml` requires of a brief now; none without the file.
 pub fn required_now(repo: &Path) -> Result<Vec<String>, CliError> {
+    if let Some(doc) = one_answer::config(repo) {
+        return Ok(contract::required_sections(&doc));
+    }
     let path = repo.join("canon.yaml");
     let text = match canon_store::eio::read_to_string(&path) {
         Ok(text) => text,
@@ -26,7 +30,7 @@ pub fn required_now(repo: &Path) -> Result<Vec<String>, CliError> {
             )))
         }
     };
-    let doc: serde_yaml::Value = serde_yaml::from_str(&text)
+    let doc = one_answer::parse_config(&text)
         .map_err(|e| crate::read_cause::config_error(format!("canon.yaml does not parse: {e}")))?;
     Ok(contract::required_sections(&doc))
 }
@@ -76,6 +80,30 @@ impl Judge {
         contract::standing(recorded, read, text, &self.required, || {
             brief_history::version(&self.repo, &self.change, recorded)
         })
+    }
+
+    /// The sections required of the brief when the record holding `recorded` read it, which say what of `text` it read;
+    /// `None` when it no longer stands for `text`.
+    pub(crate) fn reviewed_sections(
+        &self,
+        recorded: &str,
+        read: Option<&BriefRead>,
+        text: &str,
+    ) -> Option<Vec<String>> {
+        if !matches!(self.standing(recorded, read, text), Standing::Stands { .. }) {
+            return None;
+        }
+        if let Some(read) = read {
+            return Some(read.required.clone());
+        }
+        // a file that is unchanged as a whole was read whole, whatever was required then
+        if contract::matches_whole_file(text, recorded) {
+            return Some(self.required.clone());
+        }
+        Some(
+            brief_history::version(&self.repo, &self.change, recorded)
+                .map_or_else(|| self.required.clone(), |version| version.required.clone()),
+        )
     }
 
     /// The `touches` the record holding `recorded` read, whether or not it still stands: what a delegation and a
@@ -131,5 +159,10 @@ impl Judge {
     /// Whether the repository's history is cut short, which is why a version may be missing.
     pub fn shallow(&self) -> bool {
         brief_history::shallow(&self.repo)
+    }
+
+    /// Whether a text said to be [`Standing::Unrecoverable`] may be there all the same: git could not read the history.
+    pub(crate) fn unread(&self) -> bool {
+        brief_history::unread(&self.repo, &self.change)
     }
 }

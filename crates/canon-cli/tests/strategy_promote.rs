@@ -154,6 +154,11 @@ fn git_tier_file(repo: &Path, id: &StrategyId) -> std::path::PathBuf {
         .join(format!("{id}.md"))
 }
 
+/// The id as canon's text shows it.
+fn short(id: &StrategyId) -> String {
+    canon_cli::short::of_id(&id.to_string())[..8].to_string()
+}
+
 struct SignerKey {
     keypair: Ed25519KeyPair,
     fingerprint: String,
@@ -338,7 +343,7 @@ fn learn_promotion_01_promote_materializes_a_seeded_strategy_as_a_git_tier_file(
     );
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).trim(),
-        format!("promoted {id} -> {}", written_at.display())
+        format!("promoted {} -> {}", short(&id), written_at.display())
     );
 
     let written = std::fs::read_to_string(&written_at)
@@ -431,7 +436,11 @@ fn learn_promotion_03_dry_run_previews_without_writing_the_git_tier_file() {
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     assert_eq!(
         stdout.trim(),
-        format!("[dry-run] would promote {id} -> {}", target.display()),
+        format!(
+            "[dry-run] would promote {} -> {}",
+            short(&id),
+            target.display()
+        ),
         "dry-run names the file it would write"
     );
     // And writes nothing: no git-tier file or directory, and the whole tree is unchanged.
@@ -470,7 +479,7 @@ fn learn_promotion_03_dry_run_previews_without_writing_the_git_tier_file() {
     );
     assert_eq!(
         String::from_utf8_lossy(&real.stdout).trim(),
-        format!("promoted {id} -> {}", target.display())
+        format!("promoted {} -> {}", short(&id), target.display())
     );
     assert!(target.is_file(), "the real run wrote the previewed file");
 }

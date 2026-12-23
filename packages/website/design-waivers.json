@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "global-component-token",
+    "file": "src/styles/starlight.css",
+    "reason": "These are Starlight's own variable names, its theming interface, each set to a rhei-ui role: https://github.com/rhodeve/rhei-ui/issues/741",
+    "expires": "2027-06-20"
+  }
+]

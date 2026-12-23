@@ -162,6 +162,13 @@ Fix anything else by saying what the code does as behavior.
 An approved or shipped brief skips the rule, and its old waivers still apply.
 After an edit voids an approval, the whole brief must pass.
 
+A standing approving plan review lets the rule by at `canon briefs approve`
+(0.62.3): when the newest plan review by someone who wrote no version of the
+brief approves its contract as it is now, the finding and a waiver of the rule
+are the warning `BRIEF_CITATION_REVIEWED`. No new approving review is recorded
+over either (`canon reviews brief` refuses with `BRIEF_INVALID`), so record
+`revise` instead.
+
 ### `brief.stray-heading`
 
 A blocker on the same drafts, with no waiver: a `##` heading that is neither a
@@ -300,6 +307,7 @@ briefs:
 Each part is optional; a part that is absent checks nothing.
 
 - `brief.design-ref`: the `Source:` line or a `## Materials` section (the optional last section) links a file that matches `paths`, as a markdown link `[text](path#anchor)` or a bare `path#anchor`. With `anchor: true` the link carries `#anchor` and the file has it: a heading's GitHub slug (lowercase, spaces to `-`, Korean letters kept, a repeated heading gets `-1`), an explicit `## Title {#id}`, or an `<a id="…">`. The finding names the link. With `pin: default-branch` in the `design` block (0.62) the link is `path@commit#anchor`, the commit one on the default branch of `origin` (never a branch or tag name): the finding says what to run or cite, and `canon skills get canon-subject`, "A pinned design", has every case. Cite the commit that holds the part you build, not one from an unmerged branch.
+- `brief.design-path` (0.62.3, an advisory): a path of an active `design` block matches no tracked file, so no link can name a design file through it. canon does not expand `{a,b}`: write each alternative as its own path. `canon briefs check` lists it, `canon briefs approve` says it once for each path as the warning `BRIEF_DESIGN_PATH_UNMATCHED`, and without git nothing is said.
 - `brief.module-place`: the frontmatter `modules: [name, …]` lists at least one module, each a name in the map: the first fenced `yaml` block after the map's anchor, as `modules[].name` or the top-level keys of a mapping. The finding names the unknown module and the map, and the nearest module name when there is one.
 - `brief.imports`: the frontmatter `imports:` is a non-empty list of `<repo>@<sha>:<path>` (the sha at least 7 lowercase hex characters), or `imports: { none: "<one-line reason>" }`. A bare `none`, an empty list and an empty reason are findings. canon does not read the other repository.
 
@@ -348,5 +356,5 @@ Show the brief to the human and ask (`canon briefs get <slug> --body`, then the 
 - Explaining writes nothing. Asked what a finding means or what a pass would do, answer in chat and leave the brief untouched.
 - No pass requires another as a prerequisite. Run the one the findings or the human point at, in any order.
 - A pass closes only the findings it rechecked: rerun `canon briefs check` after the edit and report a finding as closed only when it is gone from that run. Never claim a rule you did not rerun.
-- Write in the brief's language (detected from the text, or `language:` in `canon.yaml` when set). Edits touch `.canon/changes/<slug>/brief.md` only. An approval stands while the brief's contract (its kind and decision sections; not `## Materials`, the title, the frontmatter or the one `Source:` line above the first section) is unchanged. An edit of the contract voids it: it needs a new human answer, shown and asked again, and a new `canon briefs approve` (recorded with `--relayed-via` from that answer).
+- Write in the brief's language (detected from the text, or `language:` in `canon.yaml` when set). Edits touch `.canon/changes/<slug>/brief.md` only. An approval holds until its change ends: an edit of the contract (the kind and decision sections; not `## Materials`, the title, the frontmatter or the one `Source:` line above the first section) is said as a warning and the work goes on. An edit of the User flow, the Out of scope or the kind of a brief a person approved is asked again: show it, ask, and record the answer with a new `canon briefs approve` (with `--relayed-via` from that answer).
 - After an edit of the contract, record it: `canon briefs attribute <slug> --actor <your actor id> --session <your session id>` (a delegated approval is refused as `UNATTRIBUTED` while the contract has no author record, and as `SELF_APPROVAL` to the actor and session of any record).
