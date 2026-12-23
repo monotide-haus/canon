@@ -735,6 +735,70 @@ fn collect(child: &mut Child, deadline: Instant) -> std::io::Result<Option<Ended
     }
 }
 
+/// What a run of canon takes from the server's own environment.
+fn own_environment() -> Vec<(&'static str, OsString)> {
+    ["PATH", "HOME", "TMPDIR"]
+        .into_iter()
+        .filter_map(|name| std::env::var_os(name).map(|value| (name, value)))
+        .collect()
+}
+
+/// The canon binary at `canon` with `environment` and nothing else of the server's own. Its output is piped.
+fn canon_command(canon: &Path, environment: &[(&str, OsString)]) -> Command {
+    let mut command = Command::new(canon);
+    command
+        .env_clear()
+        .envs(environment.iter().map(|(name, value)| (name, value)))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    command
+}
+
+/// Checks that the canon binary at `canon` offers the operations this server was built with: a call of one it lacks
+/// would fail with an answer that says nothing of the cause. The number of them.
+///
+/// # Errors
+/// The binary does not run or does not answer within `timeout`, gives no operation list, or another list than the
+/// server's.
+pub fn check_canon(canon: &Path, timeout: Duration) -> Result<usize, String> {
+    let path = canon.display();
+    let mut child = canon_command(canon, &own_environment())
+        .args(["schema", "--json"])
+        .stdin(Stdio::null())
+        .spawn()
+        .map_err(|problem| format!("the canon binary {path} cannot be run: {problem}"))?;
+    let (stdout, _, status) = finish(&mut child, Instant::now() + timeout)
+        .map_err(|problem| format!("the canon binary {path} cannot be read: {problem}"))?
+        .ok_or_else(|| format!("the canon binary {path} did not answer `schema --json` in time"))?;
+    let answer = serde_json::from_slice::<Value>(&stdout)
+        .ok()
+        .filter(|_| status.success())
+        .ok_or_else(|| format!("the canon binary {path} gives no operation list ({status})"))?;
+    let listed = catalog::listed_tree();
+    let ours = catalog::operation_ids(&listed);
+    let theirs = catalog::operation_ids(&answer["data"]);
+    if ours == theirs {
+        return Ok(ours.len());
+    }
+    let alone = |whose: &str, held: &BTreeSet<&str>, other: &BTreeSet<&str>| {
+        let names: Vec<&str> = held.difference(other).copied().take(5).collect();
+        (!names.is_empty()).then(|| format!("only {whose} has {}", names.join(", ")))
+    };
+    let differences: Vec<String> = [
+        alone("the server", &ours, &theirs),
+        alone("the binary", &theirs, &ours),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    Err(format!(
+        "the canon binary {path} ({}) and this server ({}) do not have the same operations: {}; install both from one release",
+        answer["meta"]["toolVersion"].as_str().unwrap_or("version unknown"),
+        crate::VERSION,
+        differences.join("; ")
+    ))
+}
+
 /// The operations of the server, run on its repositories.
 pub struct Operations {
     served: Served,
@@ -775,10 +839,7 @@ impl Operations {
             code,
             canon,
             timeout: RUN_TIMEOUT,
-            environment: ["PATH", "HOME", "TMPDIR"]
-                .into_iter()
-                .filter_map(|name| std::env::var_os(name).map(|value| (name, value)))
-                .collect(),
+            environment: own_environment(),
             gate: Mutex::new(()),
             written: None,
         }
@@ -833,70 +894,34 @@ impl Operations {
         &self.served
     }
 
-    /// The canon binary with the environment every run of it gets: of the server's own only `PATH`, `HOME` and
-    /// `TMPDIR`. Its output is piped.
-    fn command(&self) -> Command {
-        let mut command = Command::new(&self.canon);
-        command
-            .env_clear()
-            .envs(self.environment.iter().map(|(name, value)| (name, value)))
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        command
-    }
-
-    /// Checks that the canon binary offers the operations this server was built with: a call of one it lacks would
-    /// fail with an answer that says nothing of the cause.
-    ///
-    /// # Errors
-    /// The binary does not run, gives no operation list, or another list than the server's.
-    pub fn check_canon(&self) -> Result<(), String> {
-        let path = self.canon.display();
-        let mut child = self
-            .command()
-            .args(["schema", "--json"])
-            .stdin(Stdio::null())
-            .spawn()
-            .map_err(|problem| format!("the canon binary {path} cannot be run: {problem}"))?;
-        let (stdout, _, status) = finish(&mut child, Instant::now() + self.timeout)
-            .map_err(|problem| format!("the canon binary {path} cannot be read: {problem}"))?
-            .ok_or_else(|| {
-                format!("the canon binary {path} did not answer `schema --json` in time")
-            })?;
-        let answer = serde_json::from_slice::<Value>(&stdout)
-            .ok()
-            .filter(|_| status.success())
-            .ok_or_else(|| format!("the canon binary {path} gives no operation list ({status})"))?;
-        let listed = catalog::listed_tree();
-        let ours = catalog::operation_ids(&listed);
-        let theirs = catalog::operation_ids(&answer["data"]);
-        if ours == theirs {
-            return Ok(());
-        }
-        let alone = |whose: &str, held: &BTreeSet<&str>, other: &BTreeSet<&str>| {
-            let names: Vec<&str> = held.difference(other).copied().take(5).collect();
-            (!names.is_empty()).then(|| format!("only {whose} has {}", names.join(", ")))
-        };
-        let differences: Vec<String> = [
-            alone("the server", &ours, &theirs),
-            alone("the binary", &theirs, &ours),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        Err(format!(
-            "the canon binary {path} ({}) and this server ({}) do not have the same operations: {}; install both from one release",
-            answer["meta"]["toolVersion"].as_str().unwrap_or("version unknown"),
-            crate::VERSION,
-            differences.join("; ")
-        ))
-    }
-
     /// The repositories the server holds.
     pub fn repositories(&self) -> Result<Vec<Repository>, atip::Error> {
         self.records
             .repositories()
             .map_err(|problem| store_refusal(&problem))
+    }
+
+    /// A brief review is often made of the brief alone, so its refusal finishes the call and says which commit to name
+    /// then: the default branch's tip, by its hash.
+    fn finished_brief_review(&self, call: &Invocation<'_>) -> String {
+        let given = |name: &str| match call.input.get(name) {
+            Some(Value::String(value)) => value.clone(),
+            Some(value) => value.to_string(),
+            None => format!("<{name}>"),
+        };
+        let mut hint = format!(
+            "canon reviews brief {} --round {} --verdict {} --actor {} --rev <commit>",
+            given("change"),
+            given("round"),
+            given("verdict"),
+            given("actor"),
+        );
+        // without a tip the call above still says what is missing
+        if let Ok(Some(tip)) = self.code.tip(call.repository) {
+            hint.push_str("; when only the brief was read, take the default branch's tip: --rev ");
+            hint.push_str(&tip);
+        }
+        hint
     }
 
     /// The commit the call is judged at, with every commit it names in the clone.
@@ -907,9 +932,13 @@ impl Operations {
         if facts.writes {
             let bound = collection.is_some_and(|name| COMMIT_BOUND.contains(&name));
             if bound && facts.takes_rev && rev.is_none() {
-                return Err(
-                    error("COMMIT_REQUIRED", "name the commit this was made on").field("/rev")
-                );
+                let refused =
+                    error("COMMIT_REQUIRED", "name the commit this was made on").field("/rev");
+                return Err(if call.operation == "reviews.brief" {
+                    refused.hint(atip::Hint::text(self.finished_brief_review(call)))
+                } else {
+                    refused
+                });
             }
             if call.operation == "findings.close"
                 && text(&call.input, "disposition") == Some("fixed")
@@ -1131,7 +1160,7 @@ impl Operations {
         };
         let document = serde_json::to_vec(&call.input)
             .map_err(|problem| broken("the input does not serialize", &problem))?;
-        let mut command = self.command();
+        let mut command = canon_command(&self.canon, &self.environment);
         command
             .args(call.operation.split('.'))
             .args(["--repo", ".", "--input", "-"])
