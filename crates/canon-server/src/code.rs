@@ -468,12 +468,21 @@ impl Code {
         Ok(())
     }
 
-    /// [`Code::refresh`] every repository each minute, for a thread of the serving process. It does not return.
+    /// [`Code::refresh`] every repository each minute, for a thread of the serving process. It does not return. Each owner
+    /// has a thread of its own, so that a code host that does not answer holds up its own owners only.
     pub fn keep_fresh(&self) {
+        std::thread::scope(|scope| {
+            for owner in self.sources.keys() {
+                scope.spawn(|| self.keep_owner_fresh(owner));
+            }
+        });
+    }
+
+    fn keep_owner_fresh(&self, owner: &str) {
         loop {
             std::thread::sleep(FRESH);
             let repositories = self.store.repositories().unwrap_or_default();
-            for repository in &repositories {
+            for repository in repositories.iter().filter(|held| held.owner() == owner) {
                 if let Err(failure) = self.refresh(repository) {
                     eprintln!(
                         "{}",
