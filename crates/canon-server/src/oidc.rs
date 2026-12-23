@@ -303,3 +303,45 @@ pub fn verify(
     }
     Ok(claims)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // signed once with a key that was then thrown away
+    const N: &str = "oXWz9l4j9of425fqQitDIhganxlBRcd-gw1r9L8suB79p3uOokxdjqwQRNZQuiVG7kaekDmMmdv7bcFa6uK8vdvnaHwkzyJBz_oS0ZO-U-MMZkJt3kHvze_Xs8jSFLxUu4vUSHnuCmrOGwr7D1y9C3u2ruNRtwAg6A8IAWWpjFWTUYnMIhATeCR0cYTJ3x804-IaZFNl_7KRqkntq5IFx6en-SlEmpsSgJjLS9ffV1QZNHX5rRWIL4jOvVypYHPehSHykYwjgMCnDEZBIaG-jLTpqwAkLj_Nay709B5Dl08Bj3W9uOex0iNLbbtIChBAKAmlnKp-64AMJ28hA-OPGw";
+    const HEADER: &str = "eyJhbGciOiJSUzI1NiIsImtpZCI6InIxIn0";
+    const CLAIMS: &str = "eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUuY29tIiwiYXVkIjoiY2Fub24iLCJzdWIiOiJzdWItYW5hIiwiZXhwIjoyMDAwMDAwMDAwfQ";
+    /// The same claims for another `sub`, which the signature does not cover.
+    const OTHER_CLAIMS: &str = "eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUuY29tIiwiYXVkIjoiY2Fub24iLCJzdWIiOiJzdWItYm8iLCJleHAiOjIwMDAwMDAwMDB9";
+    const SIGNATURE: &str = "ZXaR2xdZGJG0YYyVYwtaF1TDk5I9RQ0S1hFd5z1WJIn5Z7QJZ5w5LySWlxo_0FYUNGKgv0eyQqnEMItvI84N9RJ9bv3dlbX8KKKmgugMtwx9EGkKQmlV87BaazFL53XXWYSRzelPs9QnJD3BWjGLhJ6DvxIjvAK4Q3Hgs9YWB1keXKHT-cLOUWEzKkRsSKubaFPNCQeyjywPNT3PXGicJKbZk_ep-8-gx1W0Ibrz-PR5YEdNdhY1AuBchs2OdsrD_jeFHgkt3e9zydUlF-U6qqv9VsoIZudVphM3E8Iq9PHC7QSBS5t5uNI7sJRr8Pii6U5YBR8HwoMlOI3_fpvrmA";
+
+    #[test]
+    fn a_token_signed_rs256_is_taken_and_one_with_other_claims_is_not() {
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/jwks", server.server_addr());
+        let jwks = serde_json::json!({"keys": [{"kty": "RSA", "kid": "r1", "alg": "RS256", "use": "sig", "n": N, "e": "AQAB"}]})
+            .to_string();
+        std::thread::spawn(move || {
+            for request in server.incoming_requests() {
+                let _ = request.respond(tiny_http::Response::from_string(jwks.clone()));
+            }
+        });
+        let expected = Expected {
+            issuer: "https://id.example.com",
+            audience: "canon",
+            jwks_url: Some(&url),
+        };
+        let keys = Keys::default();
+        let held = |claims: &str| {
+            verify(
+                &format!("{HEADER}.{claims}.{SIGNATURE}"),
+                &expected,
+                &keys,
+                1_900_000_000,
+            )
+        };
+        assert_eq!(held(CLAIMS).unwrap()["sub"], "sub-ana");
+        assert!(matches!(held(OTHER_CLAIMS), Err(Rejected::Invalid(_))));
+    }
+}
