@@ -251,10 +251,9 @@ body.lp {
   color: var(--muted-foreground);
 }
 
-/* The one filled stop: a deep red that carries text. Mixed in HSL, which keeps
-   the saturation a mix in oklch drains from the theme's pale dark-scheme red. */
+/* A status, not a control: a red tint under red text, with no edge. */
 .pr-badge {
-  background: color-mix(in hsl, var(--destructive) 52%, var(--destructive-foreground));
+  background: var(--destructive-soft);
   display: inline-flex;
   align-items: center;
   height: calc(52 * var(--u));
@@ -262,7 +261,7 @@ body.lp {
   font-weight: 600;
   font-size: calc(25 * var(--u));
   line-height: 1;
-  color: var(--foreground);
+  color: var(--destructive-ink);
   border-radius: calc(9 * var(--u));
   white-space: nowrap;
   position: relative;
@@ -362,6 +361,10 @@ body.lp {
   overflow-wrap: anywhere;
 }
 
+.is-fail .check-log {
+  border-color: color-mix(in oklab, var(--destructive) 45%, var(--border));
+}
+
 .log-ln {
   display: block;
   padding-left: 2ch;
@@ -407,7 +410,7 @@ body.lp {
 
 @keyframes badge-answer {
   from {
-    box-shadow: 0 0 0 0 color-mix(in hsl, var(--destructive) 52%, var(--destructive-foreground));
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--destructive) 55%, transparent);
   }
   60% {
     box-shadow: 0 0 0 calc(12 * var(--u)) transparent;

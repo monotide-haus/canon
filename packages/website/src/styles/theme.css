@@ -176,6 +176,9 @@ h1#_top {
   border: 0;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
+  /* `anywhere`, which Korean text takes, lets a column shrink to one letter: a cell breaks a word only when the
+     word alone is wider than its column. */
+  overflow-wrap: break-word;
 }
 
 .sl-markdown-content thead th {

@@ -173,8 +173,8 @@ components:
     textColor: "{colors.foreground}"
     rounded: "{rounded.hero-panel}"
   merge-badge:
-    backgroundColor: "color-mix(in hsl, {colors.destructive} 52%, {colors.destructive-foreground})"
-    textColor: "{colors.foreground}"
+    backgroundColor: "{colors.destructive-soft}"
+    textColor: "{colors.destructive-ink}"
     rounded: "{rounded.hero-field}"
     padding: "0 calc(16 * var(--u))"
     height: "calc(52 * var(--u))"
@@ -270,7 +270,7 @@ canon has no colour of its own. Every colour on the site is a role of the Tide t
 - **Docs:** Starlight's switch (light, dark, auto) decides. `ThemeProvider.astro` inlines `scheme-class.js` after Starlight's own head script, which sets the `dark` class from `data-theme` before the first paint and follows every later change. Expressive Code's two themes follow the same class (github-light-default, github-dark-default).
 
 ### Primary
-- **Gate Red** (destructive): the failing check's dot (`destructive`); the Merge blocked badge, the one filled stop, in a deep red (`destructive` mixed 52% with `destructive-foreground` in HSL) under `foreground` text; the gate event's badge (`destructive` icon on `destructive-soft`); the ring in the badge pulse; and danger asides (`destructive-soft` ground, `destructive-ink` title). It is the one verdict on the first viewport.
+- **Gate Red** (destructive): the failing check's dot (`destructive`); the edge of its log (`destructive` mixed 45% with Border); the Merge blocked badge (`destructive-ink` text on `destructive-soft`); the gate event's badge (`destructive` icon on `destructive-soft`); the ring in the badge pulse; and danger asides (`destructive-soft` ground, `destructive-ink` title). It is the one verdict on the first viewport.
 - **Passed Green** (success): passed check dots, "Yes" capability cells, the check marks in what canon proves, the Copy button's copied state, and tip aside titles (`success-ink`).
 - **Pending Amber** (warning): "Partial" capability cells, the ring a check dot resolves from, and caution asides (`warning-soft` ground, `warning-ink` title). Its hue stands well apart from Gate Red.
 - **Waiting Grey** (`muted-foreground` at 60%): the dot of a check that has not run (deploy).
@@ -342,7 +342,7 @@ The system is flat. Depth is tonal (ground, then card or muted) and every panel 
 
 ### Shadow Vocabulary
 - **Sticky column edge** (`box-shadow: 10px 0 14px -10px` in Stage at 90%): the comparison's sticky first column when stacked, so scrolled cells pass beneath it.
-- **Badge pulse** (`box-shadow: 0 0 0 0 → 0 0 0 calc(12 * var(--u))` in the deep Gate Red fading to none): the Merge blocked badge's single answer during the opening motion.
+- **Badge pulse** (`box-shadow: 0 0 0 0 → 0 0 0 calc(12 * var(--u))` in Gate Red at 55% fading to none): the Merge blocked badge's single answer during the opening motion.
 - **Docs overlays** (`--sl-shadow-sm/md/lg`: `0 1px 2px`, `0 8px 24px`, `0 16px 40px` in Stage, 8–16% in light and 40–60% in dark): Starlight's search dialog and menus only. Docs cards, pagination links, and code frames carry no shadow.
 
 ### Named Rules
@@ -367,9 +367,9 @@ The primary action: the install command printed as a terminal line inside a pane
 The hero's signature: a pull request `agent/feat-cart → main` with four checks, merge blocked.
 - **Container:** Card ground, 1px Border edge, hero-panel radius, clipped.
 - **Branch line:** Mona Sans 650 with a stroked arrow icon between head and base, a 1px rule below.
-- **Merge blocked badge:** deep Gate Red fill with `foreground` 600 text, hero-field radius; the word is the state.
+- **Merge blocked badge:** `destructive-ink` 600 text on a `destructive-soft` ground, no border, hero-field radius; the word is the state. It is a status and never looks like a button.
 - **Check rows:** a status dot (Passed Green, Gate Red, or Waiting Grey), the check name in 600, an em dash, and the summary in secondary text. Rows are separated by a 1px rule. Only the canon gate row is a real `<details>` that toggles; its hover is the Hover wash, and it alone has a chevron, which rotates 180° when open.
-- **Expanded log:** an inset well inside the row (Ground, 1px Border, hero-log radius), Geist Mono log lines with hanging indent, ending in `exit 1`.
+- **Expanded log:** an inset well inside the row (Ground, a 1px edge of `destructive` mixed 45% with Border, hero-log radius), Geist Mono log lines with hanging indent, ending in `exit 1`.
 
 ### Timeline Item
 The loop rendered as a pull-request timeline of six events.
