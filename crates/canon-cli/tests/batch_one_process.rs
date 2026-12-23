@@ -334,7 +334,10 @@ fn a_killed_batch_command_starts_no_further_item() {
     let out = TempDir::new().unwrap();
     let mark = out.path().join("mark");
     let worker = out.path().join("worker");
-    // before the second item the batch command, the parent of the process of the items, is killed
+    // Before the second item the batch command, the parent of the process of the items, is killed. A killed process closes
+    // its pipes only some time after the kill, so the hook holds the reading end of the items' stdout open for as long as
+    // their process lives: what that process writes still goes through, and only what it gets from the batch command can
+    // keep it from starting the item.
     let run = canon(
         r,
         &[
@@ -346,7 +349,7 @@ fn a_killed_batch_command_starts_no_further_item() {
         &[
             (
                 "CANON_TEST_BATCH_ITEM",
-                r#"if [ -e "$MARK" ]; then echo $PPID > "$WORKER"; kill -9 "$(cut -d' ' -f4 /proc/$PPID/stat)"; else : > "$MARK"; fi"#,
+                r#"if [ -e "$MARK" ]; then echo $PPID > "$WORKER"; exec 9</proc/$PPID/fd/1; tail --pid=$PPID -f /dev/null >/dev/null 2>&1 & kill -9 "$(cut -d' ' -f4 /proc/$PPID/stat)"; else : > "$MARK"; fi"#,
             ),
             ("MARK", mark.to_str().unwrap()),
             ("WORKER", worker.to_str().unwrap()),
