@@ -896,3 +896,29 @@ fn format_approvals_08_the_move_out_of_shipped_is_refused_as_the_move_into_it() 
     assert_eq!(out_of.0, "POLICY_APPROVAL_DENIED");
     assert_eq!(tree(&r.join(".canon/ledger")), before, "nothing moved");
 }
+
+/// #398 point 6: a policy file that is no YAML document is approved as before and said, by both ways of approving a
+/// policy; a valid policy draws no warning.
+#[test]
+fn a_policy_that_is_no_document_is_approved_with_a_warning() {
+    let warned = |out: &Output| {
+        json(out)["meta"]["warnings"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|warning| warning["code"] == "POLICY_UNREADABLE")
+    };
+    let approve = ["policy", "approve", "--approver", "journey", "--json"];
+    let dir = repo(false);
+    let r = dir.path();
+    assert!(!warned(&ok(r, &approve)));
+    std::fs::write(r.join(".canon/policy.yaml"), "spec_coverage: [\n").unwrap();
+    assert!(warned(&ok(r, &approve)));
+    assert_eq!(approval(r)["policy_digest"], policy_digest(r).as_str());
+
+    create_change(r, "a");
+    std::fs::write(r.join(".canon/policy.yaml"), "advisory: [\n").unwrap();
+    let out = direct(r, "a", "journey", "Go.", true);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(warned(&out), "{}", text(&out));
+}
