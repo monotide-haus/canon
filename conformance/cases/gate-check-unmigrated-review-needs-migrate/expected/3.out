@@ -6,6 +6,7 @@ canon migrate: plan:
   change           would move 1 of 2 file(s) (0.2 KiB); 1 stay
   subject          would move 3 of 4 file(s) (0.8 KiB); 1 stay
 canon ledger compact: 4 superseded version(s) would move to .canon/archive; nothing written
-canon migrate: would pin 1 review(s) to what their evidence says (the verdict and the checks of its latest record): 0 were pinned to evidence records, 1 to a commit before 0.15; 1 of those could not be checked because their commit, or the scenario at it, is not in this clone, so they are pinned as the scenario stands (check out full history, `fetch-depth: 0` in CI, to check them)
+canon migrate: would leave 1 old review(s) as they are; none of them counts until its scenario is reviewed again (`canon reviews scenario`), and a later `canon migrate` judges them again:
+  cart.add.01 (project root), reviewed by reviewer-2 at <ts>: cannot check: commit 0123456789abcdef0123456789abcdef01234567 is not in this repository; if it exists elsewhere, run `git fetch <remote> 0123456789abcdef0123456789abcdef01234567` and preview again
 canon migrate: after this plan is committed, run `canon migrate` again; it migrates the ledger to format 0.58 when it needs it
-planDigest sha256:0abcaa9660b27fcd2b2bd5a5bdbb7423e071b11fc22412260b906068b2c4c441; nothing written. To act: canon migrate --commit --plan-digest=sha256:0abcaa9660b27fcd2b2bd5a5bdbb7423e071b11fc22412260b906068b2c4c441
+planDigest sha256:6aac13ce8a357be36abb81e5d1dd211de26c20515fa93e9b21090fd79a2dbd5d; nothing written. To act: canon migrate --commit --plan-digest=sha256:6aac13ce8a357be36abb81e5d1dd211de26c20515fa93e9b21090fd79a2dbd5d

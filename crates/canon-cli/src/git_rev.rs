@@ -23,6 +23,7 @@
 //! `.canon/` and every configured `specs.roots[]` directory inside the repo
 //! are always excluded, whatever `code.exclude` says.
 
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -58,6 +59,25 @@ fn why(error: &GitError) -> String {
     }
 }
 
+/// The settings of every call on a [`ScratchIndex`]. The first three make a cached stat count for no less than the whole of
+/// it, whatever the user's configuration says: a file whose bytes changed is then read again. The last three keep what a
+/// copy of the repository's index may carry (a list of untracked files, a base index shared with the repository, collapsed
+/// directories) out of the answer and out of `.git`: one call without `core.splitIndex=false` writes a shared index there.
+const INDEX_CONFIG: [&str; 12] = [
+    "-c",
+    "core.trustctime=true",
+    "-c",
+    "core.checkStat=default",
+    "-c",
+    "core.ignoreStat=false",
+    "-c",
+    "core.untrackedCache=false",
+    "-c",
+    "core.splitIndex=false",
+    "-c",
+    "index.sparse=false",
+];
+
 /// One call of the code tree's git. `scratch` is where it keeps what it writes (see [`ScratchIndex`]: the run reads
 /// the repository and writes nothing in it, `.git` included, so a refusal changes nothing (atip/1 8.2) and a read
 /// command (`gate check`) does not grow `.git/objects`; a code tree is only ever compared as an id, never read
@@ -68,10 +88,11 @@ fn git(
     args: &[&str],
     stdin: Option<&[u8]>,
 ) -> Result<GitOutput, String> {
-    let mut call = GitCall::new(repo).args(args);
+    let mut call = GitCall::new(repo);
     if let Some(scratch) = scratch {
-        call = call.scratch(scratch);
+        call = call.args(INDEX_CONFIG).scratch(scratch);
     }
+    call = call.args(args);
     if let Some(bytes) = stdin {
         call = call.stdin(bytes);
     }
@@ -170,8 +191,8 @@ pub fn code_tree_if_committed(repo: &Path) -> Result<Option<String>, CliError> {
     if resolve_rev(repo, DEFAULT_REV).is_err() {
         return Ok(None);
     }
-    match code_tree(repo, None) {
-        Ok(code) => Ok(Some(code.tree)),
+    match TreeDiffer::new(repo) {
+        Ok(code) => Ok(Some(code.now)),
         Err(e) if e.code() == "COMMIT_REQUIRED" => Ok(None),
         Err(e) => Err(e),
     }
@@ -226,8 +247,7 @@ pub fn worktree_files(repo: &Path) -> Option<Vec<String>> {
             .collect()
     };
     let present = names(&listed(&["--cached", "--others", "--exclude-standard"])?);
-    let gone: std::collections::HashSet<String> =
-        names(&listed(&["--deleted"])?).into_iter().collect();
+    let gone: HashSet<String> = names(&listed(&["--deleted"])?).into_iter().collect();
     Some(
         present
             .into_iter()
@@ -319,6 +339,345 @@ fn filtered_tree(
     Ok((text(git(repo, Some(index), &["write-tree"], None)?), kept))
 }
 
+/// One call on the seeded index. It never fetches an object from a remote: what a partial clone lacks is unknown here.
+fn on_index(
+    repo: &Path,
+    index: &ScratchIndex,
+    args: &[&str],
+    stdin: Option<&[u8]>,
+) -> Result<Vec<u8>, String> {
+    let mut call = GitCall::new(repo)
+        .args(INDEX_CONFIG)
+        .args(args)
+        .scratch(index)
+        .no_lazy_fetch()
+        .tree_listing();
+    if let Some(bytes) = stdin {
+        call = call.stdin(bytes);
+    }
+    call.run().map(|out| out.stdout).map_err(|e| why(&e))
+}
+
+/// The change time and the modification time of a file, each as the seconds and nanoseconds an index entry holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Times {
+    /// Always zero where the system has none.
+    changed: (u32, u32),
+    modified: (u32, u32),
+}
+
+impl Times {
+    /// The times of the file at `path` now; `None` when there is none.
+    #[cfg(unix)]
+    fn of(path: &Path) -> Option<Self> {
+        use std::os::unix::fs::MetadataExt as _;
+        let file = std::fs::symlink_metadata(path).ok()?;
+        // An index entry keeps the low 32 bits.
+        let low = |value: i64| u32::try_from(value & 0xffff_ffff).ok();
+        Some(Self {
+            changed: (low(file.ctime())?, low(file.ctime_nsec())?),
+            modified: (low(file.mtime())?, low(file.mtime_nsec())?),
+        })
+    }
+
+    #[cfg(not(unix))]
+    fn of(path: &Path) -> Option<Self> {
+        let modified = std::fs::symlink_metadata(path).ok()?.modified().ok()?;
+        let since = modified.duration_since(std::time::UNIX_EPOCH).ok()?;
+        Some(Self {
+            changed: (0, 0),
+            modified: (u32::try_from(since.as_secs()).ok()?, since.subsec_nanos()),
+        })
+    }
+}
+
+/// The path git names by these bytes; `None` when this system has no such path.
+#[cfg(unix)]
+fn os_path(bytes: &[u8]) -> Option<&Path> {
+    use std::os::unix::ffi::OsStrExt as _;
+    Some(Path::new(std::ffi::OsStr::from_bytes(bytes)))
+}
+
+#[cfg(not(unix))]
+fn os_path(bytes: &[u8]) -> Option<&Path> {
+    std::str::from_utf8(bytes).ok().map(Path::new)
+}
+
+/// An entry of the seeded index, from one record of `git ls-files -s -z --debug`.
+struct Entry<'a> {
+    /// `<mode> <object> <stage>`, as `git update-index --index-info` takes it.
+    head: &'a str,
+    /// Relative to the directory git ran in.
+    path: &'a [u8],
+    /// When the file changed and when it was modified, as its stat was cached.
+    times: Times,
+    /// The size of the file when its stat was cached; zero for an entry git itself no longer trusts.
+    size: u64,
+    /// No flag is set: not assumed unchanged, not left out of the work tree, not an intent to add.
+    plain: bool,
+}
+
+/// The records of `git ls-files -s -z --debug`: `<mode> <object> <stage>\t<path>\0`, then the cached stat on lines of
+/// `name: value` pairs that end with the flags. `None` when the listing reads otherwise.
+fn entries(listing: &[u8]) -> Option<Vec<Entry<'_>>> {
+    let mut found = Vec::new();
+    let mut rest = listing;
+    while !rest.is_empty() {
+        let tab = rest.iter().position(|&b| b == b'\t')?;
+        let head = std::str::from_utf8(&rest[..tab]).ok()?;
+        rest = &rest[tab + 1..];
+        let nul = rest.iter().position(|&b| b == 0)?;
+        let path = &rest[..nul];
+        rest = &rest[nul + 1..];
+        let (mut changed, mut modified, mut size, mut plain) = (None, None, None, None);
+        let time = |value: &str| -> Option<(u32, u32)> {
+            let (seconds, nanos) = value.split_once(':')?;
+            Some((seconds.parse().ok()?, nanos.parse().ok()?))
+        };
+        while plain.is_none() {
+            let end = rest.iter().position(|&b| b == b'\n')?;
+            let line = std::str::from_utf8(&rest[..end]).ok()?;
+            rest = &rest[end + 1..];
+            for pair in line.trim().split('\t') {
+                match pair.split_once(": ")? {
+                    ("ctime", value) => changed = Some(time(value)?),
+                    ("mtime", value) => modified = Some(time(value)?),
+                    ("size", value) => size = Some(value.parse().ok()?),
+                    ("flags", value) => plain = Some(value == "0"),
+                    _ => {}
+                }
+            }
+        }
+        found.push(Entry {
+            head,
+            path,
+            times: Times {
+                changed: if cfg!(unix) { changed? } else { (0, 0) },
+                modified: modified?,
+            },
+            size: size?,
+            plain: plain?,
+        });
+    }
+    Some(found)
+}
+
+/// The size of every file of commit `sha` that is in the object store, by path.
+fn blob_sizes(listing: &[u8]) -> HashMap<&[u8], u64> {
+    listing
+        .split(|&b| b == 0)
+        .filter_map(|record| {
+            let tab = record.iter().position(|&b| b == b'\t')?;
+            let head = std::str::from_utf8(&record[..tab]).ok()?;
+            Some((&record[tab + 1..], head.rsplit(' ').next()?.parse().ok()?))
+        })
+        .collect()
+}
+
+/// The paths of `git check-attr -z --stdin -a` whose attributes rewrite a file on its way into git whatever the blob it is
+/// compared with holds. `text=auto` is not one: git converts no line ending of a file whose blob holds the same bytes.
+fn converted(listing: &[u8]) -> HashSet<&[u8]> {
+    #[derive(Default)]
+    struct Seen {
+        auto: bool,
+        text: bool,
+        eol: bool,
+        other: bool,
+    }
+    let mut seen: HashMap<&[u8], Seen> = HashMap::new();
+    let mut fields = listing.split(|&b| b == 0);
+    while let (Some(path), Some(name), Some(value)) = (fields.next(), fields.next(), fields.next())
+    {
+        let unset = value == b"unset";
+        let entry = seen.entry(path).or_default();
+        match name {
+            b"text" | b"crlf" if value == b"auto" => entry.auto = true,
+            b"text" | b"crlf" => entry.text |= !unset,
+            b"eol" => entry.eol |= !unset,
+            b"filter" | b"ident" | b"working-tree-encoding" => entry.other |= !unset,
+            _ => {}
+        }
+    }
+    seen.into_iter()
+        .filter(|(_, seen)| seen.other || seen.text || (seen.eol && !seen.auto))
+        .map(|(path, _)| path)
+        .collect()
+}
+
+/// Read commit `sha` into the scratch index as `git read-tree <sha>` does, with the stat the repository's own index caches
+/// for each file that is as committed. `git add` then reads the files that changed and skips the rest; an index with no stat
+/// makes it read every file of the work tree.
+///
+/// The repository's index is copied and never locked or written: git replaces it by a rename, so the one open file is a
+/// whole index even while another git writes the next one. Nothing but stat is taken from it. Its entries (staged changes,
+/// removals, conflicts, flags) give way to the commit's, and a stat is dropped again unless it proves that hashing the file
+/// would give the commit's blob:
+/// - the entry carries no flag that hides a change of the file (assume-unchanged, skip-worktree);
+/// - the file had the size of the blob, so it was not converted when it was written or when its stat was cached;
+/// - no attribute converts it now;
+/// - its times are the cached ones to the nanosecond. Git stores the nanoseconds and compares the seconds: it takes a file
+///   changed twice in one second, the second time after its stat was cached, for unchanged.
+///
+/// One conversion leaves no trace to find: a filter that kept the size of a file, whose rule is gone since. The file counts
+/// as committed, as it does for `git status`.
+///
+/// The copy keeps the time of the index, by which git tells the files it must compare byte by byte (one changed in the
+/// second the index was written); a copy that reads as younger, on a file system that rounds times up, gives no stat.
+///
+/// An `Err` says the index gives no stat: there is none, it does not read, or git lists it in another form than the one
+/// read here (that of `--debug` is not a stable one). The caller reads the commit without it.
+fn seed_index(repo: &Path, index: &ScratchIndex, sha: &str) -> Result<(), String> {
+    use std::io::Read as _;
+    let own = PathBuf::from(text(git(
+        repo,
+        None,
+        &["rev-parse", "--path-format=absolute", "--git-path", "index"],
+        None,
+    )?));
+    let copy = || -> std::io::Result<()> {
+        let mut source = std::fs::File::open(&own)?;
+        let written = source.metadata()?.modified()?;
+        let mut bytes = Vec::new();
+        source.read_to_end(&mut bytes)?;
+        std::fs::write(index.index_file(), bytes)?;
+        let target = std::fs::File::options()
+            .write(true)
+            .open(index.index_file())?;
+        target.set_modified(written)?;
+        if target.metadata()?.modified()? > written {
+            return Err(std::io::Error::other(
+                "the copy of the index reads as younger than the index",
+            ));
+        }
+        Ok(())
+    };
+    copy().map_err(|e| e.to_string())?;
+    on_index(repo, index, &["read-tree", "--reset", sha], None)?;
+
+    let listing = on_index(repo, index, &["ls-files", "-s", "-z", "--debug"], None)?;
+    let entries = entries(&listing).ok_or("the index listing does not read")?;
+    let blobs = on_index(repo, index, &["ls-tree", "-r", "-l", "-z", sha], None)?;
+    let sizes = blob_sizes(&blobs);
+    // An entry the listing leaves out would keep a stat, and a flag, that nothing here looked at.
+    let committed = blobs
+        .split(|&b| b == 0)
+        .filter(|record| !record.is_empty())
+        .count();
+    if entries.len() != committed {
+        return Err(format!(
+            "the index listing holds {} of {committed} entries",
+            entries.len()
+        ));
+    }
+    let mut paths = Vec::new();
+    for entry in &entries {
+        paths.extend_from_slice(entry.path);
+        paths.push(0);
+    }
+    let attributes = on_index(
+        repo,
+        index,
+        &["check-attr", "-z", "--stdin", "-a"],
+        Some(&paths),
+    )?;
+    let converted = converted(&attributes);
+
+    let prefix = on_index(repo, index, &["rev-parse", "--show-prefix"], None)?;
+    let prefix = prefix.strip_suffix(b"\n").unwrap_or(&prefix);
+    let mut unproven = Vec::new();
+    for entry in &entries {
+        if entry.plain
+            && sizes.get(entry.path) == Some(&entry.size)
+            && !converted.contains(entry.path)
+            && os_path(entry.path).and_then(|path| Times::of(&repo.join(path))) == Some(entry.times)
+        {
+            continue;
+        }
+        unproven.extend_from_slice(entry.head.as_bytes());
+        unproven.push(b'\t');
+        unproven.extend_from_slice(prefix);
+        unproven.extend_from_slice(entry.path);
+        unproven.push(0);
+    }
+    if !unproven.is_empty() {
+        // The same entry given again is stored with no stat and no flag.
+        on_index(
+            repo,
+            index,
+            &["update-index", "-z", "--index-info"],
+            Some(&unproven),
+        )?;
+    }
+    Ok(())
+}
+
+/// Where the code trees of one repository are computed: what is not code in it, and a temporary index and object directory.
+#[derive(Debug)]
+struct Scratch {
+    repo: PathBuf,
+    exclude: Vec<String>,
+    roots: Vec<String>,
+    _tmp: TempIndex,
+    index: ScratchIndex,
+}
+
+/// The refusal of a code tree git could not compute.
+fn uncomputed(why: String) -> CliError {
+    no_commit(format!("git could not compute the code tree: {why}"))
+}
+
+impl Scratch {
+    /// `COMMIT_REQUIRED` when `repo` is not a git work tree.
+    fn open(repo: &Path) -> Result<Self, CliError> {
+        let exclude = code_exclude(repo)?;
+        let roots = spec_root_prefixes(repo)?;
+        require_work_tree(repo)?;
+        let tmp = TempIndex::new();
+        std::fs::create_dir_all(&tmp.0).map_err(|e| uncomputed(e.to_string()))?;
+        let index = ScratchIndex::open(repo, &tmp.0).map_err(|e| uncomputed(why(&e)))?;
+        Ok(Self {
+            repo: repo.to_path_buf(),
+            exclude,
+            roots,
+            _tmp: tmp,
+            index,
+        })
+    }
+
+    /// The tree of what the index holds less what is not code, and whether any code file is left.
+    fn filtered(&self) -> Result<(String, bool), String> {
+        filtered_tree(&self.repo, &self.index, &self.exclude, &self.roots)
+    }
+
+    fn read_commit(&self, sha: &str) -> Result<(), String> {
+        let _ = std::fs::remove_file(self.index.index_file());
+        git(&self.repo, Some(&self.index), &["read-tree", sha], None).map(drop)
+    }
+
+    /// The code tree of commit `sha`.
+    fn commit(&self, sha: &str) -> Result<(String, bool), String> {
+        self.read_commit(sha)?;
+        self.filtered()
+    }
+
+    /// The code tree of the working tree over commit `head`: the one place that reads the working tree into an index.
+    fn worktree(&self, head: Option<&str>) -> Result<(String, bool), String> {
+        let _ = std::fs::remove_file(self.index.index_file());
+        if let Some(sha) = head {
+            if seed_index(&self.repo, &self.index, sha).is_err() {
+                self.read_commit(sha)?;
+            }
+        }
+        git(
+            &self.repo,
+            Some(&self.index),
+            &["add", "-A", "--", "."],
+            None,
+        )?;
+        self.filtered()
+    }
+}
+
 /// The code tree of the working tree (`rev` is `None`) or of a commit.
 ///
 /// Files are read into a temporary index: for a commit `git read-tree <sha>`;
@@ -329,40 +688,22 @@ fn filtered_tree(
 /// names the rest. Never `<rev>^{tree}`. `dirty` is whether the working tree's
 /// code tree differs from `HEAD`'s (true when there is no commit yet and the
 /// working tree holds code); it is false for a named rev. A directory that is
-/// not a git work tree is `COMMIT_REQUIRED`.
+/// not a git work tree is `COMMIT_REQUIRED`. A caller that does not read
+/// `dirty` takes [`TreeDiffer::tree`], which computes one tree, not two.
 pub fn code_tree(repo: &Path, rev: Option<&str>) -> Result<CodeTree, CliError> {
-    let exclude = code_exclude(repo)?;
-    let roots = spec_root_prefixes(repo)?;
-    let fail = |why: String| no_commit(format!("git could not compute the code tree: {why}"));
-    require_work_tree(repo)?;
-    let head = resolve_rev(repo, "HEAD").ok();
-    let tmp = TempIndex::new();
-    std::fs::create_dir_all(&tmp.0).map_err(|e| fail(e.to_string()))?;
-    let index = ScratchIndex::open(repo, &tmp.0).map_err(|e| fail(why(&e)))?;
-    let build = |source: Option<&str>| -> Result<(String, bool), String> {
-        let _ = std::fs::remove_file(index.index_file());
-        if let Some(sha) = source {
-            git(repo, Some(&index), &["read-tree", sha], None)?;
-        } else {
-            if let Some(sha) = &head {
-                git(repo, Some(&index), &["read-tree", sha], None)?;
-            }
-            git(repo, Some(&index), &["add", "-A", "--", "."], None)?;
-        }
-        filtered_tree(repo, &index, &exclude, &roots)
-    };
+    let scratch = Scratch::open(repo)?;
     if let Some(rev) = rev {
         let sha = resolve_rev(repo, rev)?;
-        let (tree, _) = build(Some(&sha)).map_err(fail)?;
-        Ok(CodeTree { tree, dirty: false })
-    } else {
-        let (tree, any) = build(None).map_err(fail)?;
-        let dirty = match &head {
-            Some(sha) => build(Some(sha)).map_err(fail)?.0 != tree,
-            None => any,
-        };
-        Ok(CodeTree { tree, dirty })
+        let (tree, _) = scratch.commit(&sha).map_err(uncomputed)?;
+        return Ok(CodeTree { tree, dirty: false });
     }
+    let head = resolve_rev(repo, DEFAULT_REV).ok();
+    let (tree, any) = scratch.worktree(head.as_deref()).map_err(uncomputed)?;
+    let dirty = match &head {
+        Some(sha) => scratch.commit(sha).map_err(uncomputed)?.0 != tree,
+        None => any,
+    };
+    Ok(CodeTree { tree, dirty })
 }
 
 /// The code of the working tree as it is now, held in a scratch object directory so that the code tree
@@ -372,41 +713,17 @@ pub fn code_tree(repo: &Path, rev: Option<&str>) -> Result<CodeTree, CliError> {
 /// trusted only when it comes out as the id the record carries.
 #[derive(Debug)]
 pub struct TreeDiffer {
-    repo: PathBuf,
-    exclude: Vec<String>,
-    roots: Vec<String>,
-    _tmp: TempIndex,
-    index: ScratchIndex,
+    scratch: Scratch,
     now: String,
 }
 
 impl TreeDiffer {
     /// The working tree's code, as [`code_tree`] reads it. Outside a git work tree the answer is `COMMIT_REQUIRED`.
     pub fn new(repo: &Path) -> Result<Self, CliError> {
-        let exclude = code_exclude(repo)?;
-        let roots = spec_root_prefixes(repo)?;
-        let fail = |why: String| no_commit(format!("git could not compute the code tree: {why}"));
-        require_work_tree(repo)?;
-        let head = resolve_rev(repo, "HEAD").ok();
-        let tmp = TempIndex::new();
-        std::fs::create_dir_all(&tmp.0).map_err(|e| fail(e.to_string()))?;
-        let index = ScratchIndex::open(repo, &tmp.0).map_err(|e| fail(why(&e)))?;
-        let now = (|| -> Result<String, String> {
-            if let Some(sha) = &head {
-                git(repo, Some(&index), &["read-tree", sha], None)?;
-            }
-            git(repo, Some(&index), &["add", "-A", "--", "."], None)?;
-            Ok(filtered_tree(repo, &index, &exclude, &roots)?.0)
-        })()
-        .map_err(fail)?;
-        Ok(Self {
-            repo: repo.to_path_buf(),
-            exclude,
-            roots,
-            _tmp: tmp,
-            index,
-            now,
-        })
+        let scratch = Scratch::open(repo)?;
+        let head = resolve_rev(repo, DEFAULT_REV).ok();
+        let (now, _) = scratch.worktree(head.as_deref()).map_err(uncomputed)?;
+        Ok(Self { scratch, now })
     }
 
     /// The tree id of the working tree's code.
@@ -417,8 +734,8 @@ impl TreeDiffer {
     /// Every code file of the working tree, repo-relative with `/` separators.
     pub fn files(&self) -> Option<Vec<String>> {
         let listing = git(
-            &self.repo,
-            Some(&self.index),
+            &self.scratch.repo,
+            Some(&self.scratch.index),
             &["ls-tree", "-r", "-z", "--name-only", &self.now],
             None,
         )
@@ -438,9 +755,7 @@ impl TreeDiffer {
     /// commit is gone, or its code tree is not `recorded` (the record was made over uncommitted code, or
     /// `code.exclude` changed since).
     pub fn changed_since(&self, sha: &str, recorded: &str) -> Option<Vec<String>> {
-        let _ = std::fs::remove_file(self.index.index_file());
-        git(&self.repo, Some(&self.index), &["read-tree", sha], None).ok()?;
-        let (old, _) = filtered_tree(&self.repo, &self.index, &self.exclude, &self.roots).ok()?;
+        let (old, _) = self.scratch.commit(sha).ok()?;
         if old != recorded {
             return None;
         }
@@ -448,8 +763,8 @@ impl TreeDiffer {
             return Some(Vec::new());
         }
         let listing = git(
-            &self.repo,
-            Some(&self.index),
+            &self.scratch.repo,
+            Some(&self.scratch.index),
             &[
                 "diff-tree",
                 "-r",
@@ -471,5 +786,92 @@ impl TreeDiffer {
         paths.sort();
         paths.dedup();
         Some(paths)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, SystemTime};
+
+    use super::*;
+
+    /// A committed repository whose files are an hour old and whose index caches their stat.
+    fn repo(files: &[(&str, &str)]) -> tempfile::TempDir {
+        let dir = tempfile::TempDir::new().unwrap();
+        let call = |args: &[&str]| {
+            git(dir.path(), None, args, None).unwrap();
+        };
+        call(&["init", "-q"]);
+        for (name, body) in files {
+            let path = dir.path().join(name);
+            std::fs::write(&path, body).unwrap();
+            let file = std::fs::File::options().write(true).open(&path).unwrap();
+            file.set_modified(SystemTime::now() - Duration::from_secs(3600))
+                .unwrap();
+        }
+        call(&["-c", "core.safecrlf=false", "add", "-A"]);
+        call(&[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-q",
+            "-m",
+            "one",
+        ]);
+        dir
+    }
+
+    /// The files `git add` would read: the ones whose stat the seeded index does not vouch for.
+    fn to_read(repo: &Path) -> Vec<String> {
+        let scratch = Scratch::open(repo).unwrap();
+        let head = resolve_rev(repo, DEFAULT_REV).unwrap();
+        seed_index(repo, &scratch.index, &head).unwrap();
+        let listed = on_index(
+            repo,
+            &scratch.index,
+            &["diff-files", "-z", "--name-only"],
+            None,
+        )
+        .unwrap();
+        String::from_utf8(listed)
+            .unwrap()
+            .split_terminator('\0')
+            .map(str::to_string)
+            .collect()
+    }
+
+    #[test]
+    fn only_a_file_whose_stat_does_not_prove_its_blob_is_read_again() {
+        let dir = repo(&[
+            (".gitattributes", "* text=auto eol=lf\n*.up filter=up\n"),
+            ("empty.rs", ""),
+            ("plain.rs", "plain\n"),
+            ("hidden.rs", "hidden\n"),
+            ("shout.up", "shout\n"),
+            ("changed.rs", "one\n"),
+        ]);
+        let r = dir.path();
+        assert_eq!(to_read(r), ["shout.up"], "the filter may have changed");
+        git(
+            r,
+            None,
+            &["update-index", "--assume-unchanged", "hidden.rs"],
+            None,
+        )
+        .unwrap();
+        std::fs::write(r.join("changed.rs"), "two\n").unwrap();
+        assert_eq!(to_read(r), ["changed.rs", "hidden.rs", "shout.up"]);
+    }
+
+    #[test]
+    fn an_index_that_is_not_there_gives_no_stat() {
+        let dir = repo(&[("plain.rs", "plain\n")]);
+        let r = dir.path();
+        std::fs::remove_file(r.join(".git/index")).unwrap();
+        let scratch = Scratch::open(r).unwrap();
+        let head = resolve_rev(r, DEFAULT_REV).unwrap();
+        assert!(seed_index(r, &scratch.index, &head).is_err());
     }
 }

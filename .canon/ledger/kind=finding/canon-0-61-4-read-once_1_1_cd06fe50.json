@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "signer0614",
+    "role": "reviewer",
+    "session_id": "01a2a042-2e2b-761d-920c-c643651c3476"
+  },
+  "at": "2026-12-23T00:34:18.750076708Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-4-read-once",
+  "code_tree": "11eda6ed24b19ff1f71204d0882ab153e3ce27b0",
+  "digest": "sha256:7be9a6afa6d1c188e304bd1f3d23519ea09001b412a2b0ccee5576bc28aa99b2",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "        let is_chore = || {\n            canon_brief(repo, change)\n                .and_then(|path| canon_store::eio::read_to_string(path).ok())\n                .is_some_and(|text| crate::brief_check::is_chore(&text))\n        };",
+    "prefix": "();\n    for change in changes {\n",
+    "suffix": "\n        let reason = if tagged."
+  },
+  "file_ref": "crates/canon-cli/src/brief.rs:780-784",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAG539RR5S0KX5RQZC4JBVYF",
+  "reviewed_sha": "569c396c2c3f19598edfbb4ece115b126b44e4cd",
+  "reviewer": "signer0614",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "P2: status --json lists fewer files in inputs (77371 to 77361 at 569c396c2) and inputs.digest differs from 0.61.3, a second difference that the approved brief does not name: it promises the same JSON with one exception. No verdict, count, step or exit code changes; tell the approver, or read the brief text eagerly as before.",
+  "worktree_dirty": false
+}

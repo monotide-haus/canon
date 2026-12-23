@@ -12,8 +12,8 @@ use std::process::{Command, Output};
 
 use canon_model::{
     Actor, Change, ChangeId, ChangeStatus, Envelope, EvidenceRecord, EvidenceVerdict, Finding,
-    FindingSeverity, ProjectId, RecordActivity, RecordKind, RoleId, ScenarioId, Sha, Subject,
-    SubjectId, SubjectStatus,
+    FindingSeverity, PinnedSpec, ProjectId, ProvenanceRef, RecordActivity, RecordKind, Review,
+    ReviewId, ReviewPins, RoleId, ScenarioId, Sha, SpecDigest, Subject, SubjectId, SubjectStatus,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
@@ -626,6 +626,127 @@ fn a_chore_review_goes_stale_when_the_brief_changes_and_a_feature_change_is_refu
         change_review(r, "bump-client").status.success(),
         "reviewing the edited brief again"
     );
+    let out = ship(r);
+    assert!(out.status.success(), "{}", stderr(&out));
+}
+
+/// A chore brief with its contract sections and `invariant`, approved at `approved`; `materials` is outside the contract.
+fn sectioned_chore(approved: DateTime<Utc>, invariant: &str, materials: &str) -> String {
+    format!(
+        "---\nkind: chore\n---\n\n# Bump the client\n\n## Intent\n\nThe client has a security fix.\n\n## Category\n\ndependency\n\n## Invariants\n\n- {invariant}\n\n## Checks\n\n- The suite runs again.\n\n## Out of scope\n\nThe client's other releases.\n\n{materials}Approved: Journey {} — \"go\"\n",
+        approved.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+    )
+}
+
+const KEPT: &str = "Requests stay byte-identical.";
+const NOTES: &str = "## Materials\n\n- The release notes of the client.\n\n";
+
+/// A verifying subject whose chore `bump-client` reads as `brief` and asks for its change-level review alone.
+fn chore_awaiting_review(r: &Path, brief: &str) {
+    seed_change(r, "c-demo");
+    seed_change(r, "bump-client");
+    seed_subject(
+        r,
+        SubjectStatus::Verifying,
+        &["c-demo", "bump-client"],
+        ago(250),
+    );
+    seed_scenario(r, "world.demo.01");
+    feature_brief(r);
+    write_brief(r, "bump-client", brief);
+    seed_evidence(r, "world.demo.01", ago(150));
+    review_add(r, "world.demo.01");
+    seed_evidence(r, "world.demo.01", ago(0));
+}
+
+fn chore_brief_file(r: &Path) -> std::path::PathBuf {
+    r.join(".canon/changes/bump-client/brief.md")
+}
+
+/// brief.contract.37 (F2, failure path): a contract edit stops a chore review counting, the refusal names the section, and the
+/// restored text restores it.
+#[test]
+fn brief_contract_37_a_contract_edit_stops_a_chore_review_counting_until_the_text_is_restored() {
+    let dir = repo();
+    let r = dir.path();
+    let reviewed = sectioned_chore(ago(100), KEPT, "");
+    chore_awaiting_review(r, &reviewed);
+    assert!(change_review(r, "bump-client").status.success());
+    let edited = sectioned_chore(ago(90), "Responses stay byte-identical.", "");
+    write_brief(r, "bump-client", &edited);
+    let out = ship(r);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert!(stderr(&out).contains("Invariants"), "{}", stderr(&out));
+
+    write_brief(r, "bump-client", &sectioned_chore(ago(80), KEPT, ""));
+    let out = ship(r);
+    assert!(out.status.success(), "{}", stderr(&out));
+}
+
+/// brief.contract.38 (F1): Materials added to a chore brief keep its approval and its review.
+#[test]
+fn brief_contract_38_materials_added_to_a_chore_brief_keep_its_review() {
+    let dir = repo();
+    let r = dir.path();
+    let at = ago(100);
+    chore_awaiting_review(r, &sectioned_chore(at, KEPT, ""));
+    assert!(change_review(r, "bump-client").status.success());
+    std::fs::write(chore_brief_file(r), sectioned_chore(at, KEPT, NOTES)).unwrap();
+    let out = ship(r);
+    assert!(out.status.success(), "{}", stderr(&out));
+}
+
+/// brief.contract.44 (F4): a 0.61 chore review of a brief whose Materials were edited stands on its committed version, and is
+/// unrecoverable while no commit holds it.
+#[test]
+fn brief_contract_44_a_0_61_chore_review_stands_on_its_committed_brief_after_a_materials_edit() {
+    let dir = repo();
+    let r = dir.path();
+    let at = ago(100);
+    let reviewed = sectioned_chore(at, KEPT, "");
+    chore_awaiting_review(r, &reviewed);
+    let envelope = Envelope::current(RecordKind::Review, ago(60), actor("reviewer-3", "reviewer"))
+        .with_activity(RecordActivity::ChangeReview);
+    let mut review = Review::for_change(
+        envelope,
+        ProjectId::parse("demo").unwrap(),
+        ChangeId::parse("bump-client").unwrap(),
+        "reviewer-3",
+        "a".repeat(40),
+        ProvenanceRef::OriginalSpecRef(".canon/changes/bump-client/brief.md".into()),
+    )
+    .with_review_id(ReviewId::new());
+    // The 0.61 pin: the whole file without its `Approved:` line.
+    review.pins = Some(ReviewPins {
+        scenario_digest: SpecDigest::of(
+            canon_ingest::markdown::without_field(&reviewed, "Approved:").as_bytes(),
+        ),
+        scenario_digest_scope: PinnedSpec::Brief,
+        checks: Some(Vec::new()),
+        evidence: Vec::new(),
+    });
+    ledger(r).write(&review).unwrap();
+
+    let edited = sectioned_chore(at, KEPT, NOTES);
+    std::fs::write(chore_brief_file(r), &edited).unwrap();
+    let out = ship(r);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("cannot be recovered"),
+        "{}",
+        stderr(&out)
+    );
+
+    std::fs::write(chore_brief_file(r), &reviewed).unwrap();
+    for args in [&["add", "-A"][..], &["commit", "-q", "-m", "reviewed"]] {
+        let out = Command::new("git")
+            .args(args)
+            .current_dir(r)
+            .output()
+            .expect("spawn git");
+        assert!(out.status.success(), "git {args:?}: {}", stderr(&out));
+    }
+    std::fs::write(chore_brief_file(r), &edited).unwrap();
     let out = ship(r);
     assert!(out.status.success(), "{}", stderr(&out));
 }

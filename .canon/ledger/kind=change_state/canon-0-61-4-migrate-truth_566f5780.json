@@ -1,0 +1,21 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "abyss",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-22T14:06:19.205328591Z",
+  "authority": "delegation:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2#orchestrator",
+  "brief_digest": "sha256:791b14e7ced14dfc7d554dc2d288197269873de376519fea8d1aeba3d13a364f",
+  "change_id": "canon-0-61-4-migrate-truth",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:a942238e2a81d712fdbafb224645d2600ded61c30946263f515d1b6cbc03b6e8",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 1 approve, no open blocker (review 01MAF0XTB4MWYW4SBSDBZT6ADP)",
+  "review_id": "01MAF0XTB4MWYW4SBSDBZT6ADP",
+  "schema": 3,
+  "state": "approved",
+  "words": "clean plan review: round 1 approve, no open blocker (review 01MAF0XTB4MWYW4SBSDBZT6ADP)"
+}

@@ -352,8 +352,8 @@
       "ok": [{"operation": "reviews.change", "arguments": {"change": "fixture-chore", "actor": "fixture", "session": "fixture-reviewer-session", "role": "reviewer", "originalSpecRef": ".canon/changes/fixture-chore/brief.md"}}]
     },
     "reviews.brief": {
-      "batchFailsAt": [{"input":[{"change":"fixture-chore","actor":"fixture-reviewer","session":"fixture-reviewer-session","round":1,"verdict":"revise","digest":"fixture-chore=sha256:272caf25b1d4db9b7081741c4b2199499bb936ea08e6fadf4682cb527954fa07"},{"change":"fixture-chore","actor":"fixture-reviewer","session":"fixture-reviewer-session","round":1,"verdict":"revise","digest":"fixture-chore=sha256:272caf25b1d4db9b7081741c4b2199499bb936ea08e6fadf4682cb527954fa07","repo":"fixture-doc.md"}],"index":1}],
-      "ok": [{"operation": "reviews.brief", "arguments": {"change": "fixture-chore", "actor": "fixture-reviewer", "session": "fixture-reviewer-session", "round": 1, "verdict": "revise", "digest": "fixture-chore=sha256:272caf25b1d4db9b7081741c4b2199499bb936ea08e6fadf4682cb527954fa07"}}]
+      "batchFailsAt": [{"input":[{"change":"fixture-chore","actor":"fixture-reviewer","session":"fixture-reviewer-session","round":1,"verdict":"revise","digest":"fixture-chore=sha256:99884a4e7592b3d467d1d52e18cd6db5a184ac18a4fccf5e3b0253b49211aaf0"},{"change":"fixture-chore","actor":"fixture-reviewer","session":"fixture-reviewer-session","round":1,"verdict":"revise","digest":"fixture-chore=sha256:99884a4e7592b3d467d1d52e18cd6db5a184ac18a4fccf5e3b0253b49211aaf0","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "reviews.brief", "arguments": {"change": "fixture-chore", "actor": "fixture-reviewer", "session": "fixture-reviewer-session", "round": 1, "verdict": "revise", "digest": "fixture-chore=sha256:99884a4e7592b3d467d1d52e18cd6db5a184ac18a4fccf5e3b0253b49211aaf0"}}]
     },
     "plugins.sync": {
       "batchFailsAt": [{"input":[{"id":"porting"},{"id":"porting","repo":"fixture-doc.md"}],"index":1}],

@@ -36,6 +36,17 @@
         "null"
       ]
     },
+    "brief_read": {
+      "description": "What a plan review or a chore's sign-off read of the brief (0.62), beside the digest it holds. Absent on a\nscenario review and on a record of 0.61, so those reserialize byte-identically.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BriefRead"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "change_id": {
       "description": "The change reviewed, on a change-level review (0.23): a chore's\nsign-off, recorded by `canon reviews change`. Absent on a\nscenario review.",
       "anyOf": [
@@ -222,6 +233,55 @@
         "agent_id"
       ]
     },
+    "BriefContract": {
+      "description": "The contract of a brief (0.62), as a record holds it: what an approval or a review binds. `canon_ingest::contract`\nreads it from a brief.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "sections": {
+          "description": "Section name → `sha256:<hex>` of its normalised text.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "sections"
+      ]
+    },
+    "BriefRead": {
+      "description": "What an approval or a review records of the brief it read (0.62), beside the contract's digest: enough to name the\nsections that changed since without the text, and to hold a later brief to what was read.",
+      "type": "object",
+      "properties": {
+        "contract": {
+          "$ref": "#/$defs/BriefContract"
+        },
+        "required": {
+          "description": "The section titles the repository required then; the contract is judged by these from then on.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "touches": {
+          "description": "The frontmatter's `touches`; `None` when the brief had no such key.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/TouchEntry"
+          }
+        }
+      },
+      "required": [
+        "contract"
+      ]
+    },
     "ChangeId": {
       "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
       "type": "string"
@@ -282,7 +342,7 @@
       ]
     },
     "Escalation": {
-      "description": "The human decision a review round past the policy's cap rests on (0.61, `--escalation`): the reference the writing\nactor claims for it (`guillotine#<digits>`, a memory id `MEM-<id>`, or an `https://` URL) and that actor. canon stores\nthe claim as made and never judges what it points at: it is a recorded claim, not a human act.",
+      "description": "The human decision a review round past the policy's cap rests on (0.61, `--escalation`): the reference the writing\nactor claims for it (a decision ticket `GT-<number>`, a memory id `MEM-<id>`, or an `https://` URL; an older record\nholds `guillotine#<digits>`) and that actor. canon stores\nthe claim as made and never judges what it points at: it is a recorded claim, not a human act.",
       "type": "object",
       "properties": {
         "actor": {
@@ -290,7 +350,7 @@
           "type": "string"
         },
         "ref": {
-          "description": "The reference, one line in one of the three shapes [`Escalation::well_formed`] accepts.",
+          "description": "The reference, one line in one of the shapes [`Escalation::well_formed`] accepts.",
           "type": "string"
         }
       },
@@ -322,6 +382,14 @@
         "faithful",
         "not_applicable",
         "divergent"
+      ]
+    },
+    "Kind": {
+      "description": "What a change is: a `chore` changes how the subject is built or kept, never what it does.",
+      "type": "string",
+      "enum": [
+        "feature",
+        "chore"
       ]
     },
     "PinnedSpec": {
@@ -547,6 +615,28 @@
     "SpecDigest": {
       "description": "sha256-hex: exactly 64 lowercase hex characters, over a `.feature` file's raw bytes, or over one scenario's normalized block and inherited context — joins: not a join-spine key; Scenario.source_digest (the inventory-sync freshness signal) and Scenario.scenario_digest (what a review pins)",
       "type": "string"
+    },
+    "Touch": {
+      "description": "What a brief declares it touches in its `touches` frontmatter key (0.53): the four things a delegation can leave\nto a human.",
+      "type": "string",
+      "enum": [
+        "deletion",
+        "contact",
+        "hands",
+        "money"
+      ]
+    },
+    "TouchEntry": {
+      "description": "One entry of frontmatter `touches:` (0.53/0.59): either one of the four delegation risk tokens (`deletion`,\n`contact`, `hands`, `money`) or a repository-relative path/glob used by `workflows.triggers` and\n`briefs.require_refs.conditional`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Touch"
+        },
+        {
+          "type": "string",
+          "pattern": "^[^/\\s\\\\].*[/*\\.][^/\\s\\\\]*$|^[^/\\s\\\\]+/[^/\\s\\\\]*$"
+        }
+      ]
     }
   }
 }

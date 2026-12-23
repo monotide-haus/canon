@@ -800,13 +800,13 @@ fn subject_lifecycle_58_old_approved_lines_read_as_before_and_the_marker_is_outs
     let old = read(r, "a");
     assert!(canon_cli::brief::approval_of(&old).approved());
     assert!(!approved_line(r, "a").contains("relayed"));
-    let digest = canon_cli::brief::brief_digest(&old);
+    let digest = canon_cli::brief_bind::bind(r, &old).unwrap().0;
     let marked = old.replace(
         " (brief sha256:",
         " (relayed by planner plan-1 via ask) (brief sha256:",
     );
     assert_eq!(
-        canon_cli::brief::brief_digest(&marked),
+        canon_cli::brief_bind::bind(r, &marked).unwrap().0,
         digest,
         "the marker is not in the digest"
     );

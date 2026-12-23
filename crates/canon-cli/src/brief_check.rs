@@ -21,12 +21,15 @@
 //!   `briefs.require_refs` (0.56, [`crate::brief_refs`]), a feature brief that does not cite a design
 //!   anchor (`brief.design-ref`), a module of the map (`brief.module-place`) or its imported code
 //!   (`brief.imports`): whole-brief findings, an advisory instead on an approved, unedited brief.
+//! - **Blockers of a draft (0.62)**: a brief that is neither approved nor shipped cites no code
+//!   (`prose.code-citation`: file names, paths, dotted and snake-case names, names with parentheses, and camel-case
+//!   names in code; canon's own names and those the one `User names:` line lists pass) and keeps every `##` heading
+//!   inside a contract section (`brief.stray-heading`). No waiver clears either on a draft.
 //! - **Advisories (prose, `prose.*`)**: closed per-language phrase lists
 //!   (evaluative, connective, contrast, colloquial, degree, and the stock
 //!   AI vocabulary `prose.ai-vocabulary`), sentence and paragraph length,
 //!   a normative section without exactly one `==**key sentence**==`, and
-//!   the 0.26 rules each reading one mechanism: `prose.code-citation`
-//!   (file paths, `path:line`, code identifiers in a code span),
+//!   the 0.26 rules each reading one mechanism:
 //!   `prose.parenthetical` (asides per section above a density),
 //!   `prose.decision-history` (every calendar date in any language, and a
 //!   closed list of past-tense decision acts (ko list on ko text, en on en);
@@ -49,9 +52,9 @@
 //!   `prose.length` reads every section that has a budget. A rule applies
 //!   in the language its section is written in
 //!   ([`crate::language::for_brief`], [`crate::language::section_language`]):
-//!   `zh` text gets the structure rules and no prose rules; `ja` text gets the Japanese lists, `prose.ja-ending` (one style per section) and `prose.ja-wording`. A
-//!   `Source: <path>` line is exempt from every prose rule, and so is the
-//!   `Approved:` line.
+//!   `zh` text gets the structure rules and no prose rule but `prose.code-citation`; `ja` text gets the Japanese lists, `prose.ja-ending` (one style per section) and `prose.ja-wording`. The
+//!   sentence rules read no `Source: <path>` or `Approved:` line; `prose.code-citation` reads every contract line, so
+//!   of those it skips only the one `Source:` line above the first section and canon's approval line.
 //! - **`brief.legacy` (advisory)**: a brief with fewer than two known section
 //!   headings (every brief before 0.19) is read as before; no other rule
 //!   applies to it.
@@ -81,9 +84,9 @@
 //! never a silent section-wide waiver; a frontmatter that is not YAML, or has
 //! a key canon does not know, is `brief.frontmatter-invalid` and no waiver of
 //! it is read. A finding about the whole brief (no section: the total of
-//! `prose.length`) is waived with the section key `brief`. The approval digest
-//! covers the frontmatter, so a waiver added after the approval is a change
-//! after the approval.
+//! `prose.length`) is waived with the section key `brief`. The frontmatter is
+//! outside the contract (0.62), so a waiver added after the approval keeps it.
+//! No waiver clears `prose.code-citation` or `brief.stray-heading` on a draft.
 //!
 //! # Flow coverage
 //! The flow rules read scenarios through [`flow_scenarios`], the one
@@ -101,12 +104,19 @@
 //! or `migrate` for an old-format brief), derived from the findings. It never
 //! edits.
 
-use std::collections::BTreeMap;
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
+use canon_gate::{GateContext, GateCtx};
 use canon_ingest::brief::{Brief, Frontmatter, Line};
-use canon_ingest::markdown::field;
+use canon_ingest::contract::{self, ContractChanges, Layout};
+use canon_ingest::markdown::{fence_of, field};
+use canon_model::files::brief::{CHORE_SECTIONS, FEATURE_SECTIONS};
 use canon_model::{paths, ChangeId, SubjectStatus};
+use canon_store::snapshot::Snapshot;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -138,7 +148,7 @@ impl Severity {
 }
 
 /// Every rule id and its severity. A waiver names one of these.
-pub const RULES: [(&str, Severity); 37] = [
+pub const RULES: [(&str, Severity); 38] = [
     ("brief.section-missing", Severity::Blocker),
     ("brief.section-duplicate", Severity::Blocker),
     ("brief.section-order", Severity::Blocker),
@@ -158,6 +168,7 @@ pub const RULES: [(&str, Severity); 37] = [
     ("brief.conditional-ref", Severity::Blocker),
     ("brief.module-place", Severity::Blocker),
     ("brief.imports", Severity::Blocker),
+    ("brief.stray-heading", Severity::Blocker),
     ("brief.unattributed", Severity::Blocker),
     ("brief.legacy", Severity::Advisory),
     ("prose.evaluative", Severity::Advisory),
@@ -168,7 +179,7 @@ pub const RULES: [(&str, Severity); 37] = [
     ("prose.sentence-length", Severity::Advisory),
     ("prose.paragraph-length", Severity::Advisory),
     ("prose.key-sentence", Severity::Advisory),
-    ("prose.code-citation", Severity::Advisory),
+    ("prose.code-citation", Severity::Blocker),
     ("prose.parenthetical", Severity::Advisory),
     ("prose.decision-history", Severity::Advisory),
     ("prose.ai-vocabulary", Severity::Advisory),
@@ -185,6 +196,16 @@ pub const COVERAGE_RULES: [&str; 2] = ["brief.flow-uncovered", "brief.flow-no-fa
 
 /// The non-waivable blocker emitted when an unapproved brief in a delegated repo lacks a valid author record.
 pub const UNATTRIBUTED_RULE: &str = "brief.unattributed";
+
+/// A brief cites no code.
+const CODE_CITATION_RULE: &str = "prose.code-citation";
+/// A `##` heading no contract section holds.
+const STRAY_HEADING_RULE: &str = "brief.stray-heading";
+
+/// The blockers of a draft only: an approved or shipped brief skips them, and a draft takes no waiver of them.
+fn is_draft_rule(rule: &str) -> bool {
+    [CODE_CITATION_RULE, STRAY_HEADING_RULE].contains(&rule.trim())
+}
 
 fn severity_of(rule: &str) -> Option<Severity> {
     RULES
@@ -346,10 +367,57 @@ pub enum FlowError {
 /// gate, status and the brief rules cannot disagree, and a tag written a
 /// moment ago counts without a sync.
 pub fn flow_scenarios(repo: &Path, change: &ChangeId) -> Result<FlowIndex, FlowError> {
+    flow_scenarios_among(repo, &crate::scenario_state::local_states(repo), change)
+}
+
+/// [`flow_scenarios`] for a caller that holds the ledger's `scenario_state` records.
+fn flow_scenarios_among(
+    repo: &Path,
+    states: &[canon_model::ScenarioState],
+    change: &ChangeId,
+) -> Result<FlowIndex, FlowError> {
+    Ok(flow_indexes(repo, states)?
+        .remove(change.as_str())
+        .unwrap_or_default())
+}
+
+/// [`flow_scenarios`] for a command that asks about several changes: the `.feature` files are walked when the first one
+/// is asked for, and once.
+#[derive(Debug)]
+pub struct FlowScenarios<'a> {
+    repo: &'a Path,
+    states: &'a [canon_model::ScenarioState],
+    by_change: std::cell::OnceCell<Result<BTreeMap<String, FlowIndex>, FlowError>>,
+}
+
+impl<'a> FlowScenarios<'a> {
+    /// `states` are the ledger's `scenario_state` records: a retired or superseded scenario covers no step.
+    pub fn lazy(repo: &'a Path, states: &'a [canon_model::ScenarioState]) -> Self {
+        Self {
+            repo,
+            states,
+            by_change: std::cell::OnceCell::new(),
+        }
+    }
+
+    /// The scenarios pointing at `change`'s flow steps; empty when none does.
+    pub fn of(&self, change: &ChangeId) -> Result<&FlowIndex, &FlowError> {
+        static NONE: FlowIndex = FlowIndex::new();
+        self.by_change
+            .get_or_init(|| flow_indexes(self.repo, self.states))
+            .as_ref()
+            .map(|by_change| by_change.get(change.as_str()).unwrap_or(&NONE))
+    }
+}
+
+/// The [`FlowIndex`] of every change a `@flow:<change>.<F-id>` tag names, by change id.
+fn flow_indexes(
+    repo: &Path,
+    states: &[canon_model::ScenarioState],
+) -> Result<BTreeMap<String, FlowIndex>, FlowError> {
     let roots = crate::inventory::load_spec_roots(&repo.join("canon.yaml"))?;
-    let closed = crate::scenario_state::closed_scenario_keys(repo);
-    let prefix = format!("{}.", change.as_str());
-    let mut index = FlowIndex::new();
+    let closed = crate::scenario_state::closed_scenario_keys(states);
+    let mut by_change: BTreeMap<String, FlowIndex> = BTreeMap::new();
     for root in roots {
         // A root the system refuses, that is no directory, or that fails in a way a repeat can pass is refused; a root that is not there holds no scenarios.
         match canon_store::eio::read_dir(&root.root) {
@@ -367,29 +435,33 @@ pub fn flow_scenarios(repo: &Path, change: &ChangeId) -> Result<FlowIndex, FlowE
                 continue;
             };
             for scenario in &file.scan.scenarios {
-                if closed.contains(&(root.id.as_str().to_string(), scenario.scenario_id.clone())) {
+                if closed.contains(&(root.id.as_str(), scenario.scenario_id.as_str())) {
                     continue;
                 }
                 let failure = scenario.case_tags.iter().any(|c| c == "failure");
-                for step in scenario
+                // A change id holds no dot, so the first one ends it.
+                for (change, step) in scenario
                     .flow_tags
                     .iter()
-                    .filter_map(|t| t.strip_prefix(&prefix))
+                    .filter_map(|tag| tag.split_once('.'))
                 {
-                    let entry = FlowScenario {
-                        id: scenario.scenario_id.clone(),
-                        title: scenario.title.clone(),
-                        failure,
-                    };
-                    let steps = index.entry(step.to_string()).or_default();
-                    if !steps.iter().any(|s| s.id == entry.id) {
-                        steps.push(entry);
+                    let steps = by_change
+                        .entry(change.to_string())
+                        .or_default()
+                        .entry(step.to_string())
+                        .or_default();
+                    if !steps.iter().any(|s| s.id == scenario.scenario_id) {
+                        steps.push(FlowScenario {
+                            id: scenario.scenario_id.clone(),
+                            title: scenario.title.clone(),
+                            failure,
+                        });
                     }
                 }
             }
         }
     }
-    Ok(index)
+    Ok(by_change)
 }
 
 /// The changes the `@flow:<change>.<F-id>` tags of every scenario name
@@ -558,7 +630,6 @@ pub fn newest_change_of(
     subject: &canon_model::SubjectId,
 ) -> Result<ChangeId, FlowError> {
     use canon_gate::spec_coverage::{latest_subjects, subject_change_ids};
-    use canon_gate::{GateContext, GateCtx};
     let registry = canon_policy::SchemaRegistry::load();
     let ctx = GateContext::load(GateCtx::from_repo(repo), &registry, chrono::Utc::now())?;
     let found = latest_subjects(&ctx)
@@ -705,7 +776,7 @@ pub fn evaluate(
     flows: Option<&FlowIndex>,
     refs: Option<&Refs>,
 ) -> Evaluation {
-    evaluate_with_approval(text, resolved, flows, refs, None)
+    evaluate_with_approval(text, resolved, flows, refs, None, &|| false)
 }
 
 /// Like [`evaluate`], using an authoritative `approval_override` (e.g. from `change_state`
@@ -716,11 +787,19 @@ pub fn evaluate_with_approval(
     flows: Option<&FlowIndex>,
     refs: Option<&Refs>,
     approval_override: Option<crate::brief::Approval>,
+    shipped: &dyn Fn() -> bool,
 ) -> Evaluation {
     let language = &resolved.language;
-    let brief = canon_ingest::brief::parse(text);
     let approval = approval_override.unwrap_or_else(|| crate::brief::approval_of(text));
     let approved = approval.approved();
+    // The contract is laid out over `\n` line endings, so every rule reads the same lines.
+    let unix: Cow<'_, str> = if text.contains('\r') {
+        Cow::Owned(text.replace("\r\n", "\n").replace('\r', "\n"))
+    } else {
+        Cow::Borrowed(text)
+    };
+    let text = unix.as_ref();
+    let brief = canon_ingest::brief::parse(text);
     if let Some(old) = &brief.old_format {
         let mut out = Out {
             findings: Vec::new(),
@@ -809,6 +888,18 @@ pub fn evaluate_with_approval(
             }
         }
     }
+    let required = refs.map_or_default(Refs::required_sections);
+    let layout = contract::layout(text, &required);
+    for (line, heading) in &layout.stray_headings {
+        out.push(
+            STRAY_HEADING_RULE,
+            None,
+            *line,
+            excerpt(&format!("## {heading}")),
+            format!("`## {heading}` is neither a section canon knows nor one the repository requires, and no contract section holds it (it sits above the first section or under `## Materials`); make it a `###` heading or move its text into a section"),
+        );
+    }
+    code_citations(&mut out, text, &brief, &layout);
     let open_questions = secs.iter().find(|s| s.key == "questions").map_or(0, |s| {
         s.body().iter().filter(|l| !is_none_answer(&l.text)).count()
     });
@@ -818,7 +909,18 @@ pub fn evaluate_with_approval(
         .map(|s| s.key.clone())
         .collect();
 
-    let (findings, waivers) = apply_waivers(out.findings, brief.frontmatter.as_ref());
+    // `shipped` reads the ledger, so it is asked only when the answer matters.
+    let touches_draft_rule = out.findings.iter().any(|f| is_draft_rule(&f.rule))
+        || brief
+            .frontmatter
+            .iter()
+            .flat_map(|f| f.waivers.iter())
+            .any(|w| w.rule.as_deref().is_some_and(is_draft_rule));
+    let draft = touches_draft_rule && !approved && !shipped();
+    let (mut findings, waivers) = apply_waivers(out.findings, brief.frontmatter.as_ref(), draft);
+    if !draft {
+        findings.retain(|f| !is_draft_rule(&f.rule));
+    }
     Evaluation {
         findings,
         waivers,
@@ -1123,6 +1225,7 @@ fn coverage(out: &mut Out, secs: &[Section], ids: &[(String, usize)], index: &Fl
 fn apply_waivers(
     findings: Vec<Finding>,
     frontmatter: Option<&Frontmatter>,
+    draft: bool,
 ) -> (Vec<Finding>, Vec<Waiver>) {
     let mut kept = findings;
     let mut waivers = Vec::new();
@@ -1140,11 +1243,9 @@ fn apply_waivers(
         });
     }
     for entry in frontmatter.iter().flat_map(|f| f.waivers.iter()) {
-        let rule = entry
-            .rule
-            .as_deref()
-            .map(str::trim)
-            .filter(|r| severity_of(r).is_some() && *r != UNATTRIBUTED_RULE);
+        let rule = entry.rule.as_deref().map(str::trim).filter(|r| {
+            severity_of(r).is_some() && *r != UNATTRIBUTED_RULE && !(draft && is_draft_rule(r))
+        });
         let section = entry
             .section
             .as_deref()
@@ -1416,20 +1517,15 @@ const EN_MONTHS: [&str; 23] = [
     "Dec",
 ];
 
-/// File extensions that make a bare token a file citation.
-const SOURCE_EXTENSIONS: [&str; 34] = [
+/// Programming-language extensions: a path with a directory and one of these is source code, which no `User names:`
+/// line lists. Data files, such as an exported report, are not.
+const PROGRAM_EXTENSIONS: [&str; 21] = [
     "rs", "ts", "tsx", "js", "jsx", "mjs", "py", "go", "java", "kt", "swift", "rb", "php", "c",
-    "h", "cc", "cpp", "cs", "md", "json", "yaml", "yml", "toml", "sql", "html", "css", "scss",
-    "sh", "feature", "lock", "txt", "xml", "proto", "vue",
+    "h", "cc", "cpp", "cs", "sql", "sh", "vue",
 ];
 
-/// Imperative and hortative Korean endings `prose.ko-ending` reports
-/// (the polite `…요` endings in [`KO_COLLOQUIAL`] are `prose.colloquial`'s).
-/// Product names written `<name>.js`: not file citations. Any other `Name.js` is a file.
-const JS_PRODUCTS: [&str; 14] = [
-    "next", "node", "vue", "nuxt", "three", "express", "ember", "chart", "backbone", "angular",
-    "alpine", "d3", "p5", "react",
-];
+/// The start of the line that lists the names the user types or reads.
+const USER_NAMES: &str = "User names:";
 
 /// `prose.parenthetical` fires on a section with at least
 /// [`PAREN_MIN`] asides and more than [`PAREN_PER_1000`] of them per
@@ -1801,85 +1897,410 @@ fn listed(values: &[String]) -> String {
     }
 }
 
-/// Whether `candidate` (a token or the inside of a code span) cites a
-/// file: `path:line`, a name with a source extension, a path of two or
-/// more segments, or `./name`. A single `dir/name` is not a citation (`src/dst`).
-/// A leading `/` with no extension is a route the user sees, a `://`
-/// token a URL; neither is a file.
-fn is_path(candidate: &str) -> bool {
-    let mut core = candidate.trim();
-    if core.is_empty()
-        || core.contains("://")
-        || !core.is_ascii()
-        || core.contains(char::is_whitespace)
-    {
-        return false;
-    }
-    let mut has_line = false;
-    loop {
-        let stripped = core
-            .rsplit_once(':')
-            .or_else(|| core.rsplit_once("#L"))
-            .filter(|(head, tail)| {
-                !head.is_empty()
-                    && tail.starts_with(|c: char| c.is_ascii_digit())
-                    && tail.chars().all(|c| c.is_ascii_digit() || c == '-')
-            });
-        match stripped {
-            Some((head, _)) => {
-                core = head;
-                has_line = true;
-            }
-            None => break,
-        }
-    }
-    let core = core.trim_end_matches('/');
-    if !core
-        .bytes()
-        .all(|b| b.is_ascii_alphanumeric() || b"_./-~@+".contains(&b))
-        || !core.bytes().any(|b| b.is_ascii_alphabetic())
-    {
-        return false;
-    }
-    let last = core.rsplit('/').next().unwrap_or(core);
-    let has_ext = last.rsplit_once('.').is_some_and(|(stem, ext)| {
-        !stem.is_empty() && SOURCE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str())
-    });
-    let slashes = core.matches('/').count();
-    // `Next.js`, `Node.js`: a product name, not a file; `App.js` is a file.
-    if slashes == 0
-        && !has_line
-        && last.rsplit_once('.').is_some_and(|(stem, ext)| {
-            ext == "js" && JS_PRODUCTS.contains(&stem.to_ascii_lowercase().as_str())
-        })
-    {
-        return false;
-    }
-    if core.starts_with('/') && !has_ext && !has_line {
-        return false;
-    }
-    has_ext
-        || (has_line && slashes >= 1)
-        || (slashes >= 2 && !core.starts_with('/'))
-        || ["./", "../", "~/"].iter().any(|p| core.starts_with(p))
+// ───────────────────────────── code citations ─────────────────────────────
+
+/// One name of a brief's text that reads as code.
+struct Name {
+    /// As written, without the punctuation around it; a call is `name()`.
+    shown: String,
+    /// Where `shown` starts without a non-Latin stem: `결제.csv` passes when it or `.csv` does.
+    tail: usize,
+    /// It carries a line number.
+    numbered: bool,
+    /// It is a path with a directory and a programming-language extension.
+    source: bool,
 }
 
-/// Whether the inside of a code span names a code identifier: `a::b`,
-/// `f()`, `snake_case`, `obj.member`, `camelCase`. A span with a space,
-/// non-ASCII text or a leading `-` (a flag, a UI label, a sentence) is not.
-fn is_identifier(span: &str) -> bool {
-    let s = span.trim();
-    if s.is_empty() || !s.is_ascii() || s.contains(char::is_whitespace) || s.starts_with('-') {
+impl Name {
+    /// Whether the brief may write it: canon's own, or listed in `allowed`. A line number cites code whatever the
+    /// name, and no list takes a source path.
+    fn passes(&self, allowed: &BTreeSet<String>) -> bool {
+        let tail = &self.shown[self.tail..];
+        !self.numbered
+            && (is_canon_name(tail)
+                || !self.source && (allowed.contains(&self.shown) || allowed.contains(tail)))
+    }
+}
+
+/// `prose.code-citation` over every contract part of `layout`: one finding per line, naming what it cites.
+fn code_citations(out: &mut Out, text: &str, brief: &Brief, layout: &Layout) {
+    let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+    let bound = || layout.parts.iter().filter(|part| part.bound);
+    // One line lists the names; a second one is text like any other. `brief` blanks comments and code blocks, so a
+    // line quoted in either lists nothing.
+    let listing = bound()
+        .filter(|part| part.name != contract::PREAMBLE)
+        .flat_map(|part| part.lines.clone())
+        .find(|&index| {
+            brief
+                .lines
+                .get(index)
+                .is_some_and(|line| line.text.trim_start().starts_with(USER_NAMES))
+        });
+    let allowed: BTreeSet<String> = listing.map_or_default(|index| {
+        let mut names = Vec::new();
+        scan_names(lines[index], true, &mut names);
+        names.into_iter().map(|name| name.shown).collect()
+    });
+    let outside = [layout.title_line, layout.source_line, layout.approval_line];
+    for part in bound() {
+        let section = section_key(&part.name);
+        for (index, names) in names_by_line(&lines, part.lines.clone(), &outside, listing) {
+            let mut cited: Vec<String> = Vec::new();
+            for name in names {
+                if !name.passes(&allowed) && !cited.contains(&name.shown) {
+                    cited.push(name.shown);
+                }
+            }
+            if cited.is_empty() {
+                continue;
+            }
+            let hint = format!("matched {}; a brief describes behavior: say what the user sees, and put provenance on the one `Source:` line above the first section. A name the user types or reads passes when the one `User names:` line of a contract section lists it, never a path with a line number or with a directory and a source extension", listed(&cited));
+            out.push_hit(
+                Hit {
+                    rule: CODE_CITATION_RULE,
+                    matched: cited.join(", "),
+                    hint,
+                },
+                section,
+                index + 1,
+                excerpt(lines[index]),
+            );
+        }
+    }
+}
+
+/// The section key a finding in the contract part `name` carries: canon's own for its headings, the title of a
+/// section the repository requires, none for the text above the first section.
+fn section_key(name: &str) -> Option<&str> {
+    if name == contract::PREAMBLE {
+        return None;
+    }
+    Some(
+        FEATURE_SECTIONS
+            .iter()
+            .chain(CHORE_SECTIONS.iter())
+            .find(|def| def.heading == name)
+            .map_or(name, |def| def.key),
+    )
+}
+
+/// The names of each line of `lines[range]`, by line index, the lines of `outside` not read. Code blocks and the
+/// `listing` line are read as code; the rest a paragraph at a time, since a code span may wrap.
+fn names_by_line(
+    lines: &[&str],
+    range: Range<usize>,
+    outside: &[Option<usize>],
+    listing: Option<usize>,
+) -> BTreeMap<usize, Vec<Name>> {
+    let mut found: BTreeMap<usize, Vec<Name>> = BTreeMap::new();
+    let mut fence: Option<(char, usize)> = None;
+    let mut paragraph = range.start..range.start;
+    for index in range {
+        let line = lines[index];
+        // A fence may sit in a list item or a quote.
+        let bare = line.trim_start_matches([' ', '\t', '>']);
+        let mark = fence_of(bare);
+        let fenced = fence.is_some() || mark.is_some();
+        match (fence, mark) {
+            (Some((open, run)), Some((ch, len, true))) if ch == open && len >= run => fence = None,
+            (None, Some((ch, len, _))) => fence = Some((ch, len)),
+            _ => {}
+        }
+        let skipped = outside.contains(&Some(index));
+        if fenced || skipped || listing == Some(index) {
+            paragraph_names(lines, paragraph, &mut found);
+            paragraph = index + 1..index + 1;
+            if !skipped {
+                scan_names(line, true, found.entry(index).or_default());
+            }
+            continue;
+        }
+        // A code span never crosses a blank line, a heading, a table row or the start of a list item.
+        if bare.is_empty() || bare.starts_with(['#', '|']) || is_list_item(bare) {
+            paragraph_names(lines, paragraph, &mut found);
+            paragraph = index..index;
+        }
+        paragraph.end = index + 1;
+    }
+    paragraph_names(lines, paragraph, &mut found);
+    found
+}
+
+/// [`scan_names`] over the paragraph `lines[range]`: its code spans as code, the rest as plain text.
+fn paragraph_names(lines: &[&str], range: Range<usize>, found: &mut BTreeMap<usize, Vec<Name>>) {
+    if range.is_empty() {
+        return;
+    }
+    let mut line = range.start;
+    let text = lines[range].join("\n");
+    for (code, segment) in code_spans(&text) {
+        for (nth, piece) in segment.split('\n').enumerate() {
+            if nth > 0 {
+                line += 1;
+            }
+            scan_names(piece, code, found.entry(line).or_default());
+        }
+    }
+}
+
+/// `text` cut into its inline code spans (`true`) and what is between them: a run of backticks closes at the next run
+/// as long, and one that never closes is text.
+fn code_spans(text: &str) -> Vec<(bool, &str)> {
+    let run_at = |at: usize| text[at..].len() - text[at..].trim_start_matches('`').len();
+    let mut out = Vec::new();
+    let (mut plain, mut at) = (0, 0);
+    while let Some(open) = text[at..].find('`').map(|i| at + i) {
+        let run = run_at(open);
+        let body = open + run;
+        let mut search = body;
+        at = body;
+        while let Some(close) = text[search..].find('`').map(|i| search + i) {
+            let len = run_at(close);
+            if len == run {
+                out.push((false, &text[plain..open]));
+                out.push((true, &text[body..close]));
+                at = close + len;
+                plain = at;
+                break;
+            }
+            search = close + len;
+        }
+    }
+    out.push((false, &text[plain..]));
+    out
+}
+
+/// The names of one piece of a line that read as code; in `code` (a code span or a code block) a camel-case name and a
+/// path of one directory count too.
+fn scan_names(text: &str, code: bool, found: &mut Vec<Name>) {
+    let mut text = without_urls(text);
+    if !code && text.contains("\\_") {
+        text = Cow::Owned(text.replace("\\_", "_"));
+    }
+    let text = take_calls(text, code, found);
+    let mut at = 0;
+    for piece in text.split_inclusive(ends_name) {
+        let token = piece.strip_suffix(ends_name).unwrap_or(piece);
+        found.extend(name_of(&text[..at], token, code));
+        at += piece.len();
+    }
+}
+
+fn ends_name(c: char) -> bool {
+    !c.is_ascii() || c.is_ascii_whitespace() || "\"'`,;|[]{}()=!?".contains(c)
+}
+
+/// `text` with each `scheme://…` blanked: a URL is not a citation.
+fn without_urls(text: &str) -> Cow<'_, str> {
+    if !text.contains("://") {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("://") {
+        let start = rest[..at]
+            .char_indices()
+            .rfind(|(_, c)| !(c.is_ascii_alphanumeric() || "+.-".contains(*c)))
+            .map_or(0, |(i, c)| i + c.len_utf8());
+        let end = rest[at..]
+            .find(|c: char| !c.is_ascii() || c.is_ascii_whitespace() || ")]>\"'`".contains(c))
+            .map_or(rest.len(), |i| at + i);
+        out.push_str(&rest[..start]);
+        out.push(' ');
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    Cow::Owned(out)
+}
+
+/// Pushes each call (`f()`, `Store.open(path)`) onto `found` as `name()` and blanks its name, so that only what is in
+/// the parentheses is read again.
+fn take_calls<'t>(text: Cow<'t, str>, code: bool, found: &mut Vec<Name>) -> Cow<'t, str> {
+    let mut taken = Vec::new();
+    for (open, _) in text.match_indices('(') {
+        let head = &text[..open];
+        let start = head
+            .char_indices()
+            .rev()
+            .take_while(|(_, c)| c.is_ascii_alphanumeric() || "_.:-<>$#@".contains(*c))
+            .last()
+            .map_or(open, |(i, _)| i);
+        let name = head[start..]
+            .trim_start_matches(|c: char| !(c.is_ascii_alphanumeric() || "_$.".contains(c)));
+        if !name.bytes().any(|b| b.is_ascii_alphabetic()) {
+            continue;
+        }
+        if arguments(&text[open..]).is_some_and(|args| is_call(name, args, code)) {
+            found.push(Name {
+                shown: format!("{name}()"),
+                tail: 0,
+                numbered: false,
+                source: false,
+            });
+            taken.push(open - name.len()..open);
+        }
+    }
+    if taken.is_empty() {
+        return text;
+    }
+    let mut out = text.into_owned();
+    for range in taken {
+        let width = range.len();
+        out.replace_range(range, &" ".repeat(width));
+    }
+    Cow::Owned(out)
+}
+
+/// What stands between the `(` that `text` starts with and the `)` that closes it.
+fn arguments(text: &str) -> Option<&str> {
+    let mut depth = 0usize;
+    for (at, c) in text.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(&text[1..at]);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Whether `name(args)` is a call: `f()` always, a plural (`file(s)`) never. In plain text the name and what is in the
+/// parentheses must both read as code, so `API(v2)` is an aside.
+fn is_call(name: &str, args: &str, code: bool) -> bool {
+    if args.is_empty() {
+        return true;
+    }
+    if matches!(args, "s" | "es" | "ren") {
         return false;
     }
-    let b = s.as_bytes();
-    s.contains("::")
-        || s.contains("->")
-        || (s.contains('(') && s.ends_with(')'))
-        || (s.contains('_') && b.iter().any(u8::is_ascii_alphabetic))
-        || b.windows(3)
-            .any(|w| w[1] == b'.' && w[0].is_ascii_alphabetic() && w[2].is_ascii_alphabetic())
-        || has_hump(b)
+    code || args.is_ascii()
+        // Every space follows a comma: `save(user, id)`, not `below(see above)`.
+        && !args
+            .as_bytes()
+            .windows(2)
+            .any(|w| w[1] == b' ' && !matches!(w[0], b',' | b' '))
+        && (name.starts_with(|c: char| c.is_ascii_lowercase())
+            || name.contains(['_', '.'])
+            || name.contains("::")
+            || name.contains("->")
+            || has_hump(name.as_bytes()))
+}
+
+/// The name `token` is when it reads as code; `before` is the text ahead of it on its line.
+fn name_of(before: &str, token: &str, code: bool) -> Option<Name> {
+    let trimmed = token
+        .trim_start_matches(['<', '>', '*', '-', ':', '&', '^', '#', '+'])
+        .trim_end_matches(['<', '>', '*', '-', ':', '&', '.', '#', '+', '~']);
+    // `~~struck~~` is markup; `~/` starts a path.
+    let mut name = trimmed.strip_prefix("~~").unwrap_or(trimmed);
+    // In plain text `_word_` is emphasis.
+    while !code && name.len() > 2 && name.starts_with('_') && name.ends_with('_') {
+        name = &name[1..name.len() - 1];
+    }
+    let (path, numbered) = without_line_number(name);
+    // `docs/a.md#part` is the file `docs/a.md`.
+    let path = path
+        .split_once('#')
+        .filter(|(head, _)| !head.is_empty())
+        .map_or(path, |(head, _)| head);
+    if !path.bytes().any(|b| b.is_ascii_alphabetic()) {
+        return None;
+    }
+    let slashes = path.matches('/').count();
+    // A single `dir/name` in plain text is `and/or`; a leading `/` is a route the user sees.
+    let is_path = ["./", "../", "~/"]
+        .iter()
+        .any(|p| path.len() > p.len() && path.starts_with(p))
+        || (numbered && slashes > 0)
+        || (slashes >= 2 && !path.starts_with('/'))
+        || (code && slashes == 1 && !path.starts_with('/') && !path.ends_with('/'));
+    let cites = is_path
+        || is_dotted(path, code)
+        || path.contains('_')
+        || path.contains("::")
+        || path.contains("->")
+        || (code
+            && path
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .any(|word| has_hump(word.as_bytes())));
+    if !cites {
+        return None;
+    }
+    let source = slashes > 0
+        && path.rsplit_once('.').is_some_and(|(_, ext)| {
+            PROGRAM_EXTENSIONS
+                .iter()
+                .any(|known| ext.eq_ignore_ascii_case(known))
+        });
+    // A file name in another script keeps its stem: `결제.csv` is listed whole.
+    let stem = if token.starts_with('.') {
+        before
+            .char_indices()
+            .rev()
+            .take_while(|(_, c)| c.is_alphanumeric() || matches!(c, '_' | '-'))
+            .last()
+            .map_or("", |(i, _)| &before[i..])
+    } else {
+        ""
+    };
+    Some(Name {
+        shown: format!("{stem}{name}"),
+        tail: stem.len(),
+        numbered,
+        source,
+    })
+}
+
+/// `name` without the line number it ends in (`:42`, `:3-9`, `:3:7`, `#L10`), and whether it had one.
+fn without_line_number(mut name: &str) -> (&str, bool) {
+    let is_number = |tail: &str| {
+        tail.starts_with(|c: char| c.is_ascii_digit())
+            && tail
+                .chars()
+                .all(|c| c.is_ascii_digit() || c == '-' || c == 'L')
+    };
+    let mut numbered = false;
+    while let Some((head, _)) = [":", "#L"].iter().find_map(|mark| {
+        name.rsplit_once(*mark)
+            .filter(|(head, tail)| !head.is_empty() && is_number(tail))
+    }) {
+        name = head;
+        numbered = true;
+    }
+    (name, numbered)
+}
+
+/// Whether a `.` of `name` joins two parts of a name (`obj.member`, `.env`, `report.csv`). In plain text a run of
+/// single letters (`e.g`, `U.S`) is an abbreviation.
+fn is_dotted(name: &str, code: bool) -> bool {
+    let bytes = name.as_bytes();
+    let joins = bytes.iter().enumerate().any(|(at, b)| {
+        if *b != b'.'
+            || !bytes
+                .get(at + 1)
+                .is_some_and(|next| next.is_ascii_alphabetic() || *next == b'_')
+        {
+            return false;
+        }
+        let head = &bytes[..at];
+        match head.last() {
+            // A name that starts with its dot, or a glob before it.
+            None | Some(b'/' | b'*' | b')' | b'>') => true,
+            // `v2.user` joins names, `2.x` is a version.
+            Some(_) => head
+                .iter()
+                .rev()
+                .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+                .any(u8::is_ascii_alphabetic),
+        }
+    });
+    joins && (code || name.split('.').any(|part| part.len() > 1))
 }
 
 /// A camelCase or PascalCase hump (lower, Upper, lower): `holdTimer`,
@@ -1894,41 +2315,125 @@ fn has_hump(b: &[u8]) -> bool {
     })
 }
 
-/// The code citations of one sentence, as written: file paths and
-/// `path:line` in the text or in a code span, and code identifiers in a
-/// code span.
-fn citations(sentence: &str) -> Vec<String> {
-    let mut spans: Vec<String> = Vec::new();
-    let mut outside = String::new();
-    let mut open: Option<String> = None;
-    for c in sentence.chars() {
-        match (c, open.as_mut()) {
-            ('`', None) => open = Some(String::new()),
-            ('`', Some(_)) => {
-                spans.extend(open.take());
-                outside.push(' ');
-            }
-            (_, Some(span)) => span.push(c),
-            (_, None) => outside.push(c),
+/// canon's own names, which a brief writes without listing them: its file names, the settings keys of the files it
+/// reads, its command options, error and warning codes, and rule ids. Read from the tables the commands are built
+/// from.
+static CANON_NAMES: LazyLock<HashSet<String>> = LazyLock::new(canon_names);
+
+fn is_canon_name(name: &str) -> bool {
+    let name = name.strip_prefix("./").unwrap_or(name);
+    // Everything canon writes lives under its directory.
+    name.strip_prefix(paths::CANON_DIR)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        || CANON_NAMES.contains(name)
+}
+
+fn canon_names() -> HashSet<String> {
+    let mut names = HashSet::new();
+    // The constants that name a file, and the three files no constant names.
+    for path in [
+        paths::POLICY_FILE,
+        paths::POLICY_APPROVAL_FILE,
+        paths::REPORT_FILE,
+        paths::PROGRESS_DB_FILE,
+        paths::ACCESS_AUDIT_FILE,
+        paths::INDEX_FILE,
+        canon_vocab::manifest::project::PROJECT_YAML_RELATIVE_PATH,
+        canon_model::remote::LAYOUT_FILE,
+        crate::authors::FILE,
+        crate::approval_relay::FILE,
+        "canon.yaml",
+        "brief.md",
+        "tasks.md",
+    ] {
+        names.insert(path.to_string());
+        if let Some((_, name)) = path.rsplit_once('/') {
+            names.insert(name.to_string());
         }
     }
-    let mut found: Vec<String> = spans
+    for &file in canon_model::schema_export::FILE_SCHEMA_NAMES {
+        names.insert(file.to_string());
+        let schema = canon_model::schema_export::file_schema(file)
+            .and_then(|schema| serde_json::to_value(schema).ok());
+        if let Some(schema) = schema {
+            settings_keys(&schema, &schema, 0, &mut Vec::new(), &mut names);
+        }
+    }
+    for code in crate::cli_error::all_codes() {
+        names.insert(code.code.to_string());
+        names.extend(code.reasons.iter().map(|r| r.reason.to_string()));
+    }
+    names.extend(
+        crate::cli_error::all_warnings()
+            .iter()
+            .map(|warning| warning.code.to_string()),
+    );
+    names.extend(RULES.iter().map(|(rule, _)| (*rule).to_string()));
+    option_names(&crate::cli::command(), &mut names);
+    names
+}
+
+/// Adds every key below `node` of the schema `root`, spelled from each level of its `path` down
+/// (`briefs.require_refs`, `require_refs`).
+fn settings_keys<'s>(
+    root: &'s serde_json::Value,
+    node: &'s serde_json::Value,
+    depth: usize,
+    path: &mut Vec<&'s str>,
+    names: &mut HashSet<String>,
+) {
+    // A definition may hold itself.
+    if depth > 24 {
+        return;
+    }
+    let definition = node
+        .get("$ref")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|reference| root.pointer(reference.strip_prefix('#')?));
+    for child in definition
         .into_iter()
-        .filter(|s| is_path(s) || is_identifier(s))
-        .collect();
-    for token in outside.split_whitespace() {
-        let token = token.trim_start_matches(['(', '[', '{', '<', '"', '\'', '“', '‘']);
-        let ascii = token
-            .split(|c: char| !c.is_ascii() || c.is_whitespace())
-            .next()
-            .unwrap_or("");
-        let ascii =
-            ascii.trim_end_matches(['.', ',', ';', ':', '!', '?', ')', ']', '}', '>', '"', '\'']);
-        if is_path(ascii) {
-            found.push(ascii.to_string());
-        }
+        .chain(node.get("items"))
+        .chain(node.get("additionalProperties"))
+        .chain(
+            ["anyOf", "oneOf", "allOf"]
+                .iter()
+                .filter_map(|key| node.get(*key).and_then(serde_json::Value::as_array))
+                .flatten(),
+        )
+    {
+        settings_keys(root, child, depth + 1, path, names);
     }
-    found
+    let properties = node
+        .get("properties")
+        .and_then(serde_json::Value::as_object);
+    for (key, value) in properties.into_iter().flatten() {
+        path.push(key);
+        names.extend((0..path.len()).map(|from| path[from..].join(".")));
+        settings_keys(root, value, depth + 1, path, names);
+        path.pop();
+    }
+}
+
+/// Adds how `command` and its subcommands spell an option beside its flag: the `--input` key, the value's name in the
+/// help and the values it takes.
+fn option_names(command: &clap::Command, names: &mut HashSet<String>) {
+    for arg in command.get_arguments() {
+        names.extend(arg.get_long().map(atip::id::camel_case));
+        names.extend(
+            arg.get_value_names()
+                .into_iter()
+                .flatten()
+                .map(ToString::to_string),
+        );
+        names.extend(
+            arg.get_possible_values()
+                .iter()
+                .map(|value| value.get_name().to_string()),
+        );
+    }
+    for subcommand in command.get_subcommands() {
+        option_names(subcommand, names);
+    }
 }
 
 /// Top-level `(…)` and `（…）` asides of `text` with their byte offsets,
@@ -2327,17 +2832,6 @@ fn ja_style_findings(
 /// The 0.26 D3 hits of one sentence: `(rule, hint)`.
 fn sentence_hits(shipped: Shipped, sentence: &str, item: bool, scope: Scope) -> Vec<Hit> {
     let mut hits = Vec::new();
-    let cited = citations(sentence);
-    if !cited.is_empty() {
-        hits.push(Hit {
-            rule: "prose.code-citation",
-            matched: cited.join(", "),
-            hint: format!(
-                "matched {}; describe the behavior, and put provenance on one `Source:` line",
-                listed(&cited)
-            ),
-        });
-    }
     if scope.history {
         if let Some(note) = decision_history(shipped, sentence) {
             hits.push(Hit { rule: "prose.decision-history", hint: format!("matched `{note}`; a brief states behavior, not when it was decided; if the date is part of the behavior (an effective date), keep it and waive it with `match=\"{note}\"` and a reason"), matched: note });
@@ -2607,23 +3101,19 @@ pub enum Phase {
     Unknown,
 }
 
-/// The phase of `change`, whose brief reads `text`. Scenarios are written
-/// after the human approves the scope (0.19 D3), so an unapproved brief is
-/// `Shaping` even when its subject is already past `building`: a new
-/// change on a shipped subject is not judged on scenarios that cannot
+/// The phase of `change`, whose brief reads `text`; `ledger` is the one loaded for it, `None` when it cannot be read.
+/// Scenarios are written after the human approves the scope (0.19 D3), so an unapproved brief is `Shaping` even when
+/// its subject is already past `building`: a new change on a shipped subject is not judged on scenarios that cannot
 /// exist yet (dogfood eval 7).
-pub fn phase_of(repo: &Path, change: &ChangeId, text: &str) -> Phase {
+fn phase_of(ledger: Option<&GateContext>, change: &ChangeId, text: &str) -> Phase {
     use canon_gate::spec_coverage::change_subjects;
-    use canon_gate::{GateContext, GateCtx};
     if field(text, "Approved:").is_none() {
         return Phase::Shaping;
     }
-    let registry = canon_policy::SchemaRegistry::load();
-    let ctx = GateCtx::from_repo(repo);
-    let Ok(ctx) = GateContext::load(ctx, &registry, chrono::Utc::now()) else {
+    let Some(ctx) = ledger else {
         return Phase::Unknown;
     };
-    let building = change_subjects(&ctx, change).iter().any(|s| {
+    let building = change_subjects(ctx, change).iter().any(|s| {
         matches!(
             s.status,
             SubjectStatus::Building | SubjectStatus::Verifying | SubjectStatus::Shipped
@@ -2634,6 +3124,34 @@ pub fn phase_of(repo: &Path, change: &ChangeId, text: &str) -> Phase {
     } else {
         Phase::Shaping
     }
+}
+
+/// Whether `change` shipped among the records of `ctx`, as the round cap reads it.
+fn change_shipped(repo: &Path, ctx: &GateContext, change: &ChangeId) -> bool {
+    crate::change_state::shipped_among(repo, ctx, &BTreeSet::from([change.clone()]))
+        .contains(change)
+}
+
+/// The ledger of `repo`, loaded into `ledger` when first asked for, over `read` when a caller already walked a kind of
+/// it; `None` when it cannot be read.
+fn ledger_in<'a>(
+    repo: &Path,
+    ledger: &'a std::cell::OnceCell<Option<GateContext>>,
+    read: Option<Snapshot>,
+) -> Option<&'a GateContext> {
+    ledger
+        .get_or_init(|| {
+            let ctx = GateCtx::from_repo(repo);
+            let records = read.unwrap_or_else(|| Snapshot::new(&ctx.ledger_root));
+            GateContext::load_over(
+                ctx,
+                records,
+                &canon_policy::SchemaRegistry::load(),
+                chrono::Utc::now(),
+            )
+            .ok()
+        })
+        .as_ref()
 }
 
 /// A brief read from disk and judged.
@@ -2650,6 +3168,11 @@ pub struct Checked {
     pub language_note: Option<String>,
     pub phase: Phase,
     pub evaluation: Evaluation,
+    /// The head of the change's `change_state` chain when it is `approved`, among the records the brief was judged against.
+    pub approved_head: Option<canon_model::ChangeState>,
+    /// The ledger this check loaded: for a brief that carries an `Approved:` line (its phase needs the subjects) or a
+    /// draft whose change may have shipped, unless the caller held one; `None` otherwise, or when it cannot be read.
+    pub ledger: Option<GateContext>,
 }
 
 impl Checked {
@@ -2739,29 +3262,50 @@ pub fn check(repo: &Path, requested: Option<&ChangeId>) -> Result<Checked, CliEr
                 "check that brief.md is a readable UTF-8 file, then run the command again",
             ))
     })?;
-    check_text(repo, change, &path, &text)
+    check_text(repo, change, &path, &text, None)
 }
 
 /// Judges `text`, the brief of `change` read from `path`: [`check`] for a
 /// caller that has already read the file and must judge those same bytes.
+/// `held` is a ledger the caller loaded before; it then answers every question
+/// about records, and [`Checked::ledger`] stays `None`.
 pub fn check_text(
     repo: &Path,
     change: ChangeId,
     path: &Path,
     text: &str,
+    held: Option<&GateContext>,
 ) -> Result<Checked, CliError> {
     let resolved = crate::language::for_brief(repo, text)
         .map_err(|e| crate::read_cause::config_error(e.to_string()))?;
-    let phase = phase_of(repo, &change, text);
-    let flows = match phase {
-        Phase::Building if !is_chore(text) => {
-            Some(flow_scenarios(repo, &change).map_err(|e| flow_refusal(&e))?)
-        }
+    // The phase of a brief that carries an `Approved:` line needs the subjects: without a `held` ledger one is loaded for
+    // it, once, and what follows is answered from the records it holds.
+    let ledger = std::cell::OnceCell::new();
+    let loaded =
+        held.or_else(|| field(text, "Approved:").and_then(|_| ledger_in(repo, &ledger, None)));
+    let phase = phase_of(loaded, &change, text);
+    let flows = match (phase, loaded) {
+        (Phase::Building, Some(ctx)) if !is_chore(text) => Some(
+            flow_scenarios_among(repo, &ctx.scenario_states, &change)
+                .map_err(|e| flow_refusal(&e))?,
+        ),
         _ => None,
     };
     // 0.58b F4: authoritative approval comes solely from `change_state` `approved` records
-    // (`brief::approval_in`), never from a hand-added `Approved:` display line alone.
-    let approval = crate::brief::approval_in(repo, &change, text);
+    // (`brief::approval_in`), never from a hand-added `Approved:` display line alone. Without a ledger at hand they are
+    // read alone, and a draft that then has to be asked whether it shipped loads the ledger over that read.
+    let walked = std::cell::Cell::new(None);
+    let read;
+    let states: &[canon_model::ChangeState] = if let Some(ctx) = loaded {
+        &ctx.change_states
+    } else {
+        let records = Snapshot::new(&GateCtx::from_repo(repo).ledger_root);
+        read = crate::change_state::states_in(&records);
+        walked.set(Some(records));
+        &read
+    };
+    let approval = crate::brief::approval_in(repo, states, &change, text);
+    let approved_head = crate::change_state::approved_head(states, &change);
     let refs = Refs::load(repo, path, approval.approved())?;
     let mut evaluation = evaluate_with_approval(
         text,
@@ -2769,11 +3313,16 @@ pub fn check_text(
         flows.as_ref(),
         refs.as_ref(),
         Some(approval),
+        &|| {
+            loaded
+                .or_else(|| ledger_in(repo, &ledger, walked.take()))
+                .is_some_and(|ctx| change_shipped(repo, ctx, &change))
+        },
     );
     // 0.58: the brief's `workflow:`/`step:` keys, checked like the tag of any record (F3, F6).
     if !evaluation.legacy && !evaluation.old_format {
         crate::workflow::commands::check_brief_tag(repo, &change, text, evaluation.approved)?;
-        if let Some(finding) = unattributed_finding(repo, &change, text, evaluation.approved) {
+        if let Some(finding) = unattributed_finding(repo, &change, text, evaluation.approved)? {
             evaluation.findings.insert(0, finding);
         }
     }
@@ -2785,6 +3334,8 @@ pub fn check_text(
         language_note: resolved.note,
         phase,
         evaluation,
+        approved_head,
+        ledger: ledger.into_inner().flatten(),
     })
 }
 
@@ -2877,7 +3428,13 @@ pub fn parse_sections(text: &str) -> Vec<BriefSection> {
 /// empty when it has no canon brief, or a legacy one, or when the
 /// scenarios the flow rules read cannot be (the guard's own
 /// spec-root check names that).
-pub fn guard_blockers(repo: &Path, change: &ChangeId) -> Vec<Finding> {
+/// `ctx` is the command's ledger and `flows` its flow scenarios.
+pub fn guard_blockers(
+    repo: &Path,
+    ctx: &GateContext,
+    flows: &FlowScenarios<'_>,
+    change: &ChangeId,
+) -> Vec<Finding> {
     let Some(path) = crate::brief::canon_brief(repo, change) else {
         return Vec::new();
     };
@@ -2886,15 +3443,16 @@ pub fn guard_blockers(repo: &Path, change: &ChangeId) -> Vec<Finding> {
     };
     let language = crate::language::for_brief(repo, &text)
         .unwrap_or_else(|_| crate::language::resolve(None, &crate::language::Tally::default()));
-    let approval = crate::brief::approval_in(repo, change, &text);
-    let flows = flow_scenarios(repo, change).ok();
-    let refs = refs_soft(repo, change, &path, &text);
+    let approval = crate::brief::approval_in(repo, &ctx.change_states, change, &text);
+    let flows = flows.of(change).ok();
+    let refs = refs_soft(repo, &path, approval.approved());
     let mut findings = evaluate_with_approval(
         &text,
         &language,
-        flows.as_ref(),
+        flows,
         refs.as_ref(),
         Some(approval),
+        &|| change_shipped(repo, ctx, change),
     )
     .findings;
     findings.retain(|f| f.severity == Severity::Blocker);
@@ -2903,8 +3461,7 @@ pub fn guard_blockers(repo: &Path, change: &ChangeId) -> Vec<Finding> {
 
 /// The `briefs.require_refs` setting for a caller that cannot refuse (the ship guard, `canon status`): a setting that cannot be read
 /// checks nothing here, and `canon briefs check` and `canon briefs approve` refuse it with `CONFIG_INVALID`.
-fn refs_soft(repo: &Path, change: &ChangeId, path: &Path, text: &str) -> Option<Refs> {
-    let approved = crate::brief::approval_in(repo, change, text).approved();
+fn refs_soft(repo: &Path, path: &Path, approved: bool) -> Option<Refs> {
     Refs::load(repo, path, approved).ok().flatten()
 }
 
@@ -2912,32 +3469,36 @@ fn refs_soft(repo: &Path, change: &ChangeId, path: &Path, text: &str) -> Option<
 /// advisory rule ids found (the one with the most findings first, ties by
 /// rule id: what the planner's polish step names). `None` for a legacy
 /// brief (read as before, nothing shown) or no brief.
+/// `ctx` is the command's ledger and `flows` its flow scenarios.
 pub fn status_report(
     repo: &Path,
+    ctx: &GateContext,
+    flows: &FlowScenarios<'_>,
     change: &ChangeId,
     building: bool,
 ) -> Option<(Counts, Vec<String>)> {
     let path = crate::brief::canon_brief(repo, change)?;
     let text = std::fs::read_to_string(&path).ok()?;
     let language = crate::language::for_brief(repo, &text).ok()?;
-    let approval = crate::brief::approval_in(repo, change, &text);
+    let approval = crate::brief::approval_in(repo, &ctx.change_states, change, &text);
     let flows = if building && approval.approved() {
-        flow_scenarios(repo, change).ok()
+        flows.of(change).ok()
     } else {
         None
     };
-    let refs = refs_soft(repo, change, &path, &text);
+    let refs = refs_soft(repo, &path, approval.approved());
     let mut evaluation = evaluate_with_approval(
         &text,
         &language,
-        flows.as_ref(),
+        flows,
         refs.as_ref(),
         Some(approval),
+        &|| change_shipped(repo, ctx, change),
     );
     if evaluation.legacy || evaluation.old_format {
         return None;
     }
-    if let Some(finding) = unattributed_finding(repo, change, &text, evaluation.approved) {
+    if let Ok(Some(finding)) = unattributed_finding(repo, change, &text, evaluation.approved) {
         evaluation.findings.insert(0, finding);
     }
     let mut per_rule: BTreeMap<&str, usize> = BTreeMap::new();
@@ -2960,19 +3521,22 @@ pub fn status_report(
 }
 
 /// Emits blocker `brief.unattributed` on an unapproved brief in a repo with `delegation:` when `authors.jsonl` is unreadable,
-/// corrupt, or carries no record for the brief's current digest.
+/// corrupt, or carries no record that stands for the brief.
 fn unattributed_finding(
     repo: &Path,
     change: &ChangeId,
     text: &str,
     approved: bool,
-) -> Option<Finding> {
+) -> Result<Option<Finding>, CliError> {
     if approved || !crate::delegation::read(repo).declares() {
-        return None;
+        return Ok(None);
     }
-    let digest = crate::brief_approve::approval_digest(text);
-    let issue = crate::authors::check_attribution(repo, change, &digest)?;
-    Some(Finding {
+    let judge = crate::brief_bind::Judge::new(repo, change)?;
+    let Some(issue) = crate::authors::check_attribution(repo, change, &judge, text) else {
+        return Ok(None);
+    };
+    let (digest, _) = crate::brief_bind::bind(repo, text)?;
+    Ok(Some(Finding {
         rule: UNATTRIBUTED_RULE.to_string(),
         severity: Severity::Blocker,
         section: None,
@@ -2980,7 +3544,7 @@ fn unattributed_finding(
         excerpt: excerpt(&issue.message(change, &digest)),
         matched: None,
         hint: issue.hint(change),
-    })
+    }))
 }
 
 // ───────────────────────────── commands ─────────────────────────────
@@ -3100,10 +3664,13 @@ pub struct Step {
 }
 
 /// The `approve` step: `fresh` when the brief was never approved, the
-/// re-approval when its text changed after the approval (0.19 D3).
+/// re-approval when its contract changed after the approval (0.19 D3, 0.62).
 fn approve_step(ev: &Evaluation, fresh: &str) -> Step {
-    let why = if matches!(ev.approval, crate::brief::Approval::Changed { .. }) {
-        format!("the brief changed after its approval ({}); show the human the changed brief (`canon briefs get --body`), ask them, and record their explicit approval with `canon briefs approve --relayed-via <the question tool> --relay-ref <source>` (or they approve on `canon dashboard`)", crate::brief::CHANGED_CODE)
+    let why = if let crate::brief::Approval::Changed { changes, .. } = &ev.approval {
+        let named = changes
+            .as_ref()
+            .map_or_default(|changes| format!(": {changes}"));
+        format!("the brief changed after its approval ({}{named}); show the human the changed brief (`canon briefs get --body`), ask them, and record their explicit approval with `canon briefs approve --relayed-via <the question tool> --relay-ref <source>` (or they approve on `canon dashboard`)", crate::brief::CHANGED_CODE)
     } else {
         format!("{fresh}; show the human the brief (`canon briefs get --body`), ask them, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id> --digest <change>=<the digest shown>` (or they approve on `canon dashboard`); never unset your role to run it")
     };
@@ -3135,6 +3702,7 @@ fn next_steps(ev: &Evaluation, delegated: Vec<Step>) -> Vec<Step> {
         return steps;
     }
     let structural = ev.has(&[
+        "brief.stray-heading",
         "brief.section-missing",
         "brief.section-duplicate",
         "brief.section-order",
@@ -3192,7 +3760,12 @@ fn next_steps(ev: &Evaluation, delegated: Vec<Step>) -> Vec<Step> {
             why: "a flow step has no scenario, or no failure scenario".to_string(),
         });
     }
-    if ev.findings.iter().any(|f| f.rule.starts_with("prose.")) {
+    if ev.has(&[CODE_CITATION_RULE]) {
+        steps.push(Step {
+            step: "polish",
+            why: "the brief cites code, which blocks its approval: say the behavior instead, or list a name the user types or reads on a `User names:` line".to_string(),
+        });
+    } else if ev.findings.iter().any(|f| f.rule.starts_with("prose.")) {
         steps.push(Step {
             step: "polish",
             why: "prose advisories remain in the brief".to_string(),
@@ -3215,6 +3788,12 @@ pub struct BriefShowReport<'a> {
     change: &'a str,
     brief: &'a str,
     state: &'static str,
+    /// Set when the brief's contract changed after its approval: the kind and the sections that differ (0.62).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    changed_contract: Option<&'a ContractChanges>,
+    /// Set instead when the approval is a record of canon 0.61 whose text cannot be recovered.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unrecoverable: Option<&'static str>,
     counts: Counts,
     /// The sections that hold nothing yet, each with its guidance in the brief's language.
     empty_sections: Vec<EmptySection>,
@@ -3222,10 +3801,10 @@ pub struct BriefShowReport<'a> {
     /// Set when an agent recorded the brief's approval for the human (0.32).
     #[serde(skip_serializing_if = "Option::is_none")]
     relay: Option<canon_model::ApprovalRelay>,
-    /// Set when the brief's approval was given under the policy's delegation (0.46): who delegated, the role and actor that approved, the policy and the plan review.
+    /// Set when the brief's approval was given under the policy's delegation (0.46): who delegated, the role and actor that approved, the policy, and the plan review or the own reading it rests on.
     #[serde(skip_serializing_if = "Option::is_none")]
     approval: Option<ApprovalView>,
-    /// One entry per valid `delegation:` entry of the policy (0.46): the role it gives the approval to, whether the brief may be approved under it now, why not, and the plan review read.
+    /// One entry per valid `delegation:` entry of the policy (0.46): the role it gives the approval to, what it requires, whether the brief may be approved under it now, why not, and the plan review read.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     delegation: Vec<crate::delegation::Entry>,
 }
@@ -3245,23 +3824,33 @@ fn delegation_view(repo: &Path, checked: &Checked) -> (Vec<Step>, Vec<crate::del
         return (Vec::new(), Vec::new());
     }
     let ev = &checked.evaluation;
-    let Ok(ctx) = crate::delegation::load_context(repo) else {
+    let loaded;
+    let ctx = match &checked.ledger {
+        // `load_context` refuses a `canon.yaml` that sets no usable storage; the ledger at hand answers under the same rule.
+        Some(ctx) if crate::gate::checked_ctx(repo).is_ok() => ctx,
+        Some(_) => return (Vec::new(), Vec::new()),
+        None => {
+            let Ok(ctx) = crate::delegation::load_context(repo) else {
+                return (Vec::new(), Vec::new());
+            };
+            loaded = ctx;
+            &loaded
+        }
+    };
+    let Some(facts) = crate::delegation::facts_of(ctx, &checked.change, &checked.brief) else {
         return (Vec::new(), Vec::new());
     };
-    let Some(facts) = crate::delegation::facts_of(repo, &checked.brief) else {
-        return (Vec::new(), Vec::new());
-    };
-    let entries = crate::delegation::entries(&ctx, &standing, &checked.change, &facts);
+    let entries = crate::delegation::entries(ctx, &standing, &checked.change, &facts);
     let waiting = !ev.approved
         && !ev.old_format
         && !ev.legacy
         && crate::brief_approve::approval_blockers(&ev.findings).is_empty();
     let steps = if waiting {
-        crate::delegation::steps(&ctx, &standing, &checked.change, &checked.brief)
+        // With an entry ready every step is an approval, whatever role the entry names; else the reviewer's is the plan review.
+        let approves = entries.iter().any(|entry| entry.ready);
+        crate::delegation::steps(ctx, &standing, &checked.change, &checked.brief)
             .into_iter()
             .map(|step| {
-                // By the step's role: the reviewer's step is the plan review (even when the entry delegates to the reviewer role, the approval itself is `briefs approve`).
-                let approves = step.command.starts_with("canon briefs approve");
                 let kind = match step.role {
                     Some(crate::role::Role::Reviewer) if !approves => "review",
                     Some(crate::role::Role::Planner) if !approves => "revise",
@@ -3289,7 +3878,7 @@ pub struct BriefBodyReport<'a> {
     brief: &'a str,
     /// The brief file's text, byte for byte.
     body: &'a str,
-    /// What `canon briefs approve` records for this text (`sha256:<hex>`).
+    /// The digest of the brief's contract (`sha256:<hex>`): what `canon briefs approve` records for this text.
     digest: &'a str,
 }
 
@@ -3307,7 +3896,7 @@ pub struct EmptySection {
 }
 
 impl Report for BriefShowReport<'_> {
-    const SCHEMA_VERSION: &'static str = "1.1";
+    const SCHEMA_VERSION: &'static str = "1.2";
 }
 
 /// `canon briefs get --body [<change>] [--json]` (0.32): the brief file's
@@ -3351,7 +3940,10 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
             )),
         );
     };
-    let digest = crate::brief_approve::approval_digest(&text);
+    let digest = match crate::brief_bind::bind(&repo, &text) {
+        Ok((digest, _)) => digest,
+        Err(e) => return fail("canon briefs get", json, &e),
+    };
     if json {
         let brief = rel(&repo, &path);
         crate::json_out::data(
@@ -3396,6 +3988,18 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         (false, false, 0) => "ready",
         (false, false, _) => "draft",
     };
+    let (changed_contract, unrecoverable) = match &ev.approval {
+        crate::brief::Approval::Changed {
+            changes: Some(changes),
+            ..
+        } => (Some(changes), None),
+        crate::brief::Approval::Changed { changes: None, .. } => {
+            let shallow = crate::brief_bind::Judge::new(&repo, &checked.change)
+                .is_ok_and(|judge| judge.shallow());
+            (None, Some(crate::brief_bind::unrecoverable(shallow)))
+        }
+        _ => (None, None),
+    };
     let (delegated_steps, delegation) = delegation_view(&repo, &checked);
     let next = next_steps(ev, delegated_steps);
     let empty_sections: Vec<EmptySection> = ev
@@ -3407,22 +4011,28 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
             guidance: guidance(&checked.language, key),
         })
         .collect();
-    if json {
-        let approval_line = match &ev.approval {
+    // Who gave the approval is what its record says: the `Approved:` line of the brief only shows it, and may be gone or edited.
+    let (relay, delegated) = match (&ev.approval, &checked.approved_head) {
+        (
             crate::brief::Approval::Bound { line }
             | crate::brief::Approval::Unbound { line }
-            | crate::brief::Approval::Changed { line, .. } => Some(line.as_str()),
-            crate::brief::Approval::Missing | crate::brief::Approval::Reopened { .. } => None,
-        };
-        let relay = approval_line.and_then(crate::relay::parse_marker);
-        let approval = approval_line
-            .and_then(crate::delegation::parse_marker)
-            .map(|delegation| ApprovalView { delegation });
+            | crate::brief::Approval::Changed { line, .. },
+            Some(head),
+        ) => (
+            head.relay.clone(),
+            crate::brief::delegation_from_record(head, Some(line)),
+        ),
+        _ => (None, None),
+    };
+    if json {
+        let approval = delegated.map(|delegation| ApprovalView { delegation });
         let body = BriefShowReport {
             id: checked.change.as_str(),
             change: checked.change.as_str(),
             brief: &checked.brief,
             state,
+            changed_contract,
+            unrecoverable,
             counts,
             empty_sections,
             next,
@@ -3436,16 +4046,17 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
             "canon briefs get: {} — {state} ({} blocker(s), {} advisory(ies))",
             checked.brief, counts.blockers, counts.advisories
         );
-        if let crate::brief::Approval::Bound { line }
-        | crate::brief::Approval::Unbound { line }
-        | crate::brief::Approval::Changed { line, .. } = &ev.approval
-        {
-            if let Some(relay) = crate::relay::parse_marker(line) {
-                println!("  approval: {}", crate::relay::describe(&relay));
-            }
-            if let Some(delegation) = crate::delegation::parse_marker(line) {
-                println!("  approval: {}", crate::delegation::describe(&delegation));
-            }
+        if let Some(changes) = changed_contract {
+            println!("  changed: {changes}");
+        }
+        if let Some(why) = unrecoverable {
+            println!("  changed: {why}");
+        }
+        if let Some(relay) = &relay {
+            println!("  approval: {}", crate::relay::describe(relay));
+        }
+        if let Some(delegated) = &delegated {
+            println!("  approval: {}", crate::delegation::describe(delegated));
         }
         for entry in &delegation {
             println!(
@@ -3482,8 +4093,14 @@ mod tests {
         flow_tag_value(dir.path(), None, Some(&change), "F1").unwrap_err();
     }
 
+    /// What a line of plain text cites with no name listed.
     fn cited(s: &str) -> Vec<String> {
-        citations(s)
+        names_by_line(&[s], 0..1, &[], None)
+            .into_values()
+            .flatten()
+            .filter(|name| !name.passes(&BTreeSet::new()))
+            .map(|name| name.shown)
+            .collect()
     }
 
     #[test]
@@ -3502,11 +4119,11 @@ mod tests {
         );
         assert_eq!(
             cited("Read docs/plan.md, crates/tide, ./run.sh and `Reminder.due_now`."),
-            ["Reminder.due_now", "docs/plan.md", "./run.sh"]
+            ["docs/plan.md", "./run.sh", "Reminder.due_now"]
         );
         assert_eq!(
             cited("canon.yaml에서 `seat_hold.rs`를 읽는다."),
-            ["seat_hold.rs", "canon.yaml"]
+            ["seat_hold.rs"]
         );
         assert_eq!(
             cited("src/lib.rs에서 읽는다 (web/src/a.ts:3-9)."),
@@ -3515,7 +4132,7 @@ mod tests {
         // UI text, flags, commands, prose with a slash, dates, routes and URLs are not citations.
         for miss in [
             "The `Save` button and the `Save draft` label.",
-            "Next.js로 만든 화면과 `iPhone` 이용자, src/dst 두 지점.",
+            "`iPhone` 이용자와 `iOS`·`macOS` 이용자, src/dst 두 지점.",
             "The `저장` button and the `No calendar shared` label.",
             "Pass `--project` to `canon briefs check`.",
             "Read and/or write, yes/no, read/write access.",

@@ -45,7 +45,7 @@ pub(crate) struct ChangeDirLayout {
     /// run-derived value).
     pub(crate) actor: &'static str,
 
-    /// Whether a brief carrying a `Source:` line is a pointer to an
+    /// Whether a brief with a `Source:` line ([`crate::contract::source_of`]) is a pointer to an
     /// external plan's change rather than a change of its own (canon,
     /// 0.17 D3): such a directory is not discovered at all.
     pub(crate) pointer_briefs: bool,
@@ -219,12 +219,11 @@ fn actor(layout: &ChangeDirLayout) -> Actor {
     Actor::new_unattributed(layout.actor)
 }
 
-/// Whether `dir`'s brief carries a `Source:` line outside fences and
-/// comments: a pointer to an external plan's change (0.17 D3), not a
-/// change of its own.
+/// Whether `dir`'s brief is a pointer to an external plan's change (0.17 D3), not a change of its own: it carries the
+/// `Source:` line of [`crate::contract::source_of`].
 fn is_pointer_brief(layout: &ChangeDirLayout, dir: &Path) -> bool {
     fs::read_to_string(dir.join(layout.brief))
-        .is_ok_and(|text| crate::markdown::field(&text, "Source:").is_some())
+        .is_ok_and(|text| crate::contract::source_of(&text).is_some())
 }
 
 /// Find every change directory this adapter should read from `root`:

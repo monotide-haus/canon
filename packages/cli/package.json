@@ -1,6 +1,6 @@
 {
   "name": "@monotide/canon",
-  "version": "0.61.0",
+  "version": "0.61.5",
   "description": "canon \u2014 harness knowledge substrate. JS launcher: platform detection + native binary resolution.",
   "license": "MIT",
   "type": "module",

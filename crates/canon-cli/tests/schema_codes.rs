@@ -220,6 +220,21 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // `CHANGED_CODE`, picked by `evidence add`'s brief refusal.
     ("brief.rs", &["evidence add", "evidence audit"]),
     ("brief_approve.rs", &["briefs approve"]),
+    // `required_now`: the refusal of a `canon.yaml` that cannot be read or parsed, made through `bind` and `Judge::new`. A
+    // caller that only words it (`status`, `migrate`, the gate) gives no code.
+    (
+        "brief_bind.rs",
+        &[
+            "briefs approve",
+            "briefs attribute",
+            "briefs check",
+            "briefs get",
+            "changes create",
+            "dashboard",
+            "reviews brief",
+            "reviews change",
+        ],
+    ),
     // `check` is shared by `brief check` and `brief approve`.
     (
         "brief_check.rs",
@@ -592,6 +607,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "workflow/commands.rs",
         &["workflows check", "workflows show", "workflows status"],
     ),
+    ("workflow/roles.rs", &["workflows done", "workflows verify"]),
     (
         "workflow/write.rs",
         &[

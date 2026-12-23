@@ -150,13 +150,13 @@ SHAs (`finding add/close` storing the full SHA) is pinned by
 
 A review written before 0.23 pins evidence record files (0.15-0.22) or only
 the commit it reviewed (before 0.15). The gate no longer compares either: such
-a review does not count until `canon migrate` pins it to what the evidence
-says. A fixture repository has no commits, so the undecidable side is the case
-here:
+a review does not count unless `canon migrate` can show it is still current and
+pins it to what the evidence says. A fixture repository has no commits of its own to review against, so the
+cannot-check side is the case here:
 
 | Situation | Case | What a consumer sees |
 |---|---|---|
-| Pre-0.15 review, pinned commit not in the clone (fake sha) | `gate-check-unmigrated-review-needs-migrate` | `subject status … verifying` exits 1 (`unreviewed-promotion`: predates 0.23 review pinning) and `gate check` prints an advisory naming `canon migrate`; after `canon migrate` (which pins it as the scenario stands and says how many could not be checked) the transition and the gate exit 0 |
+| Pre-0.15 review, pinned commit not in the repository (fake sha) | `gate-check-unmigrated-review-needs-migrate` | `canon migrate` lists the review as `cannot check`, leaves it as it is and migrates the ledger; the review does not count |
 
 The current and stale decisions of a migration, and the pre-0.15 reviews read
 out of git history, need real commits and are pinned by

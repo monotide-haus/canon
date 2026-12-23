@@ -1036,7 +1036,7 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
             );
         }
     };
-    let approved_at = match crate::timestamp::parse_date_time(approved_at) {
+    let approved_at = match canon_model::timestamp::parse_date_time(approved_at) {
         Ok(value) => value,
         Err(error) => {
             return ExitCode::from(crate::cli_error::failed("STRATEGY_ARGUMENT_INVALID", format!("invalid --approval-at timestamp: {error}")).hint(atip::Hint::text("`canon schema strategies.rollback` lists the accepted arguments and their forms")).emit("canon strategies rollback", json));

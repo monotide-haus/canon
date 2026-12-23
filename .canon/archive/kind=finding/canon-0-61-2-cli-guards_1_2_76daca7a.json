@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "PlanReviewGuards",
+    "role": "reviewer",
+    "session_id": "01a29d53-cd71-7242-afbb-67697c4126cb"
+  },
+  "at": "2026-12-22T12:03:09.889724523Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-2-cli-guards",
+  "code_tree": "3b81b2600c6bc8ff9553eedb205af69936d935bc",
+  "digest": "sha256:105bf82eb2b3c6b10d429f98c33143c30b7f409f02627f44aa0ffc24806cf74a",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MAENG1AP8T32DC84WC2P8GVH",
+  "reviewed_sha": "156ee0fdae0e0ea3e80f96cdff6bde5a5a534443",
+  "reviewer": "PlanReviewGuards",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "summary": "P3 assumption 'a scale level that selects only one branch does not lift the refusal': with workflows.required and levels that each select one branch, a change can finish, yet the new version is refused (the title says 'no change can finish'). The ways out are skippable, which also lets the selecting level skip the step, or a join. Fix: say this cost in the assumption, or lift the refusal when required is set and no level selects two of the branches.",
+  "worktree_dirty": false
+}

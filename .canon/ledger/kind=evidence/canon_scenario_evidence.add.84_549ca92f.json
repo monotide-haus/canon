@@ -1,0 +1,42 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a2a01e-55c0-705b-8bec-d301b9af2f6d"
+  },
+  "at": "2026-12-23T00:07:25.241859107Z",
+  "attachments": [
+    {
+      "case": "evidence_attach::tests::evidence_add_84_all_cases_binds_every_case",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-0614-evidence.xml",
+      "sha256": "9345792905671c73d0d4fca15b40793bba33b15cf4e1f53be1ad08b4d6483c4f"
+    },
+    {
+      "case": "evidence_add_84_a_task_report_without_a_scenario_binds_every_case",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-0614-evidence.xml",
+      "sha256": "9345792905671c73d0d4fca15b40793bba33b15cf4e1f53be1ad08b4d6483c4f"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "e9fddce00d1615c9f562443cfd3e4a11392866ea",
+  "digest": "sha256:ff552a49496c25d54b13b6ff406750ec392a6a3bea9c24992a67d065d269654a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast -E <the tests of these scenarios> on 569c396c2: 165 tests run: 165 passed, 4089 skipped"
+  },
+  "evidence_sha": "569c396c2c3f19598edfbb4ece115b126b44e4cd",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 3760,
+  "scenario_id": "evidence.add.84",
+  "schema": 3,
+  "staging_id": "a6badcd8",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

@@ -31,7 +31,8 @@ escalation to the human. The team rule is three rounds per stage, then the open 
 
 ```yaml
 reviews:
-  max_rounds: 3   # an integer of at least 1; the one key of the section
+  max_rounds: 3        # an integer of at least 1; required
+  since: 2026-12-22    # optional (0.61.5): the cap's start time
 ```
 
 - Rounds count per change and per stage. The plan stage is the change's plan reviews (`canon reviews brief --round`)
@@ -43,16 +44,25 @@ reviews:
   `BACKWARD`. A plan review may repeat the highest plan round only for a brief digest already reviewed at it; a finding
   may always repeat it. Nothing is written.
 - `--escalation <ref>` lets an over-cap round through and is stored with the actor (`plan.escalation` on the plan
-  review, `escalation` on the finding; `canon findings close` keeps it). `ref` is one line: `guillotine#<digits>`,
-  `MEM-<id>` or an `https://` URL; canon stores the claim and does not judge what it points at. Any other shape is
+  review, `escalation` on the finding; `canon findings close` keeps it). `ref` is one line: the decision ticket
+  `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL (the `guillotine#<digits>` of an older
+  record is still read); canon stores the claim and does not judge what it points at. Any other shape is
   `ESCALATION_SHAPE`; an escalation for a round within the cap, or without a cap, is `ESCALATION_UNNEEDED`. A backward
   round is never lifted.
 - `canon gate check` reports `review-round-cap` for each over-cap round of an open change (not deferred, dropped or
   shipped) that no escalated record at that round or later covers, subject `<change>#plan.<round>` or
   `<change>#code.<round>`. `canon subjects move --to shipped` refuses it (`SUBJECT_INVALID`, reason `REVIEW_ROUND_CAP`),
   and a status override does not waive it.
-- A malformed section (`reviews: null`, `reviews: {}`, `max_rounds` that is not a whole number of at least 1, an unknown
-  key) is one `review-round-cap` violation, and the two write commands refuse with `CONFIG_INVALID` reason `POLICY`, as
+- `since` gives the cap a start time, for a repository that sets a cap after it has recorded rounds. It takes a date (00:00
+  UTC of that day) or an RFC 3339 time with `Z` or an offset. Only a round recorded at or after it can break the cap.
+  The limit of a stage is then the larger of `max_rounds` and one past the highest round recorded before the start: with a
+  cap of 3, a stage at round 2 ends at 3, one at 3 ends at 4 and one at 5 ends at 6. The write commands, the gate and the
+  delegation hints all use that limit, and each refusal says how it was reached. A round's time is when its record was
+  first written, as its writer recorded it; closing a finding does not move it. Moving `since` later gives every stage a
+  new last round, and like every policy edit it needs the human's approval again. `canon init` does not write it. A canon
+  before 0.61.5 reads the key as a malformed section.
+- A malformed section (`reviews: null`, `reviews: {}`, `max_rounds` that is not a whole number of at least 1, a `since`
+  that names no time or a time later than now, an unknown key) is one `review-round-cap` violation, and the two write commands refuse with `CONFIG_INVALID` reason `POLICY`, as
   they do for a `policy.yaml` that does not parse.
 - Without the section nothing is capped and no round is checked. The write commands read the working-tree policy
   whatever its approval state.
@@ -67,7 +77,7 @@ delegation:
   - approver: Alex Rivera       # who delegates: the <who> of the delegated Approved: line
     to: orchestrator            # one canon role (planner, implementer, reviewer, orchestrator)
     acts: [brief-approve]       # the one act of this release
-    requires: clean-plan-review # the one condition of this release; the key is required
+    requires: clean-plan-review # or approver-reading (0.61.3); the key is required
     untouched: [deletion, contact, hands, money]  # optional (0.53): the brief's `touches` holds none of these
     kinds: [feature, chore]     # optional (0.53): the brief's kind
     when: {cel: '"payments" in record.subject_ids'}  # optional (0.53): over the brief's `Change` record
@@ -85,6 +95,26 @@ so the delegation stops until a human runs `canon policy approve`; `canon briefs
 along with a brief (`policyHeld` names it). `canon init` writes no entry, only a commented example. To withdraw a
 delegation, delete the entry and run `canon policy approve`; an `Approved:` line already written stays.
 
+### `requires: approver-reading` (0.61.3)
+
+Under this value the approver's own reading of the brief is enough: no plan review is needed, and one call approves.
+
+```bash
+canon briefs get add-login --body
+canon briefs approve add-login --as orchestrator --actor lead-1 --session lead-session --delegated --note "Read it. It matches the design." --digest add-login=sha256:0123456789abcdef
+```
+
+- `--note` holds the approver's own words and is required (`APPROVAL_INVALID` without it). Under `clean-plan-review` the words are
+  canon's, and `--note` is refused.
+- A plan review is still taken when a team wants one. When the latest one of the brief as it is now says `revise`, or a blocker finding
+  of one is open, the approval goes through and warns with `BRIEF_APPROVED_OVER_REVIEW`; the finding stays open.
+- The scope, the approved policy and the author records are judged as under `clean-plan-review`: the actor and the session that wrote
+  any version of the brief are refused (`SELF_APPROVAL`).
+- The `Approved:` line says `after own reading` where it otherwise names the review. In JSON, `requires` says which condition the
+  approval rests on, and `reviewId` is present only with a review.
+- canon before 0.61.3 reads the value as an invalid entry, which gives no authority. Upgrade every host that works in the repository
+  first, then change the policy and approve it.
+
 ### The scope of a `delegation:` entry (0.53)
 
 The scope keys limit which briefs an entry takes. An entry with none takes every brief, as in 0.52.1, and writes the same `Approved:`
@@ -95,8 +125,12 @@ key the entry has.
   of them. Outside it the reason is `SCOPE_KINDS`.
 - `untouched`: a non-empty list of `deletion`, `contact`, `hands` and `money`; the brief's frontmatter `touches` (a list of the same four
   values, written by the planner and checked against the brief by the independent plan reviewer; `touches: []` says none of them)
-  must hold none of them. A brief with no `touches` key is outside the entry (`SCOPE_UNDECLARED`): add the key, which changes the brief,
-  so it needs a new plan review. A `touches` that holds a listed value is `SCOPE_UNTOUCHED`: a human approves that brief.
+  must hold none of them. A brief with no `touches` key is outside the entry (`SCOPE_UNDECLARED`): add the key. It is outside the
+  brief's contract, so a plan review stands, but one that read no `touches` does not accept the declaration: an independent
+  reviewer records a new plan review, or, once the brief has been approved, a human approves it. A `touches` that holds a listed
+  value is `SCOPE_UNTOUCHED`: a human approves that brief. Approving reviews and approvals record the `touches` they read, and
+  dropping a value later does not release it (nor a workflow trigger that reads a path): once a person or delegate approved,
+  only a new approval accepts a changed list; before that, a new approving plan review does.
 - `when`: a mapping with the one key `cel`, an expression of canon's one CEL dialect over the brief's latest `Change` record. Read
   `record.change_id` and `record.subject_ids` only: `title`, `summary` and `status` are the text of the day the change was imported and
   go stale when the brief is edited. The entry is invalid when the expression does not compile. At approval, an expression that is false,
@@ -113,11 +147,11 @@ changes the policy's digest, so the owner runs `canon policy approve` again befo
 
 A delegation lets an agent approve a brief that another session reviewed, so two parties stand behind the approval. Since 0.56 the
 author is a third party to it too. canon keeps who wrote each brief in `.canon/changes/<slug>/authors.jsonl`, one line per author
-record `{actor, session, digest, at}`: the brief's approval digest (the digest without its `Approved:` lines) and the time. The file sits beside
-`brief.md`, so the brief's digest does not move when a record is added; in remote mode it is a record file of the records commit.
+record `{actor, session, digest, at}`: the brief's approval digest (the digest of its contract, what an approval binds) and the
+time. The file sits beside `brief.md`, so the brief's digest does not move when a record is added; in remote mode it is a record file of the records commit.
 
 - `canon changes create --actor <id> --session <id>` writes the first record, and `canon briefs attribute <slug> --actor <id> --session <id>`
-  appends one when the brief's digest differs from the last record's (nothing otherwise). Both take `--actor` (or `CANON_ACTOR`),
+  appends one when the last record no longer stands for the brief's contract (nothing otherwise). Both take `--actor` (or `CANON_ACTOR`),
   required, and `--session` (or `CANON_SESSION`). The session defaults to the variable the harness sets (`PI_SESSION_ID`, else
   `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`; the first one set wins), and an explicit `--session` or `CANON_SESSION` that
   differs from it is `INPUT_INVALID`, so a session cannot record under another session's id by mistake. Without an actor, or without a
@@ -133,7 +167,7 @@ record `{actor, session, digest, at}`: the brief's approval digest (the digest w
   that an independent reviewer records a new plan review.
 - The order is: `UNATTRIBUTED`, `SELF_APPROVAL` (it needs no review, so an author is told at once), `NO_REVIEW`, `REVIEW_REVISE`,
   `SAME_ACTOR`, `SELF_REVIEW`, `OPEN_BLOCKER`.
-- A brief whose current digest no record carries is refused with `UNATTRIBUTED`, read right after the policy conditions. It was edited
+- A brief whose contract no record carries is refused with `UNATTRIBUTED`, read right after the policy conditions. It was edited
   without `canon briefs attribute`, or the change was created before 0.56 and has no record. A line of `authors.jsonl` that does not
   parse (a merge conflict, a truncated write) is `UNATTRIBUTED` too, naming the line: a lost author cannot approve, and `canon briefs
   attribute` cannot repair it, so the line is fixed or removed in the file. `canon briefs get` and `canon status` show `UNATTRIBUTED`
@@ -203,7 +237,7 @@ loop). `canon briefs approve` records both in one call. `canon policy
 approve` is a human's decision: with a role declared (`--as` or `CANON_ROLE`)
 it is refused with `ACTOR_DENIED` (exit 2, not retryable) unless it records the
 answer the human gave in the conversation: show them `.canon/policy.yaml`, ask,
-and on an explicit approval run it (the steps are in `canon skills get role-planner`) with `--relayed-via <tool>`, `--relay-ref <source>`, `--actor`,
+and on an explicit approval run it (the steps are in `canon skills get role-planner`) with `--relayed-via <tool>`, `--relay-ref <source>` (`GT-<number>` when the answer was given on a decision ticket), `--actor`,
 `--approver` and `--note` (their name and words); the file then carries `on_behalf_of` and `quoted_from` (plus `relay`
 with role, actor, tool). The human may run it themselves, for a policy-only change
 or after the brief answer, supplying `--approver` and `--note`. It

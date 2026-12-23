@@ -232,7 +232,7 @@ usage: canon retrieve --for-role <ROLE> (--regime <KEY> | --domain <NAME>) [--su
 canon retrieve --for-role reviewer --domain dev --top 20 --json
 ```
 ```text
-# Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only
+# Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only
 usage: canon roadmap check [--strict]
 ```
 ```bash
@@ -449,7 +449,9 @@ canon evidence add --input '[{"scenario":"auth.login.01","class":"test-run","ref
 7. **After a fix or a chore, record again only where the code changed.**
    A blocker the reviewer closed `fixed` is not done until the scenarios it
    names (the whole suite when it names none) have evidence newer than the
-   close. An approved chore asks for new evidence only on the scenarios whose
+   close. A blocker of a brief review that names no scenario is the exception:
+   the gate names `canon reviews brief`, another session's approving review of
+   the brief settles it, and you record nothing. An approved chore asks for new evidence only on the scenarios whose
    latest evidence was recorded on a different `codeTree` than the current
    code (`code.exclude` in `canon.yaml` decides what is not code; the default
    is `docs/**` and `*.md`). A docs-only chore needs its change-level review
@@ -464,7 +466,7 @@ canon evidence add --input '[{"scenario":"auth.login.01","class":"test-run","ref
    scenario whose gap was accepted needs the human to accept again once new
    evidence says something different.
    A scenario whose own brief the human has not answered (not approved,
-   changed after its approval, or in the 0.30 format) is skipped by that
+   its contract changed after the approval, or in the 0.30 format) is skipped by that
    batch, not refused: the batch exits 0, records the rest, and names each
    skipped scenario with its brief in `data.briefSkipped` and a
    `BRIEF_SCENARIO_SKIPPED` warning. Report those briefs to whoever

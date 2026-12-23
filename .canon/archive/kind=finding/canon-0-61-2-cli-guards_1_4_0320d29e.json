@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "PlanReviewGuards",
+    "role": "reviewer",
+    "session_id": "01a29d53-cd71-7242-afbb-67697c4126cb"
+  },
+  "at": "2026-12-22T12:03:14.033798287Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-2-cli-guards",
+  "code_tree": "3b81b2600c6bc8ff9553eedb205af69936d935bc",
+  "digest": "sha256:dc6108f9d53f1f3fdd67e711cb91b54fb45a8f5fcfd666689afc1b22e1039da4",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MAENG1AP8T32DC84WC2P8GVH",
+  "reviewed_sha": "156ee0fdae0e0ea3e80f96cdff6bde5a5a534443",
+  "reviewer": "PlanReviewGuards",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "summary": "P3 F2 step 3 and acceptance 'every option argument in canon schema states a spelling': canon schema skills.list lists the reserved arguments limit, cursor and all by name only, with no object to hold the extension member. Their spelling equals the name, so no user is misled. Fix: except arguments the tool contract lists by name, or have canon define them.",
+  "worktree_dirty": false
+}

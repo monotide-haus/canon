@@ -321,7 +321,7 @@ pub enum Command {
         #[command(subcommand)]
         action: WorkflowCommand,
     },
-    /// Validate declarative roadmap (spec/roadmap.json v2) and repository status snapshot (spec/status.json v3)
+    /// Validate the declarative roadmap (spec/roadmap.json v2) and, when `roadmap.status_path` names one, a status snapshot (v3)
     #[command(
         name = "roadmap",
         after_help = "Examples:\n  canon roadmap check\n  canon roadmap check --strict --json"
@@ -601,5 +601,43 @@ impl std::ops::Deref for RepoArgs {
             Some(dir) => dir.clone(),
             None => crate::context::discover_repo_root(),
         })
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests_support {
+    /// What every command that declares `--<long>` reads `given` as, by command path, sorted.
+    pub(crate) fn values_of(long: &str, given: &str) -> Vec<(String, String)> {
+        fn walk(
+            node: &clap::Command,
+            path: &[&str],
+            long: &str,
+            given: &str,
+            out: &mut Vec<(String, String)>,
+        ) {
+            for arg in node
+                .get_arguments()
+                .filter(|arg| arg.get_long() == Some(long))
+            {
+                let id = arg.get_id().as_str();
+                let value = clap::Command::new("probe")
+                    .arg(arg.clone())
+                    .try_get_matches_from(["probe".to_string(), format!("--{long}={given}")])
+                    .expect("the value parses")
+                    .get_one::<String>(id)
+                    .cloned()
+                    .expect("a string value");
+                out.push((path.join(" "), value));
+            }
+            for sub in node.get_subcommands() {
+                let mut path = path.to_vec();
+                path.push(sub.get_name());
+                walk(sub, &path, long, given, out);
+            }
+        }
+        let mut out = Vec::new();
+        walk(&super::command(), &[], long, given, &mut out);
+        out.sort();
+        out
     }
 }

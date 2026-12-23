@@ -5,8 +5,9 @@
 //!
 //! - a blocker finding closed `fixed` (trigger: when it was closed `fixed`); that
 //!   half lives in the gate's `require_review` rule
-//!   ([`canon_gate::review_gate::fixed_blockers`]) and keeps blocking
-//!   under `block_on_findings`;
+//!   ([`canon_gate::review_gate::FixedBlocker::waits`]) and keeps blocking
+//!   under `block_on_findings`. One that a brief review raised can wait for a
+//!   brief review instead ([`brief_waits`], [`crate::brief_findings`]);
 //! - an approved chore change on the subject (trigger: its approval time,
 //!   [`crate::brief::approved_at`]); this half needs the change's
 //!   `brief.md`, so it is read here, from the repo.
@@ -47,13 +48,17 @@ use canon_gate::freshness::{
     latest_evidence, scenario_evidence, scenarios_without_evidence_after_on_code,
 };
 use canon_gate::review_gate::{
-    active_require_review, batch_commands, change_review_gap, fixed_blockers, is_reverify,
+    active_require_review, batch_commands, brief_review_step, change_review_gap, is_reverify,
     is_scoped_reverify, reverify_remedy, reverify_scenarios, scoped_reverify_remedy,
+    waiting_blockers, BriefStep, Waits,
 };
 use canon_gate::spec_coverage::subject_change_ids;
 use canon_gate::{FailureClass, GateContext, Violation};
-use canon_model::{ChangeId, Scenario, SpecDigest, Subject, SubjectStatus};
+use canon_ingest::contract::Standing;
+use canon_model::{ChangeId, Review, Scenario, Subject, SubjectStatus};
 use chrono::{DateTime, SecondsFormat, Utc};
+
+use crate::brief_bind::Judge;
 
 /// What a re-verification gap waits on.
 #[derive(Debug, Clone)]
@@ -229,8 +234,8 @@ struct ChoreApproval {
     change: ChangeId,
     /// When it was approved.
     at: DateTime<Utc>,
-    /// The digest of its brief as it reads now.
-    digest: SpecDigest,
+    /// Its brief as it reads now.
+    text: String,
     /// The code tree the approval recorded (0.37); `None` for an approval
     /// from before 0.37 or one written with no git commit.
     tree: Option<String>,
@@ -247,8 +252,8 @@ impl ChoreApproval {
 }
 
 /// The approved chore changes among `subject`'s adopted changes, each with
-/// its approval time, the code tree the approval recorded and the digest of
-/// its brief as it reads now. A chore whose brief is not approved (or whose
+/// its approval time, the code tree the approval recorded and its brief as
+/// it reads now. A chore whose brief is not approved (or whose
 /// approval line carries no readable time) triggers nothing.
 fn chore_approvals(repo: &Path, ctx: &GateContext, subject: &Subject) -> Vec<ChoreApproval> {
     subject_change_ids(ctx, subject)
@@ -256,15 +261,15 @@ fn chore_approvals(repo: &Path, ctx: &GateContext, subject: &Subject) -> Vec<Cho
         .filter_map(|change| {
             let text = std::fs::read_to_string(crate::brief::canon_brief(repo, &change)?).ok()?;
             if !crate::brief_check::is_chore(&text)
-                || !crate::brief::approval_in(repo, &change, &text).approved()
+                || !crate::brief::approval_in(repo, &ctx.change_states, &change, &text).approved()
             {
                 return None;
             }
-            let head = crate::change_state::approved_head(repo, &change)?;
+            let head = crate::change_state::approved_head(&ctx.change_states, &change)?;
             Some(ChoreApproval {
                 change,
                 at: head.envelope.at,
-                digest: crate::brief::brief_spec_digest(&text),
+                text,
                 tree: head.code_tree,
             })
         })
@@ -298,12 +303,11 @@ const PATHS_SHOWN: usize = 3;
 /// when a subject with an approved chore needs it (`git add -A` over the
 /// work tree is the cost). Errors (no git work tree) read as `None`, the
 /// same as [`crate::git_rev::code_tree`] failing for the time-rule-only case.
-/// It also holds, once and only when a code scope asks, the working tree's code
-/// in a scratch object directory, and each comparison of an evidence record's
-/// code with it (0.38).
+/// It holds the working tree's code in a scratch object directory, so the tree
+/// id and a code scope's comparisons of an evidence record's code with it
+/// (0.38) come from the one reading of the work tree.
 #[derive(Debug)]
 pub struct CodeTreeMemo {
-    tree: std::cell::OnceCell<Option<String>>,
     differ: std::cell::OnceCell<Option<crate::git_rev::TreeDiffer>>,
     changed: std::cell::RefCell<std::collections::HashMap<(String, String), Changed>>,
     files: std::cell::OnceCell<Option<Vec<String>>>,
@@ -314,7 +318,6 @@ impl CodeTreeMemo {
     /// A memo that computes the tree on first use.
     pub fn lazy() -> Self {
         Self {
-            tree: std::cell::OnceCell::new(),
             differ: std::cell::OnceCell::new(),
             changed: std::cell::RefCell::default(),
             files: std::cell::OnceCell::new(),
@@ -322,19 +325,9 @@ impl CodeTreeMemo {
         }
     }
 
-    /// A memo for a tree the command already computed.
-    pub fn known(tree: Option<String>) -> Self {
-        Self {
-            tree: std::cell::OnceCell::from(tree),
-            ..Self::lazy()
-        }
-    }
-
     /// The code tree now, computed on first use.
     pub fn get(&self, repo: &Path) -> Option<&str> {
-        self.tree
-            .get_or_init(|| crate::git_rev::code_tree(repo, None).ok().map(|c| c.tree))
-            .as_deref()
+        self.differ(repo).map(crate::git_rev::TreeDiffer::tree)
     }
 
     fn differ(&self, repo: &Path) -> Option<&crate::git_rev::TreeDiffer> {
@@ -383,18 +376,23 @@ impl CodeTreeMemo {
 /// Whether `change` is an approved chore whose approval recorded the code tree
 /// that is the current code tree (0.37): `canon status` says so on the chore's
 /// line. The tree is computed only for an approval that recorded one.
-pub fn tree_unchanged(repo: &Path, code_tree: &CodeTreeMemo, change: &ChangeId) -> bool {
+pub fn tree_unchanged(
+    repo: &Path,
+    ctx: &GateContext,
+    code_tree: &CodeTreeMemo,
+    change: &ChangeId,
+) -> bool {
     let Some(text) =
         crate::brief::canon_brief(repo, change).and_then(|path| std::fs::read_to_string(path).ok())
     else {
         return false;
     };
     if !crate::brief_check::is_chore(&text)
-        || !crate::brief::approval_in(repo, change, &text).approved()
+        || !crate::brief::approval_in(repo, &ctx.change_states, change, &text).approved()
     {
         return false;
     }
-    let Some(head) = crate::change_state::approved_head(repo, change) else {
+    let Some(head) = crate::change_state::approved_head(&ctx.change_states, change) else {
         return false;
     };
     let Some(recorded) = head.code_tree.as_deref() else {
@@ -588,6 +586,27 @@ fn multi_root(repo: &Path) -> bool {
     crate::inventory::load_spec_roots(&repo.join("canon.yaml")).is_ok_and(|roots| roots.len() > 1)
 }
 
+/// Whether the brief pin of a chore's sign-off stands for the brief `text`
+/// (0.62): its contract is the one the review read. When not, what changed,
+/// or why a 0.61 pin's text cannot be had.
+fn pin_stands(judge: &Judge, review: &Review, text: &str) -> Result<(), String> {
+    let Some(pins) = &review.pins else {
+        return Err("it pins no brief".to_string());
+    };
+    match judge.standing(
+        pins.scenario_digest.as_str(),
+        review.brief_read.as_ref(),
+        text,
+    ) {
+        Standing::Stands { .. } => Ok(()),
+        Standing::Changed(changes) => Err(format!("its brief changed since the review: {changes}")),
+        Standing::Unrecoverable => Err(format!(
+            "its brief changed since the review, and {}",
+            crate::brief_bind::unrecoverable(judge.shallow())
+        )),
+    }
+}
+
 /// The approved chore changes of `subject` that lack a qualifying
 /// change-level review (0.23 D5), each with why. Only when
 /// `require_review` is active and covers `shipped`: a repo with no review
@@ -621,11 +640,16 @@ pub fn chore_review_gaps(
             } else {
                 None
             };
+            let judge = Judge::new(repo, &approval.change);
+            let stands = |review: &Review| -> Result<(), String> {
+                let judge = judge.as_ref().map_err(|e| e.message().to_string())?;
+                pin_stands(judge, review, &approval.text)
+            };
             change_review_gap(
                 ctx,
                 subject,
                 &approval.change,
-                &approval.digest,
+                &stands,
                 rr.distinct_actor,
                 on_tree,
             )
@@ -669,9 +693,10 @@ fn reviewed_scenario_by_scenario_since(
         })
 }
 
-/// Every unmet trigger of `subject`, for `canon status`: the chore
-/// triggers and, when `require_review.block_on_findings` is on, the
-/// fixed blockers on its changes.
+/// Every unmet trigger of `subject` that asks for evidence, for `canon
+/// status`: the chore triggers and, when `require_review.block_on_findings`
+/// is on, the fixed blockers on its changes that wait for evidence (the ones
+/// that wait for a brief review are [`brief_waits`]).
 pub fn gaps(
     repo: &Path,
     ctx: &GateContext,
@@ -680,41 +705,63 @@ pub fn gaps(
 ) -> Vec<Gap> {
     let mut gaps = chore_gaps(repo, ctx, code_tree, subject);
     if active_require_review(ctx).is_some_and(|(rr, _)| rr.block_on_findings) {
-        let changes = subject_change_ids(ctx, subject);
-        for fixed in fixed_blockers(ctx)
-            .into_iter()
-            .filter(|f| changes.contains(&f.finding.change_id))
-        {
-            let scenarios: Vec<(String, String)> = fixed
-                .unmet(ctx, &subject.subject_id)
-                .into_iter()
-                .map(|s| {
-                    (
-                        s.project_id.as_str().to_string(),
-                        s.scenario_id.as_str().to_string(),
-                    )
-                })
-                .collect();
-            if !scenarios.is_empty() {
-                let f = fixed.finding;
-                gaps.push(Gap::new(
-                    repo,
-                    ctx,
-                    format!(
-                        "blocker finding {}#{}.{} was closed fixed",
-                        f.change_id.as_str(),
-                        f.round,
-                        f.seq
-                    ),
-                    fixed.closed,
-                    scenarios,
-                    fixed.is_scoped(),
-                    None,
-                ));
-            }
+        for (fixed, waits) in waiting_blockers(ctx, subject) {
+            let Waits::Evidence(unmet) = waits else {
+                continue;
+            };
+            gaps.push(Gap::new(
+                repo,
+                ctx,
+                format!("blocker finding {} was closed fixed", fixed.id()),
+                fixed.closed,
+                unmet
+                    .into_iter()
+                    .map(|(project, id)| (project.to_string(), id.to_string()))
+                    .collect(),
+                fixed.is_scoped(),
+                None,
+            ));
         }
     }
     gaps
+}
+
+/// A blocker closed `fixed` that waits for a brief review, for `canon status`.
+#[derive(Debug, Clone)]
+pub struct BriefWait {
+    /// `<change>#<round>.<seq>`, as `canon gate check` names it.
+    pub finding: String,
+    pub step: BriefStep,
+}
+
+/// The blockers on `subject`'s changes that wait for a brief review, when
+/// `require_review.block_on_findings` is on.
+pub fn brief_waits(ctx: &GateContext, subject: &Subject) -> Vec<BriefWait> {
+    if active_require_review(ctx).is_none_or(|(rr, _)| !rr.block_on_findings) {
+        return Vec::new();
+    }
+    waiting_blockers(ctx, subject)
+        .into_iter()
+        .filter_map(|(fixed, waits)| match waits {
+            Waits::BriefReview(step) => Some(BriefWait {
+                finding: fixed.id(),
+                step,
+            }),
+            Waits::Evidence(_) => None,
+        })
+        .collect()
+}
+
+/// The brief review steps `violations` name, each once: what a refused
+/// `canon subjects move` hints for the blockers that wait for one.
+pub fn brief_review_hints<'a>(violations: impl IntoIterator<Item = &'a Violation>) -> Vec<String> {
+    let mut hints: Vec<String> = Vec::new();
+    for step in violations.into_iter().filter_map(brief_review_step) {
+        if !hints.iter().any(|known| known == step) {
+            hints.push(step.to_string());
+        }
+    }
+    hints
 }
 
 /// The `verifying → shipped` violations of the chore trigger: one
