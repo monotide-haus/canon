@@ -593,6 +593,6 @@ mod tests {
             server_settings(old).unwrap(),
             "# ours\nstorage:\n  mode: local # was local\n  attachments: git\nspecs:\n  roots:\n    - id: root\n      root: .canon/specs\n"
         );
-        assert!(server_settings("storage: {mode: remote}\n").is_err());
+        server_settings("storage: {mode: remote}\n").unwrap_err();
     }
 }

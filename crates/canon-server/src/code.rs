@@ -32,9 +32,9 @@ const GITHUB: &str = "https://github.com";
 /// How long a fetch for one request may take; with canon's own 60 s a client waits less than two minutes.
 const FETCH: Duration = Duration::from_secs(45);
 /// How long the first fetch of a repository may take.
-pub(crate) const FIRST_FETCH: Duration = Duration::from_secs(1800);
+pub(crate) const FIRST_FETCH: Duration = Duration::from_mins(30);
 /// How often [`Code::keep_fresh`] asks for new branch tips.
-const FRESH: Duration = Duration::from_secs(60);
+const FRESH: Duration = Duration::from_mins(1);
 
 /// A user name and a secret for the code host.
 #[derive(Clone)]
