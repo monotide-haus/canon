@@ -1303,6 +1303,30 @@ def timeout_errors(text: str, workflow: str) -> list[str]:
     return errors
 
 
+STATUS_FUNCTION = re.compile(r"\b(?:always|cancelled|failure)\(\)")
+
+
+def silent_skip_errors(text: str, workflow: str) -> list[str]:
+    """A job whose `if` calls no status function is skipped when any job above it, not only one it names in `needs`, was skipped or
+    failed. A job with a status function runs past such a job, so what waits for it needs one too: else it is skipped although all
+    it waits for is green. 0.62.0's suite passed and left no record that way."""
+    jobs = {name: _job_block(text, name) for name in _job_names(text)}
+    guarded = {name for name, job in jobs.items() if STATUS_FUNCTION.search(_field(job, "if") or "")}
+
+    def above(name: str, seen: set[str]) -> set[str]:
+        for parent in _needs(jobs.get(name, "")) - seen:
+            seen.add(parent)
+            above(parent, seen)
+        return seen
+
+    return [
+        f"{workflow}: job `{name}` waits for `{sorted(past)[0]}`, which runs past a skipped or failed job, and calls no status function in its `if`: "
+        "GitHub skips it with that job; write `!cancelled() && ...`"
+        for name in jobs
+        if name not in guarded and (past := above(name, set()) & guarded)
+    ]
+
+
 # ---------------------------------------------------------------------------
 # 0.44 build once: build-native.yml is the one place anything is compiled; publish.yml fetches the artifacts of its run
 # (`fetch-build`), checks them against the attested manifest and uploads them again for its own jobs.
@@ -2384,6 +2408,7 @@ def main(argv: list[str] | None = None) -> int:
     workflow_texts = {"build-native.yml": build_text, "publish.yml": publish_text, **other_texts}
     for name, text in workflow_texts.items():
         ERRORS.extend(timeout_errors(text, name))
+        ERRORS.extend(silent_skip_errors(text, name))
     for name in ("build-native.yml", "publish.yml", "test.yml", "pr-guard.yml"):
         ERRORS.extend(runner_label_errors(workflow_texts[name], name))
     for name in ("build-native.yml", "publish.yml"):

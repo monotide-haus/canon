@@ -1158,7 +1158,9 @@ jobs:
   suite:
     name: Full suite passed
     needs: [plan, rust, offline, witness, clippy, atip, bench-shape, audit, launcher, platformer]
-    if: ${{ needs.plan.outputs.suite == 'run' }}
+    # Without a status function GitHub skips this job when any job above it, however far, was skipped or failed: `scope` is
+    # skipped in every full run, and `corpus` may be red while the records are still being written. The first step judges the needs.
+    if: ${{ !cancelled() && needs.plan.outputs.suite == 'run' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
