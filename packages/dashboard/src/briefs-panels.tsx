@@ -13,7 +13,7 @@ function ApprovedPanel({ title, entries }: { title: string; entries: Entry[] }) 
   const titleId = useId();
   if (entries.length === 0) return null;
   return (
-    <section aria-labelledby={titleId}>
+    <section aria-labelledby={titleId} className="p-2">
       <Card>
         <CardHeader>
           <CardTitle className="font-semibold">

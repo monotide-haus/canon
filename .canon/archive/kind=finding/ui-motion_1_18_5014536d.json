@@ -1,0 +1,33 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "reviewer-ui-399",
+    "role": "reviewer"
+  },
+  "at": "2026-12-23T16:57:02.943678931Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "ui-motion",
+  "code_tree": "d23c63df388938c4f844e766a34a1c793d32b002",
+  "digest": "sha256:7b74195f77ac93e5103988ea7955cb749db4d2e7632c8f4a8c6c5cfcb49755d2",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "  \"website.motion.17: in a browser without the CSS features everything opens and closes as before\",",
+    "prefix": "ose();\n  },\n  PLAYED,\n);\n\ntest(\n",
+    "suffix": "\n  async () => {\n    const isSho"
+  },
+  "file_ref": "packages/website/test/browser.test.ts:334",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "6e2a168b863fae500e34ee98a75ebc9588116c0b",
+  "reviewer": "reviewer-ui-399",
+  "round": 1,
+  "scenario_ids": [
+    "website.motion.17"
+  ],
+  "schema": 3,
+  "seq": 18,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "Not signed: 'a search shows its results' is not shown; the test waits for the count message's text and never checks that the count or any result is visible.",
+  "worktree_dirty": false
+}
