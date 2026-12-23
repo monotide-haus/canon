@@ -1,0 +1,36 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "implementer-1",
+    "role": "implementer"
+  },
+  "at": "2026-12-23T17:22:05.328377153Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "ui-motion",
+  "code_tree": "d23c63df388938c4f844e766a34a1c793d32b002",
+  "digest": "sha256:d418cf3719415f1f5b62d2e91ac79509f7a436cfedc87b75b0158c3149f9f0ee",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "  \"website.motion.11: a result that takes over a second arrives once, and one that is shown stays\",",
+    "prefix": "ose();\n  },\n  PLAYED,\n);\n\ntest(\n",
+    "suffix": "\n  async () => {\n    const page "
+  },
+  "file_ref": "packages/website/test/browser.test.ts:142",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "9b61a8b0bd0e07877c7f39efcececea3f8e8e619",
+  "resolution_sha": "2ef10f8f094300652d7b109c1ec10e414a9a1254",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "6e2a168b863fae500e34ee98a75ebc9588116c0b",
+  "reviewer": "reviewer-ui-399",
+  "round": 1,
+  "scenario_ids": [
+    "website.motion.11"
+  ],
+  "schema": 3,
+  "seq": 17,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "Not signed: 'each result fades in once' is not shown; part strength is required of some row only, so a result that appears whole, or is redrawn as a new element and fades again, passes.",
+  "worktree_dirty": false
+}

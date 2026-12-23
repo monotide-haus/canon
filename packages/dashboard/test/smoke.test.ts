@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Server } from "bun";
-import puppeteer, { type Browser, type KeyInput, type Page } from "puppeteer-core";
+import type { Browser, KeyInput, Page } from "puppeteer-core";
 import { PANELS } from "../src/panels";
 import type { SnapshotManifest } from "../src/snapshot";
 import type { SnapshotStatus } from "../src/status";
+import { launchBrowser } from "./browser";
 import { duckdbAvailable, queryJson, sqlLiteral } from "./duckdb-cli";
 
 // End-to-end proof of task 5.6 / design.md D4: the built app instantiates
@@ -49,24 +50,6 @@ const NO_SNAPSHOT: SnapshotStatus = {
 const LONG_FILE = "mart_trust_matrix.parquet";
 /** A browser launch and a first DuckDB-Wasm load are external-process latency. */
 const PAGE_TIMEOUT_MS = 60_000;
-
-function findChromeExecutable(): string {
-  const candidates = [
-    process.env.PUPPETEER_EXECUTABLE_PATH,
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-  ].filter((candidate): candidate is string => Boolean(candidate));
-  const found = candidates.find((candidate) => existsSync(candidate));
-  if (!found) {
-    throw new Error(
-      "no Chrome/Chromium executable found for the smoke test; set PUPPETEER_EXECUTABLE_PATH",
-    );
-  }
-  return found;
-}
 
 const servers: Server<undefined>[] = [];
 const scratch = mkdtempSync(join(tmpdir(), "canon-dashboard-smoke-"));
@@ -146,6 +129,19 @@ async function newPage(): Promise<{ page: Page; external: string[] }> {
 
 async function settled(page: Page, status: "ready" | "error" | "no-snapshot"): Promise<void> {
   await page.waitForSelector(`body[data-status='${status}']`, { timeout: 20_000 });
+  await still(page);
+}
+
+/** What a change on the page replaced has faded out and is gone, and no box glides to a new height. */
+async function still(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      !document.querySelector("[data-present='false']") &&
+      [...document.querySelectorAll("[data-slot='swap']")].every(
+        (box) => box.getAnimations().length === 0,
+      ),
+    { timeout: 5_000 },
+  );
 }
 
 /** Presses one of the page links and waits for the page it loads. */
@@ -162,7 +158,7 @@ const panelCount = (page: Page) => page.$$eval("[id^='panel-']", (panels) => pan
 
 /** What each panel shows, as the page draws it. */
 function readPanels(page: Page) {
-  return page.$$eval("main > section", (sections) =>
+  return page.$$eval("main section[id^='panel-']", (sections) =>
     sections.map((section) => ({
       id: section.id,
       title: section.querySelector("h2")?.textContent,
@@ -190,7 +186,7 @@ function readPanels(page: Page) {
 
 /** Each row of a narrow table: its name, and under it each folded label and value. */
 function readFolded(page: Page) {
-  return page.$$eval("main > section", (sections) =>
+  return page.$$eval("main section[id^='panel-']", (sections) =>
     sections.map((section) => ({
       headers: [...section.querySelectorAll("th")].map((th) => th.textContent),
       rows: [...section.querySelectorAll("tbody tr")].map((row) => {
@@ -241,19 +237,7 @@ function expectedRows(): string[][][] {
 }
 
 beforeAll(async () => {
-  browser = await puppeteer.launch({
-    executablePath: findChromeExecutable(),
-    headless: true,
-    args: [
-      "--no-sandbox",
-      "--disable-gpu",
-      // Every host but localhost routes through an unreachable proxy port
-      // — any accidental external request fails fast at the network
-      // layer instead of merely going unobserved.
-      "--proxy-server=http://127.0.0.1:1",
-      "--proxy-bypass-list=127.0.0.1,localhost",
-    ],
-  });
+  browser = await launchBrowser();
 }, PAGE_TIMEOUT_MS);
 
 afterAll(async () => {
@@ -482,7 +466,7 @@ test(
     expect(explained.length).toBeGreaterThan(0);
     /** Each panel that has the button: whether it is open, and the labels and explanations it shows. */
     const lists = () =>
-      page.$$eval("main > section", (sections) =>
+      page.$$eval("main section[id^='panel-']", (sections) =>
         sections.flatMap((section) => {
           const button = [...section.querySelectorAll("button")].find(
             (found) => found.textContent === "What the columns count",
@@ -507,13 +491,15 @@ test(
     const overflow = () =>
       page.evaluate(() => ({
         page: document.documentElement.scrollWidth - window.innerWidth,
-        pastCard: [...document.querySelectorAll("main > section dl *")].filter((box) => {
-          const edge = box.closest("section")!.getBoundingClientRect().right;
-          return [...box.getClientRects()].some((rect) => rect.right > edge);
-        }).length,
+        pastCard: [...document.querySelectorAll("main section[id^='panel-'] dl *")].filter(
+          (box) => {
+            const edge = box.closest("section")!.getBoundingClientRect().right;
+            return [...box.getClientRects()].some((rect) => rect.right > edge);
+          },
+        ).length,
       }));
     const tapAll = async () => {
-      for (const button of await page.$$("main > section button[aria-expanded]")) {
+      for (const button of await page.$$("main section[id^='panel-'] button[aria-expanded]")) {
         await button.tap();
       }
     };
@@ -574,8 +560,9 @@ test.skipIf(!duckdbAvailable())(
         count,
       );
     /** The rows drawn, whether any is clipped, and whether the table or the page scrolls sideways. */
-    const table = () =>
-      page.$eval(matrix, (panel) => ({
+    const table = async () => {
+      await still(page);
+      return page.$eval(matrix, (panel) => ({
         rows: [...panel.querySelectorAll("tbody tr")].map((row) => row.textContent ?? ""),
         // By role, not by the part's slot names, so a renamed slot cannot pass it.
         clipped: [...panel.querySelectorAll("[role='rowheader'], [role='gridcell']")].filter(
@@ -586,6 +573,7 @@ test.skipIf(!duckdbAvailable())(
           document.documentElement.scrollWidth - window.innerWidth,
         ),
       }));
+    };
     const shows = async (count: number, first: string, last: string) => {
       const found = await table();
       expect(found).toMatchObject({ clipped: 0, sideways: 0 });

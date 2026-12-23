@@ -1,32 +1,14 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { Server } from "bun";
-import { existsSync } from "node:fs";
-import puppeteer, { type Browser, type Page } from "puppeteer-core";
+import type { Browser, Page } from "puppeteer-core";
 import type { Brief, RelayedBrief } from "../src/briefs-render";
+import { launchBrowser } from "./browser";
 
 // The built briefs page (`dist/briefs.html`, so `bun run build` first) in a real browser, over a server that
 // keeps `/api/briefs` and `/api/briefs/approve` in memory. As in the smoke test, every host but localhost
 // routes through a closed port, and the browser comes from `PUPPETEER_EXECUTABLE_PATH` or a standard path.
 
 const DIST = new URL("../dist", import.meta.url).pathname;
-
-function findChromeExecutable(): string {
-  const candidates = [
-    process.env.PUPPETEER_EXECUTABLE_PATH,
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-  ].filter((candidate): candidate is string => Boolean(candidate));
-  const found = candidates.find((candidate) => existsSync(candidate));
-  if (!found) {
-    throw new Error(
-      "no Chrome/Chromium executable found for the briefs page test; set PUPPETEER_EXECUTABLE_PATH",
-    );
-  }
-  return found;
-}
 
 interface Api {
   list: () => Response | Promise<Response>;
@@ -50,16 +32,7 @@ beforeAll(async () => {
       return (await file.exists()) ? new Response(file) : new Response(null, { status: 404 });
     },
   });
-  browser = await puppeteer.launch({
-    executablePath: findChromeExecutable(),
-    headless: true,
-    args: [
-      "--no-sandbox",
-      "--disable-gpu",
-      "--proxy-server=http://127.0.0.1:1",
-      "--proxy-bypass-list=127.0.0.1,localhost",
-    ],
-  });
+  browser = await launchBrowser();
 }, 60_000);
 
 afterAll(async () => {
@@ -218,7 +191,11 @@ test("report.dashboard.20: two briefs are approved with one name and one answer,
   expect(await switched).toEqual({ dark: true, fading: 0 });
   await page.waitForSelector("html:not([data-theme-switching])");
 
-  expect(await textOf(page, "form ~ article h2")).toEqual(["add-cart", "add-login", "add-search"]);
+  expect(await textOf(page, "form ~ * article h2")).toEqual([
+    "add-cart",
+    "add-login",
+    "add-search",
+  ]);
   expect(await textOf(page, "main p")).toContain("3 advisories in 2 of 3 briefs.");
 
   await page.click(box("add-login"));
@@ -248,7 +225,12 @@ test("report.dashboard.20: two briefs are approved with one name and one answer,
   await page.keyboard.press("Enter");
   await page.focus(BUTTON);
   held.resolve();
-  await page.waitForFunction(() => document.querySelectorAll("article").length === 1);
+  // One brief is left, which needs no list: the list leaves with the approved cards.
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll("article").length === 1 &&
+      document.querySelector("[data-overview]") === null,
+  );
 
   expect(sent).toEqual([
     {
@@ -263,8 +245,6 @@ test("report.dashboard.20: two briefs are approved with one name and one answer,
   expect(await textOf(page, "[data-slot='inline-alert'][role='status']")).toEqual([
     "Approved add-cart, add-login by Ana.",
   ]);
-  // One brief is left, which needs no list.
-  expect(await page.$$("[data-overview]")).toEqual([]);
   expect(await stillNeeded(page)).toBe("Still needed: a brief");
   expect(await textOf(page, "main p")).toContain("No advisories in the listed briefs.");
   expect(await textOf(page, "form [role='status']")).toContain("None selected");
@@ -340,7 +320,7 @@ test("report.dashboard.28: the list at the top says which briefs can be approved
   const { page, faults } = await open("ready");
   await page.setViewport({ width: 1440, height: 900 });
 
-  const rows = "[data-overview] li";
+  const rows = "[data-overview] li:not([aria-hidden])";
   expect(await textOf(page, "[data-overview] p")).toEqual(["3 of 4 briefs can be approved"]);
   expect(await textOf(page, rows)).toEqual([
     "add-cart can be approved",
@@ -370,10 +350,10 @@ test("report.dashboard.28: the list at the top says which briefs can be approved
       const { top } = card.getBoundingClientRect();
       return top > 0 && top < 100;
     });
-  await page.click(`${rows}[data-change="add-search"] a`);
+  await page.click(`${rows} [data-change="add-search"] a`);
   expect(await inView("add-search")).toBe(true);
   expect(await focused(page)).toEqual({ tag: "H2", text: "add-search" });
-  await page.focus(`${rows}[data-change="add-login"] a`);
+  await page.focus(`${rows} [data-change="add-login"] a`);
   await page.keyboard.press("Enter");
   expect(await inView("add-login")).toBe(true);
   expect(await focused(page)).toEqual({ tag: "H2", text: "add-login" });
@@ -382,7 +362,11 @@ test("report.dashboard.28: the list at the top says which briefs can be approved
   await page.type("input[name='by']", "Ana");
   await page.type("input[name='note']", "Go.");
   await page.click(BUTTON);
-  await page.waitForFunction(() => document.querySelectorAll("article").length === 3);
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll("article").length === 3 &&
+      document.querySelectorAll("[data-overview] li:not([aria-hidden])").length === 3,
+  );
   expect(await textOf(page, "[data-overview] p")).toEqual(["2 of 3 briefs can be approved"]);
   expect(await textOf(page, rows)).toEqual([
     "add-loginNot approvable yet: 1 blocker to clear in the brief.",
@@ -572,7 +556,10 @@ test("report.dashboard.21: markup in a brief is text, Approve waits, and a refus
     "add-scriptRefused",
     "add-login can be approved",
   ]);
-  expect(await page.$$("[data-overview] li[data-change='add-script'] .lucide-check")).toEqual([]);
+  // Its tick fades out where the badge says it now.
+  await page.waitForFunction(
+    () => !document.querySelector("[data-overview] [data-change='add-script'] .lucide-check"),
+  );
   expect(
     await page.$$eval("article", (cards) =>
       cards.map((one) => [one.dataset.change, one.dataset.refused !== undefined]),

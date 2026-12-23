@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-1",
+    "role": "reviewer",
+    "session_id": "01a2a1d8-abe9-7043-b4e9-779fc6ecd222"
+  },
+  "at": "2026-12-23T07:44:34.181382907Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "ui-motion",
+  "code_tree": "f31d2ffc7c67988eeb0cb540403fc9f1d6f2d3aa",
+  "digest": "sha256:ffa5b3cce6d2b143804dd2b4f660eebdd96dc1b1434171bda4e62c34161b0e41",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAGXPAHVK4W6EKCFMS6D2T92",
+  "reviewed_sha": "aa23eefd0c157d8506a3c98e6227f293e2a25bcd",
+  "reviewer": "brief-reviewer-1",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "P1, F2 and Desired outcome: the table part cannot do what F2 and the reduced-motion line promise. DataTable eases rows itself over 200 ms (not the table times), draws a change that keeps no row at once (page turn, search with no row kept) and eases nothing under reduced motion, so rows change in one frame there. Assumption 4 forbids a copy. Say how F2 gets these motions around the part (e.g. a wrapper keyed on the rows) or narrow the promise. Code: rhei-ui 8.3.0 src/components/DataTable.tsx:697,763,1921; packages/dashboard/src/render-table.tsx:210-218",
+  "worktree_dirty": false
+}

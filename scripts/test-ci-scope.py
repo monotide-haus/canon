@@ -199,6 +199,16 @@ class ScopeSelectionTests(unittest.TestCase):
         self.assertTrue(got["website_changed"])
         self.assertFalse(got["dashboard_changed"])
 
+    def test_what_both_sites_use_runs_the_tests_of_both(self) -> None:
+        for path in (
+            "packages/website/src/components/press-through.js",
+            "packages/dashboard/test/browser.ts",
+            "packages/dashboard/test/frames.ts",
+        ):
+            got = self.decide([path])
+            self.assertTrue(got["dashboard_changed"], path)
+            self.assertTrue(got["website_changed"], path)
+
     def test_bun_settings_run_the_dashboard_and_website_tests(self) -> None:
         got = self.decide(["bunfig.toml"])
         self.assertTrue(got["dashboard_changed"])
