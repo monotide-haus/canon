@@ -3,6 +3,7 @@
 //! subprocess. `src/main.rs` is a thin `clap` wrapper around this module.
 
 pub mod adapter;
+pub mod advisory;
 pub mod approval_relay;
 pub mod arg_rules;
 pub mod artifact_ingest;
@@ -12,8 +13,10 @@ pub mod authority;
 pub mod authors;
 pub mod brief;
 pub mod brief_approve;
+pub mod brief_bind;
 pub mod brief_check;
 pub mod brief_findings;
+mod brief_pin;
 pub mod brief_refs;
 pub mod brief_template;
 pub mod call;
@@ -29,6 +32,7 @@ pub mod context_pack;
 pub mod coverage;
 pub mod dashboard;
 pub mod dashboard_briefs;
+pub mod decision;
 pub mod delegation;
 pub mod demo;
 pub mod dispatch;
@@ -38,6 +42,7 @@ pub mod evidence_attach;
 pub mod fields;
 pub mod file_schema;
 pub mod finding;
+pub mod finding_settle;
 pub mod fmt;
 pub mod gate;
 pub mod gate_diff;

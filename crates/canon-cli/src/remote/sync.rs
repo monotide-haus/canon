@@ -9,7 +9,9 @@
 //! default branch becomes the records branch's first commit, and `.canon/` leaves the product index (the user commits).
 //!
 //! `publish` sends the drafts of the copy (files changed by hand: specs, brief bodies) as one commit
-//! (`Canon-Op: publish`); a write never commits a draft, so this is the one way a hand edit reaches the server.
+//! (`Canon-Op: publish`); a write never commits a draft, so this is the one way a hand edit reaches the server. It never
+//! sends a file over a newer change of the same file on the server: a hand edit is not judged again, so its author joins
+//! the two.
 
 use std::path::Path;
 
@@ -18,9 +20,10 @@ use canon_store::git::GitCall;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::access::{branch_base, start_point, Access, Branching, Need};
+use super::access::{branch_base, start_point, stay, Access, Need};
+use super::choose::Ask;
 use super::copy::{names, Copy};
-use super::write::{advance, land_paths, push, push_error, trailers, Pushed};
+use super::write::{advance, push, push_error, send, trailers, Pushed, Sent};
 use crate::cli_error::{failed, refused, CliError};
 use crate::json_out::Report;
 
@@ -155,21 +158,19 @@ pub fn sync(
 ) -> Result<RemoteSyncReport, CliError> {
     let settings = super::require(root)?;
     // on the default branch a sync writes nothing: it puts the copy at the tip of the records default branch
-    let current = super::product_branch(root, branch, false).ok();
+    let ask = Ask {
+        named: branch.map(str::to_string),
+        // a records branch is made for the checked-out or a named branch, never for one canon picks
+        makes_new: true,
+        ..Ask::default()
+    };
+    let current = super::product_branch(root, branch, false);
     if adopt.is_none() && current.is_some() && current == super::access::product_default(root) {
         let before = Copy::exists(root)
             .then(|| Copy::new(root, None).head())
             .flatten();
-        let access = Access::open(
-            root,
-            settings,
-            Need::Gate,
-            &Branching {
-                explicit: branch,
-                from_ci: false,
-                tracked_canon: false,
-            },
-        )?;
+        let access = Access::open(root, settings, Need::Gate, &ask, false)?;
+        stay();
         let head = access.copy.head().unwrap_or_default();
         if before.as_deref() == Some(head.as_str()) {
             crate::json_out::mark_unchanged();
@@ -183,16 +184,8 @@ pub fn sync(
             head,
         });
     }
-    let access = Access::open(
-        root,
-        settings,
-        Need::Write,
-        &Branching {
-            explicit: branch,
-            from_ci: false,
-            tracked_canon: adopt.is_some(),
-        },
-    )?;
+    let access = Access::open(root, settings, Need::Write, &ask, adopt.is_some())?;
+    stay();
     let copy = &access.copy;
     let product_branch = access.branch.clone().unwrap_or_default();
     let default_tip = copy.remote_tip(&access.default).unwrap_or_default();
@@ -210,7 +203,7 @@ pub fn sync(
             .map_err(|failure| failure.error(&access.settings.url))?;
         start
     };
-    let base = branch_base(root, &access.default).unwrap_or_default();
+    let base = branch_base(root, &product_branch, &access.default).unwrap_or_default();
     let newest =
         start_point(copy, root, &access.default, &base).unwrap_or_else(|| default_tip.clone());
     let behind = GitCall::new(&copy.dir)
@@ -242,19 +235,20 @@ pub fn sync(
         };
         match merge_trees(copy, None, &tip, &newest)? {
             Ok(tree) => {
-                overlapping(copy.changed(&tip, &tree))?;
-                let message = trailers(root, &product_branch, Op::Sync).message(&format!(
-                    "canon remote sync: merge {} land commit(s) of {}",
-                    merged.len(),
-                    access.default
-                ));
+                overlapping(copy.changed(&tip, &tree)?)?;
+                let message =
+                    trailers(root, &product_branch, &access.default, Op::Sync).message(&format!(
+                        "canon remote sync: merge {} land commit(s) of {}",
+                        merged.len(),
+                        access.default
+                    ));
                 let commit = commit_tree(copy, &tree, &[&tip, &newest], &message)?;
                 push_once(copy, &commit, &product_branch)?;
                 head = commit;
             }
             Err(files) => {
                 // the merge is left in progress in the copy, for the user to resolve and publish
-                overlapping(copy.changed(&tip, &newest))?;
+                overlapping(copy.changed(&tip, &newest)?)?;
                 let _ = copy.switch(&product_branch, &tip);
                 let _ = copy
                     .git()
@@ -376,7 +370,8 @@ fn adopt_branch(access: &Access, branch: &str, given: &str) -> Result<RemoteSync
         copy,
         &tree,
         &[&default_tip],
-        &trailers(root, branch, Op::Sync).message(&format!("canon remote sync --adopt {given}")),
+        &trailers(root, branch, &access.default, Op::Sync)
+            .message(&format!("canon remote sync --adopt {given}")),
     )?;
     push_once(copy, &commit, branch)?;
     copy.fetch(None)
@@ -409,16 +404,42 @@ fn adopt_branch(access: &Access, branch: &str, given: &str) -> Result<RemoteSync
     })
 }
 
+/// `REMOTE_DRAFT_CONFLICT` of a publish: the hand edits `files` are of files the server has newer.
+fn newer_change(files: &[String]) -> CliError {
+    refused(
+        "REMOTE_DRAFT_CONFLICT",
+        format!(
+            "{} file(s) you changed by hand have a newer change on the server, which a publish would overwrite; nothing was sent: {}",
+            files.len(),
+            files.join(", ")
+        ),
+    )
+    .hint(atip::Hint::text("keep your version outside .canon/, take the file back (`git -C .canon checkout -- <file>`), run `canon status` to bring in the newer one, put your change into it, then run `canon remote publish` again"))
+}
+
 /// `canon remote publish`: the drafts of the copy as one commit on the records branch.
 ///
 /// # Errors
-/// The refusals of a records write, `REMOTE_PUSH_*`.
+/// The refusals of a records write, `REMOTE_DRAFT_CONFLICT` for a file someone else changed meanwhile, `REMOTE_PUSH_*`.
 pub fn publish(root: &Path) -> Result<RemotePublishReport, CliError> {
     if let Some(report) = crate::migrate_058b::publish_pending_remote_migration(root)? {
         return Ok(report);
     }
     let settings = super::require(root)?;
-    let access = Access::open(root, settings, Need::Write, &Branching::default())?;
+    let ask = Ask {
+        makes_new: true,
+        ..Ask::default()
+    };
+    let access = Access::open(root, settings, Need::Write, &ask, false).map_err(|error| {
+        // the copy could not go to the server's tip: a draft is of a file that changed there
+        if error.code() == "REMOTE_DRAFT_CONFLICT" {
+            newer_change(&stale_drafts(root))
+        } else {
+            error
+        }
+    })?;
+    // the drafts are what is sent, and no child writes: there is nothing to take back
+    stay();
     let copy = &access.copy;
     let branch = access.branch.clone().unwrap_or_default();
     let base = copy.head().unwrap_or_default();
@@ -434,9 +455,36 @@ pub fn publish(root: &Path) -> Result<RemotePublishReport, CliError> {
     // a sync's merge left in progress and resolved by hand: the publish is that merge's commit, so the next sync finds it done
     let merging = copy.rev("MERGE_HEAD");
     let others: Vec<&str> = merging.iter().map(String::as_str).collect();
-    let message = trailers(root, &branch, Op::Publish)
+    let message = trailers(root, &branch, &access.default, Op::Publish)
         .message(&format!("canon remote publish: {} file(s)", files.len()));
-    if let Some(landed) = land_paths(copy, &branch, &base, &others, &files, &message)? {
+    let mut overwritten = Vec::new();
+    let sent = send(
+        copy,
+        &branch,
+        &base,
+        &others,
+        &files,
+        &message,
+        &mut 0,
+        |tip| {
+            // without the list of what arrived, any of the files may be among it
+            let arrived = copy.changed(&base, tip).ok();
+            overwritten = files
+                .iter()
+                .filter(|file| {
+                    arrived
+                        .as_ref()
+                        .is_none_or(|arrived| arrived.contains(file))
+                })
+                .cloned()
+                .collect();
+            !overwritten.is_empty()
+        },
+    )?;
+    if matches!(sent, Sent::Stopped) {
+        return Err(newer_change(&overwritten));
+    }
+    if let Sent::Landed(landed) = sent {
         if merging.is_some() {
             let _ = copy.git().args(["merge", "--quit"]).run();
         }
@@ -454,4 +502,26 @@ pub fn publish(root: &Path) -> Result<RemotePublishReport, CliError> {
             pushed: false,
         })
     }
+}
+
+/// The drafts of the copy that the server's tip of its branch changed.
+fn stale_drafts(root: &Path) -> Vec<String> {
+    let copy = Copy::new(root, None);
+    let (Some(head), Some(tip)) = (
+        copy.head(),
+        copy.branch().and_then(|branch| copy.remote_tip(&branch)),
+    ) else {
+        return Vec::new();
+    };
+    let changed = copy.changed(&head, &tip).ok();
+    copy.drafts()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|draft| draft.path)
+        .filter(|path| {
+            changed
+                .as_ref()
+                .is_none_or(|changed| changed.contains(path))
+        })
+        .collect()
 }

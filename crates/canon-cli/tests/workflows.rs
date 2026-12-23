@@ -5,6 +5,8 @@
 //!
 //! Tests are named by scenario id (`workflow_define_02_…` proves `workflow.define.02`).
 
+#[path = "support/advisory.rs"]
+mod advisory;
 #[path = "support/hermetic.rs"]
 mod hermetic;
 use std::path::{Path, PathBuf};
@@ -2195,6 +2197,133 @@ fn workflow_verify_04_a_step_waits_for_its_verification_and_a_failure_reopens_it
     assert_ok(&publish(r));
 }
 
+/// workflow.verify.05 (0.61.6 F6, failure path): after one verifier failed a round, the other reads that nothing more is
+/// needed, keeps today's code and reason, is not told to record the step done, and writes nothing.
+#[test]
+fn workflow_verify_05_a_second_verdict_of_a_failed_round_says_nothing_more_is_needed() {
+    let dir = verify_repo();
+    let r = dir.path();
+    assert_ok(&do_write(r, Some("writer")));
+    assert_ok(&verify(r, "rev-1", "s-rev", "reviewer", "fail"));
+    let before = state(r);
+    for verdict in ["pass", "fail"] {
+        let out = verify(r, "rev-2", "s-lead", "lead", verdict);
+        assert_eq!(
+            refusal(&out),
+            (
+                Some(2),
+                "WORKFLOW_STEP_CONFLICT".into(),
+                "WORKFLOW_STEP_OUT_OF_ORDER".into()
+            ),
+            "{}",
+            text(&out)
+        );
+        let error = &json(&out)["error"];
+        let message = error["message"].as_str().unwrap();
+        assert!(
+            message.contains("already ended in a fail") && message.contains("nothing more"),
+            "{message}"
+        );
+        let hint = error["hint"]["text"].as_str().unwrap_or_default();
+        assert!(!hint.contains("canon workflows done"), "{hint}");
+    }
+    assert_eq!(state(r), before);
+}
+
+/// The `unjudged_workflows` advisory of `canon gate check` with `extra` arguments, and the exit status and violations.
+fn gate_unjudged(r: &Path, extra: &[&str]) -> (Option<Value>, Option<i32>, Value) {
+    let mut args = vec!["gate", "check", "--json"];
+    args.extend_from_slice(extra);
+    let out = run(r, &args);
+    let body = json(&out);
+    let advisory = body["data"]["advisories"]
+        .as_array()
+        .and_then(|all| all.iter().find(|a| a["kind"] == "unjudged_workflows"))
+        .cloned();
+    (
+        advisory,
+        out.status.code(),
+        body["data"]["violations"].clone(),
+    )
+}
+
+/// workflow.unjudged.01 (0.61.6 F7): the workflow guide names the three kinds of judged change.
+#[test]
+fn workflow_unjudged_01_the_guide_names_the_judged_changes() {
+    let dir = bare();
+    let out = run(dir.path(), &["skills", "get", "canon-workflows"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let guide = String::from_utf8_lossy(&out.stdout);
+    for named in [
+        "given with `--change`",
+        "governing changes of shipped subjects",
+        "in the `--diff` range",
+    ] {
+        assert!(guide.contains(named), "{named}");
+    }
+}
+
+/// [`verify_repo`] without its scenario, so that a plain gate check has nothing else to report.
+fn unjudged_repo() -> TempDir {
+    let dir = verify_repo();
+    let r = dir.path();
+    std::fs::remove_dir_all(r.join(".canon/specs/kind=feature/area=cart")).unwrap();
+    ok(r, &["inventory", "sync"]);
+    commit(r);
+    dir
+}
+
+/// workflow.unjudged.02 (0.61.6 F7): a plain gate check names an open change with an unsettled step in one advisory line,
+/// in the text and in JSON, and the line changes neither the violations nor the exit status.
+#[test]
+fn workflow_unjudged_02_a_plain_gate_check_names_the_open_change_it_did_not_judge() {
+    let dir = unjudged_repo();
+    let r = dir.path();
+    let before = gate_unjudged(r, &[]);
+    assert_eq!(
+        before,
+        (None, Some(0), serde_json::json!([])),
+        "no step is recorded yet"
+    );
+    assert_ok(&do_write(r, Some("writer")));
+    let (advisory, status, violations) = gate_unjudged(r, &[]);
+    let advisory = advisory.expect("the advisory");
+    assert_eq!(advisory["items"], serde_json::json!(["a"]), "{advisory}");
+    assert_eq!((status, violations), (Some(0), serde_json::json!([])));
+    let printed = run(r, &["gate", "check"]);
+    assert!(
+        text(&printed).contains("were not judged (a)"),
+        "{}",
+        text(&printed)
+    );
+}
+
+/// workflow.unjudged.03 (0.61.6 F7, failure path): no line under `--change`, which judges the change, nor once every step
+/// is settled.
+#[test]
+fn workflow_unjudged_03_there_is_no_line_with_change_or_with_every_step_settled() {
+    let dir = unjudged_repo();
+    let r = dir.path();
+    assert_ok(&do_write(r, Some("writer")));
+    let (advisory, status, _) = gate_unjudged(r, &["--change", "a"]);
+    assert_eq!((advisory, status), (None, Some(1)));
+    assert_ok(&verify(r, "rev-1", "s-rev", "reviewer", "pass"));
+    assert_ok(&run(
+        r,
+        &[
+            "workflows",
+            "done",
+            "a",
+            "--workflow",
+            RW,
+            "--step",
+            "publish",
+        ],
+    ));
+    let settled = gate_unjudged(r, &[]);
+    assert_eq!((settled.0, settled.1), (None, Some(0)));
+}
+
 // ------------------------------------------------------------------------------------------------ F10 handoffs
 
 const RESEARCH: &str = "schema: workflow/1
@@ -3388,4 +3517,175 @@ fn workflow_branches_08_a_locked_version_is_warned_about_and_stays_in_use() {
     let lock = std::fs::read_to_string(r.join(".canon/workflows.lock")).unwrap();
     assert!(lock.contains("\nsplit@1.1.0 sha256:"), "{lock}");
     assert_eq!(one_branch_warning(r).0, SPLIT_FILE);
+}
+
+// ------------------------------------------------------------------------------------------------ advisory mode (0.62)
+
+/// The codes of `meta.warnings`.
+fn warned(body: &Value) -> Vec<&str> {
+    body["meta"]["warnings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|w| w["code"].as_str())
+        .collect()
+}
+
+/// How often `canon gate check` names a step of change `a` in `data.<list>`.
+fn step_problems(r: &Path, list: &str, step: &str) -> usize {
+    let subject = format!("workflow a:{WF}:{step}");
+    json(&run(r, &["gate", "check"]))["data"][list]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|v| v["subject"] == subject.as_str())
+        .count()
+}
+
+/// The reasons the record of `step` was let past.
+fn passed(r: &Path, step: &str) -> Vec<String> {
+    of_kind(r, "workflow_event")
+        .iter()
+        .filter(|e| e["step"] == step)
+        .flat_map(|e| e["advisory"]["passed"].as_array().into_iter().flatten())
+        .map(|p| p["reason"].as_str().unwrap_or_default().to_string())
+        .collect()
+}
+
+/// gate.advisory.13 (F3): a step done before the one it requires is written, warns and carries the note; once the first step is done
+/// nothing is left to ask. The first step, which passed nothing, carries no note.
+#[test]
+fn gate_advisory_13_a_step_done_out_of_order_is_written_and_says_so() {
+    let dir = repo();
+    let r = dir.path();
+    let before = state(r);
+    let out = done(r, "build", &["--evidence", "cargo test"]);
+    assert_eq!(refusal(&out).2, "WORKFLOW_STEP_OUT_OF_ORDER");
+    assert_eq!(state(r), before);
+
+    advisory::set_mode(r, 10, 0);
+    let body = assert_ok(&done(r, "build", &["--evidence", "cargo test"]));
+    assert_eq!(warned(&body), ["WORKFLOW_STEP_CONFLICT"], "{body}");
+    assert_eq!(passed(r, "build"), ["WORKFLOW_STEP_OUT_OF_ORDER"]);
+    assert_ok(&done(r, "plan", &[]));
+    assert!(of_kind(r, "workflow_event")
+        .iter()
+        .all(|e| (e["step"] == "build") == e.get("advisory").is_some()));
+    advisory::set_mode(r, -1, -10);
+    assert_eq!(step_problems(r, "violations", "build"), 0);
+}
+
+/// gate.advisory.13 (F3): a record without the tag required mode asks for is written by every tagged command, with the note; checking a brief
+/// is no write and answers as before.
+#[test]
+fn gate_advisory_13_untagged_records_are_written_in_required_mode() {
+    let dir = repo_with("  required: true\n");
+    let r = dir.path();
+    let calls = tagged_calls(r);
+    advisory::set_mode(r, 10, 0);
+    let marked = |r: &Path| {
+        records(r)
+            .iter()
+            .filter(|body| body.get("advisory").is_some())
+            .count()
+    };
+    for call in &calls {
+        let before = marked(r);
+        let out = run_tagged(r, call, &[]);
+        assert!(out.status.success(), "{:?}: {}", call.args, text(&out));
+        assert!(
+            warned(&json(&out)).contains(&"WORKFLOW_REQUIRED"),
+            "{:?}",
+            call.args
+        );
+        assert!(marked(r) > before, "{:?}", call.args);
+    }
+    assert_eq!(
+        refusal(&run(r, &["briefs", "check", "a"])).1,
+        "WORKFLOW_REQUIRED"
+    );
+}
+
+/// gate.advisory.13 (F3): a step let through whose push ended without an answer is recognized when it runs again, although
+/// the second run has nothing to let through and earns no note.
+#[test]
+fn gate_advisory_13_a_step_let_through_is_recognized_when_it_runs_again() {
+    let dir = handoff_repo();
+    let r = dir.path();
+    advisory::set_mode(r, 10, 0);
+    let first = event_id(&done_in(r, "b", "build@1.0.0", "take", None));
+    let again = hermetic::canon()
+        .args([
+            "workflows",
+            "done",
+            "b",
+            "--workflow",
+            "build@1.0.0",
+            "--step",
+            "take",
+            "--json",
+        ])
+        .env("CANON_ACTOR", "impl-1")
+        .env("CANON_SESSION", "s-impl")
+        .env("CANON_REMOTE_LOST_EVENTS", &first)
+        .current_dir(r)
+        .output()
+        .expect("spawn canon binary");
+    assert_eq!(event_id(&again), first);
+    let taken = of_kind(r, "workflow_event");
+    assert_eq!(taken.iter().filter(|e| e["step"] == "take").count(), 1);
+}
+
+/// gate.advisory.07 (F3, failure path): a self-verification and a wrong role are refused under the mode as without it, and nothing is
+/// written.
+#[test]
+fn gate_advisory_07_who_may_act_is_never_softened() {
+    let dir = verify_repo();
+    let r = dir.path();
+    advisory::set_mode(r, 10, 0);
+    let before = state(r);
+    assert_eq!(
+        refusal(&do_write(r, Some("reviewer"))).2,
+        "WORKFLOW_ROLE_MISMATCH"
+    );
+    assert_eq!(state(r), before);
+    assert_ok(&do_write(r, Some("writer")));
+    let before = state(r);
+    assert_eq!(
+        refusal(&verify(r, "impl-1", "s-impl", "reviewer", "pass")),
+        (
+            Some(2),
+            "WORKFLOW_ROLE_DENIED".into(),
+            "WORKFLOW_SELF_VERIFY".into()
+        )
+    );
+    assert_eq!(state(r), before);
+}
+
+/// gate.advisory.22 (F5, failure path): a step skipped against its definition, or done without its evidence, under the mode is a warning while the
+/// mode is on and a violation after it, as long as that is the step's latest record.
+#[test]
+fn gate_advisory_22_a_skipped_or_unevidenced_step_blocks_again_until_it_is_done() {
+    for (reason, code) in [
+        ("WORKFLOW_STEP_NOT_SKIPPABLE", "WORKFLOW_STEP_CONFLICT"),
+        ("WORKFLOW_EVIDENCE_PATTERN", "WORKFLOW_EVIDENCE_INVALID"),
+    ] {
+        let dir = repo();
+        let r = dir.path();
+        assert_ok(&done(r, "plan", &[]));
+        advisory::set_mode(r, 10, 0);
+        let out = if code == "WORKFLOW_STEP_CONFLICT" {
+            skip(r, "build", "later")
+        } else {
+            done(r, "build", &[])
+        };
+        assert_eq!(warned(&assert_ok(&out)), [code]);
+        assert_eq!(passed(r, "build"), [reason]);
+        assert!(step_problems(r, "warnings", "build") > 0, "{code}");
+        assert_eq!(step_problems(r, "violations", "build"), 0, "{code}");
+        advisory::set_mode(r, -1, -10);
+        assert!(step_problems(r, "violations", "build") > 0, "{code}");
+        assert_ok(&done(r, "build", &["--evidence", "cargo test"]));
+        assert_eq!(step_problems(r, "violations", "build"), 0, "{code}");
+    }
 }

@@ -41,3 +41,14 @@ Feature: workflow verify
     When no verify, then a failing verify, then a done and a passing verify are recorded
     Then the step awaits verification, is reopened by the failure and is done after the pass
     And the next step is out of order until the step is verified
+
+  # canon: {"schema":1,"at":"2026-12-23T04:45:16Z","actor":{"agent_id":"canon-owner"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-61-6-small-fixes.F6
+  @workflow.verify.05
+  Scenario: A second verdict of a failed round says nothing more is needed
+    Given a step whose first verifier recorded a fail
+    When a second verifier records a pass or a fail
+    Then it is refused with WORKFLOW_STEP_CONFLICT reason WORKFLOW_STEP_OUT_OF_ORDER, the message saying the round already ended in a fail and nothing more is needed
+    And the hint does not ask for the step to be recorded done, and nothing is written

@@ -276,8 +276,22 @@ pub fn check_remote(root: &Path) -> Result<RemoteCheckReport, CliError> {
     checks.push(check(
         "protections",
         match &repository {
-            Ok(repo) if repo["protections"]["default"] == true && repo["protections"]["progress"] == true => Ok(format!("the default branch takes pushes from the land account only, and {} takes appends only", remote::PROGRESS_RULE)),
-            Ok(repo) => Err(format!("the rules are not in place: {}", repo["protections"])),
+            Ok(repo) => {
+                let missing: Vec<&str> = [
+                    ("default", "the default branch takes pushes from the land account only"),
+                    ("progress", "the progress branches take appends only"),
+                    ("records", "every records branch takes appends only (the rule `**`)"),
+                ]
+                .into_iter()
+                .filter(|(key, _)| repo["protections"][*key] != true)
+                .map(|(_, rule)| rule)
+                .collect();
+                if missing.is_empty() {
+                    Ok("the default branch takes pushes from the land account only, and every other records branch takes appends only".to_string())
+                } else {
+                    Err(format!("a protection rule is missing or changed: {}; an administrator of the records repository sets it in Forgejo (install.md, \"The protection rules\")", missing.join("; ")))
+                }
+            }
             Err(error) => Err(error.message().to_string()),
         },
     ));

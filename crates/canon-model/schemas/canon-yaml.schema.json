@@ -336,6 +336,13 @@
       },
       "additionalProperties": false
     },
+    "DesignPin": {
+      "description": "`briefs.require_refs.design.pin`.",
+      "type": "string",
+      "enum": [
+        "default-branch"
+      ]
+    },
     "DesignRefs": {
       "description": "`briefs.require_refs.design`.",
       "type": "object",
@@ -352,6 +359,17 @@
             "type": "string"
           },
           "minItems": 1
+        },
+        "pin": {
+          "description": "Makes every citation of these files carry a commit of the remote default branch, `path@commit#anchor` (0.62).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DesignPin"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,

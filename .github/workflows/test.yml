@@ -16,22 +16,40 @@ name: Test
 #   targeted integration tests (`--workspace --test ...`), and `atip-pr` runs
 #   fast ATIP L1 interface checks with `--fixture` when `canon-cli` or ATIP
 #   files are affected.
-# - `push` (`main`) and `workflow_dispatch` run the complete verification suite
-#   without skipping any test: `rust` (`monotide-haus/ci rust.yml`), `offline`
-#   (all 3,943 offline tests in two partitions inside a network namespace + canon
-#   gate + callgrind dev start cost + fresh-HOME DuckDB + three callers + released
-#   0.50.0 + local Forgejo), `witness` (T9 output coverage across both legs),
-#   `bench-shape` (release binary corpus-size cost shape + callgrind release start
-#   cost), and `atip` (full `atip check --deep L2`).
-# - When `atip` (`--deep L2`) passes on `main` or `workflow_dispatch`, it uploads
-#   `atip-l2-pass-<tree>` which `publish.yml` requires before releasing. If `atip`
-#   fails on `main`, subsequent PRs are not blocked, releases are blocked by the
-#   gate, and `atip-l2-issue` opens (or updates) a GitHub issue mentioning the
-#   commit author.
+# - A `release/` pull request of this repository, `push` (`main`) and `workflow_dispatch`
+#   run the complete verification suite without skipping any test: `rust`
+#   (`monotide-haus/ci rust.yml`), `offline` (the offline tests in two partitions
+#   inside a network namespace + callgrind dev start cost + fresh-HOME DuckDB +
+#   three callers + released 0.50.0 + local Forgejo), `corpus` (canon gate + the
+#   tests that read the records and the changelog), `witness` (T9 output coverage
+#   across the legs), `bench-shape` (release binary corpus-size cost shape +
+#   callgrind release start cost), and `atip` (full `atip check --deep L2`).
+#
+# Once per code: the job `plan` (`scripts/check-test-gate.py plan`) runs the full suite
+# only when no green run has the same suite key, which is the content of every
+# tracked file but the records under `.canon/` (ledger, archive, artifacts,
+# changes, specs) and CHANGELOG.md (`scripts/ci_reuse.py`). `offline`
+# checks that its tests read neither. `corpus` runs for every new tree. So the
+# suite runs on the release branch, a push of records runs `corpus` alone, and the
+# merge to `main` reuses the suite. A suite that is still going is followed, not
+# repeated. `corpus` runs on every push to `main`: canon's gate reads the history
+# too, and a squash merge has another one than its branch. publish.yml does not
+# wait for that run; the branch's result of the same tree lets it go on. A manual
+# run always runs everything.
+#
+# A `release/` pull request runs none of the fast jobs: the full suite holds the same
+# tests, and a push of records changes nothing they read.
+#
+# `suite` uploads `suite-pass-<suite key>` when every job of the suite succeeded,
+# `corpus` uploads `corpus-pass-<tree>`; `publish.yml` requires both before
+# releasing. If `atip` fails on `main`, subsequent PRs are not blocked, releases
+# are blocked by the gate, and `atip-l2-issue` opens (or updates) a GitHub issue
+# mentioning the commit author.
 #
 # Caches: every cache job restores on every run by
-# `canon-test-<job>-deps-<hash of rust-toolchain.toml>-<hash of Cargo.lock>-<hash of Cargo.toml>`,
-# else the newest `canon-test-<job>-deps-<same toolchain hash>-` key. Only a push
+# `canon-test-<job>-deps-<toolchain>-<hash of the external dependencies>` (`ci_reuse.py deps-key`:
+# without the workspace's own version, which every release changes),
+# else the newest `canon-test-<job>-deps-<same toolchain>-` key. Only a push
 # to main saves a cache, after `scripts/ci-strip-workspace-build.sh` strips the
 # workspace crates' own build output. Runners are pinned to `ubuntu-26.04`.
 
@@ -70,8 +88,11 @@ on:
       - "scripts/ci-strip-workspace-build.sh"
       - "scripts/ci-scope.py"
       - "scripts/test-ci-scope.py"
-      - "scripts/check-atip-l2-gate.py"
-      - "scripts/test-check-atip-l2-gate.py"
+      - "scripts/ci_reuse.py"
+      - "scripts/test-ci-reuse.py"
+      - "scripts/ci-no-network.sh"
+      - "scripts/check-test-gate.py"
+      - "scripts/test-check-test-gate.py"
       - "scripts/start-cost.py"
       - "scripts/start-cost.json"
       - "scripts/test-start-cost.py"
@@ -109,8 +130,11 @@ on:
       - "scripts/ci-strip-workspace-build.sh"
       - "scripts/ci-scope.py"
       - "scripts/test-ci-scope.py"
-      - "scripts/check-atip-l2-gate.py"
-      - "scripts/test-check-atip-l2-gate.py"
+      - "scripts/ci_reuse.py"
+      - "scripts/test-ci-reuse.py"
+      - "scripts/ci-no-network.sh"
+      - "scripts/check-test-gate.py"
+      - "scripts/test-check-test-gate.py"
       - "scripts/start-cost.py"
       - "scripts/start-cost.json"
       - "scripts/test-start-cost.py"
@@ -124,15 +148,63 @@ env:
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run before it. On a `release/` branch and on main each full-suite job cancels its own
+# predecessor instead (the job's `concurrency`), and only when it runs, so a push of records leaves the suite of the same code going.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/') && github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # What this run has to run (scripts/check-test-gate.py): the full suite once per code, gate and records once per tree.
+  # An ordinary pull request, and one from a fork, has no full run: this job and with it every job that reads it is skipped.
+  plan:
+    name: Decide what this run has to run
+    if: github.event_name != 'pull_request' || (startsWith(github.head_ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    # Of two pushes at once the newer decides: the older would start its own suite over the newer's.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-plan
+      cancel-in-progress: true
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      suite: ${{ steps.plan.outputs.suite }}
+      corpus: ${{ steps.plan.outputs.corpus }}
+      key: ${{ steps.plan.outputs.key }}
+      tree: ${{ steps.plan.outputs.tree }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Look for the results of this code and this tree
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          python3 scripts/check-test-gate.py plan --repo "$GITHUB_REPOSITORY" --event "$EVENT" --own-run "$GITHUB_RUN_ID"
+          printf '%s\n' "$GITHUB_RUN_ID" > suite-claim.txt
+
+      # The `plan` of a later push finds this run by the artifact's name and follows it instead of testing the same code.
+      - name: Upload the claim
+        if: steps.plan.outputs.suite == 'run'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-claim-${{ steps.plan.outputs.key }}
+          path: suite-claim.txt
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
   # Determine affected crates and fast PR checks from the PR diff and `cargo metadata`.
   scope:
     name: Select affected crates and checks
-    if: github.event_name == 'pull_request'
+    # Every pull request `plan` does not take: a `release/` one of this repository runs the full suite, once per code.
+    if: github.event_name == 'pull_request' && !(startsWith(github.head_ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
@@ -170,7 +242,7 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-deny
-        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: cargo-deny
 
@@ -197,9 +269,13 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: cargo-nextest@0.9.152
+
+      - name: Key the dependencies' build
+        id: deps
+        run: python3 scripts/ci_reuse.py deps-key >> "$GITHUB_OUTPUT"
 
       - name: Restore cargo cache
         id: cache
@@ -210,9 +286,9 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          key: canon-test-offline-deps-${{ steps.deps.outputs.key }}
           restore-keys: |
-            canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-
+            canon-test-offline-deps-${{ steps.deps.outputs.toolchain }}-
 
       - name: Install the pinned DuckDB CLI
         if: needs.scope.outputs.unit_duckdb == 'true'
@@ -252,9 +328,13 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: cargo-nextest@0.9.152
+
+      - name: Key the dependencies' build
+        id: deps
+        run: python3 scripts/ci_reuse.py deps-key >> "$GITHUB_OUTPUT"
 
       - name: Restore cargo cache
         id: cache
@@ -265,9 +345,9 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          key: canon-test-offline-deps-${{ steps.deps.outputs.key }}
           restore-keys: |
-            canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-
+            canon-test-offline-deps-${{ steps.deps.outputs.toolchain }}-
 
       - name: Install the pinned DuckDB CLI
         if: needs.scope.outputs.tests_duckdb == 'true'
@@ -315,10 +395,14 @@ jobs:
         run: tools/atip-check/node_modules/.bin/atip check --level L2 --static --spec docs/cli/canon.cli.json --fixture crates/canon-cli/tests/atip/canon.fixture.json
 
   # The stack standard's Rust checks (`monotide-haus/ci rust.yml`), full workspace
-  # suite on `push` (`main`) and `workflow_dispatch`.
+  # suite.
   rust:
     name: rust (monotide-haus/ci rust.yml)
-    if: github.event_name != 'pull_request'
+    needs: plan
+    if: needs.plan.outputs.suite == 'run'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-rust
+      cancel-in-progress: true
     permissions:
       actions: read
       contents: read
@@ -328,19 +412,23 @@ jobs:
       cache: github
       mise: true
 
-  # Full offline suite under canon-only conditions (`push` to `main` and manual
-  # runs): all 3,943 tests across two partitions in a network namespace, fresh
-  # HOME DuckDB tests, three callers, released 0.50.0, local Forgejo, output
-  # witness (T9), canon's own gate, and dev start cost.
+  # Full offline suite under canon-only conditions: every test but the ones of
+  # `corpus` across two partitions in a network namespace, fresh HOME DuckDB
+  # tests, three callers, released 0.50.0, local Forgejo, output witness (T9)
+  # and dev start cost.
   offline:
     name: canon-only conditions, partition ${{ matrix.partition }}/2 (no network, fresh HOME, callers, Forgejo, start cost)
+    needs: plan
+    if: needs.plan.outputs.suite == 'run'
     runs-on: ubuntu-26.04
-    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
         partition: [1, 2]
     timeout-minutes: 95
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-offline-${{ matrix.partition }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -350,9 +438,13 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: cargo-nextest@0.9.152
+
+      - name: Key the dependencies' build
+        id: deps
+        run: python3 scripts/ci_reuse.py deps-key >> "$GITHUB_OUTPUT"
 
       - name: Restore cargo cache
         id: cache
@@ -363,9 +455,9 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          key: canon-test-offline-deps-${{ steps.deps.outputs.key }}
           restore-keys: |
-            canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-
+            canon-test-offline-deps-${{ steps.deps.outputs.toolchain }}-
 
       - name: What the cache restored
         env:
@@ -395,14 +487,6 @@ jobs:
         id: build
         run: cargo test --workspace --locked --offline --no-run
 
-      - name: canon gate check (canon's own corpus)
-        if: matrix.partition == 1
-        run: |
-          set -euo pipefail
-          cargo build --locked --offline -p canon-cli
-          ./target/debug/canon inventory sync
-          ./target/debug/canon gate check
-
       - name: Install valgrind
         if: matrix.partition == 1
         uses: ./.github/actions/setup-valgrind
@@ -411,8 +495,13 @@ jobs:
         if: matrix.partition == 1
         run: |
           set -euo pipefail
+          cargo build --locked --offline -p canon-cli
           python3 scripts/start-cost.py --canon target/debug/canon --build dev
 
+      - name: Watch the files the suite key leaves out
+        run: python3 scripts/ci_reuse.py watch suite
+
+      # The tests that read those files run in `corpus`; every other test runs here.
       - name: cargo nextest run --workspace (no network)
         env:
           CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
@@ -421,19 +510,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$CANON_WITNESS_DIR"
-          if sysctl -n kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then
-            sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+          corpus=$(python3 scripts/ci_reuse.py corpus-tests filter)
+          scripts/ci-no-network.sh cargo nextest run --workspace --locked --offline --no-fail-fast --partition "hash:$PARTITION/2" -E "$SKIPS and not ($corpus)"
+          if [ "$PARTITION" = 1 ]; then
+            scripts/ci-no-network.sh cargo test --workspace --doc --locked --offline
+            scripts/ci-no-network.sh cargo test -p canon-cli --locked --offline --test no_network -- --ignored
           fi
-          unshare --user --map-root-user --net -- bash -euo pipefail -c '
-            ip link set lo up
-            exec unshare --user --map-user="$1" --map-group="$2" -- bash -euo pipefail -c "
-              cargo nextest run --workspace --locked --offline --partition hash:\$PARTITION/2 -E \"\$SKIPS\"
-              if [ \"\$PARTITION\" = 1 ]; then
-                cargo test --workspace --doc --locked --offline
-                cargo test -p canon-cli --locked --offline --test no_network -- --ignored
-              fi
-            "
-          ' _ "$(id -u)" "$(id -g)"
 
       - name: the tests that run DuckDB with a fresh HOME
         if: matrix.partition == 2
@@ -469,6 +551,10 @@ jobs:
           CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
         run: cargo test -p canon-server -p canon-cli --locked --offline --test server_forgejo --test remote_mode --test remote_classes -- --ignored
 
+      # After the last test of the job. A test that read the records or the changelog here belongs in `corpus`: this job's result is reused when they change.
+      - name: Check nothing left out of the key was read
+        run: python3 scripts/ci_reuse.py unread suite
+
       - name: Gather what this leg recorded
         env:
           CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
@@ -490,7 +576,7 @@ jobs:
       - name: Keep only the dependency build
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' && matrix.partition == 1 }}
         env:
-          CACHE_KEY: canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          CACHE_KEY: canon-test-offline-deps-${{ steps.deps.outputs.key }}
         run: scripts/ci-strip-workspace-build.sh
 
       - name: Save cargo cache
@@ -502,21 +588,126 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          key: canon-test-offline-deps-${{ steps.deps.outputs.key }}
 
-  # Output witness (T9): merges both legs of `offline` and checks every declared
+  # The part no result is reused for unless the whole tree is the same, and never on main (its history is another): canon's gate on its own records, and the tests that read
+  # them or CHANGELOG.md (`CORPUS_TESTS` in scripts/ci_reuse.py), in the same network namespace as `offline`. A push of records
+  # or release notes runs this job alone. The name is the one publish.yml's gate looks for (scripts/check-test-gate.py).
+  corpus:
+    name: gate, records and changelog (this tree)
+    needs: plan
+    if: needs.plan.outputs.corpus == 'run'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      # Full history: `canon gate check` reads reviews pinned at older commits.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust
+        uses: ./.github/actions/setup-rust
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-nextest@0.9.152
+
+      - name: Key the dependencies' build
+        id: deps
+        run: python3 scripts/ci_reuse.py deps-key >> "$GITHUB_OUTPUT"
+
+      - name: Restore cargo cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: canon-test-offline-deps-${{ steps.deps.outputs.key }}
+          restore-keys: |
+            canon-test-offline-deps-${{ steps.deps.outputs.toolchain }}-
+
+      - name: Install the pinned DuckDB CLI
+        uses: ./.github/actions/setup-duckdb
+
+      - name: cargo fetch --locked
+        run: cargo fetch --locked
+
+      # `--workspace` keeps the features of the cached dependencies; building an integration test builds the canon binary too.
+      - name: Build canon and the tests that read the records
+        run: |
+          set -euo pipefail
+          read -r -a tests <<< "$(python3 scripts/ci_reuse.py corpus-tests args)"
+          cargo test --workspace --locked --offline --no-run "${tests[@]}"
+
+      - name: The tests that read the records and the changelog (no network)
+        env:
+          CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
+        run: |
+          set -euo pipefail
+          mkdir -p "$CANON_WITNESS_DIR"
+          read -r -a tests <<< "$(python3 scripts/ci_reuse.py corpus-tests args)"
+          scripts/ci-no-network.sh cargo nextest run --workspace --locked --offline --no-fail-fast "${tests[@]}"
+
+      - name: Gather what this leg recorded
+        env:
+          CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/witness-out"
+          find "$CANON_WITNESS_DIR" -name '*.ndjson' -print0 | xargs -0 -r cat > "$RUNNER_TEMP/witness-out/leg-corpus.ndjson"
+
+      - name: Hand over the record of this leg (witness)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canon-witness-corpus
+          path: ${{ runner.temp }}/witness-out/leg-corpus.ndjson
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+      # Last, so that records that are not there yet cost this tree its pass and not the full suite its witness.
+      - name: canon gate check (canon's own corpus)
+        run: |
+          set -euo pipefail
+          ./target/debug/canon inventory sync
+          ./target/debug/canon gate check
+
+      - name: Record the pass of this tree
+        env:
+          TREE: ${{ needs.plan.outputs.tree }}
+        run: printf '{"tree":"%s","run":%s,"sha":"%s"}\n' "$TREE" "$GITHUB_RUN_ID" "$GITHUB_SHA" > corpus-pass.json
+
+      - name: Upload the pass of this tree
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: corpus-pass-${{ needs.plan.outputs.tree }}
+          path: corpus-pass.json
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
+  # Output witness (T9): merges the legs of `offline` and `corpus` and checks every declared
   # output was emitted by the suite.
   witness:
     name: every declared output was emitted by the suite (witness)
     runs-on: ubuntu-26.04
     timeout-minutes: 30
-    needs: offline
-    if: github.event_name != 'pull_request' && needs.offline.result == 'success'
+    needs: [plan, offline, corpus]
+    # Not only when `corpus` is green: it hands over its record before the gate, and a missing record fails below.
+    if: ${{ !cancelled() && needs.plan.outputs.suite == 'run' && needs.offline.result == 'success' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust
         uses: ./.github/actions/setup-rust
+
+      - name: Key the dependencies' build
+        id: deps
+        run: python3 scripts/ci_reuse.py deps-key >> "$GITHUB_OUTPUT"
 
       - name: Restore cargo cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -526,21 +717,21 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          key: canon-test-offline-deps-${{ steps.deps.outputs.key }}
           restore-keys: |
-            canon-test-offline-deps-${{ hashFiles('rust-toolchain.toml') }}-
+            canon-test-offline-deps-${{ steps.deps.outputs.toolchain }}-
 
-      - name: Take the record of both legs
+      - name: Take the record of every leg
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: canon-witness-*
           merge-multiple: true
           path: ${{ runner.temp }}/canon-witness
 
-      - name: Both legs handed over a record
+      - name: Every leg handed over a record
         run: |
           set -euo pipefail
-          for leg in 1 2; do
+          for leg in 1 2 corpus; do
             test -s "$RUNNER_TEMP/canon-witness/leg-$leg.ndjson" || { echo "::error::the record of leg $leg is missing or empty"; exit 1; }
           done
 
@@ -554,18 +745,22 @@ jobs:
 
   # Lint gate for rust-coding-rules.md: no `unwrap` in production code,
   # visibility ban, and git boundary. Fast (~35s), runs on PRs (when Rust
-  # changed) and on main.
+  # changed) and in the full suite.
   clippy:
     name: clippy without unwrap, visibility rule and git boundary
     runs-on: ubuntu-26.04
     timeout-minutes: 10
-    needs: scope
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (needs.scope.result == 'success' && needs.scope.outputs.rust_changed == 'true')) }}
+    needs: [plan, scope]
+    if: ${{ !cancelled() && (needs.plan.outputs.suite == 'run' || (needs.scope.result == 'success' && needs.scope.outputs.rust_changed == 'true')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust
         uses: ./.github/actions/setup-rust
+
+      - name: Key the dependencies' build
+        id: deps
+        run: python3 scripts/ci_reuse.py deps-key >> "$GITHUB_OUTPUT"
 
       - name: Restore cargo cache
         id: cache
@@ -576,9 +771,9 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: canon-test-clippy-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          key: canon-test-clippy-deps-${{ steps.deps.outputs.key }}
           restore-keys: |
-            canon-test-clippy-deps-${{ hashFiles('rust-toolchain.toml') }}-
+            canon-test-clippy-deps-${{ steps.deps.outputs.toolchain }}-
 
       - name: What the cache restored
         env:
@@ -611,7 +806,7 @@ jobs:
       - name: Keep only the dependency build
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
         env:
-          CACHE_KEY: canon-test-clippy-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          CACHE_KEY: canon-test-clippy-deps-${{ steps.deps.outputs.key }}
         run: scripts/ci-strip-workspace-build.sh
 
       - name: Save cargo cache
@@ -623,22 +818,29 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: canon-test-clippy-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          key: canon-test-clippy-deps-${{ steps.deps.outputs.key }}
 
   # Canon declares ATIP 2.0 CLI L2. This job runs the pre-built @monotide/atip-check 0.10.1
   # (pinned in tools/atip-check/bun.lock) against the binary linked with atip 0.8.0 from crates.io.
-  # --deep checks the declared interface and observed behavior through L2 on `push` (main) and
-  # manual runs; passing uploads `atip-l2-pass-<tree>` which gates `publish.yml`.
+  # --deep checks the declared interface and observed behavior through L2 in the full suite.
   atip:
     name: atip check --deep L2 (canon)
     runs-on: ubuntu-26.04
     timeout-minutes: 25
-    if: github.event_name != 'pull_request'
+    needs: plan
+    if: needs.plan.outputs.suite == 'run'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-atip
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust
         uses: ./.github/actions/setup-rust
+
+      - name: Key the dependencies' build
+        id: deps
+        run: python3 scripts/ci_reuse.py deps-key >> "$GITHUB_OUTPUT"
 
       - name: Restore cargo cache
         id: cache
@@ -649,9 +851,9 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: canon-test-atip-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          key: canon-test-atip-deps-${{ steps.deps.outputs.key }}
           restore-keys: |
-            canon-test-atip-deps-${{ hashFiles('rust-toolchain.toml') }}-
+            canon-test-atip-deps-${{ steps.deps.outputs.toolchain }}-
 
       - name: What the cache restored
         env:
@@ -699,27 +901,10 @@ jobs:
         id: check
         run: tools/atip-check/node_modules/.bin/atip check --bin target/debug/canon --level L2 --jobs 4 --deep --fixture crates/canon-cli/tests/atip/canon.fixture.json
 
-      - name: Record ATIP L2 pass for this tree
-        id: tree
-        run: |
-          set -euo pipefail
-          tree=$(git rev-parse 'HEAD^{tree}')
-          echo "tree=$tree" >> "$GITHUB_OUTPUT"
-          printf '{"tree":"%s","run":%s,"sha":"%s"}\n' "$tree" "$GITHUB_RUN_ID" "$GITHUB_SHA" > atip-l2-pass.json
-
-      - name: Upload ATIP L2 pass marker
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: atip-l2-pass-${{ steps.tree.outputs.tree }}
-          path: atip-l2-pass.json
-          if-no-files-found: error
-          retention-days: 14
-          overwrite: true
-
       - name: Keep only the dependency build
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
         env:
-          CACHE_KEY: canon-test-atip-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          CACHE_KEY: canon-test-atip-deps-${{ steps.deps.outputs.key }}
         run: scripts/ci-strip-workspace-build.sh
 
       - name: Save cargo cache
@@ -731,7 +916,7 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: canon-test-atip-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          key: canon-test-atip-deps-${{ steps.deps.outputs.key }}
 
   # If `atip check --deep L2` fails on `main`, file (or update) a GitHub issue
   # mentioning the commit author so the regression is fixed promptly without
@@ -774,17 +959,25 @@ jobs:
           fi
 
   # Corpus-size cost-shape gate on the release binary + release start cost
-  # (`push` to `main` and manual runs).
+  # (full suite).
   bench-shape:
     name: corpus-size cost shape (release binary)
     runs-on: ubuntu-26.04
     timeout-minutes: 30
-    if: github.event_name != 'pull_request'
+    needs: plan
+    if: needs.plan.outputs.suite == 'run'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-bench-shape
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust
         uses: ./.github/actions/setup-rust
+
+      - name: Key the dependencies' build
+        id: deps
+        run: python3 scripts/ci_reuse.py deps-key >> "$GITHUB_OUTPUT"
 
       - name: Restore cargo cache
         id: cache
@@ -795,9 +988,9 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: canon-test-bench-shape-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          key: canon-test-bench-shape-deps-${{ steps.deps.outputs.key }}
           restore-keys: |
-            canon-test-bench-shape-deps-${{ hashFiles('rust-toolchain.toml') }}-
+            canon-test-bench-shape-deps-${{ steps.deps.outputs.toolchain }}-
 
       - name: What the cache restored
         env:
@@ -850,7 +1043,7 @@ jobs:
       - name: Keep only the dependency build
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
         env:
-          CACHE_KEY: canon-test-bench-shape-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          CACHE_KEY: canon-test-bench-shape-deps-${{ steps.deps.outputs.key }}
         run: scripts/ci-strip-workspace-build.sh --release
 
       - name: Save cargo cache
@@ -862,14 +1055,15 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: canon-test-bench-shape-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          key: canon-test-bench-shape-deps-${{ steps.deps.outputs.key }}
 
   audit:
     name: bun audit (root workspace, examples/platformer, tools/atip-check)
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    needs: scope
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (needs.scope.result == 'success' && needs.scope.outputs.audit_changed == 'true')) }}
+    needs: [plan, scope]
+    # On every push too: a new advisory concerns code that did not change.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.plan.outputs.suite == 'run' || (needs.scope.result == 'success' && needs.scope.outputs.audit_changed == 'true')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -897,8 +1091,8 @@ jobs:
     name: "@monotide/canon launcher (bun test)"
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    needs: scope
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (needs.scope.result == 'success' && needs.scope.outputs.launcher_changed == 'true')) }}
+    needs: [plan, scope]
+    if: ${{ !cancelled() && (needs.plan.outputs.suite == 'run' || (needs.scope.result == 'success' && needs.scope.outputs.launcher_changed == 'true')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -925,15 +1119,15 @@ jobs:
           bun run fmt:check
 
       - name: Install the pinned DuckDB CLI (when dashboard changed)
-        if: github.event_name != 'pull_request' || needs.scope.outputs.dashboard_changed == 'true'
+        if: needs.plan.outputs.suite == 'run' || needs.scope.outputs.dashboard_changed == 'true'
         uses: ./.github/actions/setup-duckdb
 
       - name: Build dashboard app (when dashboard changed)
-        if: github.event_name != 'pull_request' || needs.scope.outputs.dashboard_changed == 'true'
+        if: needs.plan.outputs.suite == 'run' || needs.scope.outputs.dashboard_changed == 'true'
         run: bun run --cwd packages/dashboard build
 
       - name: bun test (dashboard)
-        if: github.event_name != 'pull_request' || needs.scope.outputs.dashboard_changed == 'true'
+        if: needs.plan.outputs.suite == 'run' || needs.scope.outputs.dashboard_changed == 'true'
         working-directory: packages/dashboard
         run: bun test
 
@@ -941,8 +1135,8 @@ jobs:
     name: examples/platformer (bun test, one test per scenario)
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    needs: scope
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (needs.scope.result == 'success' && needs.scope.outputs.platformer_changed == 'true')) }}
+    needs: [plan, scope]
+    if: ${{ !cancelled() && (needs.plan.outputs.suite == 'run' || (needs.scope.result == 'success' && needs.scope.outputs.platformer_changed == 'true')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -958,3 +1152,34 @@ jobs:
       - name: bun run test:junit
         working-directory: examples/platformer
         run: bun run test:junit
+
+  # The one place that says the full suite passed for this code. Every job of the suite is in `needs` (scripts/check-release-workflow-safety.py
+  # holds the list), and `corpus` is not: its result is of the tree, and publish.yml asks for it by itself. One that failed, was cancelled or was skipped leaves this job without its artifact, and publish.yml refuses the code.
+  suite:
+    name: Full suite passed
+    needs: [plan, rust, offline, witness, clippy, atip, bench-shape, audit, launcher, platformer]
+    if: ${{ needs.plan.outputs.suite == 'run' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job of the suite succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$RESULTS" > /dev/null
+
+      - name: Record the pass of this code
+        env:
+          KEY: ${{ needs.plan.outputs.key }}
+        run: printf '{"key":"%s","run":%s,"sha":"%s"}\n' "$KEY" "$GITHUB_RUN_ID" "$GITHUB_SHA" > suite-pass.json
+
+      - name: Upload the pass of this code
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-pass-${{ needs.plan.outputs.key }}
+          path: suite-pass.json
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true

@@ -227,7 +227,7 @@ impl GateCheck for SpecCoverageCheck {
                     FailureClass::UncoveredCell,
                     scenario.scenario_id.as_str(),
                     "spec scenario has no owning subject (`subject_id` is absent); `spec_coverage.disallow_unowned` requires every scenario to belong to a subject",
-                ));
+                ).process());
             }
             match scope_decision(scope, scenario.subject_id.as_ref(), &subject_status) {
                 ScopeDecision::OutOfScope => continue,
@@ -236,7 +236,7 @@ impl GateCheck for SpecCoverageCheck {
                         FailureClass::UncoveredCell,
                         scenario.scenario_id.as_str(),
                         format!("scenario names subject `{subject_id}`, but no Subject record carries that id — the scope filter cannot place it"),
-                    ));
+                    ).process());
                     continue;
                 }
                 ScopeDecision::InScope => {}
@@ -252,11 +252,14 @@ impl GateCheck for SpecCoverageCheck {
             let key = (scenario.project_id.clone(), scenario.scenario_id.clone());
 
             if !evidenced.contains(&key) {
-                violations.push(Violation::new(
-                    FailureClass::UncoveredCell,
-                    scenario.scenario_id.as_str(),
-                    "spec scenario has no evidence record — specified, never attested to",
-                ));
+                violations.push(
+                    Violation::new(
+                        FailureClass::UncoveredCell,
+                        scenario.scenario_id.as_str(),
+                        "spec scenario has no evidence record — specified, never attested to",
+                    )
+                    .process(),
+                );
                 continue;
             }
 
@@ -265,11 +268,14 @@ impl GateCheck for SpecCoverageCheck {
             // above, and emitting both would double-count one scenario.
             if let Some(state) = divergence_states.get(&key) {
                 if let Some(detail) = mismatch_detail(state) {
-                    violations.push(Violation::new(
-                        FailureClass::UncoveredCell,
-                        scenario.scenario_id.as_str(),
-                        detail,
-                    ));
+                    violations.push(
+                        Violation::new(
+                            FailureClass::UncoveredCell,
+                            scenario.scenario_id.as_str(),
+                            detail,
+                        )
+                        .process(),
+                    );
                     continue;
                 }
             }
@@ -279,15 +285,18 @@ impl GateCheck for SpecCoverageCheck {
                     scenario.project_id.as_str().to_string(),
                     scenario.scenario_id.as_str().to_string(),
                 )];
-                violations.push(Violation::new(
-                    FailureClass::UncoveredCell,
-                    scenario.scenario_id.as_str(),
-                    format!(
-                        "{}; {}",
-                        crate::acceptance::divergent_detail(ctx, scenario, &agent_id),
-                        crate::acceptance::hint(&cell)
-                    ),
-                ));
+                violations.push(
+                    Violation::new(
+                        FailureClass::UncoveredCell,
+                        scenario.scenario_id.as_str(),
+                        format!(
+                            "{}; {}",
+                            crate::acceptance::divergent_detail(ctx, scenario, &agent_id),
+                            crate::acceptance::hint(&cell)
+                        ),
+                    )
+                    .process(),
+                );
             }
         }
         violations.extend(
@@ -336,6 +345,7 @@ impl CaseGap {
                 self.scenarios
             ),
         )
+        .process()
     }
 }
 
@@ -2198,13 +2208,17 @@ mod tests {
             evidence: Vec::new(),
         });
 
+        let current = |review: &Review| match &review.pins {
+            Some(pins) if pins.scenario_digest == brief => Ok(()),
+            _ => Err("another brief".to_string()),
+        };
         let mut corpus = Corpus::new();
         corpus.subjects = vec![subject("live", SubjectStatus::Building)];
         corpus.reviews = vec![plan_review.clone()];
         let ctx = context(corpus, None);
         let subject = subject("live", SubjectStatus::Building);
         assert!(
-            crate::review_gate::change_review_gap(&ctx, &subject, &change, &brief, false, None)
+            crate::review_gate::change_review_gap(&ctx, &subject, &change, &current, false, None)
                 .is_some(),
             "a plan review alone is no sign-off"
         );
@@ -2213,7 +2227,7 @@ mod tests {
         corpus.reviews = vec![plan_review, chore];
         let ctx = context(corpus, None);
         assert!(
-            crate::review_gate::change_review_gap(&ctx, &subject, &change, &brief, false, None)
+            crate::review_gate::change_review_gap(&ctx, &subject, &change, &current, false, None)
                 .is_none(),
             "the chore's own review stands beside it"
         );

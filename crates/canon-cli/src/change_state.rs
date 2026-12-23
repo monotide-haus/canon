@@ -44,7 +44,8 @@ use canon_model::{
 };
 use canon_policy::SchemaRegistry;
 use canon_store::git::GitCall;
-use canon_store::git_tier::{GitTier, SharedRead};
+use canon_store::git_tier::SharedRead;
+use canon_store::snapshot::Snapshot;
 use canon_store::store::Store;
 use canon_store::tier::{StoreError, TierQuery};
 use chrono::{DateTime, SecondsFormat, Utc};
@@ -168,10 +169,13 @@ impl crate::reports::Report for ChangeStateReport {}
 /// The questions below take the records instead of the repository: each call here is a scan, and a command asks them per
 /// change, so it reads once and passes the records down.
 pub(crate) fn local_states(repo: &Path) -> Vec<ChangeState> {
-    let ctx = GateCtx::from_repo(repo);
-    let Ok(read) =
-        GitTier::new(&ctx.ledger_root).read_shared(&TierQuery::kind(RecordKind::ChangeState))
-    else {
+    states_in(&Snapshot::new(&GateCtx::from_repo(repo).ledger_root))
+}
+
+/// [`local_states`] read from `records`, for a caller that may load a [`GateContext`] over them later
+/// ([`GateContext::load_over`]) without walking the kind again.
+pub(crate) fn states_in(records: &Snapshot) -> Vec<ChangeState> {
+    let Ok(read) = records.ledger(RecordKind::ChangeState) else {
         return Vec::new();
     };
     read.records
@@ -662,10 +666,53 @@ pub fn shipped_among(
         .collect()
 }
 
-/// Whether `canon changes drop` refuses `change` as shipped (`SHIPPED`): it shipped, or the history cannot rule that out
-/// ([`refuse_shipped`] is that refusal, over the same [`ship_state`]).
-pub(crate) fn refused_as_shipped(ctx: &GateContext, change: &ChangeId) -> bool {
-    ship_state(&ctx.ctx.repo, ctx, &subject_versions(ctx), change) != Shipped::No
+/// Whether the history proves that a change shipped.
+pub(crate) enum ShipProof {
+    Proven,
+    NotShipped,
+    /// The history cannot tell: why, and the command that would let it, when one could.
+    Untold {
+        why: String,
+        cure: Option<&'static str>,
+    },
+}
+
+/// What the repository's own history proves about the ship of `change` (0.61.6, #391).
+pub(crate) fn ship_proof(ctx: &GateContext, change: &ChangeId) -> ShipProof {
+    let repo = ctx.ctx.repo.as_path();
+    let versions = subject_versions(ctx);
+    match ship_state(repo, ctx, &versions, change) {
+        Shipped::Yes { .. } => ShipProof::Proven,
+        Shipped::No => ShipProof::NotShipped,
+        Shipped::Unknown(why) => {
+            let cure = if versions.is_err() || change_decisions(ctx, change).is_err() {
+                // It names the record that does not read.
+                Some("canon gate check")
+            } else {
+                history_cure(repo, &ctx.change_states, change)
+            };
+            ShipProof::Untold { why, cure }
+        }
+    }
+}
+
+/// The command that would give git's history what [`first_approval`] could not read from it.
+fn history_cure(repo: &Path, states: &[ChangeState], change: &ChangeId) -> Option<&'static str> {
+    match GitCall::new(repo)
+        .args(["rev-parse", "--is-shallow-repository"])
+        .run()
+    {
+        Ok(out) if out.stdout_trimmed() == "true" => Some("git fetch --unshallow"),
+        Ok(_) => matches!(
+            first_approval(repo, states, change),
+            FirstApproval::Unknown(_)
+        )
+        .then_some("git fsck"),
+        Err(error) if error.is_exit() && error.stderr_text().contains("not a git repository") => {
+            Some("git clone")
+        }
+        Err(_) => Some("git fsck"),
+    }
 }
 
 /// `Err` (`CHANGE_CONFLICT`, reason `SHIPPED`) when `change` shipped or canon cannot tell that it did not.

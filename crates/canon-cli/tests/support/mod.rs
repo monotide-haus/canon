@@ -31,6 +31,7 @@ use canon_model::records::{
 use canon_store::git_tier::GitTier;
 use canon_store::tier::{Tier, WriteReceipt};
 use chrono::{DateTime, Utc};
+use sha2::Digest as _;
 
 /// The `planDigest` a destructive leaf's human preview printed (its last line).
 pub fn preview_digest(stdout: &str) -> Option<String> {
@@ -341,6 +342,35 @@ pub fn seed_approved_change_state_at(
     brief_text: &str,
     at: DateTime<Utc>,
 ) {
+    let (digest, read) = canon_cli::brief_bind::bind(repo, brief_text).unwrap();
+    seed_approval(repo, change, (digest, Some(read)), None, at);
+}
+
+/// [`seed_approved_change_state`] as canon 0.61 wrote it: the digest of the whole file without its `Approved:` line,
+/// and nothing of what it read. `code_tree` is the tree the approval saw, when it recorded one.
+pub fn seed_approval_of_061(
+    repo: &Path,
+    change: &str,
+    brief_text: &str,
+    code_tree: Option<String>,
+) {
+    let digest = whole_file_digest(brief_text);
+    seed_approval(repo, change, (digest, None), code_tree, Utc::now());
+}
+
+/// The digest canon 0.61 and earlier recorded of the brief `text`.
+pub fn whole_file_digest(text: &str) -> String {
+    let body = canon_ingest::markdown::without_field(text, "Approved:");
+    format!("sha256:{:x}", sha2::Sha256::digest(body.as_bytes()))
+}
+
+fn seed_approval(
+    repo: &Path,
+    change: &str,
+    (digest, read): (String, Option<canon_model::files::brief::BriefRead>),
+    code_tree: Option<String>,
+    at: DateTime<Utc>,
+) {
     let format_path = repo.join(canon_model::paths::FORMAT_FILE);
     if !format_path.exists() {
         if let Some(parent) = format_path.parent() {
@@ -376,7 +406,9 @@ pub fn seed_approved_change_state_at(
         Vec::new(),
         "Journey",
     );
-    cs.brief_digest = Some(canon_cli::brief::brief_digest(brief_text));
+    cs.brief_digest = Some(digest);
+    cs.brief_read = read;
+    cs.code_tree = code_tree;
     cs.words = Some("go".to_string());
     cs.meaning = Some(canon_model::ApprovalMeaning::Approval);
     cs.supersedes = supersedes;

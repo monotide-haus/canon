@@ -55,7 +55,7 @@ a feature, a one-line request included. A human is needed once per scope:
      `canon briefs approve <slug> <slug> --approver <their name> --note "<their words>" --relayed-via <ask|AskUserQuestion|chat> --relay-ref <source> --actor <your actor id> --digest <slug>=<digest shown>`
      (one or more slugs, each with its own `--digest`, one answer for all, nothing written if any is refused).
      The `Approved:` line then carries `(relayed by <role> <actor> via <tool>)`.
-     A digest that no longer matches the brief is `RELAY_DIGEST_STALE`: show
+     A digest that no longer matches the brief's contract is `RELAY_DIGEST_STALE`: show
      it again. Without `--relayed-via` an agent role gets `ACTOR_DENIED`, and so
      does a repo whose `canon.yaml` says `approval: { relay: deny }`: then the
      human runs the call themselves. Never remove or unset your role
@@ -78,14 +78,17 @@ a feature, a one-line request included. A human is needed once per scope:
      and approves it with the same call plus `--note "<its own words>"`; the brief's author still cannot.
   Never edit the policy to make the gate pass: a policy that differs from
   the approved one fails closed (`POLICY_APPROVAL_STALE`, not
-  waivable); stop and ask the human. A brief edited after its
+  waivable); stop and ask the human. An approval binds the brief's contract,
+  its kind and decision sections: `## Materials`, the title, the frontmatter and
+  the one `Source:` line above the first section are outside it, and so are
+  wrapping and blank lines. A brief whose contract was edited after its
   approval is not approved (`BRIEF_APPROVAL_STALE`): it needs a new
   answer. The ship guard and `canon evidence add` refuse an unapproved or
-  edited brief, but those are backstops: the stop itself is at step 1.
+  stale brief, but those are backstops: the stop itself is at step 1.
 - **Approval is scoped.** Evidence for a scenario tagged `@flow:<change>.<F-id>`
   needs the approval of the changes its tags name only, so a new unapproved
   change on a live subject waits on its own scenarios; an untagged scenario
-  answers to every change with an `Approved:` line (an edited one refuses); `changes create` and
+  answers to every change with an `Approved:` line (a stale one refuses); `changes create` and
   `subjects adopt` warn when the subject is live. `canon subjects unadopt <subject-id> --change <change>`
   takes a draft change back off (refused once approved: the human's
   `changes defer` or `changes drop` takes an approved one out). The subject
@@ -113,7 +116,7 @@ a feature, a one-line request included. A human is needed once per scope:
   so in your report. That covers the brief's questions and work inside an
   approved scope, never the approval itself.
 
-1. **Brief.** The planner writes the PRD brief (`.canon/changes/<slug>/brief.md`), checks it with `canon briefs check`, shows it to the human, asks, and records their explicit approval. `canon skills get role-planner`
+1. **Brief.** The planner writes the brief (`.canon/changes/<slug>/brief.md`), a PRD and only a PRD: what the user sees and does, with no column names, signatures, migration numbers or other code citations (`briefs check` blocks citations). The planner checks it with `canon briefs check`, shows it to the human, asks, and records their explicit approval. `canon skills get role-planner`
 2. **Subject.** `canon subjects create`, then `canon changes create` (`--change-kind chore` for work that alters no behavior); the change writes the brief skeleton. `canon skills get role-planner`
 3. **Scenarios.** `canon scenarios create --flow <F-id> --case <case>` per behavior of a flow step, failure paths (`--case failure`) included; many at once with `--input` (below). `canon skills get role-implementer`
 4. **Units.** Split the work; one unit is one flow step's slice with a named verify command, and each unit has its own actor id and session id, passed on everything it records. A unit never attests another unit's work.

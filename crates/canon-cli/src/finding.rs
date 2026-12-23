@@ -297,6 +297,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::Path;
 
+use crate::advisory::Tolerance;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::gate::evidence_staging_dir;
@@ -628,6 +629,9 @@ pub struct FindingRow<'a> {
     pub closed_by: Option<&'a str>,
     /// The role the closing version was recorded under; absent while open, and for a close that declared none.
     pub closed_role: Option<&'a str>,
+    /// The missing references of the finding a settlement covers (0.62), with its reason and approver.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub settled: Vec<crate::references::Settled>,
 }
 /// `canon findings list`: a change's findings, one page of `items` (ATIP-0028 1.1); paging is in `meta.page`.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -638,7 +642,8 @@ pub struct FindingListReport<'a> {
 }
 
 impl crate::reports::Report for FindingListReport<'_> {
-    const SCHEMA_VERSION: &'static str = "2.0";
+    /// 2.1 (0.62): the optional `items[].settled`.
+    const SCHEMA_VERSION: &'static str = "2.1";
 }
 
 /// `canon findings create`: the checks of the arguments alone, in the order the handler ran them.
@@ -753,11 +758,13 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
             return refusal.emit("canon findings create", args.json);
         }
     };
+    let mut tolerance = Tolerance::of(&repo);
     let tag = match crate::workflow::commands::check_tag(
         &repo,
         args.workflow.as_deref(),
         args.step.as_deref(),
         std::slice::from_ref(&args.change_id),
+        &mut tolerance,
     ) {
         Ok(tag) => tag,
         Err(refusal) => return refusal.emit("canon findings create", args.json),
@@ -872,14 +879,14 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         &ask,
         &args.actor_id,
         "FINDING_ARGUMENT_INVALID",
-        |cap| crate::round_cap::RoundState::read(&ledger_root, cap, promote),
+        |cap| crate::round_cap::RoundState::read(&ledger_root, &args.change_id, cap, promote),
     ) {
         Ok(Some(escalation)) => finding = finding.escalated(escalation),
         Ok(None) => {}
         Err(refusal) => return refusal.emit("canon findings create", args.json),
     }
 
-    let body = serde_json::to_value(&finding).expect("a Finding always serializes");
+    let mut body = serde_json::to_value(&finding).expect("a Finding always serializes");
     let natural_key = match resolve_partition(RecordKind::Finding, &body) {
         Ok(key) => key.natural_key,
         Err(violation) => {
@@ -953,14 +960,20 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     // The cap and the backward rule (0.61), after the repeat and the occupied seq; the rounds are read only under a cap.
     // Staged findings count, so a batch is judged in its order.
     let state = match cap {
-        Some(cap) => match crate::round_cap::RoundState::read(&ledger_root, cap, promote) {
-            Ok(state) => Some(state),
-            Err(refusal) => return refusal.emit("canon findings create", args.json),
-        },
+        Some(cap) => {
+            match crate::round_cap::RoundState::read(&ledger_root, &args.change_id, cap, promote) {
+                Ok(state) => Some(state),
+                Err(refusal) => return refusal.emit("canon findings create", args.json),
+            }
+        }
         None => None,
     };
-    if let Err(refusal) = crate::round_cap::check(&ask, state.as_ref()) {
+    if let Err(refusal) = crate::round_cap::check(&ask, state.as_ref(), &mut tolerance) {
         return refusal.emit("canon findings create", args.json);
+    }
+    if let Some(mark) = tolerance.mark() {
+        finding.envelope.advisory = Some(mark);
+        body = serde_json::to_value(&finding).expect("a Finding always serializes");
     }
 
     let (staging_dir, ledger_dir) = (evidence_staging_dir(&ledger_root), ledger_root.as_path());
@@ -984,6 +997,7 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
                 promote,
                 args.json,
             );
+            tolerance.say("canon findings create");
             crate::say!(
                 args.json,
                 "canon findings create: {} — {} round {} seq {} ({}, {}) — {}",
@@ -1247,11 +1261,13 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         }
         _ => None,
     };
+    let mut tolerance = Tolerance::of(&repo);
     let tag = match crate::workflow::commands::check_tag(
         &repo,
         args.workflow.as_deref(),
         args.step.as_deref(),
         std::slice::from_ref(&args.change_id),
+        &mut tolerance,
     ) {
         Ok(tag) => tag,
         Err(refusal) => return refusal.emit("canon findings close", args.json),
@@ -1467,6 +1483,7 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         "a close must construct a body that `promote`'s exemption accepts"
     );
 
+    transitioned.envelope.advisory = tolerance.mark();
     let body = serde_json::to_value(&transitioned).expect("a Finding always serializes");
     let (staging_dir, ledger_dir) = (evidence_staging_dir(&ledger_root), ledger_root.as_path());
     let targets: Vec<&Path> = if promote {
@@ -1489,6 +1506,7 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
                 promote,
                 args.json,
             );
+            tolerance.say("canon findings close");
             crate::say!(
                 args.json,
                 "canon findings close: {} — {} round {} seq {} ({} → {}) — {}",
@@ -1640,8 +1658,33 @@ pub fn run_list(repo: &Path, args: &FindingListArgs) -> u8 {
         Err(e) => return e.emit("canon findings list", args.json),
     };
 
+    // Only a finding settlement makes this command read the sources a reference resolves in.
+    let sources = ledger_root
+        .join(format!("kind={}", RecordKind::FindingSettlement.as_str()))
+        .is_dir()
+        .then(|| crate::references::Sources::load(&repo))
+        .and_then(|sources| {
+            sources
+                .map_err(|error| {
+                    crate::say_err!(
+                        args.json,
+                        "canon findings list: settlements not shown: {error}"
+                    );
+                })
+                .ok()
+        });
+    let settled: Vec<Vec<crate::references::Settled>> = findings
+        .iter()
+        .map(|finding| {
+            sources.as_ref().map_or_else(Vec::new, |sources| {
+                serde_json::to_value(finding)
+                    .map_or_default(|body| sources.settled(RecordKind::Finding, &body))
+            })
+        })
+        .collect();
+
     if args.json {
-        let rows = findings.iter().map(|f| FindingRow {
+        let rows = findings.iter().zip(settled).map(|(f, settled)| FindingRow {
             id: finding_id(args.change_id.as_str(), f.round, f.seq),
             round: f.round,
             seq: f.seq,
@@ -1662,6 +1705,7 @@ pub fn run_list(repo: &Path, args: &FindingListArgs) -> u8 {
             closed_role: closer_of(f)
                 .and_then(|actor| actor.role.as_ref())
                 .map(RoleId::as_str),
+            settled,
         });
         crate::json_out::data_with_meta(
             "findings list",
@@ -1682,7 +1726,7 @@ pub fn run_list(repo: &Path, args: &FindingListArgs) -> u8 {
             args.change_id
         );
     } else {
-        print!("{}", render_finding_table(&findings));
+        print!("{}", render_finding_table(&findings, &settled));
         if let Some(line) = meta.human_line() {
             println!("{line}");
         }
@@ -1701,7 +1745,10 @@ fn closer_of(finding: &Finding) -> Option<&Actor> {
 /// One header row and one row per finding, columns padded to their
 /// widest cell; the summary, last, is never padded and carries the
 /// closing reason, when there is one, as a trailing `[reason: …]`.
-fn render_finding_table(findings: &[Finding]) -> String {
+fn render_finding_table(
+    findings: &[Finding],
+    settled: &[Vec<crate::references::Settled>],
+) -> String {
     const LIST_COLUMNS: usize = 7;
     let header: [&str; LIST_COLUMNS] = [
         "round",
@@ -1714,7 +1761,8 @@ fn render_finding_table(findings: &[Finding]) -> String {
     ];
     let rows: Vec<[String; LIST_COLUMNS]> = findings
         .iter()
-        .map(|f| {
+        .zip(settled)
+        .map(|(f, settled)| {
             [
                 f.round.to_string(),
                 f.seq.to_string(),
@@ -1728,9 +1776,18 @@ fn render_finding_table(findings: &[Finding]) -> String {
                     },
                     None => "-".to_string(),
                 },
-                match &f.reason {
-                    Some(reason) => format!("{} [reason: {reason}]", f.summary),
-                    None => f.summary.clone(),
+                {
+                    let mut cell = f.summary.clone();
+                    if let Some(reason) = &f.reason {
+                        cell = format!("{cell} [reason: {reason}]");
+                    }
+                    for reference in settled {
+                        cell = format!(
+                            "{cell} [settled: {} `{}` — {} ({})]",
+                            reference.target, reference.id, reference.reason, reference.approver
+                        );
+                    }
+                    cell
                 },
             ]
         })
@@ -1862,7 +1919,7 @@ fn highest_seq(
 /// Whether a review in the ledger or the archive carries `review_id` in its
 /// body (0.30), and if so whether it is a plan review (0.61, a finding's
 /// stage): `None` when none carries it. The one place `--review` is checked.
-/// The archive is read because the next review of the same scenario (or
+/// The archive is read, when no ledger review carries the id, because the next review of the same scenario (or
 /// plan) by the same reviewer moves the earlier one there, and its id still
 /// names the review a finding came out of. Whether it is a plan review is the
 /// gate's judgement ([`canon_gate::review_round_cap::plan_review_ids`],
@@ -1876,20 +1933,34 @@ fn highest_seq(
 /// it); a store that cannot be read at all is the repository's read error.
 fn review_is_plan(ledger_root: &Path, review_id: ReviewId) -> Result<Option<bool>, CliError> {
     let wanted = review_id.to_string();
-    let history = GitTier::new(ledger_root)
-        .read_history(RecordKind::Review)
-        .map_err(|e| {
-            crate::round_cap::store_unreadable(
-                e,
-                "whether the finding belongs to the plan stage cannot be told, so nothing was written",
-            )
-        })?;
+    let unreadable = |e| {
+        crate::round_cap::store_unreadable(
+            e,
+            "whether the finding belongs to the plan stage cannot be told, so nothing was written",
+        )
+    };
+    let carries = |raw: &RawRecord| {
+        raw.0.get("review_id").and_then(serde_json::Value::as_str) == Some(wanted.as_str())
+    };
+    let ledger = GitTier::new(ledger_root);
+    let mut history = ledger
+        .read_shared(&TierQuery::kind(RecordKind::Review))
+        .map_err(unreadable)?;
+    // One run writes one kind of review under its id, so the ledger's carriers answer alone. No name holds a review id:
+    // an id none of them carries is looked for in the whole archive.
+    if !history.records.iter().any(|raw| carries(raw)) {
+        let archived = ledger
+            .archive_names(RecordKind::Review)
+            .and_then(|names| names.read(|_| true))
+            .map_err(unreadable)?;
+        history.records.extend(archived.records);
+        history.violations.extend(archived.violations);
+    }
     let carrying: Vec<&RawRecord> = history
         .records
         .iter()
-        .filter(|raw| {
-            raw.0.get("review_id").and_then(serde_json::Value::as_str) == Some(wanted.as_str())
-        })
+        .map(|raw| &**raw)
+        .filter(|raw| carries(raw))
         .collect();
     if carrying.is_empty() {
         return match history.violations.first() {
@@ -2023,7 +2094,7 @@ fn resolve_commits(repo: &Path, args: &FindingArgs) -> Result<ResolvedCommits, C
 /// counterpart for [`FindingDisposition`]: canon-model already exposes
 /// `FindingDisposition::as_str`, and a second spelling of it here is
 /// exactly the drift this pattern exists to avoid.)
-fn severity_slug(severity: FindingSeverity) -> &'static str {
+pub(crate) fn severity_slug(severity: FindingSeverity) -> &'static str {
     match severity {
         FindingSeverity::Blocker => "blocker",
         FindingSeverity::ShouldFix => "should-fix",

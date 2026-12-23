@@ -612,6 +612,7 @@ fn execute(
         None => false,
     };
 
+    let mut tolerance = crate::advisory::Tolerance::of(root);
     if !unchanged {
         // 2. Target scenario must exist in `.feature`, ledger history, or index.
         if !feature_present && !scenario_in_history(&ctx, &project_id, scenario_id) {
@@ -726,7 +727,7 @@ fn execute(
                         .iter()
                         .any(|(_, tags)| tags.iter().any(|c| c == req))
                 {
-                    return Err(crate::cli_error::refused(
+                    let refusal = crate::cli_error::refused(
                         "SCENARIO_CONFLICT",
                         format!(
                             "{} `{id}` would leave feature surface `{target_surface}` with {} active scenario(s) and no `@case:{req}` scenario",
@@ -737,7 +738,8 @@ fn execute(
                     .reason("MISSING_REQUIRED_CASE")
                     .hint(atip::Hint::text(format!(
                         "add another `@case:{req}` scenario on `{target_surface}` first, or retire/supersede the remaining active scenarios on `{target_surface}` so the whole surface closes",
-                    ))));
+                    )));
+                    tolerance.allow(refusal, id)?;
                 }
             }
         }
@@ -793,6 +795,7 @@ fn execute(
                 });
             }
             stored.relay = relay;
+            stored.envelope.advisory = tolerance.mark();
 
             let persisted = if call.dry_run {
                 registry.check_persist::<ScenarioState>()
@@ -807,6 +810,7 @@ fn execute(
                         leaf.command()
                     )))
             })?;
+            tolerance.say(leaf.command());
             (stored, now)
         };
 

@@ -1,14 +1,14 @@
 //! `authors.jsonl` (0.56, `canon-0-56-self-approval`): who wrote a change's brief.
 //!
 //! `canon changes create` and `canon briefs attribute <id>` append one line `{actor, session, digest, at}` to
-//! `.canon/changes/<slug>/authors.jsonl`, beside `brief.md`: the actor and session that wrote the brief, the brief's approval digest
-//! ([`crate::brief_approve::approval_digest`], without its `Approved:` lines) and the time. The file is outside the brief's digest, so
+//! `.canon/changes/<slug>/authors.jsonl`, beside `brief.md`: the actor and session that wrote the brief, the digest of its
+//! contract ([`crate::brief_bind::bind`]) and the time. The file is outside the brief, so
 //! recording an author never moves it; in remote mode it is a record file of the records commit like any file the leaf writes under
 //! `.canon/`. Records only accumulate: a later author removes no earlier one, so every session that wrote any version of the brief
-//! stays excluded from approving it under a delegation ([`crate::delegation::check`], `SELF_APPROVAL`). A brief whose current digest
-//! no record carries is `UNATTRIBUTED`: it was edited without `canon briefs attribute`.
+//! stays excluded from approving it under a delegation ([`crate::delegation::check`], `SELF_APPROVAL`). A brief for whose
+//! contract no record stands ([`stands`]) is `UNATTRIBUTED`: it was edited without `canon briefs attribute`.
 //!
-//! `canon briefs attribute` appends only when the brief's digest differs from the last record's, so it can run again at no cost;
+//! `canon briefs attribute` appends only when the last record no longer stands, so it can run again at no cost;
 //! `canon briefs check` never writes it.
 
 use std::path::{Path, PathBuf};
@@ -18,6 +18,9 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use canon_ingest::contract::Standing;
+
+use crate::brief_bind::Judge;
 use crate::cli_error::{CliError, CliErrorExt as _};
 
 /// The file's name, in the directory of the brief.
@@ -30,7 +33,7 @@ pub const COMMAND: &str = "canon briefs attribute";
 pub struct Author {
     pub actor: String,
     pub session: String,
-    /// The brief's approval digest the author left (`sha256:<hex>`).
+    /// The digest of the brief's contract the author left (`sha256:<hex>`); of the whole file in a record of 0.61.
     pub digest: String,
     /// RFC 3339, to the second, UTC.
     pub at: String,
@@ -83,7 +86,7 @@ pub fn file_repair_hint(change: &ChangeId) -> String {
     )
 }
 
-/// What recovers when no author record carries the brief's current digest.
+/// What recovers when no author record stands for the brief.
 pub fn attribute_hint(change: &ChangeId) -> String {
     format!(
         "run `{COMMAND} {} --actor <planner id> --session <its session>` after editing the brief",
@@ -114,7 +117,7 @@ impl Records {
     }
 }
 
-/// Why a brief's current digest lacks a clean author record.
+/// Why a brief lacks a clean author record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AttributionIssue {
     ReadError(String),
@@ -177,12 +180,18 @@ pub fn read(repo: &Path, change: &ChangeId) -> Records {
     }
 }
 
-/// Returns the attribution issue for `change` at `digest`, or `None` when `authors.jsonl` parses cleanly and carries `digest`.
-pub fn check_attribution(repo: &Path, change: &ChangeId, digest: &str) -> Option<AttributionIssue> {
+/// Returns the attribution issue for `change`, or `None` when `authors.jsonl` parses cleanly and a record stands for the
+/// brief `text`.
+pub fn check_attribution(
+    repo: &Path,
+    change: &ChangeId,
+    judge: &Judge,
+    text: &str,
+) -> Option<AttributionIssue> {
     let records = read(repo, change);
     records
         .corrupt()
-        .or_else(|| (!carries(&records.list, digest)).then_some(AttributionIssue::Missing))
+        .or_else(|| (!stands(&records.list, judge, text)).then_some(AttributionIssue::Missing))
 }
 
 /// The first record whose actor is one of `actors` or whose session is one of `sessions`.
@@ -210,9 +219,20 @@ pub fn of_reviewer<'a>(
     )
 }
 
-/// Whether a record carries `digest`.
-pub fn carries(records: &[Author], digest: &str) -> bool {
-    records.iter().any(|record| record.digest == digest)
+/// Whether a record stands for the brief `text`: its author wrote the contract it has now. The newest is asked first,
+/// so history is read only when none of the records matches the file.
+pub fn stands(records: &[Author], judge: &Judge, text: &str) -> bool {
+    records
+        .iter()
+        .rev()
+        .any(|record| holds(record, judge, text))
+}
+
+fn holds(record: &Author, judge: &Judge, text: &str) -> bool {
+    matches!(
+        judge.standing(&record.digest, None, text),
+        Standing::Stands { .. }
+    )
 }
 
 /// Appends `author` to the file of `change`; the file is replaced whole through a temporary name, so a failed write leaves the old one.
@@ -362,11 +382,11 @@ pub struct AttributeReport<'a> {
     pub change: &'a str,
     /// The brief, relative to the repo.
     pub brief: &'a str,
-    /// The brief's approval digest the record carries.
+    /// The digest of the brief's contract.
     pub digest: &'a str,
     pub actor: &'a str,
     pub session: &'a str,
-    /// Whether this call appended a record (`false`: the last record already carries the digest).
+    /// Whether this call appended a record (`false`: the last record still stands).
     pub recorded: bool,
     /// How many author records the change has now.
     pub authors: usize,
@@ -401,9 +421,16 @@ pub fn run_attribute(
             .emit(command, json)
         }
     };
-    let digest = crate::brief_approve::approval_digest(&text);
+    let (digest, judge) = match crate::brief_bind::bind(&repo, &text)
+        .and_then(|(digest, _)| Ok((digest, Judge::new(&repo, &change)?)))
+    {
+        Ok(bound) => bound,
+        Err(e) => return e.emit(command, json),
+    };
     let mut records = read(&repo, &change).list;
-    let recorded = records.last().is_none_or(|last| last.digest != digest);
+    let recorded = records
+        .last()
+        .is_none_or(|last| !holds(last, &judge, &text));
     if recorded {
         let author = record(actor, session, &digest);
         if let Err(e) = append(&repo, &change, &author) {

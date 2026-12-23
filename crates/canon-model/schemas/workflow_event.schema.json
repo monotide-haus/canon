@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "WorkflowEvent",
-  "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. The envelope's actor carries the actor and the session\nthat wrote the event; `at` is when.",
+  "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
   "type": "object",
   "properties": {
     "activity": {
@@ -18,12 +18,30 @@
     "actor": {
       "$ref": "#/$defs/Actor"
     },
+    "advisory": {
+      "description": "What advisory mode let this write past (0.62). Absent unless something was let through.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AdvisoryMark"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "answers": {
       "description": "`judge`: one answer per criterion id (`yes`, `no` or a number).",
       "type": "object",
       "additionalProperties": {
         "type": "string"
       }
+    },
+    "approver": {
+      "description": "`retire`: the person who decided: `--approver`, or the `approver` of the delegation.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "at": {
       "type": "string",
@@ -38,6 +56,17 @@
     },
     "change_id": {
       "$ref": "#/$defs/ChangeId"
+    },
+    "delegation": {
+      "description": "`retire`: set when a role decided under a delegation.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ActDelegation"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "digest": {
       "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
@@ -87,11 +116,33 @@
         "null"
       ]
     },
+    "quoted_from": {
+      "description": "`retire`: where the relayed answer was given, and its words.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/QuotedFrom"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "rationale": {
-      "description": "`skip`: why.",
+      "description": "`skip`, `retire`: why.",
       "type": [
         "string",
         "null"
+      ]
+    },
+    "relay": {
+      "description": "`retire`: set when an agent recorded the person's relayed answer.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ApprovalRelay"
+        },
+        {
+          "type": "null"
+        }
       ]
     },
     "scale": {
@@ -115,6 +166,13 @@
     },
     "step": {
       "description": "A step of `workflow`; absent on a `judge`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "successor": {
+      "description": "`retire`: the newer version of `workflow` the change follows instead.",
       "type": [
         "string",
         "null"
@@ -164,6 +222,34 @@
     "event"
   ],
   "$defs": {
+    "ActDelegation": {
+      "description": "The delegation a finding settlement or a workflow retirement was recorded under (0.62): the owner of the policy entry\nthat gave the act, the role and the agent that took it, and the approved policy the entry stood in.",
+      "type": "object",
+      "properties": {
+        "actor": {
+          "description": "The agent that recorded it.",
+          "type": "string"
+        },
+        "approver": {
+          "description": "The policy entry's `approver`: the owner who delegated.",
+          "type": "string"
+        },
+        "policy_digest": {
+          "description": "The digest of the approved policy (`sha256:<hex>`).",
+          "type": "string"
+        },
+        "role": {
+          "description": "The role the act was taken as.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approver",
+        "role",
+        "actor",
+        "policy_digest"
+      ]
+    },
     "Actor": {
       "description": "Who/what produced a record — structured, never a bare `by: String`\n(design D2, the donor audit's biggest cross-family gap).\n\n`role` is `Option` (S11 design D5, \"actor backfill is best-effort\nfrom adjacent fields; absent stays absent\"): a migrated legacy\nrecord whose only source field is a bare `by: \"legacy-ci-machine\"`\nstring carries no role information at all — `canon migrate` maps\nthat string to `agent_id` and leaves `role: null` rather than\nguessing, so the field must be able to express \"unknown\", not just\n\"known\". Every record canon itself originates still supplies a role\nvia [`Actor::new`]; only backfilled/migrated records use\n[`Actor::new_unattributed`].",
       "type": "object",
@@ -202,9 +288,132 @@
         "agent_id"
       ]
     },
+    "AdvisoryMark": {
+      "description": "The note a record carries when advisory mode let its write through (0.62): what a missing process step would have\nrefused. Additive on the wire, so an older canon reads the record as a normal one and keeps the note.",
+      "type": "object",
+      "properties": {
+        "passed": {
+          "description": "Each refusal the mode let the write past.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PassedRefusal"
+          }
+        },
+        "policy": {
+          "description": "The digest of the approved policy that declared the mode (`sha256:<hex>`).",
+          "type": "string"
+        },
+        "until": {
+          "description": "The last day of the mode the record was written under (`YYYY-MM-DD`, UTC).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "until",
+        "policy",
+        "passed"
+      ]
+    },
+    "ApprovalRelay": {
+      "description": "How an approval reached canon when an agent recorded it for a human\n(0.32): the agent's declared role and actor, the tool the human was asked\nwith, and, where the record has no field of its own for them, the human's\nname and answer. Written only for a relayed approval; a record without it\nis the human's own.",
+      "type": "object",
+      "properties": {
+        "actor": {
+          "description": "The agent's actor id.",
+          "type": "string"
+        },
+        "answer": {
+          "description": "The human's answer as given, when the record holds it nowhere else.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "approver": {
+          "description": "The human's name, when the record holds it nowhere else.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "description": "The role the recording agent declared (`--as` / `CANON_ROLE`).",
+          "type": "string"
+        },
+        "tool": {
+          "description": "The tool the human was asked with (`ask`, `AskUserQuestion`, `chat`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "actor",
+        "tool"
+      ]
+    },
     "ChangeId": {
       "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
       "type": "string"
+    },
+    "PassedRefusal": {
+      "description": "One refusal advisory mode turned into a warning.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "The code of the refusal, which is also the warning's.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "The reason the refusal named, for a code that has several.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject": {
+          "description": "What the refusal was about: a scenario, a step, a round, a finding.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "subject"
+      ]
+    },
+    "QuotedFrom": {
+      "description": "W3C Web Annotation TextQuoteSelector for a relayed human decision (F2).",
+      "type": "object",
+      "properties": {
+        "exact": {
+          "description": "Verbatim words as given by the human; never blank.",
+          "type": "string"
+        },
+        "prefix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Where the human said the words (`GT-<number>`, `session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`).",
+          "type": "string"
+        },
+        "suffix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "via": {
+          "description": "The question tool used to ask the human (`ask`, `AskUserQuestion`, `chat`, ...).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "via",
+        "exact"
+      ]
     },
     "RecordActivity": {
       "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
@@ -243,7 +452,8 @@
         "change_state",
         "workflow_event",
         "preservation_event",
-        "scenario_state"
+        "scenario_state",
+        "finding_settlement"
       ]
     },
     "RoleId": {
@@ -268,13 +478,14 @@
       "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$"
     },
     "WorkflowEventKind": {
-      "description": "What a [`WorkflowEvent`] records (0.58): a step done or skipped, a scale judgement, or a verification.",
+      "description": "What a [`WorkflowEvent`] records (0.58): a step done or skipped, a scale judgement, a verification, or the retirement of\na workflow version (0.62).",
       "type": "string",
       "enum": [
         "done",
         "skip",
         "judge",
-        "verify"
+        "verify",
+        "retire"
       ]
     }
   }

@@ -553,22 +553,11 @@ fn with_x_canon(extra: Value, name: &str, value: Value) -> Value {
     Value::Object(extra)
 }
 
-fn success_text<R: Report>(
-    command: &str,
-    data: &R,
-    after: Option<&After>,
-    extra: Value,
-) -> (String, bool) {
-    // a remote-mode write is pushed before it answers: its commit joins `meta.x-canon.remote`, or its failure is the answer
-    let extra = match crate::remote::write::seal() {
+fn success_text<R: Report>(command: &str, data: &R, after: Option<&After>, extra: Value) -> String {
+    // a remote-mode write names the records branch and commit it landed as in `meta.x-canon.remote`
+    let extra = match crate::remote::write::answer() {
         None => extra,
-        Some(Ok(remote)) => with_x_canon(extra, "remote", remote),
-        Some(Err(error)) => {
-            return (
-                failure_text::<NoData>(command, &error, None, Value::Null),
-                false,
-            );
-        }
+        Some(remote) => with_x_canon(extra, "remote", remote),
     };
     let id = command_id(command);
     let mut state = State::of(after);
@@ -627,17 +616,19 @@ fn success_text<R: Report>(
     };
     #[cfg(debug_assertions)]
     validate::<R>(&id, &text);
-    (text, true)
+    text
 }
 
 fn print_success<R: Report>(command: &str, data: &R, after: Option<&After>, extra: Value) {
-    let (text, ok) = success_text(command, data, after, extra);
-    if ok {
-        *LAST_SUCCESS_ENVELOPE
-            .lock()
-            .expect("the last-success-envelope slot is not poisoned") = Some(text.clone());
-    }
-    atip::print_line(&text);
+    print_landed(&success_text(command, data, after, extra));
+}
+
+/// Prints the success envelope `text`: this process's own, or its child's once the child's records are on the server.
+pub fn print_landed(text: &str) {
+    *LAST_SUCCESS_ENVELOPE
+        .lock()
+        .expect("the last-success-envelope slot is not poisoned") = Some(text.to_string());
+    atip::print_line(text);
 }
 
 /// The name of the output `data` follows: the batch output for a batch `--input` (whose elements the
@@ -678,7 +669,7 @@ pub fn data_with_meta<R: Report>(command: &str, data: &R, extra_meta: Value) {
 /// The success envelope [`data`] prints, as a value: for a caller that answers
 /// over a socket instead of stdout.
 pub fn envelope<R: Report>(command: &str, data: &R) -> Value {
-    serde_json::from_str(&success_text(command, data, None, Value::Null).0)
+    serde_json::from_str(&success_text(command, data, None, Value::Null))
         .expect("the envelope is JSON")
 }
 
@@ -689,7 +680,7 @@ pub fn envelope_with_next<R: Report>(
     after: &After,
     extra_meta: Value,
 ) -> Value {
-    serde_json::from_str(&success_text(command, data, Some(after), extra_meta).0)
+    serde_json::from_str(&success_text(command, data, Some(after), extra_meta))
         .expect("the envelope is JSON")
 }
 

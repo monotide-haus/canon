@@ -51,6 +51,19 @@ pub fn run(cli: Cli) -> ExitCode {
     if matches!(cli.command, Command::Dashboard(_)) {
         entry::set_sigpipe(false);
     }
+    // These record what they saw of the code and write records and `.canon/` files alone, so each computes the working
+    // tree's code once (#362). A command that may write a code file (`tasks done`, `init`, `migrate`, `skills install`)
+    // or that serves for as long as it runs (`dashboard`) is not named here and reads the files every time it asks.
+    let _one_reading = matches!(
+        cli.command,
+        Command::Brief { .. }
+            | Command::Evidence { .. }
+            | Command::Review { .. }
+            | Command::Finding { .. }
+            | Command::Divergence { .. }
+            | Command::Subject { .. }
+    )
+    .then(crate::git_rev::hold_one_reading);
     match cli.command {
         Command::Policy { action } => policy::run(action),
         Command::DemoInit(args) => demo::run(crate::cli::DemoCommand::Init(args)),

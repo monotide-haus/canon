@@ -591,9 +591,15 @@ fn evidence_add_129_the_reason_follows_the_brief_and_a_rerun_after_approval_reco
         approved.replace("Social sign-in.", "Social sign-in and SSO."),
     )
     .unwrap();
-    assert_eq!(
-        codes(&batch(repo, &[])),
-        only("BRIEF_APPROVAL_STALE", &every)
+    let out = batch(repo, &[]);
+    assert_eq!(codes(&out), only("BRIEF_APPROVAL_STALE", &every));
+    // The skip names what of the contract changed.
+    assert!(
+        format!("{}{}", stdout(&out), stderr(&out))
+            .contains("(BRIEF_APPROVAL_STALE): Out of scope"),
+        "{}{}",
+        stdout(&out),
+        stderr(&out)
     );
     assert_eq!(recorded_ids(repo), ["shop.cart.07"]);
 

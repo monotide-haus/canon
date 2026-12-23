@@ -5,11 +5,12 @@ Feature: format compat
   @subject:record-format
   @case:happy
   @flow:canon-0-58b-migrate-dsse.F7
+  @flow:canon-0-62-dangling-findings.F2
   @format.compat.01
-  Scenario: kinds.json lists fifteen closed kinds with preservation_event as candidate and distinct 0.58b decisions for bumped stable kinds, and shipped skills pass the zero-SSH audit
-    Given crates/canon-model/schemas/kinds.json and shipped canon/skills reference docs
+  Scenario: Seventeen closed record kinds, with preservation_event as candidate and distinct 0.58b decisions for bumped stable kinds, and shipped skills pass the zero-SSH audit
+    Given the record kind registry and shipped canon/skills reference docs
     When kind registry checks and the zero-SSH skills audit run
-    Then kinds.json lists fifteen closed kinds with preservation_event as candidate, PREMIS codes, and distinct 0.58b decisions for change_state, evidence, and strategy_item
+    Then there are seventeen closed kinds with preservation_event as candidate, PREMIS codes, and distinct 0.58b decisions for change_state, evidence, and strategy_item
     And shipped skills contain zero retired ssh-keygen or legacy SSH namespace references
 
   # canon: {"schema":1,"at":"2026-12-18T03:50:58Z","actor":{"agent_id":"canon-impl-058b","role":"implementer"}}

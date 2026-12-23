@@ -4,7 +4,8 @@
 //! - `lock` appends the digest of every well-formed version not yet locked to `.canon/workflows.lock`, never rewriting
 //!   a line.
 //! - `done`, `skip`, `judge` and `verify` write one `workflow_event` each, after the checks of [`super::record`] and
-//!   their own (evidence kind, skippable, roles, independence, handoffs, scale answers). A refusal writes nothing.
+//!   their own (evidence kind, skippable, roles, independence, handoffs, scale answers, and last the version's rules on
+//!   who may write its roles, [`super::roles`]). A refusal writes nothing.
 //!
 //! They live apart from the reading leaves ([`super::commands`]) so that the codes only a write can raise (a lock or
 //! ledger that cannot be written) are the writing leaves' alone.
@@ -24,7 +25,9 @@ use serde::Serialize;
 use super::commands::{check_report, version_states, VersionState};
 use super::define::{Definitions, Effective, Step, LOCK_FILE};
 use super::progress::{StepProgress, StepStatus};
-use super::record::Context;
+use super::record::{step_subject, Context};
+use super::roles::{Judged, RoleConflict};
+use crate::advisory::Tolerance;
 use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -69,7 +72,7 @@ pub fn run_lock(repo: &Path, json: bool) -> u8 {
     let report = check_report(&defs);
     if let Some(changed) = report.versions.iter().find(|v| v.lock == "changed") {
         return super::define::refusal("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", format!("{} (`{}`) has digest {}, but {LOCK_FILE} locked it at {}: a lock line is never rewritten", changed.file, changed.workflow, changed.digest, changed.locked_digest.as_deref().unwrap_or_default()))
-            .hint(atip::Hint::text(format!("restore {} (`git checkout -- {}`) and put the change in a new version file", changed.file, changed.file)))
+            .hint(atip::Hint::text(format!("restore {} (`git checkout -- {}`) and put the change in a new version file (a new rule in a new schema file it names)", changed.file, changed.file)))
             .emit(CMD, json);
     }
     let locked = match defs.lock_appended() {
@@ -162,9 +165,18 @@ pub struct WorkflowEventReport {
     /// Where the step stands after the event (absent for a `judge`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub step: Option<StepProgress>,
+    /// The steps a `done` reopened, in a change with an event under a version that has `roles` or `separate`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reopened: Vec<String>,
+    /// The change's older records in which one actor or session holds two roles a version keeps apart.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub conflicts: Vec<RoleConflict>,
 }
 
-impl crate::reports::Report for WorkflowEventReport {}
+impl crate::reports::Report for WorkflowEventReport {
+    /// 1.1 (0.62): the optional `reopened` and `conflicts`.
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 /// What `canon workflows done` was called with.
 #[derive(Debug, Clone)]
@@ -298,9 +310,15 @@ fn say_event(json: bool, report: &WorkflowEventReport) {
     if let Some(step) = &report.step {
         crate::say!(json, "  {} is now {}", step.step, step.status.as_str());
     }
+    if !report.reopened.is_empty() {
+        crate::say!(json, "  reopened: {}", report.reopened.join(", "));
+    }
+    for conflict in &report.conflicts {
+        crate::say!(json, "  conflict: {}", conflict.message);
+    }
 }
 
-fn change_exists(repo: &Path, change: &ChangeId) -> Result<(), CliError> {
+pub(super) fn change_exists(repo: &Path, change: &ChangeId) -> Result<(), CliError> {
     let canon_yaml = repo.join("canon.yaml");
     let store = crate::stores::open_store_for_read(&canon_yaml)
         .map_err(|e| crate::read_cause::store_cli_error(&e))?;
@@ -360,13 +378,23 @@ fn write_event(
         WorkflowEventKind::Done,
     );
     let mut effective_of: Option<&Effective> = None;
+    let mut tolerance = Tolerance::of(repo);
     match call {
         EventCall::Done(done) => {
-            let (effective, step) = resolve_step(&ctx, change, done.workflow, done.step)?;
-            ctx.check_order(change, effective, step)?;
-            let digest = check_evidence(repo, &ctx, &step.evidence, &step.id, done.evidence, true)?;
+            let (effective, step) =
+                resolve_step(&ctx, change, done.workflow, done.step, &mut tolerance)?;
+            ctx.check_order(change, effective, step, &mut tolerance)?;
+            let digest = check_evidence(
+                repo,
+                &ctx,
+                &step.evidence,
+                step,
+                done.evidence,
+                true,
+                &mut |refusal| tolerance.allow(refusal, &step_subject(change, effective, step)),
+            )?;
             check_role(&step.role, done.workflow_role, step, "role")?;
-            check_handoff(&ctx, change, effective, step, done.from)?;
+            check_handoff(&ctx, change, effective, step, done.from, &mut tolerance)?;
             event.event = WorkflowEventKind::Done;
             fill_step(&mut event, effective, step);
             event.evidence = done.evidence.map(str::to_string);
@@ -376,10 +404,12 @@ fn write_event(
             effective_of = Some(effective);
         }
         EventCall::Skip(skip) => {
-            let (effective, step) = resolve_step(&ctx, change, skip.workflow, skip.step)?;
-            ctx.check_order(change, effective, step)?;
+            let (effective, step) =
+                resolve_step(&ctx, change, skip.workflow, skip.step, &mut tolerance)?;
+            ctx.check_order(change, effective, step, &mut tolerance)?;
             if !step.skippable && ctx.is_selected(change, effective, &step.id)? {
-                return Err(super::define::refusal("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_NOT_SKIPPABLE", format!("step `{}` of `{}` is not skippable (its definition says `skippable: false`) and the change's scale level selects it", step.id, effective.workflow)).field("/step").hint(atip::Hint::text(format!("do the step and record it: `canon workflows done {} --workflow {} --step {}`", change.as_str(), effective.workflow, step.id))));
+                let refusal = super::define::refusal("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_NOT_SKIPPABLE", format!("step `{}` of `{}` is not skippable (its definition says `skippable: false`) and the change's scale level selects it", step.id, effective.workflow)).field("/step").hint(atip::Hint::text(format!("do the step and record it: `canon workflows done {} --workflow {} --step {}`", change.as_str(), effective.workflow, step.id)));
+                tolerance.allow(refusal, &step_subject(change, effective, step))?;
             }
             event.event = WorkflowEventKind::Skip;
             fill_step(&mut event, effective, step);
@@ -387,7 +417,8 @@ fn write_event(
             effective_of = Some(effective);
         }
         EventCall::Verify(verify) => {
-            let (effective, step) = resolve_step(&ctx, change, verify.workflow, verify.step)?;
+            let (effective, step) =
+                resolve_step(&ctx, change, verify.workflow, verify.step, &mut tolerance)?;
             let progress = ctx.own_progress(change, effective)?;
             let current = progress.status(&step.id);
             let done = current
@@ -400,6 +431,25 @@ fn write_event(
                 .and_then(|s| s.event.clone())
                 .and_then(|id| ctx.events.iter().find(|e| e.event_id.to_string() == id));
             let Some(done) = done else {
+                // Parallel verifiers of one round: the first fail ended it, so the others have nothing left to do (#365).
+                let failed = current
+                    .filter(|s| s.status == StepStatus::Reopened)
+                    .and_then(|s| s.event.as_deref())
+                    .is_some_and(|done| super::progress::round_failed(&ctx.events, done));
+                if failed {
+                    return Err(super::define::refusal(
+                        "WORKFLOW_STEP_CONFLICT",
+                        "WORKFLOW_STEP_OUT_OF_ORDER",
+                        format!(
+                            "the round of step `{}` of `{}` in change `{}` already ended in a fail: nothing more is needed, and this verdict is not recorded",
+                            step.id,
+                            effective.workflow,
+                            change.as_str()
+                        ),
+                    )
+                    .field("/step")
+                    .hint(atip::Hint::text("do not retry: the step waits for whoever does it, and a new round opens when they record it done again")));
+                }
                 return Err(super::define::refusal(
                     "WORKFLOW_STEP_CONFLICT",
                     "WORKFLOW_STEP_OUT_OF_ORDER",
@@ -466,20 +516,22 @@ fn write_event(
                     }
                 }
             }
-            let verify_digest =
-                if let Some(verify_ev) = step.verify.as_ref().and_then(|v| v.evidence.as_ref()) {
-                    let enforce_required = verify.verdict == VerifyVerdict::Pass;
-                    check_evidence(
-                        repo,
-                        &ctx,
-                        verify_ev,
-                        &step.id,
-                        verify.evidence,
-                        enforce_required,
-                    )?
-                } else {
-                    None
-                };
+            let verify_digest = if let Some(verify_ev) =
+                step.verify.as_ref().and_then(|v| v.evidence.as_ref())
+            {
+                let enforce_required = verify.verdict == VerifyVerdict::Pass;
+                check_evidence(
+                    repo,
+                    &ctx,
+                    verify_ev,
+                    step,
+                    verify.evidence,
+                    enforce_required,
+                    &mut |refusal| tolerance.allow(refusal, &step_subject(change, effective, step)),
+                )?
+            } else {
+                None
+            };
             event.event = WorkflowEventKind::Verify;
             fill_step(&mut event, effective, step);
             event.verdict = Some(verify.verdict);
@@ -569,13 +621,29 @@ fn write_event(
             event.rationale = Some(rationale.to_string());
         }
     }
+    event.envelope.advisory = tolerance.mark();
+    let mut events = ctx.change_events(change);
+    // the same step recorded by a run whose push ended without an answer: that event is the answer, not a second one
+    let repeated = crate::remote::write::already_recorded(&events, &event);
+    let recorded = repeated.is_some();
+    match repeated {
+        Some(earlier) => event = earlier,
+        None => events.push(event.clone()),
+    }
+    let released = super::commands::released_of(&ctx, change, &events);
+    let judged = Judged::of(&ctx.defs, &events, &released);
+    if let (Some(judged), Some(effective), false) = (&judged, effective_of, recorded) {
+        judged.check_write(effective, &event)?;
+    }
     let store = crate::stores::open_store(&repo.join("canon.yaml"))
         .map_err(|e| crate::read_cause::store_cli_error(&e))?;
     crate::write_mode::check_kinds_writable(
         &repo.join("canon.yaml"),
         &[RecordKind::WorkflowEvent],
     )?;
-    let persisted = if dry_run {
+    let persisted = if recorded {
+        Ok(())
+    } else if dry_run {
         store.check_persist::<WorkflowEvent>()
     } else {
         store.persist(&event).map(drop)
@@ -588,10 +656,9 @@ fn write_event(
             ),
         )
     })?;
+    tolerance.say(call.command());
     let step = match (effective_of, &event.step) {
         (Some(effective), Some(step)) => {
-            let mut events = ctx.change_events(change);
-            events.push(event.clone());
             let level = ctx.level(change)?;
             let selection = super::progress::selected(effective, level.as_ref());
             super::progress::covered(&ctx.defs, effective, &events, level.as_ref(), &selection)
@@ -600,7 +667,23 @@ fn write_event(
         }
         _ => None,
     };
-    Ok(WorkflowEventReport { event, step })
+    let reopened = match (&judged, effective_of, &event.step) {
+        (Some(_), Some(effective), Some(step)) if event.event == WorkflowEventKind::Done => {
+            let before = events
+                .iter()
+                .position(|earlier| earlier.event_id == event.event_id)
+                .unwrap_or(events.len());
+            super::progress::reopened_by_done(effective, &events[..before], step)
+        }
+        _ => Vec::new(),
+    };
+    let conflicts = judged.map_or_default(|judged| judged.role_conflicts(&ctx));
+    Ok(WorkflowEventReport {
+        event,
+        step,
+        reopened,
+        conflicts,
+    })
 }
 
 fn fill_step(event: &mut WorkflowEvent, effective: &Effective, step: &Step) {
@@ -614,10 +697,12 @@ fn resolve_step<'a>(
     change: &ChangeId,
     workflow: &str,
     step: &str,
+    tolerance: &mut Tolerance<'_>,
 ) -> Result<(&'a Effective, &'a Step), CliError> {
     let effective = ctx.defs.resolve(workflow)?;
     let step = Definitions::step(effective, step)?;
-    ctx.check_judged(change)?;
+    ctx.check_not_retired(change, workflow)?;
+    ctx.check_judged(change, tolerance)?;
     Ok((effective, step))
 }
 
@@ -667,35 +752,46 @@ fn check_role(
 }
 
 /// `WORKFLOW_EVIDENCE_INVALID` when the step needs evidence and has none, or the value does not fit its kind.
-/// Returns `Some(sha256:...)` for `kind == "artifact"`, `None` otherwise.
+/// Returns `Some(sha256:...)` for `kind == "artifact"`, `None` otherwise. `allow` is asked about evidence that is missing;
+/// evidence that is given and wrong is always refused.
 fn check_evidence(
     repo: &Path,
     ctx: &Context<'_>,
     spec: &EvidenceSpec,
-    step_id: &str,
+    step: &Step,
     evidence: Option<&str>,
     enforce_required: bool,
+    allow: &mut dyn FnMut(CliError) -> Result<(), CliError>,
 ) -> Result<Option<String>, CliError> {
     let kind = spec.kind.as_str();
+    let step_id = step.id.as_str();
     let Some(value) = evidence else {
         if enforce_required && spec.required {
-            return Err(super::define::refusal(
-                "WORKFLOW_EVIDENCE_INVALID",
-                "WORKFLOW_EVIDENCE_PATTERN",
-                format!(
-                    "step `{step_id}` needs --evidence of kind `{kind}`{}",
-                    spec.description
-                        .as_deref()
-                        .map_or_default(|d| format!(" ({d})"))
-                ),
-            )
-            .field("/evidence")
-            .hint(atip::Hint::text(format!("pass --evidence <{kind}>"))));
+            allow(
+                super::define::refusal(
+                    "WORKFLOW_EVIDENCE_INVALID",
+                    "WORKFLOW_EVIDENCE_PATTERN",
+                    format!(
+                        "step `{step_id}` needs --evidence of kind `{kind}`{}",
+                        spec.description
+                            .as_deref()
+                            .map_or_default(|d| format!(" ({d})"))
+                    ),
+                )
+                .field("/evidence")
+                .hint(atip::Hint::text(format!("pass --evidence <{kind}>"))),
+            )?;
         }
         return Ok(None);
     };
     if kind == "artifact" {
-        let verified = super::artifact::verify_at_write(repo, step_id, value, &spec.required_keys)?;
+        let verified = super::artifact::verify_at_write(
+            repo,
+            step_id,
+            value,
+            &spec.required_keys,
+            ctx.defs.evidence_schema(spec),
+        )?;
         return Ok(Some(verified.digest));
     }
     let fits = match kind {
@@ -743,6 +839,7 @@ fn check_handoff(
     effective: &Effective,
     step: &Step,
     from: Option<&str>,
+    tolerance: &mut Tolerance<'_>,
 ) -> Result<(), CliError> {
     let senders = ctx.defs.handoff_senders(&effective.workflow, &step.id);
     let listed = senders
@@ -764,7 +861,8 @@ fn check_handoff(
     });
     let Some(from) = from else {
         if first_done {
-            return Err(super::define::refusal("WORKFLOW_HANDOFF_REQUIRED", "WORKFLOW_HANDOFF_MISSING", format!("step `{}` of `{}` receives a handoff from {listed}; its first `done` in change `{}` must name the handing `done` event with --from", step.id, effective.workflow, change.as_str())).field("/from").hint(atip::Hint::text("pass --from <event-id>: the handing step's current `done` (`canon workflows status <handing change>` prints it)")));
+            let refusal = super::define::refusal("WORKFLOW_HANDOFF_REQUIRED", "WORKFLOW_HANDOFF_MISSING", format!("step `{}` of `{}` receives a handoff from {listed}; its first `done` in change `{}` must name the handing `done` event with --from", step.id, effective.workflow, change.as_str())).field("/from").hint(atip::Hint::text("pass --from <event-id>: the handing step's current `done` (`canon workflows status <handing change>` prints it)"));
+            tolerance.allow(refusal, &step_subject(change, effective, step))?;
         }
         return Ok(());
     };

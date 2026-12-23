@@ -13,15 +13,19 @@ use std::path::{Path, PathBuf};
 
 use canon_model::files::workflow::ScaleLevel;
 use canon_model::{
-    ChangeId, ProjectId, RawRecord, RecordKind, ScenarioId, WorkflowEvent, WorkflowEventKind,
+    ChangeId, ChangeState, ProjectId, RawRecord, RecordKind, Review, ScenarioId, WorkflowEvent,
+    WorkflowEventKind,
 };
+use canon_store::git_tier::GitTier;
 use canon_store::snapshot::Snapshot;
 use serde::Deserialize as _;
 
 use super::define::{Config, Definitions, Effective, Step};
 use super::progress::{self, WorkflowProgress};
+use crate::advisory::Tolerance;
 use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::CliError;
+use crate::delegation::ApprovedWorkflow;
 
 /// A workflow and step as a tagged command received them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -41,10 +45,13 @@ pub struct TaggedRecord {
     own: Option<(String, String)>,
     /// For evidence and reviews: the scenario, and the changes its `@flow:` tags name.
     flow: Option<(ScenarioId, Vec<ChangeId>)>,
+    /// Who wrote this version of the record.
+    pub actor: String,
+    pub session: Option<String>,
 }
 
 impl TaggedRecord {
-    fn read(
+    pub(super) fn read(
         kind: RecordKind,
         raw: &RawRecord,
         repo: &Path,
@@ -58,6 +65,13 @@ impl TaggedRecord {
                 .unwrap_or(0)
         };
         let (workflow, step) = (text("workflow")?, text("step")?);
+        let writer = |key: &str| {
+            raw.0
+                .get("actor")
+                .and_then(|actor| actor.get(key))
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+        };
         let own = match kind {
             RecordKind::Finding => text("change_id").map(|change| {
                 (
@@ -90,6 +104,8 @@ impl TaggedRecord {
             step: step.to_string(),
             own,
             flow,
+            actor: writer("agent_id").unwrap_or_default(),
+            session: writer("session_id"),
         })
     }
 
@@ -104,6 +120,80 @@ impl TaggedRecord {
     }
 }
 
+/// What asks for a version of a change whatever the change retired (0.62): its scale level, each unwaived trigger that
+/// matches the paths its brief touches, and its brief's `workflow` tag.
+#[derive(Debug, Default)]
+pub struct AskedFor {
+    /// The judged level and the versions it always follows.
+    level: Option<(String, Vec<String>)>,
+    /// `(trigger id, workflow version)`.
+    triggers: Vec<(String, String)>,
+    tag: Option<String>,
+    /// The tag the brief's approval read, which an edit does not change until the brief is approved again.
+    approved: Option<String>,
+    /// The brief has an approval whose text is gone, so the tag it read is unknown.
+    pub unrecoverable: bool,
+}
+
+impl AskedFor {
+    /// Which of the three ask for `workflow`, in words; `None` when none does.
+    pub fn why(&self, workflow: &str) -> Option<String> {
+        let mut reasons = Vec::new();
+        if let Some((level, always)) = &self.level {
+            if always.iter().any(|w| w == workflow) {
+                reasons.push(format!(
+                    "the change's scale level `{level}` always follows it"
+                ));
+            }
+        }
+        for (trigger, _) in self.triggers.iter().filter(|(_, w)| w == workflow) {
+            reasons.push(format!(
+                "trigger `{trigger}` matches a path the brief touches and requires it"
+            ));
+        }
+        if self.tag.as_deref() == Some(workflow) {
+            reasons.push(format!(
+                "the brief's frontmatter names it (`workflow: {workflow}`)"
+            ));
+        } else if self.approved.as_deref() == Some(workflow) {
+            reasons.push(format!("the brief as approved names it (`workflow: {workflow}`): an edit of the tag counts once the brief is approved again"));
+        }
+        (!reasons.is_empty()).then(|| reasons.join("; "))
+    }
+
+    pub fn asks(&self, workflow: &str) -> bool {
+        self.why(workflow).is_some()
+    }
+
+    /// The versions asked for, repeats included.
+    pub fn versions(&self) -> impl Iterator<Item = &str> {
+        self.level
+            .iter()
+            .flat_map(|(_, always)| always.iter())
+            .chain(self.triggers.iter().map(|(_, workflow)| workflow))
+            .chain(self.tag.iter())
+            .chain(self.approved.iter())
+            .map(String::as_str)
+    }
+}
+
+/// `WORKFLOW_RETIRED`: a record for a version the change retired.
+fn retired(change: &ChangeId, workflow: &str, newer: &str) -> CliError {
+    super::define::refusal(
+        "WORKFLOW_RETIRE_CONFLICT",
+        "WORKFLOW_RETIRED",
+        format!(
+            "change `{}` retired `{workflow}` for `{newer}`: nothing is recorded under the retired version",
+            change.as_str()
+        ),
+    )
+    .field("/workflow")
+    .hint(atip::Hint::text(format!(
+        "record it under `{newer}` (`canon workflows status {}` lists its open steps)",
+        change.as_str()
+    )))
+}
+
 /// What the checks read: the definitions and every `workflow_event` of the repository, and the tagged records once one
 /// is asked for.
 #[derive(Debug)]
@@ -114,6 +204,7 @@ pub struct Context<'a> {
     records: &'a Snapshot,
     flows: &'a FlowChangesIndex,
     tagged: OnceCell<Vec<TaggedRecord>>,
+    held: OnceCell<(Vec<ChangeState>, Vec<Review>)>,
 }
 
 impl<'a> Context<'a> {
@@ -144,7 +235,36 @@ impl<'a> Context<'a> {
             records,
             flows,
             tagged: OnceCell::new(),
+            held: OnceCell::new(),
         }
+    }
+
+    /// The `change_state` and `review` records of the ledger, parsed once: what a brief's `touches` are held to (0.62).
+    /// A kind that cannot be read is refused, since a list is never judged on part of the ledger.
+    pub fn held_records(&self) -> Result<&(Vec<ChangeState>, Vec<Review>), CliError> {
+        if let Some(held) = self.held.get() {
+            return Ok(held);
+        }
+        let held = (
+            self.parsed(RecordKind::ChangeState)?,
+            self.parsed(RecordKind::Review)?,
+        );
+        Ok(self.held.get_or_init(|| held))
+    }
+
+    /// The ledger's records of `kind` that read as `T`.
+    fn parsed<T: serde::de::DeserializeOwned>(&self, kind: RecordKind) -> Result<Vec<T>, CliError> {
+        let read = self.records.ledger(kind).map_err(|e| {
+            crate::round_cap::store_unreadable(
+                e,
+                "the `touches` an approval or plan review read are never judged on part of the ledger",
+            )
+        })?;
+        Ok(read
+            .records
+            .iter()
+            .filter_map(|raw| T::deserialize(&raw.0).ok())
+            .collect())
     }
 
     /// Every evidence, review and finding record that carries a workflow tag, each kind in record order. A kind that
@@ -171,6 +291,24 @@ impl<'a> Context<'a> {
                 })
                 .collect()
         })
+    }
+
+    /// Every version of the tagged records, those the archive took included: who wrote a record stays its writer after
+    /// someone else wrote the newer version. A kind that cannot be read is refused.
+    pub fn tagged_versions(&self) -> Result<Vec<TaggedRecord>, CliError> {
+        let tier = GitTier::new(crate::gate::checked_ctx(&self.repo)?.ledger_root);
+        let mut out = Vec::new();
+        for kind in TAGGED_KINDS {
+            let read = tier
+                .read_history(kind)
+                .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
+            out.extend(
+                read.records
+                    .iter()
+                    .filter_map(|raw| TaggedRecord::read(kind, raw, &self.repo, self.flows)),
+            );
+        }
+        Ok(out)
     }
 
     /// The events of `change`, in `seq` order.
@@ -251,23 +389,29 @@ impl<'a> Context<'a> {
     }
 
     /// `WORKFLOW_SCALE_REQUIRED`: under required mode with a scale file, a change's event or tag before its first
-    /// judgement.
-    pub fn check_judged(&self, change: &ChangeId) -> Result<(), CliError> {
+    /// judgement. `tolerance` lets it pass under advisory mode.
+    pub fn check_judged(
+        &self,
+        change: &ChangeId,
+        tolerance: &mut Tolerance<'_>,
+    ) -> Result<(), CliError> {
         if !self.defs.config.required || self.defs.config.scale.is_none() {
             return Ok(());
         }
         if progress::latest_judge(&self.change_events(change)).is_some() {
             return Ok(());
         }
-        Err(crate::cli_error::refused("WORKFLOW_SCALE_REQUIRED", format!("change `{}` has no scale judgement yet, and canon.yaml sets `workflows.required: true` with a scale file", change.as_str())).hint(atip::Hint::text(format!("judge the change first: `canon workflows judge {} --level <id> --answer <criterion>=<value>` once per criterion", change.as_str()))))
+        tolerance.allow(crate::cli_error::refused("WORKFLOW_SCALE_REQUIRED", format!("change `{}` has no scale judgement yet, and canon.yaml sets `workflows.required: true` with a scale file", change.as_str())).hint(atip::Hint::text(format!("judge the change first: `canon workflows judge {} --level <id> --answer <criterion>=<value>` once per criterion", change.as_str()))), change.as_str())
     }
 
-    /// `WORKFLOW_STEP_OUT_OF_ORDER` when a step `step` requires is pending in `change`.
+    /// `WORKFLOW_STEP_OUT_OF_ORDER` when a step `step` requires is pending in `change`. `tolerance` lets it pass under
+    /// advisory mode.
     pub fn check_order(
         &self,
         change: &ChangeId,
         effective: &Effective,
         step: &Step,
+        tolerance: &mut Tolerance<'_>,
     ) -> Result<(), CliError> {
         let progress = self.progress(change, effective)?;
         let pending: Vec<String> = step
@@ -284,7 +428,8 @@ impl<'a> Context<'a> {
             let status = progress
                 .status(first)
                 .map_or("pending", |s| s.status.as_str());
-            return Err(super::define::refusal("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_OUT_OF_ORDER", format!("step `{}` of `{}` requires `{first}`, which is {status} in change `{}`{}", step.id, effective.workflow, change.as_str(), if pending.len() > 1 { format!(" (also pending: {})", pending[1..].join(", ")) } else { String::new() })).field("/step").hint(atip::Hint::text(format!("settle `{first}` first: `canon workflows done {} --workflow {} --step {first}` (or `canon workflows skip` for a skippable step)", change.as_str(), effective.workflow))));
+            let refusal = super::define::refusal("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_OUT_OF_ORDER", format!("step `{}` of `{}` requires `{first}`, which is {status} in change `{}`{}", step.id, effective.workflow, change.as_str(), if pending.len() > 1 { format!(" (also pending: {})", pending[1..].join(", ")) } else { String::new() })).field("/step").hint(atip::Hint::text(format!("settle `{first}` first: `canon workflows done {} --workflow {} --step {first}` (or `canon workflows skip` for a skippable step)", change.as_str(), effective.workflow)));
+            return tolerance.allow(refusal, &step_subject(change, effective, step));
         }
         Ok(())
     }
@@ -294,12 +439,13 @@ impl<'a> Context<'a> {
         &self,
         tag: &Tag,
         changes: &[ChangeId],
+        tolerance: &mut Tolerance<'_>,
     ) -> Result<Option<(String, String)>, CliError> {
         let (workflow, step) =
             match (&tag.workflow, &tag.step) {
                 (None, None) => {
                     if self.defs.config.required {
-                        return Err(required());
+                        allow_untagged(changes, tolerance)?;
                     }
                     return Ok(None);
                 }
@@ -324,10 +470,70 @@ impl<'a> Context<'a> {
         let effective = self.defs.resolve(workflow)?;
         let found = Definitions::step(effective, step)?;
         for change in changes {
-            self.check_judged(change)?;
-            self.check_order(change, effective, found)?;
+            self.check_not_retired(change, workflow)?;
+            self.check_judged(change, tolerance)?;
+            self.check_order(change, effective, found, tolerance)?;
         }
         Ok(Some((workflow.clone(), step.clone())))
+    }
+
+    /// What asks for a version of `change` whatever it retired.
+    pub fn asked_for(&self, change: &ChangeId) -> Result<AskedFor, CliError> {
+        let level = self.level(change)?.map(|level| {
+            let always = level.always.iter().map(|w| w.0.clone()).collect();
+            (level.id, always)
+        });
+        let mut triggers = Vec::new();
+        if !self.defs.config.triggers.is_empty() {
+            let (touched, _) = super::commands::brief_touched_paths(&self.repo, self, change)?;
+            if !touched.is_empty() {
+                let waived =
+                    super::commands::valid_waived_triggers(&self.defs, &self.change_events(change));
+                for (trigger, _) in
+                    super::define::matching_triggers(&self.defs.config.triggers, &touched)
+                {
+                    if waived.contains(&trigger.id) {
+                        continue;
+                    }
+                    triggers.extend(
+                        trigger
+                            .require_workflows
+                            .iter()
+                            .map(|w| (trigger.id.clone(), w.0.clone())),
+                    );
+                }
+            }
+        }
+        let (approved, unrecoverable) =
+            match super::commands::approved_workflow_tag(&self.repo, self, change)? {
+                ApprovedWorkflow::Unapproved => (None, false),
+                ApprovedWorkflow::Read(tag) => (tag, false),
+                ApprovedWorkflow::Unrecoverable => (None, true),
+            };
+        Ok(AskedFor {
+            level,
+            triggers,
+            tag: super::commands::brief_workflow_tag(&self.repo, change),
+            approved,
+            unrecoverable,
+        })
+    }
+
+    /// `WORKFLOW_RETIRED` when `change` retired `workflow` and nothing asks for it: a scale level or a trigger that asks for
+    /// the version again takes records for it again, since the gate then asks for its steps.
+    pub fn check_not_retired(&self, change: &ChangeId, workflow: &str) -> Result<(), CliError> {
+        let events = self.change_events(change);
+        let Some(retirement) = progress::retirements(&events).get(workflow).copied() else {
+            return Ok(());
+        };
+        if self.asked_for(change)?.asks(workflow) {
+            return Ok(());
+        }
+        Err(retired(
+            change,
+            workflow,
+            retirement.successor.as_deref().unwrap_or_default(),
+        ))
     }
 }
 
@@ -336,24 +542,38 @@ pub fn required() -> CliError {
     crate::cli_error::refused("WORKFLOW_REQUIRED", "canon.yaml sets `workflows.required: true`, so the record must name --workflow <id>@<version> and --step <step-id>").field("/workflow").hint(atip::Hint::text("pass --workflow and --step (`canon workflows status <change>` shows the change's steps)"))
 }
 
+/// Lets a record of `changes` without a tag pass under advisory mode.
+fn allow_untagged(changes: &[ChangeId], tolerance: &mut Tolerance<'_>) -> Result<(), CliError> {
+    tolerance.allow(
+        required(),
+        changes.first().map_or("record", ChangeId::as_str),
+    )
+}
+
+/// `<change>:<workflow>:<step>`, what a refusal about one step is about.
+pub(super) fn step_subject(change: &ChangeId, effective: &Effective, step: &Step) -> String {
+    format!("{}:{}:{}", change.as_str(), effective.workflow, step.id)
+}
+
 /// The checks of a tag for a command that writes a record: run only when the call gives a tag or the repository is in
 /// required mode, so a repository without workflows reads nothing more than before.
 pub fn check_tag(
     repo: &Path,
     tag: &Tag,
     changes: &[ChangeId],
+    tolerance: &mut Tolerance<'_>,
 ) -> Result<Option<(String, String)>, CliError> {
     if tag.workflow.is_none() && tag.step.is_none() {
         let config = super::define::config(repo)?;
         if !config.required {
             return Ok(None);
         }
-        return Err(required());
+        return allow_untagged(changes, tolerance).map(|()| None);
     }
     let records = Snapshot::new(&repo.join(canon_store::storage::LEDGER_ROOT));
     let flows = FlowChangesIndex::lazy();
     let ctx = Context::load(repo, &records, &flows)?;
-    ctx.check_tag(tag, changes)
+    ctx.check_tag(tag, changes, tolerance)
 }
 
 /// The kinds whose records carry a workflow tag.
@@ -431,7 +651,7 @@ pub fn named_versions(
 ) -> BTreeSet<String> {
     events
         .iter()
-        .filter_map(|e| e.workflow.clone())
+        .flat_map(|e| e.workflow.iter().chain(&e.successor).cloned())
         .chain(tags)
         .collect()
 }

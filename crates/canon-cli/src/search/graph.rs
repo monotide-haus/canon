@@ -131,7 +131,9 @@ fn record_title(version: &Version) -> String {
     let pick = |field: &str| text(body, field);
     match version.kind {
         RecordKind::Finding => pick("summary"),
-        RecordKind::ChangeState | RecordKind::ScenarioState => pick("reason"),
+        RecordKind::ChangeState | RecordKind::ScenarioState | RecordKind::FindingSettlement => {
+            pick("reason")
+        }
         RecordKind::WorkflowEvent => Some(format!(
             "{} {} {}",
             pick("event").unwrap_or_default(),
@@ -239,7 +241,9 @@ fn references_of(kind: RecordKind, body: &Value) -> Vec<Reference> {
         RecordKind::ScenarioState => {
             one("scenario_id", Target::Scenario, text(body, "project_id"));
         }
-        RecordKind::WorkflowEvent => one("change_id", Target::Change, None),
+        RecordKind::WorkflowEvent | RecordKind::FindingSettlement => {
+            one("change_id", Target::Change, None);
+        }
         RecordKind::Handoff => {
             one("parent_handoff_id", Target::Handoff, None);
             one("openspec_change_slug", Target::Change, None);

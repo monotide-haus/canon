@@ -151,3 +151,23 @@ Feature: divergence lifecycle
     Given the same scenario and an agent role
     When canon divergences accept runs relayed without --approver, without --note, and with approval.relay denied in canon.yaml
     Then each exits 2 (USAGE for the missing option, ACTOR_DENIED naming approval.relay for the denial) and no divergence record is written
+
+  # canon: {"schema":1,"at":"2026-12-23T04:45:13Z","actor":{"agent_id":"canon-owner"}}
+  @subject:gate-trust-spine
+  @case:happy
+  @flow:canon-0-61-6-small-fixes.F2
+  @divergence.lifecycle.16
+  Scenario: Compaction keeps the newer of two divergence records of one run and round
+    Given an older open and a newer deferred divergence record of one scenario with the same run and round, under a policy that requires evidence
+    When canon ledger compact is previewed and committed, and canon gate check runs
+    Then the newer record stays in the ledger, the older one is archived and the gate reports no uncovered cell for the scenario
+
+  # canon: {"schema":1,"at":"2026-12-23T04:45:13Z","actor":{"agent_id":"canon-owner"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-61-6-small-fixes.F2
+  @divergence.lifecycle.17
+  Scenario: The newer divergence record wins whichever file name sorts first
+    Given the same two records, the newer one stored under the file name that sorts first
+    When canon ledger compact is committed and canon gate check runs
+    Then the newer record still stays, the older one is archived and the gate reports no uncovered cell for the scenario

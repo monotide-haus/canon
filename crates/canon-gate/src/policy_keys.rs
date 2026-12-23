@@ -1,4 +1,4 @@
-//! `policy-keys`: an unknown top-level `policy.yaml` key fails the gate.
+//! `policy-keys`: an unknown top-level `policy.yaml` key fails the gate, and so does a malformed `advisory:` section (0.62).
 //!
 //! `PolicyResolution::resolve` records each key outside
 //! [`KNOWN_TOP_LEVEL_KEYS`] as a [`PolicyDiagnostic::UnknownKey`] and
@@ -35,6 +35,15 @@ impl GateCheck for PolicyKeysCheck {
                         "`{key}` is not a known top-level policy.yaml key (known keys: {}); fix it or remove it — an unknown key is never silently ignored",
                         KNOWN_TOP_LEVEL_KEYS.join(", ")
                     ),
+                )),
+                // A malformed switch is never softened by the mode it would switch on.
+                PolicyDiagnostic::InvalidSection {
+                    section: "advisory",
+                    detail,
+                } => Some(Violation::new(
+                    FailureClass::UncoveredCell,
+                    "advisory",
+                    format!("`advisory` is present but invalid ({detail}); fix it or remove it — a broken section never switches advisory mode on"),
                 )),
                 _ => None,
             })
@@ -89,8 +98,19 @@ mod tests {
             .iter()
             .map(|key| format!("{key}: {{}}\n"))
             .collect();
-        // `schema` is a number, not a mapping.
-        let policy = policy.replace("schema: {}", "schema: 1");
+        // `schema` is a number, not a mapping, and an empty `advisory` is malformed.
+        let policy = policy.replace("schema: {}", "schema: 1").replace(
+            "advisory: {}",
+            "advisory: { until: 2026-01-15, reason: why }",
+        );
         assert_eq!(run_with(&policy), Vec::new());
+    }
+
+    #[test]
+    fn gate_advisory_04_a_malformed_advisory_section_fails_the_gate_and_is_not_process() {
+        let violations = run_with("advisory: { until: 2026-01-15 }\n");
+        assert_eq!(violations.len(), 1, "{violations:?}");
+        assert_eq!(violations[0].subject, "advisory");
+        assert!(!violations[0].is_process());
     }
 }

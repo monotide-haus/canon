@@ -43,10 +43,10 @@
 //! # A chore is reviewed as a change (0.23 D5)
 //! `--change <slug>` writes one review of a chore change instead of one
 //! per scenario: the reviewer signs the chore's invariants and checks
-//! against the diff. It pins the brief ([`PinnedSpec::Brief`], the digest
-//! [`crate::brief::brief_digest`] computes), so an edit to the brief
-//! stales it, and it is what `--to shipped` asks of a chore
-//! ([`canon_gate::review_gate::change_review_gap`]).
+//! against the diff. It pins the brief's contract ([`PinnedSpec::Brief`],
+//! the `SpecDigest` of [`canon_ingest::contract::canonical`], 0.62), so an
+//! edit to a contract section stales it, and it is what `--to shipped` asks
+//! of a chore ([`canon_gate::review_gate::change_review_gap`]).
 //!
 //! # The reviewer's run can fail visibly (0.15 D4)
 //! `--review-outcome` records `signed` (default), `indeterminate` or
@@ -69,10 +69,11 @@ use std::path::{Path, PathBuf};
 
 use canon_gate::freshness::current_pins;
 use canon_gate::{GateContext, GateCtx};
+use canon_ingest::contract::{self, Standing};
 use canon_model::ids::JoinKeyError;
 use canon_model::{
     Actor, ChangeId, Envelope, PinnedSpec, ProjectId, ProvenanceRef, RecordKind, Review,
-    ReviewArtifact, ReviewId, ReviewOutcome, ReviewPins, RoleId, ScenarioId, SessionId,
+    ReviewArtifact, ReviewId, ReviewOutcome, ReviewPins, RoleId, ScenarioId, SessionId, SpecDigest,
 };
 use canon_policy::SchemaRegistry;
 use canon_store::git_tier::GitTier;
@@ -81,6 +82,8 @@ use chrono::Utc;
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use crate::advisory::Tolerance;
+use crate::brief_bind::Judge;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 
@@ -390,13 +393,20 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
     {
         return error.emit(&cmd, args.json);
     }
-    let brief_digest = match &args.change {
-        Some(change) => match chore_brief_digest(&repo, change) {
-            Ok(digest) => Some(digest),
-            Err(message) => {
-                return crate::cli_error::refused("REVIEW_ARGUMENT_INVALID", message).field("CHANGE_ID").hint(atip::Hint::text("a change-level review is for a chore change whose brief is in the repository; review feature scenarios with `canon reviews scenario <SCENARIO_ID>...`")).emit(&cmd, args.json);
+    // The chore's brief as the review reads it: what the pin is over (0.62).
+    let chore_read = match &args.change {
+        Some(change) => {
+            let text = match chore_brief_text(&repo, change) {
+                Ok(text) => text,
+                Err(message) => {
+                    return crate::cli_error::refused("REVIEW_ARGUMENT_INVALID", message).field("CHANGE_ID").hint(atip::Hint::text("a change-level review is for a chore change whose brief is in the repository; review feature scenarios with `canon reviews scenario <SCENARIO_ID>...`")).emit(&cmd, args.json);
+                }
+            };
+            match crate::brief_bind::bind(&repo, &text) {
+                Ok((_, read)) => Some(read),
+                Err(error) => return error.emit(&cmd, args.json),
             }
-        },
+        }
         None => None,
     };
     let indexed = canon_gate::spec_coverage::all_scenarios(&gate_context);
@@ -466,6 +476,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
             files.push(file);
         }
     }
+    let mut tolerance = Tolerance::of(&repo);
     // 0.58: the workflow tag, checked in the reviewed change (or each change the scenarios' flows name).
     let tag = {
         let flows = crate::brief_check::FlowChangesIndex::lazy();
@@ -482,6 +493,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
             args.workflow.as_deref(),
             args.step.as_deref(),
             &changes,
+            &mut tolerance,
         ) {
             Ok(tag) => tag,
             Err(error) => return error.emit(&cmd, args.json),
@@ -540,7 +552,8 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
     let authority = crate::authority::for_policy(&repo);
     let review_id = ReviewId::new();
     let mut reviews: Vec<(Review, String)> = Vec::new();
-    if let (Some(change), Some(digest)) = (&args.change, brief_digest) {
+    if let (Some(change), Some(read)) = (&args.change, chore_read) {
+        let digest = SpecDigest::of(contract::canonical(&read.contract).as_bytes());
         let mut review = Review::for_change(
             Envelope::current(RecordKind::Review, at, actor.clone())
                 .with_authority(authority.clone())
@@ -561,13 +574,14 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         if let Some((workflow, step)) = &tag {
             review = review.with_workflow_tag(workflow, step);
         }
-        let pinned = format!("{cmd}: pinned change {} at brief digest {}; the review counts only while the brief is unchanged", change.as_str(), &digest.as_str()[..12]);
+        let pinned = format!("{cmd}: pinned change {} at brief digest {}; the review counts only while the brief's contract is unchanged", change.as_str(), &digest.as_str()[..12]);
         review.pins = Some(ReviewPins {
             scenario_digest: digest,
             scenario_digest_scope: PinnedSpec::Brief,
             checks: Some(Vec::new()),
             evidence: Vec::new(),
         });
+        review.brief_read = Some(read);
         reviews.push((review, pinned));
     }
     reviews.extend(found.into_iter().filter_map(|(_, scenario)| scenario.copied()).map(|scenario| {
@@ -606,6 +620,12 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         review.pins = Some(pins);
         (review, pinned)
     }));
+
+    if let Some(mark) = tolerance.mark() {
+        for (review, _) in &mut reviews {
+            review.envelope.advisory = Some(mark.clone());
+        }
+    }
 
     // A review that repeats its scenario's latest one by this reviewer is not
     // written again (`crate::retry`); the others are.
@@ -706,6 +726,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
             return error.emit(&args.full(), args.json);
         }
     };
+    tolerance.say(&cmd);
     for (_, pinned) in &reviews {
         crate::say!(args.json, "{pinned}");
     }
@@ -892,9 +913,9 @@ pub(crate) fn check_escalation(escalation: Option<&str>) -> Result<(), CliError>
     crate::round_cap::check_shape(escalation, "REVIEW_ARGUMENT_INVALID")
 }
 
-/// `canon reviews brief` (module doc, 0.46): one plan review of `change`'s brief, bound to the digest the reviewer read. The brief must exist and be
+/// `canon reviews brief` (module doc, 0.46): one plan review of `change`'s brief, bound to the contract digest the reviewer read. The brief must exist and be
 /// open (`BRIEF_NOT_FOUND`, `CHANGE_CONFLICT`), the digest must be the brief's now (`RELAY_DIGEST_STALE`); every refusal writes nothing. The review's
-/// provenance is the brief's own path (the thing reviewed), its `pin` the commit at `HEAD`, and it records no pins, code tree or dirty flag.
+/// provenance is the brief's own path (the thing reviewed), its `pin` the commit at `HEAD`, and it records what it read of the brief (`brief_read`, 0.62), no pins, code tree or dirty flag.
 /// A repeat of the latest plan review by this reviewer is `unchanged`. Returns the process exit code.
 pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     const COMMAND: &str = "canon reviews brief";
@@ -929,7 +950,8 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     if let Err(error) = crate::artifacts::storage_of(&repo) {
         return error.emit(COMMAND, args.json);
     }
-    let checked = match crate::brief_check::check(&repo, Some(&args.change)) {
+    let mut tolerance = Tolerance::of(&repo);
+    let checked = match crate::brief_check::check_for(&repo, Some(&args.change), &mut tolerance) {
         Ok(checked) => checked,
         Err(error) => return error.emit(COMMAND, args.json),
     };
@@ -948,7 +970,10 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             .emit(COMMAND, args.json)
         }
     };
-    let now = crate::brief_approve::approval_digest(&text);
+    let (now, read) = match crate::brief_bind::bind(&repo, &text) {
+        Ok(bound) => bound,
+        Err(error) => return error.emit(COMMAND, args.json),
+    };
     if !digest.eq_ignore_ascii_case(&now) {
         return crate::cli_error::refused("RELAY_DIGEST_STALE", format!("{} is {now} now, but the reviewer read {digest}; a plan review binds to the brief as it was read, so nothing was recorded", checked.brief))
             .field("/digest").hint(atip::Hint::text(format!("run `canon briefs get {0} --body` again, read the brief as it is, and record the review with the digest it prints", args.change.as_str())))
@@ -956,7 +981,8 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     }
     // What is stored, reported and compared later is the digest as the brief hashes now, never the caller's spelling of it.
     let digest = now;
-    if let Some(issue) = crate::authors::check_attribution(&repo, &checked.change, &digest) {
+    let judge = Judge::with_required(&repo, &checked.change, read.required.clone());
+    if let Some(issue) = crate::authors::check_attribution(&repo, &checked.change, &judge, &text) {
         return crate::cli_error::refused("BRIEF_INVALID", issue.message(&checked.change, &digest))
             .reason("UNATTRIBUTED")
             .hint(atip::Hint::text(issue.hint(&checked.change)))
@@ -990,6 +1016,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         args.workflow.as_deref(),
         args.step.as_deref(),
         std::slice::from_ref(&checked.change),
+        &mut tolerance,
     ) {
         Ok(tag) => tag,
         Err(error) => return error.emit(COMMAND, args.json),
@@ -1009,7 +1036,9 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         &ask,
         &args.actor_id,
         "REVIEW_ARGUMENT_INVALID",
-        |cap| crate::round_cap::RoundState::read(&gate_ctx.ledger_root, cap, false),
+        |cap| {
+            crate::round_cap::RoundState::read(&gate_ctx.ledger_root, &checked.change, cap, false)
+        },
     ) {
         Ok(escalation) => escalation,
         Err(error) => return error.emit(COMMAND, args.json),
@@ -1031,6 +1060,12 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         },
     )
     .with_review_id(ReviewId::new());
+    // An approving review records the pinned citations it read, beside the touches.
+    let pins = checked
+        .evaluation
+        .pins
+        .filter(|_| args.verdict == canon_model::PlanVerdict::Approve);
+    review.brief_read = Some(canon_model::files::brief::BriefRead { pins, ..read });
     review.reviewer_provider.clone_from(&args.reviewer_provider);
     review.reviewer_model.clone_from(&args.reviewer_model);
     review.reviewer_harness.clone_from(&args.reviewer_harness);
@@ -1095,15 +1130,35 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     // stage is the plan reviews and the plan-stage findings together.
     let state = match cap {
         // No finding promote follows a plan review, so a staged finding that does not read refuses it.
-        Some(cap) => match crate::round_cap::RoundState::read(ledger_root, cap, false) {
-            Ok(state) => Some(state),
-            Err(error) => return error.emit(COMMAND, args.json),
-        },
+        Some(cap) => {
+            match crate::round_cap::RoundState::read(ledger_root, ask.change, cap, false) {
+                Ok(state) => Some(state),
+                Err(error) => return error.emit(COMMAND, args.json),
+            }
+        }
         None => None,
     };
-    if let Err(error) = crate::round_cap::check(&ask, state.as_ref()) {
+    // The backward rule compares the digests as recorded. A review at this round that still stands for the brief holds it
+    // under another spelling (0.61's whole-file digest), so its round may be repeated (0.62).
+    let held = state.as_ref().and_then(|state| {
+        state
+            .plan_reviews_at(&checked.change, args.round)
+            .find(|review| {
+                matches!(
+                    crate::delegation::review_standing(&judge, review, &text),
+                    Standing::Stands { .. }
+                )
+            })
+            .and_then(|review| review.plan.as_ref())
+    });
+    let ask = crate::round_cap::Ask {
+        digest: Some(held.map_or(digest.as_str(), |plan| plan.digest.as_str())),
+        ..ask
+    };
+    if let Err(error) = crate::round_cap::check(&ask, state.as_ref(), &mut tolerance) {
         return error.emit(COMMAND, args.json);
     }
+    review.envelope.advisory = tolerance.mark();
     if let Err(error) = ensure_review_dir(ledger_root) {
         return error.emit(COMMAND, args.json);
     }
@@ -1115,6 +1170,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             ))
             .emit(COMMAND, args.json),
     };
+    tolerance.say(COMMAND);
     let review_id = review.review_id.map(|id| id.to_string());
     crate::say!(
         args.json,
@@ -1145,10 +1201,10 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     0
 }
 
-/// The digest a change-level review of `change` pins: its chore brief as
-/// the gate reads it now. A change with no brief in the repository, or a
-/// brief that is not a chore's, is refused with the reason.
-fn chore_brief_digest(repo: &Path, change: &ChangeId) -> Result<canon_model::SpecDigest, String> {
+/// The brief of the chore change `change` as it is now, for a change-level
+/// review to pin. A change with no brief in the repository, or a brief that
+/// is not a chore's, is refused with the reason.
+fn chore_brief_text(repo: &Path, change: &ChangeId) -> Result<String, String> {
     let path = crate::brief::canon_brief(repo, change).ok_or_else(|| {
         format!(
             "change `{}` has no brief in the repository",
@@ -1165,7 +1221,7 @@ fn chore_brief_digest(repo: &Path, change: &ChangeId) -> Result<canon_model::Spe
     if !crate::brief_check::is_chore(&text) {
         return Err(format!("change `{}` is not a chore: its brief does not mark it one, and a feature is reviewed per scenario", change.as_str()));
     }
-    Ok(crate::brief::brief_spec_digest(&text))
+    Ok(text)
 }
 
 /// Write `reviews` all or nothing (0.18 D1): check the committed review
@@ -1255,7 +1311,7 @@ fn store_refusal(e: &canon_gate::artifact_store::ArtifactStoreError, message: St
 
 #[cfg(test)]
 mod tests {
-    use canon_model::{EvidenceRecord, EvidenceVerdict, Scenario, SpecDigest};
+    use canon_model::{EvidenceRecord, EvidenceVerdict, Scenario};
     use canon_store::storage::Attachments;
     use canon_store::tier::TierQuery;
     use tempfile::TempDir;

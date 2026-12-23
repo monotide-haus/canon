@@ -49,12 +49,16 @@ pub fn is_valid_sha256_digest(digest: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
+/// A step's schema: the path naming it and the compiled validator (`Definitions::evidence_schema`).
+pub type StepSchema<'a> = (&'a str, &'a jsonschema::Validator);
+
 /// Validate a repo-relative artifact file at write time (`done --evidence` or `verify --evidence`).
 pub fn verify_at_write(
     repo: &Path,
     step_id: &str,
     value: &str,
     required_keys: &[String],
+    schema: Option<StepSchema<'_>>,
 ) -> Result<VerifiedArtifact, CliError> {
     if !fits_path(value) {
         return Err(super::define::refusal(
@@ -82,22 +86,28 @@ pub fn verify_at_write(
             "commit or create the artifact file inside the repository and pass its repository-relative path",
         ))
     })?;
-    if !required_keys.is_empty() {
-        check_required_keys(value, &bytes, required_keys).map_err(|msg| {
-            super::define::refusal(
-                "WORKFLOW_EVIDENCE_INVALID",
-                "WORKFLOW_EVIDENCE_SCHEMA",
-                format!(
-                    "--evidence `{value}` for step `{step_id}` failed artifact validation: {msg}"
-                ),
-            )
-            .field("/evidence")
-            .hint(atip::Hint::text(format!(
-                "ensure `{value}` is valid JSON/YAML with non-empty values for: {}",
+    check_content(value, &bytes, required_keys, schema).map_err(|msg| {
+        let mut wanted = Vec::new();
+        if !required_keys.is_empty() {
+            wanted.push(format!(
+                "non-empty values for: {}",
                 required_keys.join(", ")
-            )))
-        })?;
-    }
+            ));
+        }
+        if let Some((name, _)) = schema {
+            wanted.push(format!("a document the schema `{name}` accepts"));
+        }
+        super::define::refusal(
+            "WORKFLOW_EVIDENCE_INVALID",
+            "WORKFLOW_EVIDENCE_SCHEMA",
+            format!("--evidence `{value}` for step `{step_id}` failed artifact validation: {msg}"),
+        )
+        .field("/evidence")
+        .hint(atip::Hint::text(format!(
+            "ensure `{value}` is valid JSON/YAML with {}",
+            wanted.join(" and ")
+        )))
+    })?;
     let digest = format!("sha256:{:x}", Sha256::digest(&bytes));
     Ok(VerifiedArtifact { digest })
 }
@@ -108,6 +118,7 @@ pub fn verify_at_gate(
     path: Option<&str>,
     expected_digest: Option<&str>,
     required_keys: &[String],
+    schema: Option<StepSchema<'_>>,
 ) -> Result<(), ArtifactGateError> {
     let Some(path) = path.map(str::trim).filter(|p| !p.is_empty()) else {
         return Err(ArtifactGateError::Malformed(
@@ -135,16 +146,16 @@ pub fn verify_at_gate(
         ))
     })?;
     let actual = format!("sha256:{:x}", Sha256::digest(&bytes));
-    if !required_keys.is_empty() {
-        if let Err(msg) = check_required_keys(path, &bytes, required_keys) {
-            // If the file parses cleanly with corrupted/missing required keys AND digest changed,
-            // report malformed when keys fail, or stale when only non-key bytes changed?
-            // Brief F3: "modifying or deleting the artifact file after recording causes canon gate check
-            // to fail with stale-evidence (and corrupting a required key causes malformed-evidence)."
-            return Err(ArtifactGateError::Malformed(format!(
-                "artifact `{path}` failed requiredKeys check: {msg}"
-            )));
-        }
+    // A mismatch is malformed evidence whether or not the bytes changed; a changed file that still matches is stale.
+    if let Err(msg) = check_content(path, &bytes, required_keys, schema) {
+        let check = if schema.is_some() {
+            "schema"
+        } else {
+            "requiredKeys"
+        };
+        return Err(ArtifactGateError::Malformed(format!(
+            "artifact `{path}` failed {check} check: {msg}"
+        )));
     }
     if actual != expected {
         return Err(ArtifactGateError::Stale(format!(
@@ -156,7 +167,7 @@ pub fn verify_at_gate(
 
 /// Resolve `rel` under `repo`, canonicalize both, verify containment inside the canonical repository root,
 /// verify the target is a regular file, and read its bytes.
-fn read_confined_file(repo: &Path, rel: &str) -> Result<Vec<u8>, String> {
+pub(super) fn read_confined_file(repo: &Path, rel: &str) -> Result<Vec<u8>, String> {
     let canonical_repo = std::fs::canonicalize(repo)
         .map_err(|e| format!("cannot canonicalize repository root: {e}"))?;
     let candidate = repo.join(rel);
@@ -173,11 +184,31 @@ fn read_confined_file(repo: &Path, rel: &str) -> Result<Vec<u8>, String> {
     std::fs::read(&canonical_target).map_err(|e| format!("cannot read `{rel}`: {e}"))
 }
 
-/// Parse `bytes` as JSON or YAML and verify every key path in `required_keys` resolves to a non-empty value.
-fn check_required_keys(path: &str, bytes: &[u8], required_keys: &[String]) -> Result<(), String> {
+/// Parse `bytes` as JSON or YAML and hold the document to `required_keys` and `schema`; nothing is parsed when the step
+/// asks for neither.
+fn check_content(
+    path: &str,
+    bytes: &[u8],
+    required_keys: &[String],
+    schema: Option<StepSchema<'_>>,
+) -> Result<(), String> {
+    if required_keys.is_empty() && schema.is_none() {
+        return Ok(());
+    }
     let doc = parse_structured(path, bytes)?;
+    check_required_keys(&doc, required_keys)?;
+    if let Some((name, validator)) = schema {
+        if let Some(found) = super::evidence_schema::mismatch(validator, &doc) {
+            return Err(format!("it does not match the schema `{name}`: {found}"));
+        }
+    }
+    Ok(())
+}
+
+/// Every key path in `required_keys` resolves to a non-empty value.
+fn check_required_keys(doc: &Value, required_keys: &[String]) -> Result<(), String> {
     for key in required_keys {
-        let resolved = lookup_key(&doc, key);
+        let resolved = lookup_key(doc, key);
         match resolved {
             None => {
                 return Err(format!("missing required key `{key}`"));

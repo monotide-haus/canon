@@ -151,7 +151,7 @@ fn denied_with_delegation(
     let Some(role) = crate::role::Role::current(None) else {
         return error;
     };
-    let call = match crate::delegation::denied_call(root, role, changes) {
+    let call = match crate::brief_approve::denied_call(root, role, changes) {
         Ok(call) => call,
         Err(unreadable) => return unreadable,
     };

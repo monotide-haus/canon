@@ -7,7 +7,9 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
+use crate::config::JwtIssuer;
 use crate::git;
+use crate::oidc;
 use crate::service::Service;
 
 /// One check: its name, whether it held, and what was seen.
@@ -25,11 +27,15 @@ impl Outcome {
     }
 }
 
-/// The six checks, in the brief's order.
-pub const NAMES: [&str; 6] = [
+/// The check of one `jwt` entry of `ci`, after the seven.
+pub const JWT_ISSUER: &str = "jwt_issuer_keys";
+
+/// The seven checks, in the order they are printed.
+pub const NAMES: [&str; 7] = [
     "default_branch_refuses_others",
     "land_account_appends_only",
     "progress_namespace_protected",
+    "records_branches_append_only",
     "token_narrowed_to_one_repository",
     "bootstrap_repeatable",
     "unused_units_disabled",
@@ -82,7 +88,28 @@ fn token_of(issued: &Value) -> (String, String) {
     )
 }
 
-/// Run the six checks against the Forgejo of `service`.
+/// One result per `jwt` entry: whether its address serves a key that fits it. A wrong issuer or audience shows only at
+/// the first exchange.
+pub fn issuers(entries: &[JwtIssuer]) -> Vec<Outcome> {
+    entries
+        .iter()
+        .map(|entry| {
+            let found = oidc::probe(entry);
+            Outcome {
+                name: JWT_ISSUER,
+                ok: found.is_ok(),
+                detail: format!(
+                    "issuer {} at {}: {}",
+                    entry.issuer,
+                    entry.jwks_url,
+                    found.unwrap_or_else(|cause| cause)
+                ),
+            }
+        })
+        .collect()
+}
+
+/// Run the seven checks against the Forgejo of `service`, then [`issuers`].
 ///
 /// # Errors
 /// When the scratch organization or its tokens cannot be made at all.
@@ -104,8 +131,9 @@ pub fn check(service: &Service) -> Result<Vec<Outcome>, String> {
     };
     let result = run(service, &org, &admin_token, &scratch.dir);
     let cleanup = service.forgejo.delete_org(&org).map_err(|e| e.to_string());
-    let outcomes = result?;
+    let mut outcomes = result?;
     cleanup?;
+    outcomes.extend(issuers(&service.config.jwt));
     Ok(outcomes)
 }
 
@@ -183,28 +211,21 @@ fn run(
         "refs/heads/{}/check/deep",
         canon_model::remote::PROGRESS_NAMESPACE
     );
-    commit(&records, "b")?;
-    let progress_appends = pushed(&records, &ci, &[], &format!("HEAD:{progress}"));
-    amend(&records)?;
-    let progress_forces = pushed(&records, &ci, &["--force"], &format!("HEAD:{progress}"));
-    let progress_deletes = pushed(&records, &ci, &[], &format!(":{progress}"));
-    let protected = Outcome {
-        name: NAMES[2],
-        ok: progress_appends && !progress_forces && !progress_deletes,
-        detail: format!(
-            "append to {progress}: {}; force push: {}; delete: {}",
-            verdict(progress_appends),
-            verdict(progress_forces),
-            verdict(progress_deletes)
-        ),
-    };
+    let protected = append_only(&records, NAMES[2], &progress, &ci, admin_token)?;
+    let kept = append_only(
+        &records,
+        NAMES[3],
+        "refs/heads/feat/check/deep",
+        &ci,
+        admin_token,
+    )?;
     let other_dir = dir.join("other");
     git::ok(dir, Some(&other), &["clone", "-q", &url("other"), "other"])?;
     commit(&other_dir, "c")?;
     let wrong = pushed(&other_dir, &ci, &[], "HEAD:refs/heads/feature");
     let right = pushed(&other_dir, &other, &[], "HEAD:refs/heads/feature");
     let narrowed = Outcome {
-        name: NAMES[3],
+        name: NAMES[4],
         ok: !wrong && right,
         detail: format!(
             "push to {org}/other with the token of {org}/records: {}; with its own token: {}",
@@ -214,11 +235,11 @@ fn run(
     };
     let after = service.describe(org, "records").map_err(up)?;
     let repeatable = Outcome {
-        name: NAMES[4],
+        name: NAMES[5],
         ok: first == second
             && second["defaultBranch"] == json!(BRANCH)
             && after["defaultBranch"] == json!(BRANCH)
-            && second["protections"] == json!({"default": true, "progress": true}),
+            && second["protections"] == json!({"default": true, "progress": true, "records": true}),
         detail: format!(
             "first {first}; second {second}; after pushes the default branch is {}",
             after["defaultBranch"]
@@ -242,7 +263,7 @@ fn run(
         .filter(|unit| repo[*unit].as_bool() == Some(true))
         .collect();
     let disabled = Outcome {
-        name: NAMES[5],
+        name: NAMES[6],
         ok: on.is_empty(),
         detail: if on.is_empty() {
             "every unused unit is off".into()
@@ -261,8 +282,43 @@ fn run(
             .map_err(|e| e.to_string())?;
     }
     Ok(vec![
-        refuses, appends, protected, narrowed, repeatable, disabled,
+        refuses, appends, protected, kept, narrowed, repeatable, disabled,
     ])
+}
+
+/// The check `name` that the branch `target`, which nobody made yet, can be made and appended to by `writer`, and that a
+/// forced push and a deletion are refused, the administrator's too.
+fn append_only(
+    dir: &Path,
+    name: &'static str,
+    target: &str,
+    writer: &str,
+    admin: &str,
+) -> Result<Outcome, String> {
+    commit(dir, &format!("{name}-new"))?;
+    let made = pushed(dir, writer, &[], &format!("HEAD:{target}"));
+    commit(dir, &format!("{name}-next"))?;
+    let appended = pushed(dir, writer, &[], &format!("HEAD:{target}"));
+    amend(dir)?;
+    let mut forced = Vec::new();
+    let mut deleted = Vec::new();
+    for token in [writer, admin] {
+        forced.push(pushed(dir, token, &["--force"], &format!("HEAD:{target}")));
+        deleted.push(pushed(dir, token, &[], &format!(":{target}")));
+    }
+    Ok(Outcome {
+        name,
+        ok: made && appended && !forced.contains(&true) && !deleted.contains(&true),
+        detail: format!(
+            "{target}: a new branch: {}; an append: {}; a force push by a writer: {}, by the site administrator: {}; a delete by a writer: {}, by the site administrator: {}",
+            verdict(made),
+            verdict(appended),
+            verdict(forced[0]),
+            verdict(forced[1]),
+            verdict(deleted[0]),
+            verdict(deleted[1])
+        ),
+    })
 }
 
 fn verdict(accepted: bool) -> &'static str {

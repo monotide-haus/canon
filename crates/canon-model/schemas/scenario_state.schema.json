@@ -18,6 +18,17 @@
     "actor": {
       "$ref": "#/$defs/Actor"
     },
+    "advisory": {
+      "description": "What advisory mode let this write past (0.62). Absent unless something was let through.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AdvisoryMark"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "approver": {
       "type": "string"
     },
@@ -152,6 +163,32 @@
         "agent_id"
       ]
     },
+    "AdvisoryMark": {
+      "description": "The note a record carries when advisory mode let its write through (0.62): what a missing process step would have\nrefused. Additive on the wire, so an older canon reads the record as a normal one and keeps the note.",
+      "type": "object",
+      "properties": {
+        "passed": {
+          "description": "Each refusal the mode let the write past.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PassedRefusal"
+          }
+        },
+        "policy": {
+          "description": "The digest of the approved policy that declared the mode (`sha256:<hex>`).",
+          "type": "string"
+        },
+        "until": {
+          "description": "The last day of the mode the record was written under (`YYYY-MM-DD`, UTC).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "until",
+        "policy",
+        "passed"
+      ]
+    },
     "ApprovalRelay": {
       "description": "How an approval reached canon when an agent recorded it for a human\n(0.32): the agent's declared role and actor, the tool the human was asked\nwith, and, where the record has no field of its own for them, the human's\nname and answer. Written only for a relayed approval; a record without it\nis the human's own.",
       "type": "object",
@@ -187,6 +224,31 @@
         "role",
         "actor",
         "tool"
+      ]
+    },
+    "PassedRefusal": {
+      "description": "One refusal advisory mode turned into a warning.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "The code of the refusal, which is also the warning's.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "The reason the refusal named, for a code that has several.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject": {
+          "description": "What the refusal was about: a scenario, a step, a round, a finding.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "subject"
       ]
     },
     "ProjectId": {
@@ -265,7 +327,8 @@
         "change_state",
         "workflow_event",
         "preservation_event",
-        "scenario_state"
+        "scenario_state",
+        "finding_settlement"
       ]
     },
     "RoleId": {

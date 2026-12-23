@@ -148,6 +148,48 @@ pub fn latest_judge(events: &[WorkflowEvent]) -> Option<&WorkflowEvent> {
         .max_by_key(|e| e.seq)
 }
 
+/// Whether `to` is a higher version of the workflow of `from` (both `<id>@<version>`), by semver precedence.
+pub fn is_newer(from: &str, to: &str) -> bool {
+    let (Some((id, old)), Some((to_id, new))) = (from.split_once('@'), to.split_once('@')) else {
+        return false;
+    };
+    id == to_id
+        && matches!(
+            (semver::Version::parse(old), semver::Version::parse(new)),
+            (Ok(old), Ok(new)) if new.cmp_precedence(&old) == std::cmp::Ordering::Greater
+        )
+}
+
+/// The change's retirements (`canon workflows retire`): each retired version with the latest `retire` event naming it.
+/// An event without a newer version of the same workflow or without a rationale retires nothing.
+pub fn retirements(events: &[WorkflowEvent]) -> BTreeMap<&str, &WorkflowEvent> {
+    let mut found: BTreeMap<&str, &WorkflowEvent> = BTreeMap::new();
+    for event in events {
+        if event.event != WorkflowEventKind::Retire {
+            continue;
+        }
+        let Some(old) = event.workflow.as_deref() else {
+            continue;
+        };
+        if well_formed_retirement(event) && found.get(old).is_none_or(|held| held.seq < event.seq) {
+            found.insert(old, event);
+        }
+    }
+    found
+}
+
+/// Whether a `retire` event names a newer version of the same workflow and says why.
+pub fn well_formed_retirement(event: &WorkflowEvent) -> bool {
+    let (Some(old), Some(new)) = (event.workflow.as_deref(), event.successor.as_deref()) else {
+        return false;
+    };
+    is_newer(old, new)
+        && event
+            .rationale
+            .as_deref()
+            .is_some_and(|why| !why.trim().is_empty())
+}
+
 /// Replay `events` over `effective` and return the final per-step tracks.
 fn replay_tracks(effective: &Effective, events: &[WorkflowEvent]) -> BTreeMap<String, Track> {
     let mut ordered: Vec<&WorkflowEvent> = events
@@ -214,10 +256,25 @@ fn replay_tracks(effective: &Effective, events: &[WorkflowEvent]) -> BTreeMap<St
                     }
                 }
             }
-            WorkflowEventKind::Judge => {}
+            WorkflowEventKind::Judge | WorkflowEventKind::Retire => {}
         }
     }
     tracks
+}
+
+/// Whether a verification failed the round of the `done` whose event id is `done`: a fail of the same step recorded after
+/// it. A step reopened because an earlier step's round failed has none.
+pub fn round_failed(events: &[WorkflowEvent], done: &str) -> bool {
+    let Some(done) = events.iter().find(|e| e.event_id.to_string() == done) else {
+        return false;
+    };
+    events.iter().any(|verify| {
+        verify.event == WorkflowEventKind::Verify
+            && verify.verdict != Some(VerifyVerdict::Pass)
+            && verify.seq > done.seq
+            && verify.workflow == done.workflow
+            && verify.step == done.step
+    })
 }
 
 /// Active per-role passing verifications for `step_id`'s current `done` (`role -> (event_id, session_id)`).
@@ -229,6 +286,67 @@ pub fn current_verified_roles(
     replay_tracks(effective, events)
         .remove(step_id)
         .map_or_default(|t| t.verified_roles)
+}
+
+/// The events of `effective`'s own track that settle its steps now, in the order of `events`: the `done` of each step
+/// that [`progress`] shows done or awaiting verification, and that `done`'s current passes, the latest one or, under
+/// `verify.mode: all`, the latest of each listed role.
+pub fn counted<'e>(effective: &Effective, events: &'e [WorkflowEvent]) -> Vec<&'e WorkflowEvent> {
+    let mut tracks = replay_tracks(effective, events);
+    let mut ids: BTreeSet<String> = BTreeSet::new();
+    for step in &effective.steps {
+        let track = tracks.remove(&step.id).unwrap_or_default();
+        let Some((_, WorkflowEventKind::Done, done)) = track.settled else {
+            continue;
+        };
+        ids.insert(done);
+        if step.verify_mode() == VerifyMode::All {
+            let listed = step.verify_roles();
+            ids.extend(
+                track
+                    .verified_roles
+                    .into_iter()
+                    .filter(|(role, _)| listed.contains(role))
+                    .map(|(_, (event, _))| event),
+            );
+        } else {
+            ids.extend(track.verified);
+        }
+    }
+    events
+        .iter()
+        .filter(|event| ids.contains(&event.event_id.to_string()))
+        .collect()
+}
+
+/// The steps a new `done` of `step` reopens, in step order; none while nothing settles `step`.
+pub fn reopened_by_done(
+    effective: &Effective,
+    events: &[WorkflowEvent],
+    step: &str,
+) -> Vec<String> {
+    let mut tracks = replay_tracks(effective, events);
+    let Some(previous) = tracks
+        .get(step)
+        .and_then(|track| track.settled.as_ref())
+        .map(|(seq, _, _)| *seq)
+    else {
+        return Vec::new();
+    };
+    let settled = |tracks: &BTreeMap<String, Track>, id: &str| {
+        tracks.get(id).is_some_and(|track| track.settled.is_some())
+    };
+    let before: Vec<String> = effective
+        .steps
+        .iter()
+        .filter(|s| settled(&tracks, &s.id))
+        .map(|s| s.id.clone())
+        .collect();
+    reopen_after(effective, &mut tracks, step, previous);
+    before
+        .into_iter()
+        .filter(|id| !settled(&tracks, id))
+        .collect()
 }
 
 /// The progress of one change through `effective`, from `events` (the change's events, any order), with the steps
@@ -323,9 +441,14 @@ pub fn covered(
     if !own.steps.iter().any(open) {
         return own;
     }
+    // Steps done under a retired version do not count for another version of its workflow.
+    let retired = retirements(events);
     let keys: BTreeSet<&str> = events
         .iter()
         .filter_map(|e| e.workflow.as_deref())
+        .filter(|key| {
+            !(retired.contains_key(key) && key.split('@').next() == Some(effective.id.as_str()))
+        })
         .collect();
     let tracks: Vec<(&Effective, WorkflowProgress)> = descendants(defs, effective, keys)
         .into_iter()

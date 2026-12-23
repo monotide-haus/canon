@@ -2,7 +2,11 @@
 //! check` and `canon briefs approve` hold a feature brief to a design anchor (`brief.design-ref`), a module of the module map
 //! (`brief.module-place`) and its imported code (`brief.imports`).
 //!
-//! Each test is named by the id of the scenario it proves (`authoring.brief-refs.NN`).
+//!
+//! The pin of `canon-0-62-design-ref-pin` (`design.pin: default-branch`) is proved in real clones of a bare `origin`, running the
+//! commands the findings print.
+//!
+//! Each test is named by the id of the scenario it proves (`authoring.brief-refs.NN`, `authoring.design-pin.NN`).
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
@@ -552,4 +556,929 @@ fn authoring_brief_refs_09_an_approved_brief_with_no_citations_stays_clean_until
             "{rule}: {found:?}"
         );
     }
+}
+
+// ───────────────────────────── a pinned design (0.62) ─────────────────────────────
+
+const PINNED: &str = "briefs:\n  require_refs:\n    design:\n      paths: [\"docs/design/**/*.md\"]\n      anchor: true\n      pin: default-branch\n";
+
+fn git(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .expect("spawn git");
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+/// `git <args>` with `input` on its stdin.
+fn git_fed(dir: &Path, args: &[&str], input: &str) -> String {
+    let mut child = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("spawn git");
+    std::io::Write::write_all(&mut child.stdin.take().expect("stdin"), input.as_bytes())
+        .expect("feed git");
+    let out = child.wait_with_output().expect("git");
+    assert!(out.status.success(), "git {args:?}");
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+fn url(path: &Path) -> String {
+    format!("file://{}", path.display())
+}
+
+fn short(dir: &Path, rev: &str) -> String {
+    git(dir, &["rev-parse", "--short=7", rev])
+}
+
+fn identify(dir: &Path) {
+    git(dir, &["config", "user.name", "t"]);
+    git(dir, &["config", "user.email", "t@example.com"]);
+}
+
+/// Adds `## <heading>` to the design file of `dir` and commits it; the commit's short id.
+fn design_commit(dir: &Path, heading: &str) -> String {
+    let path = dir.join("docs/design/x.md");
+    let text = std::fs::read_to_string(&path).expect("design file");
+    std::fs::write(&path, format!("{text}\n## {heading}\n\nText.\n")).expect("design file");
+    git(dir, &["commit", "-qam", heading]);
+    short(dir, "HEAD")
+}
+
+/// The author's canon repository, and the bare `origin` it was published to and fetches from.
+struct World {
+    work: TempDir,
+    elsewhere: TempDir,
+}
+
+impl World {
+    fn new(config: &str) -> World {
+        let work = repo(config);
+        let r = work.path();
+        git(r, &["add", "-A"]);
+        git(r, &["commit", "-qm", "the design and the change"]);
+        let elsewhere = TempDir::new().expect("temp dir");
+        git(
+            elsewhere.path(),
+            &["clone", "-q", "--bare", &url(r), "origin.git"],
+        );
+        let origin = elsewhere.path().join("origin.git");
+        git(&origin, &["config", "uploadpack.allowFilter", "true"]);
+        git(r, &["remote", "add", "origin", &url(&origin)]);
+        git(r, &["fetch", "-q", "origin"]);
+        git(r, &["remote", "set-head", "origin", "-a"]);
+        World { work, elsewhere }
+    }
+
+    fn work(&self) -> &Path {
+        self.work.path()
+    }
+
+    fn origin(&self) -> String {
+        url(&self.elsewhere.path().join("origin.git"))
+    }
+
+    /// `git clone <flags>` of `origin`, in the directory `name`.
+    fn clone(&self, name: &str, flags: &[&str]) -> std::path::PathBuf {
+        let origin = self.origin();
+        let mut args = vec!["clone", "-q"];
+        args.extend_from_slice(flags);
+        args.extend([origin.as_str(), name]);
+        git(self.elsewhere.path(), &args);
+        let dir = self.elsewhere.path().join(name);
+        identify(&dir);
+        dir
+    }
+}
+
+/// The brief of `add-login` with `front` as frontmatter, citing `citation` on its `Source:` line.
+fn cite_with(repo: &Path, front: &str, citation: &str) {
+    let source = format!("Source: {citation}\n\n");
+    write_brief(repo, "add-login", &brief_text(front, &source, ""));
+}
+
+fn cite(repo: &Path, citation: &str) {
+    cite_with(repo, "", citation);
+}
+
+fn at(rev: &str, anchor: &str) -> String {
+    format!("docs/design/x.md@{rev}#{anchor}")
+}
+
+/// `(rule, severity, hint)` of the design findings of the brief now.
+fn design_findings(repo: &Path) -> Vec<(String, String, String)> {
+    let body = json_of(&check(repo, "add-login"));
+    body["data"]["findings"]
+        .as_array()
+        .unwrap_or_else(|| panic!("findings: {body}"))
+        .iter()
+        .filter(|f| {
+            [
+                "brief.design-ref",
+                "brief.conditional-ref",
+                "brief.pins-changed",
+            ]
+            .contains(&f["rule"].as_str().unwrap_or_default())
+        })
+        .map(|f| {
+            let text = |key: &str| f[key].as_str().unwrap_or_default().to_string();
+            (text("rule"), text("severity"), text("hint"))
+        })
+        .collect()
+}
+
+fn rules(found: &[(String, String, String)]) -> Vec<(&str, &str)> {
+    found
+        .iter()
+        .map(|(rule, severity, _)| (rule.as_str(), severity.as_str()))
+        .collect()
+}
+
+fn passes(repo: &Path) {
+    let out = check(repo, "add-login");
+    assert_eq!(
+        blockers(&out),
+        0,
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    assert_eq!(design_findings(repo), []);
+}
+
+/// The hint of the one design blocker of the brief, raised by `rule`.
+fn blocked_by(repo: &Path, rule: &str) -> String {
+    let found = design_findings(repo);
+    assert_eq!(rules(&found), [(rule, "blocker")], "{found:?}");
+    assert_eq!(check(repo, "add-login").status.code(), Some(1));
+    found[0].2.clone()
+}
+
+fn blocked(repo: &Path) -> String {
+    blocked_by(repo, "brief.design-ref")
+}
+
+/// What a hint puts between backticks.
+fn quoted(hint: &str) -> impl Iterator<Item = &str> {
+    hint.split('`').skip(1).step_by(2)
+}
+
+/// Runs the git commands a hint prints, as printed, with `origin` for `<url>`.
+fn follow(repo: &Path, hint: &str, origin: &str) {
+    let commands: Vec<&str> = quoted(hint).filter(|c| c.starts_with("git ")).collect();
+    assert!(!commands.is_empty(), "no command in: {hint}");
+    for command in commands {
+        let command = command.replace("<url>", origin);
+        let out = Command::new("sh")
+            .args(["-c", &command])
+            .current_dir(repo)
+            .output()
+            .expect("spawn sh");
+        assert!(
+            out.status.success(),
+            "{command}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}
+
+/// The citation a hint offers, pinned to the tip of the default branch.
+fn offered(hint: &str) -> Option<&str> {
+    hint.split_once("holds it now as `")?.1.split('`').next()
+}
+
+/// From now on every contact of `repo` with `origin` leaves the file returned.
+fn watch_origin(repo: &Path) -> std::path::PathBuf {
+    let mark = repo.join(".git/contacted");
+    let program = format!("touch '{}' && git-upload-pack", mark.display());
+    git(repo, &["config", "remote.origin.uploadpack", &program]);
+    mark
+}
+
+/// The records of one kind in the ledger, oldest first.
+fn records(repo: &Path, kind: &str) -> Vec<Value> {
+    fn walk(dir: &Path, out: &mut Vec<Value>) {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path.extension().is_some_and(|e| e == "json") {
+                let text = std::fs::read_to_string(&path).expect("record");
+                out.push(serde_json::from_str(&text).expect("record is JSON"));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(&repo.join(format!(".canon/ledger/kind={kind}")), &mut out);
+    out.sort_by_key(|r| r["at"].as_str().unwrap_or_default().to_string());
+    out
+}
+
+fn approved_record(repo: &Path) -> Value {
+    records(repo, "change_state").pop().expect("an approval")
+}
+
+fn approved(repo: &Path) -> Value {
+    let out = approve(repo, "add-login");
+    assert!(
+        out.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    json_of(&out)
+}
+
+/// An approving plan review of the brief as it is.
+fn plan_review(repo: &Path) {
+    ok(
+        repo,
+        &[
+            "briefs",
+            "attribute",
+            "add-login",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
+        ],
+    );
+    let read = json_of(&run(
+        repo,
+        &["briefs", "get", "add-login", "--body", "--json"],
+    ));
+    let digest = format!(
+        "add-login={}",
+        read["data"]["digest"].as_str().expect("digest")
+    );
+    ok(
+        repo,
+        &[
+            "reviews",
+            "brief",
+            "add-login",
+            "--as",
+            "reviewer",
+            "--actor",
+            "rev-1",
+            "--session",
+            "rev-1-session",
+            "--round",
+            "1",
+            "--verdict",
+            "approve",
+            "--digest",
+            &digest,
+        ],
+    );
+}
+
+/// Design built on a branch and squash-merged: `(the branch commit, the commit on main)`, both fetched by the author.
+fn squashed(world: &World) -> (String, String) {
+    let mate = world.clone("mate", &[]);
+    git(&mate, &["checkout", "-q", "-b", "topic"]);
+    let branch = design_commit(&mate, "Cache");
+    git(&mate, &["push", "-q", "origin", "topic"]);
+    git(&mate, &["checkout", "-q", "main"]);
+    git(&mate, &["merge", "-q", "--squash", "topic"]);
+    git(&mate, &["commit", "-qm", "squash"]);
+    git(&mate, &["push", "-q", "origin", "main"]);
+    git(world.work(), &["fetch", "-q", "origin"]);
+    (branch, short(&mate, "HEAD"))
+}
+
+#[test]
+fn authoring_design_pin_01_without_the_setting_a_citation_with_an_at_sign_reads_as_before() {
+    let dir = repo(&PINNED.replace("      pin: default-branch\n", ""));
+    let r = dir.path();
+    std::fs::write(r.join("docs/design/a@2x.md"), "## Layer\n").expect("design file");
+    // No remote at all: nothing is asked of git.
+    cite(r, "docs/design/a@2x.md#layer");
+    passes(r);
+    // A `Source:` line inside a section is still read.
+    let inside = brief_text("", "", "").replace(
+        "Visitors lose",
+        "Source: docs/design/x.md#layer\n\nVisitors lose",
+    );
+    write_brief(r, "add-login", &inside);
+    assert_eq!(design_findings(r), []);
+    // `x.md@abc1234` is not a `.md` file, so it cites no design.
+    cite(r, &at("abc1234", "layer"));
+    let hint = blocked(r);
+    assert!(hint.starts_with("link the part of the design"), "{hint}");
+    cite(r, "docs/design/x.md#layer");
+    let answer = approved(r);
+    assert!(answer["data"].get("referenceWaivers").is_none(), "{answer}");
+    let record = approved_record(r);
+    assert!(record["brief_read"].get("pins").is_none(), "{record}");
+    assert!(record.get("reference_waivers").is_none(), "{record}");
+}
+
+#[test]
+fn authoring_design_pin_02_another_pin_value_and_a_branch_or_tag_as_the_commit_are_refused() {
+    let world = World::new(PINNED);
+    let r = world.work();
+    let refused_config = |config: &str, key: &str| {
+        set_config(r, config);
+        for out in [check(r, "add-login"), approve(r, "add-login")] {
+            let error = refusal(&out);
+            assert_eq!(error["code"], "CONFIG_INVALID", "{error}");
+            assert_eq!(error["reason"], "BRIEFS", "{error}");
+            assert!(
+                error["message"].as_str().unwrap_or_default().contains(key),
+                "{error}"
+            );
+        }
+    };
+    for value in ["main", "true", "", "[default-branch]"] {
+        let config = PINNED.replace("pin: default-branch", &format!("pin: {value}"));
+        refused_config(&config, "briefs.require_refs.design.pin");
+    }
+    refused_config(
+        "briefs:\n  require_refs:\n    conditional:\n      - id: core\n        when_touches: [\"src/**\"]\n        design:\n          paths: [\"docs/design/**\"]\n          pin: main\n",
+        "design.pin",
+    );
+    set_config(r, PINNED);
+    git(r, &["branch", "v1"]);
+    git(r, &["tag", "release-1"]);
+    let tip = git(r, &["rev-parse", "HEAD"]);
+    for rev in ["main", "release-1", "origin/main", &tip[..6], "ABCDEF1"] {
+        cite(r, &at(rev, "layer"));
+        let hint = blocked(r);
+        assert!(
+            hint.contains("lowercase hex") && hint.contains("`origin/main`"),
+            "{rev}: {hint}"
+        );
+    }
+}
+
+/// A top block over `docs/**` and a conditional one over the design files, one of the two pinned.
+fn two_blocks(top_pinned: bool) -> String {
+    let pin = |on: bool| if on { "pin: default-branch" } else { "" };
+    format!(
+        "briefs:\n  require_refs:\n    design:\n      paths: [\"docs/**/*.md\"]\n      anchor: true\n      {}\n    conditional:\n      - id: core\n        when_touches: [\"src/**\"]\n        design:\n          paths: [\"docs/design/**/*.md\"]\n          {}\n",
+        pin(top_pinned),
+        pin(!top_pinned)
+    )
+}
+
+const TOUCHING: &str = "---\ntouches: [src/login.rs]\n---\n";
+
+#[test]
+fn authoring_design_pin_03_one_pinned_citation_satisfies_a_pinned_and_an_unpinned_block() {
+    for top_pinned in [false, true] {
+        let world = World::new(&two_blocks(top_pinned));
+        let r = world.work();
+        // The unpinned block accepts the pinned citation: it does not read the checked-out file.
+        rename_layer(r);
+        cite_with(r, TOUCHING, &at(&short(r, "HEAD"), "layer"));
+        passes(r);
+    }
+}
+
+#[test]
+fn authoring_design_pin_04_the_same_citation_without_its_commit_blocks() {
+    for (top_pinned, rule) in [(false, "brief.conditional-ref"), (true, "brief.design-ref")] {
+        let world = World::new(&two_blocks(top_pinned));
+        let r = world.work();
+        cite_with(r, TOUCHING, "docs/design/x.md#layer");
+        let hint = blocked_by(r, rule);
+        assert!(hint.contains("names no commit"), "{hint}");
+        let tip = at(&short(r, "HEAD"), "layer");
+        assert_eq!(offered(&hint), Some(tip.as_str()), "{hint}");
+        cite_with(r, TOUCHING, &tip);
+        passes(r);
+    }
+}
+
+#[test]
+fn authoring_design_pin_05_a_commit_inside_a_merged_branch_passes_after_its_section_is_removed() {
+    let world = World::new(PINNED);
+    let r = world.work();
+    let mate = world.clone("mate", &[]);
+    git(&mate, &["checkout", "-q", "-b", "topic"]);
+    let inside = design_commit(&mate, "Cache");
+    design_commit(&mate, "Later");
+    git(&mate, &["checkout", "-q", "main"]);
+    git(&mate, &["merge", "-q", "--no-ff", "topic", "-m", "merge"]);
+    std::fs::write(mate.join("docs/design/x.md"), DESIGN).expect("design file");
+    git(&mate, &["commit", "-qam", "drop the sections"]);
+    git(&mate, &["push", "-q", "origin", "main"]);
+    git(r, &["fetch", "-q", "origin"]);
+    cite(r, &at(&inside, "cache"));
+    passes(r);
+    // Bare and as a link, in `## Materials` too.
+    let linked = format!("## Materials\n\n- [cache]({})\n", at(&inside, "cache"));
+    write_brief(r, "add-login", &brief_text("", "", &linked));
+    passes(r);
+}
+
+#[test]
+fn authoring_design_pin_06_a_rewritten_commit_a_local_anchor_and_a_second_unpinned_citation_block()
+{
+    let world = World::new(PINNED);
+    let r = world.work();
+    let mate = world.clone("mate", &[]);
+    let cache = design_commit(&mate, "Cache");
+    git(&mate, &["push", "-q", "origin", "main"]);
+    git(r, &["fetch", "-q", "origin"]);
+    cite(r, &at(&cache, "cache"));
+    passes(r);
+    git(&mate, &["reset", "-q", "--hard", "HEAD~1"]);
+    design_commit(&mate, "Other");
+    git(&mate, &["push", "-qf", "origin", "main"]);
+    git(r, &["fetch", "-q", "origin"]);
+    let hint = blocked(r);
+    assert!(hint.contains("is not on `origin/main`"), "{hint}");
+
+    let tip = short(r, "origin/main");
+    let design = std::fs::read_to_string(r.join("docs/design/x.md")).expect("design file");
+    std::fs::write(r.join("docs/design/x.md"), format!("{design}\n## Local\n"))
+        .expect("design file");
+    cite(r, &at(&tip, "local"));
+    let hint = blocked(r);
+    assert!(hint.contains("`#local` is not in"), "{hint}");
+
+    let second = "## Materials\n\n- docs/design/x.md#layer\n";
+    let source = format!("Source: {}\n\n", at(&tip, "layer"));
+    write_brief(r, "add-login", &brief_text("", &source, second));
+    let hint = blocked(r);
+    assert!(hint.contains("names no commit"), "{hint}");
+
+    // With the pin on, only the `Source:` line above the first section is read.
+    let inside = brief_text("", "", "").replace("Visitors lose", &format!("{source}Visitors lose"));
+    write_brief(r, "add-login", &inside);
+    let hint = blocked(r);
+    assert!(hint.contains("above the first section"), "{hint}");
+}
+
+#[test]
+fn authoring_design_pin_07_squash_merged_design_passes_at_the_merged_commit() {
+    let world = World::new(PINNED);
+    let r = world.work();
+    let (_, merged) = squashed(&world);
+    cite(r, &at(&merged, "cache"));
+    passes(r);
+    approved(r);
+    let record = approved_record(r);
+    assert_eq!(
+        record["brief_read"]["pins"],
+        serde_json::json!([at(&merged, "cache")]),
+        "{record}"
+    );
+}
+
+#[test]
+fn authoring_design_pin_08_the_branch_commit_of_squashed_design_blocks_and_cannot_be_approved() {
+    let world = World::new(PINNED);
+    let r = world.work();
+    let (branch, merged) = squashed(&world);
+    cite(r, &at(&branch, "cache"));
+    let hint = blocked(r);
+    assert!(
+        hint.contains("is not on `origin/main`") && hint.contains("cite the merged commit"),
+        "{hint}"
+    );
+    assert_eq!(
+        offered(&hint),
+        Some(at(&merged, "cache").as_str()),
+        "{hint}"
+    );
+    let error = refusal(&approve(r, "add-login"));
+    assert_eq!(error["code"], "BRIEF_INVALID", "{error}");
+    assert_eq!(error["reason"], "BLOCKERS", "{error}");
+    assert!(!has_approval(r, "add-login"));
+    cite(r, offered(&hint).expect("offered"));
+    passes(r);
+}
+
+fn waiver_of(matched: &str) -> String {
+    format!("---\nwaive:\n  - rule: brief.design-ref\n    section: brief\n    reason: the design lands with this change\n    match: \"{matched}\"\n---\n")
+}
+
+fn listed(matched: &str) -> Value {
+    serde_json::json!([{ "rule": "brief.design-ref", "reason": "the design lands with this change", "match": matched }])
+}
+
+#[test]
+fn authoring_design_pin_09_approving_a_waived_citation_lists_the_waiver() {
+    let world = World::new(PINNED);
+    let r = world.work();
+    let (branch, _) = squashed(&world);
+    cite_with(r, &waiver_of(&branch), &at(&branch, "cache"));
+    passes(r);
+    let answer = approved(r);
+    assert_eq!(
+        answer["data"]["referenceWaivers"],
+        listed(&branch),
+        "{answer}"
+    );
+    let record = approved_record(r);
+    assert_eq!(record["reference_waivers"], listed(&branch), "{record}");
+    assert_eq!(
+        record["brief_read"]["pins"],
+        serde_json::json!([at(&branch, "cache")]),
+        "{record}"
+    );
+    // A repeat writes nothing and still says what is waived.
+    let count = records(r, "change_state").len();
+    let again = run(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "add-login",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+        ],
+    );
+    let said = String::from_utf8_lossy(&again.stdout);
+    assert!(
+        said.contains("already approved, unchanged")
+            && said.contains("reference waiver in force: brief.design-ref"),
+        "{said}"
+    );
+    assert_eq!(records(r, "change_state").len(), count);
+}
+
+#[test]
+fn authoring_design_pin_10_a_waiver_added_after_the_plan_review_is_listed_too() {
+    let world = World::new(PINNED);
+    let r = world.work();
+    let (branch, _) = squashed(&world);
+    cite(r, &at(&branch, "cache"));
+    plan_review(r);
+    let review = records(r, "review").pop().expect("a plan review");
+    assert_eq!(
+        review["brief_read"]["pins"],
+        serde_json::json!([at(&branch, "cache")]),
+        "{review}"
+    );
+    cite_with(r, &waiver_of(&branch), &at(&branch, "cache"));
+    let answer = approved(r);
+    assert_eq!(
+        answer["data"]["referenceWaivers"],
+        listed(&branch),
+        "{answer}"
+    );
+    assert_eq!(approved_record(r)["reference_waivers"], listed(&branch));
+}
+
+#[test]
+fn authoring_design_pin_11_a_citation_with_no_commit_is_told_to_add_one() {
+    let world = World::new(PINNED);
+    let r = world.work();
+    cite(r, "docs/design/x.md#layer");
+    let hint = blocked(r);
+    assert!(
+        hint.contains("`docs/design/x.md#layer` names no commit") && hint.contains("`origin/main`"),
+        "{hint}"
+    );
+    cite(r, offered(&hint).expect("the tip citation"));
+    passes(r);
+    // The tip does not hold the anchor: nothing to offer.
+    cite(r, "docs/design/x.md#nowhere");
+    let hint = blocked(r);
+    assert_eq!(offered(&hint), None, "{hint}");
+}
+
+#[test]
+fn authoring_design_pin_12_a_commit_the_clone_does_not_yet_see_merged_passes_after_a_refresh() {
+    let world = World::new(PINNED);
+    let r = world.work();
+    let mate = world.clone("mate", &[]);
+    git(&mate, &["checkout", "-q", "-b", "topic"]);
+    let cache = design_commit(&mate, "Cache");
+    git(&mate, &["push", "-q", "origin", "topic"]);
+    git(r, &["fetch", "-q", "origin"]);
+    git(&mate, &["checkout", "-q", "main"]);
+    git(&mate, &["merge", "-q", "--no-ff", "topic", "-m", "merge"]);
+    git(&mate, &["push", "-q", "origin", "main"]);
+    cite(r, &at(&cache, "cache"));
+    let hint = blocked(r);
+    assert!(hint.contains("is not on `origin/main`"), "{hint}");
+    follow(r, &hint, &world.origin());
+    passes(r);
+}
+
+#[test]
+fn authoring_design_pin_13_a_commit_not_found_is_told_to_refresh_and_merge_unmerged_design_first() {
+    let world = World::new(PINNED);
+    let r = world.work();
+    let mate = world.clone("mate", &[]);
+    git(&mate, &["checkout", "-q", "-b", "topic"]);
+    let cache = design_commit(&mate, "Cache");
+    git(&mate, &["push", "-q", "origin", "topic"]);
+    cite(r, &at(&cache, "cache"));
+    let hint = blocked(r);
+    assert!(
+        hint.contains("is not found") && hint.contains("merge it first"),
+        "{hint}"
+    );
+    follow(r, &hint, &world.origin());
+    let hint = blocked(r);
+    assert!(hint.contains("is not on `origin/main`"), "{hint}");
+    git(&mate, &["checkout", "-q", "main"]);
+    git(&mate, &["merge", "-q", "--no-ff", "topic", "-m", "merge"]);
+    git(&mate, &["push", "-q", "origin", "main"]);
+    follow(r, &hint, &world.origin());
+    passes(r);
+}
+
+#[test]
+fn authoring_design_pin_14_a_file_or_anchor_absent_at_the_commit_is_told_to_cite_one_that_holds_it()
+{
+    let world = World::new(PINNED);
+    let r = world.work();
+    let before_file = short(r, "HEAD~1");
+    cite(r, &at(&before_file, "layer"));
+    let hint = blocked(r);
+    assert!(
+        hint.contains("is not a file at") && hint.contains("cite a commit that holds it"),
+        "{hint}"
+    );
+    cite(r, offered(&hint).expect("the tip citation"));
+    passes(r);
+
+    let before_anchor = short(r, "HEAD");
+    let mate = world.clone("mate", &[]);
+    let cache = design_commit(&mate, "Cache");
+    git(&mate, &["push", "-q", "origin", "main"]);
+    git(r, &["fetch", "-q", "origin"]);
+    cite(r, &at(&before_anchor, "cache"));
+    let hint = blocked(r);
+    assert!(hint.contains("the anchor `#cache` is not in"), "{hint}");
+    assert_eq!(offered(&hint), Some(at(&cache, "cache").as_str()), "{hint}");
+    cite(r, offered(&hint).expect("offered"));
+    passes(r);
+}
+
+#[test]
+fn authoring_design_pin_15_a_short_commit_matching_several_is_told_to_write_more() {
+    // Two commits of one tree whose ids both start `8c07e45`: the messages were searched for.
+    const SHARED: &str = "8c07e45";
+    let world = World::new(PINNED);
+    let r = world.work();
+    let mate = world.clone("mate", &[]);
+    let commit = |dir: &Path, message: u32| {
+        let blob = git_fed(dir, &["hash-object", "-w", "--stdin"], "## Layer\n");
+        let design = git_fed(dir, &["mktree"], &format!("100644 blob {blob}\tx.md\n"));
+        let docs = git_fed(dir, &["mktree"], &format!("040000 tree {design}\tdesign\n"));
+        let root = git_fed(dir, &["mktree"], &format!("040000 tree {docs}\tdocs\n"));
+        let body = format!("tree {root}\nauthor t <t@example.com> 0 +0000\ncommitter t <t@example.com> 0 +0000\n\n{message}\n");
+        git_fed(
+            dir,
+            &["hash-object", "-t", "commit", "-w", "--stdin"],
+            &body,
+        )
+    };
+    let merged = commit(&mate, 9952);
+    git(
+        &mate,
+        &[
+            "merge",
+            "-q",
+            "-s",
+            "ours",
+            "--allow-unrelated-histories",
+            &merged,
+            "-m",
+            "merge",
+        ],
+    );
+    git(&mate, &["push", "-q", "origin", "main"]);
+    git(r, &["fetch", "-q", "origin"]);
+    let other = commit(r, 19182);
+    assert!(
+        merged.starts_with(SHARED) && other.starts_with(SHARED),
+        "{merged} {other}"
+    );
+    cite(r, &at(SHARED, "layer"));
+    let hint = blocked(r);
+    assert!(
+        hint.contains("matches several commits") && hint.contains("write more characters"),
+        "{hint}"
+    );
+    cite(r, &at(&merged[..12], "layer"));
+    passes(r);
+}
+
+#[test]
+fn authoring_design_pin_16_a_shallow_clone_is_told_to_refresh_and_contacts_no_server() {
+    let world = World::new(PINNED);
+    let mate = world.clone("mate", &[]);
+    let cache = design_commit(&mate, "Cache");
+    let tip = design_commit(&mate, "Later");
+    git(&mate, &["push", "-q", "origin", "main"]);
+    let shallow = world.clone("shallow", &["--depth", "1"]);
+    cite(&shallow, &at(&tip, "cache"));
+    passes(&shallow);
+    cite(&shallow, &at(&cache, "cache"));
+    let mark = watch_origin(&shallow);
+    let hint = blocked(&shallow);
+    assert!(
+        hint.contains("this shallow clone cannot show")
+            && hint.contains("`git fetch origin --unshallow`"),
+        "{hint}"
+    );
+    assert!(!mark.exists(), "the check contacted origin");
+    follow(&shallow, &hint, &world.origin());
+    assert!(mark.exists(), "the watch sees a contact");
+    passes(&shallow);
+}
+
+#[test]
+fn authoring_design_pin_17_a_clone_with_no_recorded_default_branch_is_told_to_refresh() {
+    let world = World::new(PINNED);
+    git(world.work(), &["push", "-q", "origin", "main:topic"]);
+    let mate = world.clone("mate", &[]);
+    let cache = design_commit(&mate, "Cache");
+    git(&mate, &["push", "-q", "origin", "main"]);
+    let single = world.clone("single", &["--single-branch", "--branch", "topic"]);
+    cite(&single, &at(&cache, "cache"));
+    let mark = watch_origin(&single);
+    let hint = blocked(&single);
+    assert!(hint.contains("records no default branch"), "{hint}");
+    assert!(!mark.exists(), "the check contacted origin");
+    follow(&single, &hint, &world.origin());
+    passes(&single);
+}
+
+#[test]
+fn authoring_design_pin_18_a_clone_with_no_origin_is_told_to_add_it() {
+    let world = World::new(PINNED);
+    let r = world.work();
+    git(r, &["remote", "remove", "origin"]);
+    cite(r, &at(&short(r, "HEAD"), "layer"));
+    let hint = blocked(r);
+    assert!(
+        hint.contains("no `origin` remote") && hint.contains("remove `pin`"),
+        "{hint}"
+    );
+    follow(r, &hint, &world.origin());
+    passes(r);
+}
+
+#[test]
+fn authoring_design_pin_19_a_filtered_clone_is_told_how_to_fetch_the_version_and_does_not_fetch_it()
+{
+    let world = World::new(PINNED);
+    let mate = world.clone("mate", &[]);
+    let cache = design_commit(&mate, "Cache");
+    design_commit(&mate, "Later");
+    git(&mate, &["push", "-q", "origin", "main"]);
+    let filtered = world.clone("filtered", &["--filter=blob:none"]);
+    cite(&filtered, &at(&cache, "cache"));
+    let mark = watch_origin(&filtered);
+    for _ in 0..2 {
+        let hint = blocked(&filtered);
+        assert!(
+            hint.contains("this filtered clone does not hold that version")
+                && hint.contains(&format!("`git cat-file -p '{cache}:docs/design/x.md'`")),
+            "{hint}"
+        );
+        assert!(!mark.exists(), "the check fetched from origin");
+    }
+    let hint = blocked(&filtered);
+    follow(&filtered, &hint, &world.origin());
+    assert!(mark.exists(), "the printed command fetches");
+    passes(&filtered);
+}
+
+#[test]
+fn authoring_design_pin_20_a_brief_approved_before_the_pin_stays_clean() {
+    let dir = repo(&PINNED.replace("      pin: default-branch\n", ""));
+    let r = dir.path();
+    cite(r, "docs/design/x.md#layer");
+    approved(r);
+    // No origin either: nothing has to be asked of the clone.
+    set_config(r, PINNED);
+    passes(r);
+    let body = json_of(&check(r, "add-login"));
+    assert_eq!(body["data"]["approved"], true, "{body}");
+}
+
+#[test]
+fn authoring_design_pin_21_a_swapped_or_removed_pin_keeps_the_approval_and_draws_an_advisory() {
+    let world = World::new(PINNED);
+    let r = world.work();
+    let first = at(&short(r, "HEAD"), "layer");
+    let before_file = at(&short(r, "HEAD~1"), "layer");
+    let mate = world.clone("mate", &[]);
+    let second = at(&design_commit(&mate, "Cache"), "cache");
+    git(&mate, &["push", "-q", "origin", "main"]);
+    git(r, &["fetch", "-q", "origin"]);
+    cite(r, &first);
+    approved(r);
+    let approval = std::fs::read_to_string(r.join(".canon/changes/add-login/brief.md"))
+        .expect("brief")
+        .lines()
+        .find(|l| l.starts_with("Approved:"))
+        .expect("approval line")
+        .to_string();
+    // The brief as approved but for its citation, frontmatter aside: both are outside the contract.
+    let now = |front: &str, citation: &str| {
+        cite_with(r, front, citation);
+        let path = r.join(".canon/changes/add-login/brief.md");
+        let text = std::fs::read_to_string(&path).expect("brief");
+        std::fs::write(&path, format!("{text}\n{approval}\n")).expect("brief");
+    };
+    let advisory = |rule: &'static str| (rule, "advisory");
+    let still_approved = || {
+        let out = check(r, "add-login");
+        assert_eq!(blockers(&out), 0);
+        assert_eq!(json_of(&out)["data"]["approved"], true);
+    };
+
+    now("", &second);
+    let found = design_findings(r);
+    assert_eq!(rules(&found), [advisory("brief.pins-changed")]);
+    assert!(
+        found[0].2.contains(&format!("added `{second}`"))
+            && found[0].2.contains(&format!("removed `{first}`")),
+        "{}",
+        found[0].2
+    );
+    still_approved();
+    let status = run(r, &["status", "--json"]);
+    assert!(
+        String::from_utf8_lossy(&status.stdout)
+            .contains("\"findings\":{\"blockers\":0,\"advisories\":1}"),
+        "{}",
+        String::from_utf8_lossy(&status.stdout)
+    );
+    // No waiver hides it.
+    let waived = "---\nwaive:\n  - rule: brief.pins-changed\n    section: brief\n    reason: known\n  - rule: brief.design-ref\n    section: brief\n    reason: known\n---\n";
+    now(waived, &second);
+    assert_eq!(rules(&design_findings(r)), [advisory("brief.pins-changed")]);
+
+    // A new pin that fails: its own advisory, and no new approval over it.
+    now("", &before_file);
+    assert_eq!(
+        rules(&design_findings(r)),
+        [advisory("brief.design-ref"), advisory("brief.pins-changed")]
+    );
+    still_approved();
+    let count = records(r, "change_state").len();
+    let error = refusal(&approve(r, "add-login"));
+    assert_eq!(error["code"], "BRIEF_INVALID", "{error}");
+    assert_eq!(records(r, "change_state").len(), count);
+
+    // Design the default branch lacks, its commit taken off: the advisory says only that the pins differ, and no new
+    // approval is recorded over it.
+    let design = std::fs::read_to_string(r.join("docs/design/x.md")).expect("design file");
+    std::fs::write(r.join("docs/design/x.md"), format!("{design}\n## Local\n"))
+        .expect("design file");
+    now("", "docs/design/x.md#local");
+    assert_eq!(rules(&design_findings(r)), [advisory("brief.pins-changed")]);
+    let count = records(r, "change_state").len();
+    let error = refusal(&approve(r, "add-login"));
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("names no commit"),
+        "{error}"
+    );
+    assert_eq!(records(r, "change_state").len(), count);
+
+    // The commit taken off, and the whole citation taken out.
+    for citation in ["docs/design/x.md#layer", "none"] {
+        now("", citation);
+        let found = design_findings(r);
+        assert_eq!(
+            rules(&found),
+            [advisory("brief.pins-changed")],
+            "{citation}"
+        );
+        assert!(found[0].2.contains(&format!("removed `{first}`")));
+        still_approved();
+    }
+
+    // Approving again records the new pin.
+    now("", &second);
+    approved(r);
+    passes(r);
+    assert_eq!(
+        approved_record(r)["brief_read"]["pins"],
+        serde_json::json!([second])
+    );
+
+    // After a contract edit a bad pin blocks.
+    now("", &before_file);
+    let path = r.join(".canon/changes/add-login/brief.md");
+    let text = std::fs::read_to_string(&path).expect("brief");
+    std::fs::write(&path, text.replace("Social sign-in.", "Passkeys.")).expect("brief");
+    assert_eq!(json_of(&check(r, "add-login"))["data"]["approved"], false);
+    blocked(r);
 }

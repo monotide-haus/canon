@@ -177,13 +177,16 @@ impl GateCheck for CoverageCheck {
                     continue;
                 }
                 if !has_matching_role_record(role, records) {
-                    violations.push(Violation::new(
-                        FailureClass::UncoveredCell,
-                        subject.as_str(),
-                        format!(
+                    violations.push(
+                        Violation::new(
+                            FailureClass::UncoveredCell,
+                            subject.as_str(),
+                            format!(
                             "policy-required cell '{role}' has no matching-role evidence record"
                         ),
-                    ));
+                        )
+                        .process(),
+                    );
                 }
             }
         }

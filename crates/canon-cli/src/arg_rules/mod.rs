@@ -455,6 +455,8 @@ static SHARED: Tables = Tables {
         ("remote archive", SAFETY),
         ("remote disable", SAFETY),
         ("remote enable", SAFETY),
+        ("findings settle", SAFETY),
+        ("workflows retire", SAFETY),
     ],
     validators: &[],
     domains: &[

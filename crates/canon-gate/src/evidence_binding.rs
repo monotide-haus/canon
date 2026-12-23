@@ -203,6 +203,7 @@ impl GateCheck for EvidenceBindingCheck {
                     gap.scenario_id.as_str(),
                     gap.detail(),
                 )
+                .process()
             })
             .collect()
     }

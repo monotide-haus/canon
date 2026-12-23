@@ -21,6 +21,9 @@
 # configurable per repo") is one env var: CANON_GATE_ADVISORY=1 (the
 # default) never fails the commit even when the gate finds violations;
 # set CANON_GATE_ADVISORY=0 to make a gate failure block the commit.
+# In remote mode, a commit made in the middle of a rebase is on no branch yet,
+# so canon may find no branch whose records judge it: that one refusal warns
+# in blocking mode too. The gate judges the branch once the rebase ends.
 #
 # This script ships UNWIRED by this change — no consumer repo's hook
 # config is edited here (S5 migration plan step 2, a separate,
@@ -35,5 +38,14 @@ fi
 if [ "${CANON_GATE_ADVISORY:-1}" = "1" ]; then
   canon gate check || true
 else
-  canon gate check
+  said=$(canon gate check 2>&1) && exit 0 || code=$?
+  printf '%s\n' "$said" >&2
+  case "$said" in
+    *REMOTE_BRANCH_REQUIRED*)
+      if [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ]; then
+        exit 0
+      fi
+      ;;
+  esac
+  exit "$code"
 fi

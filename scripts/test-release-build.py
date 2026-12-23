@@ -19,18 +19,18 @@ RB = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RB)
 
 REPO = "owner/canon"
-TREE = "1" * 40
+KEY = "1" * 64
 SHA = "a" * 40
 PARENT = "b" * 40
 WORKFLOW = ".github/workflows/build-native.yml"
 
 
 def artifact(run_id: int, created: str, expired: bool = False) -> dict:
-    return {"name": f"build-manifest-{TREE}", "expired": expired, "created_at": created, "workflow_run": {"id": run_id}}
+    return {"name": f"build-manifest-{KEY}", "expired": expired, "expires_at": "2999-01-01T00:00:00Z", "created_at": created, "workflow_run": {"id": run_id}}
 
 
 def run(run_id: int, **fields) -> dict:
-    base = {"id": run_id, "path": WORKFLOW, "conclusion": "success", "head_sha": SHA, "head_repository": {"full_name": REPO}}
+    base = {"id": run_id, "path": WORKFLOW, "status": "completed", "conclusion": "success", "event": "pull_request", "head_branch": "release/1.0.0", "head_sha": SHA, "head_repository": {"full_name": REPO}}
     return {**base, **fields}
 
 
@@ -53,8 +53,8 @@ class FakeApi:
         raise RB.Unreadable(path)
 
 
-def find(api: FakeApi) -> dict:
-    return RB.find(api, REPO, TREE, [SHA, PARENT])
+def find(api: FakeApi, key_of=lambda sha: KEY) -> dict:
+    return RB.find(api, REPO, KEY, [SHA, PARENT], key_of)
 
 
 class FindTests(unittest.TestCase):
@@ -81,9 +81,9 @@ class FindTests(unittest.TestCase):
         api = FakeApi([], by_sha={PARENT: [run(9, status="queued", conclusion=None)]})
         self.assertEqual(find(api)["verdict"], "in_progress")
 
-    def test_a_green_run_of_the_commit_that_built_another_tree_is_tree_mismatch(self) -> None:
+    def test_a_green_run_of_the_commit_that_built_other_code_is_key_mismatch(self) -> None:
         api = FakeApi([], by_sha={SHA: [run(9, status="completed")]})
-        self.assertEqual(find(api)["verdict"], "tree_mismatch")
+        self.assertEqual(find(api)["verdict"], "key_mismatch")
 
     def test_only_failed_runs_of_the_commit_are_no_run(self) -> None:
         api = FakeApi([], by_sha={SHA: [run(9, status="completed", conclusion="failure")]})
@@ -101,12 +101,18 @@ class FindTests(unittest.TestCase):
     def test_another_workflow_is_wrong_workflow(self) -> None:
         self.assertEqual(find(FakeApi([artifact(1, "x")], {1: run(1, path=".github/workflows/publish.yml")}))["verdict"], "wrong_workflow")
 
+    def test_a_run_whose_commit_does_not_hold_the_code_it_vouches_for_is_head_mismatch(self) -> None:
+        self.assertEqual(find(FakeApi([artifact(1, "x")], {1: run(1)}), key_of=lambda sha: "2" * 64)["verdict"], "head_mismatch")
+
+    def test_a_run_of_an_ordinary_branch_is_wrong_event(self) -> None:
+        self.assertEqual(find(FakeApi([artifact(1, "x")], {1: run(1, head_branch="feat/x")}))["verdict"], "wrong_event")
+
     def test_an_unreadable_api_raises_for_exit_two(self) -> None:
         def broken(path: str) -> object:
             raise RB.Unreadable("down")
 
         with self.assertRaises(RB.Unreadable):
-            RB.find(broken, REPO, TREE, [SHA])
+            RB.find(broken, REPO, KEY, [SHA], lambda sha: KEY)
 
 
 def sha(data: bytes) -> str:
@@ -131,7 +137,7 @@ class Download:
             (directory / "man-pages" / page).write_bytes(data)
         self.manifest = {
             "schema": RB.SCHEMA,
-            "tree": TREE,
+            "key": KEY,
             "commit": SHA,
             "event": "pull_request",
             "run": {"id": 7, "attempt": 1},
@@ -162,14 +168,19 @@ class VerifyTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.download = Download(pathlib.Path(self.temp.name))
 
-    def verdict(self, attest=None, run_id: int = 7, tree: str = TREE) -> str:
-        return RB.verify(self.download.dir, REPO, run_id, tree, attest or attested(7))["verdict"]
+    def verdict(self, attest=None, run_id: int = 7, key: str = KEY) -> str:
+        return RB.verify(self.download.dir, REPO, run_id, key, attest or attested(7))["verdict"]
 
     def test_a_matching_download_passes(self) -> None:
         self.assertEqual(self.verdict(), "pass")
 
-    def test_a_manifest_of_another_tree_is_tree_mismatch(self) -> None:
-        self.assertEqual(self.verdict(tree="2" * 40), "tree_mismatch")
+    def test_a_manifest_of_other_code_is_key_mismatch(self) -> None:
+        self.assertEqual(self.verdict(key="2" * 64), "key_mismatch")
+
+    def test_a_manifest_of_the_schema_that_named_the_tree_is_incomplete(self) -> None:
+        self.download.manifest["schema"] = 2
+        self.download.write_manifest()
+        self.assertEqual(self.verdict(), "incomplete")
 
     def test_a_manifest_without_a_target_is_incomplete(self) -> None:
         del self.download.manifest["binaries"]["x86_64-pc-windows-msvc"]
@@ -233,7 +244,7 @@ class CommandTests(unittest.TestCase):
     def test_an_api_that_cannot_be_read_exits_two(self) -> None:
         # No `gh` on the PATH: the answer cannot be given, which is not a pass.
         done = subprocess.run(
-            [sys.executable, str(ROOT / "release-build.py"), "find", "--repo", REPO, "--tree", TREE, "--sha", SHA],
+            [sys.executable, str(ROOT / "release-build.py"), "find", "--repo", REPO, "--key", KEY, "--sha", SHA],
             capture_output=True,
             text=True,
             check=False,
@@ -245,10 +256,10 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             download = Download(pathlib.Path(directory) / "d")
             out = pathlib.Path(directory) / "m.json"
-            done = self.run_cli("record", "--tree", TREE, "--commit", SHA, "--event", "pull_request", "--run-id", "7", "--run-attempt", "1", "--artifacts", str(download.dir), "--man", str(download.dir / "man-pages"), "--out", str(out))
+            done = self.run_cli("record", "--key", KEY, "--commit", SHA, "--event", "pull_request", "--run-id", "7", "--run-attempt", "1", "--artifacts", str(download.dir), "--man", str(download.dir / "man-pages"), "--out", str(out))
             self.assertEqual(done.returncode, 0, done.stderr)
             (download.dir / "manifest" / RB.MANIFEST_FILE).write_text(out.read_text(encoding="utf-8"), encoding="utf-8")
-            self.assertEqual(RB.verify(download.dir, REPO, 7, TREE, attested(7))["verdict"], "pass")
+            self.assertEqual(RB.verify(download.dir, REPO, 7, KEY, attested(7))["verdict"], "pass")
 
     def test_record_refuses_a_binary_that_differs_from_its_pair(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -256,7 +267,7 @@ class CommandTests(unittest.TestCase):
             binary = download.dir / "canon-binary-aarch64-apple-darwin" / "canon"
             binary.write_bytes(b"changed")
             out = pathlib.Path(directory) / "m.json"
-            done = self.run_cli("record", "--tree", TREE, "--commit", SHA, "--event", "pull_request", "--run-id", "7", "--run-attempt", "1", "--artifacts", str(download.dir), "--man", str(download.dir / "man-pages"), "--out", str(out))
+            done = self.run_cli("record", "--key", KEY, "--commit", SHA, "--event", "pull_request", "--run-id", "7", "--run-attempt", "1", "--artifacts", str(download.dir), "--man", str(download.dir / "man-pages"), "--out", str(out))
             self.assertEqual(done.returncode, 1)
             self.assertEqual(json.loads(done.stdout)["verdict"], "checksum_mismatch")
             self.assertFalse(out.exists())

@@ -35,11 +35,15 @@ Feature: format approvals
   @subject:record-format
   @case:failure
   @flow:canon-0-61-policy-approval-keep.F1
+  @flow:canon-0-61-6-small-fixes.F4
   @format.approvals.04
-  Scenario: A direct brief approval refuses with POLICY_APPROVAL_CORRUPT naming the file and writes nothing when the policy approval file is not valid JSON or breaks its schema
-    Given a .canon/policy.approval.json that is not valid JSON, and one that breaks its schema
-    When a single-id direct canon briefs approve runs, again, and through the dashboard approve path
-    Then each refuses with POLICY_APPROVAL_CORRUPT and no error.field, the message naming the file (the dashboard with 409) and the approval file, the brief and the ledger are unchanged
+  Scenario: A brief approval, delegated or not, is refused by the cause when the policy approval file does not read, and writes nothing
+    Given a .canon/policy.approval.json that is not valid JSON, one that breaks its schema, and one this user may not read
+    When a single-id direct canon briefs approve runs, again and with two ids, and a delegated approval on a policy that declares delegation
+    Then the invalid files refuse with POLICY_APPROVAL_CORRUPT and no error.field, naming the file, every entry of the two-id call hinting to restore it, and the delegated call with the same code
+    And the unreadable file refuses with POLICY_APPROVAL_DENIED, the hint naming read permission and not canon policy approve
+    And through the dashboard approve path an invalid file answers 409 with POLICY_APPROVAL_CORRUPT, several briefs with the restore hint
+    And the approval file, the brief and the ledger are unchanged
 
   # canon: {"schema":1,"at":"2026-12-21T12:55:50Z","actor":{"agent_id":"canon-owner","role":"planner","session_id":"ses_0f16c844a5d5661f26f85870"}}
   @subject:record-format
@@ -60,3 +64,24 @@ Feature: format approvals
     Given a repository whose policy is unapproved
     When canon briefs approve crashes after the change_state target and after the policy target, and runs again
     Then the op journal reconciles into one change_state record, one policy approval and the display line, and format.approvals.01 passes unchanged
+
+  # canon: {"schema":1,"at":"2026-12-23T04:45:14Z","actor":{"agent_id":"canon-owner"}}
+  @subject:gate-trust-spine
+  @case:happy
+  @flow:canon-0-61-6-small-fixes.F4
+  @format.approvals.07
+  Scenario: With read permission restored the approval on file is used
+    Given a policy approval file that may not be read, so canon briefs approve is refused with POLICY_APPROVAL_DENIED
+    When read permission is restored and the approval is run again
+    Then it succeeds and the policy approval file is byte for byte unchanged
+
+  # canon: {"schema":1,"at":"2026-12-23T04:45:15Z","actor":{"agent_id":"canon-owner"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-61-6-small-fixes.F4
+  @format.approvals.08
+  Scenario: An unreadable approval file is answered alike and no reader advises a new approval
+    Given an approved policy whose approval file may not be read
+    When canon subjects move to shipped, canon briefs approve direct and delegated, canon gate check and canon policy get run
+    Then the three commands refuse with POLICY_APPROVAL_DENIED and the same hint to restore read permission
+    And the gate and policy get name read permission too, and none of them says to run canon policy approve

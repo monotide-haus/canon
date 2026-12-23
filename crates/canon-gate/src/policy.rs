@@ -58,17 +58,18 @@ use canon_policy::{
     bindings_for, compile, evaluate, BindingSet, CompiledPolicy, EvalBudget, PolicyValue,
     SchemaRegistry,
 };
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 
 // The raw (pre-compile) shapes `policy.yaml` is parsed with are canon-model's (0.57): the committed
 // `policy-yaml.schema.json` is generated from them. The gate keeps its own words for them.
 use canon_model::files::policy_yaml::KNOWN_TOP_LEVEL_KEYS;
 use canon_model::files::policy_yaml::{
-    EvidenceBindingSection as RawEvidenceBinding, ExperimentalSection as RawExperimental,
-    FlatOrCel as RawField, PolicyYaml as RawPolicy, RequireAuditSection as RawRequireAudit,
-    RequireCiRunSection as RawRequireCiRun, RequireProofSection as RawRequireProof,
-    RequireReviewSection as RawRequireReview, ReviewsSection as RawReviews,
-    RiskTierSection as RawRiskTierRule, SpecCoverageSection as RawSpecCoverage, TrustLevel,
+    AdvisorySection as RawAdvisory, EvidenceBindingSection as RawEvidenceBinding,
+    ExperimentalSection as RawExperimental, FlatOrCel as RawField, PolicyYaml as RawPolicy,
+    RequireAuditSection as RawRequireAudit, RequireCiRunSection as RawRequireCiRun,
+    RequireProofSection as RawRequireProof, RequireReviewSection as RawRequireReview,
+    ReviewsSection as RawReviews, RiskTierSection as RawRiskTierRule,
+    SpecCoverageSection as RawSpecCoverage, TrustLevel,
 };
 
 /// `policy.yaml`'s fixed on-disk location relative to a repo root
@@ -79,7 +80,7 @@ pub const POLICY_YAML_RELATIVE_PATH: &str = canon_model::paths::POLICY_FILE;
 // Every top-level `policy.yaml` key some canon reader consumes is
 // [`KNOWN_TOP_LEVEL_KEYS`] (canon-model, beside the type the schema is generated from); anything else is a
 // [`PolicyDiagnostic::UnknownKey`]. The readers: `RawPolicy` (`schema`, `trust_required`, `trust_sample`, `staleness`,
-// `risk_routing`, `risk_tiers`, `spec_coverage`, `experimental`, `reviews`), [`allowed_signers_path`] (`approval`, plus its
+// `risk_routing`, `risk_tiers`, `spec_coverage`, `experimental`, `reviews`, `advisory`), [`allowed_signers_path`] (`approval`, plus its
 // compatibility aliases `risk_approvals` and `allowed_signers`), `canon-cli`'s retention (`query.allow_sensitive`),
 // adapter authorization (`adapter_capabilities`), chore scopes (`code_scopes`) and approval delegation (`delegation`).
 // A new reader adds its key to the canon-model type.
@@ -1037,6 +1038,53 @@ fn resolve_reviews(
     })
 }
 
+/// `advisory:` (0.62), resolved: until when and why process checks only warn. Whether the mode is on also depends on the
+/// policy's approval, which `canon-cli` reads (`canon_cli::advisory`): this is the section alone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Advisory {
+    /// The last day of the mode, in UTC.
+    pub until: NaiveDate,
+    pub reason: String,
+}
+
+/// The `advisory:` section of the policy text `raw`: `None` when the key is absent or the text is no policy (another
+/// diagnostic's concern), `Err` with what is wrong with a section that is present and malformed.
+pub fn advisory_in(raw: &str) -> Option<Result<Advisory, String>> {
+    let policy: RawPolicy = serde_yaml::from_str(raw).ok()?;
+    let section = policy.advisory?;
+    // The readers that hold an approval back read the file as a plain document, which refuses a key written twice where
+    // this one takes the last: what they cannot read, nothing here switches on.
+    Some(match serde_yaml::from_str::<serde_yaml::Value>(raw) {
+        Ok(_) => resolve_advisory(section),
+        Err(e) => Err(format!("the file is no plain YAML document: {e}")),
+    })
+}
+
+fn resolve_advisory(raw: serde_yaml::Value) -> Result<Advisory, String> {
+    if !raw.is_mapping() {
+        return Err("it must be a mapping with `until` and `reason`".to_string());
+    }
+    let parsed: RawAdvisory = serde_yaml::from_value(raw).map_err(|e| e.to_string())?;
+    let until = Some(parsed.until.as_str())
+        .filter(|text| text.len() == "YYYY-MM-DD".len())
+        .and_then(|text| canon_model::timestamp::parse(text).ok())
+        .ok_or_else(|| {
+            format!(
+                "`until` must be a date `YYYY-MM-DD`, got `{}`",
+                parsed.until
+            )
+        })?
+        .date_naive();
+    let reason = parsed.reason.trim();
+    if reason.is_empty() || reason.contains(['\n', '\r']) {
+        return Err("`reason` must be one non-blank line".to_string());
+    }
+    Ok(Advisory {
+        until,
+        reason: reason.to_string(),
+    })
+}
+
 /// How `experimental.evidence_binding` treats a scenario whose latest
 /// evidence is weaker than `strength` (experimental, OFF by default).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1391,6 +1439,18 @@ impl PolicyResolution {
         let spec_coverage = resolve_spec_coverage(raw.spec_coverage, &mut diagnostics);
         let evidence_binding = resolve_evidence_binding(raw.experimental, &mut diagnostics);
         let reviews = resolve_reviews(raw.reviews, &mut diagnostics);
+        // Judged from the text, as the switch reads it ([`advisory_in`]), so that both call the same section malformed.
+        let advisory = raw.advisory.is_some().then(|| {
+            canon_store::eio::read_to_string(&policy_path)
+                .ok()
+                .and_then(|text| advisory_in(&text))
+        });
+        if let Some(Some(Err(detail))) = advisory {
+            diagnostics.push(PolicyDiagnostic::InvalidSection {
+                section: "advisory",
+                detail,
+            });
+        }
 
         Self {
             trust_required,
@@ -2580,7 +2640,7 @@ trust_required:
             .to_string();
         assert_eq!(
             rendered,
-            "spec_coverag: unknown top-level key (known keys: adapter_capabilities, allowed_signers, approval, code_scopes, delegation, experimental, query, reviews, risk_approvals, \
+            "spec_coverag: unknown top-level key (known keys: adapter_capabilities, advisory, allowed_signers, approval, code_scopes, delegation, experimental, query, reviews, risk_approvals, \
              risk_routing, risk_tiers, schema, spec_coverage, staleness, trust_required, trust_sample) — the gate refuses rather than ignoring it"
         );
     }
@@ -2598,6 +2658,49 @@ trust_required:
             Vec::<&str>::new(),
             "{:?}",
             resolution.diagnostics
+        );
+    }
+
+    /// gate.advisory.04: a section that is no advisory is diagnosed, whatever is wrong with it; a well-formed one is read.
+    #[test]
+    fn gate_advisory_04_a_malformed_section_is_diagnosed_and_never_read_as_absent() {
+        for broken in [
+            "advisory:\n",
+            "advisory: {}\n",
+            "advisory: [until]\n",
+            "advisory: { until: 2027-01-15 }\n",
+            "advisory: { reason: why }\n",
+            "advisory: { until: 2027-01-15, reason: why, level: low }\n",
+            "advisory: { until: 2027-01-15, reason: \"  \" }\n",
+            "advisory: { until: 2027-01-15, reason: \"one\\ntwo\" }\n",
+            "advisory: { until: soon, reason: why }\n",
+            "advisory: { until: 2027-02-30, reason: why }\n",
+            "advisory: { until: \"2027-01-15T10:00:00Z\", reason: why }\n",
+            "advisory: { until: 20270115, reason: why }\n",
+            "advisory: { until: 2027-01-15, reason: why }\nrisk_routing:\n  low: false\n  low: false\n",
+        ] {
+            assert!(matches!(advisory_in(broken), Some(Err(_))), "{broken}");
+            let (resolution, _dir) = resolve_with(broken);
+            assert!(
+                resolution.diagnostics.iter().any(|d| matches!(
+                    d,
+                    PolicyDiagnostic::InvalidSection {
+                        section: "advisory",
+                        ..
+                    }
+                )),
+                "{broken}: {:?}",
+                resolution.diagnostics
+            );
+        }
+        assert_eq!(advisory_in("spec_coverage: {}\n"), None);
+        let read = advisory_in("advisory: { until: 2027-01-15, reason: \" record only \" }\n");
+        assert_eq!(
+            read,
+            Some(Ok(Advisory {
+                until: NaiveDate::from_ymd_opt(2027, 1, 15).unwrap(),
+                reason: "record only".to_string(),
+            }))
         );
     }
 

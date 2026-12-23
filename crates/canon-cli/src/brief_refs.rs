@@ -4,7 +4,8 @@
 //! # The setting
 //! `canon.yaml`'s `briefs.require_refs` has three optional parts; a part that is absent checks nothing:
 //!
-//! - `design`: `paths` (a non-empty list of path globs, matched at the repository root) and `anchor` (default `false`).
+//! - `design`: `paths` (a non-empty list of path globs, matched at the repository root), `anchor` (default `false`) and
+//!   `pin` (absent, or `default-branch`).
 //! - `modules`: `map`, `<file>#<anchor>`: the first fenced `yaml` block after that anchor lists the modules, as
 //!   `modules[].name` or, for a mapping of names, its top-level keys.
 //! - `imports`: `required` (default `true`).
@@ -22,18 +23,33 @@
 //! - `brief.imports`: the frontmatter `imports:` is a non-empty list of `<repo>@<sha>:<path>` (`<sha>` seven or more lowercase hex
 //!   characters) or `{ none: "<one-line reason>" }`. canon does not read the other repository.
 //!
+//! # A pinned design (0.62)
+//! A design block that is active for the brief (the top one, or a matched conditional rule's) and has `pin:
+//! default-branch` turns the pin on. A file such a block covers is cited `path@commit#anchor`, and every citation of it
+//! is judged once, at the commit, against the default branch of `origin` as the clone records it
+//! ([`crate::brief_pin`]); the checked-out copy is not read, and the other blocks covering the file accept the same
+//! citation. With the pin on, only the one `Source:` line above the first section is read, as the contract has it.
+//!
 //! # An approved brief
 //! On an approved, unedited brief nothing blocks: a missing citation is skipped, so a brief approved before the setting stays
-//! clean, and a citation that is there and no longer holds (a file or anchor gone, a module gone from the map, a malformed
-//! `imports:`) is an advisory. Editing the brief voids the approval and every configured blocker is on again.
+//! clean, and a citation that is there and no longer holds (a file or anchor gone, a pin that fails, a module gone from
+//! the map, a malformed `imports:`) is an advisory. A citation that names no commit is checked against the checked-out
+//! files, as without the pin. An approval records the pinned citations it read; a brief that now lists others draws
+//! `brief.pins-changed`. An edit of the brief's contract voids the approval and every configured blocker is on again.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use canon_ingest::brief::{Brief, Frontmatter, Imports};
 use canon_model::path_glob;
 use serde_yaml::Value;
 
+use crate::brief_pin::{Pin, PinJudge};
 use crate::cli_error::CliError;
+
+/// The advisory of an approved brief whose pinned citations differ from the approved ones. It is raised after the
+/// waivers are applied, so none hides it.
+pub(crate) const PINS_CHANGED_RULE: &str = "brief.pins-changed";
 
 /// The key of the section, as the messages name it.
 const SECTION: &str = "briefs.require_refs";
@@ -45,6 +61,15 @@ const SECTION: &str = "briefs.require_refs";
 pub struct Design {
     pub paths: Vec<String>,
     pub anchor: bool,
+    /// `pin: default-branch`: a citation of these files carries a commit of the remote default branch.
+    pub pin: bool,
+}
+
+impl Design {
+    /// Whether one of the block's globs matches `path`.
+    fn covers(&self, path: &str) -> bool {
+        self.paths.iter().any(|glob| glob_matches(glob, path))
+    }
 }
 
 /// `briefs.require_refs.modules`, with the module names read from the map.
@@ -95,7 +120,7 @@ impl Problem {
     fn refusal(&self) -> CliError {
         crate::cli_error::refused("CONFIG_INVALID", self.to_string())
             .reason("BRIEFS")
-            .hint(atip::Hint::text(format!("fix `{}` in canon.yaml (`{SECTION}` takes `design` {{ paths, anchor }}, `modules` {{ map }} and `imports` {{ required }}), then run the command again", self.key)))
+            .hint(atip::Hint::text(format!("fix `{}` in canon.yaml (`{SECTION}` takes `design` {{ paths, anchor, pin }}, `modules` {{ map }} and `imports` {{ required }}), then run the command again", self.key)))
     }
 }
 
@@ -315,7 +340,7 @@ fn conditional_of(value: &Value) -> Result<Vec<ConditionalRule>, Problem> {
 
 fn design_of(value: &Value, key: &str) -> Result<Design, Problem> {
     let map = mapping(value, key)?;
-    only_keys(map, key, &["paths", "anchor"])?;
+    only_keys(map, key, &["paths", "anchor", "pin"])?;
     let paths_key = format!("{key}.paths");
     let paths = match map.get("paths") {
         None | Some(Value::Null) => {
@@ -347,9 +372,20 @@ fn design_of(value: &Value, key: &str) -> Result<Design, Problem> {
             "is empty: list at least one path glob of the design files",
         ));
     }
+    let pin = match map.get("pin") {
+        None => false,
+        Some(Value::String(to)) if to == "default-branch" => true,
+        Some(_) => {
+            return Err(problem(
+                format!("{key}.pin"),
+                "must be `default-branch`, or be left out",
+            ))
+        }
+    };
     Ok(Design {
         paths,
         anchor: flag(map, key, "anchor", false)?,
+        pin,
     })
 }
 
@@ -705,6 +741,18 @@ pub struct RefFinding {
     pub excerpt: String,
     pub hint: String,
     pub matched: Option<String>,
+    /// A citation of a pinned file that fails: no new approval is recorded over it.
+    pub failed_pin: bool,
+}
+
+/// What [`Refs::check`] found.
+#[derive(Debug)]
+pub struct RefCheck {
+    pub findings: Vec<RefFinding>,
+    /// The pinned citations read, `path@commit#anchor` sorted: `Some` when a pin is on for the brief.
+    pub pins: Option<Vec<String>>,
+    /// The [`PINS_CHANGED_RULE`] advisory, kept apart from `findings` because no waiver applies to it.
+    pub changed: Option<RefFinding>,
 }
 
 /// The setting, and what it is checked against: the repository, the directory of the brief (for `../` links) and whether the brief is
@@ -716,13 +764,51 @@ pub struct Refs {
     /// The brief's directory, relative to the repository, `/`-separated.
     brief_dir: String,
     approved: bool,
+    /// The pinned citations the head approval recorded, when it recorded any list.
+    approved_pins: Option<Vec<String>>,
+}
+
+/// The links of the `Source:` line and the `## Materials` sections: what every design block reads.
+#[derive(Default)]
+struct Citations {
+    /// The 0-based index of the `Source:` line read.
+    source: Option<usize>,
+    /// `(line, target)` of every link.
+    targets: Vec<(usize, String)>,
+}
+
+/// The state of one check with a pin on.
+struct Pinning<'a> {
+    /// The active design blocks, the top one first.
+    blocks: Vec<&'a Design>,
+    judge: PinJudge<'a>,
+    /// The pinned citations read, each with the line it is first on.
+    read: BTreeMap<String, usize>,
+}
+
+impl<'a> Pinning<'a> {
+    /// The block that judges the pinned citations of `path`: the first pinned one that covers it.
+    fn owner(&self, path: &str) -> Option<&'a Design> {
+        self.blocks
+            .iter()
+            .copied()
+            .find(|block| block.pin && block.covers(path))
+    }
+
+    fn anchor_required(&self, path: &str) -> bool {
+        self.blocks
+            .iter()
+            .any(|block| block.anchor && block.covers(path))
+    }
 }
 
 /// One link of the `Source:` line or the `## Materials` section that names a design file.
-struct DesignLink {
+struct DesignLink<'c> {
     line: usize,
-    written: String,
+    written: &'c str,
     path: String,
+    /// The commit of a citation of a pinned file.
+    rev: Option<&'c str>,
     fragment: Option<String>,
 }
 
@@ -743,63 +829,69 @@ impl Refs {
             repo: repo.to_path_buf(),
             brief_dir,
             approved,
+            approved_pins: None,
         }))
     }
 
+    /// Holds an approved brief's pinned citations against the ones `head`, its approval record, read.
+    #[must_use]
+    pub fn with_approval(mut self, head: Option<&canon_model::ChangeState>) -> Self {
+        self.approved_pins = head
+            .and_then(|head| head.brief_read.as_ref())
+            .and_then(|read| read.pins.clone());
+        self
+    }
+
+    /// The `## ` titles the conditional rules require of a brief: each is a contract section of it.
+    pub fn required_sections(&self) -> Vec<String> {
+        self.config
+            .conditional
+            .iter()
+            .flat_map(|rule| rule.required_sections.iter().cloned())
+            .collect()
+    }
+
     /// The findings of the rules over the brief `text` (already parsed as `brief`).
-    pub fn check(&self, text: &str, brief: &Brief) -> Vec<RefFinding> {
+    pub fn check(&self, text: &str, brief: &Brief) -> RefCheck {
         let mut out = Vec::new();
-        if let Some(design) = &self.config.design {
-            self.design_with_rule(design, text, brief, "brief.design-ref", None, &mut out);
-        }
         let frontmatter = brief.frontmatter.as_ref();
+        let matched = self.matched_rules(frontmatter);
+        let blocks: Vec<&Design> = self
+            .config
+            .design
+            .iter()
+            .chain(matched.iter().filter_map(|rule| rule.design.as_ref()))
+            .collect();
+        let pinned = blocks.iter().any(|block| block.pin);
+        let citations = if blocks.is_empty() {
+            Citations::default()
+        } else {
+            self.citations(text, brief, pinned)
+        };
+        let mut pinning = pinned.then(|| Pinning {
+            blocks,
+            judge: PinJudge::new(&self.repo),
+            read: BTreeMap::new(),
+        });
+        if let Some(design) = &self.config.design {
+            let rule = ("brief.design-ref", None);
+            self.design_with_rule(design, &citations, pinning.as_mut(), rule, &mut out);
+        }
         if let Some(map) = &self.config.modules {
             self.modules(map, frontmatter, &mut out);
         }
         if self.config.imports {
             self.imports(frontmatter, &mut out);
         }
-        self.conditional(text, brief, frontmatter, &mut out);
-        out
-    }
-
-    fn conditional(
-        &self,
-        text: &str,
-        brief: &Brief,
-        frontmatter: Option<&Frontmatter>,
-        out: &mut Vec<RefFinding>,
-    ) {
-        if self.config.conditional.is_empty() {
-            return;
-        }
-        let touched = frontmatter.map_or(&[][..], |fm| fm.touched_paths.as_slice());
-        if touched.is_empty() {
-            return;
-        }
-        for rule in &self.config.conditional {
-            let matched = touched.iter().any(|path| {
-                rule.when_touches
-                    .iter()
-                    .any(|glob| glob_matches(glob, path))
-            });
-            if !matched {
-                continue;
-            }
+        for rule in matched {
             if let Some(design) = &rule.design {
-                self.design_with_rule(
-                    design,
-                    text,
-                    brief,
-                    "brief.conditional-ref",
-                    Some(rule.id.as_str()),
-                    out,
-                );
+                let named = ("brief.conditional-ref", Some(rule.id.as_str()));
+                self.design_with_rule(design, &citations, pinning.as_mut(), named, &mut out);
             }
             for title in &rule.required_sections {
                 if !has_non_empty_section(brief, title) {
                     self.push(
-                        out,
+                        &mut out,
                         ("brief.conditional-ref", false, 1),
                         format!("conditional rule `{}` requires `## {title}`", rule.id),
                         format!(
@@ -811,6 +903,30 @@ impl Refs {
                 }
             }
         }
+        let changed = pinning
+            .as_ref()
+            .and_then(|pinning| self.pins_changed(pinning, citations.source));
+        RefCheck {
+            findings: out,
+            pins: pinning.map(|pinning| pinning.read.into_keys().collect()),
+            changed,
+        }
+    }
+
+    /// The conditional rules the frontmatter's `touches:` paths activate.
+    fn matched_rules(&self, frontmatter: Option<&Frontmatter>) -> Vec<&ConditionalRule> {
+        let touched = frontmatter.map_or(&[][..], |fm| fm.touched_paths.as_slice());
+        self.config
+            .conditional
+            .iter()
+            .filter(|rule| {
+                touched.iter().any(|path| {
+                    rule.when_touches
+                        .iter()
+                        .any(|glob| glob_matches(glob, path))
+                })
+            })
+            .collect()
     }
 
     /// A finding, or nothing: a missing citation (`cited` false) is skipped on an approved brief, a broken one is an advisory.
@@ -832,56 +948,81 @@ impl Refs {
             excerpt,
             hint,
             matched,
+            failed_pin: false,
         });
     }
 
-    fn design_with_rule(
-        &self,
-        design: &Design,
-        text: &str,
-        brief: &Brief,
-        rule_name: &'static str,
-        rule_id: Option<&str>,
-        out: &mut Vec<RefFinding>,
-    ) {
-        let source = canon_ingest::markdown::field_index(text, "Source:");
-        let mut links: Vec<DesignLink> = Vec::new();
-        let mut candidates: Vec<(usize, String)> = Vec::new();
-        if let Some(index) = source {
-            if let Some(line) = brief.lines.get(index) {
-                candidates.extend(link_targets(&line.text).into_iter().map(|t| (line.no, t)));
-            }
+    /// The links of the `Source:` line and the `## Materials` sections. With a pin on the `Source:` line is the one the
+    /// contract leaves out, above the first section; else the first one of the file.
+    fn citations(&self, text: &str, brief: &Brief, pinned: bool) -> Citations {
+        let source = if pinned {
+            canon_ingest::contract::layout(text, &self.required_sections()).source_line
+        } else {
+            canon_ingest::markdown::field_index(text, "Source:")
+        };
+        let mut targets: Vec<(usize, String)> = Vec::new();
+        if let Some(line) = source.and_then(|index| brief.lines.get(index)) {
+            targets.extend(link_targets(&line.text).into_iter().map(|t| (line.no, t)));
         }
         for section in brief.sections.iter().filter(|s| s.key == "materials") {
             for line in brief.section_lines(section).iter().skip(1) {
-                candidates.extend(link_targets(&line.text).into_iter().map(|t| (line.no, t)));
+                targets.extend(link_targets(&line.text).into_iter().map(|t| (line.no, t)));
             }
         }
-        for (line, written) in candidates {
-            let (path, fragment) = match written.split_once('#') {
-                Some((path, fragment)) => (path, Some(percent_decoded(fragment))),
+        Citations { source, targets }
+    }
+
+    /// `path@commit` of a file a pinned block covers, split and resolved. A branch or tag name is split off too, so it is
+    /// refused as one; a file of the checkout whose own name holds `@` is that file.
+    fn split_pin<'c>(&self, pinning: &Pinning<'_>, target: &'c str) -> Option<(String, &'c str)> {
+        let (path, rev) = target.rsplit_once('@')?;
+        let resolved = self.resolve(path)?;
+        pinning.owner(&resolved)?;
+        let a_file = || {
+            self.resolve(target)
+                .is_some_and(|whole| self.repo.join(whole).is_file())
+        };
+        (crate::brief_pin::is_commit_id(rev) || !a_file()).then_some((resolved, rev))
+    }
+
+    fn design_with_rule<'c>(
+        &self,
+        design: &Design,
+        citations: &'c Citations,
+        mut pinning: Option<&mut Pinning<'_>>,
+        (rule_name, rule_id): (&'static str, Option<&str>),
+        out: &mut Vec<RefFinding>,
+    ) {
+        let mut links: Vec<DesignLink<'c>> = Vec::new();
+        for (line, written) in &citations.targets {
+            let (target, fragment) = match written.split_once('#') {
+                Some((target, fragment)) => (target, Some(percent_decoded(fragment))),
                 None => (written.as_str(), None),
             };
-            let Some(resolved) = self.resolve(path) else {
-                continue;
+            let split = pinning
+                .as_deref()
+                .and_then(|pinning| self.split_pin(pinning, target));
+            let (path, rev) = match split {
+                Some((path, rev)) => (path, Some(rev)),
+                None => match self.resolve(target) {
+                    Some(path) => (path, None),
+                    None => continue,
+                },
             };
-            if !design
-                .paths
-                .iter()
-                .any(|glob| glob_matches(glob, &resolved))
-            {
+            if !design.covers(&path) {
                 continue;
             }
             if links
                 .iter()
-                .any(|l| l.path == resolved && l.fragment == fragment)
+                .any(|l| l.path == path && l.rev == rev && l.fragment == fragment)
             {
                 continue;
             }
             links.push(DesignLink {
-                line,
+                line: *line,
                 written,
-                path: resolved,
+                path,
+                rev,
                 fragment,
             });
         }
@@ -893,27 +1034,49 @@ impl Refs {
             .join(", ");
         let rule_note = rule_id.map_or_default(|id| format!(" (conditional rule `{id}`)"));
         if links.is_empty() {
+            let target = if design.pin {
+                "path@commit#anchor"
+            } else {
+                "path#anchor"
+            };
+            let above = if pinning.is_some() {
+                " above the first section, in a paragraph of its own,"
+            } else {
+                ""
+            };
             self.push(
                 out,
-                (rule_name, false, source.map_or(1, |i| i + 1)),
+                (rule_name, false, citations.source.map_or(1, |i| i + 1)),
                 format!("no link to a design file{rule_note}"),
-                format!("link the part of the design this change builds in the `Source:` line or a `## Materials` section, as `[text](path#anchor)` or `path#anchor`; the design files are {globs}{rule_note}"),
+                format!("link the part of the design this change builds in the `Source:` line{above} or a `## Materials` section, as `[text]({target})` or `{target}`; the design files are {globs}{rule_note}"),
                 rule_id.map(str::to_string),
             );
             return;
         }
         for link in links {
+            if let Some(pinning) = pinning.as_deref_mut() {
+                if let Some(owner) = pinning.owner(&link.path) {
+                    // A citation that names no commit is, on an approved brief, checked as without the pin.
+                    if link.rev.is_some() || !self.approved {
+                        if std::ptr::eq(owner, design) {
+                            self.judge_pin(pinning, &link, (rule_name, &rule_note), out);
+                        }
+                        continue;
+                    }
+                }
+            }
+            let written = link.written.to_string();
             let target = self.repo.join(&link.path);
             let Ok(file) = std::fs::read_to_string(&target) else {
                 self.push(
                     out,
                     (rule_name, true, link.line),
-                    link.written.clone(),
+                    written.clone(),
                     format!(
                         "`{}` is not a readable file in the repository{rule_note}; fix the link",
                         link.path
                     ),
-                    Some(link.written),
+                    Some(written),
                 );
                 continue;
             };
@@ -924,20 +1087,99 @@ impl Refs {
                 None => self.push(
                     out,
                     (rule_name, false, link.line),
-                    link.written.clone(),
+                    written.clone(),
                     format!("the link carries no `#anchor`; name the part of `{}` this change builds{rule_note}", link.path),
-                    Some(link.written),
+                    Some(written),
                 ),
                 Some(anchor) if !anchors_of(&file).iter().any(|(id, _)| id == anchor) => self.push(
                     out,
                     (rule_name, true, link.line),
-                    link.written.clone(),
+                    written.clone(),
                     format!("the anchor `#{anchor}` is not in `{}` (an explicit `{{#id}}`, an `<a id>`, or the GitHub slug of a heading){rule_note}; fix the link or the file", link.path),
-                    Some(link.written),
+                    Some(written),
                 ),
                 Some(_) => {}
             }
         }
+    }
+
+    /// Judges one citation of a pinned file at its commit, and keeps it among the pins read.
+    fn judge_pin(
+        &self,
+        pinning: &mut Pinning<'_>,
+        link: &DesignLink<'_>,
+        (rule_name, rule_note): (&'static str, &str),
+        out: &mut Vec<RefFinding>,
+    ) {
+        if let Some(rev) = link.rev {
+            let anchor = link.fragment.as_ref().map_or_default(|f| format!("#{f}"));
+            pinning
+                .read
+                .entry(format!("{}@{rev}{anchor}", link.path))
+                .or_insert(link.line);
+        }
+        let refusal = pinning.judge.refusal(&Pin {
+            written: link.written,
+            path: &link.path,
+            rev: link.rev,
+            fragment: link.fragment.as_deref(),
+            anchor_required: pinning.anchor_required(&link.path),
+        });
+        if let Some(hint) = refusal {
+            out.push(RefFinding {
+                rule: rule_name,
+                advisory: self.approved,
+                line: link.line,
+                excerpt: link.written.to_string(),
+                hint: format!("{hint}{rule_note}"),
+                matched: Some(link.written.to_string()),
+                failed_pin: true,
+            });
+        }
+    }
+
+    /// The advisory of an approved brief whose pinned citations are not the ones its approval read. An approval that
+    /// recorded no list (given before the pin) is held to none.
+    fn pins_changed(&self, pinning: &Pinning<'_>, source: Option<usize>) -> Option<RefFinding> {
+        let approved = self.approved_pins.as_ref().filter(|_| self.approved)?;
+        let added: Vec<(&String, usize)> = pinning
+            .read
+            .iter()
+            .filter(|(pin, _)| !approved.contains(pin))
+            .map(|(pin, line)| (pin, *line))
+            .collect();
+        let removed: Vec<&String> = approved
+            .iter()
+            .filter(|pin| !pinning.read.contains_key(*pin))
+            .collect();
+        if added.is_empty() && removed.is_empty() {
+            return None;
+        }
+        let listed = |what: &str, pins: &mut dyn Iterator<Item = &String>| {
+            let pins: Vec<String> = pins.map(|pin| format!("`{pin}`")).collect();
+            (!pins.is_empty()).then(|| format!("{what} {}", pins.join(", ")))
+        };
+        let differences: Vec<String> = [
+            listed("added", &mut added.iter().map(|(pin, _)| *pin)),
+            listed("removed", &mut removed.into_iter()),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        Some(RefFinding {
+            rule: PINS_CHANGED_RULE,
+            advisory: true,
+            line: added
+                .first()
+                .map_or_else(|| source.map_or(1, |i| i + 1), |(_, line)| *line),
+            excerpt: "the pinned citations differ from the approved ones".to_string(),
+            hint: format!(
+                "{}; the approval stands: restore the approved citations, or have the brief approved again to record these",
+                differences.join("; ")
+            ),
+            matched: None,
+            failed_pin: false,
+        })
     }
 
     /// The repository-relative path a link names: `../` is the brief's directory, anything else the repository root.

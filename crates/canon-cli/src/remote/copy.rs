@@ -36,13 +36,24 @@ impl Fetch {
     /// carry a credential.
     pub fn error(&self, url: &str) -> CliError {
         match self {
-            Fetch::Unavailable(why) => refused(
-                "REMOTE_UNAVAILABLE",
-                format!(
-                    "the records repository did not answer the fetch: {}",
-                    why.replace(url, "<records repository>")
-                ),
-            ),
+            Fetch::Unavailable(why) => {
+                crate::json_out::prepend_next(crate::status::NextStep {
+                    command: "canon remote check".to_string(),
+                    why: "see whether the canon server and its git host answer again".to_string(),
+                    actor: crate::status::StepActor::Agent,
+                    role: None,
+                });
+                refused(
+                    "REMOTE_UNAVAILABLE",
+                    format!(
+                        "the records repository did not answer the fetch: {}",
+                        why.replace(url, "<records repository>")
+                    ),
+                )
+                .hint(atip::Hint::text(
+                    "nothing was decided or written; run the command again once the server answers",
+                ))
+            }
             Fetch::Denied(why) => refused(
                 "REMOTE_DENIED",
                 format!(
@@ -54,13 +65,18 @@ impl Fetch {
     }
 }
 
-fn denied(stderr: &str) -> bool {
+/// Whether git's `stderr` says the server refused the login: the HTTP status 401 or 403 as git and curl word it, or git's
+/// own words. The bare numbers say nothing: a port, a path or a commit id can hold them.
+pub fn refused_login(stderr: &str) -> bool {
     let lower = stderr.to_ascii_lowercase();
     [
-        "403",
-        "401",
+        "returned error: 401",
+        "returned error: 403",
+        "rpc failed; http 401",
+        "rpc failed; http 403",
         "authentication failed",
         "could not read username",
+        "could not read password",
         "permission denied",
         "access denied",
     ]
@@ -269,7 +285,7 @@ impl Copy {
         };
         match call.run() {
             Ok(_) => Ok(()),
-            Err(error) if error.is_exit() && denied(&error.stderr_text()) => {
+            Err(error) if error.is_exit() && refused_login(&error.stderr_text()) => {
                 Err(Fetch::Denied(error.stderr_text()))
             }
             Err(error) => Err(Fetch::Unavailable(error.to_string())),
@@ -363,7 +379,7 @@ impl Copy {
     }
 
     /// `HEAD` on `branch`, and `branch` at `target`, without touching the index or the work tree.
-    fn point(&self, branch: &str, target: &str) -> Result<(), CliError> {
+    pub(super) fn point(&self, branch: &str, target: &str) -> Result<(), CliError> {
         let failed = |e: GitError| {
             crate::cli_error::failed(
                 "WRITE_FAILED",
@@ -432,12 +448,21 @@ impl Copy {
     }
 
     /// The paths that differ between the commits `from` and `to`.
-    pub fn changed(&self, from: &str, to: &str) -> Vec<String> {
+    ///
+    /// # Errors
+    /// `REPO_UNAVAILABLE` when git cannot tell: never an empty list, which would say that nothing differs.
+    pub fn changed(&self, from: &str, to: &str) -> Result<Vec<String>, CliError> {
         self.git()
             .args(["diff", "--name-only", "-z", "--no-renames", from, to])
             .tree_listing()
             .run()
-            .map_or_default(|output| names(&output.stdout))
+            .map(|output| names(&output.stdout))
+            .map_err(|e| {
+                refused(
+                    "REPO_UNAVAILABLE",
+                    format!("cannot compare two commits of the copy: {e}"),
+                )
+            })
     }
 
     /// Move the copy to `branch` at `target`, keeping every draft as it is.
@@ -455,7 +480,7 @@ impl Copy {
                 self.point(branch, target)
             };
         }
-        let changed = self.changed(&head, target);
+        let changed = self.changed(&head, target)?;
         let drafts = self.drafts()?;
         // a draft that already has the bytes `target` gives its path is not overwritten: it is staged, and the update keeps it
         let (same, overlap): (Vec<String>, Vec<String>) = drafts
@@ -525,4 +550,76 @@ pub fn draft_conflict(paths: &[String]) -> CliError {
     .hint(atip::Hint::text(
         "send the drafts with `canon remote publish`, or undo them, then run the command again",
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// remote.any-worktree.21 (`#382`): a server that is down is not a refused login because its port or path holds 401 or 403.
+    #[test]
+    fn remote_any_worktree_21_only_an_http_status_or_gits_words_say_the_login_was_refused() {
+        for down in [
+            "fatal: unable to access 'http://127.0.0.1:40175/acme/widget.git/': Failed to connect to 127.0.0.1 port 40175 after 0 ms: Could not connect to server",
+            "fatal: unable to access 'https://git.example.com:8403/team-401/widget.git/': The requested URL returned error: 502",
+            "error: RPC failed; curl 52 Empty reply from server\nsend-pack: unexpected disconnect while reading sideband packet 403",
+        ] {
+            assert!(!refused_login(down), "{down}");
+        }
+        for refused in [
+            "fatal: unable to access 'https://git.example.com/acme/widget.git/': The requested URL returned error: 403",
+            "error: RPC failed; HTTP 401 curl 22 The requested URL returned error: 401",
+            "fatal: Authentication failed for 'http://127.0.0.1:3000/acme/widget.git/'",
+            "fatal: could not read Username for 'http://127.0.0.1:3000': terminal prompts disabled",
+        ] {
+            assert!(refused_login(refused), "{refused}");
+        }
+    }
+
+    /// remote.any-worktree.23 (`#382`): git's real words for a closed port whose number holds 401 or 403: the fetch says the
+    /// server is out of reach and the push says its result is unknown, neither that the login was refused.
+    #[test]
+    fn remote_any_worktree_23_a_closed_port_with_401_in_its_number_is_not_a_refused_login() {
+        let dir = tempfile::tempdir().expect("a repository");
+        let copy = Copy::new(dir.path(), None);
+        std::fs::create_dir_all(&copy.dir).expect("the copy's folder");
+        let git = |args: &[&str]| {
+            GitCall::new(&copy.dir)
+                .args(args)
+                .run()
+                .unwrap_or_else(|error| panic!("git {args:?}: {error}"));
+        };
+        git(&["init", "-q", "-b", "main"]);
+        git(&[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.test",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "records",
+        ]);
+        git(&["remote", "add", "origin", "http://127.0.0.1/"]);
+        for ports in [40100..=40199_u16, 40300..=40399] {
+            // a port that can be bound is one nothing listens on once the listener is dropped
+            let port = ports
+                .into_iter()
+                .find(|port| std::net::TcpListener::bind(("127.0.0.1", *port)).is_ok())
+                .expect("a free port");
+            let url = format!("http://127.0.0.1:{port}/acme/widget.git");
+            git(&["remote", "set-url", "origin", &url]);
+            let said = |said: &str| said.contains(&port.to_string());
+            assert!(
+                matches!(&copy.fetch(None), Err(Fetch::Unavailable(why)) if said(why)),
+                "a fetch from {url}"
+            );
+            let pushed = crate::remote::write::push(&copy, "HEAD", "feature");
+            assert!(
+                matches!(&pushed, crate::remote::write::Pushed::Unconfirmed(why) if said(why)),
+                "a push to {url}: {pushed:?}"
+            );
+        }
+    }
 }

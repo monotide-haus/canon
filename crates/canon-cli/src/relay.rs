@@ -207,12 +207,25 @@ pub(crate) fn check_arguments(
     command: &str,
     call: &Call<'_>,
 ) -> Result<(), crate::cli_error::CliError> {
+    if call.via.is_none() {
+        return Ok(());
+    }
+    check_companions(command, call)?;
+    check_answer(command, call)?;
+    check_relay_ref(call)
+}
+
+/// What stands beside `--relayed-via`: a declared role, a tool name of one word and the recording actor. `workflows retire`
+/// and `findings settle` check these alone before any state is read: a commit of theirs with no reason has its own
+/// refusal, which the answer check would take.
+pub(crate) fn check_companions(
+    command: &str,
+    call: &Call<'_>,
+) -> Result<(), crate::cli_error::CliError> {
     let Some(tool) = call.via else { return Ok(()) };
     check_role(command)?;
     check_via(tool)?;
-    check_actor_of(call)?;
-    check_answer(command, call)?;
-    check_relay_ref(call)
+    check_actor_of(call)
 }
 
 /// A relayed approval is an agent's: a role is declared for it.
@@ -351,10 +364,12 @@ mod tests {
                 "changes drop",
                 "changes reopen",
                 "divergences accept",
+                "findings settle",
                 "migrate",
                 "policy approve",
                 "scenarios retire",
                 "scenarios supersede",
+                "workflows retire",
             ]
             .map(|command| (command.to_string(), "GT-1263".to_string()))
         );

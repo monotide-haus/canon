@@ -18,6 +18,7 @@ use crate::files::present_yaml;
 /// is refused by the gate (`policy-keys`), never ignored.
 pub const KNOWN_TOP_LEVEL_KEYS: &[&str] = &[
     "adapter_capabilities",
+    "advisory",
     "allowed_signers",
     "approval",
     "code_scopes",
@@ -42,6 +43,12 @@ pub struct PolicyYaml {
     /// Declared, not enforced yet.
     #[serde(default)]
     pub schema: Option<u32>,
+    /// Advisory mode (0.62): process checks warn until a date, while this policy is the approved one; parsed into
+    /// [`AdvisorySection`]. Kept as YAML, `null` included, so `advisory: null` is a malformed section and never reads as
+    /// absent.
+    #[serde(default, deserialize_with = "present_yaml")]
+    #[schemars(with = "Option<AdvisorySection>")]
+    pub advisory: Option<serde_yaml::Value>,
     /// The trust level an evidence kind needs (`test-run: agent`).
     #[serde(default)]
     pub trust_required: BTreeMap<String, FlatOrCel<TrustLevel>>,
@@ -268,6 +275,19 @@ pub struct RequireProofSection {
     #[serde(default, deserialize_with = "present_yaml")]
     #[schemars(with = "Option<String>")]
     pub mode: Option<serde_yaml::Value>,
+}
+
+/// `advisory:` (0.62). Strict: a missing or unknown key, an `until` that is no date and a blank `reason` are each a
+/// malformed section, which the gate reports and no approval takes.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+pub struct AdvisorySection {
+    /// The last day of the mode in UTC, a date `YYYY-MM-DD` at most 30 days after the day the policy is approved.
+    #[schemars(length(min = 1))]
+    pub until: String,
+    /// Why the process checks only warn, one line.
+    #[schemars(length(min = 1))]
+    pub reason: String,
 }
 
 /// `reviews:` (0.61). Strict: an unknown key, a missing `max_rounds` or one that is not a whole number of at least 1, and

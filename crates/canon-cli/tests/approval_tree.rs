@@ -237,7 +237,7 @@ fn write_approved_change_state(
     at: chrono::DateTime<Utc>,
     relay: Option<&ApprovalRelay>,
 ) {
-    let digest = canon_cli::brief::brief_digest(brief_text);
+    let (digest, read) = canon_cli::brief_bind::bind(repo, brief_text).unwrap();
     let ledger = GitTier::new(repo.join(".canon/ledger"));
     let existing = ledger
         .read(&canon_store::tier::TierQuery::kind(RecordKind::ChangeState))
@@ -264,6 +264,7 @@ fn write_approved_change_state(
         "Journey",
     );
     cs.brief_digest = Some(digest);
+    cs.brief_read = Some(read);
     cs.words = Some("go".to_string());
     cs.meaning = Some(canon_model::ApprovalMeaning::Approval);
     cs.supersedes = supersedes;
@@ -413,7 +414,7 @@ fn gate_approval_tree_01_approving_records_the_code_tree_outside_the_digest_and_
         Some(first.as_str()),
         "{line}"
     );
-    let digest = canon_cli::brief::brief_digest(&brief);
+    let digest = canon_cli::brief_bind::bind(r, &brief).unwrap().0;
     assert!(
         line.ends_with(&format!("(code tree {first}) (brief {digest})")),
         "the marker sits before the digest: {line}"
@@ -427,7 +428,7 @@ fn gate_approval_tree_01_approving_records_the_code_tree_outside_the_digest_and_
     );
     // The marker is outside the digest: the brief without it binds the same digest.
     let without = brief.replace(&format!(" (code tree {first})"), "");
-    assert_eq!(canon_cli::brief::brief_digest(&without), digest);
+    assert_eq!(canon_cli::brief_bind::bind(r, &without).unwrap().0, digest);
     assert!(matches!(
         canon_cli::brief::approval_of(&without),
         canon_cli::brief::Approval::Bound { .. }
@@ -912,6 +913,8 @@ fn gate_approval_tree_09_a_line_from_before_0_37_is_read_with_no_error_and_no_ne
             relay.as_ref(),
             None,
             None,
+            &canon_cli::brief_bind::bind(r, CHORE).unwrap().0,
+            &[],
         )
         .unwrap();
         write(r, CHORE_BRIEF, &approved);
@@ -1050,5 +1053,72 @@ fn assert_batch_step(step: &Value) {
         step["arguments"],
         serde_json::json!({"report": ["junit:a.xml", "junit:b.xml"], "role": "implementer"}),
         "{step}"
+    );
+}
+
+/// One approval computes the code tree of the working files once, and git is asked for the size of no record file
+/// (`canon-0-61-6-code-tree-paths`). A `git` in front of the real one on `PATH` writes down every call, and what the size
+/// question is fed.
+#[cfg(unix)]
+#[test]
+fn an_approval_reads_the_working_tree_once_and_asks_the_size_of_no_record() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = repo();
+    let r = dir.path();
+    let listed = Command::new("git")
+        .current_dir(r)
+        .args(["ls-files", "-s", "--", ".canon/ledger", ".canon/archive"])
+        .output()
+        .expect("spawn git");
+    let records: Vec<String> = text(&listed.stdout)
+        .lines()
+        .filter_map(|line| line.split(' ').nth(1))
+        .map(str::to_string)
+        .collect();
+    assert!(!records.is_empty(), "the fixture commits records");
+
+    let path = std::env::var_os("PATH").unwrap();
+    let real = std::env::split_paths(&path)
+        .map(|dir| dir.join("git"))
+        .find(|git| git.is_file())
+        .unwrap();
+    let bin = TempDir::new().unwrap();
+    let (calls, sizes) = (bin.path().join("calls"), bin.path().join("sizes"));
+    let shim = bin.path().join("git");
+    let script = format!(
+        "#!/bin/sh\necho \"$*\" >> '{calls}'\ncase \" $* \" in\n  *' --batch-check=%(objectsize) '*) tee -a '{sizes}' | '{real}' \"$@\" ;;\n  *) exec '{real}' \"$@\" ;;\nesac\n",
+        calls = calls.display(),
+        sizes = sizes.display(),
+        real = real.display(),
+    );
+    std::fs::write(&shim, script).unwrap();
+    std::fs::set_permissions(&shim, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut dirs = vec![bin.path().to_path_buf()];
+    dirs.extend(std::env::split_paths(&path));
+
+    std::thread::sleep(Duration::from_millis(1100));
+    let out = hermetic::canon()
+        .args(["briefs", "approve", "bump-client"])
+        .args(["--approver", "Journey", "--note", "go"])
+        .env("CANON_ACTOR", "canon")
+        .env("PATH", std::env::join_paths(dirs).unwrap())
+        .current_dir(r)
+        .output()
+        .expect("spawn canon");
+    assert!(out.status.success(), "{}", text(&out.stderr));
+
+    let calls = std::fs::read_to_string(calls).unwrap();
+    let read_into_an_index = calls.lines().filter(|c| c.contains(" add -A ")).count();
+    assert_eq!(read_into_an_index, 1, "{calls}");
+    assert!(
+        !calls
+            .lines()
+            .any(|c| c.contains(" ls-tree ") && c.contains(" -l ")),
+        "{calls}"
+    );
+    let asked = std::fs::read_to_string(sizes).expect("the sizes of the code files are asked");
+    assert!(
+        !asked.lines().any(|id| records.iter().any(|r| r == id)),
+        "{asked}"
     );
 }

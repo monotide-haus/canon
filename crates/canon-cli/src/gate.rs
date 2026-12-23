@@ -115,13 +115,18 @@ pub struct GateViolation<'a> {
     pub message: &'a str,
     /// The grep-stable wire line: `<class> <subject> — <message>`.
     pub line: String,
+    /// The name of the violation's reason, for a class that has several: a reader counts on it and never reads it back
+    /// out of `message`. `ship_unproven` is an `open-blocker` an older brief approval would settle, had the history
+    /// proven the ship.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<&'a str>,
 }
 
 /// A condition `canon gate check` reports without failing on it.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateAdvisory {
-    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `brief_overrides` or `unstored_attachments`.
+    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `brief_overrides`, `unstored_attachments`, `advisory_off` or `advisory_records`.
     pub kind: String,
     pub message: String,
     pub items: Vec<String>,
@@ -163,13 +168,38 @@ pub struct GateCheckReport<'a> {
     /// Present (`true`) when nothing was examined, so a vacuous pass does not read as clean.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unverifiable: Option<bool>,
+    /// What fails the check.
     pub violations: Vec<GateViolation<'a>>,
+    /// The process problems advisory mode lets pass (0.62), shaped like violations; absent while the mode is off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warnings: Option<Vec<GateViolation<'a>>>,
+    /// Advisory mode, while it is on (0.62).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub advisory_mode: Option<GateAdvisoryMode>,
     pub advisories: Vec<GateAdvisory>,
     /// ALCOA+ evidence provenance, completeness, and consistency summary (0.58a F3).
     pub alcoa: GateAlcoaSummary,
 }
 
-impl crate::reports::Report for GateCheckReport<'_> {}
+impl crate::reports::Report for GateCheckReport<'_> {
+    /// 1.1 (0.62): the optional `warnings` and `advisoryMode`.
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
+
+/// Advisory mode as `canon gate check` ran under it (0.62).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateAdvisoryMode {
+    /// The last day of the mode (`YYYY-MM-DD`, UTC).
+    pub until: String,
+    /// The policy's reason.
+    pub reason: String,
+    /// How many entries `warnings` has.
+    pub warned: usize,
+    /// In the last days of the mode: what blocks from the day after it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ending: Option<crate::advisory::Ending>,
+}
 
 /// The gate context of the repo at `repo`, after `canon.yaml`'s `storage:` setting has been checked: a removed placement key or an
 /// unusable setting refuses the command (`CONFIG_INVALID`/`STORAGE`) before it reads anything. A repo with no `canon.yaml` is the default.
@@ -246,8 +276,101 @@ fn dangling_reference_violations(repo: &Path, ctx: &GateContext) -> Vec<canon_ga
                     "{count} unresolved committed ledger reference(s) for `{key}`; `spec_coverage.disallow_dangling_references` forbids dangling references"
                 ),
             )
+            .process()
         })
         .collect()
+}
+
+/// Every violation the gate finds in the repository at `repo`, before advisory mode is asked: what `canon gate check` fails
+/// on, or warns of, and what `canon status` counts in the last days of the mode.
+pub(crate) fn collect_violations(
+    repo: &Path,
+    gate_context: &GateContext,
+    code_tree: &crate::reverify::CodeTreeMemo,
+    release: bool,
+    diff_paths: Option<&[String]>,
+    change: Option<&ChangeId>,
+) -> Vec<canon_gate::Violation> {
+    let checks = canon_gate::check_set(release);
+    // An index the `.feature` edits are not in grades specs that no longer
+    // exist (0.16 M6): fail closed, one violation per unrefreshable root.
+    let unrefreshable = crate::inventory::unrefreshable_roots(repo, gate_context.records())
+        .into_iter()
+        .map(|root| root.violation(""));
+    // A chore approved on a subject asks for the suite again (0.22 D2): a
+    // subject past `building` with evidenced scenarios and none newer.
+    let reverify = canon_gate::spec_coverage::latest_subjects(gate_context)
+        .into_iter()
+        .filter(|s| {
+            matches!(
+                s.status,
+                canon_model::SubjectStatus::Verifying | canon_model::SubjectStatus::Shipped
+            )
+        })
+        .flat_map(|s| crate::reverify::chore_violations(repo, gate_context, code_tree, s))
+        .collect::<Vec<_>>();
+    // `review-round-cap` judges open changes only (0.61): the ones that shipped are taken out here, because whether a
+    // change shipped is read from history canon-gate does not read.
+    let checked = crate::round_cap::without_shipped(
+        repo,
+        gate_context,
+        checks
+            .iter()
+            .flat_map(|check| check.run(gate_context))
+            .collect(),
+    );
+    // An approval that no longer holds fails closed (0.22 D3); a policy never approved is only an advisory below.
+    let mut found: Vec<canon_gate::Violation> = checked
+        .into_iter()
+        .chain(unrefreshable)
+        .chain(reverify)
+        .chain(crate::policy_approval::violation(repo))
+        .chain(crate::workflow::commands::gate_violations_with_scope(
+            repo,
+            gate_context,
+            diff_paths,
+            change,
+        ))
+        .chain(crate::roadmap::gate_violations(repo, gate_context))
+        .chain(dangling_reference_violations(repo, gate_context))
+        .collect();
+    // A subject shipped under advisory mode is held to the ship guard as long as it stands shipped by that move.
+    let held = crate::subject::shipped_under_advisory(repo, gate_context, code_tree, &found);
+    found.extend(held);
+    found
+}
+
+/// The first lines of a check under advisory mode: until when, why and how many warnings; in the mode's last days what blocks
+/// after it; then each warning.
+fn format_advisory_mode(mode: &GateAdvisoryMode, warned: &[canon_gate::Violation]) -> String {
+    let mut out = format!(
+        "canon gate check: advisory mode is on until {} (UTC) — {}: {} warning(s)\n",
+        mode.until, mode.reason, mode.warned
+    );
+    if let Some(ending) = &mode.ending {
+        out.push_str(&format!("{}\n", ending.line()));
+    }
+    for violation in warned {
+        out.push_str(&format!("  warning: {}\n", violation.line()));
+    }
+    out
+}
+
+/// How many committed records carry the note of advisory mode. Each kind is asked of the snapshot the check already read.
+fn advisory_records(gate_context: &GateContext) -> usize {
+    [
+        RecordKind::Evidence,
+        RecordKind::Review,
+        RecordKind::Finding,
+        RecordKind::WorkflowEvent,
+        RecordKind::ScenarioState,
+        RecordKind::Subject,
+    ]
+    .into_iter()
+    .filter_map(|kind| gate_context.records().ledger(kind).ok())
+    .flat_map(|read| &read.records)
+    .filter(|raw| raw.0.get(crate::advisory::KEY).is_some())
+    .count()
 }
 
 /// `canon gate check [--repo] [--release]` (task 1.9, the dispatcher):
@@ -301,51 +424,35 @@ pub fn run_check(
     // A stale scenario index is graded as the refresh would leave it, in memory: a read command writes nothing.
     crate::inventory::overlay_stale_index(&mut gate_context);
     crate::brief_findings::attach(&mut gate_context);
-    let checks = canon_gate::check_set(release);
-    // An index the `.feature` edits are not in grades specs that no longer
-    // exist (0.16 M6): fail closed, one violation per unrefreshable root.
-    let unrefreshable = crate::inventory::unrefreshable_roots(&repo, gate_context.records())
-        .into_iter()
-        .map(|root| root.violation(""));
-    // A chore approved on a subject asks for the suite again (0.22 D2): a
-    // subject past `building` with evidenced scenarios and none newer.
-    let reverify = canon_gate::spec_coverage::latest_subjects(&gate_context)
-        .into_iter()
-        .filter(|s| {
-            matches!(
-                s.status,
-                canon_model::SubjectStatus::Verifying | canon_model::SubjectStatus::Shipped
-            )
-        })
-        .flat_map(|s| crate::reverify::chore_violations(&repo, &gate_context, &code_tree, s))
-        .collect::<Vec<_>>();
-    // `review-round-cap` judges open changes only (0.61): the ones that shipped are taken out here, because whether a
-    // change shipped is read from history canon-gate does not read.
-    let checked = crate::round_cap::without_shipped(
+    let found = collect_violations(
         &repo,
         &gate_context,
-        checks
-            .iter()
-            .flat_map(|check| check.run(&gate_context))
-            .collect(),
+        &code_tree,
+        release,
+        diff_paths.as_deref(),
+        change,
     );
-    // An approval that no longer holds fails closed (0.22 D3); a policy never approved is only an advisory below.
-    let report = GateReport::from_violations(
-        checked
+    // Advisory mode (0.62): a process problem is a warning until the mode's date; everything else fails as ever.
+    let mode = crate::advisory::mode(&repo, now);
+    let (warned, failing): (Vec<_>, Vec<_>) = match &mode {
+        crate::advisory::Mode::On(_) => found
             .into_iter()
-            .chain(unrefreshable)
-            .chain(reverify)
-            .chain(crate::policy_approval::violation(&repo))
-            .chain(crate::workflow::commands::gate_violations_with_scope(
-                &repo,
-                &gate_context,
-                diff_paths.as_deref(),
-                change,
-            ))
-            .chain(crate::roadmap::gate_violations(&repo, &gate_context))
-            .chain(dangling_reference_violations(&repo, &gate_context))
-            .collect(),
-    );
+            .partition(canon_gate::Violation::is_process),
+        _ => (Vec::new(), found),
+    };
+    let report = GateReport::from_violations(failing);
+    let advisory_mode = match &mode {
+        crate::advisory::Mode::On(on) => Some(GateAdvisoryMode {
+            until: on.until.to_string(),
+            reason: on.reason.clone(),
+            warned: warned.len(),
+            ending: on.ending(now, warned.iter().map(canon_gate::Violation::line)),
+        }),
+        _ => None,
+    };
+    if let Some(mode) = &advisory_mode {
+        crate::say_raw!(json, "{}", format_advisory_mode(mode, &warned));
+    }
     let mut advisories: Vec<GateAdvisory> = Vec::new();
     let advisory = |kind: &str, message: String, items: Vec<String>| GateAdvisory {
         kind: kind.to_string(),
@@ -359,6 +466,19 @@ pub fn run_check(
         crate::say_raw!(json, "canon gate check: unverifiable — nothing to examine (0 scenarios, 0 subjects, 0 changes, 0 evidence records)\n");
     } else {
         crate::say_raw!(json, "{}", format_gate_report(&report));
+    }
+    if let crate::advisory::Mode::Off { why } = &mode {
+        let message = format!("advisory mode is off: {why}");
+        crate::say_raw!(json, "\nadvisory: {message}\n");
+        advisories.push(advisory("advisory_off", message, Vec::new()));
+    }
+    let marked = advisory_records(&gate_context);
+    if marked > 0 {
+        let message = format!(
+            "{marked} record(s) of the ledger were written under advisory mode past a missing process step"
+        );
+        crate::say_raw!(json, "\nadvisory: {message}\n");
+        advisories.push(advisory("advisory_records", message, Vec::new()));
     }
     if let Some(count) = canon_gate::spec_coverage::coverage_off_scenarios(&gate_context) {
         crate::say_raw!(json, "{}", format_coverage_off_advisory(count));
@@ -548,6 +668,25 @@ pub fn run_check(
         crate::say_raw!(json, "\nadvisory: {}\n", note);
         advisories.push(advisory("unmigrated_review", note, Vec::new()));
     }
+    // Only a plain check says what it left out: `--change` and `--diff` name what the caller wanted judged.
+    if diff.is_none() && change.is_none() {
+        let unjudged = crate::workflow::commands::unjudged_unsettled(&repo, &gate_context);
+        if !unjudged.is_empty() {
+            let named: Vec<String> = unjudged
+                .iter()
+                .take(5)
+                .map(|change| change.as_str().to_string())
+                .collect();
+            let message = format!(
+                "{} change(s) with unsettled workflow steps were not judged ({}{}); `canon gate check --change <id>` judges one",
+                unjudged.len(),
+                named.join(", "),
+                if unjudged.len() > named.len() { ", …" } else { "" }
+            );
+            crate::say_raw!(json, "\nadvisory: {}\n", message);
+            advisories.push(advisory("unjudged_workflows", message, named));
+        }
+    }
     let overrides = crate::brief::override_lines(&gate_context);
     crate::say_raw!(json, "{}", format_brief_overrides(&overrides));
     if !overrides.is_empty() {
@@ -638,17 +777,13 @@ pub fn run_check(
     let violations: Vec<GateViolation> = report
         .violations
         .iter()
-        .map(|v| GateViolation {
-            class: v.class.as_str(),
-            subject: &v.subject,
-            message: &v.detail,
-            line: v.line(),
-        })
+        .map(violation_row)
         .chain(remote.iter().map(|failure| GateViolation {
             class: failure.class,
             subject: failure.check,
             message: &failure.detail,
             line: format!("{} {} — {}", failure.class, failure.check, failure.detail),
+            reason: None,
         }))
         .collect();
     let count = violations.len();
@@ -656,6 +791,10 @@ pub fn run_check(
         clean,
         unverifiable: None,
         violations,
+        warnings: advisory_mode
+            .is_some()
+            .then(|| warned.iter().map(violation_row).collect()),
+        advisory_mode,
         advisories,
         alcoa,
     };
@@ -679,6 +818,16 @@ pub fn run_check(
         .emit_with_data_and_meta("canon gate check", json, &data, coverage.meta())
 }
 
+fn violation_row(violation: &canon_gate::Violation) -> GateViolation<'_> {
+    GateViolation {
+        class: violation.class.as_str(),
+        subject: &violation.subject,
+        message: &violation.detail,
+        line: violation.line(),
+        reason: violation.reason.as_deref(),
+    }
+}
+
 /// The failed remote-mode checks of the repository at `repo` (none in local mode). `--from-ci` on the default branch adds
 /// `remote_land`.
 fn remote_failures(
@@ -693,8 +842,7 @@ fn remote_failures(
     let Some(default) = copy.default_branch() else {
         return Vec::new();
     };
-    let on_default =
-        crate::remote::product_branch(repo, branch, from_ci).is_ok_and(|branch| branch == default);
+    let on_default = crate::remote::product_branch(repo, branch, from_ci) == Some(default.clone());
     crate::remote::checks::failures(repo, &default, from_ci && on_default)
 }
 
@@ -1113,6 +1261,27 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
 
     // Pure, dialect-free evidence decision (canon-gate).
     let decision = gate_task(&task_id, &evidence, &notes);
+    // Advisory mode (0.62): a task with no evidence is flipped and its line says so; a fabricated note is not a missing step.
+    let mut tolerance = crate::advisory::Tolerance::of(&repo);
+    let decision = match decision {
+        TaskFlipDecision::Blocked { violations }
+            if violations.iter().all(canon_gate::Violation::is_process)
+                && notes
+                    .iter()
+                    .all(|note| canon_gate::scan_fake_markers(note).is_empty()) =>
+        {
+            match tolerance.allow(task_refusal(&violations), task_id.as_str()) {
+                Ok(()) => TaskFlipDecision::Approved {
+                    evidence_note: format!(
+                        "advisory mode until {}: no passing evidence",
+                        tolerance.on().map_or_default(|on| on.until.to_string())
+                    ),
+                },
+                Err(_) => TaskFlipDecision::Blocked { violations },
+            }
+        }
+        other => other,
+    };
     let approved_note = match &decision {
         TaskFlipDecision::Approved { evidence_note } => Some(evidence_note.clone()),
         TaskFlipDecision::Blocked { .. } => None,
@@ -1172,25 +1341,53 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
 
     match decision {
         TaskFlipDecision::Approved { .. } => {
-            if let Some(code) = crate::write_mode::refuse_unwritable(&[&document_path], "canon tasks done", json) {
+            if let Some(code) =
+                crate::write_mode::refuse_unwritable(&[&document_path], "canon tasks done", json)
+            {
                 return code;
             }
             if let Err(e) = std::fs::write(&document_path, &flip.document) {
                 return crate::cli_error::refused("WRITE_FAILED", format!("failed to write {}: {e}", document_path.display())).hint(atip::Hint::text("check that the path is writable and the disk has room, then run the command again")).emit("canon tasks done", json);
             }
-            crate::say!(json, "canon tasks done: {task_id} flipped — {}", crate::write_mode::DIRECT);
+            crate::say!(
+                json,
+                "canon tasks done: {task_id} flipped — {}",
+                crate::write_mode::DIRECT
+            );
+            tolerance.say("canon tasks done");
             if let Some(warning) = canon_command_proof_warning(&task_id, &raw_records) {
                 crate::warn_err!("TASK_PROOF_IS_CANON_COMMAND", "{warning}");
             }
             refresh_task_status(&repo, &task_id.change_id());
             let change = crate::next::Scope::Change(task_id.change_id().as_str().to_string());
-            crate::next::finish(&repo, "tasks done", &change, false, json, &TaskDoneReport { task_id: task_id.as_str(), flipped: true, document: Some(document_path.display().to_string()) });
+            crate::next::finish(
+                &repo,
+                "tasks done",
+                &change,
+                false,
+                json,
+                &TaskDoneReport {
+                    task_id: task_id.as_str(),
+                    flipped: true,
+                    document: Some(document_path.display().to_string()),
+                },
+            );
             0
         }
         TaskFlipDecision::Blocked { violations } => {
-            crate::cli_error::failed("TASK_EVIDENCE_REQUIRED", violations.iter().map(canon_gate::Violation::line).collect::<Vec<_>>().join("\n")).hint(atip::Hint::text("record the missing evidence with `canon evidence add --task <id> ...`, then run `canon tasks done` again")).emit("canon tasks done", json)
+            task_refusal(&violations).emit("canon tasks done", json)
         }
     }
+}
+
+/// The refusal of a flip the evidence does not support.
+fn task_refusal(violations: &[canon_gate::Violation]) -> CliError {
+    let lines = violations
+        .iter()
+        .map(canon_gate::Violation::line)
+        .collect::<Vec<_>>()
+        .join("\n");
+    crate::cli_error::failed("TASK_EVIDENCE_REQUIRED", lines).hint(atip::Hint::text("record the missing evidence with `canon evidence add --task <id> ...`, then run `canon tasks done` again"))
 }
 
 /// The warning `canon tasks done` prints, without refusing, when a task

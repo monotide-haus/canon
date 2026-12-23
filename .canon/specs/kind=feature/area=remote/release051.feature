@@ -105,6 +105,7 @@ Feature: remote release051
   @subject:remote-mode
   @case:happy
   @flow:canon-0-51-remote-mode.F3
+  @flow:canon-0-62-remote-any-worktree.F3
   @remote.release051.11
   Scenario: A write is one commit with one fetch and one push, and concurrent writers both land
     Given a repository in remote mode on the product branch feature
@@ -115,11 +116,13 @@ Feature: remote release051
   @subject:remote-mode
   @case:failure
   @flow:canon-0-51-remote-mode.F3
+  @flow:canon-0-62-remote-any-worktree.F1
+  @flow:canon-0-62-remote-any-worktree.F4
   @remote.release051.12
   Scenario: Writes are refused on the default branch, offline, detached and without access
     Given a repository in remote mode
-    When a write runs on main, with Forgejo down, as an unsupported operation, on a detached HEAD, with a deleted token, with a read-only token and with no credential, and login, logout, remote check and exchange run without what they need
-    Then they are REMOTE_BRANCH_DENIED DEFAULT_BRANCH with no request, REMOTE_UNAVAILABLE with the copy unchanged (the gate refused and the pre-commit hook passing only when advisory), REMOTE_OPERATION_UNSUPPORTED, REMOTE_BRANCH_REQUIRED, REMOTE_DENIED, REMOTE_PUSH_FAILED DENIED after one push, and REMOTE_CREDENTIAL_REQUIRED; a canon.yaml whose remote.git is not the server's git URL is CONFIG_INVALID STORAGE naming both URLs before any request to that host, remote check with the read-only token fails only its push check, login without a token or a server URL and logout without a server URL are INPUT_INVALID, and exchange outside a CI job is REMOTE_CREDENTIAL_REQUIRED
+    When a write runs on main, with Forgejo down, as an unsupported operation such as ingest-records --watch, on a detached HEAD at a commit the default branch has, with a deleted token, with a read-only token and with no credential, and login, logout, remote check and exchange run without what they need
+    Then they are REMOTE_BRANCH_DENIED DEFAULT_BRANCH with no request, REMOTE_UNAVAILABLE with the copy unchanged (the gate refused and the pre-commit hook passing only when advisory), REMOTE_OPERATION_UNSUPPORTED, REMOTE_BRANCH_REQUIRED, REMOTE_DENIED, REMOTE_PUSH_FAILED DENIED after one push, and REMOTE_CREDENTIAL_REQUIRED; a canon.yaml whose remote.git is not the server's git URL is CONFIG_INVALID STORAGE naming neither URL before any request to that host, remote check with the read-only token fails only its push check, login without a token or a server URL and logout without a server URL are INPUT_INVALID, and exchange outside a CI job is REMOTE_CREDENTIAL_REQUIRED
 
   # canon: {"schema":1,"at":"2026-12-06T07:23:58Z","actor":{"agent_id":"Impl051","role":"implementer","session_id":"s-0-51-impl"}}
   @subject:remote-mode
@@ -205,10 +208,11 @@ Feature: remote release051
   @subject:remote-mode
   @case:failure
   @flow:canon-0-51-remote-mode.F7
+  @flow:canon-0-62-remote-any-worktree.F5
   @remote.release051.21
   Scenario: Disable and archive refuse a stale copy, open records, an unmerged move and an unknown repository
-    Given a repository in remote mode
-    When disable runs with a copy behind the server and with a records branch ahead of main, archive runs before the move back is merged and for a repository the server lacks
+    Given a repository in remote mode whose records branches are protected
+    When disable runs with a copy behind the server and with a records branch ahead of main, that branch is then deleted by an administrator who lifts the rule and restores it, and archive runs before the move back is merged and for a repository the server lacks
     Then they are REMOTE_COPY_STALE, REMOTE_RECORDS_CONFLICT naming the branch, REMOTE_MODE_CONFLICT with writes and land going on, and REPOSITORY_NOT_FOUND
 
   # canon: {"schema":1,"at":"2026-12-06T07:25:55Z","actor":{"agent_id":"Impl051","role":"implementer","session_id":"s-0-51-impl"}}

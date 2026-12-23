@@ -16,7 +16,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.61.5"
+version = "0.62.0"
 edition = "2021"
 rust-version = "1.100.0"
 license = "MIT"
@@ -67,6 +67,7 @@ jsonschema = { version = "0.47.0", default-features = false }
 parquet = "59.1.0"
 ring = "0.17"
 schemars = "1.2.1"
+semver = "1.0.28"
 serde_yaml = "0.9"
 tempfile = "3"
 tiny_http = "0.12"

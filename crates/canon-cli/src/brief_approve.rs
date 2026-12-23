@@ -10,9 +10,9 @@
 //! refuses the call (`POLICY_APPROVAL_CORRUPT`, `_DENIED`, `_UNAVAILABLE`, the
 //! message naming the file, which is no input of the call and so no `field`)
 //! before anything is written. `<when>` is the UTC time to the second, RFC 3339: the
-//! chore re-verification rule (0.22 D2) reads it. The digest covers the brief with every `Approved:` line
-//! removed ([`crate::brief::brief_digest`]), so any later edit to the
-//! brief makes every reader say `BRIEF_APPROVAL_STALE`.
+//! chore re-verification rule (0.22 D2) reads it. The digest is of the brief's contract
+//! ([`crate::brief_bind::bind`], 0.62), so a later edit of a contract section makes every reader say
+//! `BRIEF_APPROVAL_STALE` and name the section; the `change_state` record keeps what it read beside the digest.
 //!
 //! The line also records the code tree of the work tree at that moment (0.37,
 //! `(code tree <id>)` before the digest, outside it, [`crate::brief::approval_tree`]):
@@ -31,8 +31,9 @@
 //! for an empty `--approver`/`--note`; exit 1 for an operational error. It takes
 //! one or more change ids (0.31): one name and answer for all, every id checked
 //! before any is written ([`approve_all`]), and one refused id refuses the call
-//! (the first refused id's code, with `details` for each). Existing
-//! `Approved:` lines are replaced, so re-approving leaves exactly one.
+//! (the first refused id's code, with `details` for each). canon's approval
+//! line is replaced, so re-approving leaves exactly one; an approval that
+//! still stands, with the same answer over the same code, writes nothing.
 //! Canon cannot tell a human from an agent running this command: the
 //! skill makes it a human stop, and `--note` carries their words.
 
@@ -40,21 +41,22 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use canon_gate::GateContext;
-use canon_model::{ApprovalRelay, ChangeId};
+use canon_ingest::contract::{self, Standing};
+use canon_model::files::brief::BriefRead;
+use canon_model::{ApprovalRelay, ChangeId, ReferenceWaiver};
 use chrono::Utc;
 use schemars::JsonSchema;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use crate::brief::brief_digest;
-use crate::brief_check::{check, Severity};
+use crate::brief::approval_value;
+use crate::brief_check::{check, Severity, Waiver};
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::delegation::ApprovalDelegation;
 use crate::json_out::Report;
 use crate::policy_approval::ApprovalState;
 use crate::role::Role;
-use canon_ingest::markdown::{field, without_field};
 
 /// A brief that cannot carry an `Approved:` line.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
@@ -64,12 +66,15 @@ pub enum ApprovedTextError {
     UnreadableLine,
 }
 
-/// `text` approved: its `Approved:` lines replaced by one that binds the
-/// result's remaining text. A `relay` (0.32) or a `delegation` (0.46, never both) puts its marker before the
-/// digest, outside it; a `tree` (0.37, the code tree of the work tree at the
-/// approval) puts `(code tree <id>)` after the marker, before the digest
-/// and outside it, so it never changes what the approval binds. `Err` when the
-/// line would not be read back (the brief ends inside an open code fence or HTML comment).
+/// `text` approved: canon's approval line replaced by one that binds `digest`, the brief's contract digest. A `relay`
+/// (0.32) or a `delegation` (0.46, never both) puts its marker before the digest, outside it; a `tree` (0.37, the code
+/// tree of the work tree at the approval) puts `(code tree <id>)` after the marker, before the digest and outside it.
+/// `required` are the sections the repository requires. `Err` when the line would not be read back (the brief ends
+/// inside an open code fence or HTML comment).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the parts of one `Approved:` line"
+)]
 pub fn approved_text(
     text: &str,
     by: &str,
@@ -78,17 +83,25 @@ pub fn approved_text(
     relay: Option<&ApprovalRelay>,
     delegation: Option<&ApprovalDelegation>,
     tree: Option<&str>,
+    digest: &str,
+    required: &[String],
 ) -> Result<String, ApprovedTextError> {
-    let body = format!("{}\n\n", without_field(text, "Approved:").trim_end());
+    let previous = contract::approval_line(text);
+    let kept: String = text
+        .split_inclusive('\n')
+        .enumerate()
+        .filter(|(index, _)| Some(*index) != previous)
+        .map(|(_, line)| line)
+        .collect();
+    let body = format!("{}\n\n", kept.trim_end());
     let value = format!(
-        "{by} {when} (approval) — \"{note}\"{}{} (brief {})",
+        "{by} {when} (approval) — \"{note}\"{}{} (brief {digest})",
         mark_part(relay, delegation),
         tree_part(tree),
-        brief_digest(&body)
     );
     let approved = format!("{body}Approved: {value}\n");
-    if field(&approved, "Approved:") != Some(value.as_str())
-        || brief_digest(&approved) != brief_digest(&body)
+    if approval_value(&approved) != Some(value.as_str())
+        || contract::contract(&approved, required) != contract::contract(text, required)
     {
         return Err(ApprovedTextError::UnreadableLine);
     }
@@ -109,17 +122,6 @@ fn tree_part(tree: Option<&str>) -> String {
     tree.map_or_default(|tree| format!(" {}", crate::brief::tree_marker(tree)))
 }
 
-/// The digest `briefs approve` records for the brief `text`: what `canon briefs
-/// get --body` prints and a relayed approval names. It is the digest of the
-/// text without its `Approved:` lines, normalised the way the approval writes
-/// it (one blank line at the end), so trailing whitespace does not change it.
-pub fn approval_digest(text: &str) -> String {
-    brief_digest(&format!(
-        "{}\n\n",
-        without_field(text, "Approved:").trim_end()
-    ))
-}
-
 /// What one approval recorded: the `briefs approve --json` data of one id.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -138,6 +140,9 @@ pub struct Approved {
     /// Set when the approval was given under the policy's delegation (0.46, `--delegated`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delegation: Option<ApprovalDelegation>,
+    /// The design reference waivers in force, listed when a design `pin` is on for the brief (0.62).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reference_waivers: Vec<ReferenceWaiver>,
 }
 
 /// The relay of an answer: what [`ApprovalRelay`] holds, and, since 0.50, the `ref` the call gave (`--relay-ref`), which the
@@ -193,6 +198,9 @@ pub struct ApprovalEntry {
     /// Set when this id was approved under the policy's delegation (0.46): the plan review it rests on is `reviewId`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delegation: Option<ApprovalDelegation>,
+    /// The design reference waivers in force (see [`Approved::reference_waivers`]).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reference_waivers: Vec<ReferenceWaiver>,
 }
 
 /// `briefs approve --json` data for several ids: one answer, one entry per id.
@@ -222,9 +230,6 @@ fn hint_for(code: &str) -> &'static str {
         "BRIEF_NOT_FOUND" => "check that the change has a brief.md, then run `canon briefs approve` again",
         "RELAY_DIGEST_STALE" => "run `canon briefs get <change> --body` again, put the brief and its digest in front of the human, ask again, and relay the digest of what they saw",
         "POLICY_APPROVAL_FAILED" => "check that .canon/policy.yaml is readable and writable, then run `canon briefs approve` again",
-        "POLICY_APPROVAL_CORRUPT" => "restore .canon/policy.approval.json from git, or have a person run `canon policy approve --approver <human> --note \"<words>\"`, then run `canon briefs approve` again",
-        "POLICY_APPROVAL_DENIED" => "give this user read permission on .canon/policy.approval.json again, or restore .canon/policy.approval.json from git, or have a person run `canon policy approve --approver <human> --note \"<words>\"`, then run `canon briefs approve` again",
-        "POLICY_APPROVAL_UNAVAILABLE" => "the system failed the read of .canon/policy.approval.json in a way a repeat can pass: wait a moment, then run `canon briefs approve` again",
         _ => "check that the change's brief.md is writable, then run `canon briefs approve` again",
     }
 }
@@ -233,8 +238,7 @@ fn refuse(code: &'static str, message: &str) -> CliError {
     crate::cli_error::failed(code, message).hint(atip::Hint::text(hint_for(code)))
 }
 
-/// `sha256` of `bytes` as lowercase hex: what a page that rendered a brief
-/// sends back to say which file it showed.
+/// `sha256` of `bytes` as lowercase hex.
 pub fn sha256_hex(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
@@ -288,7 +292,7 @@ impl DelegatedCall {
     }
 }
 
-/// One id of a call, and the sha256 of the brief file the caller showed the
+/// One id of a call, and the hex of the contract digest of the brief the caller showed the
 /// human, when it did (the dashboard's briefs page).
 #[derive(Debug, Clone, Copy)]
 pub struct Item<'a> {
@@ -308,7 +312,7 @@ struct PolicyPlan {
     co_approve: bool,
     /// The policy keys that keep the call from approving the policy ([`held_note`]).
     held: Option<Vec<String>>,
-    /// The refusal of an approval file that does not read ([`unreadable_approval`]).
+    /// The refusal of an approval file that does not read ([`crate::policy_approval::unreadable_refusal`]).
     unreadable: Option<CliError>,
 }
 
@@ -330,8 +334,12 @@ struct Checked {
     delegation: Option<ApprovalDelegation>,
     /// What a plan review still holds against a brief approved on the approver's own reading, said as warnings (0.61.3).
     concerns: Vec<String>,
-    /// The digest the approval binds, the key of its `approval-relay.json` entry.
+    /// The digest the approval binds: the brief's contract digest, or the one the standing approval already holds.
     digest: String,
+    /// What the approval reads of the brief now (0.62).
+    read: BriefRead,
+    /// The design reference waivers in force; empty when no pin is on for the brief.
+    waivers: Vec<ReferenceWaiver>,
     /// The ref the call gave (`--relay-ref`).
     want_ref: Option<String>,
     /// Constructed format-2 `QuotedFrom` when relayed (0.58a F2).
@@ -368,6 +376,7 @@ fn check_one(
     let path = repo.join(&checked.brief);
     if let Some(shown) = opts.shown {
         verify_shown(
+            repo,
             &checked.change,
             &checked.brief,
             &path,
@@ -376,11 +385,11 @@ fn check_one(
         )?;
     }
     if let Some(expected) = item.expected_sha256 {
-        verify_bytes(
-            &checked.brief,
-            std::fs::read(&path).ok().as_deref(),
-            expected,
-        )?;
+        let now = match std::fs::read_to_string(&path) {
+            Ok(text) => Some(crate::brief_bind::bind(repo, &text)?.0),
+            Err(_) => None,
+        };
+        verify_page(&checked.brief, now.as_deref(), expected)?;
     }
     // Coverage rules (a flow step with no scenario or no failure case) gate
     // shipping, not approval: the human approves the scope before its
@@ -404,8 +413,14 @@ fn check_one(
             &format!("cannot read `{}`: {e}", checked.brief),
         ))
     })?;
+    let (bound, read) = crate::brief_bind::bind(repo, &text)?;
     if let Some(expected) = item.expected_sha256 {
-        verify_bytes(&checked.brief, Some(text.as_bytes()), expected)?;
+        verify_page(&checked.brief, Some(&bound), expected)?;
+    }
+    // A delegated approval cannot tell an approval file that does not read from a policy nobody approved, so it is refused by
+    // that cause before its conditions are judged (0.61.6, #353).
+    if let (Some(_), Some(refusal)) = (opts.delegated, &policy.unreadable) {
+        return Err(refusal.clone());
     }
     // Under a delegation (0.46) the name, the words and the marker are read per id from the entry and what the approval rests on; the
     // conditions are checked here, after the refusals every approval makes, so an unmet one writes nothing.
@@ -414,7 +429,7 @@ fn check_one(
             &call.ctx,
             &call.standing,
             &checked.change,
-            &crate::delegation::BriefFacts::of(&text),
+            &crate::delegation::BriefFacts::read(&call.ctx, &checked.change, &text)?,
             call.role,
             crate::delegation::Who {
                 actor: &call.actor,
@@ -429,7 +444,6 @@ fn check_one(
         None => (by, note),
     };
     let delegation = granted.as_ref().map(|granted| &granted.delegation);
-    let digest = approval_digest(&text);
     let want_ref = opts.relay_ref.map(|r| r.trim().to_string());
     let want_quote = opts.relay.and_then(|r| {
         want_ref.as_ref().map(|src| canon_model::QuotedFrom {
@@ -455,11 +469,32 @@ fn check_one(
         })?;
     let head_approved =
         current_head.filter(|head| head.state == canon_model::ChangeDecision::Approved);
-    let head_matches_brief = head_approved
-        .as_ref()
-        .is_some_and(|head| head.brief_digest.as_deref() == Some(digest.as_str()));
+    // The head approval covers the brief when its contract stands and it read the `touches` and the `workflow` the brief
+    // lists now; a changed list or tag takes a new approval.
+    let judge =
+        crate::brief_bind::Judge::with_required(repo, &checked.change, read.required.clone());
+    let standing_digest = head_approved.as_ref().and_then(|head| {
+        let recorded = head.brief_digest.as_deref()?;
+        match judge.standing(recorded, head.brief_read.as_ref(), &text) {
+            Standing::Stands { touches }
+                if touches == read.touches
+                    && judge.workflow_read(recorded, head.brief_read.as_ref(), &text)
+                        == Some(read.workflow.clone()) =>
+            {
+                Some(recorded)
+            }
+            _ => None,
+        }
+    });
+    let read_pins = checked.evaluation.pins;
+    let waivers = if read_pins.is_some() {
+        reference_waivers(&checked.evaluation.waivers)
+    } else {
+        Vec::new()
+    };
+    // With a pin on, the head approval also has to have read these pins and recorded these waivers.
     let head_same = head_approved.as_ref().is_some_and(|head| {
-        head_matches_brief
+        standing_digest.is_some()
             && head.approver == by
             && head.words.as_deref().unwrap_or(&head.reason) == note
             && head.code_tree.as_deref() == tree
@@ -468,7 +503,32 @@ fn check_one(
                 crate::brief::delegation_from_record(head, None).as_ref(),
                 delegation,
             )
+            && read_pins.as_ref().is_none_or(|now| {
+                head.brief_read
+                    .as_ref()
+                    .and_then(|read| read.pins.as_ref())
+                    .map_or(now.is_empty(), |then| then == now)
+                    && head.reference_waivers == waivers
+            })
     });
+    // A new approval of an approved brief, where a failing citation is no blocker, is refused over one as a first
+    // approval is.
+    if !head_same && checked.evaluation.approved && read_pins.is_some() {
+        let failing = crate::brief_check::failing_pins(repo, &path, &text)?;
+        if !failing.is_empty() {
+            let listed = failing
+                .iter()
+                .map(|f| format!("{} line {}: {}", f.rule, f.line, f.hint))
+                .collect::<Vec<_>>()
+                .join("; ");
+            return Err(refuse(
+                "BRIEF_INVALID",
+                &format!("{} has {} pinned citation(s) that fail, and no new approval is recorded over one: {listed}", checked.brief, failing.len()),
+            )
+            .reason("BLOCKERS")
+            .hint(atip::Hint::text("fix or waive the citations the message names, then ask the human to approve")));
+        }
+    }
     if head_same {
         if let (Some(head), Some(q)) = (head_approved.as_ref(), want_quote.as_ref()) {
             if let Some(existing_q) = head.quoted_from.as_ref() {
@@ -493,7 +553,13 @@ fn check_one(
             }
         }
     }
-    let line_same = head_same && already_approved_so(&text, by, note, opts.relay, delegation, tree);
+    // A repair of the display line keeps the digest the record holds.
+    let digest = match standing_digest {
+        Some(recorded) if head_same => recorded.to_string(),
+        _ => bound,
+    };
+    let line_same =
+        head_same && already_approved_so(&text, &digest, by, note, opts.relay, delegation, tree);
     // An approval file that does not read is never replaced by a brief approval: every direct or relayed id refuses, a repeat included.
     if let Some(refusal) = &policy.unreadable {
         return Err(refusal.clone());
@@ -512,6 +578,8 @@ fn check_one(
             opts.relay,
             delegation,
             tree,
+            &digest,
+            &read.required,
         )
         .map_err(|e| {
             refuse("BRIEF_INVALID", &format!("{}: {e}", checked.brief)).reason("UNAPPROVABLE")
@@ -545,12 +613,33 @@ fn check_one(
         delegation,
         concerns,
         digest,
+        waivers,
+        read: BriefRead {
+            pins: read_pins,
+            ..read
+        },
         want_ref,
         quoted_from: want_quote,
         reuse_approved_at: None,
         repair_line_only,
         write_line,
     })
+}
+
+/// The waive entries that can clear a design reference finding: the ones an approval with a pin on lists.
+fn reference_waivers(waivers: &[Waiver]) -> Vec<ReferenceWaiver> {
+    waivers
+        .iter()
+        .filter(|w| {
+            ["brief.design-ref", "brief.conditional-ref"].contains(&w.rule.as_str())
+                && w.section == "brief"
+        })
+        .map(|w| ReferenceWaiver {
+            rule: w.rule.clone(),
+            reason: w.reason.clone(),
+            match_text: w.match_text.clone(),
+        })
+        .collect()
 }
 
 /// Whether the approval on record and the one now asked for rest on the same thing: neither on a delegation, both on the same plan
@@ -570,8 +659,9 @@ fn same_delegation(
 }
 
 /// `Err` unless the digest the human was shown for `change` (`shown`) is the
-/// digest of the brief file now: a relayed approval is of what they read.
+/// contract digest of the brief now: a relayed approval is of what they read.
 fn verify_shown(
+    repo: &Path,
     change: &ChangeId,
     brief: &str,
     path: &Path,
@@ -595,7 +685,7 @@ fn verify_shown(
             &format!("cannot read `{brief}`: {e}"),
         ))
     })?;
-    let now = approval_digest(&text);
+    let now = crate::brief_bind::bind(repo, &text)?.0;
     if digest.eq_ignore_ascii_case(&now) {
         return Ok(());
     }
@@ -662,6 +752,8 @@ fn write_one(
                 relay,
                 checked.delegation.as_ref(),
                 checked.tree.as_deref(),
+                &checked.digest,
+                &checked.read.required,
             )
             .map_err(|e| refuse("BRIEF_INVALID", &e.to_string()).reason("UNAPPROVABLE"))?,
         )
@@ -694,10 +786,17 @@ fn write_one(
         at_dt += chrono::Duration::microseconds(1);
     }
     let actor = match (&checked.delegation, relay) {
-        (Some(del), _) => canon_model::RoleId::parse(del.role.clone()).map_or_else(
-            |_| canon_model::Actor::new_unattributed(&del.actor),
-            |role| canon_model::Actor::new(&del.actor, role),
-        ),
+        (Some(del), _) => {
+            let mut actor = canon_model::RoleId::parse(del.role.clone()).map_or_else(
+                |_| canon_model::Actor::new_unattributed(&del.actor),
+                |role| canon_model::Actor::new(&del.actor, role),
+            );
+            actor.session_id = del
+                .session
+                .as_deref()
+                .and_then(|session| canon_model::SessionId::parse(session).ok());
+            actor
+        }
         (None, Some(r)) => canon_model::RoleId::parse(r.role.clone()).map_or_else(
             |_| canon_model::Actor::new_unattributed(&r.actor),
             |role| canon_model::Actor::new(&r.actor, role),
@@ -729,6 +828,7 @@ fn write_one(
         })
     });
     cs.brief_digest = Some(checked.digest.clone());
+    cs.brief_read = Some(checked.read);
     cs.words = Some(checked.note.clone());
     cs.meaning = Some(canon_model::ApprovalMeaning::Approval);
     cs.envelope.activity = Some(canon_model::RecordActivity::Approval);
@@ -738,6 +838,7 @@ fn write_one(
         .as_ref()
         .and_then(|d| d.review_id.as_deref())
         .and_then(|id| canon_model::ReviewId::parse(id).ok());
+    cs.reference_waivers.clone_from(&checked.waivers);
     cs.relay = relay.cloned();
     if relay.is_some() {
         cs.on_behalf_of = Some(checked.by.clone());
@@ -821,17 +922,17 @@ fn write_one(
         other => refuse("BRIEF_WRITE_FAILED", &other.to_string()),
     })?;
 
-    let digest = brief_digest(line.as_deref().unwrap_or(&checked.text));
     Ok((
         Approved {
             change: checked.change.as_str().to_string(),
             brief: checked.brief,
-            digest,
+            digest: checked.digest,
             approved_by: checked.by,
             policy_approved: policy.approved,
             policy_held: None,
             relay: answer,
             delegation: checked.delegation,
+            reference_waivers: checked.waivers,
         },
         co_approve_policy,
     ))
@@ -842,12 +943,13 @@ fn already(checked: Checked, policy_approved: bool, relay: Option<&ApprovalRelay
     Approved {
         change: checked.change.as_str().to_string(),
         brief: checked.brief,
-        digest: brief_digest(&checked.text),
+        digest: checked.digest,
         approved_by: checked.by,
         policy_approved,
         policy_held: None,
         relay: answer,
         delegation: checked.delegation,
+        reference_waivers: checked.waivers,
     }
 }
 
@@ -917,7 +1019,7 @@ fn approve_checked(
 
 /// The error of a call with several ids when any is refused (0.31): the first refused id's own code and reason, with an
 /// `error.details` entry for each refused id (spec 7.2.2); no `data`, and nothing was written. The refusal of an approval
-/// file that does not read (0.61, [`unreadable_approval`]) keeps its own code and hint in each entry.
+/// file that does not read (0.61, [`crate::policy_approval::unreadable_refusal`]) keeps its own code and hint in each entry.
 fn refused_many(refused: Vec<(String, CliError)>) -> CliError {
     let hint = "fix what each refused id names (`canon briefs check` lists blocker findings, a missing brief needs `canon changes create`, an unclosed fence needs closing, a deferred or dropped change takes no approval), then ask the human to approve again";
     let named = |id: &str, e: &CliError| {
@@ -1043,6 +1145,7 @@ pub fn approve_all_with(
                     digest: None,
                     error: None,
                     delegation: None,
+                    reference_waivers: Vec::new(),
                 },
                 None,
             ));
@@ -1067,6 +1170,7 @@ pub fn approve_all_with(
                     digest: Some(done.digest.clone()),
                     error: None,
                     delegation: done.delegation.clone(),
+                    reference_waivers: done.reference_waivers.clone(),
                 },
                 Some(done),
             ));
@@ -1101,6 +1205,7 @@ pub fn approve_all_with(
                         digest: Some(done.digest.clone()),
                         error: None,
                         delegation: done.delegation.clone(),
+                        reference_waivers: done.reference_waivers.clone(),
                     },
                     Some(done),
                 ));
@@ -1114,6 +1219,7 @@ pub fn approve_all_with(
                         digest: None,
                         error: Some(e.message().to_string()),
                         delegation: None,
+                        reference_waivers: Vec::new(),
                     },
                     None,
                 ));
@@ -1135,20 +1241,24 @@ pub fn approve_all_with(
     })
 }
 
-/// What the call does about the policy approval ([`PolicyPlan`]). A delegated call records none (0.46) and reads nothing here: its
-/// delegation check refuses an unapproved, changed or unreadable policy. Otherwise, in order: an approval file that does not read refuses
-/// the call whatever keys are held; the `code_scopes` keys (0.38) and `delegation` (0.46) hold the policy approval back, because a policy
-/// whose `code_scopes` or `delegation` is not the last approved policy's is not approved by the approval of a brief: a human re-approves
-/// it with `canon policy approve`, having been shown them, so an agent cannot widen the scopes or write itself a delegation with its next
-/// brief approval; an approval of the current digest is kept; a policy with none, or one of another digest, is approved with the brief.
+/// What the call does about the policy approval ([`PolicyPlan`]). An approval file that does not read refuses every call, delegated or
+/// not (0.61.6). Otherwise a delegated call records none (0.46): its delegation check refuses an unapproved or changed policy. For the
+/// rest, in order: the `code_scopes` keys (0.38), `delegation` (0.46) and `advisory` (0.62) hold the policy approval back, because a
+/// policy whose `code_scopes`, `delegation` or `advisory` is not the last approved policy's is not approved by the approval of a brief: a
+/// human re-approves it with `canon policy approve`, having been shown them, so an agent cannot widen the scopes, write itself a
+/// delegation or turn the checks into warnings with its next brief approval; an approval of the current digest is kept; a policy with none, or one of another digest, is approved with the brief.
 fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
-    if delegated {
+    let state = crate::policy_approval::approval_state(repo);
+    if delegated && !matches!(state, ApprovalState::Unreadable { .. }) {
         return PolicyPlan::default();
     }
-    let co_approve = match crate::policy_approval::approval_state(repo) {
+    let co_approve = match state {
         ApprovalState::Unreadable { detail } => {
             return PolicyPlan {
-                unreadable: Some(unreadable_approval(&detail)),
+                unreadable: Some(crate::policy_approval::unreadable_refusal(
+                    &detail,
+                    "canon briefs approve",
+                )),
                 ..PolicyPlan::default()
             }
         }
@@ -1159,6 +1269,7 @@ fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
     let mut held: Vec<String> =
         crate::code_scopes::changed_since_approval(repo).unwrap_or_default();
     held.extend(crate::delegation::held_keys(repo).unwrap_or_default());
+    held.extend(crate::advisory::held_key(repo).map(str::to_string));
     if !held.is_empty() {
         held.sort();
         held.dedup();
@@ -1174,21 +1285,6 @@ fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
     }
 }
 
-/// The refusal of a `.canon/policy.approval.json` that does not read, by cause (the codes `canon subjects move` gives it): a brief
-/// approval cannot tell whether the record covers the policy in force, and never replaces it. The message names the file; the
-/// refusal has no `field`, because the file is no part of the call's input (ATIP-0002 1.1).
-fn unreadable_approval(detail: &str) -> CliError {
-    let code = crate::read_cause::policy_approval_code_of_text(detail);
-    crate::cli_error::failed(
-        code,
-        format!(
-            "{} does not read, so the brief approval cannot tell whether it covers the policy in force and writes nothing: {detail}",
-            canon_model::paths::POLICY_APPROVAL_FILE
-        ),
-    )
-    .hint(atip::Hint::text(hint_for(code)))
-}
-
 /// What the output says when the policy approval was held back ([`policy_plan`]).
 fn held_note(keys: &[String]) -> String {
     let named = keys
@@ -1196,7 +1292,7 @@ fn held_note(keys: &[String]) -> String {
         .map(|k| format!("`{k}`"))
         .collect::<Vec<_>>()
         .join(", ");
-    format!("; the policy approval was NOT recorded: the policy's `code_scopes` or `delegation` differs from the last approved policy ({named}), so the policy stays unapproved and the gate fails closed until a human reads it and runs `canon policy approve --approver <human> --note \"<words>\"`")
+    format!("; the policy approval was NOT recorded: the policy's `code_scopes`, `delegation` or `advisory` differs from the last approved policy ({named}), so the policy stays unapproved and the gate fails closed until a human reads it and runs `canon policy approve --approver <human> --note \"<words>\"`")
 }
 
 /// The findings that stop an approval: blockers, coverage rules and `brief.unattributed` excluded
@@ -1214,9 +1310,13 @@ pub fn approval_blockers(
         .collect()
 }
 
-/// `Err` unless `bytes` (the brief as read now) hash to `expected`.
-fn verify_bytes(brief: &str, bytes: Option<&[u8]>, expected: &str) -> Result<(), CliError> {
-    if bytes.is_some_and(|b| sha256_hex(b).eq_ignore_ascii_case(expected)) {
+/// `Err` unless `digest`, the contract digest of the brief as read now, is the one whose hex the page holds
+/// (`expected`): an edit outside the contract is no change of what the page showed.
+fn verify_page(brief: &str, digest: Option<&str>, expected: &str) -> Result<(), CliError> {
+    if digest
+        .and_then(|digest| digest.strip_prefix("sha256:"))
+        .is_some_and(|hex| hex.eq_ignore_ascii_case(expected))
+    {
         return Ok(());
     }
     Err(crate::dashboard_briefs::changed_since_page_load(brief))
@@ -1387,6 +1487,7 @@ pub fn run_approve(
                 "canon briefs approve: {} {verb} by `{}`{via} ({}){policy}",
                 approved.brief, approved.approved_by, approved.digest
             );
+            print_waivers(&approved.brief, &approved.reference_waivers);
         }
         crate::next::finish(
             &repo,
@@ -1447,6 +1548,7 @@ pub fn run_approve(
                 report.approved_by,
                 entry.error.as_ref().map_or_default(|e| format!(" — {e}"))
             );
+            print_waivers(&entry.change, &entry.reference_waivers);
         }
         let via = report
             .relay
@@ -1497,27 +1599,39 @@ pub fn run_approve(
     0
 }
 
+/// One line for each reference waiver in force, after the approval's own.
+fn print_waivers(of: &str, waivers: &[ReferenceWaiver]) {
+    for waiver in waivers {
+        let matched = waiver
+            .match_text
+            .as_ref()
+            .map_or_default(|m| format!(" (match `{m}`)"));
+        println!(
+            "canon briefs approve: {of} reference waiver in force: {}{matched}: {}",
+            waiver.rule, waiver.reason
+        );
+    }
+}
+
 /// Whether `text` already carries an `Approved:` line by `by` with `note`
-/// that binds the brief's current body and records the code tree `tree`: the
-/// line a repeat of the same approval would write, up to the time it was
-/// written. The same words over other code are a new approval (0.37): it
-/// records the tree it saw.
+/// that binds `digest` and records the code tree `tree`: the line a repeat of
+/// the same approval would write, up to the time it was written. The same
+/// words over other code are a new approval (0.37): it records the tree it saw.
 fn already_approved_so(
     text: &str,
+    digest: &str,
     by: &str,
     note: &str,
     relay: Option<&ApprovalRelay>,
     delegation: Option<&ApprovalDelegation>,
     tree: Option<&str>,
 ) -> bool {
-    let body = format!("{}\n\n", without_field(text, "Approved:").trim_end());
     let tail = format!(
-        " — \"{note}\"{}{} (brief {})",
+        " — \"{note}\"{}{} (brief {digest})",
         mark_part(relay, delegation),
         tree_part(tree),
-        brief_digest(&body)
     );
-    field(text, "Approved:")
+    approval_value(text)
         .and_then(|value| value.strip_prefix(by))
         .and_then(|value| value.strip_prefix(' '))
         .and_then(|value| value.strip_suffix(tail.as_str()))
@@ -1534,6 +1648,61 @@ fn mark_note(relay: Option<&ApprovalRelay>, delegation: Option<&ApprovalDelegati
     }
 }
 
+/// What `ACTOR_DENIED` of `canon briefs approve` names first when the declared `role` holds an entry under an approved policy:
+/// the delegated call, and what its entry requires. `Ok(None)` when the role holds none, and when the entry's scope (0.53) leaves one of
+/// `changes` to a human: the refusal then reads as before. A ledger or a brief the scope has to read and cannot is the refusal of the
+/// call, never a guess.
+pub fn denied_call(
+    repo: &Path,
+    role: Role,
+    changes: &[ChangeId],
+) -> Result<Option<(String, crate::delegation::Requires)>, CliError> {
+    let standing = crate::delegation::Standing::read(repo);
+    if !standing.in_force() {
+        return Ok(None);
+    }
+    let Some(grant) = standing.grant_for(role, crate::delegation::Act::BriefApprove) else {
+        return Ok(None);
+    };
+    if !grant.scope.is_empty() {
+        let ctx = crate::delegation::load_context(repo)?;
+        for change in changes {
+            let (_, path) = crate::brief_check::resolve_change(repo, Some(change))?;
+            let text = canon_store::eio::read_to_string(&path).map_err(|e| {
+                crate::read_cause::brief_read_error(
+                    &e,
+                    format!("cannot read `{}`: {e}", path.display()),
+                )
+            })?;
+            if crate::delegation::out_of_scope(
+                &ctx,
+                grant,
+                change,
+                Some(&crate::delegation::BriefFacts::read(&ctx, change, &text)?),
+            )
+            .is_some()
+            {
+                return Ok(None);
+            }
+        }
+    }
+    let ids = changes
+        .iter()
+        .map(|change| format!(" {change}"))
+        .collect::<String>();
+    let note = match grant.requires {
+        crate::delegation::Requires::CleanPlanReview => "",
+        crate::delegation::Requires::ApproverReading => " --note \"<your words>\"",
+    };
+    Ok(Some((
+        format!(
+            "canon briefs approve{ids} --as {} --actor <your actor id> --delegated{note}",
+            role.as_str()
+        ),
+        grant.requires,
+    )))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1548,6 +1717,8 @@ mod tests {
             None,
             None,
             None,
+            "sha256:0",
+            &[],
         )
         .unwrap_err();
     }

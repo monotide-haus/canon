@@ -14,6 +14,9 @@ pub const SITES: &[Site] = &[
     site("delegation.rs:check_arguments:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["delegated", "actor"] }),
     site("delegation.rs:check_arguments:INPUT_INVALID#3", Kind::Validator { command: "briefs approve", arguments: &["delegated", "actor"] }),
     // `requires: approver-reading` needs a note and `requires: clean-plan-review` takes none: which one applies is read from the policy.
+    site("decision.rs:ask:APPROVAL_INVALID#1", Kind::Precondition("reads the declared role (--as, CANON_ROLE) first: who must be named depends on it and on --delegated, and an agent without a relay option is refused before it")),
+    site("finding_settle.rs:reason_required:FINDING_REASON_REQUIRED#1", Kind::Domain { command: "findings settle", argument: "reason" }),
+    site("workflow/retire.rs:rationale_of:INPUT_INVALID#1", Kind::Domain { command: "workflows retire", argument: "rationale" }),
     site("delegation.rs:evaluate:APPROVAL_INVALID#1", Kind::Precondition("the policy entry of the role decides whether --note is required: .canon/policy.yaml is read first")),
     site("delegation.rs:evaluate:INPUT_INVALID#1", Kind::Precondition("the policy entry of the role decides whether --note is refused: .canon/policy.yaml is read first")),
     // `changes create`, `briefs attribute` and `briefs approve --delegated` share the session of the caller; each declares the validator on its own `--session`.

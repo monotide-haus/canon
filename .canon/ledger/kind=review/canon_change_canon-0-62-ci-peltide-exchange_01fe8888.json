@@ -1,0 +1,29 @@
+{
+  "activity": "plan-review",
+  "actor": {
+    "agent_id": "PlanReviewJwt",
+    "role": "reviewer",
+    "session_id": "01a29d3f-1426-77db-b5cc-496396d134f0"
+  },
+  "at": "2026-12-22T10:17:56.884412Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-62-ci-peltide-exchange",
+  "digest": "sha256:4205ed2560199b4be1eacf377238c2440d892aad76a9d17ebd44de585f022b2f",
+  "kind": "review",
+  "pin": "431482fd5ee75cd354d68c217c38eec6ae7331fc",
+  "plan": {
+    "digest": "sha256:df04156e31007fafa681cd7a5ac0f2a06a6d26bdc6070f4085c4f9bf61502fd1",
+    "round": 1,
+    "verdict": "approve"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-62-ci-peltide-exchange/brief.md"
+  },
+  "review_id": "01MAEM3YWM71Z14W2WYBC98J53",
+  "reviewer": "PlanReviewJwt",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-6",
+  "reviewer_provider": "a4z-claude",
+  "schema": 3
+}

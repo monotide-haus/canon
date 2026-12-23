@@ -3,15 +3,17 @@
 
 Three commands share one manifest schema (`build-manifest.json`, below):
 
-    release-build.py record --tree T --commit C --event E --run-id N --run-attempt N --artifacts DIR --man DIR --out FILE
-    release-build.py find   --repo OWNER/NAME [--tree T] [--sha SHA]...
-    release-build.py verify --repo OWNER/NAME --run-id N --dir DIR [--tree T]
+    release-build.py record --commit C --event E --run-id N --run-attempt N --artifacts DIR --man DIR --out FILE [--key K]
+    release-build.py find   --repo OWNER/NAME [--key K] [--sha SHA]...
+    release-build.py verify --repo OWNER/NAME --run-id N --dir DIR [--key K]
 
-`record` (build-native.yml `manifest` job) writes the manifest of the tree the run built: the checked-out merge ref's
-`HEAD^{tree}`, the sha256 of the four canon binaries, of the two canon-server binaries (the server image's) and of every
-man page. `find` (publish.yml `fetch-build`) looks for the
-manifest artifact `build-manifest-<tree>` of the tree being published, and answers with the build-native run that
-uploaded it. `verify` matches what was downloaded to the manifest and checks the manifest's attestation.
+A build counts for every commit with the same build key (scripts/ci_reuse.py: every tracked file but the records, the
+changelog and the prose, which no binary is made from). `record` (build-native.yml `manifest` job) writes the manifest of
+what the run built: the key and the commit, the sha256 of the four canon binaries, of the two canon-server binaries (the
+server image's) and of every man page. `find` (publish.yml `fetch-build`, and build-native.yml `scope` before it builds)
+looks for the manifest artifact `build-manifest-<key>`, and answers with the build-native run that uploaded it, after
+computing the key again from the commit that run names. `verify` matches what was downloaded to the manifest and checks
+the manifest's attestation. The command `find` waits for a run that is still building this code.
 
 The answer of `find` and `verify` is one JSON line on stdout: `verdict` (`pass`, or a rejection code) and, for a
 rejection, `reason`. The exit value is 0 for a pass, 1 for a rejection, 2 when no answer can be given (the API cannot be
@@ -22,6 +24,7 @@ verdict is. Standard library only; it runs on the runner's `python3` with the ru
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import os
@@ -31,10 +34,17 @@ import subprocess
 import sys
 from typing import Callable
 
-# 2 (0.51): the manifest names the canon-server binaries too (`servers`).
-SCHEMA = 2
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import ci_reuse  # noqa: E402
+from ci_reuse import Unreadable, reject  # noqa: E402
+
+# 2 (0.51): the manifest names the canon-server binaries too (`servers`). 3: it names the build key (`key`), not the tree.
+SCHEMA = 3
 MANIFEST_FILE = "build-manifest.json"
 MANIFEST_ARTIFACT = "build-manifest-"
+CLAIM_ARTIFACT = "build-claim-"
+# Longer than a build takes; the limit of the `fetch-build` job is longer still.
+WAIT_SECONDS = 25 * 60
 WORKFLOW = ".github/workflows/build-native.yml"
 # target -> the binary's file name in its `canon-binary-<target>` artifact.
 TARGETS = {
@@ -51,29 +61,22 @@ SERVER_TARGETS = {
 # manifest key, artifact prefix, target -> file name: every binary the manifest names.
 GROUPS = (("binaries", "canon-binary-", TARGETS), ("servers", "canon-server-", SERVER_TARGETS))
 MAN_ARTIFACT = "man-pages"
-RUNNING = ("queued", "in_progress", "waiting", "pending", "requested")
 
 # Verdict -> the command that fixes it (a hint on stderr).
 PRESCRIPTION = {
     "no_run": "gh workflow run build-native.yml --ref <branch or tag>, then gh run rerun <publish run> --failed",
     "in_progress": "wait for the build-native run of this commit, then gh run rerun <publish run> --failed",
-    "tree_mismatch": "merge the base into the branch and rerun its pull request, or gh workflow run build-native.yml --ref <ref>",
+    "key_mismatch": "gh workflow run build-native.yml --ref <ref> to build this code",
     "expired": "gh workflow run build-native.yml --ref <ref>",
     "run_not_green": "fix the failure of the build-native run",
     "foreign_repo": "investigate: the run is from another repository (a fork's pull request)",
     "wrong_workflow": "investigate: the run is not this repository's build-native.yml",
-    "incomplete": "gh workflow run build-native.yml --ref <ref> to build the same tree again",
+    "wrong_event": "investigate: the run is no push to main, no manual run and no release branch's",
+    "head_mismatch": "investigate: the run vouches for code its own commit does not hold; then gh workflow run build-native.yml --ref <ref>",
+    "incomplete": "gh workflow run build-native.yml --ref <ref> to build the same code again",
     "checksum_mismatch": "investigate, then build again",
     "attestation_invalid": "build again with gh workflow run build-native.yml --ref <ref>",
 }
-
-
-class Unreadable(Exception):
-    """No answer can be given (the API or a tool cannot be read): exit 2."""
-
-
-def reject(verdict: str, reason: str) -> dict:
-    return {"verdict": verdict, "reason": reason}
 
 
 def sha256_of(path: pathlib.Path) -> str:
@@ -100,11 +103,11 @@ def man_files(directory: pathlib.Path) -> dict[str, str]:
 # ---------------------------------------------------------------- record
 
 
-def record(tree: str, commit: str, event: str, run_id: int, attempt: int, artifacts: pathlib.Path, man: pathlib.Path) -> dict:
+def record(key: str, commit: str, event: str, run_id: int, attempt: int, artifacts: pathlib.Path, man: pathlib.Path) -> dict:
     """The manifest of the downloaded artifacts, or a rejection when one is missing or differs from its `.sha256` pair."""
     digests: dict[str, dict[str, str]] = {}
-    for key, prefix, targets in GROUPS:
-        digests[key] = {}
+    for group, prefix, targets in GROUPS:
+        digests[group] = {}
         for target, name in targets.items():
             binary = artifacts / f"{prefix}{target}" / name
             if not binary.is_file():
@@ -112,7 +115,7 @@ def record(tree: str, commit: str, event: str, run_id: int, attempt: int, artifa
             actual = sha256_of(binary)
             if pair_digest(binary.with_name(name + ".sha256")) != actual:
                 return reject("checksum_mismatch", f"{target}: the {name} binary differs from its .sha256 pair")
-            digests[key][target] = actual
+            digests[group][target] = actual
     pages = man_files(man) if man.is_dir() else {}
     if not pages:
         return reject("incomplete", "no man pages")
@@ -120,7 +123,7 @@ def record(tree: str, commit: str, event: str, run_id: int, attempt: int, artifa
         "verdict": "pass",
         "manifest": {
             "schema": SCHEMA,
-            "tree": tree,
+            "key": key,
             "commit": commit,
             "event": event,
             "run": {"id": run_id, "attempt": attempt},
@@ -132,67 +135,32 @@ def record(tree: str, commit: str, event: str, run_id: int, attempt: int, artifa
 
 # ---------------------------------------------------------------- find
 
-Api = Callable[[str], object]
 
-
-def gh_api(path: str) -> object:
-    try:
-        done = subprocess.run(["gh", "api", path], capture_output=True, text=True, check=False)
-    except OSError as error:
-        raise Unreadable(f"gh cannot run: {error}") from error
-    if done.returncode != 0:
-        raise Unreadable(f"gh api {path} failed: {done.stderr.strip()[:300]}")
-    try:
-        return json.loads(done.stdout)
-    except json.JSONDecodeError as error:
-        raise Unreadable(f"gh api {path} answered no JSON") from error
-
-
-def _run_path(run: dict) -> str:
-    return str(run.get("path", "")).split("@", 1)[0]
-
-
-def _run_verdict(run: dict, repo: str) -> dict | None:
-    """The rejection of one build-native candidate run, or None when it may supply the binaries."""
-    head = (run.get("head_repository") or {}).get("full_name", "")
-    if head.lower() != repo.lower():
-        return reject("foreign_repo", f"run {run.get('id')} comes from {head or 'an unknown repository'}")
-    if _run_path(run) != WORKFLOW:
-        return reject("wrong_workflow", f"run {run.get('id')} is {_run_path(run) or 'an unknown workflow'}")
+def run_green(run: dict) -> dict | None:
     if run.get("conclusion") != "success":
         return reject("run_not_green", f"run {run.get('id')} concluded {run.get('conclusion')}")
     return None
 
 
-def find(api: Api, repo: str, tree: str, shas: list[str]) -> dict:
-    """The build-native run that built `tree`, or why there is none. Never waits."""
-    listing = api(f"repos/{repo}/actions/artifacts?name={MANIFEST_ARTIFACT}{tree}&per_page=100")
-    candidates = [a for a in (listing.get("artifacts", []) if isinstance(listing, dict) else []) if a.get("name") == f"{MANIFEST_ARTIFACT}{tree}"]
-    candidates.sort(key=lambda a: str(a.get("created_at", "")), reverse=True)
-    first: dict | None = None
-    for artifact in candidates:
-        if artifact.get("expired"):
-            first = first or reject("expired", f"the manifest of tree {tree} has expired")
-            continue
-        run_id = (artifact.get("workflow_run") or {}).get("id")
-        run = api(f"repos/{repo}/actions/runs/{run_id}")
-        if not isinstance(run, dict):
-            raise Unreadable(f"run {run_id} answered no object")
-        problem = _run_verdict(run, repo)
-        if problem is None:
-            return {"verdict": "pass", "run_id": run_id, "tree": tree, "commit": run.get("head_sha", "")}
-        first = first or problem
-    if first is not None:
-        return first
+def find_running(api: ci_reuse.Api, repo: str, key: str, key_of: ci_reuse.KeyOf, own_run: str = "") -> dict:
+    """The build-native run that is building this code now, by the claim its `dashboard` job uploaded."""
+    return ci_reuse.find_run(api, repo, WORKFLOW, CLAIM_ARTIFACT + key, key, key_of, ci_reuse.still_running(own_run), ci_reuse.utc_now())
+
+
+def find(api: ci_reuse.Api, repo: str, key: str, shas: list[str], key_of: ci_reuse.KeyOf, now: datetime.datetime | None = None) -> dict:
+    """The build-native run that built the code of `key`, or why there is none."""
+    now = now or ci_reuse.utc_now()
+    answer = ci_reuse.find_run(api, repo, WORKFLOW, MANIFEST_ARTIFACT + key, key, key_of, run_green, now)
+    if answer["verdict"] != "no_record":
+        return answer
     runs: list[dict] = []
     for sha in dict.fromkeys(shas):
-        answer = api(f"repos/{repo}/actions/workflows/{pathlib.PurePosixPath(WORKFLOW).name}/runs?head_sha={sha}&per_page=100")
-        runs.extend(answer.get("workflow_runs", []) if isinstance(answer, dict) else [])
-    if any(r.get("status") in RUNNING for r in runs):
+        runs += ci_reuse.listed(api(f"repos/{repo}/actions/workflows/{pathlib.PurePosixPath(WORKFLOW).name}/runs?head_sha={sha}&per_page=100"), "workflow_runs")
+    if any(run.get("status") in ci_reuse.RUNNING for run in runs):
         return reject("in_progress", "a build-native run of this commit is still running")
-    if any(r.get("conclusion") == "success" for r in runs):
-        return reject("tree_mismatch", f"a build-native run of this commit built another tree than {tree}")
-    return reject("no_run", f"no build-native run built tree {tree}")
+    if any(run.get("conclusion") == "success" for run in runs):
+        return reject("key_mismatch", f"the build-native runs of this commit built nothing with the key {key}")
+    return reject("no_run", f"no build-native run built the code of key {key}")
 
 
 # ---------------------------------------------------------------- verify
@@ -238,7 +206,7 @@ def _invocation_runs(node: object) -> set[int]:
 Attest = Callable[[pathlib.Path, str], list]
 
 
-def verify(directory: pathlib.Path, repo: str, run_id: int, tree: str, attest: Attest = gh_attestation) -> dict:
+def verify(directory: pathlib.Path, repo: str, run_id: int, key: str, attest: Attest = gh_attestation) -> dict:
     """The download in `directory` (`canon-binary-<target>/`, `canon-server-<target>/`, `man-pages/`, `manifest/build-manifest.json`) against its manifest."""
     manifest_path = directory / "manifest" / MANIFEST_FILE
     try:
@@ -247,15 +215,15 @@ def verify(directory: pathlib.Path, repo: str, run_id: int, tree: str, attest: A
         return reject("incomplete", "the manifest is missing or unreadable")
     if not isinstance(manifest, dict) or manifest.get("schema") != SCHEMA:
         return reject("incomplete", "the manifest has no known schema")
-    if manifest.get("tree") != tree:
-        return reject("tree_mismatch", f"the manifest names tree {manifest.get('tree')}, not {tree}")
+    if manifest.get("key") != key:
+        return reject("key_mismatch", f"the manifest names key {manifest.get('key')}, not {key}")
     pages = manifest.get("man")
     if not isinstance(pages, dict) or not pages:
         return reject("incomplete", "the manifest lacks its man pages")
-    for key, prefix, targets in GROUPS:
-        digests = manifest.get(key)
+    for group, prefix, targets in GROUPS:
+        digests = manifest.get(group)
         if not isinstance(digests, dict):
-            return reject("incomplete", f"the manifest lacks its {key}")
+            return reject("incomplete", f"the manifest lacks its {group}")
         for target, name in targets.items():
             if target not in digests:
                 return reject("incomplete", f"the manifest has no {name} for {target}")
@@ -277,7 +245,7 @@ def verify(directory: pathlib.Path, repo: str, run_id: int, tree: str, attest: A
     attestations = attest(manifest_path, repo)
     if run_id not in _invocation_runs(attestations):
         return reject("attestation_invalid", f"no attestation of this manifest from build-native run {run_id}")
-    return {"verdict": "pass", "tree": tree, "run_id": run_id}
+    return {"verdict": "pass", "key": key, "run_id": run_id}
 
 
 # ---------------------------------------------------------------- command line
@@ -293,13 +261,6 @@ def emit(answer: dict) -> int:
     return 1
 
 
-def append_env_file(variable: str, text: str) -> None:
-    path = os.environ.get(variable)
-    if path:
-        with open(path, "a", encoding="utf-8") as handle:
-            handle.write(text)
-
-
 def git_shas() -> list[str]:
     """The checked-out commit and its parents (the merge commit of a release is built from its parents' runs)."""
     try:
@@ -309,19 +270,12 @@ def git_shas() -> list[str]:
     return done.stdout.split()
 
 
-def git_tree() -> str:
-    try:
-        return subprocess.run(["git", "rev-parse", "HEAD^{tree}"], capture_output=True, text=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError) as error:
-        raise Unreadable(f"git cannot read the tree: {error}") from error
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Record, find and verify the manifest of a build-native run.")
     commands = parser.add_subparsers(dest="command", required=True)
 
     rec = commands.add_parser("record", help="write the manifest of the downloaded artifacts")
-    rec.add_argument("--tree", required=True)
+    rec.add_argument("--key", help="default: the build key of the checkout")
     rec.add_argument("--commit", required=True)
     rec.add_argument("--event", required=True)
     rec.add_argument("--run-id", type=int, required=True)
@@ -330,33 +284,36 @@ def main(argv: list[str] | None = None) -> int:
     rec.add_argument("--man", type=pathlib.Path, required=True, help="the man pages directory")
     rec.add_argument("--out", type=pathlib.Path, required=True)
 
-    fnd = commands.add_parser("find", help="the build-native run that built this tree")
+    fnd = commands.add_parser("find", help="the build-native run that built this code")
     fnd.add_argument("--repo", required=True)
-    fnd.add_argument("--tree", help="default: HEAD^{tree} of the checkout")
+    fnd.add_argument("--key", help="default: the build key of the checkout")
     fnd.add_argument("--sha", action="append", default=[], help="a commit whose runs to look for (default: HEAD and its parents)")
 
     ver = commands.add_parser("verify", help="match the download to its manifest and attestation")
     ver.add_argument("--repo", required=True)
     ver.add_argument("--run-id", type=int, required=True)
     ver.add_argument("--dir", type=pathlib.Path, required=True)
-    ver.add_argument("--tree", help="default: HEAD^{tree} of the checkout")
+    ver.add_argument("--key", help="default: the build key of the checkout")
 
     args = parser.parse_args(argv)
     try:
         if args.command == "record":
-            answer = record(args.tree, args.commit, args.event, args.run_id, args.run_attempt, args.artifacts, args.man)
+            answer = record(args.key or ci_reuse.key("build"), args.commit, args.event, args.run_id, args.run_attempt, args.artifacts, args.man)
             if answer["verdict"] != "pass":
                 return emit(answer)
             args.out.write_text(json.dumps(answer["manifest"], indent=2, sort_keys=True) + "\n", encoding="utf-8")
             return emit({"verdict": "pass"})
         if args.command == "find":
-            tree = args.tree or git_tree()
-            answer = find(gh_api, args.repo, tree, args.sha or git_shas())
+            key = args.key or ci_reuse.key("build")
+            shas, key_of = args.sha or git_shas(), ci_reuse.key_of_run_commit("build")
+            answer = ci_reuse.settle(
+                lambda: find(ci_reuse.gh_api, args.repo, key, shas, key_of), lambda: find_running(ci_reuse.gh_api, args.repo, key, key_of), WAIT_SECONDS
+            )
             if answer["verdict"] == "pass":
-                append_env_file("GITHUB_OUTPUT", f"run_id={answer['run_id']}\ntree={tree}\n")
-                append_env_file("GITHUB_STEP_SUMMARY", f"Binaries come from build-native run {answer['run_id']} (commit {answer['commit']}, tree {tree}).\n")
+                ci_reuse.append_env_file("GITHUB_OUTPUT", f"run_id={answer['run_id']}\nkey={key}\n")
+                ci_reuse.append_env_file("GITHUB_STEP_SUMMARY", f"Binaries come from build-native run {answer['run_id']} (commit {answer['commit']}, build key {key}).\n")
             return emit(answer)
-        return emit(verify(args.dir, args.repo, args.run_id, args.tree or git_tree()))
+        return emit(verify(args.dir, args.repo, args.run_id, args.key or ci_reuse.key("build")))
     except Unreadable as error:
         print(json.dumps({"verdict": "unreadable", "reason": str(error)}))
         return 2

@@ -398,8 +398,8 @@ const matrix: MatrixRow[] = [
         source: "README",
         href: CANON,
         note: {
-          en: "The brief's approval is bound to its bytes: an edit after approval reads as not approved. Risk tiers require policy-pinned SSH approval",
-          ko: "브리프 승인은 브리프의 바이트에 묶여, 승인 후 수정하면 미승인으로 읽힘. 위험 등급은 policy에 pin된 SSH 승인을 요구",
+          en: "The brief's approval is bound to its contract sections: a change to one after approval reads as not approved. Risk tiers require policy-pinned SSH approval",
+          ko: "브리프 승인은 브리프의 계약 섹션에 묶여, 승인 후 계약 섹션을 고치면 미승인으로 읽힘. 위험 등급은 policy에 pin된 SSH 승인을 요구",
         },
       },
       {
@@ -537,7 +537,7 @@ const en = {
     states: { yes: "Yes", partial: "Partial", no: "No", nd: "Not documented" } as Record<CellState, string>,
     source: "Source",
     rows: rowsFor("en", "/"),
-    canonNote: "0.19: per-scenario evidence is on by default under the starter policy, the strict starter requires independent review, and a brief's approval is bound to its text.",
+    canonNote: "0.19: per-scenario evidence is on by default under the starter policy, the strict starter requires independent review. 0.62: a brief's approval is bound to its contract sections.",
     footnote: "Claims about other tools were checked against each project's own README or docs on 2026-10-14.",
   },
 
@@ -695,7 +695,7 @@ const ko: Strings = {
     states: { yes: "예", partial: "부분", no: "아니요", nd: "문서화되지 않음" },
     source: "출처",
     rows: rowsFor("ko", "/ko/"),
-    canonNote: "0.19: 스타터 policy에서 시나리오별 증거가 기본으로 켜지고, strict 스타터는 독립 리뷰를 요구하며, 브리프 승인은 브리프 본문에 묶입니다.",
+    canonNote: "0.19: 스타터 policy에서 시나리오별 증거가 기본으로 켜지고, strict 스타터는 독립 리뷰를 요구합니다. 0.62: 브리프 승인은 브리프의 계약 섹션에 묶입니다.",
     footnote: "다른 도구에 대한 내용은 2026-10-14에 각 프로젝트의 README 또는 문서와 대조해 확인했습니다.",
   },
 

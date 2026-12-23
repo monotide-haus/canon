@@ -149,7 +149,7 @@ different verdict or a different set of cases, and the review is stale —
 the suite again with the same verdicts from the same cases is new evidence
 that says the same thing, so the review stays current. A chore, which adds
 no scenarios, is reviewed as a change instead: `canon reviews change <slug>`
-pins its brief, and shipping needs that one review. Only a `signed`
+pins its brief's contract sections, and shipping needs that one review. Only a `signed`
 review counts; a reviewer run recorded `--review-outcome indeterminate` or
 `unavailable` is a gap, and the latest review per reviewer wins. Reviews
 written before 0.23 pin evidence record files, or (before 0.15) only the
@@ -186,7 +186,7 @@ A blocker closed `fixed` stays reported until newer evidence covers the
 scenarios it names, or every evidenced one when it names none. A blocker that
 a brief review raised (`--review` names a `canon reviews brief` record) and
 that names no scenario is also settled by a later approving brief review of
-the brief as it is now, by a reviewer who did not write it.
+the brief's contract as it is now, by a reviewer who did not write it.
 
 `should-fix` and `note` findings never block.
 

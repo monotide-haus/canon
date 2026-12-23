@@ -246,6 +246,10 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<finding::FindingAddReport<'static>>("findings create", "FindingAddReport"),
         entry::<finding::FindingCloseReport<'static>>("findings close", "FindingCloseReport"),
         entry::<finding::FindingListReport<'static>>("findings list", "FindingListReport"),
+        entry::<crate::finding_settle::FindingSettleReport>(
+            "findings settle",
+            "FindingSettleReport",
+        ),
         entry::<crate::workflow::commands::WorkflowCheckReport>(
             "workflows check",
             "WorkflowCheckReport",
@@ -279,6 +283,10 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::workflow::write::WorkflowEventReport>(
             "workflows waive",
             "WorkflowWaiveReport",
+        ),
+        entry::<crate::workflow::retire::WorkflowRetireReport>(
+            "workflows retire",
+            "WorkflowRetireReport",
         ),
         entry::<gate::GateCheckReport<'static>>("gate check", "GateCheckReport"),
         entry::<gate::GateInstallHooksReport>("gate install-hooks", "GateInstallHooksReport"),

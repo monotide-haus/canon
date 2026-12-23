@@ -214,9 +214,20 @@ impl GateContext {
         registry: &SchemaRegistry,
         now: DateTime<Utc>,
     ) -> Result<Self, GateContextError> {
+        let records = Snapshot::new(&ctx.ledger_root);
+        Self::load_over(ctx, records, registry, now)
+    }
+
+    /// [`Self::load`] over `records`, a snapshot of `ctx.ledger_root` the caller already read from: a kind it asked for
+    /// is not walked again.
+    pub fn load_over(
+        ctx: GateCtx,
+        records: Snapshot,
+        registry: &SchemaRegistry,
+        now: DateTime<Utc>,
+    ) -> Result<Self, GateContextError> {
         let policy = PolicyResolution::resolve(&ctx.repo, registry);
 
-        let records = Snapshot::new(&ctx.ledger_root);
         let read = records.ledger(RecordKind::Evidence)?;
         let (accepted, validation_violations) = validate_evidence_batch(&read.records);
         let (audits, evidence): (Vec<EvidenceRecord>, Vec<EvidenceRecord>) =
@@ -277,6 +288,7 @@ impl GateContext {
             RecordKind::Handoff,
             RecordKind::Trajectory,
             RecordKind::WorkflowEvent,
+            RecordKind::FindingSettlement,
         ] {
             if let Ok(extra_read) = records.ledger(extra_kind) {
                 for v in &extra_read.violations {

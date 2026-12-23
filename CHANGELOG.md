@@ -2,6 +2,52 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.62.0 (2026-12-23)
+
+Remote mode works from any worktree (`canon-0-62-remote-any-worktree`, #366), a write opens only what it needs (`canon-0-61-6-own-history`, `canon-0-61-6-code-tree-paths`, #374, #362), a policy can let process checks warn for a limited time (`canon-0-62-advisory-mode`), an approval stands while the brief's contract is unchanged (`canon-0-62-brief-contract-digest`), workflows say who may write a role, check artifacts against a schema and retire an old version (`canon-0-62-role-binding`, `canon-0-62-artifact-schema`, `canon-0-62-workflow-retire`, #349, #332, #335), a design citation can be pinned to a merged commit (`canon-0-62-design-ref-pin`, #331), findings whose source is gone can be settled (`canon-0-62-dangling-findings`, #330), CI outside GitHub Actions gets a token of the canon server (`canon-0-62-ci-peltide-exchange`), and eight small fixes (`canon-0-61-6-small-fixes`).
+
+### Upgrade every checkout and CI of a repository together
+
+An older canon misreads or refuses some of what 0.62 writes:
+
+- It reads an approval or a plan review recorded by 0.62 as stale. A `--digest` printed by an older canon is refused; read the brief again to get the new one. Upgrading rewrites no record: an approval recorded before 0.62 stands while the contract of its brief is unchanged. If the brief was edited outside its contract, canon needs the git history to see that, and a shallow clone reports that the text cannot be recovered.
+- It refuses a workflow version that uses `roles`, `separate` or an artifact schema, and every workflow event of a repository after the first `canon workflows retire`.
+- It refuses `briefs.require_refs.design[].pin` in `canon.yaml` and `advisory` in the policy.
+- It does not read a settlement of a finding and keeps counting its reference as dangling.
+
+In remote mode, upgrade the canon server first. A records repository made before 0.62 lacks the rule that protects every records branch: an administrator adds it as `docs/remote/install.md` shows, and `canon remote check` fails until then.
+
+### Added
+
+- Remote mode: a review, an approval or evidence recorded in any worktree counts for the branch it is about. canon finds the branch by the change and the judged commit, or takes the one you name. Two sessions that write at the same moment both keep their records. `canon status` names other branches with unmerged records.
+- `advisory` in the policy, with an end date at most 30 days after the approval and a reason. Until that date a missing step of the process, such as an approval, a review, a workflow step or fresh evidence, is a warning: `canon gate check` exits 0 and lists it, and the write is made and says so in its record. False or unreadable records and acts without the right to them are refused as before. Only `canon policy approve` switches it on. After the date everything blocks again, and a subject shipped under it is asked for what was missing.
+- Workflows: `roles` binds a role of a workflow to a canon role, and `separate` names roles that one actor or session may not both hold on one change.
+- Workflows: a step can name a JSON Schema for its artifact. An artifact that does not match is refused with the place that fails. The schema is locked with the version.
+- `canon workflows retire` stops asking a change for the steps of an older workflow version when it follows a newer one. It takes several changes, shows what it would do first, and needs a reason and a person's answer.
+- `canon findings settle` settles findings whose review or change no longer exists. The findings stay as recorded and an open blocker still blocks.
+- `delegation:` takes the acts `workflow-retire` and `finding-settle`. A `brief-approve` entry gives neither.
+- `pin: default-branch` in `briefs.require_refs.design` asks for `path@commit#anchor` with a commit on the default branch. The check contacts no server and prints the command or the citation that helps.
+- The canon server exchanges the signed identity token of an issuer named in its settings for a short-lived token of one records repository.
+- `canon gate check` without `--change` or `--diff` names open changes whose workflow steps it did not judge.
+
+### Changed
+
+- An approval and a plan review hold for the brief's contract: its kind and the sections Intent, Desired outcome, User flow, Step detail, Acceptance, Questions and assumptions and Out of scope (for a chore also Category, Invariants and Checks), and any section the repository requires. An edit of the title, the Materials section, another section that is not named here or the `Source:` line above the first section no longer voids anything. A refusal names the sections that changed.
+- `canon briefs check` blocks a draft that cites code in a section of the contract. An approved brief is not blocked.
+- A write no longer stops on a damaged record of another scenario or finding. `canon gate check` still reports it.
+- A blocker of a brief review counts as settled by an older approval only when canon can prove that the change shipped. In a shallow clone it can come back as `open-blocker`, with the command that completes the history.
+- In remote mode a command that decides, such as the gate check, a write or an approval, refuses when it cannot reach the server. It no longer decides from an older copy.
+
+### Fixed
+
+- `canon evidence add`, `canon reviews` and `canon findings create` opened every archived record of the kind they write. They open the archived versions of their own record.
+- A write computed the tree of the repository's code by reading every tracked file, records included, twice. It reads the code alone, once.
+- Of two divergence records with the same run and round, the newer one stays current (#312).
+- A delegated approval records the session that approved, and is refused when that session wrote the brief under another name (#320).
+- An approval file that this user may not read is answered with the permission to restore, never with a new approval (#353). A ledger folder that cannot be listed is reported with its cause (#358).
+- A second verification of a round that already failed says that nothing more is needed (#365).
+- A port number that contains 401 or 403 is no longer read as a refused login (#382).
+
 ## 0.61.5 (2026-12-23)
 
 A blocker of a brief review is settled by a brief review (`canon-0-61-4-brief-findings`, #369), a review round cap can have a start time (`canon-0-61-4-review-cap-since`, #360), `canon migrate` says only what it checked and wrote (`canon-0-61-4-migrate-truth`, #367, #368), a workflow no change can finish is refused (`canon-0-61-2-cli-guards`, #338, #343), a decision ticket is written `GT-<number>` (`canon-0-61-5-ticket-notation`), and two messages say what is true (`canon-0-61-5-true-messages`, #384).

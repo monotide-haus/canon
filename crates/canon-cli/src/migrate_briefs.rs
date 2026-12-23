@@ -20,9 +20,9 @@
 //!
 //! # What is re-bound
 //! The approval and the review pins are the human's. A brief's `Approved:`
-//! digest is re-bound to the new text, and a chore review's pin on the old
-//! brief digest to the new one, only when the old digest matches the old text
-//! (the brief was not edited after its approval) and the rewrite changes
+//! digest is re-bound to the rewrite's contract digest, and a chore review's
+//! pin and what it read to the rewrite's, only when the old one stands for the
+//! old text (the brief's contract was not edited since) and the rewrite changes
 //! nothing but the above: the sections read (key, role and body) and the set
 //! the rules judge are the same before and after ([`equivalent`]). A brief
 //! edited after its approval, one whose marker role differs from the table and
@@ -44,8 +44,9 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use canon_ingest::brief::{self as reader, Brief};
+use canon_ingest::contract::{self, Standing};
 use canon_model::files::brief::{Kind, Role};
-use canon_model::{paths, PinnedSpec, RecordKind, Review};
+use canon_model::{paths, ChangeId, PinnedSpec, RecordKind, Review, SpecDigest};
 use canon_store::git_tier::GitTier;
 use canon_store::partition::expected_relative_path;
 use canon_store::tier::{StoredRecord, Tier, TierQuery};
@@ -637,6 +638,7 @@ pub fn plan(repo: &Path, ledger_root: &Path, ledger_prefix: &Path) -> Result<Pla
     }
     let reviews = committed_reviews(ledger_root)?;
     let elsewhere = reviews_elsewhere(repo, ledger_root, &reviews);
+    let required = crate::brief_bind::required_now(repo).map_err(|e| e.message().to_string())?;
     for found in old {
         let path = repo.join(&found.path);
         let text = std::fs::read_to_string(&path)
@@ -664,8 +666,15 @@ pub fn plan(repo: &Path, ledger_root: &Path, ledger_prefix: &Path) -> Result<Pla
         }
         let approval = crate::brief::approval_of(&text);
         let same = equivalent(&brief, &new);
-        let old_digest = crate::brief::brief_digest(&text);
-        let new_digest = crate::brief::brief_digest(&rewritten.text);
+        let new_read = contract::read_of(&rewritten.text, &required);
+        // The digest the `Approved:` line records; without one, that of the old text's contract.
+        let old_digest = crate::brief::approval_value(&text)
+            .and_then(crate::brief::recorded_digest)
+            .map_or_else(
+                || contract::digest(&contract::contract(&text, &required)),
+                str::to_string,
+            );
+        let new_digest = contract::digest(&new_read.contract);
         let mut not_rebound = None;
         let mut rebind_approval = false;
         match (&approval, &same) {
@@ -680,7 +689,7 @@ pub fn plan(repo: &Path, ledger_root: &Path, ledger_prefix: &Path) -> Result<Pla
         }
         let mut text_out = rewritten.text.clone();
         if rebind_approval {
-            if let Some(index) = canon_ingest::markdown::field_index(&text_out, "Approved:") {
+            if let Some(index) = contract::approval_line(&text_out) {
                 text_out = text_out
                     .split_inclusive('\n')
                     .enumerate()
@@ -696,14 +705,21 @@ pub fn plan(repo: &Path, ledger_root: &Path, ledger_prefix: &Path) -> Result<Pla
         }
         // The chore reviews that pin the old brief digest.
         if brief.kind == Kind::Chore {
-            let old_pin = crate::brief::brief_spec_digest(&text);
-            let new_pin = crate::brief::brief_spec_digest(&text_out);
+            let change = ChangeId::parse(&found.change).map_err(|e| e.to_string())?;
+            let judge = crate::brief_bind::Judge::with_required(repo, &change, required.clone());
+            let new_pin = SpecDigest::of(contract::canonical(&new_read.contract).as_bytes());
             let matches = |r: &Review| {
-                r.change_id
-                    .as_ref()
-                    .is_some_and(|c| c.as_str() == found.change)
+                r.change_id.as_ref() == Some(&change)
                     && r.pins.as_ref().is_some_and(|p| {
-                        p.scenario_digest_scope == PinnedSpec::Brief && p.scenario_digest == old_pin
+                        p.scenario_digest_scope == PinnedSpec::Brief
+                            && matches!(
+                                judge.standing(
+                                    p.scenario_digest.as_str(),
+                                    r.brief_read.as_ref(),
+                                    &text
+                                ),
+                                Standing::Stands { .. }
+                            )
                     })
             };
             for (review, from) in reviews.iter().filter(|(r, _)| matches(r)) {
@@ -721,6 +737,7 @@ pub fn plan(repo: &Path, ledger_root: &Path, ledger_prefix: &Path) -> Result<Pla
                 if let Some(pins) = new_review.pins.as_mut() {
                     pins.scenario_digest = new_pin.clone();
                 }
+                new_review.brief_read = Some(new_read.clone());
                 let mut body = serde_json::to_value(&new_review).map_err(|e| e.to_string())?;
                 canon_store::envelope_check::seal_record(RecordKind::Review, &mut body)
                     .map_err(|e| e.detail)?;
@@ -947,7 +964,7 @@ pub fn apply(
         if brief.rebind_approval {
             if let (Some(relay), Some(quoted)) = (relay, quoted_from) {
                 let on_behalf_of = relay.approver.as_deref().unwrap_or(&relay.actor);
-                let approved_at = canon_ingest::markdown::field(&brief.new_text, "Approved:")
+                let approved_at = crate::brief::approval_value(&brief.new_text)
                     .and_then(crate::brief::approved_at_token)
                     .map_or_else(
                         || chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
@@ -1065,10 +1082,10 @@ pub fn later_human_acts(
         {
             let now = std::fs::read_to_string(repo.join(path))
                 .ok()
-                .and_then(|t| canon_ingest::markdown::field(&t, "Approved:").map(str::to_string));
+                .and_then(|t| crate::brief::approval_value(&t).map(str::to_string));
             let then = std::fs::read_to_string(backup.join(snapshot_dir).join(path))
                 .ok()
-                .and_then(|t| canon_ingest::markdown::field(&t, "Approved:").map(str::to_string));
+                .and_then(|t| crate::brief::approval_value(&t).map(str::to_string));
             if now != then {
                 acts.push(path.clone());
             }

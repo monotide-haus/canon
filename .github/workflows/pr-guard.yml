@@ -36,15 +36,21 @@ jobs:
       - name: Check release workflow safety
         run: python3 scripts/check-release-workflow-safety.py
 
-      - name: Run CI scope, gate, and trace-check script tests
+      - name: Run CI scope, reuse, gate, and trace-check script tests
         run: |
           python3 scripts/test-ci-scope.py
-          python3 scripts/test-check-atip-l2-gate.py
+          python3 scripts/test-ci-reuse.py
+          python3 scripts/test-check-test-gate.py
+          python3 scripts/test-build-scope.py
+          python3 scripts/test-release-build.py
+          python3 scripts/test-retry-transient.py
           python3 scripts/test-pr-aggregate.py
           python3 -m unittest evals/dogfood/test_trace_check.py
 
   man-check:
     name: Man-page generator builds (cargo check)
+    # A `release/` pull request builds the man pages themselves (build-native.yml `man`), once per code.
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release/')
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -52,6 +58,10 @@ jobs:
 
       - name: Install Rust
         uses: ./.github/actions/setup-rust
+
+      - name: Key the dependencies' build
+        id: deps
+        run: python3 scripts/ci_reuse.py deps-key >> "$GITHUB_OUTPUT"
 
       - name: Restore cargo cache
         id: cache
@@ -62,9 +72,9 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: canon-test-clippy-deps-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          key: canon-test-clippy-deps-${{ steps.deps.outputs.key }}
           restore-keys: |
-            canon-test-clippy-deps-${{ hashFiles('rust-toolchain.toml') }}-
+            canon-test-clippy-deps-${{ steps.deps.outputs.toolchain }}-
 
       - name: What the cache restored
         env:

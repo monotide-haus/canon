@@ -628,6 +628,11 @@ pub fn disable(
         ));
     }
     let copy = Copy::new(root, Some(&credential));
+    // what a stopped command left is no draft
+    if super::journal::is_there(&copy) {
+        let _hold = crate::write_lock::hold(root)?;
+        super::journal::recover(&copy)?;
+    }
     // the merge of the move deleted the copy's files in this folder: they are no drafts
     copy.restore_deleted();
     // the copy goes when the move back is made: no fetch time is noted, and the preview writes nothing

@@ -1,0 +1,28 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "DigestPlanR2",
+    "role": "reviewer",
+    "session_id": "01a29da4-90ab-7333-8a41-e6d86a34995a"
+  },
+  "at": "2026-12-22T12:18:22.379802774Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-62-brief-contract-digest",
+  "code_tree": "3b81b2600c6bc8ff9553eedb205af69936d935bc",
+  "digest": "sha256:eb23491d24bd900934ed439c7e570ec1982bb1d9199a5a37aa6ed6f349ee9ea2",
+  "disposition": "fixed",
+  "introduced_by": "d46d1247a2be7a0a940e36c1d23a6efb84e98f6b",
+  "kind": "finding",
+  "resolution_code_tree": "3b81b2600c6bc8ff9553eedb205af69936d935bc",
+  "resolution_sha": "f2f4dd7e210300478542a79b3f3ac72c3b691050",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAENB61W9VBW7GCSGW7D7FP8",
+  "reviewed_sha": "57fc0b485f7651201251bf0a5a63c7471a6d29bd",
+  "reviewer": "PlanReviewDigest",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "summary": "Contract membership of an unknown `##` heading depends on position: after Materials or before Intent it is outside, so a section a repo requires through briefs.require_refs.conditional required_sections (e.g. Rollback, Security), or any new requirements heading there, can be rewritten after approval with the approval standing. Fix: make repo-required sections contract wherever they sit, and have the check block an unknown heading outside the contract sections.",
+  "worktree_dirty": false
+}

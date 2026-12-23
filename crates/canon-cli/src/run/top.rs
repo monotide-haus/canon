@@ -12,6 +12,10 @@ use std::process::ExitCode;
 fn query_error(error: &crate::query::QueryError) -> CliError {
     match error {
         crate::query::QueryError::Open(open) => crate::read_cause::store_cli_error(open),
+        // A directory the system would not list is the repository's read error, like any other path it refuses.
+        crate::query::QueryError::Store(store @ canon_store::tier::StoreError::Scan { .. }) => {
+            crate::read_cause::repo_error(store.to_string())
+        }
         crate::query::QueryError::Store(store) => query_failure(&store.to_string()),
         crate::query::QueryError::Corrupt(v) => crate::cli_error::record_corrupt_from_violation(v),
     }

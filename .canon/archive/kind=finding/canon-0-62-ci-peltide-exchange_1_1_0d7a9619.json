@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "PlanReviewJwt",
+    "role": "reviewer",
+    "session_id": "01a29d3f-1426-77db-b5cc-496396d134f0"
+  },
+  "at": "2026-12-22T23:46:58.292043948Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-62-ci-peltide-exchange",
+  "code_tree": "3b81b2600c6bc8ff9553eedb205af69936d935bc",
+  "digest": "sha256:9e70300b1b1e9a8ee4a6dd5536a7a162b663186a62f66f4c6979c20c9374adad",
+  "disposition": "open",
+  "introduced_by": "431482fd5ee75cd354d68c217c38eec6ae7331fc",
+  "kind": "finding",
+  "review_id": "01MAEM3YWM71Z14W2WYBC98J53",
+  "reviewed_sha": "7a875183d4c770f9801e1286cef4b0800e25ee42",
+  "reviewer": "PlanReviewJwt",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2 Trust scope of a jwt issuer is unstated: every jwt entry may claim any organization in owners (F2 step 3), so an issuer added to a server that also serves GitHub Actions organizations can get tokens for, and with its land value append to the default branch of, every records repository of all of them. The assumptions only say one JWT reaches its organization's repositories. Fix: state that each listed issuer is trusted for all owners, or let an entry limit its organizations. Blast radius: every served organization's records.",
+  "worktree_dirty": false
+}

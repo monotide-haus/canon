@@ -101,12 +101,14 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("features create", Holds::Always, "writes a .feature file under a spec root, which `migrate` moves"),
     ("findings create", Holds::Always, RECORD_WRITER),
     ("findings close", Holds::Always, RECORD_WRITER),
+    ("findings settle", Holds::OnCommit, "records settlements on a commit; the bare run previews"),
     ("workflows lock", Holds::Always, "appends to .canon/workflows.lock, a file `migrate` keeps under .canon/"),
     ("workflows done", Holds::Always, RECORD_WRITER),
     ("workflows skip", Holds::Always, RECORD_WRITER),
     ("workflows judge", Holds::Always, RECORD_WRITER),
     ("workflows verify", Holds::Always, RECORD_WRITER),
     ("workflows waive", Holds::Always, RECORD_WRITER),
+    ("workflows retire", Holds::OnCommit, "records retirements on a commit; the bare run previews"),
     ("gate install-hooks", Holds::Always, "writes the git hook and .canon/pre-commit.sh, files `migrate` rewrites"),
     ("gate promote", Holds::Always, RECORD_WRITER),
     ("tasks done", Holds::Always, "flips a task checkbox in a plan file and records its evidence"),
@@ -344,9 +346,13 @@ fn remember(file: PathBuf, lock: FileLock, made: Option<Made>) -> Hold {
 }
 
 /// The lock of the repository rooted at `repo`, created when the file is not there yet, waiting up to `wait` for another
-/// holder. Held again by a thread that holds it.
+/// holder. Held again by a thread that holds it, and by a child that makes files for a records write: its parent holds it for
+/// the child, from the fetch to the push.
 pub fn hold_within(repo: &Path, wait: Duration) -> Result<Hold, Refused> {
     let file = lock_file(repo);
+    if crate::remote::child() {
+        return Ok(Hold { file });
+    }
     if let Some(hold) = reenter(&file) {
         return Ok(hold);
     }
@@ -459,6 +465,14 @@ pub fn holds(command: &str, has: impl Fn(&str) -> bool) -> Option<bool> {
     })
 }
 
+/// Whether the leaf `leaf` was given the option `name`: a flag that is set, or an option that holds a value.
+pub fn gives(leaf: &clap::ArgMatches, name: &str) -> bool {
+    match leaf.try_get_one::<bool>(name) {
+        Ok(flag) => flag.copied().unwrap_or(false),
+        Err(_) => leaf.try_contains_id(name).unwrap_or(false),
+    }
+}
+
 /// The lock for the leaf `parsed` names, taken by `main` once every refusal that needs no state is behind it and before the
 /// leaf runs, and released when the run ends. `Ok(None)` for a leaf that does not hold it, a run that writes nothing and a
 /// directory with no `canon.yaml` (nothing there for a plan to read); the refusal is the exit code of the answer already printed.
@@ -473,19 +487,10 @@ pub fn hold_for_call(
         leaf = sub;
     }
     let command = names.join(" ");
-    let has = |name: &str| {
-        leaf.try_get_one::<bool>(name)
-            .ok()
-            .flatten()
-            .copied()
-            .unwrap_or(false)
-            || (leaf.try_contains_id(name).unwrap_or(false)
-                && leaf.try_get_one::<bool>(name).is_err())
-    };
     // a child of a remote-mode batch: its parent holds the lock for the whole batch, from the fetch to the push
-    if !holds(&command, has).unwrap_or(false)
+    if !holds(&command, |name| gives(leaf, name)).unwrap_or(false)
         || !crate::run::entry::leaf_takes_repo(command_tree, &names)
-        || crate::remote::batch_child()
+        || crate::remote::child()
     {
         return Ok(None);
     }

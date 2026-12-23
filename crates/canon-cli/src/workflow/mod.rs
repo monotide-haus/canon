@@ -10,6 +10,9 @@
 //!   `canon workflows done|skip|judge|verify`, or a tag of `evidence add`, `reviews …`, `findings …`).
 //! - [`commands`]: `canon workflows check|show|status`, the workflow summary of `canon status`, and the tag checks.
 //! - [`write`]: `canon workflows lock|done|skip|judge|verify`.
+//! - [`retire`]: `canon workflows retire`, a previewed write that releases a version a change moved off.
+//! - [`roles`]: who may write the roles of a version (`roles`, `separate`): the rules a version composes, the refusal of
+//!   a write that breaks one, and the gate's violations.
 //!
 //! canon reads definitions only from the repository's own working tree (the same tree it reads `canon.yaml` from) and
 //! knows no catalog: the organization's, a house's and a role's workflows are files of the repository like any other.
@@ -17,8 +20,11 @@
 pub mod artifact;
 pub mod commands;
 pub mod define;
+pub mod evidence_schema;
 pub mod progress;
 pub mod record;
+pub mod retire;
+pub mod roles;
 pub mod write;
 
 pub use define::{Definitions, Problem};

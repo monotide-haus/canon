@@ -2,9 +2,11 @@
 
 use crate::cli::workflow::{
     WorkflowCheckArgs, WorkflowCommand, WorkflowDoneArgs, WorkflowJudgeArgs, WorkflowLockArgs,
-    WorkflowShowArgs, WorkflowSkipArgs, WorkflowStatusArgs, WorkflowVerifyArgs, WorkflowWaiveArgs,
+    WorkflowRetireArgs, WorkflowShowArgs, WorkflowSkipArgs, WorkflowStatusArgs, WorkflowVerifyArgs,
+    WorkflowWaiveArgs,
 };
 use crate::workflow::commands::{run_check, run_show, run_status};
+use crate::workflow::retire::RetireCall;
 use crate::workflow::write::{
     run_event, run_lock, DoneCall, EventCall, JudgeCall, SkipCall, VerifyCall, WaiveCall,
 };
@@ -139,6 +141,27 @@ pub fn run(cmd: WorkflowCommand) -> ExitCode {
             writer.actor.as_deref(),
             writer.session_id.as_ref(),
             dry_run.dry_run,
+            json,
+        ),
+        WorkflowCommand::Retire(WorkflowRetireArgs {
+            change_ids,
+            workflow,
+            successor,
+            rationale,
+            decision,
+            safety,
+            repo,
+            json,
+        }) => crate::workflow::retire::run(
+            &repo,
+            &RetireCall {
+                changes: &change_ids,
+                workflow: &workflow,
+                successor: &successor,
+                rationale: rationale.as_deref(),
+                decider: decision.request(),
+                mode: safety.mode(),
+            },
             json,
         ),
     })

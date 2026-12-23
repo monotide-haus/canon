@@ -135,7 +135,7 @@ pub fn operations() -> Vec<Operation> {
                     "defaultBranch": {"type": "string"},
                     "layout": {"type": ["integer", "null"]},
                     "exists": {"type": "boolean"},
-                    "protections": object(&["default", "progress"], json!({"default": {"type": "boolean"}, "progress": {"type": "boolean"}})),
+                    "protections": object(&["default", "progress", "records"], json!({"default": {"type": "boolean"}, "progress": {"type": "boolean"}, "records": {"type": "boolean"}})),
                     "gitUrl": {"type": "string"}
                 }),
             ),

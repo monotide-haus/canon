@@ -1,10 +1,11 @@
 # Brief pass: polish
 
 Make the brief something a human reads once and understands. Run it whenever
-`canon briefs check` reports `prose.*` advisories; `canon status` and
-`meta.next` name it before the approval step. It never blocks approval, and it
-is not finished by silencing rules: it is finished when the brief reads
-plainly and each advisory is gone or waived with a reason.
+`canon briefs check` reports `prose.*` findings; `canon status` and
+`meta.next` name it before the approval step. `prose.code-citation` blocks a
+draft; every other `prose.*` finding is an advisory and never blocks approval.
+The pass is not finished by silencing rules: it is finished when the brief reads
+plainly and each finding is gone, or, for an advisory, waived with a reason.
 
 ## Mode first, style second
 
@@ -13,9 +14,10 @@ brief that says the wrong thing.
 
 - **Intent** states the current behavior: what a user sees and does today, and the gap. Not the history of how it got there.
 - **Desired outcome** states what is true afterwards, as behavior a user can observe.
+- **A PRD, and only a PRD.** It says what the user sees and does and what must hold for them. No internal column or table names, function signatures, migration numbers or lists of touched files: the implementer chooses those.
 - **Interfaces** are described by behavior: inputs, outputs, errors, limits. Not by file, line or function.
 - **Acceptance** gives, per step, a check a reader can run without asking the author, and one failure path naming the condition and what the user sees.
-- **Provenance** goes on one line, `Source: <where this came from>`. That line is the only place a path or an identifier belongs.
+- **Provenance** goes on one line, `Source: <where this came from>`, above the first section; links to what the change reads go under `## Materials`. Inside a section a `Source:` line is text of the brief like any other.
 - **No** paths, line numbers, identifiers, dates or decision history in the prose. A fact stated in one section is not restated in another; point to the section instead.
 
 ## Scope and language
@@ -26,12 +28,14 @@ get the phrase rules (`evaluative`, `connective`, `contrast`, `colloquial`,
 and Intent, not Questions. `sentence-length`, `paragraph-length` and
 `key-sentence` read the normative sections only (Desired outcome, User flow,
 Step detail, Acceptance; for a chore, Invariants and Checks). Out of scope
-is not judged. Headings, code spans, fenced code, URLs, code-like tokens and
-the `Source:` and `Approved:` lines are not counted as prose.
+is judged for code citations only, and `prose.code-citation` also reads what the
+other rules skip: headings, code spans, fenced code, comments and table cells.
+For the other rules, headings, code spans, fenced code, URLs, code-like tokens
+and the `Source:` and `Approved:` lines are not counted as prose.
 
 `canon briefs check` detects the language of the text from the script of its
 prose letters: Hangul is `ko`, kana is `ja`, Latin is `en`; Han text alone is
-named `zh` and gets the structure rules only. A section in another script
+named `zh` and gets the structure rules and `prose.code-citation` only. A section in another script
 than the rest is judged in its own language, and a section with too few
 letters to tell inherits the brief's. The output prints one line,
 `language: ko (detected)`; the JSON carries `language` and `languageSource`
@@ -124,15 +128,46 @@ section turns on, and nothing else.
 
 ### `prose.code-citation`
 
-Catches code references in sentences: paths with a known extension,
-`path:line`, paths of two or more segments (`a/b/c`, `./x`), and backticked
-code-shaped identifiers (`a::b`, `f()`, `snake_case`, `obj.member`,
-`camelCase`). It does not catch UI labels, product names (`Next.js`, `iPhone`),
-flags, commands, dates, routes or URLs, or the `Source:` line. Fix: say what the code does as behavior;
-provenance goes on the one `Source:` line.
+A blocker, in every language, on a brief that is neither approved nor shipped:
+no waiver clears it (a waive naming it is `brief.waiver-invalid`). It reads
+every contract section and the text above the first one, comments, table cells
+and fenced code included; not `## Materials`, the title, the frontmatter or the
+one `Source:` line above the first section.
 
-- en. Before: "`NoteStore.save` in `src/store/notes.ts:212` drops the tag list." After: "Saving a note drops its tags." and, once, `Source: the note store's save path.`
-- ko. 전: "`src/store/notes.ts:212`의 `NoteStore.save`가 태그를 버린다." 후: "노트를 저장하면 태그가 사라진다." 그리고 한 번 `Source: 노트 저장소의 저장 경로.`
+It catches file names, paths (with or without a line number), dotted,
+snake-case and camel-case names, and names with parentheses (`store.save`,
+`tag_list`, `save()`). A camel-case word written in plain text with no
+parentheses passes, like GitHub; the plan reviewer judges it. UI labels, flags,
+commands, dates, routes and URLs pass, and so do canon's own file names,
+settings keys, commands, options and error codes.
+
+A name the user types or reads, an exported file or a product written like a file
+(Node.js), passes only when listed on the brief's one `User names:` line, in a
+contract section:
+
+```
+User names: Node.js, exports/monthly/report.csv
+```
+
+The approver signs that line with the contract and the plan reviewer judges each
+name, so list nothing internal there. A path with a line number is never listed,
+nor is one with a directory and a programming-language extension. A second
+`User names:` line, or one above the first section, lists nothing.
+
+Fix anything else by saying what the code does as behavior.
+
+- en. Before: "`NoteStore.save` in `src/store/notes.ts:212` drops the tag list." After: "Saving a note drops its tags." and, once, above the first section, `Source: the note store's save path.`
+- ko. 전: "`src/store/notes.ts:212`의 `NoteStore.save`가 태그를 버린다." 후: "노트를 저장하면 태그가 사라진다." 그리고 첫 섹션 위에 한 번 `Source: 노트 저장소의 저장 경로.`
+
+An approved or shipped brief skips the rule, and its old waivers still apply.
+After an edit voids an approval, the whole brief must pass.
+
+### `brief.stray-heading`
+
+A blocker on the same drafts, with no waiver: a `##` heading that is neither a
+section canon knows nor one the repository requires, sitting above the first
+section or under `## Materials`. Inside a contract section such a heading is
+that section's text. Fix: make it a `###` heading or move its text into a section.
 
 ### `prose.parenthetical`
 
@@ -264,20 +299,20 @@ briefs:
 
 Each part is optional; a part that is absent checks nothing.
 
-- `brief.design-ref`: the `Source:` line or a `## Materials` section (the optional last section) links a file that matches `paths`, as a markdown link `[text](path#anchor)` or a bare `path#anchor`. With `anchor: true` the link carries `#anchor` and the file has it: a heading's GitHub slug (lowercase, spaces to `-`, Korean letters kept, a repeated heading gets `-1`), an explicit `## Title {#id}`, or an `<a id="…">`. The finding names the link.
+- `brief.design-ref`: the `Source:` line or a `## Materials` section (the optional last section) links a file that matches `paths`, as a markdown link `[text](path#anchor)` or a bare `path#anchor`. With `anchor: true` the link carries `#anchor` and the file has it: a heading's GitHub slug (lowercase, spaces to `-`, Korean letters kept, a repeated heading gets `-1`), an explicit `## Title {#id}`, or an `<a id="…">`. The finding names the link. With `pin: default-branch` in the `design` block (0.62) the link is `path@commit#anchor`, the commit one on the default branch of `origin` (never a branch or tag name): the finding says what to run or cite, and `canon skills get canon-subject`, "A pinned design", has every case. Cite the commit that holds the part you build, not one from an unmerged branch.
 - `brief.module-place`: the frontmatter `modules: [name, …]` lists at least one module, each a name in the map: the first fenced `yaml` block after the map's anchor, as `modules[].name` or the top-level keys of a mapping. The finding names the unknown module and the map, and the nearest module name when there is one.
 - `brief.imports`: the frontmatter `imports:` is a non-empty list of `<repo>@<sha>:<path>` (the sha at least 7 lowercase hex characters), or `imports: { none: "<one-line reason>" }`. A bare `none`, an empty list and an empty reason are findings. canon does not read the other repository.
 
 They are whole-brief findings: waive one with `section: brief` in `waive:`. A `canon.yaml` section that does not read (an unknown key, an empty `paths`, a `map` whose file, anchor or block is not there) is `CONFIG_INVALID`, reason `BRIEFS`, naming the key.
 
-On an approved brief nothing blocks. A missing citation is skipped, so a brief approved before the setting stays clean; a link, anchor or module it cites that has since disappeared is an advisory. Edit the brief and the approval is void: every configured blocker is on again.
+On an approved brief nothing blocks. A missing citation is skipped, so a brief approved before the setting stays clean; a link, anchor or module it cites that has since disappeared is an advisory. Edit its contract and the approval is void: every configured blocker is on again. A `## ` section the repository requires is part of the contract wherever it sits. With a design pin, changing or removing a pinned citation after the approval keeps it and draws `brief.pins-changed`, which no waiver hides.
 
 Fix these by writing what is true: link the design heading this change builds, name the module of the map it goes in, and list the code it brings over with the commit it was read at (`imports: { none: "<why>" }` when it brings none). Never invent an anchor, a module or a sha to clear a finding; when you cannot tell which part of the design the change builds, put the question in the brief's questions section and ask.
 
 ## Inspect
 
 - `canon briefs check <change> --json`: read the `prose.*` findings, then the sections they sit in. Fix by section, not by rule.
-- A finding is a prompt to reread, not a verdict. When the flagged text is the precise term (a state name, a quoted label, a command), keep it and waive that rule in that section:
+- A finding is a prompt to reread, not a verdict. When the text an advisory flags is the precise term (a state name, a quoted label, a command), keep it and waive that rule in that section (`prose.code-citation` takes no waive on a draft: list a name the user types or reads on the `User names:` line, or rewrite):
   an entry of the frontmatter `waive` list: `- rule: <rule-id>`, `section: <section-key>`, `reason: "<reason>"`.
   To waive one finding and keep the rest of the rule live in that section, add the text the finding names as `match: "<text>"` (an empty reason or match, an unknown rule id or an unknown key is a blocker).
   A waiver is right when the text is a quotation or a fixed term, and wrong when it excuses a sentence you could simply rewrite. One rule, one section, a reason the human can read.
@@ -286,7 +321,7 @@ Fix these by writing what is true: link the design heading this change builds, n
 
 1. Fix the mode problems above, then the findings, section by section.
 2. Run `canon briefs check <slug> --json`: the findings are in `data.findings[]`.
-3. Repeat until no advisory remains, or each remaining one is waived with a reason.
+3. Repeat until no blocker remains and no advisory, or each remaining one is waived with a reason.
 4. Stop polishing and show the brief to the human (`canon briefs get <slug> --body`), in the brief's language, and ask. Do not loop further: a clean run says nothing about whether the brief is good, only that these counts are within budget.
 
 ## NEVER
@@ -299,7 +334,7 @@ Fix these by writing what is true: link the design heading this change builds, n
 
 ## Verify
 
-`canon briefs check` no longer lists the `prose.*` findings you rewrote, or lists them as waived with a reason; no blockers appeared.
+`canon briefs check` no longer lists the `prose.*` findings you rewrote, or lists an advisory as waived with a reason; no blockers remain.
 
 **Done when:** `canon briefs check <slug> --json` lists no `prose.*` finding (read `data.findings[]`) except those waived with a reason (`data.waivers[]`), and `data.counts` shows no blocker.
 
@@ -313,5 +348,5 @@ Show the brief to the human and ask (`canon briefs get <slug> --body`, then the 
 - Explaining writes nothing. Asked what a finding means or what a pass would do, answer in chat and leave the brief untouched.
 - No pass requires another as a prerequisite. Run the one the findings or the human point at, in any order.
 - A pass closes only the findings it rechecked: rerun `canon briefs check` after the edit and report a finding as closed only when it is gone from that run. Never claim a rule you did not rerun.
-- Write in the brief's language (detected from the text, or `language:` in `canon.yaml` when set). Edits touch `.canon/changes/<slug>/brief.md` only. A brief edited after approval is not approved: it needs a new human answer, shown and asked again, and a new `canon briefs approve` (recorded with `--relayed-via` from that answer).
-- After the edit, record it: `canon briefs attribute <slug> --actor <your actor id> --session <your session id>` (a delegated approval is refused as `UNATTRIBUTED` while the text has no author record, and as `SELF_APPROVAL` to the actor and session of any record).
+- Write in the brief's language (detected from the text, or `language:` in `canon.yaml` when set). Edits touch `.canon/changes/<slug>/brief.md` only. An approval stands while the brief's contract (its kind and decision sections; not `## Materials`, the title, the frontmatter or the one `Source:` line above the first section) is unchanged. An edit of the contract voids it: it needs a new human answer, shown and asked again, and a new `canon briefs approve` (recorded with `--relayed-via` from that answer).
+- After an edit of the contract, record it: `canon briefs attribute <slug> --actor <your actor id> --session <your session id>` (a delegated approval is refused as `UNATTRIBUTED` while the contract has no author record, and as `SELF_APPROVAL` to the actor and session of any record).

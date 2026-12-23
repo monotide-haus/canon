@@ -9,7 +9,7 @@ appears, it is a CEL expression evaluated against the target record.
 ## Top-level keys
 
 `.canon/policy.yaml` accepts exactly these top-level keys:
-`adapter_capabilities`, `allowed_signers`, `approval`, `code_scopes`,
+`adapter_capabilities`, `advisory`, `allowed_signers`, `approval`, `code_scopes`,
 `delegation`, `experimental`, `query`, `reviews`, `risk_approvals`,
 `risk_routing`, `risk_tiers`, `schema`, `spec_coverage`, `staleness`,
 `trust_required`, `trust_sample`
@@ -18,11 +18,56 @@ aliases for `approval.allowed_signers`). Any other key, usually a typo,
 is a policy diagnostic, and `canon gate check` fails on it:
 
 ```
-uncovered-cell spec_coverag — `spec_coverag` is not a known top-level policy.yaml key (known keys: adapter_capabilities, allowed_signers, approval, code_scopes, delegation, experimental, query, reviews, risk_approvals, risk_routing, risk_tiers, schema, spec_coverage, staleness, trust_required, trust_sample); fix it or remove it — an unknown key is never silently ignored
+uncovered-cell spec_coverag — `spec_coverag` is not a known top-level policy.yaml key (known keys: adapter_capabilities, advisory, allowed_signers, approval, code_scopes, delegation, experimental, query, reviews, risk_approvals, risk_routing, risk_tiers, schema, spec_coverage, staleness, trust_required, trust_sample); fix it or remove it — an unknown key is never silently ignored
 ```
 
 The known keys still resolve normally, and `canon context` lists the
 diagnostic and reports `clean: false`.
+
+### `advisory:` (0.62)
+
+**Before you switch it on:** every canon that touches the repository must be 0.62 or later first, on people's machines, in CI and in
+sandboxes. An older canon fails `canon gate check` on the unknown key and cannot approve the policy.
+
+Advisory mode turns process checks into warnings until a date, for a repository that wants canon to record and report and not to hold
+back writes and merges:
+
+```yaml
+advisory:
+  until: 2027-01-15                       # required: the last day, in UTC, at most 30 days after the policy's approval
+  reason: "dogfooding: record and report" # required: one line
+```
+
+1. A person writes the section and approves the policy with `canon policy approve`. The approval of a brief never carries a policy that
+   newly declares or changes `advisory` (`policyHeld` names it), and a delegated approval never does.
+2. `canon status` and the first line of `canon gate check` say that the mode is on, until when and why.
+3. From seven days before `until`, both also list what blocks from the day after it (`--json`: `data.advisoryMode.ending` with `from`,
+   `count` and `items`). Add those things before the date, or every pull request meets them at once.
+4. After `until` everything blocks again by itself. A later date needs a new approval; to end the mode earlier, remove the section and
+   approve the policy.
+
+**A person still approves these.** A change that deletes records, spends money or contacts people needs a person's approval in this mode
+as well. canon cannot tell such a change from another, so an implementation without an approved brief only warns.
+
+| | Under the mode |
+|---|---|
+| Process: a true record with a step missing (brief approval, review, open blocker, round cap, workflow order or tag, evidence, a divergent verdict, a required case, a reference) | A warning; the write is made |
+| Integrity: a record that is false, corrupt or unreadable (a refuted audit, a digest that does not match, a missing bound file, a backward round) | Refused, as without the mode |
+| Authority: a writer without the right (self-review, self-verification, a wrong role, an approval) | Refused, as without the mode |
+
+- `canon gate check` exits 0 with process problems only, and lists them as warnings (`data.warnings`, shaped like
+  `data.violations`, which holds only what fails). One integrity or authority problem fails it as ever.
+- `canon evidence add`, `canon evidence add-all`, the commands of `canon reviews`, `canon findings` and `canon workflows`,
+  `canon scenarios retire` and `canon scenarios supersede`, `canon tasks done` and `canon subjects move` write when only process reasons stand against the write. Each reason is a
+  warning with the refusal's own code. The record keeps it under `advisory` (`until`, the `policy` digest and `passed`), and a
+  task says it on its line. One reason of another kind refuses the write, and nothing is written.
+- `--override-reason` works as before, and what it waives is recorded as an override only.
+- After the end no record is rewritten. A subject still `shipped` by a move made under the mode is held to the ship guard again, and a
+  step that was skipped against its definition or done without its evidence is a violation until it is recorded again.
+  `canon gate check` keeps counting the marked records.
+- The mode is off, and everything answers as without the key, while the policy is unapproved or changed, its approval does not read,
+  the date is past, or `until` is more than 30 days after the approval. `canon gate check` says which. A malformed section
+  fails the gate check, and `canon policy approve` refuses it (`CONFIG_INVALID`).
 
 ### `reviews:` (0.61)
 
@@ -76,7 +121,7 @@ never by an agent, and stands only while the policy is the one a human approved:
 delegation:
   - approver: Alex Rivera       # who delegates: the <who> of the delegated Approved: line
     to: orchestrator            # one canon role (planner, implementer, reviewer, orchestrator)
-    acts: [brief-approve]       # the one act of this release
+    acts: [brief-approve]       # one act per entry: brief-approve, finding-settle or workflow-retire (0.62)
     requires: clean-plan-review # or approver-reading (0.61.3); the key is required
     untouched: [deletion, contact, hands, money]  # optional (0.53): the brief's `touches` holds none of these
     kinds: [feature, chore]     # optional (0.53): the brief's kind
@@ -88,12 +133,43 @@ key is refused. With the entry and an approved policy the role may run
 `canon briefs approve <slug> --as <role> --actor <id> --session <id> --delegated`, which canon grants when the brief is inside the entry's scope
 (below), an author record carries the brief as it is now, the latest plan review of the brief as it is now (`canon reviews brief`) is an
 `approve` by another actor, the approving actor and session wrote no version of the brief (below), and no `blocker` finding of the review is open. An entry that is invalid
-(a key missing or unknown, an act this release does not know, a `to` that is no canon role, a blank `approver`, two entries
-for one role, a key that is not a list, or a scope key with a wrong value) gives no authority and `canon status` and `canon init-check` say
+(a key missing or unknown, an act this release does not know, more than one act, a `to` that is no canon role, a blank `approver`, two entries
+for one role and act, a key that is not a list, or a scope key with a wrong value) gives no authority and `canon status` and `canon init-check` say
 `DELEGATION_INVALID`, with the entry's position in the list (from 0) as the `field`. Editing the policy undoes its approval,
 so the delegation stops until a human runs `canon policy approve`; `canon briefs approve` never approves a changed `delegation:`
 along with a brief (`policyHeld` names it). `canon init` writes no entry, only a commented example. To withdraw a
 delegation, delete the entry and run `canon policy approve`; an `Approved:` line already written stays.
+
+### The acts `finding-settle` and `workflow-retire` (0.62)
+
+An entry holds one act, so a role holds one entry per act; a `brief-approve` entry gives neither of the two below.
+
+```yaml
+delegation:
+  - approver: Alex Rivera
+    to: orchestrator
+    acts: [finding-settle]      # `canon findings settle --delegated`
+    requires: approver-reading  # the one value this act takes
+  - approver: Alex Rivera
+    to: orchestrator
+    acts: [workflow-retire]     # `canon workflows retire --delegated`
+    requires: approver-reading
+```
+
+The role reads the preview and commits it with `--delegated` and `--actor <id>` in place of `--approver`; each record names
+the owner, the role, the actor and the policy digest. Neither act deletes a record. A refusal is `DELEGATION_REQUIRED` with:
+
+- `NO_GRANT`: no entry for the act, an entry for another act only, or the wrong role;
+- `POLICY_UNAPPROVED`: the policy is not approved as it stands;
+- `SELF_APPROVAL`: for `finding-settle`, the actor or the session wrote a version of a listed finding; for
+  `workflow-retire`, it recorded a step or a tagged record of the old version in a listed change;
+- a scope reason (`SCOPE_KINDS`, ...), for `workflow-retire` alone: `kinds`, `untouched` and `when` apply to every listed
+  change as they do for `brief-approve`, and a change with no brief is outside an entry that has `kinds` or `untouched`.
+
+`finding-settle` takes none of `kinds`, `untouched` and `when` (they limit briefs, and a lost change has none), and neither
+act takes `requires: clean-plan-review` (no review of a settlement or a retirement exists). Such an entry gives no
+authority, `canon status` warns `DELEGATION_INVALID`, and `canon policy approve` refuses the policy (`CONFIG_INVALID`,
+reason `POLICY`). A canon before 0.62 reads the two acts as an invalid entry; a separate `brief-approve` entry keeps working.
 
 ### `requires: approver-reading` (0.61.3)
 
@@ -125,8 +201,12 @@ key the entry has.
   of them. Outside it the reason is `SCOPE_KINDS`.
 - `untouched`: a non-empty list of `deletion`, `contact`, `hands` and `money`; the brief's frontmatter `touches` (a list of the same four
   values, written by the planner and checked against the brief by the independent plan reviewer; `touches: []` says none of them)
-  must hold none of them. A brief with no `touches` key is outside the entry (`SCOPE_UNDECLARED`): add the key, which changes the brief,
-  so it needs a new plan review. A `touches` that holds a listed value is `SCOPE_UNTOUCHED`: a human approves that brief.
+  must hold none of them. A brief with no `touches` key is outside the entry (`SCOPE_UNDECLARED`): add the key. It is outside the
+  brief's contract, so a plan review stands, but one that read no `touches` does not accept the declaration: an independent
+  reviewer records a new plan review, or, once the brief has been approved, a human approves it. A `touches` that holds a listed
+  value is `SCOPE_UNTOUCHED`: a human approves that brief. Approving reviews and approvals record the `touches` they read, and
+  dropping a value later does not release it (nor a workflow trigger that reads a path): once a person or delegate approved,
+  only a new approval accepts a changed list; before that, a new approving plan review does.
 - `when`: a mapping with the one key `cel`, an expression of canon's one CEL dialect over the brief's latest `Change` record. Read
   `record.change_id` and `record.subject_ids` only: `title`, `summary` and `status` are the text of the day the change was imported and
   go stale when the brief is edited. The entry is invalid when the expression does not compile. At approval, an expression that is false,
@@ -143,11 +223,11 @@ changes the policy's digest, so the owner runs `canon policy approve` again befo
 
 A delegation lets an agent approve a brief that another session reviewed, so two parties stand behind the approval. Since 0.56 the
 author is a third party to it too. canon keeps who wrote each brief in `.canon/changes/<slug>/authors.jsonl`, one line per author
-record `{actor, session, digest, at}`: the brief's approval digest (the digest without its `Approved:` lines) and the time. The file sits beside
-`brief.md`, so the brief's digest does not move when a record is added; in remote mode it is a record file of the records commit.
+record `{actor, session, digest, at}`: the brief's approval digest (the digest of its contract, what an approval binds) and the
+time. The file sits beside `brief.md`, so the brief's digest does not move when a record is added; in remote mode it is a record file of the records commit.
 
 - `canon changes create --actor <id> --session <id>` writes the first record, and `canon briefs attribute <slug> --actor <id> --session <id>`
-  appends one when the brief's digest differs from the last record's (nothing otherwise). Both take `--actor` (or `CANON_ACTOR`),
+  appends one when the last record no longer stands for the brief's contract (nothing otherwise). Both take `--actor` (or `CANON_ACTOR`),
   required, and `--session` (or `CANON_SESSION`). The session defaults to the variable the harness sets (`PI_SESSION_ID`, else
   `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`; the first one set wins), and an explicit `--session` or `CANON_SESSION` that
   differs from it is `INPUT_INVALID`, so a session cannot record under another session's id by mistake. Without an actor, or without a
@@ -163,7 +243,7 @@ record `{actor, session, digest, at}`: the brief's approval digest (the digest w
   that an independent reviewer records a new plan review.
 - The order is: `UNATTRIBUTED`, `SELF_APPROVAL` (it needs no review, so an author is told at once), `NO_REVIEW`, `REVIEW_REVISE`,
   `SAME_ACTOR`, `SELF_REVIEW`, `OPEN_BLOCKER`.
-- A brief whose current digest no record carries is refused with `UNATTRIBUTED`, read right after the policy conditions. It was edited
+- A brief whose contract no record carries is refused with `UNATTRIBUTED`, read right after the policy conditions. It was edited
   without `canon briefs attribute`, or the change was created before 0.56 and has no record. A line of `authors.jsonl` that does not
   parse (a merge conflict, a truncated write) is `UNATTRIBUTED` too, naming the line: a lost author cannot approve, and `canon briefs
   attribute` cannot repair it, so the line is fixed or removed in the file. `canon briefs get` and `canon status` show `UNATTRIBUTED`
@@ -273,8 +353,10 @@ unreviewed-promotion policy — policy changed since approval: .canon/policy.yam
 
 `canon gate check` exits `1`; `canon subjects move` (the ship guard and
 the reopen) refuses with `POLICY_APPROVAL_STALE`, or
-`POLICY_APPROVAL_CORRUPT` (or `POLICY_APPROVAL_DENIED` when the file may not be read) for a broken approval, and
-`--override-reason` does not waive either. A policy never approved stays
+`POLICY_APPROVAL_CORRUPT`, `POLICY_APPROVAL_DENIED` or `POLICY_APPROVAL_UNAVAILABLE` for an approval file that does
+not read, and `--override-reason` does not waive any. For those, `gate check`, `policy get`, `status`, `subjects move`
+and `briefs approve` give the same next step: restore read permission (denied), run again (unavailable), or restore the
+file from git or approve again (corrupt). An unreadable file is no reason to approve the policy again. A policy never approved stays
 an advisory. `canon status` prints the same text as a `warning:` line (and
 in `--json` `warnings`). The record names who approved which bytes and
 the gate fails when that no longer holds, whoever ran `policy approve`.

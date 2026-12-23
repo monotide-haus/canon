@@ -2757,6 +2757,25 @@ fn subject_lifecycle_29_a_shipped_subject_reopens_inside_its_approved_scope_and_
     );
 }
 
+/// brief.contract.09: an edit of the contract refuses the reopen, naming what changed.
+#[test]
+fn brief_contract_09_reopening_a_changed_brief_is_refused_naming_what_changed() {
+    let dir = repo();
+    seed_shipped(dir.path());
+    let path = dir.path().join(".canon/changes/c-demo/brief.md");
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, text.replace("Seeded brief.", "Changed brief.")).unwrap();
+
+    let out = reopen(dir.path(), &[]);
+    assert_eq!(out.status.code(), Some(2), "stderr: {}", stderr(&out));
+    assert!(
+        stderr(&out).contains("(BRIEF_APPROVAL_STALE): the whole brief"),
+        "{}",
+        stderr(&out)
+    );
+    assert_eq!(current_subject(dir.path())["status"], "shipped");
+}
+
 /// subject.lifecycle.30: a newer adopted change a scenario of the subject
 /// is tagged `@flow:<change>.*` for is a new scope. While its brief has no `Approved:` line the reopen is refused naming that
 /// brief, `--override-reason` does not waive it, and the subject stays

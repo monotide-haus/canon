@@ -165,7 +165,8 @@ pub fn scenario_violation(ctx: &GateContext, scenario: &Scenario) -> Option<Viol
             scenario.scenario_id.as_str(),
             detail,
         )
-        .with_reason(gap.reason()),
+        .with_reason(gap.reason())
+        .process(),
     )
 }
 

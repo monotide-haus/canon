@@ -18,14 +18,21 @@
 //! (`DELEGATION_INVALID`, the field the entry's position, from 0). `canon briefs approve` never approves a `delegation:` the human has
 //! not read: it holds the policy approval back for it ([`held_keys`]).
 //!
+//! # The other acts (0.62)
+//! An entry holds one act. `finding-settle` (`canon findings settle --delegated`) and `workflow-retire` (`canon workflows retire
+//! --delegated`) take `requires: approver-reading` alone, since no plan review reads what they record; `finding-settle` takes no
+//! scope key either, since a lost change has no brief. An entry that asks for more gives no authority, and `canon policy approve`
+//! refuses the policy ([`refused_in`]). Each command reads its own conditions after [`act_grant`] and [`approved_digest`].
+//!
 //! # The condition
 //! [`check`] is the one function that reads whether a brief may be approved under an entry: `canon briefs approve --delegated`, `canon
 //! briefs get` and `canon status` all call it, so they cannot answer differently. It reads, in this order, and refuses with the first
 //! condition that is not met: the declared role holds an entry (`NO_GRANT`), the brief is inside the entry's scope (`SCOPE_KINDS`,
 //! `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`), the policy is approved (`POLICY_UNAPPROVED`), an author record of the change
-//! carries the brief's digest now and every line of `authors.jsonl` parses (0.56, `UNATTRIBUTED`: [`crate::authors`]), neither the
+//! stands for the brief's contract and every line of `authors.jsonl` parses (0.56, `UNATTRIBUTED`: [`crate::authors`]), neither the
 //! approving actor nor its session wrote the brief (`SELF_APPROVAL`: any author record of the change; it needs no review), a plan review
-//! is bound to the brief's digest now (`NO_REVIEW`), the latest one is an `approve` (`REVIEW_REVISE`), its reviewer is not the approving
+//! stands for the brief, its contract being the one the review read (0.62, [`crate::brief_bind`]; `NO_REVIEW`), the latest one is an
+//! `approve` (`REVIEW_REVISE`), its reviewer is not the approving
 //! actor (`SAME_ACTOR`), neither its reviewer's actor nor session wrote the brief (`SELF_REVIEW`: any author record), and none of the
 //! review's findings is an open `blocker` (`OPEN_BLOCKER`). `SAME_ACTOR` and `SELF_APPROVAL` need the caller, so a reader that does not
 //! know who will approve (`briefs get`, `status`) does not tell them; `SELF_REVIEW` does not, and is shown.
@@ -38,8 +45,10 @@
 //! An entry may add `kinds` (the brief's kind), `untouched` (what the brief's frontmatter `touches` must not hold; a brief with no
 //! `touches` is outside) and `when` (`{cel: ...}`, canon-policy's closed dialect over the brief's latest `Change` record, of which
 //! only `record.change_id` and `record.subject_ids` are read: the rest is the text of the day the change was imported). The keys are
-//! AND. The brief's kind and `touches` are read from its text at the call, never from the ledger. The scope is part of `delegation:`, so
-//! editing it changes the policy's digest and needs `canon policy approve` again.
+//! AND. The brief's kind is read from its text at the call, never from the ledger. Its `touches` are what it lists then and what was
+//! read of it ([`held_touches`], 0.62): a value the newest approval, or before any the newest approving plan review that stands, read
+//! keeps counting after the brief drops it, and an empty declaration added since does not count, until a new one accepts the list.
+//! The scope is part of `delegation:`, so editing it changes the policy's digest and needs `canon policy approve` again.
 //!
 //! # The line
 //! `Approved: <approver> <when> — "<words>" (delegated to <role> <actor> under policy <digest> after review <id>) (code tree <id>) (brief
@@ -50,22 +59,59 @@
 use std::path::Path;
 
 use canon_gate::GateContext;
-use canon_model::files::brief::{Kind, Touch};
-use canon_model::{paths, ChangeId, FindingDisposition, FindingSeverity, RecordKind, Review};
+use canon_ingest::contract::{self, Standing as BriefStanding};
+use canon_model::files::brief::{Kind, Touch, TouchEntry};
+use canon_model::{
+    paths, ChangeDecision, ChangeId, ChangeState, FindingDisposition, FindingSeverity, PlanVerdict,
+    RecordKind, Review,
+};
 use canon_policy::{BindingSet, CompiledPolicy, EvalBudget, PolicyValue};
+use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use crate::brief_bind::{self, Judge};
 use crate::cli_error::CliError;
 use crate::policy_approval::{self, ApprovalState};
 use crate::role::Role;
 
 /// The policy's top-level key.
 pub const KEY: &str = "delegation";
-/// The option that approves under a delegation.
+/// The option that acts under a delegation.
 pub const FLAG: &str = "--delegated";
-/// The one act an entry can delegate.
-pub const ACT_BRIEF_APPROVE: &str = "brief-approve";
+
+/// What an entry can delegate. An entry holds one act, so a role may hold one entry per act.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Act {
+    /// Approve a brief (`canon briefs approve --delegated`).
+    BriefApprove,
+    /// Settle findings whose source is gone (`canon findings settle --delegated`, 0.62).
+    FindingSettle,
+    /// Retire a workflow version a change moved off (`canon workflows retire --delegated`, 0.62).
+    WorkflowRetire,
+}
+
+impl Act {
+    pub const ALL: [Self; 3] = [
+        Self::BriefApprove,
+        Self::FindingSettle,
+        Self::WorkflowRetire,
+    ];
+
+    /// The value as `acts` spells it.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::BriefApprove => "brief-approve",
+            Self::FindingSettle => "finding-settle",
+            Self::WorkflowRetire => "workflow-retire",
+        }
+    }
+
+    fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|act| act.as_str() == value)
+    }
+}
+
 /// What an entry requires of a brief before its role may approve it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
@@ -139,9 +185,11 @@ pub struct Grant {
     pub index: usize,
     /// Who delegates.
     pub approver: String,
-    /// The role that may approve.
+    /// The role that may act.
     pub to: Role,
-    /// What a brief needs before the role may approve it.
+    /// What the role may do.
+    pub act: Act,
+    /// What a brief needs before the role may approve it; `approver-reading` for every other act.
     pub requires: Requires,
     /// What the entry limits.
     pub scope: Scope,
@@ -152,6 +200,8 @@ pub struct Grant {
 pub struct Problem {
     pub field: String,
     pub message: String,
+    /// `canon policy approve` refuses the policy (0.62): the entry asks for keys or a condition its act does not take.
+    pub refuses_approval: bool,
 }
 
 /// What `delegation:` of a policy text declares.
@@ -188,8 +238,29 @@ pub fn declared_in(raw: &str) -> Declared {
     }
 }
 
+/// Why an entry gives no authority.
+struct Rejected {
+    message: String,
+    refuses_approval: bool,
+}
+
+impl From<String> for Rejected {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            refuses_approval: false,
+        }
+    }
+}
+
+impl From<&str> for Rejected {
+    fn from(message: &str) -> Self {
+        message.to_string().into()
+    }
+}
+
 /// One entry as read, or why it gives no authority.
-type ParsedEntry = Result<Grant, String>;
+type ParsedEntry = Result<Grant, Rejected>;
 
 fn parse(value: &serde_yaml::Value) -> (Vec<Grant>, Vec<Problem>) {
     let serde_yaml::Value::Sequence(list) = value else {
@@ -198,6 +269,7 @@ fn parse(value: &serde_yaml::Value) -> (Vec<Grant>, Vec<Problem>) {
             vec![Problem {
                 field: KEY.to_string(),
                 message: format!("`{KEY}` is not a list of entries"),
+                refuses_approval: false,
             }],
         );
     };
@@ -207,17 +279,21 @@ fn parse(value: &serde_yaml::Value) -> (Vec<Grant>, Vec<Problem>) {
         .map(|(index, entry)| (index, entry_of(index, entry)))
         .collect();
     // Two entries that give one role the same act are both invalid: which one the owner meant is not for canon to guess.
-    let roles: Vec<Role> = parsed
+    let held: Vec<(Role, Act)> = parsed
         .iter()
-        .filter_map(|(_, entry)| entry.as_ref().ok().map(|grant| grant.to))
+        .filter_map(|(_, entry)| entry.as_ref().ok().map(|grant| (grant.to, grant.act)))
         .collect();
     for (_, entry) in &mut parsed {
-        if let Ok(Grant { to, .. }) = entry {
-            if roles.iter().filter(|role| *role == to).count() > 1 {
-                *entry = Err(format!(
-                    "another entry gives `{to}` the same act `{ACT_BRIEF_APPROVE}`; keep one"
-                ));
-            }
+        let Ok(Grant { to, act, .. }) = entry else {
+            continue;
+        };
+        let (to, act) = (*to, *act);
+        if held.iter().filter(|pair| **pair == (to, act)).count() > 1 {
+            *entry = Err(format!(
+                "another entry gives `{to}` the same act `{}`; keep one",
+                act.as_str()
+            )
+            .into());
         }
     }
     let mut grants = Vec::new();
@@ -225,19 +301,27 @@ fn parse(value: &serde_yaml::Value) -> (Vec<Grant>, Vec<Problem>) {
     for (index, entry) in parsed {
         match entry {
             Ok(grant) => grants.push(grant),
-            Err(message) => problems.push(Problem {
+            Err(rejected) => problems.push(Problem {
                 field: index.to_string(),
-                message: format!("entry {index}: {message}"),
+                message: format!("entry {index}: {}", rejected.message),
+                refuses_approval: rejected.refuses_approval,
             }),
         }
     }
     (grants, problems)
 }
 
+/// The entries of the policy text `raw` that `canon policy approve` refuses (0.62, [`Problem::refuses_approval`]).
+pub fn refused_in(raw: &str) -> Vec<Problem> {
+    let mut problems = declared_in(raw).problems;
+    problems.retain(|problem| problem.refuses_approval);
+    problems
+}
+
 /// The entry at `index`, or what is wrong with it.
 fn entry_of(index: usize, entry: &serde_yaml::Value) -> ParsedEntry {
     let serde_yaml::Value::Mapping(map) = entry else {
-        return Err("not a mapping of `approver`, `to`, `acts` and `requires`, and optionally `kinds`, `untouched` and `when`".to_string());
+        return Err("not a mapping of `approver`, `to`, `acts` and `requires`, and optionally `kinds`, `untouched` and `when`".into());
     };
     for key in map.keys() {
         match key.as_str() {
@@ -247,9 +331,10 @@ fn entry_of(index: usize, entry: &serde_yaml::Value) -> ParsedEntry {
                     "unknown key `{name}` (the keys are {}, and optionally {})",
                     REQUIRED_KEYS.join(", "),
                     SCOPE_KEYS.join(", ")
-                ))
+                )
+                .into())
             }
-            None => return Err("a key is not a string".to_string()),
+            None => return Err("a key is not a string".into()),
         }
     }
     let get = |name: &str| {
@@ -276,11 +361,20 @@ fn entry_of(index: usize, entry: &serde_yaml::Value) -> ParsedEntry {
         .ok_or("`to` is not one canon role (planner, implementer, reviewer, orchestrator)")?;
     let acts = match get("acts")? {
         serde_yaml::Value::Sequence(acts) if !acts.is_empty() => acts,
-        _ => return Err("`acts` is not a non-empty list".to_string()),
+        _ => return Err("`acts` is not a non-empty list".into()),
     };
-    if acts.len() != 1 || acts[0].as_str() != Some(ACT_BRIEF_APPROVE) {
-        return Err(format!("`acts` holds an act this release does not know (the one value is `{ACT_BRIEF_APPROVE}`)"));
-    }
+    let [act] = acts.as_slice() else {
+        return Err(
+            "`acts` holds more than one act: an entry holds one, so a role holds one entry per act"
+                .into(),
+        );
+    };
+    let act = act.as_str().and_then(Act::parse).ok_or_else(|| {
+        format!(
+            "`acts` holds an act this release does not know (the values are {})",
+            Act::ALL.map(|act| format!("`{}`", act.as_str())).join(", ")
+        )
+    })?;
     let requires = get("requires")?
         .as_str()
         .and_then(Requires::parse)
@@ -292,10 +386,33 @@ fn entry_of(index: usize, entry: &serde_yaml::Value) -> ParsedEntry {
                     .join(", ")
             )
         })?;
+    // No plan review reads a settlement or a retirement, and the scope keys limit briefs, which a lost change lacks.
+    let not_taken = if act != Act::BriefApprove && requires == Requires::CleanPlanReview {
+        Some(format!(
+            "`{}` takes `requires: {}` alone",
+            act.as_str(),
+            Requires::ApproverReading.as_str()
+        ))
+    } else if act == Act::FindingSettle && SCOPE_KEYS.iter().any(|key| map.contains_key(*key)) {
+        Some(format!(
+            "`{}` takes none of {}: they limit briefs, and a lost change has none",
+            act.as_str(),
+            SCOPE_KEYS.join(", ")
+        ))
+    } else {
+        None
+    };
+    if let Some(message) = not_taken {
+        return Err(Rejected {
+            message,
+            refuses_approval: true,
+        });
+    }
     Ok(Grant {
         index,
         approver: approver.to_string(),
         to,
+        act,
         requires,
         scope: scope_of(map)?,
     })
@@ -450,15 +567,73 @@ impl Standing {
         }
     }
 
-    /// The valid entry that gives `role` the act, whether or not the policy is approved.
-    pub fn grant_for(&self, role: Role) -> Option<&Grant> {
-        self.declared.grants.iter().find(|grant| grant.to == role)
+    /// The valid entry that gives `role` the `act`, whether or not the policy is approved.
+    pub fn grant_for(&self, role: Role, act: Act) -> Option<&Grant> {
+        self.declared
+            .grants
+            .iter()
+            .find(|grant| grant.to == role && grant.act == act)
+    }
+
+    /// The valid entries that delegate the approval of a brief.
+    fn brief_grants(&self) -> impl Iterator<Item = &Grant> {
+        self.declared
+            .grants
+            .iter()
+            .filter(|grant| grant.act == Act::BriefApprove)
     }
 
     /// Whether any entry has authority now: a valid entry under an approved policy.
     pub fn in_force(&self) -> bool {
         self.policy_digest.is_some() && !self.declared.grants.is_empty()
     }
+}
+
+/// `DELEGATION_REQUIRED` with `reason`, for the acts that are not a brief's approval (0.62): nothing is written.
+pub fn act_refusal(
+    reason: &'static str,
+    field: Option<&'static str>,
+    message: String,
+    hint: String,
+) -> CliError {
+    let error = crate::cli_error::refused("DELEGATION_REQUIRED", message)
+        .reason(reason)
+        .hint(atip::Hint::text(hint));
+    match field {
+        Some(field) => error.field(field),
+        None => error,
+    }
+}
+
+/// The entry `role` holds for `act` (`NO_GRANT` without one): `canon workflows retire` and `canon findings settle` (0.62).
+pub fn act_grant(standing: &Standing, role: Role, act: Act) -> Result<&Grant, CliError> {
+    standing.grant_for(role, act).ok_or_else(|| {
+        act_refusal(
+            "NO_GRANT",
+            Some("/as"),
+            format!(
+                "the declared role holds no valid `{}` entry in `{KEY}:` of {}",
+                act.as_str(),
+                paths::POLICY_FILE
+            ),
+            format!(
+                "the owner writes an entry for your role with `acts: [{}]` and `requires: approver-reading` and approves the policy (`canon policy approve`); until then a person decides (--approver <name>), or you relay their answer; `canon status` names invalid entries (DELEGATION_INVALID)",
+                act.as_str()
+            ),
+        )
+    })
+}
+
+/// The digest of the approved policy (`POLICY_UNAPPROVED` when it does not stand approved).
+pub fn approved_digest(standing: &Standing) -> Result<String, CliError> {
+    standing.policy_digest.clone().ok_or_else(|| {
+        act_refusal(
+            "POLICY_UNAPPROVED",
+            None,
+            format!("{} is not the approved policy (it was never approved, or changed since), so its `{KEY}:` gives no authority", paths::POLICY_FILE),
+            "a human reads `delegation:` and runs `canon policy approve --approver <human>`; an entry has no authority while the policy is not the approved one".to_string(),
+        )
+    })
 }
 
 /// The keys of the policy that `canon briefs approve` must not approve with a brief (0.46): `["delegation"]` when the policy declares
@@ -492,6 +667,10 @@ pub struct ApprovalDelegation {
     pub role: String,
     /// The agent that recorded it.
     pub actor: String,
+    /// The session that approves, for the `change_state` record; `None` when read back from an `Approved:` line, which does
+    /// not carry it.
+    #[serde(skip)]
+    pub session: Option<String>,
     /// The digest of the approved policy the entry stood in (`sha256:<hex>`).
     pub policy_digest: String,
     /// What the approval rests on: a clean plan review, or the approver's own reading of the brief (0.61.3).
@@ -561,6 +740,7 @@ pub fn parse_marker(line: &str) -> Option<ApprovalDelegation> {
         approver: approver.trim().to_string(),
         role: role.to_string(),
         actor: actor.to_string(),
+        session: None,
         policy_digest: digest.to_string(),
         requires,
         review_id,
@@ -629,12 +809,12 @@ impl Unmet {
         let hint = match self.reason {
             "NO_GRANT" => "the owner delegates the approval in `.canon/policy.yaml` (`delegation:`) and approves the policy with `canon policy approve`; until then a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or you relay their answer".to_string(),
             "SCOPE_KINDS" => "a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or split the change into briefs of the kinds the entry takes, or the owner edits `kinds` of the entry and approves the policy again (`canon policy approve`)".to_string(),
-            "SCOPE_UNDECLARED" => "write `touches` in the brief's frontmatter (a list of `deletion`, `contact`, `hands`, `money`; `[]` for none of them); the brief changes, so an independent plan review of the new text is recorded again".to_string(),
+            "SCOPE_UNDECLARED" => "write `touches` in the brief's frontmatter (a list of `deletion`, `contact`, `hands`, `money`; `[]` for none of them); `touches` is outside the contract, so a plan review of the brief stands, but one that read no `touches` does not accept the declaration: an independent reviewer records a new plan review. Once the brief has been approved, only a new approval accepts it: a human approves it (`canon briefs approve --approver <name> --note <words>`)".to_string(),
             "SCOPE_UNTOUCHED" => "a human approves this brief (`canon briefs approve --approver <name> --note <words>`): it declares something the delegation leaves to a human".to_string(),
             "SCOPE_WHEN" => "a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or the owner edits `when` of the entry and approves the policy again (`canon policy approve`)".to_string(),
             "POLICY_UNAPPROVED" => "a human reads `delegation:` and runs `canon policy approve --approver <human>`; an entry has no authority while the policy is not the approved one".to_string(),
             "NO_REVIEW" => format!("an independent reviewer reads `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise --digest {id}=<the digest shown>`"),
-            "REVIEW_REVISE" => format!("fix the brief for each blocker finding (`canon findings list {id}`), close the findings (`canon findings close {id}_<n>_<k> --disposition fixed`), run `canon briefs check {id}`, then an independent reviewer records the next round with `canon reviews brief {id}`"),
+            "REVIEW_REVISE" => format!("fix the brief for each blocker finding (`canon findings list {id}`), close the findings (`canon findings close {id}_<n>_<k> --disposition fixed`), run `canon briefs check {id}`, then an independent reviewer records the next round with `canon reviews brief {id}`; after a fix outside the contract (Materials, a waive, other frontmatter) the verdict still stands, so the reviewer closes the findings and records that round"),
             "UNATTRIBUTED" => format!("the planner who wrote the brief records itself with `canon briefs attribute {id} --actor <planner id> --session <its session>`; a brief edited without it, and a change created before 0.56, has no author record of its text, and recording one does not change the brief or a plan review bound to it"),
             "SAME_ACTOR" => "the plan review must be by another actor than the one approving: have an independent reviewer record it".to_string(),
             "SELF_APPROVAL" => "another session holding the delegated role approves the brief: the actor and the session that wrote any version of it (`authors.jsonl` of the change) are third parties to the approval, whatever actor id is used".to_string(),
@@ -686,33 +866,41 @@ pub struct PlanReview {
 pub struct Met {
     /// The clean plan review, `None` under `requires: approver-reading`.
     pub review: Option<PlanReview>,
-    /// Under `requires: approver-reading`, what a plan review of the brief as it is now still holds against it.
+    /// Under `requires: approver-reading`, what a plan review that still stands for the brief holds against it.
     pub concerns: Vec<String>,
 }
 
-/// The plan reviews of `change` among `reviews` that are bound to `digest`, newest last: by round, then by the time they were recorded.
+/// The plan reviews of `change` among `reviews`, newest last: by round, then by the time they were recorded. Which of
+/// them still stand for the brief is [`review_standing`]'s answer.
 pub(crate) fn plan_reviews<'a>(
     reviews: impl IntoIterator<Item = &'a Review>,
     change: &ChangeId,
-    digest: &str,
 ) -> Vec<&'a Review> {
     let mut reviews: Vec<&Review> = reviews
         .into_iter()
-        .filter(|review| {
-            review.change_id.as_ref() == Some(change)
-                && review
-                    .plan
-                    .as_ref()
-                    .is_some_and(|plan| plan.digest == digest)
-        })
+        .filter(|review| review.change_id.as_ref() == Some(change) && review.is_plan())
         .collect();
-    reviews.sort_by_key(|review| {
-        (
-            review.plan.as_ref().map_or(0, |plan| plan.round),
-            review.envelope.at,
-        )
-    });
+    reviews.sort_by_key(|review| plan_order(review));
     reviews
+}
+
+/// Whether the plan review `review` still stands for the brief `text` (0.62), and when not, what moved: what decides
+/// that it counts for a delegated approval, holds a round and settles a blocker of a brief review.
+pub(crate) fn review_standing(judge: &Judge, review: &Review, text: &str) -> BriefStanding {
+    review
+        .plan
+        .as_ref()
+        .map_or(BriefStanding::Unrecoverable, |plan| {
+            judge.standing(&plan.digest, review.brief_read.as_ref(), text)
+        })
+}
+
+/// The order of plan reviews: by round, then by the time they were recorded.
+fn plan_order(review: &Review) -> (u32, DateTime<Utc>) {
+    (
+        review.plan.as_ref().map_or(0, |plan| plan.round),
+        review.envelope.at,
+    )
 }
 
 /// The round a reviewer's next plan review of `change` is. Without `reviews:` it is as before 0.61: one after the highest plan
@@ -793,7 +981,7 @@ pub(crate) fn round_call(ctx: &GateContext, change: &ChangeId, round: u32) -> (S
     }
 }
 
-/// The open blocker findings of `reviews` (the plan reviews of one brief digest): the latest version of each finding of any of them that is a
+/// The open blocker findings of `reviews` (the plan reviews that stand for one brief): the latest version of each finding of any of them that is a
 /// `blocker` and is neither `fixed` nor `rejected` (`deferred` is a problem that is still there), as `(<change>_<round>_<seq>, summary)`. A
 /// verdict is the latest review's alone, but an open blocker holds until it is closed, whichever reviewer recorded a review later, and two
 /// findings of two reviewers under one id are two ([`canon_model::Finding::identity_key`]).
@@ -845,17 +1033,35 @@ fn open_blockers(
 
 /// The first scope key of `grant` that the brief of `change` (read as `brief`) is outside of, in the order `kinds`, `untouched`, `when`
 /// (0.53). The text names the entry, the brief and the closed values; never the `when` expression or the `Change` record's own words.
-fn out_of_scope(
+/// `brief` is `None` for a change with none, which is outside an entry that has `kinds` or `untouched` (0.62).
+pub(crate) fn out_of_scope(
     ctx: &GateContext,
     grant: &Grant,
     change: &ChangeId,
-    brief: &BriefFacts,
+    brief: Option<&BriefFacts>,
 ) -> Option<Unmet> {
     let entry = grant.index;
     let id = change.as_str();
     let names = |values: Vec<&str>| values.join(", ");
     let scope = &grant.scope;
-    if let Some(kinds) = &scope.kinds {
+    if let (Some(kinds), None) = (&scope.kinds, brief) {
+        return Some(Unmet::new(
+            "SCOPE_KINDS",
+            None,
+            format!(
+                "entry {entry} of `{KEY}:` limits `kinds` to [{}], and `{id}` has no brief",
+                names(kinds.iter().map(|kind| kind.as_str()).collect())
+            ),
+        ));
+    }
+    if let (Some(_), None) = (&scope.untouched, brief) {
+        return Some(Unmet::new(
+            "SCOPE_UNDECLARED",
+            None,
+            format!("entry {entry} of `{KEY}:` has `untouched`, and `{id}` has no brief"),
+        ));
+    }
+    if let (Some(kinds), Some(brief)) = (&scope.kinds, brief) {
         if !kinds.contains(&brief.kind) {
             return Some(Unmet::new(
                 "SCOPE_KINDS",
@@ -868,9 +1074,18 @@ fn out_of_scope(
             ));
         }
     }
-    if let Some(untouched) = &scope.untouched {
+    if let (Some(untouched), Some(brief)) = (&scope.untouched, brief) {
         let Some(touches) = &brief.touches else {
-            return Some(Unmet::new("SCOPE_UNDECLARED", None, format!("entry {entry} of `{KEY}:` has `untouched`, and `{id}` declares no `touches` in its frontmatter")));
+            let declares = if brief.declared_since {
+                "was read by its approval or approving plan review with no `touches` in its frontmatter: only a new one accepts the declaration added since"
+            } else {
+                "declares no `touches` in its frontmatter"
+            };
+            return Some(Unmet::new(
+                "SCOPE_UNDECLARED",
+                None,
+                format!("entry {entry} of `{KEY}:` has `untouched`, and `{id}` {declares}"),
+            ));
         };
         let found: Vec<&str> = touches
             .iter()
@@ -878,7 +1093,18 @@ fn out_of_scope(
             .map(|touch| touch.as_str())
             .collect();
         if !found.is_empty() {
-            return Some(Unmet::new("SCOPE_UNTOUCHED", None, format!("entry {entry} of `{KEY}:` keeps [{}] out of the delegation, and `touches` of `{id}` holds [{}]", names(untouched.iter().map(|touch| touch.as_str()).collect()), names(found))));
+            let released: Vec<&str> = brief
+                .released
+                .iter()
+                .filter(|touch| untouched.contains(touch))
+                .map(|touch| touch.as_str())
+                .collect();
+            let kept = if released.is_empty() {
+                String::new()
+            } else {
+                format!("; [{}] was read by its approval or approving plan review and the brief no longer lists it: only a new approval, or before any a new approving plan review, accepts a changed list", names(released))
+            };
+            return Some(Unmet::new("SCOPE_UNTOUCHED", None, format!("entry {entry} of `{KEY}:` keeps [{}] out of the delegation, and `touches` of `{id}` holds [{}]{kept}", names(untouched.iter().map(|touch| touch.as_str()).collect()), names(found))));
         }
     }
     if let Some(when) = &scope.when {
@@ -934,14 +1160,15 @@ pub fn check(
             "NO_GRANT",
             Some("/as"),
             format!(
-                "the declared role holds no valid `{ACT_BRIEF_APPROVE}` entry in `{KEY}:` of {}",
+                "the declared role holds no valid `{}` entry in `{KEY}:` of {}",
+                Act::BriefApprove.as_str(),
                 paths::POLICY_FILE
             ),
         ));
     };
     // The scope is read from the policy file as it is now, before the policy's approval: a brief outside it stays outside whatever the
     // owner approves, so it is told first.
-    if let Some(unmet) = out_of_scope(ctx, grant, change, brief) {
+    if let Some(unmet) = out_of_scope(ctx, grant, change, Some(brief)) {
         return Err(unmet);
     }
     if !standing.in_force() {
@@ -970,7 +1197,7 @@ pub fn check(
         });
     }
     let authors = authors.list;
-    if !crate::authors::carries(&authors, digest) {
+    if !crate::authors::stands(&authors, &brief.judge, &brief.text) {
         return Err(Unmet::new(
             "UNATTRIBUTED",
             None,
@@ -987,7 +1214,12 @@ pub fn check(
         };
         return Err(Unmet::new("SELF_APPROVAL", Some(field), format!("the approving {by} wrote the brief: {}; the author is a third party to the approval", record.describe())));
     }
-    let reviews = plan_reviews(&ctx.reviews, change, digest);
+    let recorded = plan_reviews(&ctx.reviews, change);
+    let reviews: Vec<&Review> = recorded
+        .iter()
+        .copied()
+        .filter(|review| matches!(brief.standing_of(review), BriefStanding::Stands { .. }))
+        .collect();
     if grant.requires == Requires::ApproverReading {
         return Ok(Met {
             review: None,
@@ -995,7 +1227,10 @@ pub fn check(
         });
     }
     let Some(latest) = reviews.last() else {
-        return Err(Unmet::new("NO_REVIEW", None, format!("no plan review is bound to the brief as it is now ({digest}); a review of an older text does not count")));
+        let since = recorded
+            .last()
+            .map_or_default(|newest| brief.moved_on(newest));
+        return Err(Unmet::new("NO_REVIEW", None, format!("no plan review is bound to the brief as it is now ({digest}); a review of an older text does not count{since}")));
     };
     let plan = latest
         .plan
@@ -1006,7 +1241,7 @@ pub fn check(
         review_id: review_id.clone(),
         ..Unmet::new(reason, field, message)
     };
-    if plan.verdict != canon_model::PlanVerdict::Approve {
+    if plan.verdict != PlanVerdict::Approve {
         return Err(unmet(
             "REVIEW_REVISE",
             None,
@@ -1054,7 +1289,7 @@ pub fn check(
     })
 }
 
-/// What `reviews` (the plan reviews of one brief digest, newest last) still hold against the brief: the latest one's `revise`, and every
+/// What `reviews` (the plan reviews that stand for the brief, newest last) still hold against it: the latest one's `revise`, and every
 /// blocker finding of any of them that is not closed.
 fn concerns(ctx: &GateContext, change: &ChangeId, reviews: &[&Review]) -> Vec<String> {
     let revise = reviews.last().and_then(|latest| {
@@ -1101,7 +1336,7 @@ pub fn evaluate(
     who: Who<'_>,
     note: Option<&str>,
 ) -> Result<Granted, CliError> {
-    let grant = standing.grant_for(role);
+    let grant = standing.grant_for(role, Act::BriefApprove);
     let met = check(ctx, standing, change, brief, grant, Some(who))
         .map_err(|unmet| unmet.error(change))?;
     let grant = grant.expect("`check` refuses a missing entry");
@@ -1144,6 +1379,7 @@ pub fn evaluate(
             approver: grant.approver.clone(),
             role: role.as_str().to_string(),
             actor: who.actor.to_string(),
+            session: Some(who.session.to_string()),
             policy_digest: standing.policy_digest.clone().unwrap_or_default(),
             requires: grant.requires,
             review_id: met.review.map(|review| review.review_id),
@@ -1176,9 +1412,7 @@ pub fn entries(
     brief: &BriefFacts,
 ) -> Vec<Entry> {
     standing
-        .declared
-        .grants
-        .iter()
+        .brief_grants()
         .map(
             |grant| match check(ctx, standing, change, brief, Some(grant), None) {
                 Ok(met) => Entry {
@@ -1200,34 +1434,177 @@ pub fn entries(
         .collect()
 }
 
-/// What the approval judgement reads of a brief, from its text now (0.53): the digest the plan review is bound to, the kind and the
-/// `touches` it declares (`None` when it declares nothing). Never from the ledger's `Change` record, which holds the text of the
+/// What the approval judgement reads of a brief (0.53): the digest of its contract and its kind now, and the `touches` it is held
+/// to, which are what it lists and what was read of it (0.62). Never from the ledger's `Change` record, which holds the text of the
 /// day the change was imported.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct BriefFacts {
     pub digest: String,
     pub kind: Kind,
+    /// The risk values the scope is judged on; `None` when nothing declares `touches`.
     pub touches: Option<Vec<Touch>>,
+    /// The risk values read of the brief that it no longer lists.
+    released: Vec<Touch>,
+    /// The brief declares an empty `touches` where what was read of it had none.
+    declared_since: bool,
+    text: String,
+    judge: Judge,
 }
 
 impl BriefFacts {
-    pub fn of(text: &str) -> Self {
-        let brief = canon_ingest::brief::parse(text);
-        Self {
-            digest: crate::brief_approve::approval_digest(text),
-            kind: brief.kind,
-            touches: brief
-                .frontmatter
-                .and_then(|frontmatter| frontmatter.touches),
-        }
+    /// The facts of the brief `text` of `change` in the repository `ctx` was loaded from.
+    pub fn read(ctx: &GateContext, change: &ChangeId, text: &str) -> Result<Self, CliError> {
+        let repo = ctx.ctx.repo.as_path();
+        let (digest, now) = brief_bind::bind(repo, text)?;
+        let kind = now.contract.kind;
+        let judge = Judge::with_required(repo, change, now.required);
+        let held = held_touches(&ctx.change_states, &ctx.reviews, &judge, change, text);
+        let (entries, released, declared_since) = match held {
+            Held::Nothing => (now.touches, Vec::new(), false),
+            Held::Read(held) => {
+                let kept = contract::kept_touches(held.as_deref(), now.touches.as_deref());
+                let released = risks(contract::released_touches(
+                    held.as_deref(),
+                    now.touches.as_deref(),
+                ));
+                // Declaring that nothing is touched is accepted by whoever reads the brief, never by the edit itself.
+                let declared_since = held.is_none() && kept.as_ref().is_some_and(Vec::is_empty);
+                (kept.filter(|_| !declared_since), released, declared_since)
+            }
+        };
+        Ok(Self {
+            digest,
+            kind,
+            touches: entries.map(|entries| risks(&entries)),
+            released,
+            declared_since,
+            text: text.to_string(),
+            judge,
+        })
+    }
+
+    /// Whether the plan review `review` still stands for the brief, and when not, what moved.
+    fn standing_of(&self, review: &Review) -> BriefStanding {
+        review_standing(&self.judge, review, &self.text)
+    }
+
+    /// What a `NO_REVIEW` adds about the newest plan review: the sections changed since it read the brief.
+    fn moved_on(&self, newest: &Review) -> String {
+        let round = newest.plan.as_ref().map_or(0, |plan| plan.round);
+        let why = match self.standing_of(newest) {
+            BriefStanding::Changed(changes) => {
+                format!("changed since it read the brief: {changes}")
+            }
+            BriefStanding::Unrecoverable => {
+                brief_bind::unrecoverable(self.judge.shallow()).to_string()
+            }
+            BriefStanding::Stands { .. } => return String::new(),
+        };
+        format!(
+            "; the newest, round {round} by `{}`: {why}",
+            newest.reviewer
+        )
     }
 }
 
-/// The facts of the brief at `brief` (a path relative to `repo`), as `canon briefs get --body` reads it.
-pub fn facts_of(repo: &Path, brief: &str) -> Option<BriefFacts> {
-    std::fs::read_to_string(repo.join(brief))
-        .ok()
-        .map(|text| BriefFacts::of(&text))
+/// The four risk values among `entries`; paths are the workflow triggers' matter.
+fn risks<'a>(entries: impl IntoIterator<Item = &'a TouchEntry>) -> Vec<Touch> {
+    entries
+        .into_iter()
+        .filter_map(|entry| match entry {
+            TouchEntry::Risk(touch) => Some(*touch),
+            TouchEntry::Path(_) => None,
+        })
+        .collect()
+}
+
+/// What was read of a brief that holds its `touches` ([`held_touches`]).
+#[derive(Debug)]
+pub(crate) enum Held {
+    /// Nothing holds a list: no approval and no approving plan review that stands, or the text an approval read cannot be had.
+    Nothing,
+    /// What was read of the brief; `None` when it had no `touches`.
+    Read(Option<Vec<TouchEntry>>),
+}
+
+/// The `workflow` frontmatter key the approval of a brief read ([`approved_workflow`]).
+#[derive(Debug)]
+pub(crate) enum ApprovedWorkflow {
+    /// No approval stands recorded.
+    Unapproved,
+    /// What the newest approval read; `None` when it named no workflow.
+    Read(Option<String>),
+    /// An approval of 0.61 whose text is gone.
+    Unrecoverable,
+}
+
+/// The `workflow` tag of `change`'s brief as its newest approval read it, void or not (0.62): an edit of the tag counts
+/// only once the brief is approved again. `text` is the brief now.
+pub(crate) fn approved_workflow(
+    states: &[ChangeState],
+    judge: &Judge,
+    change: &ChangeId,
+    text: &str,
+) -> ApprovedWorkflow {
+    let Some(approval) = newest_approval(states, change) else {
+        return ApprovedWorkflow::Unapproved;
+    };
+    approval
+        .brief_digest
+        .as_deref()
+        .and_then(|recorded| judge.workflow_read(recorded, approval.brief_read.as_ref(), text))
+        .map_or(ApprovedWorkflow::Unrecoverable, ApprovedWorkflow::Read)
+}
+
+fn newest_approval<'a>(states: &'a [ChangeState], change: &ChangeId) -> Option<&'a ChangeState> {
+    states
+        .iter()
+        .filter(|state| &state.change_id == change && state.state == ChangeDecision::Approved)
+        .max_by_key(|state| state.envelope.at)
+}
+
+/// The `touches` the brief `text` of `change` is held to by what was read of it (0.62): those of its newest approval, a person's
+/// or a delegate's, void or not; with none, those of the newest approving plan review that stands. A plan review never replaces
+/// what an approval read. `states` and `reviews` are the ledger's `change_state` and `Review` records.
+pub(crate) fn held_touches(
+    states: &[ChangeState],
+    reviews: &[Review],
+    judge: &Judge,
+    change: &ChangeId,
+    text: &str,
+) -> Held {
+    if let Some(approval) = newest_approval(states, change) {
+        return approval
+            .brief_digest
+            .as_deref()
+            .and_then(|recorded| judge.touches_read(recorded, approval.brief_read.as_ref(), text))
+            .map_or(Held::Nothing, Held::Read);
+    }
+    let mut approving: Vec<&Review> = reviews
+        .iter()
+        .filter(|review| {
+            review.change_id.as_ref() == Some(change)
+                && review
+                    .plan
+                    .as_ref()
+                    .is_some_and(|plan| plan.verdict == PlanVerdict::Approve)
+        })
+        .collect();
+    approving.sort_by_key(|review| plan_order(review));
+    approving
+        .iter()
+        .rev()
+        .find_map(|review| match review_standing(judge, review, text) {
+            BriefStanding::Stands { touches } => Some(touches),
+            _ => None,
+        })
+        .map_or(Held::Nothing, Held::Read)
+}
+
+/// The facts of the brief of `change` at `brief` (a path relative to the repository), as `canon briefs get --body` reads it.
+pub fn facts_of(ctx: &GateContext, change: &ChangeId, brief: &str) -> Option<BriefFacts> {
+    let text = std::fs::read_to_string(ctx.ctx.repo.join(brief)).ok()?;
+    BriefFacts::read(ctx, change, &text).ok()
 }
 
 /// The `canon status` steps a delegation gives one brief waiting for approval (`brief`, a path relative to `repo`): the step the state
@@ -1244,14 +1621,12 @@ pub fn steps(
     if !standing.in_force() {
         return Vec::new();
     }
-    let Some(facts) = facts_of(&ctx.ctx.repo, brief) else {
+    let Some(facts) = facts_of(ctx, change, brief) else {
         return Vec::new();
     };
     let id = change.as_str();
     let judged: Vec<(&Grant, Result<Met, Unmet>)> = standing
-        .declared
-        .grants
-        .iter()
+        .brief_grants()
         .map(|grant| {
             (
                 grant,
@@ -1336,59 +1711,17 @@ pub fn steps(
         why: {
             let (round, cap) = next_round_call(ctx, change);
             let last = last_round(ctx, change);
-            format!("`{id}`: the plan review does not clear the brief for the delegated approval ({}: {}); fix the brief for each blocker finding (`canon findings list {id}`), close the findings, run `canon briefs check {id}`, then an independent reviewer in a new session records the next round with `canon reviews brief {id} {round}`; if P0 or P1 findings remain after round {last}, stop and report to the owner{cap}", unmet.reason, unmet.message)
+            // A revise still standing is one the brief's contract did not move since: its fix, if made, was outside it.
+            let outside = if unmet.reason == "REVIEW_REVISE" {
+                "; after a revise over text outside the contract (Materials, a waive, other frontmatter) the verdict stands through the fix, so the reviewer closes the findings and records that next round"
+            } else {
+                ""
+            };
+            format!("`{id}`: the plan review does not clear the brief for the delegated approval ({}: {}); fix the brief for each blocker finding (`canon findings list {id}`), close the findings, run `canon briefs check {id}`, then an independent reviewer in a new session records the next round with `canon reviews brief {id} {round}`{outside}; if P0 or P1 findings remain after round {last}, stop and report to the owner{cap}", unmet.reason, unmet.message)
         },
         actor: StepActor::Agent,
         role: Some(Role::Planner),
     }]
-}
-
-/// What `ACTOR_DENIED` of `canon briefs approve` names first when the declared `role` holds an entry under an approved policy:
-/// the delegated call, and what its entry requires. `Ok(None)` when the role holds none, and when the entry's scope (0.53) leaves one of
-/// `changes` to a human: the refusal then reads as before. A ledger or a brief the scope has to read and cannot is the refusal of the
-/// call, never a guess.
-pub fn denied_call(
-    repo: &Path,
-    role: Role,
-    changes: &[ChangeId],
-) -> Result<Option<(String, Requires)>, CliError> {
-    let standing = Standing::read(repo);
-    if !standing.in_force() {
-        return Ok(None);
-    }
-    let Some(grant) = standing.grant_for(role) else {
-        return Ok(None);
-    };
-    if !grant.scope.is_empty() {
-        let ctx = load_context(repo)?;
-        for change in changes {
-            let (_, path) = crate::brief_check::resolve_change(repo, Some(change))?;
-            let text = canon_store::eio::read_to_string(&path).map_err(|e| {
-                crate::read_cause::brief_read_error(
-                    &e,
-                    format!("cannot read `{}`: {e}", path.display()),
-                )
-            })?;
-            if out_of_scope(&ctx, grant, change, &BriefFacts::of(&text)).is_some() {
-                return Ok(None);
-            }
-        }
-    }
-    let ids = changes
-        .iter()
-        .map(|change| format!(" {change}"))
-        .collect::<String>();
-    let note = match grant.requires {
-        Requires::CleanPlanReview => "",
-        Requires::ApproverReading => " --note \"<your words>\"",
-    };
-    Ok(Some((
-        format!(
-            "canon briefs approve{ids} --as {} --actor <your actor id> --delegated{note}",
-            role.as_str()
-        ),
-        grant.requires,
-    )))
 }
 
 /// The warnings `canon status` and `canon init-check` say about `delegation:` of the policy at `repo`: one `DELEGATION_INVALID` per

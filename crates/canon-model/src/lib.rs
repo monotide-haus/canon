@@ -45,7 +45,9 @@ pub use approval::{
     ED25519_SPKI_PREFIX, RISK_APPROVAL_PAYLOAD_TYPE, STRATEGY_PROMOTION_PAYLOAD_TYPE,
     STRATEGY_ROLLBACK_PAYLOAD_TYPE,
 };
-pub use envelope::{Actor, CanonRecord, Envelope, RecordActivity, RecordKind};
+pub use envelope::{
+    Actor, AdvisoryMark, CanonRecord, Envelope, PassedRefusal, RecordActivity, RecordKind,
+};
 pub use evidence::{
     validate_evidence, validate_evidence_batch, EvidenceViolation, FailureClass, RawRecord,
 };
@@ -66,15 +68,16 @@ pub use provenance::{
     RecordPointer, TextQuote, UNAPPROVED_POLICY_AUTHORITY, UNRECORDED_AUTHORITY,
 };
 pub use records::{
-    ApprovalRelay, AuditResult, BriefOverride, Change, ChangeDecision, ChangeState, ChangeStatus,
-    CheckPin, CiReport, CiRun, ContextSnapshot, Divergence, DivergenceFields, DivergenceStatus,
-    Escalation, EvidenceApproval, EvidenceAttachment, EvidenceAudit, EvidencePin, EvidenceRecord,
-    EvidenceVerdict, Finding, FindingDisposition, FindingSeverity, FindingStage,
-    MigrationEventSummary, PinnedSpec, PlanReview, PlanVerdict, PlanVerdictError, PolicySnapshot,
-    PreservationEvent, PreservationEventType, PreservationObject, PreservationOutcome, ProofLevel,
-    ProvenanceRef, Reopen, ReportFormat, ReportOutcome, Review, ReviewArtifact, ReviewOutcome,
-    ReviewPins, Run, RunLineage, RunStatus, Scenario, ScenarioDecision, ScenarioState,
-    ScenarioStep, SkillSnapshot, StatusOverride, StatusReason, StepOrigin, StrategyItem,
+    ActDelegation, ApprovalRelay, AuditResult, BriefOverride, Change, ChangeDecision, ChangeState,
+    ChangeStatus, CheckPin, CiReport, CiRun, ContextSnapshot, Divergence, DivergenceFields,
+    DivergenceStatus, Escalation, EvidenceApproval, EvidenceAttachment, EvidenceAudit, EvidencePin,
+    EvidenceRecord, EvidenceVerdict, Finding, FindingDisposition, FindingSettlement,
+    FindingSeverity, FindingStage, MigrationEventSummary, PinnedSpec, PlanReview, PlanVerdict,
+    PlanVerdictError, PolicySnapshot, PreservationEvent, PreservationEventType, PreservationObject,
+    PreservationOutcome, ProofLevel, ProvenanceRef, ReferenceWaiver, Reopen, ReportFormat,
+    ReportOutcome, Review, ReviewArtifact, ReviewOutcome, ReviewPins, Run, RunLineage, RunStatus,
+    Scenario, ScenarioDecision, ScenarioState, ScenarioStep, SettledReference, SettledTarget,
+    SkillSnapshot, StatusOverride, StatusReason, StepOrigin, StrategyItem,
     StrategyPromotionApproval, StrategyRef, StrategyRollbackApproval, Subject, SubjectStatus, Task,
     TaskStatus, Trajectory, VerifyVerdict, WaivedViolation, WorkflowEvent, WorkflowEventKind,
 };

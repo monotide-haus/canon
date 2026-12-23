@@ -94,3 +94,16 @@ Feature: tier storage
     Then the stale digest exits 2 with PLAN_STALE
     And the other three exit 2 as usage errors, the kind one listing run and trajectory as the only kinds
     And no record was deleted and the tree is unchanged
+
+  # canon: {"schema":1,"at":"2026-12-23T04:45:15Z","actor":{"agent_id":"canon-owner"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-61-6-small-fixes.F5
+  @tier.storage.18
+  Scenario: A review directory that cannot be listed is refused by its cause and named
+    Given a ledger whose review directory may not be listed
+    When a plan review and a finding are recorded, and canon gate check, canon query --kind review and canon export --kind review run
+    Then export is refused with RETENTION_STORE_DENIED and the others with REPO_DENIED
+    And each message names the review directory
+    And canon purge over a trajectory directory that may not be listed is refused with RETENTION_STORE_DENIED naming it
+    And a directory the system fails to list for another reason is REPO_UNAVAILABLE, naming it

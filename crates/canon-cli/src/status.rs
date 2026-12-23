@@ -176,6 +176,10 @@ pub struct StatusReport {
     pub status_version: u32,
     pub canon_version: &'static str,
     pub policy: PolicyStatus,
+    /// Advisory mode (0.62): on or off, its date and its reason. `canon status` itself fills it; absent for a policy
+    /// without the `advisory` key.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub advisory_mode: Option<crate::advisory::AdvisoryState>,
     /// One line per condition that makes the counts below incomplete or
     /// the gate weaker than it looks.
     pub warnings: Vec<String>,
@@ -241,8 +245,9 @@ pub struct StatusReport {
 }
 
 impl Report for StatusReport {
+    /// 1.2 (0.62): the optional `storage.recordsBranch`, `storage.unmerged`, `danglingReferences.settled` and `advisoryMode`;
     /// 1.1 (0.51): the optional `storage`.
-    const SCHEMA_VERSION: &'static str = "1.1";
+    const SCHEMA_VERSION: &'static str = "1.2";
 }
 
 /// Where the records are kept (0.51).
@@ -254,21 +259,56 @@ pub struct StatusStorage {
     /// Remote mode: the local copy of the records, absent before it is made.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub copy: Option<crate::remote::ops::CopyState>,
+    /// Remote mode: the records branch this report reads (0.62).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub records_branch: Option<String>,
+    /// Remote mode: the other records branches with records the default branch does not have (0.62): their names and the
+    /// changes, not their records. Read them with `canon status --branch <branch>`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unmerged: Vec<UnmergedBranch>,
+}
+
+/// A records branch with unmerged records (0.62).
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct UnmergedBranch {
+    pub branch: String,
+    /// The changes its unmerged records name.
+    pub changes: Vec<String>,
 }
 
 impl StatusStorage {
     /// The storage of the repository at `repo`; `None` when canon.yaml cannot be read.
     fn of(repo: &Path) -> Option<Self> {
-        match crate::remote::settings(repo).ok()? {
-            None => Some(Self {
+        if crate::remote::settings(repo).ok()?.is_none() {
+            return Some(Self {
                 mode: "local",
                 copy: None,
-            }),
-            Some(_) => Some(Self {
-                mode: "remote",
-                copy: crate::remote::ops::copy_state(repo).map(|(copy, ..)| copy),
-            }),
+                records_branch: None,
+                unmerged: Vec::new(),
+            });
         }
+        let (copy, records_branch) = crate::remote::ops::copy_state(repo)
+            .map_or((None, None), |(copy, branch, _)| (Some(copy), branch));
+        let records = crate::remote::copy::Copy::new(repo, None);
+        let unmerged = copy
+            .as_ref()
+            .and_then(|_| records.default_branch())
+            .and_then(|default| crate::remote::choose::unmerged_changes(&records, &default).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(branch, _)| records_branch.as_ref() != Some(branch))
+            .map(|(branch, changes)| UnmergedBranch {
+                branch,
+                changes: changes.into_iter().collect(),
+            })
+            .collect();
+        Some(Self {
+            mode: "remote",
+            copy,
+            records_branch,
+            unmerged,
+        })
     }
 }
 
@@ -960,6 +1000,9 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
             });
             let mut report = finish(repo, &policy, warnings, Vec::new(), Vec::new(), None, next);
             report.examined = false;
+            report.advisory_mode = whole
+                .then(|| crate::advisory::mode(repo, Utc::now()))
+                .and_then(|mode| crate::advisory::AdvisoryState::of(&mode));
             return report;
         }
     };
@@ -970,6 +1013,10 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
         crate::set_aside::attach(&mut ctx);
     }
     crate::brief_findings::attach(&mut ctx);
+    let code_tree = crate::reverify::CodeTreeMemo::lazy();
+    let advisory_mode = whole
+        .then(|| advisory_state(repo, &mut ctx, &code_tree))
+        .flatten();
     if ctx.set_aside.history_unavailable() {
         warnings.push(Warning::new(
             "CHANGE_HISTORY_MISSING",
@@ -1032,7 +1079,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     let roots: Vec<ProjectId> = spec_roots.iter().map(|r| r.id.clone()).collect();
     let flow_changes = crate::brief_check::FlowChangesIndex::lazy();
     let derived = Derived {
-        code_tree: crate::reverify::CodeTreeMemo::lazy(),
+        code_tree,
         flow_changes: &flow_changes,
         workflows: crate::workflow::record::Workflows::lazy(repo, ctx.records(), &flow_changes),
         flow_scenarios: crate::brief_check::FlowScenarios::lazy(repo, &ctx.scenario_states),
@@ -1148,7 +1195,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
             .map(|s| s.scenario_id.as_str().to_string())
             .collect();
         warnings.splice(unread_at..unread_at, unread_records(&ctx, whole));
-        return finish(
+        let mut report = finish(
             repo,
             &ctx.policy,
             warnings,
@@ -1157,6 +1204,8 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
             audits,
             next,
         );
+        report.advisory_mode = advisory_mode;
+        return report;
     }
 
     // ── next: global rules ──
@@ -1316,6 +1365,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
         audits,
         next,
     );
+    report.advisory_mode = advisory_mode;
     report.dangling_references = dangling_references;
     report.roadmap = crate::roadmap::status_summary(repo, &ctx);
     for (range, id) in owners {
@@ -1326,6 +1376,31 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     report.scenario_owner = scenario_owner;
     report.change_subjects = change_subjects;
     report
+}
+
+/// Advisory mode as `canon status` reports it; `None` for a policy without the key. In the last days of the mode it counts
+/// what blocks after it, the process problems `canon gate check` warns of now: only then are the gate's checks run here.
+fn advisory_state(
+    repo: &Path,
+    ctx: &mut GateContext,
+    code_tree: &crate::reverify::CodeTreeMemo,
+) -> Option<crate::advisory::AdvisoryState> {
+    let mode = crate::advisory::mode(repo, ctx.now);
+    let mut state = crate::advisory::AdvisoryState::of(&mode)?;
+    if let crate::advisory::Mode::On(on) = &mode {
+        if on.is_ending(ctx.now) {
+            ctx.code_tree = code_tree.get(repo).map(str::to_string);
+            let found = crate::gate::collect_violations(repo, ctx, code_tree, false, None, None);
+            state.ending = on.ending(
+                ctx.now,
+                found
+                    .iter()
+                    .filter(|violation| violation.is_process())
+                    .map(canon_gate::Violation::line),
+            );
+        }
+    }
+    Some(state)
 }
 
 /// The warnings about record files that are not counted: named by the 0.29 rule, or not readable. `whole` adds those of
@@ -1383,6 +1458,7 @@ fn finish(
             spec_coverage: spec_coverage_surface(policy),
             level: crate::policy_level::detect(repo, policy),
         },
+        advisory_mode: None,
         warnings: warnings
             .iter()
             .map(|warning| warning.message.clone())
@@ -1885,13 +1961,9 @@ fn brief_with_findings(
             subject.status,
             SubjectStatus::Building | SubjectStatus::Verifying | SubjectStatus::Shipped
         );
-        if let Some((counts, rules)) = crate::brief_check::status_report(
-            repo,
-            &ctx.change_states,
-            &derived.flow_scenarios,
-            change,
-            building,
-        ) {
+        if let Some((counts, rules)) =
+            crate::brief_check::status_report(repo, ctx, &derived.flow_scenarios, change, building)
+        {
             brief.findings = Some(counts);
             brief.advisory_rules = rules;
         }
@@ -2581,6 +2653,21 @@ fn subject_steps(
 pub fn render(report: &StatusReport) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "canon {}", report.canon_version);
+    let unmerged = report.storage.iter().flat_map(|storage| &storage.unmerged);
+    for (index, other) in unmerged.enumerate() {
+        if index == 0 {
+            let _ = writeln!(
+                out,
+                "unmerged records on other branches (read them with `canon status --branch <branch>`):"
+            );
+        }
+        let _ = writeln!(
+            out,
+            "  {}: {}",
+            other.branch,
+            list_or(&other.changes, "<no change named>")
+        );
+    }
     match (&report.policy.present, &report.policy.spec_coverage) {
         (false, _) => {
             let _ = writeln!(out, "policy: absent");
@@ -2660,6 +2747,15 @@ pub fn render(report: &StatusReport) -> String {
             }
         }
     }
+    if let Some(mode) = &report.advisory_mode {
+        let _ = writeln!(out, "{}", mode.line());
+        if let Some(ending) = &mode.ending {
+            let _ = writeln!(out, "  {}", ending.line());
+            for item in &ending.items {
+                let _ = writeln!(out, "    {item}");
+            }
+        }
+    }
     for warning in &report.warnings {
         let _ = writeln!(out, "warning: {warning}");
     }
@@ -2677,6 +2773,18 @@ pub fn render(report: &StatusReport) -> String {
         let _ = writeln!(
             out,
             "dangling references: {count} point at a source nothing committed holds ({kinds})"
+        );
+    }
+    if let Some(settled) = report
+        .dangling_references
+        .as_ref()
+        .and_then(|summary| summary.settled.as_ref())
+    {
+        let _ = writeln!(
+            out,
+            "settled references: {} to a lost source, settled with a reason ({})",
+            settled.count,
+            settled.describe()
         );
     }
     if let Some(retired) = report

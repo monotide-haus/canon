@@ -61,6 +61,10 @@ bytes no longer match the approved digest, or the approval cannot be read,
 the gate fails closed: the violation is reported and the exit is `1` (see
 `canon-policy`).
 
+Under advisory mode (0.62, `advisory:` in the approved policy; see `canon-policy`) a process problem is a warning until the mode's
+date: the first line says so, `data.warnings` lists them and `data.advisoryMode` holds the date, the reason and the count. Integrity and
+authority problems fail the check as ever.
+
 On a repository that still holds 0.27 canon state, `canon gate check` (like
 `canon status` and `canon context`) warns and puts `canon migrate --json`
 first in `meta.next`: run `canon migrate` (a preview), then `canon migrate
@@ -304,7 +308,7 @@ outside git or with no commit). While that tree is the current code tree the
 chore changed no code since it was approved, so it asks for no evidence at
 all, whatever tree each scenario's latest evidence is on, and `status` says so
 on its line; its change-level review is still asked, and it must be a review of
-this code (the review records the code tree it saw): a brief edited after the
+this code (the review records the code tree it saw): a brief whose contract was edited after the
 approval needs a new review, and so does a review of other code, as when the
 same brief is approved again over code that came after the review. An approval
 with no recorded tree (written before 0.37) follows the rule above.
@@ -331,10 +335,11 @@ list is malformed, so that scenario follows the rule above; both are warned.
 `canon briefs approve` records the policy approval in its own call when the
 policy has no approval or its approval names another digest. An approval of
 the policy's current bytes is kept byte for byte, whoever approves the brief,
-and an approval file that does not read refuses the brief approval
-(`POLICY_APPROVAL_CORRUPT`, `POLICY_APPROVAL_DENIED` or
-`POLICY_APPROVAL_UNAVAILABLE`) with nothing written: restore it from git or have
-the human run `canon policy approve`. It records no policy approval when
+and an approval file that does not read refuses the brief approval, delegated or
+not, with nothing written: `POLICY_APPROVAL_DENIED` (restore read permission and
+run it again; the approval on file may still stand),
+`POLICY_APPROVAL_UNAVAILABLE` (run it again) or `POLICY_APPROVAL_CORRUPT`
+(restore it from git or have the human run `canon policy approve`). It records no policy approval when
 the policy's `code_scopes` differs from the last approved policy's: then it
 approves the brief only, leaves the policy approval stale (the gate fails closed
 until a human reads the scopes and runs `canon policy approve`) and names the
@@ -429,7 +434,7 @@ human and asks, and builds nothing for that scope until the human answers.
 refuses (exit `2`, nothing staged or stored) while a subject the record
 attests for has an enforced, unapproved brief: a change the record
 answers to (below) has a canon `.canon/changes/<change>/brief.md` with no `Approved:`
-line, was edited after its approval (`BRIEF_APPROVAL_STALE`), or
+line, had its contract edited after its approval (`BRIEF_APPROVAL_STALE`), or
 there is a canon `brief.md` (a pointer brief with a `Source:` line, for a change from an external plan) that holds no approval (the
 check `canon status` and the ship guard use; see
 `canon-subject`; which changes a scenario answers to is scoped by its `@flow:<change>.<F-id>` tags, described there). The subjects are the scenario's `@subject` owner for
@@ -497,10 +502,10 @@ The waiver lasts only until the subject's next status write.
 is not approved (a change the subject answers for, that is one a scenario of
 the subject is tagged `@flow:<change>.*` for, one with an `Approved:` line,
 or a chore, has a canon
-`brief.md` with no `Approved:` line or one the brief's text no longer
+`brief.md` with no `Approved:` line or one the brief's contract no longer
 matches, or an external `proposal.md` and no canon `brief.md` yet;
 see `canon-subject`), as an `unreviewed-promotion` naming
-the subject, and while `canon briefs check` has structure blockers or a
+the subject, and while `canon briefs check` has blockers or a
 flow step has no scenario or no failure scenario (the coverage rules gate
 shipping, never approval). With no brief to answer it prints an advisory
 and does not refuse. Like the evidence refusal above, it is a backstop:
@@ -672,8 +677,8 @@ outside the repo or oversized is refused (`EVIDENCE_BINDING_NOT_FOUND`,
 A claimed `faithful` verdict over a failed case or a fabrication marker in
 `--summary` refuses the whole batch, and nothing is written. A brief is
 judged per scenario, as a single add judges it: a scenario whose own brief
-is not approved (`BRIEF_APPROVAL_REQUIRED`), changed after its approval
-(`BRIEF_APPROVAL_STALE`) or in the 0.30 format (`BRIEF_MIGRATION_REQUIRED`,
+is not approved (`BRIEF_APPROVAL_REQUIRED`), had its contract changed after its
+approval (`BRIEF_APPROVAL_STALE`) or in the 0.30 format (`BRIEF_MIGRATION_REQUIRED`,
 which `--override-reason` does not waive) is skipped, and the others are
 recorded. The batch exits 0, `data.briefSkipped[]` lists each skipped
 scenario with its briefs (`change`, `subject`, `code`) and each one has a
@@ -994,6 +999,8 @@ exits `2` with the blocking violation on stderr. After a flip, the plan
 source is re-ingested so the record store's task status agrees with the
 checkbox (`canon query --kind task` reads `done`); a failed re-ingest is
 a stderr warning naming `canon ingest-plans`, never a failed flip.
+Under advisory mode (see `canon-policy`) a task with no passing evidence is checked with a warning, and its line says
+`advisory mode until <date>: no passing evidence`; a fabricated note is refused as ever.
 The success line is `canon tasks done: <task_id> flipped — written
 directly; nothing to promote`. An already-`[x]` row is an idempotent no-op (exit `0`). An unknown
 `task_id` is reported (exit `1`).
