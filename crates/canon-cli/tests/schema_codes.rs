@@ -222,6 +222,11 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // `CHANGED_CODE`, picked by `evidence add`'s brief refusal.
     ("brief.rs", &["evidence add", "evidence audit"]),
     ("brief_approve.rs", &["briefs approve"]),
+    // `write_failed` and `not_found`: the writers of a change's own files.
+    (
+        "change_read.rs",
+        &["changes link", "changes unlink", "files put"],
+    ),
     // `required_now`: the refusal of a `canon.yaml` that cannot be read or parsed, made through `bind` and `Judge::new`. A
     // caller that only words it (`status`, `migrate`, the gate) gives no code.
     (
@@ -276,7 +281,12 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("divergence.rs", &["divergences"]),
     ("evidence.rs", &["evidence add", "evidence audit"]),
     ("finding.rs", &["findings create", "findings close"]),
+    ("files.rs", &["files put"]),
     ("finding_settle.rs", &["findings settle"]),
+    // A record that does not read: the writers of links, and `changes list` through the pull request it asks about.
+    ("links.rs", &["changes link", "changes unlink"]),
+    ("write_log.rs", &["changes link", "changes unlink"]),
+    ("texts.rs", &["texts update"]),
     // `COMMIT_REQUIRED`: `git_rev::bind` refuses the leaves that take a commit option (`--rev`, `--resolution-rev`, `--introduced-rev`).
     (
         "git_rev.rs",
