@@ -35,6 +35,7 @@ export interface Brief {
   subjects: string[];
   brief: string;
   text: string;
+  /** The hex of the contract digest of `text`, which the approval sends back. */
   sha256: string;
   language: string;
   languageSource?: string;
@@ -208,7 +209,7 @@ export function selectionText(count: number): string {
 }
 
 /** The `POST /api/briefs/approve` body: one name and answer, and for each
- * selected brief its change id and the sha256 of the file this page read. */
+ * selected brief its change id and the `sha256` the list gave for it. */
 export function approvalRequest(
   selected: Pick<Brief, "changeId" | "sha256">[],
   by: string,

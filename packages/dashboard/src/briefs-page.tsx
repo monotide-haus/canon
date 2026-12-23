@@ -21,8 +21,8 @@ import {
 
 // The briefs page: the changes whose brief awaits the human, and the form
 // that records the approval of every selected brief through one `POST
-// /api/briefs/approve`, each bound to the sha256 of the brief file this page
-// rendered. The name and the answer are typed once, here and nowhere else:
+// /api/briefs/approve`, each bound to the contract digest of the brief this
+// page rendered. The name and the answer are typed once, here and nowhere else:
 // never prefilled, never stored.
 
 export interface ApiError {
