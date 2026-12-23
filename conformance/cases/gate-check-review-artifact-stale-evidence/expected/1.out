@@ -1,7 +1,7 @@
 canon gate check: 1 violation(s)
 
 stale-evidence (1):
-  stale-evidence cart.add.01 — review by `reviewer-2` (actor `reviewer-2`, <ts>) bound file `reports/cart-badge.png` recorded sha256 98480205986e97b7aebbc23224203c1dc96c32eeacf9237258980f436c985b79; stored blob .canon/artifacts/sha256/98480205986e97b7aebbc23224203c1dc96c32eeacf9237258980f436c985b79: missing; working tree: deb41f476eb9a61b0e76c62158ea0b9b1c94acb29f95a0f191a851593210b25d — the bound bytes are gone, look again and re-record the review with `canon reviews scenario <SCENARIO_ID> --artifact <path>` (or `canon reviews change <CHANGE_ID> --artifact <path>`)
+  stale-evidence cart.add.01 — review by `reviewer-2` (actor `reviewer-2`, <ts>) bound file `reports/cart-badge.png` recorded sha256 98480205; stored blob .canon/artifacts/sha256/98480205986e97b7aebbc23224203c1dc96c32eeacf9237258980f436c985b79: missing; working tree: deb41f47 — the bound bytes are gone, look again and re-record the review with `canon reviews scenario <SCENARIO_ID> --artifact <path>` (or `canon reviews change <CHANGE_ID> --artifact <path>`)
 
 advisory: spec_coverage is off — 2 scenario(s) are not checked for evidence; see .canon/policy.yaml
 

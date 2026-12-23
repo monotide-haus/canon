@@ -1470,6 +1470,17 @@ pub fn run_move(
             && canon_gate::review_gate::brief_review_step(v).is_none()
     });
     waivable.extend(brief_gap.iter().map(|gap| gap.violation.clone()));
+    // A brief edited after its approval (0.62.2) stops neither move: the record names it.
+    let carried: Vec<crate::brief::Carried> = match &gate_context {
+        Some(ctx) if ships || reopens => judged
+            .iter()
+            .filter_map(|change| {
+                crate::brief::brief_of(&repo, states, &subject, std::slice::from_ref(change))
+            })
+            .filter_map(|brief| crate::brief::carried(ctx, &brief))
+            .collect(),
+        _ => Vec::new(),
+    };
 
     // Advisory mode (0.62): the move is made when only process reasons stand against it. One reason of another kind
     // refuses it with every reason named, as without the mode. What `--override-reason` waives stays an override.
@@ -1645,11 +1656,13 @@ pub fn run_move(
     subject.envelope.authority = Some(crate::authority::for_policy(&repo));
     // The mark is this move's own, as the waiver is: an earlier one never carries over.
     subject.envelope.advisory = tolerance.mark();
+    subject.approval_carried = carried.iter().map(|carried| carried.note.clone()).collect();
     // Every refusal is behind us: the refresh this writer owes (`effectNote`) happens now, with the write it belongs to.
     crate::inventory::refresh_stale_index(&repo, "canon subjects move");
     match registry.persist(&subject) {
         Ok(_) => {
             tolerance.say("canon subjects move");
+            crate::brief::say_carried("canon subjects move", &carried);
             let pending: Vec<crate::json_out::Warning> = pending_note
                 .iter()
                 .map(|note| crate::json_out::Warning::new("BRIEF_DRAFT_PENDING", note.clone()))

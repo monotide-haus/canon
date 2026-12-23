@@ -39,6 +39,13 @@
         }
       ]
     },
+    "approval_carried": {
+      "description": "The briefs edited after their approval while this was recorded (0.62.2): the code, the change and what changed.\nSkipped when empty, and an older canon ignores it.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PassedRefusal"
+      }
+    },
     "at": {
       "type": "string",
       "format": "date-time"

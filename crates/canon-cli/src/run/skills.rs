@@ -458,7 +458,7 @@ fn run_skills_get(id: Option<&str>, full: bool, json: bool) -> ExitCode {
             },
         );
     } else {
-        print!("{text}");
+        std::print!("{text}");
     }
     ExitCode::SUCCESS
 }

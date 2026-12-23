@@ -22,11 +22,18 @@ export default defineConfig({
           href: "https://github.com/monotide-haus/canon",
         },
       ],
-      // rhei-ui's colour roles, Starlight's names set to them, then the element overrides.
+      // rhei-ui's colour roles, Starlight's names set to them, the element overrides, then motion.
       customCss: [
         "@rhodeve/rhei-ui/themes/tide.css",
         "./src/styles/starlight.css",
         "./src/styles/theme.css",
+        "./src/styles/motion.css",
+      ],
+      // Asks for a cross-fade to the next page (styles/motion.css), and draws a page only once its
+      // header, sidebar and title are read, so the fade never lands on half of one.
+      head: [
+        { tag: "style", content: "@view-transition { navigation: auto; }" },
+        { tag: "link", attrs: { rel: "expect", href: "#_top", blocking: "render" } },
       ],
       components: {
         ThemeProvider: "./src/components/ThemeProvider.astro",

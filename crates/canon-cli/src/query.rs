@@ -833,6 +833,8 @@ pub fn format_human_with_sensitive(outcome: &QueryOutcome, _include_sensitive: b
         let id = canon_store::partition::resolve_partition(outcome.kind, &raw.0)
             .map_or_else(|_| "-".to_string(), |p| p.natural_key);
         let digest = canon_store::partition::content_digest(&raw.0);
+        // Shortened before the column is padded to its width.
+        let id = crate::short::text(&id);
         out.push_str(&format!("{:<30} {:<30} {}", at.to_rfc3339(), id, digest));
         if let Some(ReferenceCheck::Scanned(scan)) = &outcome.references {
             for reference in scan
@@ -1452,6 +1454,7 @@ pub fn format_human_with_overlay_and_sensitive(
                 }
             },
         );
+        let id = crate::short::text(&id);
         out.push_str(&format!(
             "{:<30} {:<30} {:<16} {}\n",
             at.to_rfc3339(),

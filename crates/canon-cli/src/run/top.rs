@@ -646,7 +646,7 @@ pub(crate) fn run_completion(shell: crate::cli::CompletionShell, json: bool) -> 
     if json {
         crate::json_out::data("completion", &report);
     } else {
-        print!("{}", report.script);
+        std::print!("{}", report.script);
     }
     ExitCode::SUCCESS
 }

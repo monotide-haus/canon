@@ -790,9 +790,9 @@ fn brief_contract_23_the_page_approves_a_brief_whose_materials_changed_since_it_
     assert_eq!(reply.code, 200, "{}", reply.body);
 }
 
-/// brief.contract.24: an approved brief comes back to the page only when its contract changes.
+/// brief.contract.24: an approved brief comes back to the page only when an edit is asked again.
 #[test]
-fn brief_contract_24_an_approved_brief_returns_to_the_page_only_after_a_contract_edit() {
+fn brief_contract_24_an_approved_brief_returns_to_the_page_only_when_it_is_asked_again() {
     let dir = repo_with_briefs();
     let live = serve(dir.path());
     let path = brief_path(dir.path(), "settled");
@@ -807,6 +807,9 @@ fn brief_contract_24_an_approved_brief_returns_to_the_page_only_after_a_contract
     std::fs::write(&path, approved.replace("# Settled change", "# Renamed")).unwrap();
     assert!(!pending(&live));
     std::fs::write(&path, approved.replace("thirty seconds", "sixty seconds")).unwrap();
+    assert!(!pending(&live), "the approval holds past a corrected step");
+    let other_scope = approved.replace("Social sign-in.", "Social sign-in, later.");
+    std::fs::write(&path, other_scope).unwrap();
     assert_eq!(brief_of(&live, "settled")["changedSinceApproval"], true);
 }
 

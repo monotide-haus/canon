@@ -603,8 +603,8 @@ Feature: evidence add
   @case:failure
   @flow:canon-0-62-brief-contract-digest.F2
   @evidence.add.101
-  Scenario: A subject whose only change is unapproved, or whose approved contract was edited, still refuses evidence
-    Given a verifying subject whose only change has a brief.md with no "Approved:" line, or an approved one with a contract section edited since
+  Scenario: A subject whose only change is unapproved, or whose approved scope was edited, still refuses evidence
+    Given a verifying subject whose only change has a brief.md with no "Approved:" line, or one a person approved with its Out of scope edited since
     When evidence is added for an untagged scenario and for one tagged @flow: with that change
     Then each add exits 2 with BRIEF_APPROVAL_REQUIRED, or BRIEF_APPROVAL_STALE for the edited approval, naming that brief.md
 
@@ -808,7 +808,7 @@ Feature: evidence add
   @flow:canon-0-62-brief-contract-digest.F2
   @evidence.add.123
   Scenario: A tagged scenario's evidence waits only for its tagged changes and a scenario whose tag was removed reads as untagged
-    Given a building subject owning a scenario tagged @flow:a.F1 and another tagged @flow:b.F1, with a approved and a contract section of b's brief edited after its approval
+    Given a building subject owning a scenario tagged @flow:a.F1 and another tagged @flow:b.F1, with a approved and the Out of scope of b's brief edited after a person approved it
     When evidence is added for each scenario
     Then the scenario tagged for a is attested and the one tagged for b is refused BRIEF_APPROVAL_STALE naming b's brief.md
     And a scenario whose tags were removed is read as untagged and answers to every approved change instead
@@ -819,8 +819,8 @@ Feature: evidence add
   @flow:canon-0-31-loop.F3
   @flow:canon-0-62-brief-contract-digest.F2
   @evidence.add.124
-  Scenario: An untagged scenario's evidence is refused when the contract of an approved governing change was edited since its approval
-    Given a building subject owning a scenario with no @flow tag, adopting an approved change whose brief had a contract section edited after its approval
+  Scenario: An untagged scenario's evidence is refused when the scope a person approved of a governing change was edited since
+    Given a building subject owning a scenario with no @flow tag, adopting a change a person approved whose brief had its Out of scope edited afterwards
     When evidence is added for that scenario
     Then it exits 2 with BRIEF_APPROVAL_STALE naming that brief.md and nothing is staged
     And once the brief is approved again the same add succeeds
@@ -901,7 +901,7 @@ Feature: evidence add
   @flow:canon-0-62-brief-contract-digest.F2
   @evidence.add.129
   Scenario: The skip reason follows the brief and a rerun after approval records the rest
-    Given the same subject whose unapproved brief is approved and then edited in a contract section, reopened, or rewritten in the 0.30 format
+    Given the same subject whose unapproved brief is approved by a person and then edited in its Out of scope, reopened, or rewritten in the 0.30 format
     When evidence add-all runs
     Then the skip code is BRIEF_APPROVAL_STALE, BRIEF_APPROVAL_REQUIRED and BRIEF_MIGRATION_REQUIRED, and --override-reason does not waive the last
     And the BRIEF_APPROVAL_STALE skip names the section that changed

@@ -211,7 +211,7 @@ fn a_stored_blob_keeps_a_rewritten_report_provable_and_a_lost_one_is_stale_evide
         "{out}"
     );
     assert!(
-        out.contains(&sha(v1)) && out.contains(&sha(v3)),
+        out.contains(&sha(v1)[..8]) && out.contains(&sha(v3)[..8]),
         "names the path and both digests: {out}"
     );
 }
@@ -242,7 +242,7 @@ fn gate_check_24_an_altered_stored_blob_is_stale_evidence_naming_the_blobs_actua
         .find(|l| l.contains("stale-evidence game.run.01"))
         .unwrap_or_else(|| panic!("no stale-evidence line:\n{out}"));
     assert!(
-        line.contains(&sha(tampered)),
+        line.contains(&sha(tampered)[..8]),
         "names the blob's actual digest: {line}"
     );
 }

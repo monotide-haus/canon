@@ -451,8 +451,8 @@ ids); the human step comes after it. A policy that no longer matches its approva
    (`.canon/policy.yaml`, written by `canon init`), which is what the gate
    grades the work against.
    - **Show.** `canon briefs get <slug> --body` prints the brief file's bytes
-     as they are and, as its last line, `digest: sha256:<hex>`, the value
-     `briefs approve` records. Send that output to the human's own view; never
+     as they are and, as its last line, `digest: <8 hex digits>`, the short form
+     of the value `briefs approve` records. Send that output to the human's own view; never
      retype or paraphrase the brief into the conversation. In omp, redirect it
      to `out://` (`canon briefs get add-login --body > out://add-login`).
      `out://` is off for subagents and non-TUI sessions (the redirect then
@@ -480,9 +480,9 @@ ids); the human step comes after it. A policy that no longer matches its approva
 5. **Record the answer you were given.** Run `briefs approve` with the relay
    option: `canon briefs approve add-login --approver <their name> --note "<their
    answer, as they gave it>" --relayed-via <ask|AskUserQuestion|chat> --relay-ref <source> --actor
-   <your actor id> --digest add-login=<the digest you showed>` (several slugs:
-   one `--digest <slug>=<digest>` each, one answer for all, nothing written if
-   any is refused). `--actor` may be `CANON_ACTOR` instead. The record keeps
+   <your actor id>` (several slugs take one answer, nothing written if any is
+   refused; canon takes each brief as `briefs get --body` showed it, so there is
+   no digest to copy). `--actor` may be `CANON_ACTOR` instead. The record keeps
    their name and words and says that you, with your role and actor, recorded
    them through that tool: the `Approved:` line gains `(relayed by <role>
    <actor> via <tool>)`, which is outside the digest, and `status`, `brief
@@ -509,10 +509,13 @@ ids); the human step comes after it. A policy that no longer matches its approva
    and every section the repository requires, `## Materials` apart. Materials,
    the title, the frontmatter, the one `Source:` line above the first section,
    blank lines, wrapping and repeated spaces are outside it: editing them keeps
-   the approval and its plan review. Any other edit voids it
-   (`BRIEF_APPROVAL_STALE`, naming the sections): it needs a new answer, shown
-   and asked again, and a new `briefs approve`. A follow-up that adds or changes
-   a step of the brief is a scope change and needs a new answer.
+   the approval and its plan review. The approval holds until the change ends:
+   any other edit is a warning (`BRIEF_APPROVAL_STALE`, naming the sections) that
+   the records written meanwhile keep. Correct a number or tell a step more
+   exactly without asking. Two edits need a new answer, shown and asked again,
+   and a new `briefs approve`: of the User flow, the Out of scope or the kind of
+   a brief a person approved with their own answer, and a risk marked in
+   `touches` after a delegated approval that keeps it for a person.
 
 When the owner delegated the approval (`delegation:` in the approved policy; `canon status` and `canon briefs get` say so), a clean
 brief does not wait for a human: an independent reviewer records a plan review (`canon reviews brief`), and on `revise` or an open
@@ -613,7 +616,7 @@ old column, delete the old format) in its own later change.
 |---|---|
 | "The human is unavailable; I will assume the approval." | Never. Show the brief and ask; without an explicit answer nothing is recorded and nothing is built. Put open questions into Questions and assumptions. |
 | "This could change policy, but I will decide it." | Anything that could change policy goes to the questions. |
-| "A small follow-up needs no new answer." | A follow-up that adds or changes a flow step is a scope change and needs a new answer and a new `briefs approve`. |
+| "A small follow-up needs no new answer." | A corrected detail does not. A follow-up that adds or changes a flow step of a brief a person approved is a scope change and needs a new answer and a new `briefs approve`. |
 | "This migration is just a chore." | Data, interface or output changes are feature changes. |
 | "Put the file and line in the brief so nobody has to look." | Paths rot; describe behavior. |
 

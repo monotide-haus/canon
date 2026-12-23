@@ -244,7 +244,11 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
             }
             fail(error, &label)
         }
-        Ok(atip::Received::One(request)) => {
+        Ok(atip::Received::One(mut request)) => {
+            // A short number stands for the long id from here on (ATIP-0056).
+            if let Err(error) = crate::short::expand(&operation, &mut request) {
+                return fail(error, &label);
+            }
             crate::call::record(&operation, &request);
             Read::One(
                 std::iter::once(program)
@@ -396,11 +400,17 @@ pub const BATCH_WORKER: &str = "--batch-worker";
 /// The process of a batch: asks the batch command for one command line after another and answers each with `answer`, as a
 /// call of its own, until one fails (its exit status is then that element's) or none is left. On stdout a NUL byte asks
 /// for the next line, and one ends the answer of each element that succeeded ([`Worker`]); no JSON document holds one. The
-/// batch command sends a line only when asked, so with it gone no further element starts.
+/// batch command sends a line only when asked, so with it gone no further element starts. The elements share one seeded
+/// index ([`crate::git_rev::keep_code_index`]), removed when this returns.
 pub fn serve_batch(answer: impl Fn(Vec<OsString>) -> ExitCode) -> ExitCode {
+    let _index = crate::git_rev::keep_code_index();
+    // A batch command that is gone must not end this process by SIGPIPE: it returns, and what it holds is removed.
     let mark = || {
+        crate::run::entry::set_sigpipe(false);
         let mut out = std::io::stdout().lock();
-        out.write_all(b"\0").and_then(|()| out.flush())
+        let marked = out.write_all(b"\0").and_then(|()| out.flush());
+        crate::run::entry::set_sigpipe(true);
+        marked
     };
     let mut order = String::new();
     loop {

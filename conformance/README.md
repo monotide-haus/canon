@@ -87,6 +87,10 @@ rewritten, so anything a consumer could parse is compared exactly:
    ledger records a run read, which carry the time they were written, so it
    differs between two runs of the same case; its files are compared exactly.
 
+7. **Short numbers of ids** — after the rules above, the first 8 hex digits of
+   the SHA-256 of every ULID written under the case repo's `.canon/` → `<short>`:
+   what a text answer shows of an id is as random as the id.
+
 A plain date, a full Git SHA, a task id, or any other value is never
 normalized. If a new case needs another rule, that is a change to this list
 and to `conformance.rs` together, reviewed as a contract change.

@@ -37,7 +37,7 @@ a feature, a one-line request included. A human is needed once per scope:
   approves the brief and the policy, `.canon/policy.yaml`, which is what
   the gate grades the work against. The human may also approve it on the `canon dashboard` briefs page; you never use that form.
   1. **Show** with `canon briefs get <slug> --body`: the brief file's bytes and,
-     last, `digest: sha256:<hex>`. Send it to the human's own view without
+     last, `digest: <8 hex digits>`. Send it to the human's own view without
      retyping it (omp: redirect it to `out://`, which is off for subagents and
      non-TUI sessions and caps at 64 KiB; there, and in a harness with no such
      channel, leave the tool output visible). A subagent has no question tool:
@@ -85,10 +85,14 @@ a feature, a one-line request included. A human is needed once per scope:
   waivable); stop and ask the human. An approval binds the brief's contract,
   its kind and decision sections: `## Materials`, the title, the frontmatter and
   the one `Source:` line above the first section are outside it, and so are
-  wrapping and blank lines. A brief whose contract was edited after its
-  approval is not approved (`BRIEF_APPROVAL_STALE`): it needs a new
-  answer. The ship guard and `canon evidence add` refuse an unapproved or
-  stale brief, but those are backstops: the stop itself is at step 1.
+  wrapping and blank lines. An approval holds until its change ends: an edit of
+  the contract afterwards is a warning (`BRIEF_APPROVAL_STALE`, naming the
+  sections), the records written meanwhile say so, and the work goes on. Two
+  edits are asked again: of the User flow, the Out of scope or the kind of a
+  brief a person approved with their own answer (one you relayed included), and
+  a risk marked in `touches` after a delegated approval that keeps it for a
+  person. The ship guard and `canon evidence add` refuse those and an unapproved
+  brief, but they are backstops: the stop itself is at step 1.
 - **Approval is scoped.** Evidence for a scenario tagged `@flow:<change>.<F-id>`
   needs the approval of the changes its tags name only, so a new unapproved
   change on a live subject waits on its own scenarios; an untagged scenario
@@ -368,6 +372,16 @@ canon findings create --input '[{"change":"add-login","round":1,"seq":1,"severit
 
 `--input` never carries `--commit` or `--plan-digest`, and the destructive
 leaves below take one object only.
+
+### Short numbers
+
+A text answer shows a commit or digest as its first 8 hex digits, and a review,
+run, event or strategy id as the first 8 hex of the SHA-256 of the id. Give that
+number back: every command that names one takes 8 or more of those digits and
+records the long value. A number that names several is refused with the
+candidates. `--json` and the records hold the long values. A plan digest, a
+command for git, an id you paste into a file and, outside git, the `digest:`
+line of `briefs get --body` stay whole.
 
 ### Preview, then `--commit`
 
