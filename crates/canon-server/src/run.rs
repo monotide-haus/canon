@@ -901,6 +901,29 @@ impl Operations {
             .map_err(|problem| store_refusal(&problem))
     }
 
+    /// A brief review is often made of the brief alone, so its refusal finishes the call and says which commit to name
+    /// then: the default branch's tip, by its hash.
+    fn finished_brief_review(&self, call: &Invocation<'_>) -> String {
+        let given = |name: &str| match call.input.get(name) {
+            Some(Value::String(value)) => value.clone(),
+            Some(value) => value.to_string(),
+            None => format!("<{name}>"),
+        };
+        let mut hint = format!(
+            "canon reviews brief {} --round {} --verdict {} --actor {} --rev <commit>",
+            given("change"),
+            given("round"),
+            given("verdict"),
+            given("actor"),
+        );
+        // without a tip the call above still says what is missing
+        if let Ok(Some(tip)) = self.code.tip(call.repository) {
+            hint.push_str("; when only the brief was read, take the default branch's tip: --rev ");
+            hint.push_str(&tip);
+        }
+        hint
+    }
+
     /// The commit the call is judged at, with every commit it names in the clone.
     fn commit(&self, call: &Invocation<'_>, facts: &Operation) -> Result<String, atip::Error> {
         let rev = text(&call.input, "rev");
@@ -909,9 +932,13 @@ impl Operations {
         if facts.writes {
             let bound = collection.is_some_and(|name| COMMIT_BOUND.contains(&name));
             if bound && facts.takes_rev && rev.is_none() {
-                return Err(
-                    error("COMMIT_REQUIRED", "name the commit this was made on").field("/rev")
-                );
+                let refused =
+                    error("COMMIT_REQUIRED", "name the commit this was made on").field("/rev");
+                return Err(if call.operation == "reviews.brief" {
+                    refused.hint(atip::Hint::text(self.finished_brief_review(call)))
+                } else {
+                    refused
+                });
             }
             if call.operation == "findings.close"
                 && text(&call.input, "disposition") == Some("fixed")

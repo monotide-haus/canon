@@ -149,7 +149,7 @@ Feature: server front
   @flow:canon-0-63-server.F4
   @server.front.15
   Scenario: A failing gate is never answered as a pass
-    Given an open blocker finding
+    Given a scenario that has no evidence, or an open blocker finding under a policy that asks for review
     When a gate check is asked over HTTP
     Then it is answered as a failure and never as a pass
 
@@ -206,6 +206,7 @@ Feature: server front
     Given a repository the server holds
     When a review, a finding or evidence is written without a commit, or with a commit the code host does not have
     Then each is refused, the first as missing its commit and the second as not found
+    And the refusal of a brief review finishes the call and names the default branch's tip to take when only the brief was read
     And nothing is recorded
     And while the code host does not answer, a record naming a commit the server does not have yet is refused as unavailable, with nothing recorded
 
