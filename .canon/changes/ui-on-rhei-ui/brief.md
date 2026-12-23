@@ -43,7 +43,7 @@ Decisions:
 
 ## User flow
 
-==**Every flow keeps today's behaviour in the new look.**==
+==**Every flow keeps today's behaviour in the new look, except how a table fits a phone and how a long one is drawn and searched.**==
 
 - F1: A user opens Panels, reads the banner, six tables and their notes, and gets the same numbers.
 - F2: The user picks Panels or Briefs and lands where that link led before.
@@ -64,11 +64,15 @@ Step 3: The rhei-ui theme Tide replaces the hand-written colours and follows the
 
 Step 4: Tables, banner and empty state then become rhei-ui parts. The stylesheet covers only the parts in use, and CI fails when that list is stale.
 
-Step 5: Tables show every value whole and scroll sideways under a fixed note. Order, header tooltips, their visible cue and "yes"/"no" stay. An empty value reads `-`.
+Step 5: Tables show every value whole. Order, header tooltips, their visible cue and "yes"/"no" stay. An empty value reads `-`. From 768 px up, a wide table scrolls sideways under a fixed note. Below 768 px, the other columns fold under the one that names the row, each value with its column's name.
 
-Step 6 (failure): rhei-ui's own words would follow the browser's language, so the dashboard fixes them to English.
+Step 6: A table of more than 200 rows draws only the rows in view, so the browser's find no longer reaches the rest. With all 3,000 rows drawn the page took 9.5 s to be ready, against 1.6 s; with 10,000 the tab crashed.
 
-Step 7: The dashboard uses system faces. (failure) A repository check fails when its build output holds a `woff`, `woff2`, `ttf` or `otf` file.
+Step 7: Above such a table a "Find a row" field keeps the rows that contain the typed text, in their order, and says how many are left. (failure) When no row matches, the table says so; clearing the field brings every row back.
+
+Step 8 (failure): rhei-ui's own words would follow the browser's language, so the dashboard fixes them to English.
+
+Step 9: The dashboard uses system faces. (failure) A repository check fails when its build output holds a `woff`, `woff2`, `ttf` or `otf` file.
 
 ### F2 Links
 
@@ -106,7 +110,7 @@ Step 3: A waiver covers a whole file and names its rule, an open issue and an ex
 
 ==**Both packages build, the dashboard's tests pass without losing a checked behaviour, and both lint with 0 colour findings.**== The pull request lists the warnings that remain, the built size before and after, fonts apart, and the released binary's size before and after.
 
-- F1: six panels show rows and notes in both schemes. Failure: in a Korean browser the text is English, no request leaves the app, and a font file in the build output fails the check.
+- F1: six panels show rows and notes in both schemes. At 390 px a row's name and values are read without a sideways scroll, and one task is found among 1,200. Failure: the table says so when no row contains the text. In a Korean browser the text is English, and no request leaves the app. A font file in the build output fails the check.
 - F2: Panels, Briefs, Panels under `canon dashboard` ends on the live snapshot.
 - F3: two briefs are approved with one answer. Failure: `<script>` in a brief shows as text, and Approve waits for an answer.
 - F4: a missing snapshot shows reason and fix. Failure: a load error shows in the banner.
@@ -123,7 +127,7 @@ Step 3: A waiver covers a whole file and names its rule, an open issue and an ex
 ## Out of scope
 
 - Enter and leave animation, a later change. A part's built-in motion comes with it.
-- New data, sorting, filtering or theme switch.
+- New data, sorting, a theme switch, or any filter besides the "Find a row" field of a table of more than 200 rows.
 - A light landing page, a translated dashboard, `rhei audit`.
 
 Approved: journey 2026-12-22T21:34:14Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MAFTQ33BB5GG46EYNPEKC2RF)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAFTQ33BB5GG46EYNPEKC2RF) (code tree 2edcd2fb0ebceea09a7369f68bd5760effe2b8ad) (brief sha256:351bace60a9168d3800abd190a9d950aa98e296b20f207c2207ee20f984aa1dc)
