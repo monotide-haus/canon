@@ -61,7 +61,7 @@ pub struct Identities {
     owners: Vec<String>,
     sign_on: Option<SignOn>,
     approvers: Vec<Approver>,
-    github_actions: bool,
+    github_actions: Option<String>,
     keys: Keys,
 }
 
@@ -77,7 +77,7 @@ impl Identities {
                 .collect(),
             sign_on: config.sign_on.clone(),
             approvers: config.approvers.clone(),
-            github_actions: config.github_actions,
+            github_actions: config.github_actions.clone(),
             keys: Keys::default(),
         }
     }
@@ -131,15 +131,14 @@ impl Identities {
         if token.starts_with(TOKEN_PREFIX) {
             return self.agent(token);
         }
-        if !self.github_actions {
+        let Some(issuer) = &self.github_actions else {
             return Err(unauthenticated(
                 "INVALID",
                 "the token is not one of this server",
             ));
-        }
-        let issuer = oidc::issuer();
+        };
         let expected = Expected {
-            issuer: &issuer,
+            issuer,
             audience: &self.url,
             jwks_url: None,
         };

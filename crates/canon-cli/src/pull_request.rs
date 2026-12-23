@@ -143,14 +143,7 @@ impl PullRequest {
 
     /// The parts of the linked changes that are there and cannot be read, one line each.
     pub fn unreadable(&self, repo: &Path) -> Vec<String> {
-        self.changes
-            .iter()
-            .flat_map(|change| {
-                crate::change_read::unreadable(repo, change)
-                    .into_iter()
-                    .map(move |part| format!("change `{}`: {part}", change.as_str()))
-            })
-            .collect()
+        crate::change_read::unreadable(repo, &self.changes)
     }
 
     /// What the text answer says before the verdict: the changes judged, the ones that were taken off, and what moved
