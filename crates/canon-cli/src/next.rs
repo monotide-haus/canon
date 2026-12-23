@@ -45,7 +45,7 @@ use crate::json_out::Report;
 use crate::role::Role;
 use crate::status::{self, NextStep, StatusReport, StepActor, NEXT_LIMIT};
 
-/// The internal variable a batch run sets for the child process of each item.
+/// The internal variable a batch run sets for the process that runs its items.
 pub(crate) const BATCH_CHILD_ENV: &str = "CANON_BATCH_CHILD";
 
 /// What canon adds to a next step: who takes it.

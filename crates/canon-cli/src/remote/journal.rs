@@ -296,6 +296,14 @@ pub fn join(root: &Path) -> Result<(), CliError> {
     Ok(())
 }
 
+/// Lets the lock [`join`] took go: each element of a batch joins the command it writes for anew.
+pub(crate) fn leave() {
+    JOINED
+        .lock()
+        .expect("the lock guard is not poisoned")
+        .take();
+}
+
 /// The blob ids `commit` gives its paths.
 fn blobs(copy: &Copy, commit: &str) -> Result<BTreeMap<String, String>, CliError> {
     let output = copy

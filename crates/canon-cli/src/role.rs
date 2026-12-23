@@ -12,7 +12,7 @@
 //! anywhere without threading the flag. An unknown `CANON_ROLE` value (`ROLE_INVALID`) declares nothing; the refusal comes back from
 //! `declare` and `main` raises it after the other validators (ATIP 10.8.1, 11.7 step 6).
 
-use std::sync::OnceLock;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use clap::ValueEnum;
 use schemars::JsonSchema;
@@ -44,7 +44,16 @@ pub const ALL: &[Role] = &[
 ];
 
 /// The role resolved at startup by [`init`]: `--as`, else `CANON_ROLE`.
-static DECLARED: OnceLock<Option<Role>> = OnceLock::new();
+static DECLARED: Mutex<Option<Option<Role>>> = Mutex::new(None);
+
+fn slot() -> MutexGuard<'static, Option<Option<Role>>> {
+    DECLARED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Forgets the declared role: the process of a batch resolves it anew for each element.
+pub(crate) fn forget() {
+    *slot() = None;
+}
 
 impl Role {
     pub fn as_str(self) -> &'static str {
@@ -68,11 +77,13 @@ impl Role {
     /// from `--as` / `CANON_ROLE`. Without [`init`] (a library caller) the
     /// environment is read directly and an unknown value reads as undeclared.
     pub fn current(flag: Option<Role>) -> Option<Role> {
-        flag.or_else(|| match DECLARED.get() {
-            Some(role) => *role,
-            None => std::env::var(ENV)
-                .ok()
-                .and_then(|value| Role::parse(&value)),
+        flag.or_else(|| {
+            let declared = *slot();
+            declared.unwrap_or_else(|| {
+                std::env::var(ENV)
+                    .ok()
+                    .and_then(|value| Role::parse(&value))
+            })
         })
     }
 }
@@ -80,7 +91,7 @@ impl Role {
 /// The role this run declared ([`declare`] or [`init_flag_only`]), for `meta.context.as`; none before either ran or when no
 /// role was declared.
 pub fn declared() -> Option<Role> {
-    DECLARED.get().copied().flatten()
+    slot().flatten()
 }
 
 /// The attribution of a record a leaf writes without a `--role` option: the
@@ -193,7 +204,7 @@ pub fn warn_if_unknown(role: &canon_model::RoleId, repo: &std::path::Path) {
 /// Resolve the declared role from the flag alone: `canon schema` never reads `CANON_ROLE` (spec 10.2.2, 16.3), so its
 /// `--as` is the one thing that declares a role there and its document declares no `env` for it.
 pub fn init_flag_only(flag: Option<Role>) -> Option<Role> {
-    *DECLARED.get_or_init(|| flag)
+    *slot().get_or_insert(flag)
 }
 
 /// The refusal of an unknown `CANON_ROLE` value: the one the environment fills, never the explicit `--as` (a value `clap` reads
@@ -234,7 +245,7 @@ pub fn declare(flag: Option<Role>) -> Option<CliError> {
             .ok()
             .and_then(|value| Role::parse(&value))
     });
-    DECLARED.get_or_init(|| role);
+    slot().get_or_insert(role);
     error
 }
 
