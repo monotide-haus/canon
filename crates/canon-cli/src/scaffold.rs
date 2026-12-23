@@ -531,7 +531,7 @@ impl Planner {
         }
 
         let existing = if feature_path.exists() {
-            fs::read_to_string(&feature_path).map_err(|e| crate::read_cause::repo_io_error(format!("failed to read `{}`: {e}", feature_path.display())).hint(atip::Hint::text("check that the repository is readable from here, or pass --repo <path> for its root")))?
+            fs::read_to_string(&feature_path).map_err(|e| crate::read_cause::repo_io_error(format!("failed to read `{}`: {e}", feature_path.display())).hint(atip::Hint::text(crate::served::or("check that the repository is readable from here, or pass --repo <path> for its root", "whoever runs the server checks that its repository is readable"))))?
         } else {
             String::new()
         };
@@ -603,16 +603,16 @@ fn write_pending(pending: &[Pending]) -> Result<(), CliError> {
     }
     for file in pending {
         if let Some(parent) = file.path.parent() {
-            fs::create_dir_all(parent).map_err(|e| crate::cli_error::refused("WRITE_FAILED", format!("failed to create `{}`: {e}", parent.display())).hint(atip::Hint::text("check that the path is writable and the disk has room, then run the command again")))?;
+            fs::create_dir_all(parent).map_err(|e| crate::cli_error::refused("WRITE_FAILED", format!("failed to create `{}`: {e}", parent.display())).hint(atip::Hint::text(crate::served::operators("check that the path is writable and the disk has room, then run the command again"))))?;
         }
         fs::write(&file.path, &file.content).map_err(|e| {
             crate::cli_error::refused(
                 "WRITE_FAILED",
                 format!("failed to write `{}`: {e}", file.path.display()),
             )
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
         })?;
     }
     Ok(())
@@ -810,9 +810,9 @@ pub fn run_feature_new(
                 "WRITE_FAILED",
                 format!("failed to create `{}`: {e}", parent.display()),
             )
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit("canon features create", json);
         }
     }
@@ -861,9 +861,9 @@ pub fn run_feature_new(
                 "WRITE_FAILED",
                 format!("failed to write `{}`: {e}", feature_path.display()),
             )
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit("canon features create", json),
         },
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => crate::cli_error::refused(
@@ -882,9 +882,9 @@ pub fn run_feature_new(
             "WRITE_FAILED",
             format!("failed to create `{}`: {e}", feature_path.display()),
         )
-        .hint(atip::Hint::text(
+        .hint(atip::Hint::text(crate::served::operators(
             "check that the path is writable and the disk has room, then run the command again",
-        ))
+        )))
         .emit("canon features create", json),
     }
 }

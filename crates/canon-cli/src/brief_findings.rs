@@ -108,7 +108,13 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
     if let Some(record) = &unreadable {
         first.push((
             "canon gate check".to_string(),
-            format!("fix or restore the review record {record}: without it canon cannot tell which brief review is the latest"),
+            format!(
+                "{} {record}: without it canon cannot tell which brief review is the latest",
+                crate::served::or(
+                    "fix or restore the review record",
+                    "whoever runs the server restores the review record"
+                )
+            ),
         ));
     }
     if let (None, Ok((body, judge))) = (&corrupt, &brief) {
@@ -124,6 +130,12 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
     let mut text = String::new();
     if let Some((why, cure)) = &unproven {
         let cure = match cure {
+            // A git command: a server's caller has no repository to run it in.
+            Some(command) if command.starts_with("git ") => crate::served::or(
+                &format!("`{command}` gives canon what it lacks"),
+                "whoever runs the server restores the history",
+            )
+            .to_string(),
             Some(command) => format!("`{command}` gives canon what it lacks"),
             None => "no command can prove it from this history".to_string(),
         };

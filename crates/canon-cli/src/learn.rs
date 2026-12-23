@@ -1320,7 +1320,7 @@ fn promotion_refusal(evidence: &canon_learn::PromotionEvidenceError) -> CliError
             let hint = if error.code() == "CONFIG_INVALID" {
                 policy_fix()
             } else {
-                POLICY_UNREADABLE.to_string()
+                crate::served::operators(POLICY_UNREADABLE).into_owned()
             };
             let error = if error.code() == "CONFIG_INVALID" {
                 error.reason("POLICY")
@@ -1394,7 +1394,7 @@ fn rollback_refusal(
             let hint = if error.code() == "CONFIG_INVALID" {
                 policy_fix()
             } else {
-                POLICY_UNREADABLE.to_string()
+                crate::served::operators(POLICY_UNREADABLE).into_owned()
             };
             let error = if error.code() == "CONFIG_INVALID" {
                 error.reason("POLICY")

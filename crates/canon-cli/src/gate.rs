@@ -484,6 +484,7 @@ pub(crate) fn collect_violations(
     if let Some(scope) = scope {
         found.retain(|violation| scope.judges(violation));
     }
+    crate::served::violations(&mut found);
     (found, waived)
 }
 
@@ -1539,9 +1540,9 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
                 code,
                 format!("cannot read {}: {e}", document_path.display()),
             )
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "make the plan document a readable text file, then run the command again",
-            ))
+            )))
             .emit("canon tasks done", json);
         }
     };
@@ -1652,7 +1653,10 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
     ) {
         Ok(o) => o,
         Err(e @ WriteBackError::RowNotFound(_)) => {
-            return crate::cli_error::failed("PLAN_DOCUMENT_INVALID", e.to_string()).hint(atip::Hint::text("check that the task number exists in the plan document; `canon ingest-plans` re-reads the plans")).emit("canon tasks done", json);
+            return crate::cli_error::failed("PLAN_DOCUMENT_INVALID", e.to_string()).hint(atip::Hint::text(crate::served::or(
+                "check that the task number exists in the plan document; `canon ingest-plans` re-reads the plans",
+                "check that the task number exists in the plan document (`canon files get tasks.md --parent <change>` reads a change's)",
+            ))).emit("canon tasks done", json);
         }
         // Gate-red, not usage (the variant's own doc): the offending
         // text came from an already-COMMITTED ledger record's approved
@@ -1700,7 +1704,7 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
                 return code;
             }
             if let Err(e) = std::fs::write(&document_path, &flip.document) {
-                return crate::cli_error::refused("WRITE_FAILED", format!("failed to write {}: {e}", document_path.display())).hint(atip::Hint::text("check that the path is writable and the disk has room, then run the command again")).emit("canon tasks done", json);
+                return crate::cli_error::refused("WRITE_FAILED", format!("failed to write {}: {e}", document_path.display())).hint(atip::Hint::text(crate::served::operators("check that the path is writable and the disk has room, then run the command again"))).emit("canon tasks done", json);
             }
             crate::say!(
                 json,

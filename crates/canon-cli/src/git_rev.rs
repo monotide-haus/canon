@@ -63,7 +63,10 @@ const NO_COMMIT_HINT: &str = "run the command inside a git work tree that has at
 
 /// The `COMMIT_REQUIRED` refusal with its hint.
 pub fn no_commit(message: impl Into<String>) -> CliError {
-    crate::cli_error::refused("COMMIT_REQUIRED", message).hint(atip::Hint::text(NO_COMMIT_HINT))
+    crate::cli_error::refused("COMMIT_REQUIRED", message).hint(atip::Hint::text(crate::served::or(
+        NO_COMMIT_HINT,
+        "whoever runs the server checks its repository",
+    )))
 }
 
 /// What git said, as a message: its stderr for a failed exit, the whole error (the subcommand and the deadline or

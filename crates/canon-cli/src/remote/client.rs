@@ -42,6 +42,13 @@ pub const LOCAL: &[&str] = &[
     "skills.list",
 ];
 
+/// Whether `operation`, of [`LOCAL`], answers the same from any folder: the others of it act on the folder they run in.
+pub(crate) fn answers_anywhere(operation: &str) -> bool {
+    LOCAL.contains(&operation)
+        && !operation.starts_with("init")
+        && !operation.starts_with("skills-")
+}
+
 /// The codes a call of a canon server is refused with by this side.
 const CODES: &[&str] = &[
     "CONFIG_INVALID",

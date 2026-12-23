@@ -86,9 +86,9 @@ pub fn run_lock(repo: &Path, json: bool) -> u8 {
                         "WRITE_FAILED",
                         format!("{LOCK_FILE} could not be written: {e}; nothing was written"),
                     )
-                    .hint(atip::Hint::text(
+                    .hint(atip::Hint::text(crate::served::operators(
                         "check that .canon/ is writable, then run `canon workflows lock` again",
-                    ))
+                    )))
                     .emit(CMD, json);
                 }
             }
@@ -97,9 +97,9 @@ pub fn run_lock(repo: &Path, json: bool) -> u8 {
                     "WRITE_FAILED",
                     format!("{LOCK_FILE} could not be written: {e}; nothing was written"),
                 )
-                .hint(atip::Hint::text(
+                .hint(atip::Hint::text(crate::served::operators(
                     "check that .canon/ is writable, then run `canon workflows lock` again",
-                ))
+                )))
                 .emit(CMD, json);
             }
             keys
@@ -656,9 +656,9 @@ fn write_event(
     persisted.map_err(|e| {
         let message = format!("failed to record the event: {e}; nothing was written");
         crate::cli_error::refused(crate::read_cause::write_code_of_text(&message), message).hint(
-            atip::Hint::text(
+            atip::Hint::text(crate::served::operators(
                 "check that the ledger directory is writable, then run the command again",
-            ),
+            )),
         )
     })?;
     tolerance.say(call.command());

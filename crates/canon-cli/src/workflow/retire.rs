@@ -365,9 +365,9 @@ fn retire(repo: &Path, call: &RetireCall<'_>, json: bool) -> Result<(), CliError
     store.persist_many(&events).map_err(|e| {
         let message = format!("failed to record the retirement: {e}");
         crate::cli_error::refused(crate::read_cause::write_code_of_text(&message), message).hint(
-            atip::Hint::text(
+            atip::Hint::text(crate::served::operators(
                 "check that the ledger directory is writable, then run the command again",
-            ),
+            )),
         )
     })?;
     for event in &events {

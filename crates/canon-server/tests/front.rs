@@ -2442,7 +2442,7 @@ const NAMES_ITS_COMMIT: [&str; 6] = [
     "reviews.scenario",
 ];
 
-/// The operations no server runs that a caller without a folder can use all the same.
+/// The operations no server runs that the client answers on the caller's own machine, folder or not: an answer may name them.
 const WORKS_ANYWHERE: [&str; 6] = [
     "completion",
     "login",
@@ -2513,8 +2513,9 @@ fn sentences(value: &Value) -> Vec<&str> {
     }
 }
 
-/// What `answer` or `stderr` asks of a caller who has no folder: a commit, git, a command no server runs, or a file of the
-/// server without the call that reads or changes it. A refusal is read whole, its message with its hint.
+/// What `answer` or `stderr` asks of a caller who has no folder: git, a command that is of no use there (one no server runs
+/// and that is not among [`WORKS_ANYWHERE`]), or a file of the server without the call that reads or changes it. A refusal
+/// is read whole, its message with its hint.
 fn asks_for_a_folder(answer: &Value, stderr: &str) -> Vec<String> {
     let mut asked = Vec::new();
     let elsewhere: Vec<String> = operations()
@@ -2543,7 +2544,9 @@ fn asks_for_a_folder(answer: &Value, stderr: &str) -> Vec<String> {
     for step in steps {
         if let Some(id) = step["operation"].as_str() {
             if elsewhere.iter().any(|other| other == id) {
-                asked.push(format!("proposes `{id}`, which no server runs: {step}"));
+                asked.push(format!(
+                    "proposes `{id}`, which is of no use without a folder: {step}"
+                ));
             }
         }
     }
@@ -2551,7 +2554,9 @@ fn asks_for_a_folder(answer: &Value, stderr: &str) -> Vec<String> {
         for id in &elsewhere {
             let words = format!("canon {}", id.replace('.', " "));
             if holds(&text, &words) {
-                asked.push(format!("names `{words}`, which no server runs: {text}"));
+                asked.push(format!(
+                    "names `{words}`, which is of no use without a folder: {text}"
+                ));
             }
         }
         for word in [
@@ -2608,14 +2613,30 @@ fn name_the_caller(input: &mut Map<String, Value>, document: &Value, caller: As)
     }
 }
 
-#[test]
-fn server_client_15_every_operation_works_from_an_empty_folder() {
-    let served = Served::new(canon_server::VERSION);
-    let fixture = Fixture::with(story);
+/// `operation` with `input` through the client in `dir`: the exit code, the answer, and what it asks that needs a folder.
+fn client_call(
+    moved: &Moved,
+    server: &Server,
+    dir: &Path,
+    caller: As,
+    operation: &str,
+    input: &Map<String, Value>,
+) -> (i32, Value, Vec<String>) {
+    let input = Value::Object(input.clone()).to_string();
+    let options: &[&str] = &["--input", "-", "--json"];
+    let (code, stdout, stderr) = client(moved, server, dir, caller, (operation, options), &input);
+    let answer: Value = serde_json::from_str(&stdout)
+        .unwrap_or_else(|e| panic!("{operation}: {e}: {stdout}{stderr}"));
+    let asked = asks_for_a_folder(&answer, &stderr);
+    (code, answer, asked)
+}
+
+/// A server that holds the repository with `records`, and a client that keeps a token for it.
+fn logged_in(records: fn(&Path, &str)) -> (Moved, Server) {
+    let fixture = Fixture::with(records);
     let main = fixture.main.clone();
     let moved = imported(fixture, main);
     let server = serving(&moved);
-    let folder = moved.folder();
     let login = client(
         &moved,
         &server,
@@ -2625,6 +2646,49 @@ fn server_client_15_every_operation_works_from_an_empty_folder() {
         LEAD.token,
     );
     assert_eq!(login.0, 0, "{login:?}");
+    (moved, server)
+}
+
+/// The story with a gate violation of several kinds: a building subject's scenario without evidence or a failure case and
+/// with an unknown `@proof` tag, a key the policy does not have, and a roadmap outside the repository.
+fn violations(work: &Path, reviewed: &str) {
+    story(work, reviewed);
+    let edit = |path: &str, from: &str, to: &str| {
+        let path = work.join(path);
+        let text = fs::read_to_string(&path).expect("read the file");
+        assert!(text.contains(from), "{text}");
+        fs::write(&path, text.replacen(from, to, 1)).expect("write the file");
+    };
+    edit(
+        ".canon/specs/kind=feature/area=auth/login.feature",
+        "  @auth.login.01\n",
+        "  @subject:demo\n  @proof:bogus\n  @auth.login.01\n",
+    );
+    for (operation, input) in [
+        ("inventory.sync", json!({})),
+        ("subjects.move", json!({"id": "demo", "to": "specced"})),
+        ("subjects.move", json!({"id": "demo", "to": "building"})),
+    ] {
+        let (code, answer) = canon(work, &[], operation, "orchestrator", "lead", &input);
+        assert_eq!(code, 0, "canon {operation} {input}: {answer}");
+    }
+    edit(
+        ".canon/policy.yaml",
+        "spec_coverage:\n",
+        "bogus: true\nspec_coverage:\n  require_proof: {scope: [building]}\n",
+    );
+    edit(
+        "canon.yaml",
+        "storage:\n",
+        "roadmap: {path: ../roadmap.json}\nstorage:\n",
+    );
+}
+
+#[test]
+fn server_client_15_every_operation_works_from_an_empty_folder() {
+    let served = Served::new(canon_server::VERSION);
+    let (moved, server) = logged_in(story);
+    let folder = moved.folder();
 
     let problems = in_story(&served, |operation| {
         let facts = served.operation(operation).expect("a served operation");
@@ -2642,15 +2706,7 @@ fn server_client_15_every_operation_works_from_an_empty_folder() {
         example.place_files(&local);
 
         let ask = |input: &Map<String, Value>| {
-            let input = Value::Object(input.clone()).to_string();
-            let options: &[&str] = &["--input", "-", "--json"];
-            let call = (operation, options);
-            let (code, stdout, stderr) =
-                client(&moved, &server, &here, example.caller, call, &input);
-            let answer: Value = serde_json::from_str(&stdout)
-                .unwrap_or_else(|e| panic!("{operation}: {e}: {stdout}{stderr}"));
-            let asked = asks_for_a_folder(&answer, &stderr);
-            (code, answer, asked)
+            client_call(&moved, &server, &here, example.caller, operation, input)
         };
 
         let commit = example.input.remove("rev");
@@ -2700,4 +2756,40 @@ fn server_client_15_every_operation_works_from_an_empty_folder() {
             .collect()
     });
     assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn server_client_15_gate_violations_ask_for_nothing_an_empty_folder_lacks() {
+    let served = Served::new(canon_server::VERSION);
+    let (moved, server) = logged_in(violations);
+    let here = moved.fixture.scratch("empty/violations");
+    let folder = moved.folder();
+    for (operation, exit) in [("gate.check", 1), ("status", 0)] {
+        let example = Example::of(&served, operation, &moved.main);
+        let (code, answer, asked) = client_call(
+            &moved,
+            &server,
+            &here,
+            example.caller,
+            operation,
+            &example.input,
+        );
+        assert_eq!(code, exit, "{answer}");
+        assert_eq!(asked, Vec::<String>::new(), "{operation}");
+        if operation == "gate.check" {
+            let found = answer["data"]["violations"].to_string();
+            for kind in [
+                "no evidence record",
+                "@case:failure",
+                "proof_tag_invalid",
+                "`bogus` is not a known",
+                "`roadmap:` configuration is invalid",
+            ] {
+                assert!(found.contains(kind), "no `{kind}` in {found}");
+            }
+        }
+        let (status, there) = example.in_folder(&folder, operation, &[], &moved.main);
+        assert_eq!((code, said(&answer)), (status, said(&there)), "{operation}");
+    }
+    assert!(fs::read_dir(&here).expect("list it").next().is_none());
 }

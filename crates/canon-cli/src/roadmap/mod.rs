@@ -281,8 +281,9 @@ pub(crate) fn gate_violations(repo: &Path, ctx: &GateContext) -> Vec<Violation> 
                 FailureClass::MalformedEvidence,
                 "roadmap",
                 format!(
-                    "canon.yaml `roadmap:` configuration is invalid: {}",
-                    e.message()
+                    "canon.yaml `roadmap:` configuration is invalid: {}{}",
+                    e.message(),
+                    crate::served::within("canon.yaml")
                 ),
             )];
         }

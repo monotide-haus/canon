@@ -830,9 +830,9 @@ fn same_review_kind(stored: &serde_json::Value, body: &serde_json::Value) -> boo
 /// The ledger's review directory can be written: made if absent, and not read-only. Refused with nothing written otherwise.
 fn ensure_review_dir(ledger_root: &Path) -> Result<(), CliError> {
     let unwritable = |code: &'static str, message: String| {
-        crate::cli_error::refused(code, message).hint(atip::Hint::text(
+        crate::cli_error::refused(code, message).hint(atip::Hint::text(crate::served::operators(
             "make the review directory writable, then run the command again; nothing was written",
-        ))
+        )))
     };
     let dir = ledger_root.join(format!("kind={}", RecordKind::Review.as_str()));
     match std::fs::create_dir_all(&dir).and_then(|()| std::fs::metadata(&dir)) {
@@ -1229,9 +1229,9 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     let receipt = match GitTier::new(ledger_root).write(&review) {
         Ok(receipt) => receipt,
         Err(e) => return crate::cli_error::refused("WRITE_FAILED", e.to_string())
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit(COMMAND, args.json),
     };
     tolerance.say(COMMAND);
@@ -1343,7 +1343,7 @@ fn write_reviews(
                 held.rollback();
                 if reviews.len() == 1 {
                     return Err(crate::cli_error::refused("WRITE_FAILED", e.to_string())
-                        .hint(atip::Hint::text(WRITE_HINT)));
+                        .hint(atip::Hint::text(crate::served::operators(WRITE_HINT))));
                 }
                 return Err(crate::cli_error::refused(
                     "WRITE_FAILED",
@@ -1353,7 +1353,7 @@ fn write_reviews(
                         reviews.len()
                     ),
                 )
-                .hint(atip::Hint::text(WRITE_HINT)));
+                .hint(atip::Hint::text(crate::served::operators(WRITE_HINT))));
             }
         }
     }

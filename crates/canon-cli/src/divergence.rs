@@ -279,7 +279,7 @@ pub fn run_stage(
     let location = match stage(&gate_ctx.ledger_root, &candidate) {
         Ok(location) => location,
         Err(e) => {
-            return crate::cli_error::refused("WRITE_FAILED", e.to_string()).hint(atip::Hint::text("check that the path is writable and the disk has room, then run the command again")).emit("canon divergences add", json);
+            return crate::cli_error::refused("WRITE_FAILED", e.to_string()).hint(atip::Hint::text(crate::served::operators("check that the path is writable and the disk has room, then run the command again"))).emit("canon divergences add", json);
         }
     };
     let outcome = crate::gate::promote_after_stage(
@@ -788,11 +788,11 @@ pub fn run_accept(repo: &Path, args: &AcceptArgs) -> u8 {
         if !wrote.is_empty() {
             crate::ledger::restore_after_rollback(&context.ctx.ledger_root, RecordKind::Divergence);
         }
-        let error = crate::cli_error::refused("WRITE_FAILED", failure).hint(atip::Hint::text(if scenarios.len() > 1 {
+        let error = crate::cli_error::refused("WRITE_FAILED", failure).hint(atip::Hint::text(crate::served::operators(if scenarios.len() > 1 {
             "no acceptance is written (every record this run wrote was removed): check that the ledger directory is writable, then run `canon divergences accept` again"
         } else {
             "check that the ledger directory is writable, then run `canon divergences accept` again"
-        }));
+        })));
         return error.emit(CMD, args.json);
     }
     for (scenario, target) in &wrote {

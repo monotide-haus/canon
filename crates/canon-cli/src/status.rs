@@ -2522,7 +2522,7 @@ fn subject_steps(
                 blocker.round,
                 blocker.seq
             ),
-            why: format!("{id}: {} open blocker finding(s) (first: {}); fix it, commit, then close it", summary.open_blockers, blocker.summary),
+            why: format!("{id}: {} open blocker finding(s) (first: {}); fix it, {}then close it", summary.open_blockers, blocker.summary, crate::served::or("commit, ", "")),
         });
     }
 
@@ -2866,7 +2866,7 @@ pub fn render(report: &StatusReport) -> String {
                 };
                 if let (Some(held), Some(change)) = (brief.held_scenarios, brief.change.as_deref())
                 {
-                    let _ = writeln!(out, "      brief{of}: {held} scenario(s) held; `canon evidence add-all` skips them until `canon briefs approve {change}` (or `canon migrate` for a 0.30 brief) answers it");
+                    let _ = writeln!(out, "      brief{of}: {held} scenario(s) held; `canon evidence add-all` skips them until `canon briefs approve {change}`{} answers it", crate::served::or(" (or `canon migrate` for a 0.30 brief)", ""));
                 }
                 for line in brief
                     .workflow
@@ -2971,7 +2971,7 @@ pub fn render(report: &StatusReport) -> String {
                 if status != SubjectStatus::Shipped {
                     let _ = writeln!(out, "      gate: red — {}; record the whole suite from CI (`canon evidence add-all --from-ci`, see the canon-gate skill)", s.red.join(", "));
                 } else if awaits_brief(s) {
-                    let _ = writeln!(out, "      gate: red — {}; reopening is refused until the brief above is approved (answer it, or remove its `@flow:` tags, after which `canon subjects unadopt` can take the change back)", s.red.join(", "));
+                    let _ = writeln!(out, "      gate: red — {}; reopening is refused until the brief above is approved (answer it, or remove its `@flow:` tags{}, after which `canon subjects unadopt` can take the change back)", s.red.join(", "), crate::served::within(".canon/specs"));
                 } else if !s.reopens {
                     let _ = writeln!(
                         out,

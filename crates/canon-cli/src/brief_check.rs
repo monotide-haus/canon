@@ -3257,7 +3257,7 @@ pub(crate) fn resolve_change(
                 // Something stands where the brief belongs but it is no file (a directory), or the system refuses the path (a change directory this user may not enter): the person's to fix, not a missing brief.
                 match std::fs::metadata(repo.join(&at)) {
                     Ok(_) => crate::cli_error::failed("BRIEF_INVALID", format!("`{at}` is not a file")).reason("UNREADABLE").hint(atip::Hint::text(format!("replace it with {}, a UTF-8 text file, then run the command again", crate::served::place("the change's brief.md", &at)))),
-                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => crate::read_cause::brief_read_error(&e, format!("cannot read `{at}`: {e}")).hint(atip::Hint::text("make the change directory and its brief.md readable by this user, then run the command again")),
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => crate::read_cause::brief_read_error(&e, format!("cannot read `{at}`: {e}")).hint(atip::Hint::text(crate::served::operators("make the change directory and its brief.md readable by this user, then run the command again"))),
                     Err(_) => crate::cli_error::failed("BRIEF_NOT_FOUND", format!("no brief at {at}")).hint(atip::Hint::text("check the slug against the changes directory, or create the change with `canon changes create --id <slug> --subject <id> --title <title>`")),
                 }
             });
@@ -3323,9 +3323,9 @@ pub fn check_for(
     let (change, path) = resolve_change(repo, requested)?;
     let text = canon_store::eio::read_to_string(&path).map_err(|e| {
         crate::read_cause::brief_read_error(&e, format!("cannot read `{}`: {e}", rel(repo, &path)))
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that brief.md is a readable UTF-8 file, then run the command again",
-            ))
+            )))
     })?;
     judge_text(repo, change, &path, &text, None, tolerance, true)
 }
@@ -3774,9 +3774,9 @@ fn approve_step(ev: &Evaluation, fresh: &str) -> Step {
         let named = changes
             .as_ref()
             .map_or_default(|changes| format!(": {changes}"));
-        crate::served::approval_page(format!("the brief changed after its approval ({}{named}); show the human the changed brief (`canon briefs get --body`), ask them, and record their explicit approval with `canon briefs approve --relayed-via <the question tool> --relay-ref <source>` (or they approve on `canon dashboard`)", crate::brief::CHANGED_CODE))
+        format!("the brief changed after its approval ({}{named}); show the human the changed brief (`canon briefs get --body`), ask them, and record their explicit approval with `canon briefs approve --relayed-via <the question tool> --relay-ref <source>` (or they approve {page})", crate::brief::CHANGED_CODE, page = crate::served::approval_place())
     } else {
-        crate::served::approval_page(format!("{fresh}; show the human the brief (`canon briefs get --body`), ask them, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or they approve on `canon dashboard`); never unset your role to run it"))
+        format!("{fresh}; show the human the brief (`canon briefs get --body`), ask them, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or they approve {page}); never unset your role to run it", page = crate::served::approval_place())
     };
     Step {
         step: "approve",
@@ -4030,9 +4030,9 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
                     &e,
                     format!("cannot read `{}`: {e}", rel(&repo, &path)),
                 )
-                .hint(atip::Hint::text(
+                .hint(atip::Hint::text(crate::served::operators(
                     "check that brief.md is a readable UTF-8 file, then run the command again",
-                )),
+                ))),
             )
         }
     };
@@ -4045,9 +4045,9 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
                 format!("cannot read `{}`: it is not UTF-8", rel(&repo, &path)),
             )
             .reason("UNREADABLE")
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that brief.md is a readable UTF-8 file, then run the command again",
-            )),
+            ))),
         );
     };
     let digest = match crate::brief_bind::bind(&repo, &text) {

@@ -233,9 +233,9 @@ pub(crate) fn read_failed(path: &str, error: &std::io::Error) -> CliError {
 
 pub(crate) fn write_failed(path: &str, error: &std::io::Error) -> CliError {
     crate::cli_error::failed("WRITE_FAILED", format!("cannot write `{path}`: {error}")).hint(
-        atip::Hint::text(
+        atip::Hint::text(crate::served::operators(
             "check that the repository is writable and has space, then run the command again",
-        ),
+        )),
     )
 }
 

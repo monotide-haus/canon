@@ -724,7 +724,10 @@ fn refuse_shipped(repo: &Path, ctx: &GateContext, change: &ChangeId) -> Result<(
     let id = change.as_str();
     let unreadable = |why: String| {
         crate::cli_error::refused("CHANGE_CONFLICT", format!("cannot tell whether change `{id}` shipped, so it is treated as shipped: {why}"))
-            .reason("SHIPPED").hint(atip::Hint::text("a shipped change is not closed; if the history is only short (a shallow clone), run `git fetch --unshallow` and call again, otherwise write a new change that removes the behavior (`canon changes create --id <slug> --subject <id> --title <title>`, naming this change in its `Source:`)"))
+            .reason("SHIPPED").hint(atip::Hint::text(crate::served::or(
+                "a shipped change is not closed; if the history is only short (a shallow clone), run `git fetch --unshallow` and call again, otherwise write a new change that removes the behavior (`canon changes create --id <slug> --subject <id> --title <title>`, naming this change in its `Source:`)",
+                "a shipped change is not closed; if the server's history is only short, whoever runs the server restores it, otherwise write a new change that removes the behavior (`canon changes create --id <slug> --subject <id> --title <title>`, naming this change in its `Source:`)",
+            )))
     };
     match ship_state(repo, ctx, &subject_versions(ctx), change) {
         Shipped::No => Ok(()),
@@ -817,7 +820,10 @@ fn read_states(registry: &Store) -> Result<Vec<ChangeState>, CliError> {
                     "a stored change_state record is malformed: {e}"
                 ))
                 .hint(atip::Hint::text(
-                    "fix or remove the record the message names, then run the command again",
+                    crate::served::or(
+                        "fix or remove the record the message names, then run the command again",
+                        "whoever runs the server repairs the record the message names; then run the command again",
+                    ),
                 ))
             })
         })
@@ -1027,10 +1033,10 @@ fn execute(
         persisted.map_err(|e| {
             let message = format!("failed to record the decision: {e}; nothing was written");
             crate::cli_error::refused(crate::read_cause::write_code_of_text(&message), message)
-                .hint(atip::Hint::text(format!(
+                .hint(atip::Hint::text(crate::served::operators(&format!(
                     "check that the ledger directory is writable, then run `{}` again",
                     leaf.command()
-                )))
+                ))))
         })?;
     }
 

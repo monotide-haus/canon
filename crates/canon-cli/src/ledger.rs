@@ -112,7 +112,7 @@ fn compact_stop(cause: CliError, moved: usize) -> CliError {
         _ => "REPO_INVALID",
     };
     crate::cli_error::failed("LEDGER_COMPACT_INCOMPLETE", cause.message())
-        .reason(reason).hint(atip::Hint::text("fix what the message names (a read-only ledger or archive, a full disk), then preview with `canon ledger compact` and move the rest with `--commit --plan-digest <PLAN_DIGEST>`; versions already moved stay in the archive"))
+        .reason(reason).hint(atip::Hint::text(crate::served::operators("fix what the message names (a read-only ledger or archive, a full disk), then preview with `canon ledger compact` and move the rest with `--commit --plan-digest <PLAN_DIGEST>`; versions already moved stay in the archive")))
 }
 
 fn kib(bytes: u64) -> String {

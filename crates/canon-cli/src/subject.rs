@@ -667,9 +667,9 @@ pub fn run_new(repo: &Path, new: &NewSubject, actor: Actor, json: bool) -> u8 {
             0
         }
         Err(e) => crate::cli_error::refused("WRITE_FAILED", e.to_string())
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit("canon subjects create", json),
     }
 }
@@ -1686,9 +1686,9 @@ pub fn run_move(
             0
         }
         Err(e) => crate::cli_error::refused("WRITE_FAILED", e.to_string())
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit("canon subjects move", json),
     }
 }
@@ -1746,6 +1746,7 @@ fn ship_blocking(
         SHIP_PREFIX,
         true,
     ));
+    crate::served::violations(&mut blocking);
     blocking
 }
 
@@ -2121,9 +2122,9 @@ fn ship_gate_violations(gate_context: &GateContext, subject_id: &SubjectId) -> V
             .filter(|s| s.subject_id.as_ref() == Some(subject_id))
             .count();
         let why = if set_aside > 0 {
-            format!("every scenario tagged `@subject:{subject}` ({set_aside}) was set aside by a closed change — shipping needs evidence, not an empty set; tag the scenarios of a change that is still planned")
+            format!("every scenario tagged `@subject:{subject}` ({set_aside}) was set aside by a closed change — shipping needs evidence, not an empty set; tag the scenarios of a change that is still planned{}", crate::served::within(".canon/specs"))
         } else {
-            format!("no scenario is tagged `@subject:{subject}` — tag its scenarios and run `canon inventory sync`; shipping needs evidence, not an empty set")
+            format!("no scenario is tagged `@subject:{subject}` — tag its scenarios{} and run `canon inventory sync`; shipping needs evidence, not an empty set", crate::served::within(".canon/specs"))
         };
         return vec![Violation::new(
             FailureClass::UncoveredCell,

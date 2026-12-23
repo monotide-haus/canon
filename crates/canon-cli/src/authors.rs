@@ -85,10 +85,11 @@ pub fn repair_hint(change: &ChangeId, line: usize) -> String {
 
 /// What recovers from an `authors.jsonl` that cannot be read as UTF-8 text (invalid UTF-8, a directory, permissions).
 pub fn file_repair_hint(change: &ChangeId) -> String {
-    format!(
+    crate::served::operators(&format!(
         "repair or replace {} so it is a readable UTF-8 JSONL file, then run the call again; `{COMMAND}` cannot repair unreadable bytes",
         kept(change)
-    )
+    ))
+    .into_owned()
 }
 
 /// What recovers when no author record stands for the brief.
@@ -429,9 +430,9 @@ pub fn run_attribute(
                 &e,
                 format!("cannot read `{}`: {e}", brief.display()),
             )
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that brief.md is a readable UTF-8 file, then run the command again",
-            ))
+            )))
             .emit(command, json)
         }
     };
@@ -452,9 +453,9 @@ pub fn run_attribute(
                 "WRITE_FAILED",
                 format!("failed to write `{}`: {e}", path(&repo, &change).display()),
             )
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit(command, json);
         }
         records.push(author);

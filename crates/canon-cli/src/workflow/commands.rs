@@ -1093,7 +1093,7 @@ fn event_integrity_violations(
             Some(other) if *other != id => out.push(canon_gate::Violation::new(
                 class,
                 format!("workflow_event {}#{}", key.0, key.1),
-                format!("{prefix}two events of change `{}` carry seq {} ({other} and {id}): two checkouts wrote them; keep one and record the other again", key.0, key.1),
+                format!("{prefix}two events of change `{}` carry seq {} ({other} and {id}): {}", key.0, key.1, crate::served::or("two checkouts wrote them; keep one and record the other again", "two writers wrote them; whoever runs the server keeps one, and the other is recorded again")),
             )),
             Some(_) => {}
             None => {
