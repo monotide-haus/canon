@@ -124,3 +124,5 @@ Remote mode today keeps a copy of the records in each checkout, sends git commit
 - The public server for outside readers, which is a second installation in a later version.
 - Web charts, live co-editing, work without the server.
 - The largest repositories, a token per session.
+
+Approved: journey 2026-12-23T16:14:31Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAHTTMF7CDF93Y64Y8VVW7NZ)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHTTMF7CDF93Y64Y8VVW7NZ) (code tree b0dfb93de75d448a29d86327eeb592ff38c35d60) (brief sha256:db35c2830740005904497c6ffe599f37d6b84937473f8e551594392e489b21fc)
