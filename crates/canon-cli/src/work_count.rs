@@ -10,6 +10,8 @@ pub struct Work {
     pub briefs: usize,
     /// Sortings of a subject's changes ([`crate::brief::governing`]).
     pub governed: usize,
+    /// Parses of a `canon.yaml` for what it says about briefs ([`crate::one_answer::parse_config`]).
+    pub configs: usize,
 }
 
 thread_local! {
@@ -22,6 +24,7 @@ impl Work {
     pub fn since(mut self, before: &Work) -> Work {
         self.briefs -= before.briefs;
         self.governed -= before.governed;
+        self.configs -= before.configs;
         self
     }
 }

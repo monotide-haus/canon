@@ -1,0 +1,63 @@
+//! What one answer of canon works out once and uses wherever it asks again (`canon-0-62-2-status-cpu`, #374).
+//!
+//! An answer holds it from [`hold`] until the guard is dropped, on its own thread. It belongs to the answer, never to the
+//! process: `canon dashboard` and a batch answer many times, and each answer sees the files as they are when it asks.
+//! Without a guard nothing is held, and every caller reads for itself. A command holds it only while it writes nothing that
+//! is held here.
+
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use serde_yaml::Value;
+
+#[derive(Debug, Default)]
+struct Held {
+    /// The document of each repository's `canon.yaml`; `None` for one that gave none.
+    configs: Vec<(PathBuf, Option<Rc<Value>>)>,
+}
+
+thread_local! {
+    static HELD: RefCell<Option<Held>> = const { RefCell::new(None) };
+}
+
+/// While it lives, this thread's answer holds what it worked out ([`hold`]).
+#[derive(Debug)]
+#[must_use]
+pub struct OneAnswer(Option<Held>);
+
+impl Drop for OneAnswer {
+    fn drop(&mut self) {
+        HELD.set(self.0.take());
+    }
+}
+
+/// Starts an answer that holds nothing yet. One started within another holds its own, and dropping it gives the outer one
+/// back what it held.
+pub fn hold() -> OneAnswer {
+    OneAnswer(HELD.replace(Some(Held::default())))
+}
+
+/// The document of `repo`'s `canon.yaml` the answer holds, read and parsed the first time it is asked for. `None` without
+/// an answer, and for a file that is not there, cannot be read or does not parse: the caller then reads it itself and says
+/// about it what it always did.
+pub(crate) fn config(repo: &Path) -> Option<Rc<Value>> {
+    HELD.with_borrow_mut(|held| {
+        let held = held.as_mut()?;
+        if let Some((_, known)) = held.configs.iter().find(|(of, _)| of == repo) {
+            return known.clone();
+        }
+        let read = canon_store::eio::read_to_string(repo.join("canon.yaml"))
+            .ok()
+            .and_then(|text| parse_config(&text).ok())
+            .map(Rc::new);
+        held.configs.push((repo.to_path_buf(), read.clone()));
+        read
+    })
+}
+
+/// The text of a `canon.yaml` as a document.
+pub(crate) fn parse_config(text: &str) -> Result<Value, serde_yaml::Error> {
+    crate::work_count::add(|work| work.configs += 1);
+    serde_yaml::from_str(text)
+}

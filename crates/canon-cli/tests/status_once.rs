@@ -167,3 +167,38 @@ fn the_briefs_of_a_subject_are_read_once_however_many_scenarios_it_has() {
         assert_eq!(few, many, "approved: {approved}");
     }
 }
+
+/// `canon.yaml` is parsed once for all that a status asks of it about briefs.
+#[test]
+fn canon_yaml_is_parsed_once_for_the_briefs() {
+    let dir = repo();
+    approve(dir.path(), "cart-save");
+    let (_, done) = status(dir.path());
+    assert_eq!(done.configs, 1);
+}
+
+/// What a status holds ends with it: the next one in the same process, as in the dashboard, sees `canon.yaml` as it is now.
+#[test]
+fn the_next_status_reads_canon_yaml_again() {
+    let dir = repo();
+    let r = dir.path();
+    let rules = |report: &Value| {
+        brief_of(report, "cart-share")["findings"]["blockers"]
+            .as_u64()
+            .unwrap()
+    };
+    let config = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
+    let before = rules(&status(r).0);
+    std::fs::write(
+        r.join("canon.yaml"),
+        format!(
+            "{}\nbriefs:\n  require_refs:\n    imports: {{required: true}}\n",
+            config.trim_end()
+        ),
+    )
+    .unwrap();
+    let (report, _) = status(r);
+    assert!(rules(&report) > before, "{report}");
+    std::fs::write(r.join("canon.yaml"), config).unwrap();
+    assert_eq!(rules(&status(r).0), before);
+}
