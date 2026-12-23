@@ -125,3 +125,5 @@ All are assumptions.
 - Refusing a new finding that names a change with no source, which canon accepts today.
 - Undoing a settlement.
 - Waivers (`#326`, `#371`).
+
+Approved: journey 2026-12-23T02:16:38Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAGARXHNJHX97MQ8SFRVRZ3Q)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAGARXHNJHX97MQ8SFRVRZ3Q) (code tree ca75fd8227056dec97d990e1a7a17bff29fa0070) (brief sha256:e5eb999d24172200ea8fcd2ce8ef4b6a8320b8cf75a94f792a63c07d1645e183)
