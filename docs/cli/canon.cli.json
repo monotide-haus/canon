@@ -1092,7 +1092,6 @@
           },
           {
             "effect": "read",
-            "on": "item",
             "operation": "workflows.get",
             "summary": "Show one workflow version as written, or with --effective its steps after composition (extends)"
           },
@@ -49040,7 +49039,6 @@
           "maxBytes": 8388608
         },
         "kind": "operation",
-        "on": "item",
         "operation": "workflows.get",
         "outputs": [
           {
@@ -56821,7 +56819,6 @@
           },
           {
             "effect": "read",
-            "on": "item",
             "operation": "workflows.get",
             "summary": "Show one workflow version as written, or with --effective its steps after composition (extends)"
           },

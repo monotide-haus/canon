@@ -241,7 +241,6 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "subjects move",
     "subjects unadopt",
     "tasks done",
-    "workflows get",
 ];
 
 /// The required arguments of each operation, by their catalog names (ATIP-0019 1.1). clap requires no argument (a
