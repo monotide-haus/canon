@@ -34,3 +34,5 @@ infra
 - Files left by a command that was stopped by force.
 - The server's database.
 - Other tests that fail now and then.
+
+Approved: journey 2026-12-23T15:08:41Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAHP4E86SQY15DWZ974S4A81)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHP4E86SQY15DWZ974S4A81) (code tree 0c9ba444e211467b0f1b5f9fdfdc3661b169d54c) (brief sha256:05a0f96d10ace5a22d17d763822e9a13582f171d966dae670f4715ab50c7d804)
