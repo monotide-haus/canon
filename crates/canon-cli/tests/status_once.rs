@@ -7,6 +7,7 @@ mod hermetic;
 use std::path::Path;
 
 use canon_cli::work_count::{self, Work};
+use clap::Parser as _;
 use serde_json::Value;
 use tempfile::TempDir;
 
@@ -250,4 +251,69 @@ fn the_history_of_the_subjects_is_read_once() {
     }
     let (_, done) = status(r);
     assert_eq!(done.subject_histories, 1);
+}
+
+/// Takes from every approval what 0.62 keeps of the text it read, as a record of 0.61 has none: such an approval is judged
+/// by the sections `canon.yaml` requires now.
+fn as_0_61_recorded(repo: &Path) {
+    let kind = canon_model::RecordKind::ChangeState;
+    let ledger = repo.join(".canon/ledger");
+    for entry in std::fs::read_dir(ledger.join("kind=change_state")).unwrap() {
+        let path = entry.unwrap().path();
+        let mut record: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        record.as_object_mut().unwrap().remove("brief_read");
+        canon_store::envelope_check::seal_record(kind, &mut record).unwrap();
+        std::fs::remove_file(path).unwrap();
+        let named = canon_store::partition::expected_relative_path(kind, &record).unwrap();
+        std::fs::write(
+            ledger.join(named),
+            serde_json::to_vec_pretty(&record).unwrap(),
+        )
+        .unwrap();
+    }
+}
+
+/// An attestation parses `canon.yaml` as often for a scenario that answers to two approved changes as for one.
+#[test]
+fn evidence_parses_canon_yaml_no_more_for_more_briefs() {
+    let dir = repo();
+    let r = dir.path();
+    let add = |reference: &str| {
+        let line = [
+            "canon",
+            "evidence",
+            "add",
+            "--project",
+            "root",
+            "--scenario",
+            "cart.view.01",
+            "--class",
+            "test-run",
+            "--ref",
+            reference,
+            "--role",
+            "implementer",
+            "--actor",
+            "impl-1",
+            "--session",
+            "s-impl",
+            "--promote",
+            "--json",
+            "--repo",
+            r.to_str().unwrap(),
+        ];
+        let cli = canon_cli::cli::Cli::try_parse_from(line).unwrap();
+        let before = work_count::on_this_thread();
+        assert_eq!(canon_cli::run::run(cli), std::process::ExitCode::SUCCESS);
+        work_count::on_this_thread().since(&before)
+    };
+    approve(r, "cart-save");
+    as_0_61_recorded(r);
+    let one = add("first run");
+    approve(r, "cart-share");
+    as_0_61_recorded(r);
+    let two = add("second run");
+    assert!(two.briefs > one.briefs, "{one:?} {two:?}");
+    assert_eq!(two.configs, one.configs, "{one:?} {two:?}");
 }

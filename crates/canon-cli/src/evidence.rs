@@ -1181,6 +1181,8 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     // ancestor walk of its own — so the walk happens HERE, once, exactly
     // as `crate::gate`'s every subcommand does it.
     let repo = resolve_repo_root(repo);
+    // It writes evidence: no `canon.yaml`, no brief and no approval.
+    let _one_answer = crate::one_answer::hold();
     let promote = match crate::write_mode::should_promote(&repo, args.promote) {
         Ok(promote) => promote,
         Err(error) => {
