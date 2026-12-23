@@ -23,6 +23,33 @@ pub enum WorkflowCommand {
     Verify(WorkflowVerifyArgs),
     /// Record an authorized waiver for a `workflows.triggers` entry on a change (a workflow_event); refused when the trigger is unknown, has empty `waive_roles`, or `--workflow-role` is not permitted
     Waive(WorkflowWaiveArgs),
+    /// Retire a workflow version the changes moved off, for a newer version of the same id: the bare run lists each change with the open steps it stops being asked for and a digest; --commit records one retire event per change, all or none. No record is deleted
+    Retire(WorkflowRetireArgs),
+}
+
+/// The flags of `workflows retire`.
+#[derive(Debug, Args)]
+pub struct WorkflowRetireArgs {
+    /// The changes that moved off the version, all retired or none
+    #[arg(id = "changes", value_name = "CHANGE_ID", value_parser = crate::query::parse_change_id)]
+    pub change_ids: Vec<ChangeId>,
+    /// The version to retire, `<id>@<version>`
+    #[arg(long, value_name = "NAME@VERSION")]
+    pub workflow: String,
+    /// The higher version of the same workflow the changes follow instead, `<id>@<version>`; it must be locked
+    #[arg(long, value_name = "NAME@VERSION")]
+    pub successor: String,
+    /// Why the changes follow the newer version (one non-empty line); required with --commit
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub rationale: Option<String>,
+    #[command(flatten)]
+    pub decision: crate::cli::DecisionArgs,
+    #[command(flatten)]
+    pub safety: crate::cli::SafetyArgs,
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
 }
 
 /// The flags of `workflows check`.

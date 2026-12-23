@@ -1,5 +1,6 @@
 //! Preview and commit for the destructive operations (0.28 D6; ATIP-0041): `purge`, `artifacts prune`, `migrate`,
-//! `migrate-revert` and `ledger compact`.
+//! `migrate-revert` and `ledger compact`. The previewed writes a person decides (0.62: `workflows retire`, `findings
+//! settle`) take the same plan and digest; they delete nothing, and a stale digest is their own refusal.
 //!
 //! A bare run computes the plan and prints it: `effects[]`, the `planDigest` over them and what they were computed from,
 //! `committed: false`, exit 0, nothing written (no audit line either). `--commit --plan-digest <PLAN_DIGEST>` computes the plan again
@@ -84,6 +85,18 @@ const PREVIEW_LINES: usize = 50;
 /// The arguments of `migrate` that record who relays the human's answer to a plan that re-binds `Approved:` lines: they act on
 /// a commit and are not part of the plan, so a preview without them and a commit with them are one plan.
 const RELAY_ARGUMENTS: [&str; 5] = ["relayedVia", "relayRef", "actor", "approver", "note"];
+/// The arguments of `workflows retire` and `findings settle` that say who decides and why (0.62): the preview is read before
+/// they are given, so they act on a commit and are not part of the plan.
+const DECISION_ARGUMENTS: [&str; 8] = [
+    "rationale",
+    "reason",
+    "approver",
+    "relayedVia",
+    "relayRef",
+    "actor",
+    "session",
+    "delegated",
+];
 
 impl SafetyArgs {
     /// The mode the flags select (`atip::input::read` refused one of the two without the other).
@@ -285,6 +298,10 @@ fn arguments_of(operation: &str, arguments: &Map<String, Value>) -> Map<String, 
             !atip::step::is_control(name) && !matches!(name.as_str(), "repo" | "as")
         })
         .filter(|(name, _)| !(operation == "migrate" && RELAY_ARGUMENTS.contains(&name.as_str())))
+        .filter(|(name, _)| {
+            !(matches!(operation, "workflows.retire" | "findings.settle")
+                && DECISION_ARGUMENTS.contains(&name.as_str()))
+        })
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect()
 }
@@ -439,6 +456,46 @@ impl Plan {
             for line in self.preview_lines() {
                 println!("{line}");
             }
+        }
+    }
+    /// [`Plan::finish_preview`] for a previewed write a person decides (0.62): the step after it is the person's, the commit
+    /// with `words` (`--rationale`, `--reason`) and `--approver`.
+    pub fn finish_decision_preview<R: Report>(
+        &self,
+        command: &str,
+        words: &str,
+        json: bool,
+        report: &R,
+    ) {
+        let step = format!(
+            "{} {words} \"<why>\" --approver \"<their name>\"",
+            self.commit_command()
+        );
+        if json {
+            crate::json_out::data_with_next(
+                command,
+                report,
+                &After::fixed(vec![NextStep {
+                    command: step,
+                    why: "a person reads the list and decides; a role the policy delegates to passes --delegated and --actor <its id> instead of --approver".to_string(),
+                    actor: StepActor::Human,
+                    role: None,
+                }]),
+            );
+        } else {
+            for effect in self.plan.effects.iter().take(PREVIEW_LINES) {
+                println!("{}", effect_line(effect));
+            }
+            if self.plan.effects.len() > PREVIEW_LINES {
+                println!(
+                    "  ... and {} more (`--json` lists every effect)",
+                    self.plan.effects.len() - PREVIEW_LINES
+                );
+            }
+            println!(
+                "planDigest {}; nothing written. To act: {step}",
+                self.digest()
+            );
         }
     }
 }

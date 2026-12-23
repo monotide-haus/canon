@@ -116,17 +116,39 @@ impl Judge {
         if let Some(read) = read {
             return Some(read.touches.clone());
         }
-        let matching = if contract::matches_whole_file(text, recorded) {
-            text
-        } else {
-            let version = self
-                .history()
-                .versions
-                .iter()
-                .find(|version| contract::matches_whole_file(&version.text, recorded))?;
-            version.text.as_str()
-        };
+        let matching = self.whole_file(recorded, text)?;
         Some(contract::touches_of(&canon_ingest::brief::parse(matching)))
+    }
+
+    /// The `workflow` frontmatter key the record holding `recorded` read, as [`Self::touches_read`] answers for
+    /// `touches`: the outer `None` is a record of 0.61 whose text is gone, `Some(None)` a text read that named none.
+    #[expect(
+        clippy::option_option,
+        reason = "an unknown tag and a brief without the key are different answers"
+    )]
+    pub(crate) fn workflow_read(
+        &self,
+        recorded: &str,
+        read: Option<&BriefRead>,
+        text: &str,
+    ) -> Option<Option<String>> {
+        if let Some(read) = read {
+            return Some(read.workflow.clone());
+        }
+        let matching = self.whole_file(recorded, text)?;
+        Some(contract::workflow_of(&canon_ingest::brief::parse(matching)))
+    }
+
+    /// The text a record of 0.61 read, which it binds whole: `text` or a committed version of it.
+    fn whole_file<'a>(&'a self, recorded: &str, text: &'a str) -> Option<&'a str> {
+        if contract::matches_whole_file(text, recorded) {
+            return Some(text);
+        }
+        self.history()
+            .versions
+            .iter()
+            .find(|version| contract::matches_whole_file(&version.text, recorded))
+            .map(|version| version.text.as_str())
     }
 
     /// Whether the repository's history is cut short, which is why a version may be missing.

@@ -806,6 +806,13 @@ pub fn format_human_with_sensitive(outcome: &QueryOutcome, _include_sensitive: b
                     scan.summary.count
                 ));
             }
+            if let Some(settled) = &scan.summary.settled {
+                out.push_str(&format!(
+                    "{} settled reference(s) to a lost source ({})\n",
+                    settled.count,
+                    settled.describe()
+                ));
+            }
         }
         Some(ReferenceCheck::Unchecked(reason)) => {
             out.push_str(&format!("references not checked: {reason}\n"));
@@ -906,9 +913,31 @@ pub struct QueryDangling {
     /// Historical references whose scenarios were intentionally retired or superseded (omitted when zero).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retired: Option<crate::references::RetiredSummary>,
+    /// Missing references a settlement covers (0.62): not part of `count`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settled: Option<QuerySettled>,
     /// Why nothing was checked, when the sources could not be read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unchecked: Option<String>,
+}
+
+/// The settled references of a query (0.62): the counts cover every record the query found, `references` this page.
+#[derive(Debug, serde::Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct QuerySettled {
+    pub count: usize,
+    pub by_reference: BTreeMap<String, usize>,
+    pub references: Vec<SettledRecord>,
+}
+
+/// One record's settled reference.
+#[derive(Debug, serde::Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SettledRecord {
+    /// The record's id, as the query's ID column shows it.
+    pub record: String,
+    #[serde(flatten)]
+    pub settled: crate::references::Settled,
 }
 
 /// One record's unresolved reference.
@@ -942,7 +971,27 @@ fn dangling_of(outcome: &QueryOutcome, check: &ReferenceCheck) -> QueryDangling 
                 })
                 .flatten()
                 .collect();
+            let settled = scan.summary.settled.as_ref().map(|summary| QuerySettled {
+                count: summary.count,
+                by_reference: summary.by_reference.clone(),
+                references: outcome
+                    .records
+                    .iter()
+                    .filter_map(|raw| {
+                        let settled = scan.settled_by_record.get(&record_key(outcome.kind, raw))?;
+                        let record =
+                            canon_store::partition::resolve_partition(outcome.kind, &raw.0)
+                                .map_or_default(|p| p.natural_key);
+                        Some(settled.iter().map(move |reference| SettledRecord {
+                            record: record.clone(),
+                            settled: reference.clone(),
+                        }))
+                    })
+                    .flatten()
+                    .collect(),
+            });
             QueryDangling {
+                settled,
                 count: scan.summary.count,
                 by_reference: scan.summary.by_reference.clone(),
                 references,
@@ -951,6 +1000,7 @@ fn dangling_of(outcome: &QueryOutcome, check: &ReferenceCheck) -> QueryDangling 
             }
         }
         ReferenceCheck::Unchecked(reason) => QueryDangling {
+            settled: None,
             count: 0,
             by_reference: BTreeMap::new(),
             references: Vec::new(),
@@ -960,7 +1010,10 @@ fn dangling_of(outcome: &QueryOutcome, check: &ReferenceCheck) -> QueryDangling 
     }
 }
 
-impl Report for QueryReport {}
+impl Report for QueryReport {
+    /// 1.1 (0.62): the optional `dangling.settled`.
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 #[derive(Debug, serde::Serialize, schemars::JsonSchema)]
 pub struct QueryRollup {

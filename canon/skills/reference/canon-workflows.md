@@ -77,12 +77,41 @@ The canon role, the actor and the session are what the writer declares: the rule
 definition, they do not prove who wrote. A waiver (`canon workflows waive`) and a skip are not judged by them. canon
 before 0.62 refuses a definition with these keys, so every reader upgrades before a repository publishes one.
 
+### An artifact step can name a JSON Schema
+
+```yaml
+evidence:
+  required: true
+  kind: artifact
+  schema: schemas/review-receipt-1.schema.json
+```
+
+`evidence.schema`, on a step and on its `verify.evidence`, is the path of a JSON Schema (draft 2020-12) file written in
+JSON, relative to the repository root.
+
+- `canon workflows check` reports a problem at the field, and the version cannot be locked, when the kind is not
+  `artifact`; the path is absolute, leaves the repository or names no readable file; the file is not a valid draft
+  2020-12 schema in JSON or declares another dialect; or a `$ref` or `$dynamicRef` names anything outside the file.
+  canon fetches nothing.
+- `canon workflows lock` locks the version together with the bytes of its schemas. A schema edited or removed after
+  the lock is a changed version (`WORKFLOW_CHANGED`), in commands and in the gate. A new rule needs a new version that
+  names a new schema file.
+- `canon workflows done` and `verify` (with `pass` and with `fail`) read the artifact as JSON or YAML and refuse one
+  that does not parse or match with `WORKFLOW_EVIDENCE_SCHEMA`: the message names the place in the artifact as a JSON
+  Pointer and the broken rule, and nothing is written, also under `--dry-run`. `requiredKeys` must hold too.
+- `canon gate check` and the move to `shipped` check the artifact of every record that settles a step now against the
+  schema of that record's own version: a mismatch is `malformed-evidence`; a file that changed and still matches is
+  `stale-evidence`.
+- `format` is an annotation, not a rule: state what must hold with `pattern`, `enum` or `const`. canon does not
+  compare versions; write "1.4.0 or later" as a `pattern`.
+- canon before 0.62 refuses a definition with `schema`, so every reader upgrades before a repository publishes one.
+
 ## Commands
 
 - `canon workflows check`: every problem with its file and JSON Pointer (`WORKFLOW_CHECK_FAILED`, exit 1), then each
   version's lock state. A warning (`data.warnings`, `meta.warnings`) refuses nothing and leaves the exit status as it
   is. Reads only.
-- `canon workflows lock`: lock the versions not yet locked.
+- `canon workflows lock`: lock the versions not yet locked, each with the schemas it names.
 - `canon workflows show <id>@<version> [--effective]`: one version as written, or its steps after `extends` with every
   rule of `roles` and `separate` and the version it comes from.
 - `canon workflows status <change>`: the scale judgement, each step (done, skipped, not selected, pending, awaiting
@@ -93,6 +122,8 @@ before 0.62 refuses a definition with these keys, so every reader upgrades befor
   --rationale <text>` a skip; `canon workflows judge <change> --level <id> --answer <criterion>=<value>` (one `--answer`
   per criterion) the scale level; `canon workflows verify <change> --workflow <id>@<version> --step <id> --result
   pass` (or `fail`) a verification. Each writes a `workflow_event`.
+- `canon workflows retire <change>... --workflow <id>@<old> --successor <id>@<new>`: preview, then retire, a version the
+  changes moved off (below).
 - `canon evidence add` (and `add-all`, and a batch), `canon reviews brief|scenario|change`, `canon findings
   create|close` take `--workflow` and `--step` as a tag; a brief carries `workflow:` and `step:` in its frontmatter. A
   tag is checked like an event and stored, but it never settles a step.
@@ -121,8 +152,12 @@ schema --errors` lists them). All are refusals (exit 2, not retryable); `WORKFLO
   `WORKFLOW_ROLE_DENIED`, also under `--dry-run`, and the hint is the command a permitted writer runs.
 - A verification of a round that another verification already failed: `WORKFLOW_STEP_CONFLICT` /
   `WORKFLOW_STEP_OUT_OF_ORDER`. The message says so; nothing more is needed and the verdict is not recorded.
+- An artifact that does not parse, lacks a `requiredKeys` value or does not match the step's `schema`:
+  `WORKFLOW_EVIDENCE_SCHEMA`.
 - A receiving step's first `done` without `--from`, from another step, or from a handing event that was reopened,
   superseded or failed: `WORKFLOW_HANDOFF_MISSING`, `WORKFLOW_HANDOFF_WRONG_SOURCE`, `WORKFLOW_HANDOFF_STALE`.
+- A `done`, `skip` or `verify`, or a tag of evidence, a review or a finding, for a version the change retired:
+  `WORKFLOW_RETIRED`, a reason of `WORKFLOW_RETIRE_CONFLICT`.
 
 `canon gate check` fails when a record names a version missing from the lock or from the tree, when two events of one
 change carry the same sequence number (two checkouts), and when a change it judges has a step of a followed workflow
@@ -144,6 +179,37 @@ The changes whose steps `canon gate check` judges are:
 A closed change (deferred or dropped) is not judged. A plain `canon gate check` (no `--change`, no `--diff`) says in one
 advisory line (`unjudged_workflows`) how many changes it did not judge have a workflow event and an unsettled step, and
 names up to five of them. The line changes neither the exit status nor the violations.
+
+## Retiring a version (0.62)
+
+A change that moved to a newer version of a workflow is otherwise asked for both: every version its events and tags name.
+`canon workflows retire` records that it follows the newer one instead. It deletes nothing.
+
+```bash
+# 1. Preview: each change with the open steps of the old version it would stop being asked for, and a digest.
+canon workflows retire add-login add-cart --workflow delivery@1.3.0 --successor delivery@1.4.0
+# 2. Commit the list you read.
+canon workflows retire add-login add-cart --workflow delivery@1.3.0 --successor delivery@1.4.0 \
+  --commit --plan-digest sha256:... --rationale "1.4.0 replaces the review step" --approver "Alex Rivera"
+```
+
+- A person decides. An agent role records the person's relayed answer (`--approver <name> --relayed-via <tool>
+  --relay-ref <source> --actor <id>`), or retires under a delegation (`--delegated`, see `canon-policy.md`).
+- It is all or nothing: one change that cannot retire is named and no event is written for any. The refusals are reasons of
+  `WORKFLOW_RETIRE_CONFLICT`: `WORKFLOW_RETIRE_NOT_NEWER` (the successor is not a higher version of the same id),
+  `WORKFLOW_RETIRE_NOT_FOLLOWED` (the change does not follow the version, or has retired it: a retirement is final),
+  `WORKFLOW_RETIRE_STILL_REQUIRED` and `PLAN_STALE` (the list changed since the preview). An unknown, unlocked or changed
+  successor is refused as anywhere else.
+- Retiring releases only what the change's events and tagged records ask for. The version is still asked for
+  (`WORKFLOW_RETIRE_STILL_REQUIRED`) when the change's scale level always follows it, when an unwaived trigger matches a
+  path the brief touches, or when the brief's own `workflow:` names it, as it is now or as its approval read it. The brief's tag changes only with a new brief
+  approval: edit the tag, approve the brief again, then retire.
+- After it, the gate and the move to `shipped` ask for no step of the retired version and no longer re-read its artifacts,
+  and ask for every selected step of the newer one. Steps done under the old version do not count for the newer one.
+  `canon workflows status` shows the retirement (`data.retired`) beside the old events.
+- A retirement never releases what a scale level or a trigger asks for: a later judgement or a diff that names the old
+  version brings its steps back (`askedAgain`).
+- An older canon cannot read the `retire` event. Upgrade every checkout and CI to 0.62 before the first retirement.
 
 ## How the rules read
 

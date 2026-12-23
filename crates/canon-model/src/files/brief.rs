@@ -280,6 +280,9 @@ pub struct BriefRead {
     /// review of a brief a `pin` was on for (`briefs.require_refs.design.pin`). Outside the contract.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pins: Option<Vec<String>>,
+    /// The frontmatter's `workflow`; `None` when the brief named none. A retirement is judged by the approved one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<String>,
 }
 
 /// The `imports` frontmatter key.

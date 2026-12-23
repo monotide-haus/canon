@@ -23,6 +23,7 @@ use super::define::{Config, Definitions, Effective, Step};
 use super::progress::{self, WorkflowProgress};
 use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::CliError;
+use crate::delegation::ApprovedWorkflow;
 
 /// A workflow and step as a tagged command received them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -42,10 +43,13 @@ pub struct TaggedRecord {
     own: Option<(String, String)>,
     /// For evidence and reviews: the scenario, and the changes its `@flow:` tags name.
     flow: Option<(ScenarioId, Vec<ChangeId>)>,
+    /// Who wrote this version of the record.
+    pub actor: String,
+    pub session: Option<String>,
 }
 
 impl TaggedRecord {
-    fn read(
+    pub(super) fn read(
         kind: RecordKind,
         raw: &RawRecord,
         repo: &Path,
@@ -59,6 +63,13 @@ impl TaggedRecord {
                 .unwrap_or(0)
         };
         let (workflow, step) = (text("workflow")?, text("step")?);
+        let writer = |key: &str| {
+            raw.0
+                .get("actor")
+                .and_then(|actor| actor.get(key))
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+        };
         let own = match kind {
             RecordKind::Finding => text("change_id").map(|change| {
                 (
@@ -91,6 +102,8 @@ impl TaggedRecord {
             step: step.to_string(),
             own,
             flow,
+            actor: writer("agent_id").unwrap_or_default(),
+            session: writer("session_id"),
         })
     }
 
@@ -103,6 +116,80 @@ impl TaggedRecord {
             _ => None,
         }
     }
+}
+
+/// What asks for a version of a change whatever the change retired (0.62): its scale level, each unwaived trigger that
+/// matches the paths its brief touches, and its brief's `workflow` tag.
+#[derive(Debug, Default)]
+pub struct AskedFor {
+    /// The judged level and the versions it always follows.
+    level: Option<(String, Vec<String>)>,
+    /// `(trigger id, workflow version)`.
+    triggers: Vec<(String, String)>,
+    tag: Option<String>,
+    /// The tag the brief's approval read, which an edit does not change until the brief is approved again.
+    approved: Option<String>,
+    /// The brief has an approval whose text is gone, so the tag it read is unknown.
+    pub unrecoverable: bool,
+}
+
+impl AskedFor {
+    /// Which of the three ask for `workflow`, in words; `None` when none does.
+    pub fn why(&self, workflow: &str) -> Option<String> {
+        let mut reasons = Vec::new();
+        if let Some((level, always)) = &self.level {
+            if always.iter().any(|w| w == workflow) {
+                reasons.push(format!(
+                    "the change's scale level `{level}` always follows it"
+                ));
+            }
+        }
+        for (trigger, _) in self.triggers.iter().filter(|(_, w)| w == workflow) {
+            reasons.push(format!(
+                "trigger `{trigger}` matches a path the brief touches and requires it"
+            ));
+        }
+        if self.tag.as_deref() == Some(workflow) {
+            reasons.push(format!(
+                "the brief's frontmatter names it (`workflow: {workflow}`)"
+            ));
+        } else if self.approved.as_deref() == Some(workflow) {
+            reasons.push(format!("the brief as approved names it (`workflow: {workflow}`): an edit of the tag counts once the brief is approved again"));
+        }
+        (!reasons.is_empty()).then(|| reasons.join("; "))
+    }
+
+    pub fn asks(&self, workflow: &str) -> bool {
+        self.why(workflow).is_some()
+    }
+
+    /// The versions asked for, repeats included.
+    pub fn versions(&self) -> impl Iterator<Item = &str> {
+        self.level
+            .iter()
+            .flat_map(|(_, always)| always.iter())
+            .chain(self.triggers.iter().map(|(_, workflow)| workflow))
+            .chain(self.tag.iter())
+            .chain(self.approved.iter())
+            .map(String::as_str)
+    }
+}
+
+/// `WORKFLOW_RETIRED`: a record for a version the change retired.
+fn retired(change: &ChangeId, workflow: &str, newer: &str) -> CliError {
+    super::define::refusal(
+        "WORKFLOW_RETIRE_CONFLICT",
+        "WORKFLOW_RETIRED",
+        format!(
+            "change `{}` retired `{workflow}` for `{newer}`: nothing is recorded under the retired version",
+            change.as_str()
+        ),
+    )
+    .field("/workflow")
+    .hint(atip::Hint::text(format!(
+        "record it under `{newer}` (`canon workflows status {}` lists its open steps)",
+        change.as_str()
+    )))
 }
 
 /// What the checks read: the definitions and every `workflow_event` of the repository, and the tagged records once one
@@ -355,10 +442,70 @@ impl<'a> Context<'a> {
         let effective = self.defs.resolve(workflow)?;
         let found = Definitions::step(effective, step)?;
         for change in changes {
+            self.check_not_retired(change, workflow)?;
             self.check_judged(change)?;
             self.check_order(change, effective, found)?;
         }
         Ok(Some((workflow.clone(), step.clone())))
+    }
+
+    /// What asks for a version of `change` whatever it retired.
+    pub fn asked_for(&self, change: &ChangeId) -> Result<AskedFor, CliError> {
+        let level = self.level(change)?.map(|level| {
+            let always = level.always.iter().map(|w| w.0.clone()).collect();
+            (level.id, always)
+        });
+        let mut triggers = Vec::new();
+        if !self.defs.config.triggers.is_empty() {
+            let (touched, _) = super::commands::brief_touched_paths(&self.repo, self, change)?;
+            if !touched.is_empty() {
+                let waived =
+                    super::commands::valid_waived_triggers(&self.defs, &self.change_events(change));
+                for (trigger, _) in
+                    super::define::matching_triggers(&self.defs.config.triggers, &touched)
+                {
+                    if waived.contains(&trigger.id) {
+                        continue;
+                    }
+                    triggers.extend(
+                        trigger
+                            .require_workflows
+                            .iter()
+                            .map(|w| (trigger.id.clone(), w.0.clone())),
+                    );
+                }
+            }
+        }
+        let (approved, unrecoverable) =
+            match super::commands::approved_workflow_tag(&self.repo, self, change)? {
+                ApprovedWorkflow::Unapproved => (None, false),
+                ApprovedWorkflow::Read(tag) => (tag, false),
+                ApprovedWorkflow::Unrecoverable => (None, true),
+            };
+        Ok(AskedFor {
+            level,
+            triggers,
+            tag: super::commands::brief_workflow_tag(&self.repo, change),
+            approved,
+            unrecoverable,
+        })
+    }
+
+    /// `WORKFLOW_RETIRED` when `change` retired `workflow` and nothing asks for it: a scale level or a trigger that asks for
+    /// the version again takes records for it again, since the gate then asks for its steps.
+    pub fn check_not_retired(&self, change: &ChangeId, workflow: &str) -> Result<(), CliError> {
+        let events = self.change_events(change);
+        let Some(retirement) = progress::retirements(&events).get(workflow).copied() else {
+            return Ok(());
+        };
+        if self.asked_for(change)?.asks(workflow) {
+            return Ok(());
+        }
+        Err(retired(
+            change,
+            workflow,
+            retirement.successor.as_deref().unwrap_or_default(),
+        ))
     }
 }
 
@@ -462,7 +609,7 @@ pub fn named_versions(
 ) -> BTreeSet<String> {
     events
         .iter()
-        .filter_map(|e| e.workflow.clone())
+        .flat_map(|e| e.workflow.iter().chain(&e.successor).cloned())
         .chain(tags)
         .collect()
 }

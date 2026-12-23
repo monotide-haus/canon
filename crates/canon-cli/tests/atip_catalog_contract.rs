@@ -105,9 +105,13 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         "duplicate roadmap.check"
     );
     collections.insert("roadmap");
+    // 0.62 added `findings settle` (`canon-0-62-dangling-findings`) and `workflows retire` (`canon-0-62-workflow-retire`).
+    for id in ["findings.settle", "workflows.retire"] {
+        assert!(operations.insert(id), "duplicate {id}");
+    }
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (108, 19, 6)
+        (110, 19, 6)
     );
     assert_eq!(
         tree["data"]["operations"]

@@ -27,13 +27,18 @@
 //!
 //! The reviews a 0.23 `canon migrate` re-pinned, and the pins of a review
 //! written before 0.23, are not references and are never looked at. `canon
-//! gate check` does not read any of this: its verdict does not change.
+//! gate check` reads it only under `spec_coverage.disallow_dangling_references`.
+//!
+//! # Settled
+//! A committed `finding_settlement` (0.62, `canon findings settle`) covers the references it names of one finding (its
+//! key and identity): while nothing holds them they are counted as settled, not dangling; once one resolves again the
+//! settlement has no effect on it.
 
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use canon_model::{RawRecord, RecordKind};
+use canon_model::{Finding, FindingSettlement, RawRecord, RecordKind, SettledTarget};
 use canon_store::git::GitCall;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -80,6 +85,19 @@ pub struct Unresolved {
     pub id: String,
 }
 
+/// A missing reference of a finding that a committed settlement covers (0.62, `canon findings settle`): it is counted
+/// apart from dangling ones, and only while the source stays missing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Settled {
+    pub field: &'static str,
+    pub target: &'static str,
+    pub id: String,
+    /// Why it was settled, and who decided.
+    pub reason: String,
+    pub approver: String,
+}
+
 /// Whether `canon query --kind <kind>` and `canon status` check this kind's references.
 pub fn is_checked(kind: RecordKind) -> bool {
     matches!(
@@ -102,6 +120,8 @@ pub struct Sources {
     closed_scenarios: BTreeMap<String, String>,
     /// The ids of the committed reviews, read the first time a review id is looked up.
     reviews: OnceCell<BTreeSet<String>>,
+    /// The committed settlements, oldest first, read the first time a finding has a missing reference.
+    settlements: OnceCell<Vec<FindingSettlement>>,
     ledger: CommittedLedger,
 }
 
@@ -128,6 +148,7 @@ impl Sources {
             scenarios,
             closed_scenarios,
             reviews: OnceCell::new(),
+            settlements: OnceCell::new(),
             ledger,
         })
     }
@@ -144,6 +165,15 @@ impl Sources {
                 .get_or_init(|| self.ledger.field(RecordKind::Review, "review_id"))
                 .contains(id),
         }
+    }
+
+    /// Whether a committed source holds the change or the review `id`.
+    pub fn holds(&self, target: SettledTarget, id: &str) -> bool {
+        let target = match target {
+            SettledTarget::Change => Target::Change,
+            SettledTarget::Review => Target::Review,
+        };
+        self.resolves(target, id)
     }
 
     /// Retired/superseded scenario references in `body` (counted separately from dangling).
@@ -165,8 +195,91 @@ impl Sources {
         }
     }
 
-    /// The references in `body`, a record of `kind`, that no source holds, in field order.
+    /// The references in `body`, a record of `kind`, that no source holds and no settlement covers, in field order.
     pub fn unresolved(&self, kind: RecordKind, body: &Value) -> Vec<Unresolved> {
+        self.judged(kind, body)
+            .into_iter()
+            .filter(|(_, settlement)| settlement.is_none())
+            .map(|(reference, _)| reference)
+            .collect()
+    }
+
+    /// The references in `body` that no source holds and a settlement covers, in field order.
+    pub fn settled(&self, kind: RecordKind, body: &Value) -> Vec<Settled> {
+        self.judged(kind, body)
+            .into_iter()
+            .filter_map(|(reference, settlement)| {
+                settlement.map(|settlement| Settled {
+                    field: reference.field,
+                    target: reference.target,
+                    id: reference.id,
+                    reason: settlement.reason.clone(),
+                    approver: settlement.approver.clone(),
+                })
+            })
+            .collect()
+    }
+
+    /// Each reference of `body` that no source holds, with the newest settlement that covers it. Only a finding's
+    /// references can be settled: by a settlement of the same key and identity that names the reference.
+    pub fn judged(
+        &self,
+        kind: RecordKind,
+        body: &Value,
+    ) -> Vec<(Unresolved, Option<&FindingSettlement>)> {
+        let missing = self.missing(kind, body);
+        let mut of_key: Vec<&FindingSettlement> = Vec::new();
+        if kind == RecordKind::Finding && !missing.is_empty() {
+            let text = |field: &str| body.get(field).and_then(Value::as_str);
+            let number = |field: &str| body.get(field).and_then(Value::as_u64);
+            of_key.extend(self.settlements().iter().filter(|settlement| {
+                text("change_id") == Some(settlement.change_id.as_str())
+                    && number("round") == Some(u64::from(settlement.round))
+                    && number("seq") == Some(u64::from(settlement.seq))
+            }));
+        }
+        let identity = (!of_key.is_empty())
+            .then(|| Finding::from_body(body).ok())
+            .flatten()
+            .map(|finding| finding.identity_digest());
+        missing
+            .into_iter()
+            .map(|reference| {
+                let settlement = of_key.iter().rev().copied().find(|settlement| {
+                    identity.as_deref() == Some(settlement.finding_identity.as_str())
+                        && settlement.missing.iter().any(|named| {
+                            named.id == reference.id && target_of(named.target) == reference.target
+                        })
+                });
+                (reference, settlement)
+            })
+            .collect()
+    }
+
+    fn settlements(&self) -> &[FindingSettlement] {
+        self.settlements.get_or_init(|| {
+            let mut found: Vec<FindingSettlement> = Vec::new();
+            self.ledger.each(RecordKind::FindingSettlement, |body| {
+                found.extend(serde_json::from_value::<FindingSettlement>(body).ok());
+            });
+            found.sort_by_key(|settlement| settlement.envelope.at);
+            found
+        })
+    }
+
+    /// The first change or review record that cannot be listed or read: a finding's reference may resolve in it, so
+    /// `canon findings settle` cannot call that reference missing.
+    pub fn unreadable(&self) -> Option<String> {
+        [RecordKind::Change, RecordKind::Review]
+            .into_iter()
+            .find_map(|kind| {
+                self.ledger.roots.iter().find_map(|root| {
+                    unreadable_under(&root.join(format!("kind={}", kind.as_str())))
+                })
+            })
+    }
+
+    fn missing(&self, kind: RecordKind, body: &Value) -> Vec<Unresolved> {
         let mut found = Vec::new();
         let mut check = |field: &'static str, target: Target, id: &str| {
             if !self.resolves(target, id) {
@@ -255,9 +368,8 @@ impl CommittedLedger {
         }
     }
 
-    /// The values of `field` in every committed record of `kind`.
-    fn field(&self, kind: RecordKind, field: &str) -> BTreeSet<String> {
-        let mut values = BTreeSet::new();
+    /// Call `visit` with every committed record of `kind`.
+    fn each(&self, kind: RecordKind, mut visit: impl FnMut(Value)) {
         for root in &self.roots {
             let mut files = Vec::new();
             json_files(&root.join(format!("kind={}", kind.as_str())), &mut files);
@@ -276,11 +388,19 @@ impl CommittedLedger {
                 let Ok(body) = serde_json::from_slice::<Value>(&bytes) else {
                     continue;
                 };
-                if let Some(value) = body.get(field).and_then(Value::as_str) {
-                    values.insert(value.to_string());
-                }
+                visit(body);
             }
         }
+    }
+
+    /// The values of `field` in every committed record of `kind`.
+    fn field(&self, kind: RecordKind, field: &str) -> BTreeSet<String> {
+        let mut values = BTreeSet::new();
+        self.each(kind, |body| {
+            if let Some(value) = body.get(field).and_then(Value::as_str) {
+                values.insert(value.to_string());
+            }
+        });
         values
     }
 
@@ -292,33 +412,55 @@ impl CommittedLedger {
         val_field: &str,
     ) -> BTreeMap<String, String> {
         let mut map = BTreeMap::new();
-        for root in &self.roots {
-            let mut files = Vec::new();
-            json_files(&root.join(format!("kind={}", kind.as_str())), &mut files);
-            for file in files {
-                let relative = file.strip_prefix(&self.repo).unwrap_or(&file);
-                if self
-                    .visible
-                    .as_ref()
-                    .is_some_and(|visible| !visible.contains(relative))
-                {
-                    continue;
-                }
-                let Ok(bytes) = std::fs::read(&file) else {
-                    continue;
-                };
-                let Ok(body) = serde_json::from_slice::<Value>(&bytes) else {
-                    continue;
-                };
-                if let (Some(k), Some(v)) = (
-                    body.get(key_field).and_then(Value::as_str),
-                    body.get(val_field).and_then(Value::as_str),
-                ) {
-                    map.insert(k.to_string(), v.to_string());
-                }
+        self.each(kind, |body| {
+            if let (Some(k), Some(v)) = (
+                body.get(key_field).and_then(Value::as_str),
+                body.get(val_field).and_then(Value::as_str),
+            ) {
+                map.insert(k.to_string(), v.to_string());
+            }
+        });
+        map
+    }
+}
+
+/// The first directory under `dir` that cannot be listed or JSON file that cannot be read and parsed; a missing
+/// directory holds nothing.
+fn unreadable_under(dir: &Path) -> Option<String> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(error) => return Some(format!("{}: {error}", dir.display())),
+    };
+    for entry in entries {
+        let path = match entry {
+            Ok(entry) => entry.path(),
+            Err(error) => return Some(format!("{}: {error}", dir.display())),
+        };
+        if path.is_dir() {
+            if let Some(found) = unreadable_under(&path) {
+                return Some(found);
+            }
+        } else if path.extension().is_some_and(|e| e == "json") {
+            let read = std::fs::read(&path)
+                .map_err(|e| e.to_string())
+                .and_then(|bytes| {
+                    serde_json::from_slice::<Value>(&bytes)
+                        .map(drop)
+                        .map_err(|e| e.to_string())
+                });
+            if let Err(error) = read {
+                return Some(format!("{}: {error}", path.display()));
             }
         }
-        map
+    }
+    None
+}
+
+fn target_of(target: SettledTarget) -> &'static str {
+    match target {
+        SettledTarget::Change => Target::Change.as_str(),
+        SettledTarget::Review => Target::Review.as_str(),
     }
 }
 
@@ -408,9 +550,45 @@ pub struct DanglingSummary {
     /// Historical references whose scenarios were intentionally retired or superseded (omitted when zero).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retired: Option<RetiredSummary>,
+    /// Missing references a settlement covers (0.62, omitted when zero): not part of `count`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settled: Option<SettledSummary>,
+}
+
+/// How many missing references are settled, in all and per kind of reference.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SettledSummary {
+    pub count: usize,
+    pub by_reference: BTreeMap<String, usize>,
+}
+
+impl SettledSummary {
+    /// `finding.change_id 3`.
+    pub fn describe(&self) -> String {
+        self.by_reference
+            .iter()
+            .map(|(reference, count)| format!("{reference} {count}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
 }
 
 impl DanglingSummary {
+    fn add_settled(&mut self, kind: RecordKind, settled: &[Settled]) {
+        if settled.is_empty() {
+            return;
+        }
+        let summary = self.settled.get_or_insert_with(SettledSummary::default);
+        for reference in settled {
+            *summary
+                .by_reference
+                .entry(format!("{}.{}", kind.as_str(), reference.field))
+                .or_insert(0) += 1;
+        }
+        summary.count += settled.len();
+    }
+
     fn add(&mut self, kind: RecordKind, unresolved: &[Unresolved]) {
         for reference in unresolved {
             *self
@@ -448,6 +626,8 @@ pub struct QueryScan {
     pub summary: DanglingSummary,
     /// The unresolved references of each record that has any, by the record's key.
     pub by_record: BTreeMap<String, Vec<Unresolved>>,
+    /// The settled references of each record that has any.
+    pub settled_by_record: BTreeMap<String, Vec<Settled>>,
 }
 
 impl QueryScan {
@@ -462,6 +642,11 @@ impl QueryScan {
         for raw in records {
             let retired = sources.retired_references(kind, &raw.0);
             scan.summary.add_retired(&retired);
+            let settled = sources.settled(kind, &raw.0);
+            if !settled.is_empty() {
+                scan.summary.add_settled(kind, &settled);
+                scan.settled_by_record.insert(key_of(raw), settled);
+            }
             let unresolved = sources.unresolved(kind, &raw.0);
             if unresolved.is_empty() {
                 continue;
@@ -486,6 +671,7 @@ pub fn summarize<'a, T: Serialize + 'a>(
         .filter_map(|record| serde_json::to_value(record).ok())
     {
         into.add_retired(&sources.retired_references(kind, &body));
+        into.add_settled(kind, &sources.settled(kind, &body));
         into.add(kind, &sources.unresolved(kind, &body));
     }
 }

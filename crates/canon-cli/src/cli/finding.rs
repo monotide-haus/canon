@@ -19,6 +19,30 @@ pub enum FindingCommand {
     Close(FindingCloseArgs),
     /// List a change's committed findings at their latest version: round, seq, severity, disposition, reviewer and summary
     List(FindingListArgs),
+    /// Settle committed findings whose change or review is gone: the bare run lists each one with its missing source and a digest; --commit records one finding_settlement per finding, all or none. No finding record changes
+    Settle(FindingSettleArgs),
+}
+
+/// The flags of `findings settle`.
+#[derive(Debug, Args)]
+pub struct FindingSettleArgs {
+    /// Narrow the list to references to this missing change (repeatable)
+    #[arg(long = "change", value_name = "CHANGE_ID", value_parser = crate::finding::parse_change_id)]
+    pub change_ids: Vec<ChangeId>,
+    /// Narrow the list to references to this missing review (repeatable)
+    #[arg(long = "review", value_name = "REVIEW_ID", value_parser = crate::finding::parse_review_id)]
+    pub review_ids: Vec<ReviewId>,
+    /// Why the findings are settled (one line, one reason for every finding of the call); required with --commit
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub reason: Option<String>,
+    #[command(flatten)]
+    pub decision: crate::cli::DecisionArgs,
+    #[command(flatten)]
+    pub safety: crate::cli::SafetyArgs,
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
 }
 
 #[derive(Debug, Args)]

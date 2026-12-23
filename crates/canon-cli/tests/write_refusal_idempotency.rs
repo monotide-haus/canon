@@ -176,6 +176,8 @@ const REFUSALS: &[Row] = &[
     lit("workflows judge", &["workflows", "judge", "add-login", "--level", "heavy", "--answer", "touches-users=yes", "--answer", "files=4", "--actor", "planner-1", "--session", "s1"], "WORKFLOW_NOT_FOUND"),
     lit("workflows verify", &["workflows", "verify", "add-login", "--workflow", "delivery@1.0.0", "--step", "ship", "--result", "pass", "--actor", "rev-1", "--session", "s2"], "WORKFLOW_STEP_CONFLICT"),
     lit("workflows waive", &["workflows", "waive", "add-login", "--trigger", "no-such-trigger", "--workflow-role", "reviewer", "--rationale", "copy edit", "--actor", "rev-1", "--session", "s2"], "WORKFLOW_NOT_FOUND"),
+    lit("workflows retire", &["workflows", "retire", "add-login", "--workflow", "delivery@1.0.0", "--successor", "delivery@9.9.9"], "WORKFLOW_NOT_FOUND"),
+    lit("findings settle", &["findings", "settle", "--change", "no-such-change"], "FINDING_NOT_FOUND"),
 ];
 
 /// Cases the checks catch that are not fixed: (leaf, check, what is wrong).
@@ -185,6 +187,7 @@ const KNOWN_BUGS: &[(&str, &str, &str)] = &[];
 /// Replay-safe, content-keyed or once leaves whose example cannot run to
 /// success in the fixture, and the state they need.
 const IDEMPOTENCY_NEEDS_STATE: &[(&str, &str)] = &[
+    ("workflows retire", "a newer locked version of the workflow: the fixture has delivery@1.0.0 alone (WORKFLOW_NOT_FOUND)"),
     ("reviews brief", "the digest `canon brief show <change> --body` prints for the brief as it is now: the example's is a stale one (RELAY_DIGEST_STALE)"),
     ("changes reopen", "a deferred change: the scratch repo's add-login was never closed, so the reopen is refused (CHANGE_CONFLICT, NOT_DEFERRED)"),
     (

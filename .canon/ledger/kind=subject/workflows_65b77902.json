@@ -1,0 +1,26 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-23T00:53:13.688341346Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_ids": [
+    "canon-0-58-workflow-step",
+    "canon-0-59-workflow-gates",
+    "canon-0-61-extends-covers-always",
+    "canon-0-61-1-reverify-supersedes",
+    "canon-0-61-2-cli-guards",
+    "canon-0-62-artifact-schema",
+    "canon-0-62-workflow-retire"
+  ],
+  "digest": "sha256:80a1d0cad77b91b0354d990e5a799b31eecb927180500b296fb75c3903edf51c",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "workflows",
+  "summary": "",
+  "title": "Workflows"
+}

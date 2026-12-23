@@ -243,7 +243,12 @@ fn atip_schemadoc_03_a_collection_lists_its_operations_and_an_operation_is_named
     );
     assert_eq!(
         ids_of(&collection["data"], "operations"),
-        ["findings.close", "findings.create", "findings.list"]
+        [
+            "findings.close",
+            "findings.create",
+            "findings.list",
+            "findings.settle"
+        ]
     );
     let (code, operation, _) = answer(&["schema", "findings.close", "--json"]);
     assert_eq!(code, Some(0));

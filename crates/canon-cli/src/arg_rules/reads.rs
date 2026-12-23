@@ -73,6 +73,7 @@ const NOT_CHANGE_KINDS: &[&str] = &[
     "evidence",
     "subject",
     "finding",
+    "finding_settlement",
 ];
 const NOT_STATUS_KINDS: &[&str] = &[
     "scenario",
@@ -84,6 +85,7 @@ const NOT_STATUS_KINDS: &[&str] = &[
     "strategy_item",
     "evidence",
     "finding",
+    "finding_settlement",
 ];
 const NOT_DOMAIN_KINDS: &[&str] = &[
     "change",
@@ -98,6 +100,7 @@ const NOT_DOMAIN_KINDS: &[&str] = &[
     "strategy_item",
     "evidence",
     "finding",
+    "finding_settlement",
     "change_state",
 ];
 
