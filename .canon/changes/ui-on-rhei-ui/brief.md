@@ -66,9 +66,9 @@ Step 4: Tables, banner and empty state then become rhei-ui parts. The stylesheet
 
 Step 5: Tables show every value whole. Order, header tooltips, their visible cue and "yes"/"no" stay. An empty value reads `-`. From 768 px up, a wide table scrolls sideways under a fixed note. Below 768 px, the other columns fold under the one that names the row, each value with its column's name.
 
-Step 6: A table of more than 200 rows draws only the rows in view, so the browser's find no longer reaches the rest. With all 3,000 rows drawn the page took 9.5 s to be ready, against 1.6 s; with 10,000 the tab crashed.
+Step 6: A table of more than 200 rows shows 25 rows a page, with page controls under it, so the browser's find reaches only the page shown. With all 3,000 rows drawn the page took 9.5 s to be ready; with 10,000 the tab crashed.
 
-Step 7: Above such a table a "Find a row" field keeps the rows that contain the typed text, in their order, and says how many are left. (failure) When no row matches, the table says so; clearing the field brings every row back.
+Step 7: Above such a table a "Find a row" field keeps the rows of every page that contain the typed text, in their order, and says how many are left. (failure) When no row matches, the table says so; clearing the field brings every row back.
 
 Step 8 (failure): rhei-ui's own words would follow the browser's language, so the dashboard fixes them to English.
 
