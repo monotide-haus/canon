@@ -84,15 +84,14 @@ pub struct Step {
     gitignore: bool,
 }
 
-/// The step for the work tree at `repo`; `remote`: the repository is in remote mode, so no `.gitignore` is touched.
-pub fn plan(repo: &Path, remote: bool) -> Result<Step, CliError> {
+/// The step for the work tree at `repo`.
+pub fn plan(repo: &Path) -> Result<Step, CliError> {
     let legacy = repo.join(LEGACY_PROGRESS_DB);
     // The old `.gitignore` line goes whether or not this work folder has the old file (another folder may).
-    let gitignore = !remote
-        && gitignore_text(repo).is_some_and(|text| {
-            text.lines()
-                .any(|line| line.trim() == LEGACY_PROGRESS_DB_GITIGNORE)
-        });
+    let gitignore = gitignore_text(repo).is_some_and(|text| {
+        text.lines()
+            .any(|line| line.trim() == LEGACY_PROGRESS_DB_GITIGNORE)
+    });
     match progress_db_state(repo) {
         ProgressDbState::Current => {
             return Ok(Step {

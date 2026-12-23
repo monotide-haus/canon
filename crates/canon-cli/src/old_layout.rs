@@ -43,10 +43,9 @@ const WRITES_NO_RECORDS: &[&str] = &[
     "prompts create",
     "export",
     "tasks done",
-    // remote mode (0.51): they write only the user's credentials file
-    "remote login",
-    "remote logout",
-    "remote exchange",
+    // they write only the user's credentials file
+    "login",
+    "logout",
 ];
 
 /// What a 0.29 repo holds.

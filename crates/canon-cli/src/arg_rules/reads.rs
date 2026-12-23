@@ -36,7 +36,7 @@ const REGIME_HASH: &str = concat!(
     "*$"
 );
 
-/// A `--url` naming a canon server (`remote::credentials::server_url`): trimmed, an `http://` or `https://` URL whose host
+/// A `--server` naming a canon server (`remote::address::server_url`): trimmed, an `http://` or `https://` URL whose host
 /// does not start with `/`.
 const SERVER_URL: &str = concat!(
     "^",
@@ -202,7 +202,7 @@ pub(crate) static TABLES: Tables = Tables {
         DomainRow::new(Scope::Arguments(&["trace"], "trace"), Domain::matching(TRACE_OPERAND)).inside(&["01ARZ3NDEKTSV4RRFFQ69G5FAV", "abcdef0", "loop-change_9_9", " a_1_2 ", "auth.login.01"]).outside(&["abc", "not a shape!", "abcdef", "a_1", "a__2", "a_1_x", "a_1_2_"]),
         // The text is not blank once trimmed; the handler refuses it before it opens the index.
         DomainRow::new(Scope::Arguments(&["search"], "text"), Domain::matching(NOT_BLANK)).inside(&["timeout", " a "]).outside(&["", "   "]),
-        DomainRow::new(Scope::Arguments(&["remote login", "remote logout", "remote exchange", "remote enable", "remote archive"], "url"), Domain::matching(SERVER_URL))
+        DomainRow::new(Scope::Arguments(&["login", "logout"], "server"), Domain::matching(SERVER_URL))
             .inside(&["https://canon.example.com", "http://127.0.0.1:8080/", " https://c "])
             .outside(&["canon.example.com", "https://", "https:///x", "ftp://c", ""]),
         DomainRow::new(Scope::Arguments(&["init"], "language"), Domain::matching(LANGUAGE)).inside(&["ko", "en-US", " zh-Hant ", "KO"]).outside(&["", "e", "eng1", "en-", "en--us", "한국어", "en-abcdefghi"]),

@@ -407,8 +407,6 @@ fn advisory_records(gate_context: &GateContext) -> usize {
 pub fn run_check(
     repo: &Path,
     release: bool,
-    from_ci: bool,
-    branch: Option<&str>,
     diff: Option<&str>,
     change: Option<&ChangeId>,
     json: bool,
@@ -809,30 +807,8 @@ pub fn run_check(
         },
         inconsistent: alcoa_raw.inconsistent.len(),
     };
-    // remote mode's three checks (0.51), fixed in the gate: the copy is fetched already (`remote::write::begin_for_call`)
-    let remote = remote_failures(&repo, from_ci, branch);
-    for failure in &remote {
-        crate::say_raw!(
-            json,
-            "{} {} — {}\n",
-            failure.class,
-            failure.check,
-            failure.detail
-        );
-    }
-    let clean = report.is_clean() && remote.is_empty();
-    let violations: Vec<GateViolation> = report
-        .violations
-        .iter()
-        .map(violation_row)
-        .chain(remote.iter().map(|failure| GateViolation {
-            class: failure.class,
-            subject: failure.check,
-            message: &failure.detail,
-            line: format!("{} {} — {}", failure.class, failure.check, failure.detail),
-            reason: None,
-        }))
-        .collect();
+    let clean = report.is_clean();
+    let violations: Vec<GateViolation> = report.violations.iter().map(violation_row).collect();
     let count = violations.len();
     let mut data = GateCheckReport {
         clean,
@@ -874,24 +850,6 @@ fn violation_row(violation: &canon_gate::Violation) -> GateViolation<'_> {
         line: violation.line(),
         reason: violation.reason.as_deref(),
     }
-}
-
-/// The failed remote-mode checks of the repository at `repo` (none in local mode). `--from-ci` on the default branch adds
-/// `remote_land`.
-fn remote_failures(
-    repo: &Path,
-    from_ci: bool,
-    branch: Option<&str>,
-) -> Vec<crate::remote::checks::Failure> {
-    if !matches!(crate::remote::settings(repo), Ok(Some(_))) {
-        return Vec::new();
-    }
-    let copy = crate::remote::copy::Copy::new(repo, None);
-    let Some(default) = copy.default_branch() else {
-        return Vec::new();
-    };
-    let on_default = crate::remote::product_branch(repo, branch, from_ci) == Some(default.clone());
-    crate::remote::checks::failures(repo, &default, from_ci && on_default)
 }
 
 /// What the gate looked at: the configured spec roots with the scenarios

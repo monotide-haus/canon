@@ -18,7 +18,7 @@ pub struct CanonYaml {
     pub handoff_templates: Option<Vec<String>>,
     /// Where the records live, and how evidence attachments go into git.
     pub storage: Option<StorageSection>,
-    /// The canon server of `storage.mode: remote` (0.51); only with that mode.
+    /// The repository of a canon server that commands run in this folder work on (0.63).
     pub remote: Option<RemoteSection>,
     /// External plan sources `canon ingest-plans` imports.
     pub plans: Option<PlansSection>,
@@ -162,7 +162,6 @@ pub struct StorageSection {
 #[serde(rename_all = "lowercase")]
 pub enum StorageMode {
     Local,
-    Remote,
 }
 
 /// `storage.attachments`.
@@ -173,19 +172,16 @@ pub enum StorageAttachments {
     Lfs,
 }
 
-/// `remote:`. Parsed by hand with `storage:`; this is its shape.
+/// `remote:` (0.63): a pointer and nothing else; the settings live on the server. Parsed by the client by hand; this is its shape.
 #[derive(Debug, Clone, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct RemoteSection {
     /// The canon server, an http(s) URL.
     #[schemars(pattern(r"^\s*https?://[^/\s]"))]
     pub url: String,
-    /// The git host of the records repository, an http(s) URL.
-    #[schemars(pattern(r"^\s*https?://[^/\s]"))]
-    pub git: Option<String>,
-    /// The product repository, `<host>/<owner>/<name>`.
-    #[schemars(pattern(r"^\s*[^/\s]+/[^/\s]+/[^/\s]+\s*$"))]
-    pub product: Option<String>,
+    /// The repository on that server, `<owner>/<name>`.
+    #[schemars(pattern(r"^\s*[A-Za-z0-9_-][A-Za-z0-9._-]*/[A-Za-z0-9_-][A-Za-z0-9._-]*\s*$"))]
+    pub repository: String,
 }
 
 /// `plans:`.

@@ -201,9 +201,6 @@ pub fn code_tree_if_committed(repo: &Path) -> Result<Option<String>, CliError> {
     if resolve_rev(repo, DEFAULT_REV).is_err() {
         return Ok(None);
     }
-    if let Some(commit) = crate::remote::access::approved_commit(repo) {
-        return code_tree(repo, Some(&commit)).map(|code| Some(code.tree));
-    }
     match TreeDiffer::new(repo) {
         Ok(code) => Ok(Some(code.tree().to_string())),
         Err(e) if e.code() == "COMMIT_REQUIRED" => Ok(None),

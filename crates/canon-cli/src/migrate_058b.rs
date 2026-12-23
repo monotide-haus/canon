@@ -2,11 +2,11 @@
 //!
 //! - **F1 (Admission gate):** Ordinary commands refuse with `MIGRATION_REQUIRED` when `.canon/format`
 //!   is absent/stale and any unmigrated item exists across the three surfaces (tracked ledger/archive/
-//!   briefs/relay/strategies, local `.canon/progress.db`, or the remote records copy), and refuse
+//!   briefs/relay/strategies, or local `.canon/progress.db`), and refuse
 //!   with `MIGRATION_CONFLICT` (`MIGRATION_IN_PROGRESS`) whenever `.canon/migrate/journal.json` records
-//!   an unfinished migration or an unpublished remote migration commit. A clean repo lacking only
+//!   an unfinished migration. A clean repo lacking only
 //!   `.canon/format` requires no migration and writes `.canon/format` on the next write.
-//! - **F2 (Full migration):** Pre-checks git working-tree cleanliness, `_staging`, remote drafts,
+//! - **F2 (Full migration):** Pre-checks git working-tree cleanliness, `_staging`,
 //!   relayed quote validity, and record fixity; upgrades ledger, archive, and SQLite `progress.db`
 //!   records to 0.58b generations; retires SSH approval artifacts across tracked, local-only, and
 //!   bytes-unavailable sources; folds legacy `Approved:` lines and `approval-relay.json` into a
@@ -17,7 +17,7 @@
 //! - **F3 (Crash-safe journal, resume, abort, backup cleanup, progress restore):** Persists atomic
 //!   fsynced journal state in `.canon/migrate/journal.json`, reconciles the three file sets on every
 //!   resume/abort (`PLAN_STALE` / `JOURNAL_MISMATCH` on external edits), supports `--abort`,
-//!   `--prune-backup`, `--restore-progress`, and remote CAS publish via `canon remote publish`.
+//!   `--prune-backup` and `--restore-progress`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -103,6 +103,8 @@ const ALWAYS_ALLOWED_COMMANDS: &[&str] = &[
     "skills list",
     "skills get",
     "completion",
+    "login",
+    "logout",
 ];
 
 /// Whether `path` (e.g. `"status"`, `"gate check"`) can be refused by the 0.58b admission gate.
@@ -193,7 +195,7 @@ fn maybe_fail_migrate_at(_point: &str) -> Result<(), CliError> {
     Ok(())
 }
 
-/// Extract leaf command path (e.g. `"gate check"`, `"remote publish"`) from clap matches.
+/// Extract leaf command path (e.g. `"gate check"`) from clap matches.
 fn command_path_from_matches(matches: &clap::ArgMatches) -> String {
     let mut parts = Vec::new();
     let mut cur = matches;
@@ -253,19 +255,6 @@ pub fn check_admission(repo: &Path, command: &str) -> Result<(), CliError> {
     // Surface 0: unfinished migration journal takes precedence even if `.canon/format` already exists.
     if let Some(journal) = read_journal(repo)? {
         match journal.state {
-            JournalState::PublishPending => {
-                if command == "remote publish" {
-                    return Ok(());
-                }
-                return Err(refused(
-                    "MIGRATION_CONFLICT",
-                    "a 0.58 migration commit is waiting to be published to the remote records repository; run `canon remote publish` or `canon migrate --abort`",
-                )
-                .reason("MIGRATION_IN_PROGRESS")
-                .hint(atip::Hint::text(
-                    "run `canon remote publish` to finish publishing the migration, or `canon migrate --abort` to roll it back",
-                )));
-            }
             JournalState::Complete => {}
             JournalState::Planned
             | JournalState::Writing
@@ -283,8 +272,7 @@ pub fn check_admission(repo: &Path, command: &str) -> Result<(), CliError> {
         }
     }
 
-    // If `.canon/format` already reads `0.58` (in remote mode, `<repo>/.canon` IS the copy root
-    // whose `format` file is `<repo>/.canon/format`), pass admission.
+    // If `.canon/format` already reads `0.58`, pass admission.
     let local_ok = read_format_marker(repo).as_deref() == Some(paths::FORMAT_VERSION);
     if local_ok {
         return Ok(());
@@ -312,50 +300,6 @@ pub fn check_admission(repo: &Path, command: &str) -> Result<(), CliError> {
 
     // Clean repository with no unmigrated items and missing `.canon/format`: allowed!
     Ok(())
-}
-
-/// Return the remote records copy root (`<repo>/.canon`) if `repo` is in remote mode and its copy exists on disk.
-fn remote_copy_root(repo: &Path) -> Option<PathBuf> {
-    let text = canon_store::eio::read_to_string(repo.join("canon.yaml")).ok()?;
-    let storage = StorageConfig::from_yaml(&text).ok()?;
-    if !storage.is_remote() {
-        return None;
-    }
-    if !crate::remote::copy::Copy::exists(repo) {
-        return None;
-    }
-    let _settings = crate::remote::require(repo).ok()?;
-    Some(crate::remote::copy::Copy::new(repo, None).dir)
-}
-
-/// Open the remote records copy with stored credentials (if configured) so `copy.git()` is authenticated.
-fn open_remote_copy(repo: &Path) -> Result<crate::remote::copy::Copy, CliError> {
-    let settings = crate::remote::require(repo)?;
-    let cred = crate::remote::credentials::get(&settings.url);
-    Ok(crate::remote::copy::Copy::new(repo, cred.as_ref()))
-}
-
-/// Map a repo-relative path (e.g. `.canon/ledger/...`, `.canon/format`) to its path relative to
-/// the remote records copy root (`<repo>/.canon`). Product-only files (`.gitignore`) and local
-/// runtime/migration control paths return `None` so they are never staged into the remote copy.
-fn remote_copy_rel(rel_path: &str) -> Option<&str> {
-    let inner = rel_path.strip_prefix(".canon/")?;
-    if inner.is_empty()
-        || inner == "migrate"
-        || inner.starts_with("migrate/")
-        || inner.starts_with("migrate-backup/")
-        || inner.starts_with("learn/")
-        || inner.starts_with("index/")
-        || inner.starts_with("audit/")
-        || inner.starts_with("dashboard-snapshot/")
-        || inner == "progress.db"
-        || inner == "progress.db-wal"
-        || inner == "progress.db-shm"
-        || inner.ends_with(".lock")
-    {
-        return None;
-    }
-    Some(inner)
 }
 
 /// Inspect all local surfaces (ledger, archive, briefs, approval-relay.json, learn strategies,
@@ -636,7 +580,6 @@ pub enum JournalState {
     Writing,
     SqliteMigrating,
     SqliteWritten,
-    PublishPending,
     Complete,
 }
 
@@ -678,8 +621,6 @@ pub struct MigrateJournal {
     pub state: JournalState,
     pub baseline_commit: Option<String>,
     pub baseline_tree: Option<String>,
-    pub remote_base_sha: Option<String>,
-    pub migration_commit_sha: Option<String>,
     pub files: Vec<JournalFileIntent>,
     pub sqlite_before_rows: Vec<SqliteRowFingerprint>,
     pub sqlite_after_rows: Vec<SqliteRowFingerprint>,
@@ -835,66 +776,7 @@ fn reconcile_three_sets(repo: &Path, journal: &MigrateJournal) -> Result<(), Cli
     }
 
     // Set 3: non-owned tracked/unignored paths under `.canon/` must match `baseline_tree` unchanged.
-    // In remote mode, reconcile against `.canon/.git` directly (since product `.gitignore` ignores `.canon/`).
-    if let Some(copy_dir) = remote_copy_root(repo) {
-        let copy_head = git_head_sha(&copy_dir);
-        if journal.state == JournalState::PublishPending {
-            if let Some(expected_mig) = &journal.migration_commit_sha {
-                if copy_head.as_deref() != Some(expected_mig.as_str()) {
-                    return Err(refused(
-                        "PLAN_STALE",
-                        format!(
-                            "remote copy HEAD moved from migration commit `{expected_mig}` to `{}`",
-                            copy_head.as_deref().unwrap_or("<none>")
-                        ),
-                    )
-                    .reason("JOURNAL_MISMATCH"));
-                }
-            }
-        } else if let Some(expected_base) = &journal.remote_base_sha {
-            if copy_head.as_deref() != Some(expected_base.as_str()) {
-                return Err(refused(
-                    "PLAN_STALE",
-                    format!(
-                        "remote copy HEAD moved from migration baseline `{expected_base}` to `{}`",
-                        copy_head.as_deref().unwrap_or("<none>")
-                    ),
-                )
-                .reason("JOURNAL_MISMATCH"));
-            }
-        }
-        let out = GitCall::new(&copy_dir)
-            .args(["status", "--porcelain=v1", "-uall"])
-            .run()
-            .map_err(|e| {
-                refused(
-                    "PLAN_STALE",
-                    format!(
-                        "cannot inspect remote copy git status during reconciliation: {}",
-                        e.stderr_text()
-                    ),
-                )
-                .reason("JOURNAL_MISMATCH")
-            })?;
-        let stdout = String::from_utf8_lossy(&out.stdout);
-        for line in stdout.lines() {
-            if line.len() < 4 {
-                continue;
-            }
-            let inner = line[3..].trim().trim_matches('"');
-            let full_rel = format!(".canon/{inner}");
-            if is_excluded_control_path(&full_rel) || owned.contains(full_rel.as_str()) {
-                continue;
-            }
-            return Err(refused(
-                "PLAN_STALE",
-                format!(
-                    "unexpected non-owned change in remote copy `.canon/` during migration reconciliation: `{full_rel}`"
-                ),
-            )
-            .reason("JOURNAL_MISMATCH"));
-        }
-    } else if in_git_work_tree(repo) {
+    if in_git_work_tree(repo) {
         if let Some(baseline_commit) = &journal.baseline_commit {
             let head = git_head_sha(repo);
             let head_moved = head.as_deref() != Some(baseline_commit.as_str());
@@ -962,8 +844,8 @@ fn is_excluded_control_path(rel_path: &str) -> bool {
         || rel_path == paths::REPO_WRITE_LOCK_FILE
 }
 
-/// Execute `canon migrate --abort` (F3): reconciles three sets, refuses if remote already
-/// published, restores all backed-up owned files and SQLite rows, deletes created owned files,
+/// Execute `canon migrate --abort` (F3): reconciles three sets,
+/// restores all backed-up owned files and SQLite rows, deletes created owned files,
 /// and removes `.canon/migrate/journal.json`.
 pub fn run_abort(repo: &Path, json: bool) -> u8 {
     let journal = match read_journal(repo) {
@@ -978,35 +860,6 @@ pub fn run_abort(repo: &Path, json: bool) -> u8 {
         }
         Err(e) => return e.emit("canon migrate", json),
     };
-
-    // Remote PublishPending: verify remote tip did NOT already land `migration_commit_sha` (fail closed on unreachable remote).
-    if journal.state == JournalState::PublishPending {
-        if let (Some(mig_sha), Some(_copy_path)) =
-            (&journal.migration_commit_sha, remote_copy_root(repo))
-        {
-            let copy = match open_remote_copy(repo) {
-                Ok(c) => c,
-                Err(e) => return e.emit("canon migrate", json),
-            };
-            let branch = copy
-                .text(&["symbolic-ref", "--short", "HEAD"])
-                .unwrap_or_else(|_| "main".to_string());
-            match fetch_remote_branch_tip(&copy, &branch) {
-                Ok(Some(tip)) if tip == *mig_sha => {
-                    return refused(
-                        "MIGRATION_CONFLICT",
-                        format!(
-                            "remote records branch already points to migration commit `{mig_sha}`; cannot abort an already-published migration"
-                        ),
-                    )
-                    .reason("REMOTE_ALREADY_PUBLISHED")
-                    .emit("canon migrate", json);
-                }
-                Ok(_) => {}
-                Err(e) => return e.emit("canon migrate", json),
-            }
-        }
-    }
 
     if let Err(e) = reconcile_three_sets(repo, &journal) {
         return e.emit("canon migrate", json);
@@ -1192,25 +1045,6 @@ fn rollback_journal(repo: &Path, journal: &MigrateJournal) -> Result<(), CliErro
     }
     for dir in synced_dirs {
         let _ = sync_dir(&dir);
-    }
-
-    // 2b. Remote PublishPending abort: reset `.canon` copy HEAD back to pinned `remote_base_sha`.
-    if journal.state == JournalState::PublishPending {
-        if let (Some(base_sha), Some(_)) = (&journal.remote_base_sha, remote_copy_root(repo)) {
-            let copy = open_remote_copy(repo)?;
-            copy.git()
-                .args(["reset", "--mixed", base_sha])
-                .run()
-                .map_err(|e| {
-                    refused(
-                        "WRITE_FAILED",
-                        format!(
-                            "failed to reset remote copy HEAD to `{base_sha}`: {}",
-                            e.stderr_text()
-                        ),
-                    )
-                })?;
-        }
     }
 
     // 3. Remove journal, persisted plan, batch tmp staging dir, and before backups.
@@ -1479,132 +1313,6 @@ pub fn run_restore_progress(repo: &Path, json: bool) -> u8 {
         );
     }
     0
-}
-
-/// Complete a pending remote migration publish from `.canon/migrate/journal.json` using a single
-/// CAS push (`--force-with-lease`). Called from `canon remote publish` when journal is
-/// `PublishPending`.
-pub fn publish_pending_remote_migration(
-    repo: &Path,
-) -> Result<Option<crate::remote::sync::RemotePublishReport>, CliError> {
-    let Some(mut journal) = read_journal(repo)? else {
-        return Ok(None);
-    };
-    if journal.state != JournalState::PublishPending {
-        return Ok(None);
-    }
-    let copy = open_remote_copy(repo)?;
-    let branch = copy
-        .text(&["symbolic-ref", "--short", "HEAD"])
-        .unwrap_or_else(|_| "main".to_string());
-    let mig_sha = journal.migration_commit_sha.clone().ok_or_else(|| {
-        refused(
-            "MIGRATION_CONFLICT",
-            "migration journal is `publish_pending` without `migration_commit_sha`",
-        )
-        .reason("JOURNAL_MISMATCH")
-    })?;
-    let base_sha = journal.remote_base_sha.clone().unwrap_or_default();
-
-    // Check remote tip first (fail closed if remote cannot be queried): if it already equals
-    // `mig_sha`, the earlier push succeeded — advance local tracking ref and mark complete!
-    let tip = fetch_remote_branch_tip(&copy, &branch)?;
-    if let Some(tip) = tip {
-        if tip == mig_sha {
-            let _ = copy
-                .git()
-                .args([
-                    "update-ref",
-                    &format!("refs/remotes/origin/{branch}"),
-                    &mig_sha,
-                ])
-                .run();
-            journal.state = JournalState::Complete;
-            write_journal(repo, &journal)?;
-            cleanup_completed_migrate_scratch(repo);
-            return Ok(Some(crate::remote::sync::RemotePublishReport {
-                id: mig_sha,
-                files: journal.files.iter().map(|f| f.rel_path.clone()).collect(),
-                pushed: false,
-            }));
-        }
-        if !base_sha.is_empty() && tip != base_sha {
-            return Err(refused(
-                "MIGRATION_CONFLICT",
-                format!(
-                    "remote records branch `{branch}` moved from `{base_sha}` to `{tip}` before the 0.58 migration commit could be pushed"
-                ),
-            )
-            .reason("REMOTE_DIVERGED")
-            .hint(atip::Hint::text(
-                "run `canon migrate --abort`, sync the remote copy, and run `canon migrate` again",
-            )));
-        }
-    }
-
-    // Single CAS push with `--force-with-lease` via authenticated `copy.git()`.
-    let lease = format!("--force-with-lease=refs/heads/{branch}:{base_sha}");
-    let refspec = format!("{mig_sha}:refs/heads/{branch}");
-    if let Err(e) = copy.git().args(["push", &lease, "origin", &refspec]).run() {
-        return Err(refused(
-            "MIGRATION_CONFLICT",
-            format!(
-                "remote CAS push of 0.58 migration commit failed: {}",
-                e.stderr_text()
-            ),
-        )
-        .reason("REMOTE_DIVERGED")
-        .hint(atip::Hint::text(
-            "run `canon remote publish` again if transient, or `canon migrate --abort` if the remote branch moved",
-        )));
-    }
-    let _ = copy
-        .git()
-        .args([
-            "update-ref",
-            &format!("refs/remotes/origin/{branch}"),
-            &mig_sha,
-        ])
-        .run();
-
-    journal.state = JournalState::Complete;
-    write_journal(repo, &journal)?;
-    cleanup_completed_migrate_scratch(repo);
-    Ok(Some(crate::remote::sync::RemotePublishReport {
-        id: mig_sha,
-        files: journal.files.iter().map(|f| f.rel_path.clone()).collect(),
-        pushed: true,
-    }))
-}
-
-fn fetch_remote_branch_tip(
-    copy: &crate::remote::copy::Copy,
-    branch: &str,
-) -> Result<Option<String>, CliError> {
-    let out = copy
-        .git()
-        .args(["ls-remote", "origin", &format!("refs/heads/{branch}")])
-        .run()
-        .map_err(|e| {
-            refused(
-                "REMOTE_UNAVAILABLE",
-                format!(
-                    "cannot query remote records branch `{branch}`: {}",
-                    e.stderr_text()
-                ),
-            )
-            .hint(atip::Hint::text(
-                "check remote connectivity and credentials, then retry",
-            ))
-        })?;
-    let Some(line) = String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .next()
-        .map(str::to_string)
-    else {
-        return Ok(None);
-    };
-    Ok(line.split_whitespace().next().map(str::to_string))
 }
 
 // ============================================================================
@@ -2066,8 +1774,7 @@ fn validate_relay_args(relay: &RelayArgs) -> Result<(), CliError> {
     Ok(())
 }
 
-/// Commit-time operational pre-checks (F2): clean `.canon/` working tree, empty `_staging/`,
-/// and no unpublished remote drafts.
+/// Commit-time operational pre-checks (F2): clean `.canon/` working tree and empty `_staging/`.
 fn commit_prechecks(repo: &Path, resuming: bool) -> Result<(), CliError> {
     // 1. No records in `_staging` or `_staging_divergence`
     let ledger = canon_gate::GateCtx::from_repo(repo).ledger_root;
@@ -2112,31 +1819,6 @@ fn commit_prechecks(repo: &Path, resuming: bool) -> Result<(), CliError> {
                 )
                 .hint(atip::Hint::text(
                     "commit or stash changes under `.canon/`, then run `canon migrate` again",
-                )));
-            }
-        }
-    }
-
-    // 3. No unpublished remote drafts in remote mode (skipped on resume: Set 3 verifies every
-    //    change inside `.canon/.git` is journal-owned).
-    if !resuming && crate::remote::require(repo).is_ok() {
-        let copy = crate::remote::copy::Copy::new(repo, None);
-        if let Ok(drafts) = copy.drafts() {
-            let real_drafts: Vec<_> = drafts
-                .into_iter()
-                .filter(|d| !is_excluded_control_path(&format!(".canon/{}", d.path)))
-                .collect();
-            if !real_drafts.is_empty() {
-                return Err(refused(
-                    "MIGRATION_CONFLICT",
-                    format!(
-                        "{} unpublished draft(s) exist in the remote records copy; publish or discard them before migrating",
-                        real_drafts.len()
-                    ),
-                )
-                .reason("REMOTE_DRAFTS")
-                .hint(atip::Hint::text(
-                    "run `canon remote publish` first, then run `canon migrate` again",
                 )));
             }
         }
@@ -2910,63 +2592,44 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     // ------------------------------------------------------------------------
     // Step 6: `.gitignore` entry for `.canon/migrate/` (+ preservation_event allowlist) & `.canon/format`
     // ------------------------------------------------------------------------
-    let mut gitignore_needed = false;
-    if let Some(copy_dir) = remote_copy_root(repo) {
-        // Remote mode: ensure `/migrate/` is ignored inside the remote records copy `.canon/.gitignore`
-        // (preserving existing remote copy `.gitignore` lines and never overwriting with product `.gitignore`).
-        let copy_ignore_path = copy_dir.join(".gitignore");
-        let existing = canon_store::eio::read_to_string(&copy_ignore_path).unwrap_or_default();
-        let has_migrate_ignore = existing.lines().any(|l| l.trim() == "/migrate/");
-        if !has_migrate_ignore {
-            let mut updated = existing;
-            if !updated.is_empty() && !updated.ends_with('\n') {
-                updated.push('\n');
-            }
-            updated.push_str("/migrate/\n");
-            writes_map.insert(".canon/.gitignore".to_string(), updated.into_bytes());
-            gitignore_needed = true;
-        }
-    } else {
-        let gitignore_path = repo.join(".gitignore");
-        let gitignore_existing =
-            canon_store::eio::read_to_string(&gitignore_path).unwrap_or_default();
-        let needs_migrate_ignore = !gitignore_existing
+    let gitignore_path = repo.join(".gitignore");
+    let gitignore_existing = canon_store::eio::read_to_string(&gitignore_path).unwrap_or_default();
+    let needs_migrate_ignore = !gitignore_existing
+        .lines()
+        .any(|l| l.trim() == paths::MIGRATE_GITIGNORE);
+    let ignores_ledger_star = gitignore_existing
+        .lines()
+        .any(|l| l.trim() == ".canon/ledger/*");
+    let needs_preservation_reinclude = ignores_ledger_star
+        && !gitignore_existing
             .lines()
-            .any(|l| l.trim() == paths::MIGRATE_GITIGNORE);
-        let ignores_ledger_star = gitignore_existing
-            .lines()
-            .any(|l| l.trim() == ".canon/ledger/*");
-        let needs_preservation_reinclude = ignores_ledger_star
-            && !gitignore_existing
-                .lines()
-                .any(|l| l.trim() == "!.canon/ledger/kind=preservation_event/");
-        gitignore_needed = needs_migrate_ignore || needs_preservation_reinclude;
-        if gitignore_needed {
-            let mut updated = gitignore_existing;
-            if needs_preservation_reinclude {
-                if updated.contains("!.canon/ledger/kind=change_state/\n") {
-                    updated = updated.replacen(
-                        "!.canon/ledger/kind=change_state/\n",
-                        "!.canon/ledger/kind=change_state/\n!.canon/ledger/kind=preservation_event/\n",
-                        1,
-                    );
-                } else {
-                    if !updated.is_empty() && !updated.ends_with('\n') {
-                        updated.push('\n');
-                    }
-                    updated.push_str("!.canon/ledger/kind=preservation_event/\n");
-                }
-            }
-            if needs_migrate_ignore {
+            .any(|l| l.trim() == "!.canon/ledger/kind=preservation_event/");
+    let gitignore_needed = needs_migrate_ignore || needs_preservation_reinclude;
+    if gitignore_needed {
+        let mut updated = gitignore_existing;
+        if needs_preservation_reinclude {
+            if updated.contains("!.canon/ledger/kind=change_state/\n") {
+                updated = updated.replacen(
+                    "!.canon/ledger/kind=change_state/\n",
+                    "!.canon/ledger/kind=change_state/\n!.canon/ledger/kind=preservation_event/\n",
+                    1,
+                );
+            } else {
                 if !updated.is_empty() && !updated.ends_with('\n') {
                     updated.push('\n');
                 }
-                updated.push_str("# canon's crash-safe migration journal and pre-migration backups -- local, never committed.\n");
-                updated.push_str(paths::MIGRATE_GITIGNORE);
+                updated.push_str("!.canon/ledger/kind=preservation_event/\n");
+            }
+        }
+        if needs_migrate_ignore {
+            if !updated.is_empty() && !updated.ends_with('\n') {
                 updated.push('\n');
             }
-            writes_map.insert(".gitignore".to_string(), updated.into_bytes());
+            updated.push_str("# canon's crash-safe migration journal and pre-migration backups -- local, never committed.\n");
+            updated.push_str(paths::MIGRATE_GITIGNORE);
+            updated.push('\n');
         }
+        writes_map.insert(".gitignore".to_string(), updated.into_bytes());
     }
 
     let format_marker_needed = read_format_marker(repo).as_deref() != Some(paths::FORMAT_VERSION);
@@ -3288,8 +2951,6 @@ fn execute_plan(
             state: JournalState::Planned,
             baseline_commit,
             baseline_tree: git_canon_tree_sha(repo),
-            remote_base_sha: remote_copy_root(repo).and_then(|c| git_head_sha(&c)),
-            migration_commit_sha: None,
             files: intents,
             sqlite_before_rows: plan.sqlite_before_rows.clone(),
             sqlite_after_rows: plan.sqlite_after_rows.clone(),
@@ -3399,7 +3060,7 @@ fn execute_plan(
     if !plan.sqlite_rekeys.is_empty()
         && !matches!(
             journal.state,
-            JournalState::SqliteWritten | JournalState::PublishPending | JournalState::Complete
+            JournalState::SqliteWritten | JournalState::Complete
         )
     {
         journal.state = JournalState::SqliteMigrating;
@@ -3521,125 +3182,9 @@ fn execute_plan(
         }
     }
 
-    // Phase 6 (remote mode): commit on top of pinned `remote_base_sha`, record `publish_pending`,
-    // and execute a single journal-bound CAS push.
-    // Note: in remote mode `copy.dir` IS `<repo>/.canon`, so Phases 1–5 already wrote and removed
-    // every `.canon/...` path in place; stage ONLY the migrated paths inside `.canon/` (stripping
-    // the `.canon/` prefix and skipping product-only files like `.gitignore` and local control dirs).
-    if remote_copy_root(repo).is_some() {
-        let copy = open_remote_copy(repo)?;
-        if journal.state != JournalState::PublishPending {
-            let base_sha = journal
-                .remote_base_sha
-                .clone()
-                .or_else(|| copy.rev("HEAD"))
-                .ok_or_else(|| {
-                    refused(
-                        "REMOTE_UNAVAILABLE",
-                        "cannot determine remote copy HEAD SHA before migration commit",
-                    )
-                })?;
-            let mut candidate_paths: Vec<String> = Vec::new();
-            for w in &plan.writes {
-                if let Some(inner) = remote_copy_rel(&w.rel_path) {
-                    candidate_paths.push(inner.to_string());
-                }
-            }
-            for r in &plan.removals {
-                if let Some(inner) = remote_copy_rel(r) {
-                    candidate_paths.push(inner.to_string());
-                }
-            }
-            candidate_paths.sort();
-            candidate_paths.dedup();
-            // Filter out paths ignored by `.canon/.gitignore` (e.g. `RECORDS_GITIGNORE` entries)
-            // and paths absent from both worktree and index so `git add -A -- ...` never fails.
-            let mut copy_paths: Vec<String> = Vec::new();
-            for chunk in candidate_paths.chunks(500) {
-                let mut ignore_args: Vec<&str> = Vec::with_capacity(chunk.len() + 2);
-                ignore_args.push("check-ignore");
-                ignore_args.push("--");
-                for p in chunk {
-                    ignore_args.push(p.as_str());
-                }
-                let ignored: BTreeSet<String> =
-                    copy.git().args(&ignore_args).run().map_or_default(|o| {
-                        String::from_utf8_lossy(&o.stdout)
-                            .lines()
-                            .map(|l| l.trim().trim_matches('"').to_string())
-                            .filter(|l| !l.is_empty())
-                            .collect()
-                    });
-                let mut tracked_args: Vec<&str> = Vec::with_capacity(chunk.len() + 2);
-                tracked_args.push("ls-files");
-                tracked_args.push("--");
-                for p in chunk {
-                    tracked_args.push(p.as_str());
-                }
-                let tracked: BTreeSet<String> =
-                    copy.git().args(&tracked_args).run().map_or_default(|o| {
-                        String::from_utf8_lossy(&o.stdout)
-                            .lines()
-                            .map(|l| l.trim().trim_matches('"').to_string())
-                            .filter(|l| !l.is_empty())
-                            .collect()
-                    });
-                for p in chunk {
-                    if ignored.contains(p) {
-                        continue;
-                    }
-                    if copy.dir.join(p).exists() || tracked.contains(p) {
-                        copy_paths.push(p.clone());
-                    }
-                }
-            }
-            // Stage explicitly in chunks to avoid OS argv limits and never stage local/untracked paths.
-            for chunk in copy_paths.chunks(500) {
-                let mut args: Vec<&str> = Vec::with_capacity(chunk.len() + 3);
-                args.push("add");
-                args.push("-A");
-                args.push("--");
-                for p in chunk {
-                    args.push(p.as_str());
-                }
-                copy.git().args(&args).run().map_err(|e| {
-                    refused(
-                        "WRITE_FAILED",
-                        format!(
-                            "failed to stage migrated files in remote copy: {}",
-                            e.stderr_text()
-                        ),
-                    )
-                })?;
-            }
-            let msg = format!("canon migrate: 0.58b ({})", plan.plan_digest);
-            copy.git()
-                .args(["commit", "--allow-empty", "-m", &msg])
-                .run()
-                .map_err(|e| {
-                    refused(
-                        "WRITE_FAILED",
-                        format!(
-                            "failed to create remote migration commit: {}",
-                            e.stderr_text()
-                        ),
-                    )
-                })?;
-            let mig_sha = copy.rev("HEAD").ok_or_else(|| {
-                refused("WRITE_FAILED", "cannot read remote migration commit SHA")
-            })?;
-            journal.remote_base_sha = Some(base_sha);
-            journal.migration_commit_sha = Some(mig_sha);
-            journal.state = JournalState::PublishPending;
-            write_journal(repo, &journal)?;
-            maybe_fail_migrate_at("after_publish_pending")?;
-        }
-        publish_pending_remote_migration(repo)?;
-    } else {
-        journal.state = JournalState::Complete;
-        write_journal(repo, &journal)?;
-        cleanup_completed_migrate_scratch(repo);
-    }
+    journal.state = JournalState::Complete;
+    write_journal(repo, &journal)?;
+    cleanup_completed_migrate_scratch(repo);
 
     Ok(Migrate058bReport {
         format: Some(paths::FORMAT_VERSION.to_string()),
@@ -4744,25 +4289,20 @@ fn is_git_ignored(repo: &Path, path: &Path) -> bool {
         .is_ok()
 }
 
-/// Of the repo-relative `rels`, those git ignores in the repository the records are committed to: the remote records
-/// copy in remote mode (the product repository ignores all of `.canon/` there), else the work tree. Outside git
-/// nothing is ignored.
+/// Of the repo-relative `rels`, those git ignores in the work tree. Outside git nothing is ignored.
 fn ignored_record_paths<'a>(
     repo: &Path,
     rels: impl Iterator<Item = &'a str>,
 ) -> Result<BTreeSet<String>, CliError> {
-    let copy = remote_copy_root(repo);
-    if copy.is_none() && !in_git_work_tree(repo) {
+    if !in_git_work_tree(repo) {
         return Ok(BTreeSet::new());
     }
-    // A path in the copy starts below `.canon/`: the prefix comes off the question and goes back on the answer.
-    let prefix = if copy.is_some() { ".canon/" } else { "" };
     let mut input = Vec::new();
     for rel in rels {
-        input.extend_from_slice(rel.strip_prefix(prefix).unwrap_or(rel).as_bytes());
+        input.extend_from_slice(rel.as_bytes());
         input.push(0);
     }
-    let asked = GitCall::new(copy.as_deref().unwrap_or(repo))
+    let asked = GitCall::new(repo)
         .args(["check-ignore", "-z", "--stdin"])
         .stdin(&input)
         .tree_listing()
@@ -4772,7 +4312,7 @@ fn ignored_record_paths<'a>(
             .stdout
             .split(|byte| *byte == 0)
             .filter(|path| !path.is_empty())
-            .map(|path| format!("{prefix}{}", String::from_utf8_lossy(path)))
+            .map(|path| String::from_utf8_lossy(path).into_owned())
             .collect()),
         // Exit 1: git ignores none of them.
         Err(GitError::Exit { code: Some(1), .. }) => Ok(BTreeSet::new()),

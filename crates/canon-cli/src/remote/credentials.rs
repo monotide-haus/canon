@@ -1,132 +1,35 @@
-//! The credentials canon keeps for canon servers: `canon/remote-credentials.json` in the user's configuration directory
-//! (`XDG_CONFIG_HOME`, else `~/.config`), mode 0600, one entry per server URL. canon reads a token from nowhere else;
-//! `--from-ci` reads GitHub Actions' variables to get one. A token reaches git only through the child's environment.
+//! The tokens canon keeps for canon servers: `canon/credentials.json` in the user's configuration directory
+//! (`XDG_CONFIG_HOME`, else `~/.config`), mode 0600, one token per server URL. canon reads a token from nowhere else.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
-
 use crate::cli_error::{refused, CliError};
 
 /// The file under the configuration directory.
-pub const FILE: &str = "canon/remote-credentials.json";
-
-/// What canon keeps for one server.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Entry {
-    /// `token`: a Forgejo token `remote login` stored; `ci`: a token `remote exchange` got.
-    pub kind: String,
-    pub token: String,
-    /// The Forgejo account the token belongs to (`ci` only).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub account: Option<String>,
-    /// The records repository it is narrowed to (`ci` only).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub repository: Option<String>,
-    /// When it stops working, RFC 3339 (`ci` only).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub expires_at: Option<String>,
-}
-
-impl Entry {
-    /// Whether the entry is past its expiry at `now`.
-    pub fn expired(&self, now: chrono::DateTime<chrono::Utc>) -> bool {
-        self.expires_at
-            .as_deref()
-            .and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok())
-            .is_some_and(|at| at <= now)
-    }
-
-    /// The configuration git reads from its environment to send this token to `url` and nowhere else: HTTP basic with the
-    /// token as the user and the password `x-oauth-basic`, which Forgejo takes as the token.
-    pub fn git_config(&self, url: &str) -> Vec<(String, String)> {
-        use base64::Engine as _;
-        let basic = base64::engine::general_purpose::STANDARD
-            .encode(format!("{}:x-oauth-basic", self.token));
-        vec![
-            ("credential.helper".into(), String::new()),
-            (
-                format!("http.{url}.extraHeader"),
-                format!("Authorization: Basic {basic}"),
-            ),
-        ]
-    }
-}
-
-/// The state of the credential for one server, as `remote.get` names it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum State {
-    None,
-    Valid(Entry),
-    Expired(Entry),
-}
-
-impl State {
-    pub fn name(&self) -> &'static str {
-        match self {
-            State::None => "none",
-            State::Valid(_) => "valid",
-            State::Expired(_) => "expired",
-        }
-    }
-}
+const FILE: &str = "canon/credentials.json";
 
 /// The credentials file, `None` when neither `XDG_CONFIG_HOME` nor `HOME` names a directory.
-pub fn path() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|value| !value.is_empty())
+fn path() -> Option<PathBuf> {
+    let set = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
+    let base = set("XDG_CONFIG_HOME")
         .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .filter(|value| !value.is_empty())
-                .map(|home| PathBuf::from(home).join(".config"))
-        })?;
+        .or_else(|| set("HOME").map(|home| PathBuf::from(home).join(".config")))?;
     Some(base.join(FILE))
 }
 
-/// A server URL as the file keys it: without a trailing `/`.
-pub fn key(url: &str) -> String {
-    url.trim().trim_end_matches('/').to_string()
-}
-
-/// A `--url` naming a canon server, as the file keys it: an `http://` or `https://` URL with a host, as canon.yaml's
-/// `remote.url` must be.
-///
-/// # Errors
-/// `INPUT_INVALID` (`INVALID_VALUE`, field `/url`) for anything else.
-pub fn server_url(url: &str) -> Result<String, CliError> {
-    let key = key(url);
-    let host = key
-        .strip_prefix("https://")
-        .or_else(|| key.strip_prefix("http://"))
-        .unwrap_or_default();
-    if host.is_empty() || host.starts_with('/') {
-        return Err(refused(
-            "INPUT_INVALID",
-            "the value is not the URL of a canon server: give it as https://<host>",
-        )
-        .reason("INVALID_VALUE")
-        .field("/url"));
-    }
-    Ok(key)
-}
-
-/// The kept entries: none when there is no file; an error for a file that cannot be read or is not the file canon writes,
-/// so that a write never drops the other servers' entries.
-fn load() -> std::io::Result<BTreeMap<String, Entry>> {
+/// The kept tokens: none when there is no file; an error for a file that cannot be read or is not the file canon writes,
+/// so that a write never drops the other servers' tokens.
+fn load() -> std::io::Result<BTreeMap<String, String>> {
     let Some(file) = path() else {
         return Ok(BTreeMap::new());
     };
     match std::fs::read_to_string(&file) {
-        Ok(text) => serde_json::from_str(&text).map_err(|e| {
+        Ok(text) => serde_json::from_str(&text).map_err(|_| {
+            // the parser's message can repeat a piece of the file
             std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
-                format!(
-                    "{} is not a credentials file canon wrote: {e}",
-                    file.display()
-                ),
+                "it is not a credentials file canon wrote",
             )
         }),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
@@ -134,7 +37,7 @@ fn load() -> std::io::Result<BTreeMap<String, Entry>> {
     }
 }
 
-fn store(entries: &BTreeMap<String, Entry>) -> std::io::Result<()> {
+fn store(entries: &BTreeMap<String, String>) -> std::io::Result<()> {
     let file = path().ok_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::NotFound,
@@ -168,66 +71,52 @@ fn store(entries: &BTreeMap<String, Entry>) -> std::io::Result<()> {
     written
 }
 
-/// The entry kept for `url`.
-pub fn get(url: &str) -> Option<Entry> {
-    load().ok()?.remove(&key(url))
-}
-
-/// Keep `entry` for `url`, replacing what was kept.
+/// The token kept for `server`, a URL as [`super::address::server_url`] writes it; `None` for none.
 ///
 /// # Errors
-/// When the file cannot be written.
-pub fn put(url: &str, entry: Entry) -> std::io::Result<()> {
-    let mut entries = load()?;
-    entries.insert(key(url), entry);
-    store(&entries)
+/// `REMOTE_CREDENTIALS_INVALID` for a file that does not read.
+pub fn token(server: &str) -> Result<Option<String>, CliError> {
+    let mut tokens = load().map_err(|error| {
+        refused(
+            "REMOTE_CREDENTIALS_INVALID",
+            format!("cannot read {}: {error}", shown()),
+        )
+    })?;
+    Ok(tokens.remove(server))
 }
 
-/// Forget `url`: whether there was an entry.
+/// Keeps `token` for `server`, replacing what was kept; whether it was kept already.
 ///
 /// # Errors
-/// When the file cannot be written.
-pub fn remove(url: &str) -> std::io::Result<bool> {
-    let mut entries = load()?;
-    let removed = entries.remove(&key(url)).is_some();
+/// When the file cannot be read or written.
+pub fn keep(server: &str, token: &str) -> std::io::Result<bool> {
+    let mut tokens = load()?;
+    if tokens.get(server).is_some_and(|kept| kept == token) {
+        return Ok(true);
+    }
+    tokens.insert(server.to_string(), token.to_string());
+    store(&tokens)?;
+    Ok(false)
+}
+
+/// Forgets the token of `server`: whether there was one.
+///
+/// # Errors
+/// When the file cannot be read or written.
+pub fn forget(server: &str) -> std::io::Result<bool> {
+    let mut tokens = load()?;
+    let removed = tokens.remove(server).is_some();
     if removed {
-        store(&entries)?;
+        store(&tokens)?;
     }
     Ok(removed)
 }
 
-/// The state of the credential for `url` at `now`.
-pub fn state(url: &str, now: chrono::DateTime<chrono::Utc>) -> State {
-    match get(url) {
-        None => State::None,
-        Some(entry) if entry.expired(now) => State::Expired(entry),
-        Some(entry) => State::Valid(entry),
-    }
-}
-
-/// The credential for `url`, before anything is sent.
-///
-/// # Errors
-/// `REMOTE_CREDENTIAL_REQUIRED` without one, `REMOTE_CREDENTIAL_EXPIRED` past its expiry.
-pub fn require(url: &str) -> Result<Entry, CliError> {
-    match state(url, chrono::Utc::now()) {
-        State::Valid(entry) => Ok(entry),
-        State::None => Err(refused(
-            "REMOTE_CREDENTIAL_REQUIRED",
-            "canon keeps no credential for this canon server",
-        )),
-        State::Expired(entry) => Err(refused(
-            "REMOTE_CREDENTIAL_EXPIRED",
-            format!(
-                "the credential for this canon server expired at {}",
-                entry.expires_at.unwrap_or_default()
-            ),
-        )),
-    }
+fn shown() -> String {
+    path().map_or_else(|| FILE.to_string(), |file| file.display().to_string())
 }
 
 /// The write failure of the credentials file as an error.
 pub fn write_error(error: &std::io::Error) -> CliError {
-    let shown = path().map_or_else(|| FILE.to_string(), |file| file.display().to_string());
-    crate::cli_error::refused("WRITE_DENIED", format!("cannot write {shown}: {error}"))
+    refused("WRITE_DENIED", format!("cannot write {}: {error}", shown()))
 }

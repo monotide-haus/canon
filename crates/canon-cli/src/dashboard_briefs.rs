@@ -402,38 +402,11 @@ pub fn approve(repo: &Path, body: &[u8]) -> Reply {
         Ok(hold) => hold,
         Err(error) => return refused_reply(error),
     };
-    // In remote mode the approval is a records write: one commit on the changes' records branch, pushed before the page is
-    // answered, and made again when a record of the same change landed first.
-    let changes: Vec<ChangeId> = request
-        .change_id
-        .iter()
-        .chain(
-            request
-                .briefs
-                .iter()
-                .flatten()
-                .map(|brief| &brief.change_id),
-        )
-        .filter_map(|id| ChangeId::parse(id).ok())
-        .collect();
-    let approved = crate::remote::write::judged_at(repo, "briefs approve", &changes, || {
-        crate::brief_history::forget_histories();
-        let reply = match (&request.change_id, &request.sha256, &request.briefs) {
-            (Some(id), Some(sha256), None) => approve_one(repo, id, sha256, &request),
-            (None, None, Some(briefs)) if !briefs.is_empty() => approve_many(repo, briefs, &request),
-            _ => bad_request("the body names either one brief (`changeId` and `sha256`) or `briefs`, a non-empty list of `{changeId, sha256}`"),
-        };
-        let sends = reply.status == 200;
-        (reply, sends)
-    });
-    match approved {
-        Ok((mut reply, landed)) => {
-            if let Some(landed) = landed {
-                reply.body["meta"]["x-canon"]["remote"] = landed;
-            }
-            reply
-        }
-        Err(error) => refused_reply(error),
+    crate::brief_history::forget_histories();
+    match (&request.change_id, &request.sha256, &request.briefs) {
+        (Some(id), Some(sha256), None) => approve_one(repo, id, sha256, &request),
+        (None, None, Some(briefs)) if !briefs.is_empty() => approve_many(repo, briefs, &request),
+        _ => bad_request("the body names either one brief (`changeId` and `sha256`) or `briefs`, a non-empty list of `{changeId, sha256}`"),
     }
 }
 

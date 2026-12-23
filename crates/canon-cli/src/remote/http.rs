@@ -182,7 +182,8 @@ impl<'a> Server<'a> {
 /// `error` as a lost answer. Its text names no header, and the server's URL holds no secret ([`super::address`]).
 fn lost(error: &ureq::Error) -> Lost {
     use ureq::{Error, Timeout};
-    let refused_connection = matches!(error, Error::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused);
+    let refused_connection =
+        matches!(error, Error::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused);
     let unsent = refused_connection
         || matches!(
             error,
@@ -225,12 +226,25 @@ fn unsupported(surface: Option<&str>, version: Option<&str>) -> CliError {
     refused("REMOTE_SERVER_UNSUPPORTED", message).hint(Hint::text(hint))
 }
 
+/// The codes with which a canon server refuses a request before its canon runs. What that canon answers comes as it printed it.
+pub const SERVER_CODES: &[&str] = &[
+    "AUTHENTICATION_REQUIRED",
+    "COMMIT_NOT_FOUND",
+    "IDEMPOTENCY_KEY_CONFLICT",
+    "INPUT_INVALID",
+    "INPUT_TOO_LARGE",
+    "INTERNAL",
+    "OWNER_DENIED",
+    "REPOSITORY_NOT_FOUND",
+    "UPSTREAM_UNAVAILABLE",
+];
+
 /// The error of the envelope `body` of a refusal the server made itself, said by its own code.
 pub fn refusal(answer: &Answer, address: &Address) -> CliError {
     let envelope: Value = serde_json::from_slice(&answer.body).unwrap_or(Value::Null);
     let body = &envelope["error"];
     let code = body["code"].as_str().unwrap_or_default();
-    if crate::cli_error::code_info(code).is_none() {
+    if !SERVER_CODES.contains(&code) {
         let message = body["message"].as_str().unwrap_or("no message");
         return refused(
             "REMOTE_SERVER_UNSUPPORTED",

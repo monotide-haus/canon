@@ -200,6 +200,27 @@ fn refuse_old_copy(root: &Path) -> Result<(), CliError> {
     ))))
 }
 
+/// Whether the `canon.yaml` text `text` asks for the remote mode before 0.63 (`storage.mode: remote`).
+fn asks_for_old_mode(text: &str) -> bool {
+    // most files do not hold the word, and are parsed by the command alone
+    text.contains("remote")
+        && serde_yaml::from_str::<serde_yaml::Value>(text)
+            .is_ok_and(|document| document["storage"]["mode"] == "remote")
+}
+
+/// The refusal of a folder of the remote mode before 0.63 that still holds its local copy: no command works on it.
+///
+/// # Errors
+/// `REMOTE_COPY_CONFLICT` for such a folder.
+pub fn refuse_old_mode(root: &Path) -> Result<(), CliError> {
+    let config = std::fs::read_to_string(root.join("canon.yaml")).unwrap_or_default();
+    if asks_for_old_mode(&config) {
+        refuse_old_copy(root)
+    } else {
+        Ok(())
+    }
+}
+
 /// The address the command works on, `None` for local mode. `root` is the folder whose `canon.yaml` is read: `--repo`,
 /// else the nearest ancestor of the current directory that has one.
 ///
@@ -222,30 +243,42 @@ pub fn resolve(root: &Path) -> Result<Option<Address>, CliError> {
     let server = named(given.server, "--server", SERVER_ENV);
     let repository = named(given.repository, "--repository", REPOSITORY_ENV);
     let config = std::fs::read_to_string(root.join("canon.yaml")).unwrap_or_default();
-    // most files do not hold the word, and are parsed by the command alone
-    let points = config.contains("remote")
+    let old_mode = asks_for_old_mode(&config);
+    let points = !old_mode
+        && config.contains("remote")
         && serde_yaml::from_str::<serde_yaml::Value>(&config)
             .is_ok_and(|document| document.get("remote").is_some());
-    if server.is_none() && repository.is_none() && !points {
+    if server.is_none() && repository.is_none() && !points && !old_mode {
         return Ok(None);
     }
     refuse_old_copy(root)?;
-    let checked = |found: Option<(String, String)>, read: fn(&str) -> Option<String>, form: &str| {
-        found
-            .map(|(value, source)| {
-                read(&value).ok_or_else(|| {
-                    refused(
-                        "REMOTE_SETTINGS_REQUIRED",
-                        format!("the value of `{source}` is not {form}"),
-                    )
+    let checked =
+        |found: Option<(String, String)>, read: fn(&str) -> Option<String>, form: &str| {
+            found
+                .map(|(value, source)| {
+                    read(&value).ok_or_else(|| {
+                        refused(
+                            "REMOTE_SETTINGS_REQUIRED",
+                            format!("the value of `{source}` is not {form}"),
+                        )
+                    })
                 })
-            })
-            .transpose()
-    };
+                .transpose()
+        };
     let server = checked(server, server_url, SERVER_FORM)?;
     let repository = checked(repository, repository_name, REPOSITORY_FORM)?;
     let (server, repository) = match (server, repository) {
         (Some(server), Some(repository)) => (Some(server), Some(repository)),
+        _ if old_mode => {
+            return Err(refused(
+                "CONFIG_INVALID",
+                "canon.yaml asks for the remote mode before 0.63 (`storage.mode: remote`), which canon no longer has",
+            )
+            .reason("STORAGE")
+            .hint(atip::Hint::text(
+                "take `storage.mode` out, and write `remote:` with `url: https://<host>` and `repository: <owner>/<name>`, and nothing else in it",
+            )))
+        }
         (server, repository) => {
             let pointer = pointer(&config)?;
             (
@@ -274,12 +307,9 @@ pub fn resolve(root: &Path) -> Result<Option<Address>, CliError> {
 pub fn server_of(given: Option<&str>) -> Result<String, CliError> {
     if let Some(given) = given {
         return server_url(given).ok_or_else(|| {
-            refused(
-                "INPUT_INVALID",
-                format!("the value is not {SERVER_FORM}"),
-            )
-            .reason("INVALID_VALUE")
-            .field("/server")
+            refused("INPUT_INVALID", format!("the value is not {SERVER_FORM}"))
+                .reason("INVALID_VALUE")
+                .field("/server")
         });
     }
     if let Some(value) = variable(SERVER_ENV) {
@@ -295,7 +325,9 @@ pub fn server_of(given: Option<&str>) -> Result<String, CliError> {
     pointer(&config)?.map(|found| found.server).ok_or_else(|| {
         refused(
             "REMOTE_SETTINGS_REQUIRED",
-            format!("no canon server is named: pass `--server`, {SERVER_FORM}, or set `{SERVER_ENV}`"),
+            format!(
+                "no canon server is named: pass `--server`, {SERVER_FORM}, or set `{SERVER_ENV}`"
+            ),
         )
     })
 }
@@ -311,14 +343,32 @@ mod tests {
     #[test]
     fn the_two_options_leave_the_command_line_and_operands_stay() {
         let kept = take(words(&[
-            "canon", "--server=https://c.example", "briefs", "get", "x", "--repository", "acme/widget", "--", "--server",
+            "canon",
+            "--server=https://c.example",
+            "briefs",
+            "get",
+            "x",
+            "--repository",
+            "acme/widget",
+            "--",
+            "--server",
         ]))
         .expect("both have a value");
-        assert_eq!(kept, words(&["canon", "briefs", "get", "x", "--", "--server"]));
+        assert_eq!(
+            kept,
+            words(&["canon", "briefs", "get", "x", "--", "--server"])
+        );
         for line in [
             &["canon", "status", "--server"][..],
             &["canon", "status", "--server", "--json"],
-            &["canon", "status", "--server", "https://a", "--server", "https://b"],
+            &[
+                "canon",
+                "status",
+                "--server",
+                "https://a",
+                "--server",
+                "https://b",
+            ],
         ] {
             assert_eq!(
                 take(words(line)).expect_err("refused").reason_name(),

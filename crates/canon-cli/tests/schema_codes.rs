@@ -1200,15 +1200,15 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
                         }
                         None => leaves_under(&command),
                     },
-                    // remote mode (0.51): the refusals are built in helpers that the remote leaves share and that `main` runs before
-                    // a records command (`remote::write::codes_of`), and emitted by `run/remote.rs` or `main`; a code goes to those of
-                    // these leaves that declare it, and one none of them declares is attributed to no command
+                    // canon as a client (0.63): the refusals are built in helpers that every command shares which may work on a server
+                    // (`remote::client::codes_of`), some of them also `login` and `logout`; a code goes to those that declare it, and
+                    // one none of them declares is attributed to no command
                     None if name.starts_with("remote/") => META
                         .iter()
                         .map(|m| m.path)
                         .filter(|leaf| {
-                            (leaf.starts_with("remote ")
-                                || canon_cli::remote::write::codes_of(leaf).contains(code))
+                            (matches!(*leaf, "login" | "logout")
+                                || canon_cli::remote::client::codes_of(leaf).contains(code))
                                 && declares(leaf, code)
                         })
                         .collect(),
@@ -1262,12 +1262,12 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
                 .insert("BATCH_INCOMPLETE");
         }
     }
-    // The refusals remote mode (0.51) gives a records command before it runs (`remote::write::begin_for_call`, run by `main`).
+    // What a command can answer because it may work on a canon server (`remote::client::answer`, run by `main`).
     for leaf in META {
         table
             .get_mut(leaf.path)
             .expect("leaf has a row")
-            .extend(canon_cli::remote::write::codes_of(leaf.path));
+            .extend(canon_cli::remote::client::codes_of(leaf.path));
     }
     // `LAYOUT_MIGRATION_REQUIRED` (`old_layout::refuse_write`, run by `main` before the command): every leaf that writes records.
     for leaf in META

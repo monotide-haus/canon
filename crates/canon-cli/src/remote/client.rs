@@ -40,6 +40,28 @@ pub const LOCAL: &[&str] = &[
     "skills.list",
 ];
 
+/// The codes a call of a canon server is refused with by this side.
+const CODES: &[&str] = &[
+    "CONFIG_INVALID",
+    "REMOTE_COPY_CONFLICT",
+    "REMOTE_CREDENTIALS_INVALID",
+    "REMOTE_FILE_TOO_LARGE",
+    "REMOTE_OPERATION_UNSUPPORTED",
+    "REMOTE_SERVER_UNSUPPORTED",
+    "REMOTE_SETTINGS_REQUIRED",
+    "REMOTE_UNAVAILABLE",
+];
+
+/// What the leaf `path` can answer because it may work on a canon server: nothing for one that never does.
+pub fn codes_of(path: &str) -> Vec<&'static str> {
+    match crate::spec::op_id(path).as_str() {
+        // the one of them that writes into the folder
+        "init" => vec!["REMOTE_COPY_CONFLICT"],
+        id if LOCAL.contains(&id) => Vec::new(),
+        _ => [CODES, http::SERVER_CODES].concat(),
+    }
+}
+
 /// The arguments that name a place in the server's folder, not a file here.
 const SERVER_PATHS: &[(&str, &str)] = &[
     ("export", "output"),
@@ -48,21 +70,41 @@ const SERVER_PATHS: &[(&str, &str)] = &[
     ("scenarios.create", "feature"),
 ];
 
-/// Answers the request of this run from its canon server; `None` when it works on the files here.
-pub fn answer(parsed: &clap::ArgMatches) -> Option<ExitCode> {
-    let call = crate::call::get()?;
-    if LOCAL.contains(&call.operation.as_str()) {
-        return None;
-    }
+/// The repository's folder of the call `parsed`: `--repo`, else the nearest one with a `canon.yaml`.
+fn root_of(parsed: &clap::ArgMatches) -> PathBuf {
     let mut leaf = parsed;
     while let Some((_, sub)) = leaf.subcommand() {
         leaf = sub;
     }
     let repo = leaf.try_get_one::<PathBuf>("repo").ok().flatten();
-    let root = repo.map_or_else(crate::context::discover_repo_root, |dir| {
+    repo.map_or_else(crate::context::discover_repo_root, |dir| {
         crate::context::resolve_repo_root(dir)
-    });
-    let run = match address::resolve(&root) {
+    })
+}
+
+/// The repository on a canon server the call `parsed` works on; `None` for the files here. Of an operation of [`LOCAL`] this
+/// is not asked.
+///
+/// # Errors
+/// As [`address::resolve`].
+pub fn address_of(parsed: &clap::ArgMatches) -> Result<Option<Address>, CliError> {
+    address::resolve(&root_of(parsed))
+}
+
+/// Answers the request of this run from its canon server; `None` when it works on the files here.
+pub fn answer(parsed: &clap::ArgMatches) -> Option<ExitCode> {
+    let call = crate::call::get()?;
+    let root = root_of(parsed);
+    let resolved = if LOCAL.contains(&call.operation.as_str()) {
+        // the one of them that writes into the folder
+        if call.operation != "init" {
+            return None;
+        }
+        address::refuse_old_mode(&root).map(|()| None)
+    } else {
+        address::resolve(&root)
+    };
+    let run = match resolved {
         Ok(None) => return None,
         Ok(Some(address)) => ask(&address, &root, &call),
         Err(error) => Err(error),
@@ -110,7 +152,11 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<Run, 
             .get("idempotencyKey")
             .and_then(Value::as_str)
             .map_or_else(
-                || Key::of(&fingerprint(address, call, &document, &files, &caller, output)),
+                || {
+                    Key::of(&fingerprint(
+                        address, call, &document, &files, &caller, output,
+                    ))
+                },
                 Key::given,
             )
     });
@@ -118,7 +164,7 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<Run, 
         document.insert("idempotencyKey".into(), Value::from(key.text.as_str()));
     }
 
-    let server = Server::new(address, super::credentials::token(&address.server));
+    let server = Server::new(address, super::credentials::token(&address.server)?);
     let http = atip::Step::new(call.operation.clone(), document)
         .to_http(crate::spec::structure().for_crate(), "")
         .map_err(|problem| match problem {
@@ -332,10 +378,7 @@ fn files_of(
             let sha256 = sha256(&bytes);
             let sent = name_there(path, &sha256);
             if sent != path {
-                *value = Value::from(format!(
-                    "{}{sent}",
-                    &given[..given.len() - path.len()]
-                ));
+                *value = Value::from(format!("{}{sent}", &given[..given.len() - path.len()]));
             }
             files.insert(sent, File { sha256, bytes });
         }
