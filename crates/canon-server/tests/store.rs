@@ -578,15 +578,24 @@ fn server_store_07_two_repositories_do_not_wait_for_each_other() {
 fn server_store_17_two_writers_at_once_are_both_kept_and_the_second_is_judged_on_the_first() {
     let moved = moved();
     let start = moved.gate().2;
-    // two writers for each finding: whoever comes second is refused, because the first one's record is there
-    let outcomes: Vec<(i32, Value)> = std::thread::scope(|scope| {
-        let writers: Vec<_> = [1, 1, 2, 2]
+    // two writers for each finding, all at once; the writers of the first two findings differ in their text
+    let writers = [
+        (1, "one"),
+        (1, "other"),
+        (2, "one"),
+        (2, "other"),
+        (3, "same"),
+        (3, "same"),
+    ];
+    let answers: Vec<(usize, &str, i32, Value)> = std::thread::scope(|scope| {
+        let running: Vec<_> = writers
             .into_iter()
-            .map(|seq| {
+            .map(|(seq, text)| {
                 let moved = &moved;
                 scope.spawn(move || {
-                    let input = finding(2, seq, &moved.fixture.reviewed);
-                    let mut outcome = (0, Value::Null);
+                    let mut input = finding(2, seq, &moved.fixture.reviewed);
+                    input["summary"] = json!(text);
+                    let mut answer = (0, Value::Null);
                     moved
                         .store
                         .write(
@@ -596,33 +605,45 @@ fn server_store_17_two_writers_at_once_are_both_kept_and_the_second_is_judged_on
                             "findings.create",
                             &[],
                             &mut |folder| {
-                                outcome = run(folder, "findings.create", "reviewer", "rev", &input);
-                                outcome.0 == 0
+                                answer = run(folder, "findings.create", "reviewer", "rev", &input);
+                                answer.0 == 0
                             },
                         )
                         .unwrap();
-                    outcome
+                    (seq, text, answer.0, answer.1)
                 })
             })
             .collect();
-        writers
+        running
             .into_iter()
             .map(|writer| writer.join().unwrap())
             .collect()
     });
-    let refused: Vec<&Value> = outcomes
+    let records = moved.records();
+    for seq in [1, 2] {
+        let pair: Vec<_> = answers.iter().filter(|answer| answer.0 == seq).collect();
+        let (kept, refused): (Vec<_>, Vec<_>) = pair.into_iter().partition(|answer| answer.2 == 0);
+        assert_eq!((kept.len(), refused.len()), (1, 1), "finding {seq}");
+        // the second writer has read the record of the first
+        assert_eq!(refused[0].3["error"]["code"], "FINDING_EXISTS");
+        let held: Vec<Value> = records
+            .iter()
+            .filter(|(path, _)| path.contains(&format!("kind=finding/sign-in-page_2_{seq}_")))
+            .map(|(_, bytes)| serde_json::from_slice(bytes).unwrap())
+            .collect();
+        assert_eq!(held.len(), 1, "finding {seq}");
+        assert_eq!(held[0]["summary"], kept[0].1);
+    }
+    // the same finding twice: both succeed, and the second is told that it is there already
+    let unchanged = answers
         .iter()
-        .filter(|(code, _)| *code != 0)
-        .map(|(_, answer)| &answer["error"]["code"])
-        .collect();
-    assert_eq!(refused, ["FINDING_EXISTS", "FINDING_EXISTS"]);
-    assert_eq!(moved.gate().2, start + 2);
-    let kept = moved
-        .records()
-        .into_keys()
-        .filter(|path| path.contains("kind=finding/sign-in-page_2_"))
-        .count();
-    assert_eq!(kept, 2);
+        .filter(|answer| answer.0 == 3 && answer.2 == 0)
+        .map(|answer| answer.3["data"]["unchanged"] == true)
+        .collect::<Vec<_>>();
+    assert_eq!(unchanged.len(), 2);
+    assert_ne!(unchanged[0], unchanged[1]);
+    // one commit for each record that was kept, none for a refusal or a repeat
+    assert_eq!(moved.gate().2, start + 3);
 }
 
 // ── the product's commits ──
