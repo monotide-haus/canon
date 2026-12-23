@@ -233,3 +233,21 @@ fn the_next_status_judges_the_brief_as_it_is_then() {
     std::fs::write(&path, text).unwrap();
     assert_eq!(says("cart-share"), "approved");
 }
+
+/// Whether a draft that cites code shipped is asked for each such draft, of one read of the subjects' history.
+#[test]
+fn the_history_of_the_subjects_is_read_once() {
+    let dir = repo();
+    let r = dir.path();
+    for change in ["cart-save", "cart-share"] {
+        let path = brief_path(r, change);
+        let text = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(
+            path,
+            text.replace("lose their cart", "lose the `cart_items` rows"),
+        )
+        .unwrap();
+    }
+    let (_, done) = status(r);
+    assert_eq!(done.subject_histories, 1);
+}

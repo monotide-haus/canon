@@ -15,6 +15,8 @@ pub struct Work {
     pub configs: usize,
     /// Judgements of a recorded approval against the brief's text, by change ([`crate::brief::approval_in`]).
     pub approvals: BTreeMap<String, usize>,
+    /// Reads of every stored version of the subjects, to tell whether a change shipped.
+    pub subject_histories: usize,
 }
 
 thread_local! {
@@ -28,6 +30,7 @@ impl Work {
         self.briefs -= before.briefs;
         self.governed -= before.governed;
         self.configs -= before.configs;
+        self.subject_histories -= before.subject_histories;
         for (change, count) in &before.approvals {
             if let Some(now) = self.approvals.get_mut(change) {
                 *now -= count;

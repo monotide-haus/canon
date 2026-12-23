@@ -15,12 +15,14 @@ use serde_yaml::Value;
 use sha2::{Digest as _, Sha256};
 
 use crate::brief::Approval;
+use crate::change_state::SubjectVersions;
 
 #[derive(Debug, Default)]
 struct Held {
     /// The document of each repository's `canon.yaml`; `None` for one that gave none.
     configs: Vec<(PathBuf, Option<Rc<Value>>)>,
     approvals: HashMap<Judged, Approval>,
+    subject_versions: Vec<(PathBuf, Rc<SubjectVersions>)>,
 }
 
 /// What the judgement of an approval depends on besides `canon.yaml` and the committed texts, neither of which moves while
@@ -112,6 +114,30 @@ pub(crate) fn approval(
         }
     });
     approval
+}
+
+/// The stored versions of every subject of `repo`, which `read` reads: once for an answer.
+pub(crate) fn subject_versions(
+    repo: &Path,
+    read: impl FnOnce() -> SubjectVersions,
+) -> Rc<SubjectVersions> {
+    let known = HELD.with_borrow(|held| {
+        let held = held.as_ref()?;
+        let (_, known) = held.subject_versions.iter().find(|(of, _)| of == repo)?;
+        Some(Rc::clone(known))
+    });
+    if let Some(known) = known {
+        return known;
+    }
+    crate::work_count::add(|work| work.subject_histories += 1);
+    let versions = Rc::new(read());
+    HELD.with_borrow_mut(|held| {
+        if let Some(held) = held {
+            held.subject_versions
+                .push((repo.to_path_buf(), Rc::clone(&versions)));
+        }
+    });
+    versions
 }
 
 /// The text of a `canon.yaml` as a document.
