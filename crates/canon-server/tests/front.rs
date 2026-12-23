@@ -201,8 +201,8 @@ fn start(moved: &Moved, binary: PathBuf, timeout: Duration) -> Server {
     let address = server.server_addr().to_ip().expect("an address");
     let operations = Arc::new(
         Operations::new(
-            moved.store.clone(),
-            moved.code.clone(),
+            Arc::<Store>::clone(&moved.store),
+            Arc::<Code>::clone(&moved.code),
             binary,
             canon_server::VERSION,
         )
