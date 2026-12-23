@@ -4,7 +4,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ## 0.61.5 (2026-12-23)
 
-A blocker of a brief review is settled by a brief review (`canon-0-61-4-brief-findings`, #369), a review round cap can have a start time (`canon-0-61-4-review-cap-since`, #360), `canon migrate` says only what it checked and wrote (`canon-0-61-4-migrate-truth`, #367, #368), a workflow no change can finish is refused (`canon-0-61-2-cli-guards`, #338, #343), and a decision ticket is written `GT-<number>` (`canon-0-61-5-ticket-notation`).
+A blocker of a brief review is settled by a brief review (`canon-0-61-4-brief-findings`, #369), a review round cap can have a start time (`canon-0-61-4-review-cap-since`, #360), `canon migrate` says only what it checked and wrote (`canon-0-61-4-migrate-truth`, #367, #368), a workflow no change can finish is refused (`canon-0-61-2-cli-guards`, #338, #343), a decision ticket is written `GT-<number>` (`canon-0-61-5-ticket-notation`), and two messages say what is true (`canon-0-61-5-true-messages`, #384).
 
 ### Added
 
@@ -19,6 +19,8 @@ A blocker of a brief review is settled by a brief review (`canon-0-61-4-brief-fi
 - The record of a ledger migration lists the files the run left on disk, and no version a later step of the run replaced and no file git ignores.
 - `canon workflows check` and `canon workflows lock` refuse a step whose separate branches each hold a step that cannot be skipped. A version already locked in that shape keeps working and is reported as a warning.
 - An option typed by its schema name, such as `--workflowRole`, is answered with the option it means.
+- A request refused because its idempotency key was used for another request no longer prints the key, and neither does the text answer of a repeated request.
+- `canon gate check` names `canon reviews scenario` alone for a scenario without a current review. It also named `canon reviews change` for a chore, which does not count for a scenario.
 
 ### If you migrated old reviews in an incomplete clone
 

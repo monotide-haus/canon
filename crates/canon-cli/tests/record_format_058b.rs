@@ -2888,6 +2888,96 @@ fn format_premis_regression_atip_idempotency_key_replay_conflict_and_concurrent(
     assert_eq!(pcj["error"]["field"], "/idempotencyKey", "{pcj}");
 }
 
+/// The arguments of one `evidence add` under the key `secret-key-1`.
+fn keyed_evidence<'a>(reference: &'a str, json: bool) -> Vec<&'a str> {
+    let mut args = vec![
+        "evidence",
+        "add",
+        "--scenario",
+        "idem.probe.01",
+        "--class",
+        "test-run",
+        "--ref",
+        reference,
+        "--role",
+        "implementer",
+        "--idempotency-key",
+        "secret-key-1",
+    ];
+    if json {
+        args.push("--json");
+    }
+    args
+}
+
+/// A repository whose first keyed `evidence add` was answered.
+fn repo_with_a_used_key() -> TempDir {
+    let dir = init_clean_repo();
+    ok(
+        dir.path(),
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "idem.probe.01",
+            "--title",
+            "Idempotency probe",
+            "--json",
+        ],
+    );
+    ok(dir.path(), &keyed_evidence("first run", false));
+    dir
+}
+
+/// Both output streams of `out`.
+fn streams(out: &Output) -> String {
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    )
+}
+
+/// format.idempotency.01: the same request with its key is answered as repeated, and the text answer prints no key.
+#[test]
+fn format_idempotency_01_a_repeated_request_says_so_and_prints_no_key() {
+    let dir = repo_with_a_used_key();
+    let out = ok(dir.path(), &keyed_evidence("first run", false));
+    let said = streams(&out);
+    assert!(
+        said.contains("canon evidence add: unchanged (this request was already answered"),
+        "{said}"
+    );
+    assert!(!said.contains("secret-key-1"), "{said}");
+}
+
+/// format.idempotency.02: another request with a used key is refused, nothing is written, and neither stream holds the key.
+#[test]
+fn format_idempotency_02_a_conflicting_request_is_refused_and_the_key_is_printed_nowhere() {
+    let dir = repo_with_a_used_key();
+    let r = dir.path();
+    let status = || {
+        Command::new("git")
+            .args(["status", "--porcelain", "-uall", "--ignored"])
+            .current_dir(r)
+            .output()
+            .unwrap()
+            .stdout
+    };
+    let before = status();
+    for json in [false, true] {
+        let out = canon(r, &keyed_evidence("another run", json));
+        let said = streams(&out);
+        assert_eq!(out.status.code(), Some(2), "{said}");
+        assert!(said.contains("IDEMPOTENCY_KEY_CONFLICT"), "{said}");
+        assert!(!said.contains("secret-key-1"), "{said}");
+        if json {
+            assert_eq!(json_of(&out)["error"]["field"], "/idempotencyKey", "{said}");
+        }
+    }
+    assert_eq!(status(), before, "nothing is written");
+}
+
 // ============================================================================
 // 0.60.1 `canon-0-60-1-migrate-fixes`: second-run notice (#314), event time (#316), skills comment (#317)
 // ============================================================================

@@ -297,7 +297,7 @@
       "type": "string"
     },
     "Escalation": {
-      "description": "The human decision a review round past the policy's cap rests on (0.61, `--escalation`): the reference the writing\nactor claims for it (`guillotine#<digits>`, a memory id `MEM-<id>`, or an `https://` URL) and that actor. canon stores\nthe claim as made and never judges what it points at: it is a recorded claim, not a human act.",
+      "description": "The human decision a review round past the policy's cap rests on (0.61, `--escalation`): the reference the writing\nactor claims for it (a decision ticket `GT-<number>`, a memory id `MEM-<id>`, or an `https://` URL; an older record\nholds `guillotine#<digits>`) and that actor. canon stores\nthe claim as made and never judges what it points at: it is a recorded claim, not a human act.",
       "type": "object",
       "properties": {
         "actor": {
@@ -305,7 +305,7 @@
           "type": "string"
         },
         "ref": {
-          "description": "The reference, one line in one of the three shapes [`Escalation::well_formed`] accepts.",
+          "description": "The reference, one line in one of the shapes [`Escalation::well_formed`] accepts.",
           "type": "string"
         }
       },

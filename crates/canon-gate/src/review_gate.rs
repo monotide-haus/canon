@@ -541,7 +541,7 @@ pub fn review_gap(
     if reviews.is_empty() {
         return gap(
             ReviewGapKind::Missing,
-            "no review record for this scenario; spec_coverage.require_review wants an independent review (`canon reviews scenario`, or `canon reviews change` for a chore) once its subject is claimed done".to_string(),
+            "no review record for this scenario; spec_coverage.require_review wants an independent review (`canon reviews scenario`) once its subject is claimed done".to_string(),
         );
     }
     let now = current_checks(ctx, scenario);
@@ -659,7 +659,7 @@ pub fn review_gap(
                 who(&|d| !d.unmigrated)
             ));
         }
-        return gap(ReviewGapKind::Stale, format!("{}; a review counts only while what it saw is current — review it again (`canon reviews scenario`, or `canon reviews change` for a chore)", parts.join("; ")));
+        return gap(ReviewGapKind::Stale, format!("{}; a review counts only while what it saw is current — review it again (`canon reviews scenario`)", parts.join("; ")));
     }
 
     let outcomes = unsigned
