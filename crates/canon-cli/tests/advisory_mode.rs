@@ -948,6 +948,12 @@ fn a_server_lists_a_shipped_subject_s_violation_once() {
     let dir = unreviewed();
     let r = dir.path();
     write_policy(r, "  require_proof: {}\n");
+    set_mode(r, 10, 0);
+    let out = move_to(r, "shipped", &[]);
+    assert!(out.status.success(), "{}", text(&out));
+
+    // Mistyped after the ship, so that both the check and the ship guard find it, in a sentence a server words anew. The
+    // mode would not have let the move pass it.
     let feature = r.join("specs-demo/kind=feature/area=world/demo.feature");
     let written = std::fs::read_to_string(&feature).unwrap();
     let tag = "  @world.demo.01\n";
@@ -957,9 +963,6 @@ fn a_server_lists_a_shipped_subject_s_violation_once() {
     )
     .unwrap();
     ok(r, &["inventory", "sync", "--json"]);
-    set_mode(r, 10, 0);
-    let out = move_to(r, "shipped", &[]);
-    assert!(out.status.success(), "{}", text(&out));
     set_mode(r, -1, -10);
 
     let here = gate(r).1;
