@@ -111,6 +111,7 @@ pub mod search;
 pub mod selftest;
 pub mod set_aside;
 pub mod shell;
+mod shown;
 pub mod skills;
 pub mod spec;
 pub mod spec_facts;

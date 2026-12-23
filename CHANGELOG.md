@@ -2,6 +2,14 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.62.2 (unreleased)
+
+### Changed
+
+- `canon briefs approve --relayed-via` and `canon reviews brief` no longer need `--digest` (`canon-0-62-2-machine-digests`). `canon briefs get <change> --body` notes which text it showed to which session, and the next call takes it: the same text is recorded as before, a changed one is refused. A review takes only the text its own session was shown. A relayed approval from a session that was shown none takes the text of the work tree when it was shown only one. `--digest` stays for a text shown on another host, and takes a digest by its first eight or more hex digits. Both answers name the brief's title beside the digest.
+- A command with `--commit` no longer needs `--plan-digest`: canon takes the digest of the preview your session made with the same arguments, and `PLAN_STALE` refuses a plan that changed since. A document given with `--input` still names `planDigest`.
+- The notes are kept in the git directory of the work tree and are never tracked. Outside git, or where they cannot be written, canon asks for the digest as before.
+
 ## 0.62.1 (2026-12-24)
 
 A command searches the git history of briefs at most once, and later commands only what is new (`canon-0-62-1-history-walk`, #401). If 0.62.0 is slow in a repository with many branches, this release is for you.

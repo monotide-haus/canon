@@ -377,15 +377,15 @@ fn tier_retired_22_a_change_after_the_preview_makes_the_commit_stale_and_deletes
     plant(&repo);
     let before = repo.snapshot();
     let rows_before = repo.rows();
-    let (preview, out) = repo.json(&["migrate"]);
-    assert!(out.status.success(), "{preview}");
-    let digest = preview["data"]["planDigest"].as_str().unwrap().to_string();
-
-    // A commit with no digest is refused before anything is looked at.
+    // A commit with no digest carries out only the preview made here before the changes, which is stale now.
     let out = repo.run(&["migrate", "--commit", "--json"]);
     assert_eq!(out.status.code(), Some(2), "{}", combined(&out));
     assert_eq!(repo.snapshot(), before);
     assert_eq!(repo.rows(), rows_before);
+
+    let (preview, out) = repo.json(&["migrate"]);
+    assert!(out.status.success(), "{preview}");
+    let digest = preview["data"]["planDigest"].as_str().unwrap().to_string();
 
     // Each change lands after the preview, and the preview's digest then deletes nothing.
     let changes: [RepoChange; 3] = [

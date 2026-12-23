@@ -1935,6 +1935,9 @@ fn run_with_058b(
 
     match mode {
         Mode::Preview => {
+            if let Some(call) = crate::call::of("migrate") {
+                crate::safety::remember_preview(&call.operation, &call.carried, &plan.plan_digest);
+            }
             if json {
                 crate::json_out::data(
                     "migrate",

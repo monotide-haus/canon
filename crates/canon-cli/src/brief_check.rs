@@ -3743,7 +3743,7 @@ fn approve_step(ev: &Evaluation, fresh: &str) -> Step {
             .map_or_default(|changes| format!(": {changes}"));
         format!("the brief changed after its approval ({}{named}); show the human the changed brief (`canon briefs get --body`), ask them, and record their explicit approval with `canon briefs approve --relayed-via <the question tool> --relay-ref <source>` (or they approve on `canon dashboard`)", crate::brief::CHANGED_CODE)
     } else {
-        format!("{fresh}; show the human the brief (`canon briefs get --body`), ask them, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id> --digest <change>=<the digest shown>` (or they approve on `canon dashboard`); never unset your role to run it")
+        format!("{fresh}; show the human the brief (`canon briefs get --body`), ask them, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or they approve on `canon dashboard`); never unset your role to run it")
     };
     Step {
         step: "approve",
@@ -3973,7 +3973,9 @@ impl Report for BriefShowReport<'_> {
 /// `canon briefs get --body [<change>] [--json]` (0.32): the brief file's
 /// bytes as they are, then a last line `digest: sha256:<hex>` (a newline is
 /// added first when the file does not end in one): what a human reads before
-/// answering, and the digest `canon briefs approve` records for it. Read-only.
+/// answering, and the digest `canon briefs approve` records for it. No file of
+/// the work tree changes: the digest shown is noted in the git directory
+/// (`shown.rs`).
 pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     use std::io::Write;
     let repo = resolve_repo_root(repo);
@@ -4015,6 +4017,8 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         Ok((digest, _)) => digest,
         Err(e) => return fail("canon briefs get", json, &e),
     };
+    // What `briefs approve` and `reviews brief` take when they name no digest (0.62.2).
+    crate::shown::record_brief(&repo, change.as_str(), &digest);
     if json {
         let brief = rel(&repo, &path);
         crate::json_out::data(

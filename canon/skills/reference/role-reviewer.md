@@ -192,7 +192,7 @@ canon retrieve --for-role reviewer --domain dev --top 20 --json
 ```
 ```text
 # Record an independent reviewer's verdict on a change's brief (a plan review), bound to the brief's digest as the reviewer read it (`canon briefs get --body`)
-usage: canon reviews brief <CHANGE_ID> --actor <ACTOR_ID> --round <N> --verdict <approve|revise> --digest <DIGEST> [--project <PROJECT_ID>] [--escalation <REF>] [--session <SESSION_ID>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--branch <REF>]
+usage: canon reviews brief <CHANGE_ID> --actor <ACTOR_ID> --round <N> --verdict <approve|revise> [--digest <DIGEST>] [--project <PROJECT_ID>] [--escalation <REF>] [--session <SESSION_ID>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--branch <REF>]
 ```
 ```bash
 canon reviews brief add-login --actor alice --round 1 --verdict approve --digest add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --session alice-session --json
@@ -454,10 +454,11 @@ covered for the ship guard and stays listed as `accepted-divergence` in
 
 When `canon status` or `canon briefs get <slug>` names a plan review (the owner delegated the approval of briefs), you read the
 brief as an independent reviewer, in a session of your own, never the planner's or the orchestrator's. Read it with
-`canon briefs get <slug> --body`, which prints the text and, last, `digest: sha256:<hex>`, and record the verdict bound to that digest:
+`canon briefs get <slug> --body`, which prints the text and, last, `digest: sha256:<hex>`, and record the verdict: it binds to the
+text your session was just shown, so there is no digest to copy (`--digest` is for a text shown on another host):
 
 ```bash
-canon reviews brief add-login --actor reviewer-1 --session reviewer-session --round 1 --verdict revise --digest add-login=sha256:0123456789abcdef
+canon reviews brief add-login --actor reviewer-1 --session reviewer-session --round 1 --verdict revise
 ```
 
 Check the brief's frontmatter `touches` (0.53) against what the brief says: it lists `deletion` for anything it deletes or retires

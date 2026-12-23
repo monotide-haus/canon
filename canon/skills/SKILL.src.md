@@ -52,10 +52,13 @@ a feature, a one-line request included. A human is needed once per scope:
      approval: record only the approver's own answer to that request, or
      `--delegated` under a `delegation:` entry of the approved policy.
   4. **Record it** with the relay option:
-     `canon briefs approve <slug> <slug> --approver <their name> --note "<their words>" --relayed-via <ask|AskUserQuestion|chat> --relay-ref <source> --actor <your actor id> --digest <slug>=<digest shown>`
-     (one or more slugs, each with its own `--digest`, one answer for all, nothing written if any is refused).
+     `canon briefs approve <slug> <slug> --approver <their name> --note "<their words>" --relayed-via <ask|AskUserQuestion|chat> --relay-ref <source> --actor <your actor id>`
+     (one or more slugs, one answer for all, nothing written if any is refused).
+     No digest to copy: each brief is taken as `briefs get --body` last showed it to your
+     session (a session that showed none takes the work tree's, when it was shown only one
+     text; a plan review takes its own session's text alone). `--digest <slug>=<digest>` is for a text shown on another host.
      The `Approved:` line then carries `(relayed by <role> <actor> via <tool>)`.
-     A digest that no longer matches the brief's contract is `RELAY_DIGEST_STALE`: show
+     A brief whose contract changed after it was shown is `RELAY_DIGEST_STALE`: show
      it again. Without `--relayed-via` an agent role gets `ACTOR_DENIED`, and so
      does a repo whose `canon.yaml` says `approval: { relay: deny }`: then the
      human runs the call themselves. Never remove or unset your role
@@ -64,13 +67,14 @@ a feature, a one-line request included. A human is needed once per scope:
      has a `delegation:` entry for your role (the policy approved by the human),
      `canon status` and `canon briefs get <slug>` name the steps and no human's
      answer is needed: an independent reviewer in a separate session records
-     `canon reviews brief <slug> --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise --digest <slug>=<digest shown>`
+     `canon reviews brief <slug> --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise`
+     (it binds to the text the reviewer's session read with `briefs get <slug> --body`)
      and each finding with `canon findings create --change <slug> --review <review id> --severity blocker|should-fix|note`
      (P0 and P1 are `blocker`, P2 `should-fix`, P3 `note`). A `revise` or an open
      `blocker` sends the brief back to the planner, who fixes it, closes the findings and has a new
      reviewer record the next round; after round 3 with P0 or P1 still open, stop and report to the owner.
      When the latest review of the brief as it is now is an `approve` by another actor with no open `blocker`, the orchestrator
-     records it with `canon briefs approve <slug> --as orchestrator --actor <your actor id> --delegated` (add `--digest <slug>=<digest shown>` to bind it to the brief you read)
+     records it with `canon briefs approve <slug> --as orchestrator --actor <your actor id> --delegated`
      (`DELEGATION_REQUIRED` names the condition that is not met, and nothing is written). The `Approved:` line
      then carries `(delegated to <role> <actor> under policy <digest> after review <id>)`. A delegation gives
      no other authority: `canon policy approve` stays the human's.
@@ -194,7 +198,7 @@ blob per run). A blob stays while the latest evidence or a current review binds
 it (what the gate and `artifacts verify` read), while a record not promoted yet
 binds it, and, with `--keep-days N`, while any evidence or review of the last
 `N` days binds it; the bare run previews the blobs it deletes and why the rest
-stay, and `--commit --plan-digest` deletes. A deleted blob stays in git
+stay, and `--commit` deletes. A deleted blob stays in git
 history (shrinking that history is the repo owner's call, not the command's). The preview and the
 commit also cover the stale temp files a killed blob write leaves in
 `.canon/artifacts/sha256` (`.tmp-<sha256>-<pid>-<nanos>`, a regular file
@@ -369,10 +373,12 @@ leaves below take one object only.
 
 The four commands that delete or rewrite existing data (`canon purge`,
 `canon ledger compact`, `canon artifacts prune`, `canon migrate`) act in
-two steps. The bare run previews: it writes nothing,
+two steps. The bare run previews: it changes nothing,
 exits 0 and prints the effects and a `planDigest`. Read the effects, then act
-with `--commit --plan-digest <planDigest>`. It refuses (`PLAN_STALE`) when
-the plan differs from the one you previewed, so run the preview again. Appends
+with the same arguments and `--commit`: canon takes the digest of the preview
+your session made. `--plan-digest <planDigest>` names one made elsewhere. It
+refuses (`PLAN_STALE`) when the plan differs from the one previewed, so run the
+preview again. Appends
 and state transitions (`gate promote`, `subjects move`) run directly. Where a
 preview helps elsewhere (`init`, `skills-install`, `export`, `inventory sync`,
 `subjects adopt`, …) `--dry-run` validates fully and writes nothing.

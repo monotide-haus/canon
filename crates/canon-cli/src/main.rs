@@ -118,7 +118,7 @@ fn run() -> ExitCode {
         Ok(parsed) => parsed,
         Err(code) => return code,
     };
-    let argv = match canon_cli::input::read(&command, &relaxed, &first, args[0].clone()) {
+    let argv = match canon_cli::input::read(&command, &relaxed, &first, &args) {
         Read::One(argv) => argv,
         Read::Exit(code) => return code,
     };
