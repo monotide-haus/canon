@@ -924,6 +924,24 @@ fn human(view: &ChangeView) {
         view.files.items.len(),
         view.links.items.len()
     );
+    // a commit a server filled in reads apart from one the reviewer named
+    for (kind, items) in [
+        ("review", &view.reviews.items),
+        ("finding", &view.findings.items),
+    ] {
+        for item in items {
+            if item.record.0["commit_defaulted"] == true {
+                println!(
+                    "  {kind} by {} on {} (defaulted)",
+                    item.record.0["reviewer"].as_str().unwrap_or_default(),
+                    item.commit
+                        .as_deref()
+                        .and_then(|commit| commit.get(..8))
+                        .unwrap_or_default()
+                );
+            }
+        }
+    }
     for line in &view.unreadable {
         println!("  unreadable: {line}");
     }

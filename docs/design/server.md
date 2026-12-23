@@ -75,7 +75,7 @@ Local mode leaves old evidence green when its commit is missing from the clone. 
 
 ## Code facts
 
-The server keeps a clone of each product. When a request names a commit it does not have, it fetches it, pull request refs included, and pins it, so a force-push cannot remove it. This is the only path by which code arrives; a webhook only starts it early. A review of code, a finding of one or evidence must name its commit, because a default would record code its writer never saw. A review of a brief, and a finding that names such a review, judge a text the server holds: without `--rev` they are recorded on the tip of the default branch, and the answer names that commit.
+The server keeps a clone of each product. When a request names a commit it does not have, it fetches it, pull request refs included, and pins it, so a force-push cannot remove it. This is the only path by which code arrives; a webhook only starts it early. A review of code, a finding of one or evidence must name its commit, because a default would record code its writer never saw. A review of a brief, and a finding that names such a review, judge a text the server holds: without `--rev` they are recorded on the tip of the default branch, and the answer names that commit. The record keeps `commit_defaulted`, so a commit the server filled in stays apart from one the caller named, in an export too.
 
 Where the code comes from is a setting of each owner, and both kinds can be used at the same time:
 
