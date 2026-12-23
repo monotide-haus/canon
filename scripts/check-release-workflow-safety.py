@@ -1758,6 +1758,39 @@ def cache_save_errors(text: str, workflow: str) -> list[str]:
     return errors
 
 
+DEPS_CACHE_JOB = "deps-cache"
+# (label, event, ref, whether `deps-cache` runs)
+DEPS_CACHE_SCENARIOS = (
+    ("a push to main", "push", "refs/heads/main", True),
+    ("a manual run of main", "workflow_dispatch", "refs/heads/main", True),
+    ("a manual run of another branch", "workflow_dispatch", "refs/heads/feat/x", False),
+    ("a pull request", "pull_request", "refs/pull/1/merge", False),
+)
+
+
+def test_cache_errors(text: str, workflow: str) -> list[str]:
+    """test.yml's caches are saved by `deps-cache` alone, on main, with no other job above it: main reuses the suite of the release branch, so a job of
+    the suite that saved would not run there, and pull requests would compile the dependencies until their limit (0.62.0). It has a row for every
+    cache another job restores."""
+    job = _job_block(text, DEPS_CACHE_JOB)
+    if not job:
+        return [f"{workflow}: missing job `{DEPS_CACHE_JOB}`"]
+    errors: list[str] = []
+    if _needs(job):
+        errors.append(f"{workflow}: `{DEPS_CACHE_JOB}` must wait for no job: one that is skipped would leave main without a cache")
+    for label, event, ref, want in DEPS_CACHE_SCENARIOS:
+        if _reads(_field(job, "if"), {"github.event_name": event, "github.ref": ref}) != want:
+            errors.append(f"{workflow}: `{DEPS_CACHE_JOB}` must {'run' if want else 'be skipped'} for {label}")
+    for name in _job_names(text):
+        if name != DEPS_CACHE_JOB and CACHE_SAVE in _job_block(text, name):
+            errors.append(f"{workflow}: job `{name}` saves a cache; only `{DEPS_CACHE_JOB}` may")
+    rows = set(re.findall(r"^\s+- cache: (\S+)$", job, re.MULTILINE))
+    restored = set(re.findall(r"^\s+key: canon-test-([a-z-]+)-deps-", text, re.MULTILINE))
+    if rows != restored:
+        errors.append(f"{workflow}: `{DEPS_CACHE_JOB}` saves {sorted(rows)} and the other jobs restore {sorted(restored)}")
+    return errors
+
+
 # test.yml's calls of the stack standard's reusable workflows (monotide-haus/ci, STD-CI): job name -> workflow file.
 CI_WORKFLOWS = "monotide-haus/ci/.github/workflows/"
 CI_CALLS = {"rust": "rust.yml"}
@@ -2458,6 +2491,7 @@ def main(argv: list[str] | None = None) -> int:
     ERRORS.extend(matrix_mode_errors(build_text, "build-native.yml", build_scope_module.exclude_for))
     ERRORS.extend(cache_save_errors(build_text, "build-native.yml"))
     ERRORS.extend(test_split_errors(other_texts["test.yml"], "test.yml"))
+    ERRORS.extend(test_cache_errors(other_texts["test.yml"], "test.yml"))
     ERRORS.extend(reuse_errors(workflow_texts))
     ERRORS.extend(ci_call_errors(other_texts["test.yml"], "test.yml"))
     ERRORS.extend(retention_errors(build_text, "build-native.yml", BUILD_RETENTION))
