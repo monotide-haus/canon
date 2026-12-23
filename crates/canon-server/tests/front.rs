@@ -205,7 +205,11 @@ fn imported(fixture: Fixture, main: String) -> Moved {
     };
     let sources: Sources = BTreeMap::from([("acme".to_string(), source)]);
     let code = Arc::new(Code::new(Arc::clone(&store), sources));
-    import(&store, &code, &widget(), &Request::default()).expect("import the fixture");
+    let request = Request {
+        canon: &canon_binary(),
+        ..Request::default()
+    };
+    import(&store, &code, &widget(), &request).expect("import the fixture");
     Moved {
         fixture,
         store,
@@ -1896,8 +1900,8 @@ const REFUSED_IN_THIS_STORY: &[(&str, &str)] = &[
 /// Every operation that writes, in an order in which each example finds the state it needs.
 const WRITES: &[&str] = &[
     "files.put",
-    "inventory.sync",
     "briefs.approve",
+    "inventory.sync",
     "changes.create",
     "briefs.attribute",
     "subjects.move",
@@ -2198,10 +2202,8 @@ fn server_front_24_every_operation_answers_its_schema_example_as_the_folder_does
         );
         problems.extend(differs);
     };
-    // the file the reads of `files` speak of, and the index of the scenarios, which a repository does not carry
-    for operation in &WRITES[..2] {
-        write(operation, &mut problems);
-    }
+    // the file the reads of `files` speak of
+    write(WRITES[0], &mut problems);
 
     let folder = moved.folder();
     let found: Vec<String> = std::thread::scope(|scope| {
@@ -2238,7 +2240,7 @@ fn server_front_24_every_operation_answers_its_schema_example_as_the_folder_does
     });
     problems.extend(found);
 
-    for operation in &WRITES[2..] {
+    for operation in &WRITES[1..] {
         write(operation, &mut problems);
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
