@@ -892,12 +892,11 @@ fn server_github_09_after_an_hour_the_token_is_new_and_a_silent_repository_is_re
     assert_eq!(github.held().tokens.len(), 1);
 
     // 55 minutes: the token holds for five more, and nothing was heard of the repository
-    {
-        let mut held = github.held();
-        held.pulls.push((6, second.clone()));
-        held.ahead = 55 * 60;
-        AHEAD.store(held.ahead, Ordering::SeqCst);
-    }
+    let mut held = github.held();
+    held.pulls.push((6, second.clone()));
+    held.ahead = 55 * 60;
+    AHEAD.store(held.ahead, Ordering::SeqCst);
+    drop(held);
     posted(&second);
     let held = github.held();
     assert_eq!(held.tokens.len(), 2);
