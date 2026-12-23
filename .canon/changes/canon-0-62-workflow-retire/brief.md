@@ -37,7 +37,7 @@ User names: `WORKFLOW_RETIRE_CONFLICT`, `WORKFLOW_RETIRE_NOT_NEWER`, `WORKFLOW_R
 
 ### F1 Retire
 
-Step 1: `canon workflows retire <change>... --workflow <id>@<old> --to <id>@<new>` lists each change with the open steps of the old version it would stop being asked for, and a digest. Nothing is written.
+Step 1: `canon workflows retire <change>... --workflow <id>@<old> --successor <id>@<new>` lists each change with the open steps of the old version it would stop being asked for, and a digest. Nothing is written.
 
 Step 2: The same call with `--commit --plan-digest <digest> --rationale "<why>" --approver <name>` records one event per change with the writer, session and time.
 
