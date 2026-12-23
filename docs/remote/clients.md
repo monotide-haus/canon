@@ -1,0 +1,67 @@
+# Clients and tokens
+
+Any machine with canon and a token can work on a repository of the server, from any folder. This page gives access to an agent, a CI job and a person.
+
+## Name the server and the repository
+
+canon looks for each of the two in this order:
+
+1. `--server <url>` and `--repository <owner>/<name>` on the command
+2. `CANON_SERVER` and `CANON_REPOSITORY`
+3. the `remote:` block of the nearest `canon.yaml`
+
+With only one of them it refuses and says which is missing. With neither it works on the folder it is in, as without a server. It never guesses from git.
+
+## Agents
+
+Make one token for each host. These commands run where the server runs:
+
+```sh
+canon-server tokens create --config /etc/canon/canon-server.yaml --name build-host --repositories acme/widget
+canon-server tokens list --config /etc/canon/canon-server.yaml
+canon-server tokens revoke --config /etc/canon/canon-server.yaml --name build-host
+```
+
+- `--repositories` is required: a comma-separated list of `acme/widget`, `acme/*` for a whole owner, or `*` alone for every repository.
+- `--read-only` makes a token that cannot write.
+- `create` prints the token once. The server keeps only its hash, so a lost token is revoked and made again.
+- The running server sees a new or revoked token at the next request.
+
+On the host, keep the token and say who is working:
+
+```sh
+canon login --server https://canon.example.com --token-stdin < token
+export CANON_ROLE=implementer CANON_ACTOR=impl-1 CANON_SESSION=<one per session>
+```
+
+`login` writes `~/.config/canon/credentials.json`, readable by you only. Each record stores the actor, the session and the token's name. An actor or a session cannot review its own work, and an agent cannot approve in its own right: it passes on a person's answer.
+
+A command needs the server. When it cannot be reached the command fails, and there is no local copy. Run it again later: a write that was already saved is not saved twice.
+
+## CI
+
+A GitHub Actions job that can reach the server needs no stored token. Set `githubActions: true` in the [settings](settings.md) and let the job sign in with its identity token, which GitHub makes for a few minutes:
+
+```yaml
+permissions:
+  contents: read
+  id-token: write
+steps:
+  - name: Sign in to the canon server
+    run: |
+      curl -sS --fail-with-body -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+        "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://canon.example.com" \
+        | jq -r .value | canon login --server https://canon.example.com --token-stdin
+```
+
+The job may read, add evidence and ask for the gate, for its own repository only.
+
+## People
+
+People open `https://canon.example.com/web/` behind your single sign-on. Everyone who gets through it can read. Only the people in the approvers file can approve, and the approval stands in the name listed there. After you change the file, restart the server.
+
+To find a person's `sub`, look them up in your sign-on's user list.
+
+## Versions
+
+A client and a server of the same surface work together even when their versions differ; canon then prints one line, such as `canon 0.63.1, server 0.63.0`. A client before 0.63 and a server before 0.63 speak another surface, and canon refuses with `REMOTE_SERVER_UNSUPPORTED`.
