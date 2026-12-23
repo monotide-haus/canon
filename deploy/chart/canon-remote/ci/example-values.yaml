@@ -7,7 +7,7 @@ settings:
   mirror:
     url: https://git.example.com
   githubApp:
-    webhookPath: /_hooks/canon
+    webhookPath: /hooks/github
   signOn:
     header: X-Id-Token
     emailHeader: X-Auth-Email

@@ -56,7 +56,7 @@ def problems() -> list[str]:
         ("            secretName: canon-github-app", "the app's credentials are a Secret"),
         ("    data: /var/lib/canon", "the settings name the volume"),
         ("      dir: /var/backup/canon", "the settings name the backup folder"),
-        ("      webhookPath: /_hooks/canon", "the webhook path is the one given"),
+        ("      webhookPath: /hooks/github", "the webhook path is the one given"),
     ):
         expect(line in full.splitlines(), f"no line `{line.strip()}`: {why}")
     expect(full.count("httpGet: {path: /healthz, port: http}") == 3, "the three probes ask /healthz")

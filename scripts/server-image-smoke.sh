@@ -35,7 +35,7 @@ fail() {
 run() { docker run --rm --read-only --entrypoint "$1" "$IMAGE" "${@:2}"; }
 
 got=$(run canon-server --version)
-[ "$(jq -r .version <<<"$got")" = "$VERSION" ] || fail "canon-server --version is '$got', not $VERSION"
+[ "$(jq -r .data.version <<<"$got")" = "$VERSION" ] || fail "canon-server --version is '$got', not $VERSION"
 got=$(run canon --version)
 [ "$got" = "canon $VERSION" ] || fail "canon --version is '$got', not $VERSION"
 run git --version
