@@ -12,4 +12,5 @@ pub mod git;
 pub mod http;
 pub mod oidc;
 pub mod prepare;
+pub mod run;
 pub mod service;
