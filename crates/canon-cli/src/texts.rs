@@ -472,10 +472,25 @@ fn problems(repo: &Path, layout: &Layout, path: &str, kind: TextKind) -> BTreeSe
                 (brief_change(path), std::fs::read_to_string(repo.join(path)))
             {
                 let file = repo.join(path);
-                if let Err(e) = crate::brief_check::check_text(repo, change, &file, &text, None)
-                    .and_then(|_| crate::brief_bind::bind(repo, &text))
+                match crate::brief_check::check_text(repo, change, &file, &text, None)
+                    .and_then(|checked| crate::brief_bind::bind(repo, &text).map(|_| checked))
                 {
-                    found.insert(e.message().to_string());
+                    // What `canon briefs check` fails on. The save records its writer as the author after this
+                    // check, so a text nobody is yet named as writing is not counted against it.
+                    Ok(checked) => found.extend(
+                        checked
+                            .evaluation
+                            .findings
+                            .iter()
+                            .filter(|finding| {
+                                finding.severity == crate::brief_check::Severity::Blocker
+                                    && finding.rule != crate::brief_check::UNATTRIBUTED_RULE
+                            })
+                            .map(|finding| format!("{}: {}", finding.rule, finding.excerpt)),
+                    ),
+                    Err(e) => {
+                        found.insert(e.message().to_string());
+                    }
                 }
             }
         }
