@@ -32,8 +32,10 @@ A relayed approval and a plan review name the digest of the brief that was read.
 ### F2 Which text
 
 - `briefs approve --relayed-via` and `reviews brief` take the text last shown to this session.
-- A session that was shown none takes what the work tree was shown, ==**only when every showing of this change there was the same text.**== Otherwise canon cannot tell which one the person read.
+- `reviews brief` takes no other text: a reviewer that never opened the brief is asked for the digest, as today.
+- A relayed approval from a session that was shown none takes what the work tree was shown, ==**only when every showing of this change there was the same text.**== Otherwise canon cannot tell which one the person read.
 - With neither, canon asks for the digest as today.
+- The answer prints the brief's title beside the digest it recorded.
 - A delegated approval without `--digest` stays as today, and a person's own approval takes none.
 - The next steps canon prints and the guides show the calls without a digest.
 
@@ -56,7 +58,7 @@ A relayed approval and a plan review name the digest of the brief that was read.
 ## Acceptance
 
 - F1: ==**a shown brief is noted and no tracked file changes.**== Failure: where the note cannot be written, the brief is still shown.
-- F2: shown, then approved or reviewed without a digest, the record holds the shown digest. Failure: a brief never shown is refused.
+- F2: shown, then approved or reviewed without a digest, the record holds the shown digest. Failure: a brief never shown is refused, and so is a review by a session that never opened it.
 - F3: shown, edited, then approved is refused. Failure: shown again after the edit, it is approved.
 - F4: previewed, then committed alone, it acts. Failure: after a change between the two, or from another session, it is refused.
 - F5: a prefix of the brief's digest is accepted. Failure: a prefix of another digest, or one under eight hex, is refused.
