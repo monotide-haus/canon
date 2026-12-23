@@ -24,6 +24,20 @@ pub enum BriefCommand {
         after_help = "Examples:\n  canon briefs approve add-login --approver Ana --note 'Go. Ship the failure flow too.'\n  canon briefs approve add-login add-search fix-sync --approver Ana --note 'All three, go.'\n  canon briefs approve add-login --as orchestrator --actor impl-1 --delegated\n  canon briefs approve add-login --as orchestrator --actor impl-1 --delegated --note 'Read it. Matches the design.'\n\nSeveral ids take one name, one answer and one timestamp. Every id is checked\nfirst; one refused id refuses the call (the first refused id's code, with a\ndetail for each) and nothing is\nwritten. Writes `Approved: <who> <when> — \"<words>\" (code tree <id>) (brief sha256:<digest>)` into the\nbrief (the digest covers the brief without its `Approved:` lines; the code tree is the work\ntree's as it is now, uncommitted code included, and is left out outside git or with no commit: a\nchore whose approval saw the code tree that is still the current one asks for no evidence) and records\n`canon policy approve` in the same call. Edit the brief afterwards and it reads as\nnot approved (BRIEF_APPROVAL_STALE) until a human answers again and this\nruns again. Run it only from the human's answer, with their words as --note.\n\n--delegated is the one call an agent makes when the owner delegated the approval in\n.canon/policy.yaml (`delegation:`): canon checks the entry and that the policy is approved. Under\n`requires: clean-plan-review` the brief's latest plan review is an approve by another actor with no\nopen blocker. Under `requires: approver-reading` no review is needed: --note carries your own words,\nand an open review only warns. It then writes\n`Approved: <owner> <when> — \"<words>\" (delegated to <role> <actor> under policy <digest> after review <id>) …`,\nwith `after own reading` when no review was needed. It records no policy approval."
     )]
     Approve(BriefApproveArgs),
+    /// List every change's brief: waiting, approved or edited since its approval, and its open findings
+    #[command(after_help = "Examples:\n  canon briefs list --json")]
+    List(BriefListArgs),
+}
+
+/// The flags of `briefs list`.
+#[derive(Debug, Args)]
+pub struct BriefListArgs {
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[command(flatten)]
+    pub page: crate::paging::PageFlags,
+    #[arg(from_global)]
+    pub json: bool,
 }
 
 /// The flags of `briefs get`.

@@ -10,6 +10,7 @@ use crate::cli_error::CliErrorExt as _;
 
 pub fn run(cmd: BriefCommand) -> ExitCode {
     ExitCode::from(match cmd {
+        BriefCommand::List(args) => crate::change_read::run_briefs(&args),
         BriefCommand::Show(BriefShowArgs {
             change_id,
             body,
