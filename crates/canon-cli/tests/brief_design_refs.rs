@@ -1167,6 +1167,9 @@ fn authoring_design_pin_12_a_commit_the_clone_does_not_yet_see_merged_passes_aft
     cite(r, &at(&cache, "cache"));
     let hint = blocked(r);
     assert!(hint.contains("is not on `origin/main`"), "{hint}");
+    // #398 point 5: the first command named is the fetch, not the merge of a design that is merged.
+    let first = quoted(&hint).find(|command| command.starts_with("git "));
+    assert_eq!(first, Some("git fetch origin"), "{hint}");
     follow(r, &hint, &world.origin());
     passes(r);
 }
