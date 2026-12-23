@@ -235,6 +235,21 @@ fn other_process(part: &str, dir: &Path, env: &[(&str, &str)]) -> Output {
         .unwrap()
 }
 
+/// A `PATH` whose `git` runs `first`, lines of shell, before the real one.
+fn with_git(fixture: &Fixture, first: &str) -> String {
+    let path = std::env::var("PATH").unwrap();
+    let real = std::env::split_paths(&path)
+        .map(|dir| dir.join("git"))
+        .find(|git| git.is_file())
+        .unwrap();
+    let bin = fixture.scratch("bin");
+    let script = format!("#!/bin/sh\n{first}\nexec '{}' \"$@\"\n", real.display());
+    fs::write(bin.join("git"), script).unwrap();
+    let runs = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    fs::set_permissions(bin.join("git"), runs).unwrap();
+    format!("{}:{path}", bin.display())
+}
+
 /// The part a test needs a process of its own for; nothing when the suite runs it.
 #[test]
 fn the_other_process() {
@@ -256,6 +271,12 @@ fn the_other_process() {
                     std::process::abort()
                 },
             );
+            unreachable!("{done:?}");
+        }
+        "imports" => {
+            let host = std::env::var("CANON_STORE_TEST_HOST").unwrap();
+            let code = Code::new(Arc::clone(&store), sources(&host, false));
+            let done = import(&store, &code, &widget(), &Request::default());
             unreachable!("{done:?}");
         }
         "fetches" => {
@@ -548,6 +569,57 @@ fn server_store_07_two_repositories_do_not_wait_for_each_other() {
     });
 }
 
+#[test]
+fn server_store_17_two_writers_at_once_are_both_kept_and_the_second_is_judged_on_the_first() {
+    let moved = moved();
+    let start = moved.gate().2;
+    // two writers for each finding: whoever comes second is refused, because the first one's record is there
+    let outcomes: Vec<(i32, Value)> = std::thread::scope(|scope| {
+        let writers: Vec<_> = [1, 1, 2, 2]
+            .into_iter()
+            .map(|seq| {
+                let moved = &moved;
+                scope.spawn(move || {
+                    let input = finding(2, seq, &moved.fixture.reviewed);
+                    let mut outcome = (0, Value::Null);
+                    moved
+                        .store
+                        .write(
+                            &widget(),
+                            &moved.fixture.main,
+                            &WRITER,
+                            "findings.create",
+                            &[],
+                            &mut |folder| {
+                                outcome = run(folder, "findings.create", "reviewer", "rev", &input);
+                                outcome.0 == 0
+                            },
+                        )
+                        .unwrap();
+                    outcome
+                })
+            })
+            .collect();
+        writers
+            .into_iter()
+            .map(|writer| writer.join().unwrap())
+            .collect()
+    });
+    let refused: Vec<&Value> = outcomes
+        .iter()
+        .filter(|(code, _)| *code != 0)
+        .map(|(_, answer)| &answer["error"]["code"])
+        .collect();
+    assert_eq!(refused, ["FINDING_EXISTS", "FINDING_EXISTS"]);
+    assert_eq!(moved.gate().2, start + 2);
+    let kept = moved
+        .records()
+        .into_keys()
+        .filter(|path| path.contains("kind=finding/sign-in-page_2_"))
+        .count();
+    assert_eq!(kept, 2);
+}
+
 // ── the product's commits ──
 
 /// A code host on loopback: git's own HTTP server behind a user name and a password.
@@ -743,32 +815,20 @@ fn server_store_11_the_secret_of_the_mirror_is_in_no_argument_address_setting_lo
     let new = fixture.push_code(&fixture.main, "pub fn a() {}\n", "refs/pull/7/head");
 
     // a git that writes down each command line, its own and those of every process it starts
-    let bin = fixture.scratch("bin");
-    let real = std::env::split_paths(&std::env::var_os("PATH").unwrap())
-        .map(|dir| dir.join("git"))
-        .find(|git| git.is_file())
-        .unwrap();
     let log = dir.join("git.log");
-    let script = format!(
-        "#!/bin/sh\necho \"argv: $*\" >> '{log}'\nGIT_TRACE='{log}' GIT_TRACE_CURL='{log}' exec '{real}' \"$@\"\n",
-        log = log.display(),
-        real = real.display()
+    let shown = log.display();
+    let path = with_git(
+        &fixture,
+        &format!(
+            "echo \"argv: $*\" >> '{shown}'; export GIT_TRACE='{shown}' GIT_TRACE_CURL='{shown}'"
+        ),
     );
-    fs::write(bin.join("git"), script).unwrap();
-    fs::set_permissions(
-        bin.join("git"),
-        std::os::unix::fs::PermissionsExt::from_mode(0o755),
-    )
-    .unwrap();
-    let mut path = bin.into_os_string();
-    path.push(":");
-    path.push(std::env::var_os("PATH").unwrap());
     let temp = fixture.scratch("temp");
     let ran = other_process(
         "fetches",
         &dir,
         &[
-            ("PATH", path.to_str().unwrap()),
+            ("PATH", &path),
             ("TMPDIR", temp.to_str().unwrap()),
             ("CANON_STORE_TEST_HOST", &host.url),
             ("CANON_STORE_TEST_COMMITS", &new),
@@ -1099,5 +1159,35 @@ fn server_store_16_an_import_brings_every_commit_the_records_name_and_lists_thos
             "--verify",
             &format!("refs/canon/code/{}", fixture.reviewed),
         ],
+    );
+}
+
+#[test]
+fn server_store_18_an_import_that_was_cut_off_can_run_again_and_holds_every_record() {
+    let fixture = Fixture::new();
+    let dir = fixture.scratch("server");
+    // the server dies when the records are in git and none of them is on the disk yet
+    let path = with_git(
+        &fixture,
+        "if [ \"$1\" = read-tree ]; then kill -9 $PPID; exit 1; fi",
+    );
+    let host = format!("file://{}", fixture.hosts().display());
+    let died = other_process(
+        "imports",
+        &dir,
+        &[("PATH", &path), ("CANON_STORE_TEST_HOST", &host)],
+    );
+    assert_eq!(
+        std::os::unix::process::ExitStatusExt::signal(&died.status),
+        Some(9)
+    );
+
+    let store = Arc::new(Store::open(&dir.join("data")).unwrap());
+    assert!(store.repositories().unwrap().is_empty());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    import(&store, &code, &widget(), &Request::default()).unwrap();
+    assert_eq!(
+        files(&store.folder(&widget()).unwrap(), |_| true),
+        committed(&fixture.work(), &fixture.main)
     );
 }

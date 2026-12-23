@@ -447,7 +447,7 @@ fn format_cutover_01_admission_gate_gates_unmigrated_repos_and_self_heals_clean_
 }
 
 #[test]
-fn format_cutover_02_unfinished_journal_and_remote_publish_states_fail_closed() {
+fn format_cutover_02_an_unfinished_journal_fails_closed() {
     let dir = init_clean_repo();
     let r = dir.path();
     assert!(r.join(".canon/format").is_file());
@@ -463,8 +463,6 @@ fn format_cutover_02_unfinished_journal_and_remote_publish_states_fail_closed() 
             "state": "writing",
             "baseline_commit": null,
             "baseline_tree": null,
-            "remote_base_sha": null,
-            "migration_commit_sha": null,
             "files": [],
             "sqlite_before_rows": [],
             "sqlite_after_rows": [],
@@ -477,31 +475,6 @@ fn format_cutover_02_unfinished_journal_and_remote_publish_states_fail_closed() 
     let doc = json_of(&out);
     assert_eq!(doc["error"]["code"], "MIGRATION_CONFLICT", "{doc}");
     assert_eq!(doc["error"]["reason"], "MIGRATION_IN_PROGRESS", "{doc}");
-
-    // `publish_pending` state also refuses ordinary commands with `MIGRATION_CONFLICT` (`MIGRATION_IN_PROGRESS`).
-    write_file(
-        r,
-        ".canon/migrate/journal.json",
-        &serde_json::to_string_pretty(&json!({
-            "schema": 1,
-            "plan_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            "state": "publish_pending",
-            "baseline_commit": null,
-            "baseline_tree": null,
-            "remote_base_sha": "1111111111111111111111111111111111111111",
-            "migration_commit_sha": "2222222222222222222222222222222222222222",
-            "files": [],
-            "sqlite_before_rows": [],
-            "sqlite_after_rows": [],
-            "backup_map": {}
-        }))
-        .unwrap(),
-    );
-    let out2 = canon(r, &["status", "--json"]);
-    assert_eq!(out2.status.code(), Some(2));
-    let doc2 = json_of(&out2);
-    assert_eq!(doc2["error"]["code"], "MIGRATION_CONFLICT", "{doc2}");
-    assert_eq!(doc2["error"]["reason"], "MIGRATION_IN_PROGRESS", "{doc2}");
 }
 
 // ============================================================================
@@ -2369,126 +2342,6 @@ fn format_cutover_regression_write_lock_holds_destructive_migrate_modes() {
 }
 
 #[test]
-fn format_journal_regression_remote_mode_migration_no_path_doubling_and_abort_resets_head() {
-    let bare = TempDir::new().unwrap();
-    git(bare.path(), &["init", "--bare", "-q", "-b", "main"]);
-    let bare_url = format!("file://{}", bare.path().display());
-
-    // Seed remote bare repo with one pre-0.58b evidence record and its own `.gitignore`.
-    let seed = TempDir::new().unwrap();
-    git(seed.path(), &["init", "-q", "-b", "main"]);
-    git(seed.path(), &["config", "user.email", "t@example.com"]);
-    git(seed.path(), &["config", "user.name", "t"]);
-    write_file(seed.path(), ".gitignore", "# remote-copy-gitignore\n");
-    let rem_ev = json!({
-        "schema": 1,
-        "kind": "evidence",
-        "at": "2026-01-01T00:00:00Z",
-        "actor": { "agent_id": "a", "role": "implementer" },
-        "task_id": "rem#1",
-        "verdict": "faithful"
-    });
-    let rem_dig = canon_store::partition::content_digest(&rem_ev);
-    write_file(
-        seed.path(),
-        &format!("ledger/kind=evidence/rem1_{rem_dig}.json"),
-        &serde_json::to_string_pretty(&rem_ev).unwrap(),
-    );
-    git(seed.path(), &["add", "-A"]);
-    git(
-        seed.path(),
-        &["commit", "-q", "-m", "initial remote records"],
-    );
-    git(seed.path(), &["remote", "add", "origin", &bare_url]);
-    git(seed.path(), &["push", "-q", "origin", "main"]);
-    let base_remote_sha = git(seed.path(), &["rev-parse", "HEAD"]);
-
-    // Build product repo in remote mode with `.canon` cloned from `bare`.
-    let prod = TempDir::new().unwrap();
-    let p = prod.path();
-    git(p, &["init", "-q", "-b", "main"]);
-    git(p, &["config", "user.email", "t@example.com"]);
-    git(p, &["config", "user.name", "t"]);
-    write_file(p, ".gitignore", "# product-gitignore\n.canon/\n");
-    write_file(
-        p,
-        "canon.yaml",
-        "storage:\n  mode: remote\n  attachments: git\nremote:\n  url: http://127.0.0.1:9\nspecs:\n  roots:\n    - id: root\n      root: .canon/specs\n",
-    );
-    git(p, &["add", "-A"]);
-    git(p, &["commit", "-q", "-m", "product init"]);
-    git(
-        p,
-        &["clone", "-q", &bare_url, p.join(".canon").to_str().unwrap()],
-    );
-    git(
-        &p.join(".canon"),
-        &["config", "user.email", "t@example.com"],
-    );
-    git(&p.join(".canon"), &["config", "user.name", "t"]);
-
-    let preview = json_of(&ok(p, &["migrate", "--json"]));
-    let digest = preview["data"]["planDigest"].as_str().unwrap().to_string();
-
-    // Crash at `after_publish_pending` before push -> `--abort` must reset `.canon` HEAD to `base_remote_sha`.
-    let crashed = canon_env(
-        p,
-        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
-        &[("CANON_TEST_FAIL_MIGRATE_AT", "after_publish_pending")],
-    );
-    let crashed_out = String::from_utf8_lossy(&crashed.stdout);
-    assert!(!crashed.status.success(), "{crashed_out}");
-    assert!(
-        crashed_out.contains("after_publish_pending"),
-        "expected injected crash at after_publish_pending, got: {crashed_out}"
-    );
-    assert!(
-        !p.join(".canon/.canon").exists(),
-        "remote migration must NEVER create doubled .canon/.canon/ paths"
-    );
-    assert_eq!(
-        std::fs::read_to_string(p.join(".canon/.gitignore")).unwrap(),
-        "# remote-copy-gitignore\n/migrate/\n",
-        "remote migration must preserve .canon/.gitignore and append /migrate/, never overwriting with product .gitignore"
-    );
-    assert_ne!(
-        git(&p.join(".canon"), &["rev-parse", "HEAD"]),
-        base_remote_sha
-    );
-
-    ok(p, &["migrate", "--abort", "--json"]);
-    assert_eq!(
-        git(&p.join(".canon"), &["rev-parse", "HEAD"]),
-        base_remote_sha,
-        "aborting PublishPending must reset .canon HEAD back to remote_base_sha"
-    );
-
-    // Now run full remote migration to completion and verify remote received `.canon/format` cleanly.
-    ok(
-        p,
-        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
-    );
-    assert!(!p.join(".canon/.canon").exists());
-    assert_eq!(
-        std::fs::read_to_string(p.join(".canon/.gitignore")).unwrap(),
-        "# remote-copy-gitignore\n/migrate/\n"
-    );
-    assert!(
-        !p.join(".canon/migrate/plan.json").exists(),
-        "completed remote migration must clean up .canon/migrate/plan.json"
-    );
-    let remote_tree = git(bare.path(), &["ls-tree", "-r", "--name-only", "main"]);
-    assert!(
-        remote_tree.lines().any(|l| l == "format"),
-        "remote records repo must contain top-level `format`: {remote_tree}"
-    );
-    assert!(
-        !remote_tree.lines().any(|l| l.starts_with(".canon/")),
-        "remote records repo must NOT contain doubled `.canon/...` paths: {remote_tree}"
-    );
-}
-
-#[test]
 fn format_migrate_regression_multiversion_evidence_pins_and_dangling_pin_refused() {
     // 1. Multi-version evidence records with same old_key (one in archive, one in ledger) preserve distinct (old_key, old_digest8) pin targets!
     let dir = init_clean_repo();
@@ -2603,56 +2456,6 @@ fn format_migrate_regression_multiversion_evidence_pins_and_dangling_pin_refused
     let rj = json_of(&refused);
     assert_eq!(rj["error"]["code"], "MIGRATION_INVALID", "{rj}");
     assert_eq!(rj["error"]["reason"], "REFERENCE_UNRESOLVED", "{rj}");
-}
-
-#[test]
-fn format_journal_regression_remote_crash_resume_multistep_refs_and_set3_guard() {
-    // Covers PR #301 Round 2 P0 #1 (remote crash-resume not deadlocked by copy.drafts),
-    // P0 #2 (phantom intermediate removals from multi-step ref rewrite + gitignored scenario file),
-    // P1 #3 (.canon/.gitignore /migrate/ + plan.json cleanup), and P1 #4 (Set 3 checks .canon/.git).
-    let (bare, prod) = seed_remote_057_repo();
-    let p = prod.path();
-
-    let preview = json_of(&ok(p, &["migrate", "--json"]));
-    let digest = preview["data"]["planDigest"].as_str().unwrap().to_string();
-
-    // Crash after first write (mid-Phase 2, leaving uncommitted journal-owned drafts in `.canon/.git`).
-    let crashed = canon_env(
-        p,
-        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
-        &[("CANON_TEST_FAIL_MIGRATE_AT", "after_first_write")],
-    );
-    assert!(!crashed.status.success());
-
-    // Set 3 in remote mode must detect an external untracked file inside `.canon/.git`!
-    write_file(p, ".canon/rogue-external.txt", "unexpected");
-    let tamper = canon(
-        p,
-        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
-    );
-    assert_eq!(tamper.status.code(), Some(2));
-    let tj = json_of(&tamper);
-    assert_eq!(tj["error"]["code"], "PLAN_STALE", "{tj}");
-    assert_eq!(tj["error"]["reason"], "JOURNAL_MISMATCH", "{tj}");
-    std::fs::remove_file(p.join(".canon/rogue-external.txt")).unwrap();
-
-    // Now resume: must NOT deadlock on `REMOTE_DRAFTS` and must NOT fail Phase 6 `git add`.
-    ok(
-        p,
-        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
-    );
-    assert!(!p.join(".canon/migrate/plan.json").exists());
-    let copy_ignore = std::fs::read_to_string(p.join(".canon/.gitignore")).unwrap();
-    assert!(
-        copy_ignore.contains("# remote-copy-gitignore") && copy_ignore.contains("/migrate/"),
-        "{copy_ignore}"
-    );
-    let remote_tree = git(bare.path(), &["ls-tree", "-r", "--name-only", "main"]);
-    assert!(remote_tree.lines().any(|l| l == "format"), "{remote_tree}");
-    assert!(
-        !remote_tree.lines().any(|l| l.starts_with("migrate/")),
-        "migrate control files must never be pushed to remote: {remote_tree}"
-    );
 }
 
 #[test]
@@ -3430,99 +3233,6 @@ fn write_legacy_scenario(repo: &Path) -> String {
     rel
 }
 
-/// A remote-mode repo one ledger migration behind: the records repository holds an evidence record and a review that
-/// pins it, and its `.gitignore` leaves out `kind=scenario/`, where a local scenario record waits. The product
-/// repository ignores all of `.canon/`. Returns the bare records remote and the product repo.
-fn seed_remote_057_repo() -> (TempDir, TempDir) {
-    let bare = TempDir::new().unwrap();
-    git(bare.path(), &["init", "-q", "--bare", "-b", "main"]);
-    let bare_url = format!("file://{}", bare.path().display());
-
-    let seed = TempDir::new().unwrap();
-    git(seed.path(), &["init", "-q", "-b", "main"]);
-    git(seed.path(), &["config", "user.email", "t@example.com"]);
-    git(seed.path(), &["config", "user.name", "t"]);
-    write_file(seed.path(), "canon-layout.json", "{\"layout\":1}\n");
-    write_file(
-        seed.path(),
-        ".gitignore",
-        "# remote-copy-gitignore\n/ledger/kind=scenario/\n",
-    );
-    let rem_ev = json!({
-        "schema": 1,
-        "kind": "evidence",
-        "at": "2026-01-01T00:00:00Z",
-        "actor": { "agent_id": "a", "role": "implementer" },
-        "task_id": "remref#1",
-        "verdict": "faithful"
-    });
-    let rem_ev_dig = canon_store::partition::content_digest(&rem_ev);
-    write_file(
-        seed.path(),
-        &format!("ledger/kind=evidence/remref_ev_{rem_ev_dig}.json"),
-        &serde_json::to_string_pretty(&rem_ev).unwrap(),
-    );
-    // Review pinning the evidence record forces Step 1 (schema upgrade) + Step 4 (pin rewrite),
-    // creating an intermediate digest that never existed on disk before migration.
-    let rem_rev = json!({
-        "schema": 1,
-        "kind": "review",
-        "at": "2026-01-02T00:00:00Z",
-        "actor": { "agent_id": "rev", "role": "reviewer" },
-        "project_id": "root",
-        "review_id": "01MA1000000000000000000091",
-        "scenario_id": "remref.test.01",
-        "reviewer": "rev",
-        "pin": "b".repeat(40),
-        "provenance_ref": "cargo test",
-        "pins": {
-            "evidence": [
-                { "key": "remref_ev", "digest": rem_ev_dig }
-            ]
-        }
-    });
-    let rem_rev_dig = canon_store::partition::content_digest(&rem_rev);
-    write_file(
-        seed.path(),
-        &format!("ledger/kind=review/remref.test.01_{rem_rev_dig}.json"),
-        &serde_json::to_string_pretty(&rem_rev).unwrap(),
-    );
-    git(seed.path(), &["add", "-A"]);
-    git(
-        seed.path(),
-        &["commit", "-q", "-m", "remote seed with refs"],
-    );
-    git(seed.path(), &["remote", "add", "origin", &bare_url]);
-    git(seed.path(), &["push", "-q", "origin", "main"]);
-
-    let prod = TempDir::new().unwrap();
-    let p = prod.path();
-    git(p, &["init", "-q", "-b", "main"]);
-    git(p, &["config", "user.email", "t@example.com"]);
-    git(p, &["config", "user.name", "t"]);
-    write_file(p, ".gitignore", "# product-gitignore\n.canon/\n");
-    write_file(
-        p,
-        "canon.yaml",
-        "storage:\n  mode: remote\n  attachments: git\nremote:\n  url: http://127.0.0.1:9\nspecs:\n  roots:\n    - id: root\n      root: .canon/specs\n",
-    );
-    git(p, &["add", "-A"]);
-    git(p, &["commit", "-q", "-m", "product init"]);
-    git(
-        p,
-        &["clone", "-q", &bare_url, p.join(".canon").to_str().unwrap()],
-    );
-    git(
-        &p.join(".canon"),
-        &["config", "user.email", "t@example.com"],
-    );
-    git(&p.join(".canon"), &["config", "user.name", "t"]);
-
-    // A local gitignored legacy scenario record, so the run writes a file the records repository leaves out.
-    write_legacy_scenario(p);
-    (bare, prod)
-}
-
 /// [`seed_legacy_057_repo`] with a review that pins its legacy evidence record: the run upgrades the review and then
 /// rewrites its pin, so the first upgraded version of it never reaches the disk.
 fn seed_pinned_057_repo() -> TempDir {
@@ -3738,39 +3448,6 @@ fn format_migrate_05_a_stopped_and_resumed_run_lists_what_an_unbroken_run_lists(
             listed,
             written_records(r, &before, |rel| git_ignores(r, rel)),
             "{stop}"
-        );
-    }
-}
-
-#[test]
-fn format_migrate_06_in_remote_mode_the_records_repository_decides_what_is_ignored() {
-    let (bare, prod) = seed_remote_057_repo();
-    let p = prod.path();
-    let copy = p.join(".canon");
-    let before = record_files(p);
-    migrate_ledger(p);
-
-    // The product repository ignores all of `.canon/`; the records repository only `kind=scenario/`.
-    let listed = listed_outputs(p);
-    assert_eq!(
-        listed,
-        written_records(p, &before, |rel| {
-            git_ignores(&copy, rel.strip_prefix(".canon/").unwrap())
-        })
-    );
-    assert!(!listed.is_empty());
-    assert_eq!(ledger_files(p, "scenario").len(), 1);
-    assert!(
-        !listed.keys().any(|rel| rel.contains("/kind=scenario/")),
-        "{listed:?}"
-    );
-    let committed = git(bare.path(), &["ls-tree", "-r", "--name-only", "main"]);
-    for rel in listed.keys() {
-        assert!(
-            committed
-                .lines()
-                .any(|line| rel.strip_prefix(".canon/") == Some(line)),
-            "{rel} is not in the records repository:\n{committed}"
         );
     }
 }

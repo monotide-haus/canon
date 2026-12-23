@@ -223,11 +223,6 @@ const INCOMPLETE: &[(&str, bool, &[&str])] = &[
     ),
     ("MIGRATION_INCOMPLETE", false, &["INDEX", "PINS", "STOPPED"]),
     ("PLUGIN_SYNC_INCOMPLETE", false, &["WRITE_FAILED"]),
-    (
-        "REMOTE_PUSH_INCOMPLETE",
-        true,
-        &["RETRIES_EXHAUSTED", "UNCONFIRMED"],
-    ),
     ("RETENTION_PURGE_INCOMPLETE", false, &["WRITE_FAILED"]),
     (
         "STRATEGY_INCOMPLETE",
@@ -346,8 +341,8 @@ fn leaf_problems(leaves: &[(String, Vec<String>)]) -> Vec<String> {
     leaves
         .iter()
         .filter_map(|(leaf, codes)| {
-            // The batch's code and remote mode's push (0.51) stop a run of any leaf: neither is the leaf's own subject.
-            let own: Vec<&String> = codes.iter().filter(|code| code.ends_with("_INCOMPLETE") && !matches!(code.as_str(), "BATCH_INCOMPLETE" | "REMOTE_PUSH_INCOMPLETE")).collect();
+            // The batch's code stops a run of any leaf: it is not the leaf's own subject.
+            let own: Vec<&String> = codes.iter().filter(|code| code.ends_with("_INCOMPLETE") && code.as_str() != "BATCH_INCOMPLETE").collect();
             (own.len() > 1).then(|| format!("`canon {leaf}` lists {} _INCOMPLETE codes of its own ({own:?}): one per subject", own.len()))
         })
         .collect()
@@ -623,7 +618,7 @@ fn atip_midway_02_a_registry_that_registers_the_reserved_code_or_breaks_a_row_fa
 }
 
 /// atip.incomplete.11: a command lists at most one `_INCOMPLETE` code of its own, since the contract has one per subject; a leaf that lists two
-/// fails the check, and the batch's code and remote mode's push code are not counted.
+/// fails the check, and the batch's code is not counted.
 #[test]
 fn atip_incomplete_11_a_leaf_lists_one_incomplete_code_of_its_own_and_two_fail_the_check() {
     let leaves: Vec<(String, Vec<String>)> = canon_cli::schema::META
