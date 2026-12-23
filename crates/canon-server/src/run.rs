@@ -7,6 +7,7 @@
 //! [`Operations::call`] is the one way an operation runs, for `/repos/` and for the web pages: it decides who may make the
 //! call, takes the repository's lock and runs the `canon` binary in its folder with an emptied environment.
 
+use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::fmt;
 use std::io::{Read, Write as _};
@@ -19,7 +20,7 @@ use canon_model::server::Run;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::catalog::{Operation, Served, DROPPED_ARGUMENTS};
+use crate::catalog::{self, Operation, Served, DROPPED_ARGUMENTS};
 use crate::errors::error;
 
 /// The git ref that holds the history of the records: `CANON_RECORDS_REF`.
@@ -692,8 +693,19 @@ fn read_pipe(
 /// The stdout, stderr and status of a run that ended.
 type Ended = (Vec<u8>, Vec<u8>, ExitStatus);
 
-/// What `child` printed and its status; `None` when it did not end before `deadline`.
+/// What `child` printed and its status; `None` when it did not end before `deadline`. A child that did not end, or
+/// whose output cannot be read, is killed.
 fn finish(child: &mut Child, deadline: Instant) -> std::io::Result<Option<Ended>> {
+    let finished = collect(child, deadline);
+    if !matches!(finished, Ok(Some(_))) {
+        // it may have ended meanwhile: then there is nothing to stop
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    finished
+}
+
+fn collect(child: &mut Child, deadline: Instant) -> std::io::Result<Option<Ended>> {
     let (done, ended) = mpsc::channel();
     let mut printed = [Vec::new(), Vec::new()];
     if let Some(pipe) = child.stdout.take() {
@@ -819,6 +831,65 @@ impl Operations {
     /// The catalog of the served operations.
     pub fn served(&self) -> &Served {
         &self.served
+    }
+
+    /// The canon binary with the environment every run of it gets: of the server's own only `PATH`, `HOME` and
+    /// `TMPDIR`. Its output is piped.
+    fn command(&self) -> Command {
+        let mut command = Command::new(&self.canon);
+        command
+            .env_clear()
+            .envs(self.environment.iter().map(|(name, value)| (name, value)))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        command
+    }
+
+    /// Checks that the canon binary offers the operations this server was built with: a call of one it lacks would
+    /// fail with an answer that says nothing of the cause.
+    ///
+    /// # Errors
+    /// The binary does not run, gives no operation list, or another list than the server's.
+    pub fn check_canon(&self) -> Result<(), String> {
+        let path = self.canon.display();
+        let mut child = self
+            .command()
+            .args(["schema", "--json"])
+            .stdin(Stdio::null())
+            .spawn()
+            .map_err(|problem| format!("the canon binary {path} cannot be run: {problem}"))?;
+        let (stdout, _, status) = finish(&mut child, Instant::now() + self.timeout)
+            .map_err(|problem| format!("the canon binary {path} cannot be read: {problem}"))?
+            .ok_or_else(|| {
+                format!("the canon binary {path} did not answer `schema --json` in time")
+            })?;
+        let answer = serde_json::from_slice::<Value>(&stdout)
+            .ok()
+            .filter(|_| status.success())
+            .ok_or_else(|| format!("the canon binary {path} gives no operation list ({status})"))?;
+        let listed = catalog::listed_tree();
+        let ours = catalog::operation_ids(&listed);
+        let theirs = catalog::operation_ids(&answer["data"]);
+        if ours == theirs {
+            return Ok(());
+        }
+        let alone = |whose: &str, held: &BTreeSet<&str>, other: &BTreeSet<&str>| {
+            let names: Vec<&str> = held.difference(other).copied().take(5).collect();
+            (!names.is_empty()).then(|| format!("only {whose} has {}", names.join(", ")))
+        };
+        let differences: Vec<String> = [
+            alone("the server", &ours, &theirs),
+            alone("the binary", &theirs, &ours),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        Err(format!(
+            "the canon binary {path} ({}) and this server ({}) do not have the same operations: {}; install both from one release",
+            answer["meta"]["toolVersion"].as_str().unwrap_or("version unknown"),
+            crate::VERSION,
+            differences.join("; ")
+        ))
     }
 
     /// The repositories the server holds.
@@ -1060,18 +1131,14 @@ impl Operations {
         };
         let document = serde_json::to_vec(&call.input)
             .map_err(|problem| broken("the input does not serialize", &problem))?;
-        let mut command = Command::new(&self.canon);
+        let mut command = self.command();
         command
             .args(call.operation.split('.'))
             .args(["--repo", ".", "--input", "-"])
             .current_dir(folder.path)
-            .env_clear()
-            .envs(self.environment.iter().map(|(name, value)| (name, value)))
             .env("CANON_CODE_COMMIT", folder.commit)
             .env("CANON_RECORDS_REF", RECORDS_REF)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+            .stdin(Stdio::piped());
         if call.output == Output::Json {
             command.arg("--json");
         }
@@ -1102,13 +1169,7 @@ impl Operations {
                 let _ = pipe.write_all(&document);
             });
         }
-        let finished = finish(&mut child, deadline);
-        if !matches!(finished, Ok(Some(_))) {
-            // it may have ended meanwhile: then there is nothing to stop
-            let _ = child.kill();
-            let _ = child.wait();
-        }
-        let (stdout, stderr, status) = finished
+        let (stdout, stderr, status) = finish(&mut child, deadline)
             .map_err(|problem| broken("canon's output cannot be read", &problem))?
             .ok_or_else(|| {
                 error(
