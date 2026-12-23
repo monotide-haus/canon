@@ -19,10 +19,9 @@ function ErrorBox({ children }: { children: ReactNode }) {
   );
 }
 
-/** What a refused approval shows: the server's message and hint, and each
- * refused brief by name, with how to read it again. */
+/** What a refused approval shows: what happened, each refused brief by name in the server's words, its hint, and
+ * how to read the briefs again. */
 export function ApproveError({ failure }: { failure: ApproveFailure }) {
-  const stale = failure.refused.length > 0 || failure.code === "BRIEF_PAGE_STALE";
   return (
     <ErrorBox>
       <p>{failure.message}</p>
@@ -37,7 +36,7 @@ export function ApproveError({ failure }: { failure: ApproveFailure }) {
         </ul>
       ) : null}
       {failure.hint ? <p className="text-muted-foreground">{failure.hint}</p> : null}
-      {stale ? (
+      {failure.refused.length > 0 ? (
         <Button variant="outline" size="sm" onPress={() => window.location.reload()}>
           Reload the page
         </Button>

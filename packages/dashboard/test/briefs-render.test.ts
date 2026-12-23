@@ -349,23 +349,94 @@ test("report.dashboard.13: the request carries the name and answer once and each
   });
 });
 
+// The refusals below are what `canon dashboard` of 0.61.5 answered, with other change ids and a shorter list of blockers.
+const STALE = (id: string) =>
+  `.canon/changes/${id}/brief.md changed after this page loaded it, so the answer given here is not about the brief as it is now; nothing was recorded`;
+const RELOAD =
+  "nothing was recorded: reload this page to read the briefs named as they are now, clear any blockers (`canon briefs check` lists them), then select and approve again";
+
 test("report.dashboard.14: a refused multi-brief approval names each refused brief and says to read it again", () => {
-  const failure = {
-    code: "BRIEF_INVALID",
-    message: "1 of 3 briefs refused, so none was approved",
-    hint: "reload this page to read the briefs named as they are now",
-    refused: [
-      { changeId: "b", code: "BRIEF_PAGE_STALE", message: "b changed after this page loaded it" },
-    ],
-  };
-  expect(refusedIds(failure)).toEqual(["b"]);
+  const blocked =
+    ".canon/changes/c/brief.md has 1 blocker finding(s): brief.placeholder line 7; `canon briefs check` shows them, and the human approves a brief only once they are cleared";
+  const failure = approveFailure(
+    {
+      error: {
+        code: "BRIEF_PAGE_STALE",
+        message: `\`b\`: ${STALE("b")}`,
+        hint: { text: RELOAD },
+        details: [
+          { code: "BRIEF_PAGE_STALE", message: `\`b\`: ${STALE("b")}` },
+          { code: "BRIEF_INVALID", message: `\`c\`: ${blocked}` },
+        ],
+      },
+    },
+    409,
+    ["a", "b", "c"],
+  );
+  expect(refusedIds(failure)).toEqual(["b", "c"]);
   const box = refusalBox(failure);
-  const item = box.querySelector('li[data-change="b"]')!;
-  expect(item.querySelector("strong")!.textContent).toBe("b");
-  expect(item.textContent).toBe("b BRIEF_PAGE_STALE: b changed after this page loaded it");
-  expect(box.textContent).toContain("reload this page");
-  expect(box.textContent).toContain("none was approved");
+  expect(all(box, "p").map(text)).toEqual(["2 of 3 briefs refused, so none was approved", RELOAD]);
+  expect(all(box, "li strong").map(text)).toEqual(["b", "c"]);
+  expect(all(box, "li").map(text)).toEqual([
+    `b BRIEF_PAGE_STALE: ${STALE("b")}`,
+    `c BRIEF_INVALID: ${blocked}`,
+  ]);
   expect(within(box).getByRole("button", { name: "Reload the page" })).toBeDefined();
+});
+
+test("report.dashboard.14: one refused brief has no details, and is still named", () => {
+  // One of several: the message names it.
+  const ofTwo = approveFailure(
+    {
+      error: {
+        code: "BRIEF_PAGE_STALE",
+        message: `\`b\`: ${STALE("b")}`,
+        hint: { text: RELOAD },
+      },
+    },
+    409,
+    ["a", "b"],
+  );
+  expect(ofTwo.message).toBe("1 of 2 briefs refused, so none was approved");
+  expect(ofTwo.refused).toEqual([{ changeId: "b", code: "BRIEF_PAGE_STALE", message: STALE("b") }]);
+  // The only one: nothing but the request says which it is.
+  const alone = approveFailure(
+    {
+      error: {
+        code: "BRIEF_PAGE_STALE",
+        message: STALE("b"),
+        hint: { text: "reload the page, read the brief as it is now, then approve it again" },
+      },
+    },
+    409,
+    ["b"],
+  );
+  expect(alone.message).toBe("The brief was refused, so it was not approved");
+  expect(alone.refused).toEqual([{ changeId: "b", code: "BRIEF_PAGE_STALE", message: STALE("b") }]);
+  // Removed since the page loaded: the message names it in its own way.
+  const gone = approveFailure(
+    { error: { code: "BRIEF_NOT_FOUND", message: "no live change `b` has a brief" } },
+    404,
+    ["a", "b"],
+  );
+  expect(refusedIds(gone)).toEqual(["b"]);
+});
+
+test("report.dashboard.14: a refusal that is not about a brief marks none and offers no reload", () => {
+  const message =
+    ".canon/policy.approval.json does not read, so the brief approval cannot tell whether it covers the policy in force and writes nothing: key must be a string at line 1 column 2";
+  const code = "POLICY_APPROVAL_CORRUPT";
+  const named = ["a", "b"].map((id) => ({ code, message: `\`${id}\`: ${message}` }));
+  for (const failure of [
+    approveFailure({ error: { code, message } }, 409, ["a"]),
+    approveFailure({ error: { ...named[0]!, details: named } }, 409, ["a", "b"]),
+  ]) {
+    expect(failure).toEqual({ code, message, hint: undefined, refused: [] });
+    const box = refusalBox(failure);
+    expect(text(box)).toBe(message);
+    expect(all(box, "button")).toEqual([]);
+    cleanup();
+  }
 });
 
 test("report.dashboard.14: refusal text from the server is shown as text, never markup", () => {
@@ -379,29 +450,18 @@ test("report.dashboard.14: refusal text from the server is shown as text, never 
   expect(box.textContent).toContain(HOSTILE);
 });
 
-test("atip/1: an error without a hint member has no hint, and a null hint is tolerated", () => {
-  const absent = approveFailure(
-    {
-      error: {
-        code: "BRIEF_INVALID",
-        message: "none approved",
-        details: [{ code: "C", message: "`b`: m" }],
-      },
-    },
-    409,
-  );
-  expect(absent.hint).toBeUndefined();
-  expect(absent.refused).toEqual([{ changeId: "b", code: "C", message: "m" }]);
-  // The message is the one paragraph: no hint line.
-  expect(all(refusalBox(absent), "p").map(text)).toEqual(["none approved"]);
-  cleanup();
-  const nulled = approveFailure({ error: { code: "X", message: "m", hint: null } }, 400);
-  expect(nulled.hint).toBeUndefined();
-  expect(all(refusalBox(nulled), "p").map(text)).toEqual(["m"]);
-  expect(approveFailure({ error: { code: "X", message: "m", hint: "reload" } }, 400).hint).toBe(
-    "reload",
-  );
-  expect(approveFailure({}, 502)).toEqual({
+test("atip/1: an error without a hint member has no hint, and a null hint or one with no text is tolerated", () => {
+  const error = { code: "X", message: "m" };
+  for (const hint of [undefined, null, {}]) {
+    const read = approveFailure({ error: { ...error, hint } }, 400, ["b"]);
+    expect(read.hint).toBeUndefined();
+    // The message is the one paragraph: no hint line.
+    expect(all(refusalBox(read), "p").map(text)).toEqual(["m"]);
+    cleanup();
+  }
+  const hinted = approveFailure({ error: { ...error, hint: { text: "reload" } } }, 400, ["b"]);
+  expect(all(refusalBox(hinted), "p").map(text)).toEqual(["m", "reload"]);
+  expect(approveFailure({}, 502, ["b"])).toEqual({
     code: "UNKNOWN",
     message: "the server answered 502",
     hint: undefined,

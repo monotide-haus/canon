@@ -22,7 +22,7 @@ const failure = {
     retryable: false,
     field: "/briefs/0",
     received: "",
-    hint: "run it again",
+    hint: { text: "run it again", operation: "briefs check", futureMember: true },
     "x-future": { anything: true },
     futureMember: [1, 2, 3],
     details: [
@@ -31,6 +31,7 @@ const failure = {
         message: "`add-login`: blockers",
         also: "unknown member of a detail",
       },
+      { code: "BRIEF_INVALID", message: "`add-cart`: an unclosed fence" },
     ],
   },
   data: { newMember: 1 },
@@ -47,11 +48,11 @@ const failure = {
 };
 
 test("a failure with members it does not know is read: code, message, hint and each refused brief", () => {
-  const read = approveFailure(failure, 422);
+  const read = approveFailure(failure, 422, ["add-login", "add-cart", "add-search"]);
   expect(read.code).toBe("BRIEF_INVALID");
-  expect(read.message).toBe("refused");
+  expect(read.message).toBe("2 of 3 briefs refused, so none was approved");
   expect(read.hint).toBe("run it again");
-  expect(refusedIds(read)).toEqual(["add-login"]);
+  expect(refusedIds(read)).toEqual(["add-login", "add-cart"]);
   const { container } = render(createElement(ApproveError, { failure: read }));
   expect(container.textContent).toContain("BRIEF_CHECK_FAILED: blockers");
   expect(container.textContent).toContain("run it again");
@@ -59,8 +60,9 @@ test("a failure with members it does not know is read: code, message, hint and e
 
 test("a failure with no hint and a reason it does not know still reads", () => {
   const { hint: _hint, details: _details, ...error } = failure.error;
-  const read = approveFailure({ error, data: undefined }, 500);
+  const read = approveFailure({ error, data: undefined }, 500, ["add-login", "add-cart"]);
   expect(read.hint).toBeUndefined();
+  expect(read.message).toBe("refused");
   expect(read.refused).toEqual([]);
   expect(read.code).toBe("BRIEF_INVALID");
 });

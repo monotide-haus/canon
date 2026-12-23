@@ -223,36 +223,68 @@ export interface Refusal {
   message: string;
 }
 
+/** The `error` member of an atip/1 envelope, as far as the page reads it. `hint` is an object (ATIP-0021 2.1): its
+ * `text` is the prose for a reader, and a hint without one is a step for a program. */
+export interface ServerError {
+  code: string;
+  message: string;
+  hint?: { text?: string } | null;
+  /** Only when two or more errors are listed. */
+  details?: { code: string; message: string }[];
+}
+
 export interface ApproveFailure {
   code: string;
   message: string;
-  /** Absent when the server had no hint (atip/1 omits the member; `null` is tolerated). */
-  hint?: string | null;
-  /** The briefs a multi-brief call refused, each with its own code. */
+  /** Absent when the server had none for a reader. */
+  hint?: string;
+  /** The briefs the call refused, each with its own code: none when the refusal is not about a brief. */
   refused: Refusal[];
 }
 
-/** The failure an approve answer carries: `error` of the atip/1 envelope (`hint` absent when there is none). A call
- * that named several briefs and had several refused answers with the first refused brief's own code and one
- * `error.details` entry per refused brief, whose message starts with the change id in backquotes. */
+/** The codes that refuse a brief for what the brief or its change is. */
+const BRIEF_REFUSALS = ["BRIEF_PAGE_STALE", "BRIEF_INVALID", "BRIEF_NOT_FOUND", "CHANGE_CONFLICT"];
+
+/** "`add-login`: the message": how a call that named several briefs says which one a message is about. */
+const NAMED = /^`([^`]+)`: ([\s\S]*)$/;
+
+/** The briefs of `sent` that `error` refuses. Two or more have one `error.details` entry each. One has none and is
+ * the error itself: its message names the brief when the call sent several, and not when the call sent only that one. */
+function refusalsOf(error: ServerError, sent: string[]): Refusal[] {
+  const { code, message, details = [] } = error;
+  if (details.length > 0)
+    return details.flatMap((detail) => {
+      const named = NAMED.exec(detail.message);
+      // A policy approval that does not read refuses every brief, and says nothing about any of them.
+      return named && !detail.code.startsWith("POLICY_")
+        ? [{ changeId: named[1]!, code: detail.code, message: named[2]! }]
+        : [];
+    });
+  if (!BRIEF_REFUSALS.includes(code)) return [];
+  const about = sent.length === 1 ? sent : sent.filter((id) => message.includes(`\`${id}\``));
+  return about.map((changeId) => ({
+    changeId,
+    code,
+    message: NAMED.exec(message)?.[2] ?? message,
+  }));
+}
+
+/** The failure an approve answer carries, for the briefs the page `sent`. */
 export function approveFailure(
-  json: {
-    error?: {
-      code: string;
-      message: string;
-      hint?: string | null;
-      details?: { code: string; message: string }[];
-    };
-  },
+  json: { error?: ServerError },
   status: number,
+  sent: string[],
 ): ApproveFailure {
   const error = json.error ?? { code: "UNKNOWN", message: `the server answered ${status}` };
-  const refused: Refusal[] = [];
-  for (const detail of "details" in error ? (error.details ?? []) : []) {
-    const named = /^`([^`]+)`: ([\s\S]*)$/.exec(detail.message);
-    if (named) refused.push({ changeId: named[1]!, code: detail.code, message: named[2]! });
-  }
-  return { code: error.code, message: error.message, hint: error.hint ?? undefined, refused };
+  const refused = refusalsOf(error, sent);
+  let message = NAMED.exec(error.message)?.[2] ?? error.message;
+  // The list below it holds the server's words for each refused brief.
+  if (refused.length > 0)
+    message =
+      sent.length === 1
+        ? "The brief was refused, so it was not approved"
+        : `${refused.length} of ${sent.length} briefs refused, so none was approved`;
+  return { code: error.code, message, hint: error.hint?.text, refused };
 }
 
 /** The changes an approval answer recorded: an entry whose `outcome` is `written` or `unchanged`. An entry

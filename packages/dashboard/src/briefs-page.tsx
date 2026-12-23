@@ -16,6 +16,7 @@ import {
   type Brief,
   type DelegatedBrief,
   type RelayedBrief,
+  type ServerError,
 } from "./briefs-render";
 
 // The briefs page: the changes whose brief awaits the human, and the form
@@ -25,7 +26,7 @@ import {
 // never prefilled, never stored.
 
 export interface ApiError {
-  error: { code: string; message: string; hint?: string };
+  error: ServerError;
 }
 
 /** What `GET /api/briefs` answered. */
@@ -119,7 +120,11 @@ export function BriefsPage({ data }: { data: BriefsData }) {
       if (response.ok && answer?.approvals) {
         answered = () => afterApproval(answer);
       } else {
-        const refusal = approveFailure(json, response.status);
+        const refusal = approveFailure(
+          json,
+          response.status,
+          picked.map((b) => b.changeId),
+        );
         answered = () => {
           setRefused((before) => new Set([...before, ...refusedIds(refusal)]));
           setProblem({ refusal });

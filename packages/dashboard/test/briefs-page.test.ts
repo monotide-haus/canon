@@ -388,6 +388,9 @@ test("report.dashboard.28: the list at the top says which briefs can be approved
 const SCRIPT = "<script>window.briefRan = true</script>";
 const IMAGE = '<img src="x" onerror="window.briefRan = true">';
 
+const STALE =
+  ".canon/changes/add-script/brief.md changed after this page loaded it, so the answer given here is not about the brief as it is now; nothing was recorded";
+
 test("report.dashboard.21: markup in a brief is text, Approve waits, and a refusal names the brief and changes nothing", async () => {
   const hostile = brief("add-script", {
     text: `# ${SCRIPT}\n${IMAGE}\n`,
@@ -422,19 +425,17 @@ test("report.dashboard.21: markup in a brief is text, Approve waits, and a refus
     approve() {
       requests += 1;
       if (requests > 1) return new Response("gone", { status: 502 });
+      // Word for word what `canon dashboard` answers when the one selected brief changed.
       return Response.json(
         {
           ok: false,
           error: {
             code: "BRIEF_PAGE_STALE",
-            message: "1 of 1 briefs refused, so none was approved",
-            hint: "nothing was recorded: reload this page",
-            details: [
-              {
-                code: "BRIEF_PAGE_STALE",
-                message: "`add-script`: it changed after this page loaded it",
-              },
-            ],
+            field: "/sha256",
+            hint: { text: "reload the page, read the brief as it is now, then approve it again" },
+            message: STALE,
+            refused: true,
+            retryable: false,
           },
         },
         { status: 409 },
@@ -470,15 +471,15 @@ test("report.dashboard.21: markup in a brief is text, Approve waits, and a refus
   await page.click(BUTTON);
   await page.waitForSelector("[role='alert']");
   const [refusal] = await textOf(page, "[role='alert']");
-  expect(refusal).toContain("1 of 1 briefs refused, so none was approved");
-  expect(refusal).toContain("add-script BRIEF_PAGE_STALE: it changed after this page loaded it");
-  expect(refusal).toContain("nothing was recorded: reload this page");
+  expect(refusal).toContain("The brief was refused, so it was not approved");
+  expect(refusal).toContain(`add-script BRIEF_PAGE_STALE: ${STALE}`);
+  expect(refusal).toContain("reload the page, read the brief as it is now");
   expect(await textOf(page, "[role='alert'] button")).toEqual(["Reload the page"]);
   // It is announced once: one live region holds it, and that one is the alert.
   expect(
     await page.$$eval("[role='alert'], [role='status'], [aria-live]", (regions) =>
       regions
-        .filter((region) => region.textContent?.includes("none was approved"))
+        .filter((region) => region.textContent?.includes("it was not approved"))
         .map((region) => region.getAttribute("role")),
     ),
   ).toEqual(["alert"]);
