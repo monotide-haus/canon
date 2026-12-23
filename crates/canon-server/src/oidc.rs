@@ -1,9 +1,6 @@
 //! Identity tokens: a JWT verified against its issuer's published keys. A person's ID token of the single sign-on and
 //! GitHub Actions' token of a CI job go through this one verification.
 //!
-//! A debug build reads `CANON_SERVER_TEST_OIDC_ISSUER` in place of GitHub Actions' issuer, so a test drives the real
-//! server with its own issuer; a release build has no such variable.
-//!
 //! Keys are kept for five minutes and read again when a token names one that is not held.
 
 use std::collections::HashMap;
@@ -12,23 +9,6 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use serde_json::Value;
-
-/// GitHub Actions' issuer.
-const GITHUB_ISSUER: &str = "https://token.actions.githubusercontent.com";
-
-/// The issuer of CI identity tokens the server trusts.
-pub fn issuer() -> String {
-    #[cfg(debug_assertions)]
-    {
-        if let Some(test) = std::env::var("CANON_SERVER_TEST_OIDC_ISSUER")
-            .ok()
-            .filter(|value| !value.is_empty())
-        {
-            return test.trim_end_matches('/').to_string();
-        }
-    }
-    GITHUB_ISSUER.to_string()
-}
 
 /// Why a token is not accepted.
 #[derive(Debug, PartialEq, Eq)]

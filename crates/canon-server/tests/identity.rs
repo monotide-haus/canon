@@ -198,6 +198,7 @@ impl Setup {
                 "jwksUrl": jwks.unwrap_or_else(|| format!("{}/person/jwks", issuer.url))},
             "approversFile": at("approvers"),
             "githubActions": true,
+            "githubActionsIssuer": format!("{}/ci", issuer.url),
         });
         std::fs::write(at("settings.yaml"), settings.to_string()).expect("the settings");
         Setup { dir, issuer }
@@ -213,11 +214,7 @@ impl Setup {
         command
             .args(arguments)
             .arg("--config")
-            .arg(self.dir.path().join("settings.yaml"))
-            .env(
-                "CANON_SERVER_TEST_OIDC_ISSUER",
-                format!("{}/ci", self.issuer.url),
-            );
+            .arg(self.dir.path().join("settings.yaml"));
         command
     }
 
