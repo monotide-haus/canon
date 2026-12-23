@@ -35,7 +35,7 @@ test("website.motion.01: the website's motion writes the design system's times a
   expect(times.filter((ms) => !Object.values(MOTION_MS).includes(ms))).toEqual([]);
 });
 
-test("website.motion.02: a browser without the features is given nothing that could leave a thing hidden or held", () => {
+test("website.motion.02: a browser without the features is given no rule that needs one of them", () => {
   const rest = unsupported(stylesheet);
   expect(rest).toContain("::view-transition-old");
   for (const needsSupport of [

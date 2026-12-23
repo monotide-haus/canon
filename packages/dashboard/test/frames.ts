@@ -138,6 +138,16 @@ export const isHeld = (page: Page) =>
     timeout: 20_000,
   });
 
+/** The page is still crossing with the one before it. */
+export const isCrossing = (page: Page) =>
+  page.evaluate(() =>
+    document
+      .getAnimations()
+      .some((animation) =>
+        (animation.effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition"),
+      ),
+  );
+
 /** Shows the crossing as it is this long after its start. */
 export function crossingAt(page: Page, ms: number): Promise<void> {
   return page.evaluate((time) => {

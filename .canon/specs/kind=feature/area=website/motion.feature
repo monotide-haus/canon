@@ -14,10 +14,10 @@ Feature: website motion
   @case:failure
   @flow:ui-motion.F5
   @website.motion.02
-  Scenario: A browser without the CSS features is given nothing that could leave a thing hidden
+  Scenario: A browser without the CSS features is given no rule that needs one of them
     Given the motion stylesheet with every block for a supported feature set aside
     When the rules that are left are read
-    Then none of them hides, holds or disables anything
+    Then none of them uses discrete transitions, `interactivity`, `::details-content` or `interpolate-size`
 
   # canon: {"schema":1,"at":"2026-12-23T11:39:46Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
   @case:happy

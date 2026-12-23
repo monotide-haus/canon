@@ -13,6 +13,7 @@ import {
   difference,
   framesUntilStill,
   holdCrossings,
+  isCrossing,
   isHeld,
   look,
   placesOfLast,
@@ -264,7 +265,9 @@ test.skipIf(!duckdbAvailable())(
 
 const BRIEFS = {
   cart: "article[data-change='add-cart']",
+  login: "article[data-change='add-login']",
   search: "article[data-change='add-search']",
+  nothing: "[data-slot='empty']",
   overview: "[data-overview]",
   waiting: "[data-slot='glide-height']:has(form)",
   form: "form",
@@ -321,7 +324,7 @@ test(
     await page.focus("input[name='note']");
     await page.keyboard.press("Enter");
     const last = await framesUntilStill(page);
-    for (const name of ["search", "overview", "form"]) {
+    for (const name of ["login", "search", "overview", "form"]) {
       const gone = atPartStrength(last, name);
       expect(gone).not.toEqual([]);
       expect(gone.filter((one) => one.offered)).toEqual([]);
@@ -330,9 +333,12 @@ test(
     // They fade whole: the box that holds them keeps its height until they are gone.
     const held = last.flatMap((frame) => frame.waiting!.map((one) => one.height));
     expect(new Set(held).size).toBe(1);
-    expect(await page.$eval("main", (main) => main.textContent)).toContain(
-      "No brief awaits approval",
-    );
+    // The sentence comes while they go.
+    const crossing = last.filter((frame) => frame.form!.length > 0);
+    expect(atPartStrength(crossing, "nothing")).not.toEqual([]);
+    expect(last.at(-1)!.nothing).toMatchObject([
+      { opacity: 1, offered: true, text: expect.stringContaining("No brief awaits approval") },
+    ]);
     expect(await focus()).toBe("Approved add-login, add-search by Ana.");
     await page.close();
   },
@@ -417,7 +423,6 @@ test(
     const { href } = await page.evaluate(() => ({ href: location.href }));
     await follow(page, "Briefs");
     expect(await arrival(page)).toEqual({ isCrossed: true, part: "header" });
-    // Pressed at once, while the two may still cross.
     await follow(page, "Panels");
     expect(await arrival(page)).toEqual({ isCrossed: true, part: "header" });
     expect(await page.evaluate(() => location.href)).toBe(href);
@@ -440,6 +445,11 @@ test(
       const seen = await look(page, body);
       expect(Math.max(...seen) - Math.min(...seen)).toBeGreaterThan(10);
     }
+
+    // The two still cross, and stay so until the link is pressed.
+    expect(await isCrossing(page)).toBe(true);
+    await follow(page, "Panels");
+    expect(await page.evaluate(() => location.href)).toBe(href);
     await page.close();
   },
   PLAYED,
@@ -485,6 +495,9 @@ test(
     const { href } = await page.evaluate(() => ({ href: location.href }));
     await follow(page, "Briefs");
     expect(await arrival(page)).toMatchObject({ isCrossed: false });
+    await page.waitForSelector("body[data-status='ready'] article[data-change='add-cart']", {
+      timeout: 20_000,
+    });
     await follow(page, "Panels");
     expect(await arrival(page)).toMatchObject({ isCrossed: false });
     expect(await page.evaluate(() => location.href)).toBe(href);

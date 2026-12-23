@@ -161,7 +161,14 @@ test(
     expect(fades.length).toBeGreaterThan(4);
     expect(fades.filter((one) => one.some((now, at) => now < (one[at - 1] ?? 0)))).toEqual([]);
     expect(fades.filter((one) => one.at(-1) !== 1)).toEqual([]);
-    expect(atPartStrength(frames, "rows")).not.toEqual([]);
+    // Every one of them fades, and none is drawn anew after it was there.
+    expect(fades.filter((one) => !one.some((now) => now > 0.02 && now < 0.98))).toEqual([]);
+    expect([...strength.keys()].sort()).toEqual(
+      frames
+        .at(-1)!
+        .rows!.map((row) => row.id)
+        .sort(),
+    );
     // One that comes between two that are shown lets the lower ones down, and nothing goes up.
     for (const id of strength.keys()) {
       const tops = frames.flatMap((frame) => frame.rows!.filter((row) => row.id === id));
@@ -363,6 +370,15 @@ test(
     await page.click("button[data-open-modal]");
     await isShown(page, SEARCH.field, true);
     await search(page, "canon");
+    await isShown(page, SEARCH.count, true);
+    await page.waitForFunction(
+      (rows) => {
+        const all = [...document.querySelectorAll(rows)];
+        return all.length > 1 && all.every((row) => row.checkVisibility({ opacityProperty: true }));
+      },
+      { timeout: 20_000 },
+      SEARCH.rows,
+    );
     await page.keyboard.press("Escape");
     await isShown(page, SEARCH.field, false);
     await page.close();
