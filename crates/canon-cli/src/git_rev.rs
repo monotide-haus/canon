@@ -605,7 +605,8 @@ fn seed_index(scratch: &Scratch, sha: &str) -> Result<(), String> {
             Some(&unproven),
         )?;
     }
-    if !others.is_empty() {
+    // With no code among the entries nothing is skipped: git refuses a `git add -- .` whose every match is skip-worktree.
+    if !others.is_empty() && !entries.is_empty() {
         let mut skipped = Vec::new();
         for entry in &others {
             skipped.extend_from_slice(entry.path);
@@ -1024,6 +1025,21 @@ mod tests {
         let scratch = Scratch::open(r).unwrap();
         let head = resolve_rev(r, DEFAULT_REV).unwrap();
         assert!(seed_index(&scratch, &head).is_err());
+    }
+
+    /// #398 point 2: every tracked file excluded, `canon.yaml` included, is an empty code tree, not a refusal.
+    #[test]
+    fn a_tree_with_every_tracked_file_excluded_is_computed() {
+        let dir = repo(&[
+            (
+                "canon.yaml",
+                "code:\n  exclude: [\"*.rs\", \"canon.yaml\"]\n",
+            ),
+            ("plain.rs", "plain\n"),
+        ]);
+        let read = code_tree(dir.path(), None).unwrap();
+        assert!(!read.dirty);
+        assert_eq!(read.tree, code_tree(dir.path(), Some("HEAD")).unwrap().tree);
     }
 
     /// One command reads the working tree once; the next one, and a process that holds nothing, read it again.
