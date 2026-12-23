@@ -710,8 +710,8 @@ fn server_client_08_a_token_is_kept_per_server_for_its_owner_alone_and_forgotten
     {
         use std::os::unix::fs::PermissionsExt as _;
         let mode = std::fs::metadata(&file).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o600)
-    };
+        assert_eq!(mode & 0o777, 0o600);
+    }
     let out = client(
         home.path(),
         home.path(),
