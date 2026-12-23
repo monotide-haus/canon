@@ -24,6 +24,7 @@ Feature: subject short-number
     Given an approved brief
     When briefs get --body prints the file
     Then the digest of its Approved line is whole
+    And where no note can be kept, the digest line is whole and is taken back
     And a digest that is part of a path or a file name is left as it is
 
   # canon: {"schema":1,"at":"2026-12-23T16:14:43Z","actor":{"agent_id":"machine-digests","role":"implementer"}}

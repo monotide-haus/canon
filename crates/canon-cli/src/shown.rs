@@ -55,10 +55,8 @@ fn dir(repo: &Path) -> Option<PathBuf> {
 }
 
 /// Writes one note. A note that cannot be written is none: the command that shows something never fails for it.
-fn keep(dir: &Path, name: &str, text: &str) {
-    if std::fs::create_dir_all(dir).is_ok() {
-        let _ = std::fs::write(dir.join(name), text);
-    }
+fn keep(dir: &Path, name: &str, text: &str) -> bool {
+    std::fs::create_dir_all(dir).is_ok() && std::fs::write(dir.join(name), text).is_ok()
 }
 
 /// The digest a note holds; a note that does not read as one is none.
@@ -68,16 +66,17 @@ fn noted(path: &Path) -> Option<String> {
     (hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit())).then_some(text)
 }
 
-/// Notes that the brief of `change` was shown with `digest`.
-pub(crate) fn record_brief(repo: &Path, change: &str, digest: &str) {
+/// Notes that the brief of `change` was shown with `digest`; `false` where the work tree keeps no note of that text.
+pub(crate) fn record_brief(repo: &Path, change: &str, digest: &str) -> bool {
     let (Some(dir), Some(hex)) = (dir(repo), digest.strip_prefix(PREFIX)) else {
-        return;
+        return false;
     };
     let dir = dir.join("brief").join(change);
-    keep(&dir, hex, "");
+    let noted = keep(&dir, hex, "");
     if let Some(session) = session(None) {
         keep(&dir, &by(&session), digest);
     }
+    noted
 }
 
 /// The digest of the text of `change`'s brief last shown to the session of `explicit`.

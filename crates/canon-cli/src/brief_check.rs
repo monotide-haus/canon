@@ -4018,7 +4018,7 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         Err(e) => return fail("canon briefs get", json, &e),
     };
     // What `briefs approve` and `reviews brief` take when they name no digest (0.62.3).
-    crate::shown::record_brief(&repo, change.as_str(), &digest);
+    let noted = crate::shown::record_brief(&repo, change.as_str(), &digest);
     if json {
         let brief = rel(&repo, &path);
         crate::json_out::data(
@@ -4039,11 +4039,13 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     } else {
         "\n"
     };
-    let _ = writeln!(
-        out,
-        "{text}{tail}digest: {}",
+    // A short number finds a text noted or committed: where no note was kept, the line holds the whole digest.
+    let line = if noted {
         crate::short::of_hash(&digest)
-    );
+    } else {
+        &digest
+    };
+    let _ = writeln!(out, "{text}{tail}digest: {line}");
     0
 }
 

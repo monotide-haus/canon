@@ -546,7 +546,7 @@ fn subject_short_number_01_a_digest_is_shown_in_eight_digits_and_taken_back() {
 }
 
 /// subject.short-number.02 (F1, failure): a file's text is shown as it stands, with the whole digest of its `Approved:`
-/// line.
+/// line; and where no note can be kept, the digest line is whole too, since eight digits would find nothing.
 #[test]
 fn subject_short_number_02_a_files_text_is_shown_as_it_stands() {
     let dir = repo();
@@ -556,6 +556,13 @@ fn subject_short_number_02_a_files_text_is_shown_as_it_stands() {
     let (digest, body) = body(r, "s1");
     assert_eq!(digest.len(), 8, "{digest}");
     assert!(body.contains(&format!("(brief {shown})")), "{body}");
+
+    let dir = repo();
+    let r = dir.path();
+    std::fs::write(r.join(".git/canon"), "a file where the notes would go").unwrap();
+    let (digest, _) = self::body(r, "s1");
+    assert_eq!(digest.len(), "sha256:".len() + 64, "{digest}");
+    done(&approve(r, Some("s9"), "a", Some(&digest)));
 }
 
 /// subject.short-number.03 (F2): a text answer shows a review id as its short number.

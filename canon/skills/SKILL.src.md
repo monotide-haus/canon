@@ -376,7 +376,8 @@ run, event or strategy id as the first 8 hex of the SHA-256 of the id. Give that
 number back: every command that names one takes 8 or more of those digits and
 records the long value. A number that names several is refused with the
 candidates. `--json` and the records hold the long values. A plan digest, a
-command for git and an id you paste into a file stay whole.
+command for git, an id you paste into a file and, outside git, the `digest:`
+line of `briefs get --body` stay whole.
 
 ### Preview, then `--commit`
 
