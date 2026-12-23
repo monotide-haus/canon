@@ -857,6 +857,8 @@ pub struct PlanArgs {
     pub verdict: canon_model::PlanVerdict,
     /// `--digest`, as given: `<change>=sha256:<hex>`; absent, the noted text stands (0.62.3).
     pub digest: Option<String>,
+    /// `--rev`: the commit the review pins.
+    pub rev: String,
     /// `--escalation` (0.61): the human's decision an over-cap round rests on, stored only when it lifts the round.
     pub escalation: Option<String>,
     pub session_id: Option<SessionId>,
@@ -942,7 +944,7 @@ pub(crate) fn check_escalation(escalation: Option<&str>) -> Result<(), CliError>
 
 /// `canon reviews brief` (module doc, 0.46): one plan review of `change`'s brief, bound to the contract digest the reviewer read. The brief must exist and be
 /// open (`BRIEF_NOT_FOUND`, `CHANGE_CONFLICT`), the digest must be the brief's now (`RELAY_DIGEST_STALE`); every refusal writes nothing. The review's
-/// provenance is the brief's own path (the thing reviewed), its `pin` the commit at `HEAD`, and it records what it read of the brief (`brief_read`, 0.62), no pins, code tree or dirty flag.
+/// provenance is the brief's own path (the thing reviewed), its `pin` the commit of `--rev`, and it records what it read of the brief (`brief_read`, 0.62), no pins, code tree or dirty flag.
 /// A repeat of the latest plan review by this reviewer is `unchanged`. Returns the process exit code.
 pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     const COMMAND: &str = "canon reviews brief";
@@ -1038,18 +1040,20 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Ok(id) => id,
         Err(code) => return code,
     };
-    let pin =
-        match crate::git_rev::resolve_rev(&repo, crate::git_rev::DEFAULT_REV).and_then(|sha| {
-            canon_model::Sha::parse(&sha).map_err(|e| {
-                crate::cli_error::refused(
-                    "COMMIT_REQUIRED",
-                    format!("HEAD resolves to `{sha}`, which is not a 40-digit sha: {e}"),
-                )
-            })
-        }) {
-            Ok(sha) => sha,
-            Err(error) => return error.emit(COMMAND, args.json),
-        };
+    let pin = match crate::git_rev::resolve_rev(&repo, &args.rev).and_then(|sha| {
+        canon_model::Sha::parse(&sha).map_err(|e| {
+            crate::cli_error::refused(
+                "COMMIT_REQUIRED",
+                format!(
+                    "`{}` resolves to `{sha}`, which is not a 40-digit sha: {e}",
+                    args.rev
+                ),
+            )
+        })
+    }) {
+        Ok(sha) => sha,
+        Err(error) => return error.emit(COMMAND, args.json),
+    };
     let tag = match crate::workflow::commands::check_tag(
         &repo,
         args.workflow.as_deref(),

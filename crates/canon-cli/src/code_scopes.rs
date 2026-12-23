@@ -28,6 +28,7 @@ use std::path::Path;
 
 use canon_model::path_glob::{Anchor, Glob};
 use canon_model::{paths, ScenarioId};
+use canon_store::code_commit;
 use canon_store::git::GitCall;
 
 /// The `code_scopes` of a repo's policy and whether the policy stands approved.
@@ -198,7 +199,10 @@ pub(crate) fn approved_bytes(repo: &Path, digest: &str) -> Option<String> {
             .ok()
             .map(|output| output.stdout)
     };
-    let revs = git(&["log", "--format=%H", "--", paths::POLICY_FILE])?;
+    let mut log = vec!["log"];
+    log.extend(code_commit::records_ref());
+    log.extend(["--format=%H", "--", paths::POLICY_FILE]);
+    let revs = git(&log)?;
     for rev in String::from_utf8_lossy(&revs).lines() {
         let Some(bytes) = git(&["show", &format!("{rev}:{}", paths::POLICY_FILE)]) else {
             continue;

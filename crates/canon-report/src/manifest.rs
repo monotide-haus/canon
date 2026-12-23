@@ -167,7 +167,7 @@ pub struct Manifest {
 /// tempdir in a test).
 pub fn git_head_sha(repo_root: &Path) -> String {
     GitCall::new(repo_root)
-        .args(["rev-parse", "HEAD"])
+        .args(["rev-parse", canon_store::code_commit::head()])
         .run()
         .ok()
         .and_then(|output| String::from_utf8(output.stdout).ok())

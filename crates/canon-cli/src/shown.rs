@@ -6,6 +6,9 @@
 //! One file per value, so that sessions running at once do not overwrite each other:
 //! `brief/<change>/by-<session>` (the text last shown to it) and `brief/<change>/<hex>` (one empty file per text the work
 //! tree was shown).
+//!
+//! On a canon server one folder serves every caller, so the notes are kept apart by the token the caller signed in with
+//! (`CANON_TOKEN_NAME`), and only a caller's own session's note stands in for a digest it did not give.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -36,7 +39,8 @@ fn by(session: &str) -> String {
     format!("by-{}", sha256_hex(session.as_bytes()))
 }
 
-/// `<git dir>/canon/shown/<the repo>`: two canon repos of one git work tree keep their own notes.
+/// `<git dir>/canon/shown/<the repo>`: two canon repos of one git work tree keep their own notes. Below it, `token-<name>`
+/// for the caller of a server.
 fn dir(repo: &Path) -> Option<PathBuf> {
     let repo = std::fs::canonicalize(repo).ok()?;
     let git = repo.ancestors().find_map(|dir| {
@@ -48,10 +52,13 @@ fn dir(repo: &Path) -> Option<PathBuf> {
         let link = std::fs::read_to_string(&dot).ok()?;
         Some(dir.join(link.strip_prefix("gitdir:")?.trim()))
     })?;
-    Some(
-        git.join("canon/shown")
-            .join(sha256_hex(repo.as_os_str().as_encoded_bytes())),
-    )
+    let notes = git
+        .join("canon/shown")
+        .join(sha256_hex(repo.as_os_str().as_encoded_bytes()));
+    Some(match crate::write_log::token_name() {
+        Some(token) => notes.join(format!("token-{}", sha256_hex(token.as_bytes()))),
+        None => notes,
+    })
 }
 
 /// Writes one note. A note that cannot be written is none: the command that shows something never fails for it.
@@ -88,10 +95,14 @@ pub(crate) fn own_brief(repo: &Path, change: &str, explicit: Option<&str>) -> Op
 
 /// The text a relayed approval that names no digest takes (the human may have been shown it by another session): the one
 /// last shown to this session, else the only text of this change the work tree was shown. `None` where nothing was shown,
-/// or different texts and none to this session: which one the person read cannot be told.
+/// or different texts and none to this session: which one the person read cannot be told. For the caller of a server, only
+/// what this session was shown.
 pub(crate) fn relayed_brief(repo: &Path, change: &str) -> Option<String> {
     if let Some(digest) = own_brief(repo, change, None) {
         return Some(digest);
+    }
+    if crate::write_log::token_name().is_some() {
+        return None;
     }
     let mut texts = std::fs::read_dir(dir(repo)?.join("brief").join(change))
         .ok()?

@@ -419,7 +419,7 @@ fn module_map_of(repo: &Path, value: &Value) -> Result<ModuleMap, Problem> {
             format!("`{file}` is outside the repository"),
         ));
     };
-    let text = std::fs::read_to_string(repo.join(&resolved)).map_err(|e| {
+    let text = crate::git_rev::read_text(repo, &resolved).map_err(|e| {
         problem(
             map_key.clone(),
             format!("the file `{file}` cannot be read: {e}"),
@@ -1024,8 +1024,10 @@ impl Refs {
         let resolved = self.resolve(path)?;
         pinning.owner(&resolved)?;
         let a_file = || {
-            self.resolve(target)
-                .is_some_and(|whole| self.repo.join(whole).is_file())
+            self.resolve(target).is_some_and(|whole| {
+                crate::git_rev::committed_file(&self.repo, &whole).is_ok_and(|held| held.is_some())
+                    || self.repo.join(whole).is_file()
+            })
         };
         (crate::brief_pin::is_commit_id(rev) || !a_file()).then_some((resolved, rev))
     }
@@ -1116,8 +1118,7 @@ impl Refs {
                 }
             }
             let written = link.written.to_string();
-            let target = self.repo.join(&link.path);
-            let Ok(file) = std::fs::read_to_string(&target) else {
+            let Ok(file) = crate::git_rev::read_text(&self.repo, &link.path) else {
                 self.push(
                     out,
                     (rule_name, true, link.line),

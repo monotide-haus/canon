@@ -166,8 +166,14 @@ pub fn verify_at_gate(
 }
 
 /// Resolve `rel` under `repo`, canonicalize both, verify containment inside the canonical repository root,
-/// verify the target is a regular file, and read its bytes.
+/// verify the target is a regular file, and read its bytes. On a server the product's file is the named commit's
+/// ([`crate::git_rev::committed_file`]).
 pub fn read_confined_file(repo: &Path, rel: &str) -> Result<Vec<u8>, String> {
+    if let Some(bytes) = crate::git_rev::committed_file(repo, rel)
+        .map_err(|e| format!("cannot read `{rel}`: {e}"))?
+    {
+        return Ok(bytes);
+    }
     let canonical_repo = std::fs::canonicalize(repo)
         .map_err(|e| format!("cannot canonicalize repository root: {e}"))?;
     let candidate = repo.join(rel);

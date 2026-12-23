@@ -66,12 +66,12 @@ reopen a shipped subject use `canon subjects move --to verifying`.")]
     Reopen(ChangeReopenArgs),
     /// Read a whole change: brief, approval, reviews, findings, evidence, files and links, each present, missing or unreadable
     #[command(
-        after_help = "Examples:\n  canon changes get add-login --json\n\n`complete` is false when any part is there and cannot be read: ask again, and do not judge. Freshness is for the commit\n`--commit` names (default: the code as it is now)."
+        after_help = "Examples:\n  canon changes get add-login --json\n\n`complete` is false when any part is there and cannot be read: ask again, and do not judge. Freshness is for the commit\n`--rev` names (default: the code as it is now)."
     )]
     Get(ChangeGetArgs),
     /// Read changes whole: every one, or those linked to a pull request
     #[command(
-        after_help = "Examples:\n  canon changes list --json\n  canon changes list --pull-request 57 --commit 4f2a91c0 --json"
+        after_help = "Examples:\n  canon changes list --json\n  canon changes list --pull-request 57 --rev 4f2a91c0 --json"
     )]
     List(ChangeListArgs),
     /// Put a pull request, branch or commit URL on a change; adding it again updates it
@@ -92,9 +92,9 @@ pub struct ChangeGetArgs {
     /// The change to read
     #[arg(id = "id", value_name = "ID", value_parser = crate::subject::parse_change_id)]
     pub change_id: ChangeId,
-    /// The commit that freshness is judged for (default: the code as it is now)
-    #[arg(long, value_name = "REV")]
-    pub commit: Option<String>,
+    /// The commit whose code freshness is judged for, by its full id, in the place of HEAD and the working tree: read from git, so it need not be checked out
+    #[arg(long, value_name = "SHA", value_parser = crate::gate::parse_commit)]
+    pub rev: Option<String>,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
     #[arg(from_global)]
@@ -107,9 +107,9 @@ pub struct ChangeListArgs {
     /// Only the changes linked to this pull request
     #[arg(long, value_name = "N", value_parser = crate::cli::safe_min1)]
     pub pull_request: Option<u64>,
-    /// The commit that freshness is judged for (default: the code as it is now)
-    #[arg(long, value_name = "REV")]
-    pub commit: Option<String>,
+    /// The commit whose code freshness is judged for, by its full id, in the place of HEAD and the working tree: read from git, so it need not be checked out
+    #[arg(long, value_name = "SHA", value_parser = crate::gate::parse_commit)]
+    pub rev: Option<String>,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
     #[command(flatten)]
