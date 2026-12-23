@@ -39,7 +39,7 @@ const MAX_IN_FLIGHT: usize = 64;
 const WEB_MAX_BYTES: u64 = 1024 * 1024;
 
 /// How often old uploads are removed.
-const SWEEP_EVERY: Duration = Duration::from_secs(60 * 60);
+const SWEEP_EVERY: Duration = Duration::from_hours(1);
 
 /// The path that says the server listens.
 const HEALTH: &str = "/healthz";
@@ -140,7 +140,8 @@ fn body_of(request: &mut tiny_http::Request, limit: u64) -> Result<Vec<u8>, atip
         .as_reader()
         .take(limit.saturating_add(1))
         .read_to_end(&mut body)
-        .map_err(|_| {
+        .map_err(|problem| {
+            crate::run::log_problem("a body cannot be read", &problem);
             error("INPUT_INVALID", "the body did not arrive whole")
                 .reason("SYNTAX")
                 .field("")
@@ -278,7 +279,7 @@ impl Front {
         self
     }
 
-    fn deployment<'a>(base: &'a str) -> Deployment<'a> {
+    fn deployment(base: &str) -> Deployment<'_> {
         Deployment {
             base,
             challenge: "Bearer realm=\"canon\"",
@@ -333,7 +334,10 @@ impl Front {
         caller: &Caller,
     ) -> Result<Repository, atip::Error> {
         let unknown = || error("REPOSITORY_NOT_FOUND", "the server has no such repository");
-        let repository = Repository::parse(&format!("{owner}/{name}")).map_err(|_| unknown())?;
+        let repository = Repository::parse(&format!("{owner}/{name}")).map_err(|problem| {
+            crate::run::log_problem("a path names no repository", &problem);
+            unknown()
+        })?;
         if !caller.may(&repository) {
             return Err(
                 error("OWNER_DENIED", "the caller is not allowed this repository")
@@ -506,8 +510,10 @@ impl Front {
         })();
         let replied = answered.and_then(|answer| {
             if run_form {
-                let run = serde_json::to_value(&answer.run)
-                    .map_err(|_| error("INTERNAL", "the answer does not serialize"))?;
+                let run = serde_json::to_value(&answer.run).map_err(|problem| {
+                    crate::run::log_problem("an answer does not serialize", &problem);
+                    error("INTERNAL", "the answer does not serialize")
+                })?;
                 Ok(Reply::json(200, RUN_JSON, &run))
             } else {
                 envelope_reply(catalog, base, &framed, dry, &answer)

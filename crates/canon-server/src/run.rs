@@ -43,6 +43,9 @@ const ROLES: [&str; 4] = ["planner", "implementer", "reviewer", "orchestrator"];
 /// The collections whose records name the commit they were made on.
 const COMMIT_BOUND: [&str; 3] = ["evidence", "findings", "reviews"];
 
+/// The operations whose `pullRequest` argument asks about a pull request.
+const PULL_REQUEST_OPERATIONS: [&str; 2] = ["gate.check", "changes.list"];
+
 /// One repository the server serves: `<owner>/<name>`, lowercase, safe as two path segments.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Repository {
@@ -351,8 +354,10 @@ impl Answer {
     /// # Errors
     /// `INTERNAL` when stdout is not JSON.
     pub fn document(&self) -> Result<Value, atip::Error> {
-        serde_json::from_str(&self.run.stdout)
-            .map_err(|_| error("INTERNAL", "canon's answer is not JSON"))
+        serde_json::from_str(&self.run.stdout).map_err(|problem| {
+            log_problem("canon's answer is not JSON", &problem);
+            error("INTERNAL", "canon's answer is not JSON")
+        })
     }
 }
 
@@ -595,6 +600,55 @@ fn check_unread(
     Ok(())
 }
 
+/// `pullRequest` names a pull request of the route's repository: canon is always told both.
+fn name_pull_request(
+    repository: &Repository,
+    input: &mut Map<String, Value>,
+) -> Result<(), atip::Error> {
+    let Some(value) = input
+        .get_mut("pullRequest")
+        .filter(|value| !value.is_null())
+    else {
+        return Ok(());
+    };
+    let own = repository.to_string();
+    let number = match value {
+        Value::Number(number) => number.as_u64(),
+        Value::String(text) => pull_request_of(text, &own),
+        _ => None,
+    };
+    let Some(number) = number.filter(|number| *number > 0) else {
+        return Err(invalid(
+            "pullRequest",
+            format!("name a pull request of {own}: a number, `{own}#<number>` or its URL"),
+        ));
+    };
+    *value = Value::from(format!("{own}#{number}"));
+    Ok(())
+}
+
+/// The number in `text`, unless it names a pull request of another repository than `repository`.
+fn pull_request_of(text: &str, repository: &str) -> Option<u64> {
+    if let Ok(number) = text.parse() {
+        return Some(number);
+    }
+    let url = text
+        .strip_prefix("https://")
+        .or_else(|| text.strip_prefix("http://"));
+    let (named, number) = match url {
+        Some(url) => {
+            let (named, number) = url.split_once('/')?.1.split_once("/pull/")?;
+            (named, number.trim_end_matches('/'))
+        }
+        None => text.split_once('#')?,
+    };
+    if named.eq_ignore_ascii_case(repository) {
+        number.parse().ok()
+    } else {
+        None
+    }
+}
+
 fn is_full_sha(text: &str) -> bool {
     text.len() == 40 && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -635,11 +689,11 @@ fn read_pipe(
     });
 }
 
-/// The stdout, stderr and status of `child`; `None` when it did not end before `deadline`.
-fn finish(
-    child: &mut Child,
-    deadline: Instant,
-) -> std::io::Result<Option<(Vec<u8>, Vec<u8>, ExitStatus)>> {
+/// The stdout, stderr and status of a run that ended.
+type Ended = (Vec<u8>, Vec<u8>, ExitStatus);
+
+/// What `child` printed and its status; `None` when it did not end before `deadline`.
+fn finish(child: &mut Child, deadline: Instant) -> std::io::Result<Option<Ended>> {
     let (done, ended) = mpsc::channel();
     let mut printed = [Vec::new(), Vec::new()];
     if let Some(pipe) = child.stdout.take() {
@@ -870,6 +924,9 @@ impl Operations {
         }
         permit(&call, facts)?;
         check_paths(&call, facts)?;
+        if PULL_REQUEST_OPERATIONS.contains(&call.operation) {
+            name_pull_request(call.repository, &mut call.input)?;
+        }
         let commit = self.commit(&call, facts)?;
         if !facts.takes_key {
             call.input.remove("idempotencyKey");
@@ -1100,7 +1157,10 @@ fn receipt_of(
     let caller = format!("{}\n{}", call.caller.name, actor.unwrap_or_default());
     let name =
         atip::idempotency::Key::new("canon-server", call.operation, &context, Some(&caller), key)
-            .map_err(|_| unusable())?;
+            .map_err(|problem| {
+            log_problem("a key cannot name a receipt", &problem);
+            unusable()
+        })?;
     let mut bound = call.input.clone();
     // the bytes of a file are part of the request
     let files: Vec<Value> = call
@@ -1112,6 +1172,9 @@ fn receipt_of(
         })
         .collect();
     bound.insert("x-files".into(), files.into());
-    let fingerprint = atip::idempotency::fingerprint(&bound).map_err(|_| unusable())?;
+    let fingerprint = atip::idempotency::fingerprint(&bound).map_err(|problem| {
+        log_problem("an input cannot be bound to a key", &problem);
+        unusable()
+    })?;
     Ok((name.as_str().to_string(), fingerprint))
 }
