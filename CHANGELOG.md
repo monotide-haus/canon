@@ -2,11 +2,32 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## 0.62.2
+## 0.62.2 (2026-12-25)
+
+canon uses less memory and fewer processes, and a pull request is asked for a workflow once.
+
+- `canon gate check` holds each archived record once (`canon-0-62-2-fewer-reads`, #374), and a write of many items reads the records once (`canon-0-62-2-batch-one-process`, #374).
+- `canon gate check --diff` asks for a required workflow once per pull request, and only of a change that can take it (`canon-0-62-2-workflow-demands`, #381, #347, #334, #326).
+
+### Changed
+
+- A waiver, or every required step, recorded by a pull request on one of its changes answers a trigger for the whole pull request. A change whose brief `touches` lists a file of the trigger answers for itself, and a change keeps being asked for what it started. A waiver now speaks for the other changes too; the check names it and its rationale (`data.waivedRequirements`, and in the text).
+- A pull request begins where its branch left `origin`'s default branch, so a later merge of that branch adds nothing to it. In a clone with an `origin` that records no default branch each change answers for itself: run `git remote set-head origin <default-branch>` in such a checkout, CI included. A change finished before the pull request is not asked again.
+- A pull request with no change of its own that passed only on changes a merge brought in now fails.
 
 ### Fixed
 
 - `canon gate check` opens each archived record once and no longer holds a second copy of an archived test result, or a whole record of a past migration or approval, so it uses less memory on a repository with a long history (`canon-0-62-2-fewer-reads`, #374). Its verdict, messages and exit code are as before.
+- A write that takes many items with `--input` runs them all in one process instead of starting canon once for each, so a record that was there before the batch is read once, not once for each item (`canon-0-62-2-batch-one-process`, #374). The report, the errors, the exit codes and the records written are as before, and each item still takes the write lock and gives it back.
+- canon reads the git objects a CI runner lends to a checkout in `GIT_ALTERNATE_OBJECT_DIRECTORIES` (`canon-0-62-2-borrowed-objects`, #313). It removed the variable before it ran git, so `canon gate check --diff` stopped with `GATE_DIFF_INVALID` and "unable to read tree" in a checkout that borrows its history. The variable only adds places to read objects from: the repository, commit and index a command works on stay those of the repository named, and canon writes where it wrote before. A workflow step that copies the value into `objects/info/alternates` is no longer needed. The context pack's reading of uncommitted changes ignores the variable as before, so lending changes no pack id.
+- A command no longer leaves `.canon/progress.db-wal` and `-shm` behind now and then (#257). It opened more than one connection to `progress.db`, and two that closed at the same moment each left the files to the other. It now opens one.
+- A trigger left unanswered because a change's subject is shipped names that change and says what to do, and `canon workflows waive` and `judge` warn when they write there (#347).
+- A step that receives a handoff asks for `--from` only in a change that follows a handing workflow (#334), and never after a waiver of one (#326).
+- `canon briefs check` and `approve` name a design path of `briefs.require_refs` that matches no tracked file, and the refusal of a brace pattern says that braces are not expanded (#402).
+- A command that needs the code tree of a checkout whose every tracked file is excluded answers with the empty tree instead of `COMMIT_REQUIRED` (#398).
+- The kept list of old brief texts is rebuilt when replace refs or grafts change, without a further git call when they did not (#398).
+- Approving a `.canon/policy.yaml` that is no YAML document warns `POLICY_UNREADABLE` (#398).
+- A refused citation of a design file not yet on the default branch says to run `git fetch origin` first, and a refused retired workflow version names both ways on (#398).
 
 ## 0.62.1 (2026-12-24)
 
