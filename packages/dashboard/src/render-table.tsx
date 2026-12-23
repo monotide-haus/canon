@@ -252,17 +252,9 @@ function PanelTable({ panel, rows }: { panel: Panel; rows: readonly Row[] }) {
  * render its identifiers as code rather than as stray backticks.
  */
 function withCode(text: string) {
-  return text.split("`").map((part, index) =>
-    index % 2 === 1 ? (
-      // `InlineCode` holds a word of up to 24 characters on one line, which at 200 % text is wider than a phone: here
-      // such a word may break, so the page never scrolls sideways.
-      <InlineCode key={index} className="*:wrap-anywhere *:whitespace-normal">
-        {part}
-      </InlineCode>
-    ) : (
-      part
-    ),
-  );
+  return text
+    .split("`")
+    .map((part, index) => (index % 2 === 1 ? <InlineCode key={index}>{part}</InlineCode> : part));
 }
 
 /** What each explained column counts, for a reader who cannot hover its head: a tap or the keyboard opens it. */

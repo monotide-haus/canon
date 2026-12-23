@@ -26,8 +26,17 @@ const COLUMNS: ColumnDef[] = [
   { key: "task_id", label: "Task" },
   { key: "title", label: "Title" },
   { key: "task_status", label: "Status" },
-  { key: "covered", label: "Covered" },
-  { key: "green", label: "Green" },
+  {
+    key: "covered",
+    label: "Covered",
+    description: "At least one evidence record exists for this task, whatever its verdict.",
+  },
+  {
+    key: "green",
+    label: "Green",
+    description:
+      "The verdict of this task's latest evidence record is `faithful`. A task without evidence is not green.",
+  },
   { key: "who", label: "Who" },
   { key: "evidence_count", label: "Evidence #" },
   { key: "latest_at", label: "Latest at" },

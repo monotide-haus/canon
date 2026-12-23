@@ -1,4 +1,4 @@
-import { AlertBanner, Button, DescriptionList } from "@rhodeve/rhei-ui";
+import { AlertBanner, Button, DescriptionList, InlineCode } from "@rhodeve/rhei-ui";
 import type { PageState } from "./boot";
 
 // Freshness banner (task 5.4): surfaces manifest.json's own provenance
@@ -41,6 +41,12 @@ export function SnapshotBanner({ state }: { state: PageState }) {
           {/* The part mutes its body: the ink is set here, or the button reads as one that cannot be pressed. */}
           <div className="flex flex-col items-start gap-2 text-foreground wrap-anywhere">
             <p>Failed to load snapshot: {state.message}</p>
+            {/* A reload reads the same files again. A new start writes them anew, unless `--snapshot` names a folder. */}
+            <p>
+              If a reload does not help, stop <InlineCode>canon dashboard</InlineCode> on the
+              computer that runs it and start it again. Without <InlineCode>--snapshot</InlineCode>{" "}
+              it writes a new snapshot when it starts.
+            </p>
             <Button variant="outline" size="sm" onPress={() => window.location.reload()}>
               Reload the page
             </Button>

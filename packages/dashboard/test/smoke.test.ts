@@ -872,6 +872,7 @@ test(
       const alert = await page.$eval("[role='alert']", (banner) => banner.textContent);
       expect(alert).toStartWith("Failed to load snapshot: ");
       expect(alert).toContain(why);
+      expect(alert).toContain("on the computer that runs it and start it again");
       expect(await panelCount(page)).toBe(0);
     }
 
