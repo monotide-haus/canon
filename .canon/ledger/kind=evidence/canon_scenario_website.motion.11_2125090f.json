@@ -1,0 +1,37 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "implementer-1",
+    "role": "implementer",
+    "session_id": "01a29f6c-73f4-727b-a529-b1b6b4b7f881"
+  },
+  "at": "2026-12-23T17:21:14.341495981Z",
+  "attachments": [
+    {
+      "case": "website.motion.11: a result that takes over a second arrives once, and one that is shown stays",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "packages/website/junit-ui-motion.xml",
+      "sha256": "0346c8bb5926288b94ad1962ab96394195e77a4cb9b8088d85499cb2ce05e20e",
+      "test_file": "packages/website/test/browser.test.ts",
+      "test_symbol": "website.motion.11: a result that takes over a second arrives once, and one that is shown stays"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "9b61a8b0bd0e07877c7f39efcececea3f8e8e619",
+  "digest": "sha256:4c2ef7bdd0d4b32797565ba71f964f23d2c7daf1a79e8777c7a86409ccc8c2b7",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "bun test of both web packages on 2ef10f8f0: https://github.com/monotide-haus/canon/actions/runs/51392029658 (hostname attributes removed from the reports)"
+  },
+  "evidence_sha": "2ef10f8f094300652d7b109c1ec10e414a9a1254",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 19,
+  "scenario_id": "website.motion.11",
+  "schema": 3,
+  "staging_id": "a68f54ff",
+  "verification": "faithful",
+  "worktree_dirty": false
+}
