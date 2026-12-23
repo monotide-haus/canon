@@ -1632,14 +1632,16 @@ pub fn run_approve(
                 approved.relay.as_ref().map(|answer| &answer.relay),
                 approved.delegation.as_ref(),
             );
+            let named = crate::served::named(&approved.brief, || {
+                format!("the brief of `{}`", approved.change)
+            });
             println!(
-                "canon briefs approve: {} {verb} by `{}`{via} ({}){}{policy}",
-                approved.brief,
+                "canon briefs approve: {named} {verb} by `{}`{via} ({}){}{policy}",
                 approved.approved_by,
                 approved.digest,
                 titled(approved.title.as_deref())
             );
-            print_waivers(&approved.brief, &approved.reference_waivers);
+            print_waivers(&named, &approved.reference_waivers);
         }
         crate::next::finish(
             &repo,

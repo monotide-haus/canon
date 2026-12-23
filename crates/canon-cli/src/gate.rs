@@ -2244,7 +2244,10 @@ impl StagedOutcome {
     /// already moved (dogfood eval 3 H2).
     pub(crate) fn landed(&self, staged: &str) -> String {
         match self {
-            Self::Promoted { target } => format!("wrote {target}"),
+            Self::Promoted { target } => crate::served::wrote(target),
+            Self::Staged | Self::Refused if crate::served::served() => {
+                "staged the record".to_string()
+            }
             Self::Staged | Self::Refused => format!("staged {staged}"),
         }
     }

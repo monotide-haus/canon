@@ -696,7 +696,7 @@ pub fn run_scenario_new(
         json,
         "canon scenarios create: wrote `@{}` to {} — {}",
         tag.as_str(),
-        feature_path.display(),
+        crate::served::text_at(&repo_root, &feature_path),
         crate::write_mode::DIRECT
     );
     crate::say!(json, "canon scenarios create: {PROVENANCE_NOTE}");
@@ -829,7 +829,7 @@ pub fn run_feature_new(
                 crate::say!(
                     json,
                     "canon features create: wrote {} — {}",
-                    feature_path.display(),
+                    crate::served::text_at(&repo_root, &feature_path),
                     crate::write_mode::DIRECT
                 );
                 crate::say!(

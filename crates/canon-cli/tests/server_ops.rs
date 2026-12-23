@@ -39,12 +39,11 @@ fn output(o: &Output) -> String {
     )
 }
 
-/// `canon <args> --json` in `repo`; `env` is what a server sets for one caller.
+/// `canon <args>` in `repo`; `env` is what a server sets for one caller.
 fn command(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> Command {
     let mut command = hermetic::canon();
     command
         .args(args)
-        .arg("--json")
         .env_remove("CANON_TOKEN_NAME")
         .env_remove("CANON_CODE_COMMIT")
         .env_remove("CANON_RECORDS_REF")
@@ -55,10 +54,20 @@ fn command(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> Command {
 }
 
 fn run_env(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> (Option<i32>, Value) {
-    let out = command(repo, args, env).output().expect("spawn canon");
+    let out = command(repo, args, env)
+        .arg("--json")
+        .output()
+        .expect("spawn canon");
     let body = serde_json::from_slice(&out.stdout)
         .unwrap_or_else(|e| panic!("{args:?}: not JSON ({e}): {}", output(&out)));
     (out.status.code(), body)
+}
+
+/// What a person reads after a write that succeeds.
+fn printed(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> String {
+    let out = command(repo, args, env).output().expect("spawn canon");
+    assert!(out.status.success(), "{args:?}: {}", output(&out));
+    String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
 /// The answer of a call that succeeds.
@@ -668,7 +677,7 @@ fn guidance(answer: &Value) -> Vec<String> {
         .collect()
 }
 
-/// A server's caller has no folder: along the loop of a change no next step or hint names a file of one to write.
+/// A server's caller has no folder: along the loop of a change no next step, hint or result line names a file of one.
 #[test]
 fn a_server_names_the_calls_that_write_a_text_and_never_its_file() {
     let dir = repo();
@@ -682,8 +691,10 @@ fn a_server_names_the_calls_that_write_a_text_and_never_its_file() {
     };
     let author = ["--actor", "a1", "--session", "a1"];
     let id = ".canon~changes~add-search~brief.md";
+    let mut lines = Vec::new();
 
-    hear(
+    lines.push(printed(
+        r,
         &[
             &[
                 "changes",
@@ -698,7 +709,8 @@ fn a_server_names_the_calls_that_write_a_text_and_never_its_file() {
             &author,
         ]
         .concat(),
-    );
+        &env,
+    ));
     hear(&["status"]);
     hear(&["briefs", "get", "add-search"]);
     let refusal = hear(&["briefs", "check", "add-search"]);
@@ -706,7 +718,16 @@ fn a_server_names_the_calls_that_write_a_text_and_never_its_file() {
 
     let read = hear(&["texts", "get", id]);
     let text = brief("A visitor finds a product by its name.");
-    hear(&save(id, &text, &string(&read["data"]["sha256"]), "a1"));
+    lines.push(printed(
+        r,
+        &save(id, &text, &string(&read["data"]["sha256"]), "a1"),
+        &env,
+    ));
+    lines.push(printed(
+        r,
+        &[&["briefs", "attribute", "add-search"][..], &author].concat(),
+        &env,
+    ));
     hear(&["status"]);
     hear(&["briefs", "get", "add-search"]);
     let change = hear(&["changes", "get", "add-search"]);
@@ -714,19 +735,25 @@ fn a_server_names_the_calls_that_write_a_text_and_never_its_file() {
         "add-search={}",
         string(&change["data"]["brief"]["approvalDigest"])
     );
-    hear(&[
-        "briefs",
-        "approve",
-        "add-search",
-        "--approver",
-        "alice",
-        "--note",
-        "approved as read",
-        "--digest",
-        &digest,
-    ]);
+    // A person's click: a server names no token for it.
+    lines.push(printed(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "add-search",
+            "--approver",
+            "alice",
+            "--note",
+            "approved as read",
+            "--digest",
+            &digest,
+        ],
+        &[("CANON_SERVED", "1")],
+    ));
     hear(&["status"]);
-    hear(
+    lines.push(printed(
+        r,
         &[
             &[
                 "scenarios",
@@ -745,15 +772,21 @@ fn a_server_names_the_calls_that_write_a_text_and_never_its_file() {
             &author,
         ]
         .concat(),
-    );
+        &env,
+    ));
     hear(&["status"]);
     hear(&["gate", "check"]);
 
-    let files: Vec<&String> = said
+    let files: Vec<&str> = said
         .iter()
+        .map(String::as_str)
+        .chain(lines.iter().flat_map(|printed| printed.lines()))
         .filter(|text| text.contains(".canon/"))
         .collect();
     assert!(files.is_empty(), "{files:#?}");
     let way = format!("canon texts put {id} --content");
-    assert!(said.iter().any(|text| text.contains(&way)), "{said:#?}");
+    assert!(
+        said.iter().chain(&lines).any(|text| text.contains(&way)),
+        "{said:#?} {lines:#?}"
+    );
 }

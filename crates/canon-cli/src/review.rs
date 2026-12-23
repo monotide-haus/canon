@@ -747,7 +747,8 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
     for ((location, deduped), (review, _)) in written.iter().zip(&reviews) {
         crate::say!(
             args.json,
-            "{cmd}: wrote {location} ({}) — {}; review id {review_id} of {}",
+            "{cmd}: {} ({}) — {}; review id {review_id} of {}",
+            crate::served::wrote(location),
             if *deduped { "deduped" } else { "new" },
             crate::write_mode::DIRECT,
             review.target()
@@ -1236,8 +1237,8 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     let review_id = review.review_id.map(|id| id.to_string());
     crate::say!(
         args.json,
-        "{COMMAND}: wrote {} ({}) — {}; plan review round {} {} of {} at {digest}; review id {}{}",
-        receipt.location,
+        "{COMMAND}: {} ({}) — {}; plan review round {} {} of {} at {digest}; review id {}{}",
+        crate::served::wrote(&receipt.location),
         if receipt.deduped { "deduped" } else { "new" },
         crate::write_mode::DIRECT,
         args.round,

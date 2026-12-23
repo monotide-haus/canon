@@ -516,12 +516,16 @@ pub fn run_promote_with_options(
             for warning in &warnings {
                 crate::human_err!("canon strategies promote: advisory: {warning}");
             }
+            // On a server the line ends at the strategy: the caller has no file of it.
+            let at = |word: &str| {
+                if crate::served::served() {
+                    String::new()
+                } else {
+                    format!("{word}{}", path.display())
+                }
+            };
             if dry_run {
-                crate::say!(
-                    json,
-                    "[dry-run] would promote {strategy_id} -> {}",
-                    path.display()
-                );
+                crate::say!(json, "[dry-run] would promote {strategy_id}{}", at(" -> "));
                 if blocked {
                     return report_block(
                         decision.as_ref().expect("blocked implies a decision"),
@@ -534,11 +538,11 @@ pub fn run_promote_with_options(
                 crate::json_out::mark_unchanged();
                 crate::say!(
                     json,
-                    "unchanged: {strategy_id} is already promoted at {}; nothing written",
-                    path.display()
+                    "unchanged: {strategy_id} is already promoted{}; nothing written",
+                    at(" at ")
                 );
             } else {
-                crate::say!(json, "promoted {strategy_id} -> {}", path.display());
+                crate::say!(json, "promoted {strategy_id}{}", at(" -> "));
             }
             if json {
                 crate::json_out::data(
