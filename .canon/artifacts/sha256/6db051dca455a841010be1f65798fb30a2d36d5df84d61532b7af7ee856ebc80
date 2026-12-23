@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="nextest-run" tests="8" skipped="0" failures="0" errors="0" uuid="d187fe6a-abd9-43a8-bd3a-7adc71c35e30" timestamp="2026-12-23T02:41:06.407+00:00" time="4.480">
+    <testsuite name="canon-cli::workflows" tests="8" skipped="0" errors="0" failures="0">
+        <testcase name="workflow_branches_02_a_way_back_does_not_excuse_a_branch_that_can_end" classname="canon-cli::workflows" timestamp="2026-12-23T02:41:06.447+00:00" time="1.510" />
+        <testcase name="workflow_branches_03_a_wholly_skippable_branch_passes_and_locks" classname="canon-cli::workflows" timestamp="2026-12-23T02:41:06.447+00:00" time="3.095" />
+        <testcase name="workflow_branches_04_a_loop_and_a_repair_step_that_only_leads_back_pass" classname="canon-cli::workflows" timestamp="2026-12-23T02:41:06.447+00:00" time="3.096" />
+        <testcase name="workflow_branches_01_two_required_branches_are_refused_and_nothing_is_locked" classname="canon-cli::workflows" timestamp="2026-12-23T02:41:06.447+00:00" time="3.172" />
+        <testcase name="workflow_branches_05_required_branches_that_join_later_pass" classname="canon-cli::workflows" timestamp="2026-12-23T02:41:07.982+00:00" time="2.206" />
+        <testcase name="workflow_branches_07_an_extending_workflow_that_makes_a_branch_skippable_passes" classname="canon-cli::workflows" timestamp="2026-12-23T02:41:09.543+00:00" time="0.870" />
+        <testcase name="workflow_branches_08_a_locked_version_is_warned_about_and_stays_in_use" classname="canon-cli::workflows" timestamp="2026-12-23T02:41:09.620+00:00" time="1.035" />
+        <testcase name="workflow_branches_06_an_extending_workflow_that_creates_the_shape_is_refused" classname="canon-cli::workflows" timestamp="2026-12-23T02:41:09.542+00:00" time="1.346" />
+    </testsuite>
+</testsuites>
