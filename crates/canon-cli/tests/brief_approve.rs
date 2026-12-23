@@ -1317,11 +1317,7 @@ fn clone_of_main_after(origin: &Path, approved: &str) -> (TempDir, std::path::Pa
     commit_all(origin);
     git(origin, &["checkout", "-q", "HEAD~1", "--", "canon.yaml"]);
     support::seed_approval_of_061(origin, "add-login", approved, None);
-    std::fs::write(
-        brief_path(origin),
-        brief_with_rollback("Keep the release."),
-    )
-    .unwrap();
+    std::fs::write(brief_path(origin), brief_with_rollback("Keep the release.")).unwrap();
     commit_all(origin);
     let parent = TempDir::new().unwrap();
     git(
@@ -1339,12 +1335,7 @@ fn clone_of_main_after(origin: &Path, approved: &str) -> (TempDir, std::path::Pa
 }
 
 #[cfg(unix)]
-const FETCH_DRAFT: [&str; 4] = [
-    "fetch",
-    "-q",
-    "origin",
-    "+draft:refs/remotes/origin/draft",
-];
+const FETCH_DRAFT: [&str; 4] = ["fetch", "-q", "origin", "+draft:refs/remotes/origin/draft"];
 
 /// The sections `canon.yaml` required in the newest commit that lists the text name what changed, and that commit is the
 /// merge: whether it holds a text of its own or the one of its first parent.
@@ -1366,10 +1357,7 @@ fn a_fetched_merge_judges_a_061_approval_by_the_sections_required_in_the_merge()
         assert!(watch.brief(&clone).0["unrecoverable"].is_string());
 
         git(origin, &["switch", "-q", "draft"]);
-        git(
-            origin,
-            &["merge", "-q", "--no-ff", "--no-commit", "main~1"],
-        );
+        git(origin, &["merge", "-q", "--no-ff", "--no-commit", "main~1"]);
         std::fs::write(brief_path(origin), &approved).unwrap();
         commit_all(origin);
         git(&clone, &FETCH_DRAFT);
