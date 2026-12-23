@@ -4,7 +4,7 @@
 The same code is built and tested once. `check-test-gate.py` (the full suite) and `release-build.py` (the native
 binaries) accept the result of an earlier run when its KEY is the key of the commit at hand:
 
-    build  every tracked file except EXCLUDED["build"]: what the release binaries are made from
+    build  every tracked file except EXCLUDED["build"] (KEPT stays in): what the release binaries are made from
     suite  every tracked file except EXCLUDED["suite"]: what the full suite reads
     tree   git's own tree of the commit: every file, for the tests that read what the suite key leaves out
 
@@ -48,6 +48,8 @@ EXCLUDED: dict[str, tuple[str, ...]] = {
     # The records a release adds after its code is done. `.canon/policy.yaml`, `.canon/vocab/` and whatever else is in `.canon/` stay in the key.
     "suite": (".canon/archive/", ".canon/artifacts/", ".canon/changes/", ".canon/ledger/", ".canon/specs/", "CHANGELOG.md"),
 }
+# Inside a directory left out, and in the key all the same: canon-server compiles the operation list in.
+KEPT: dict[str, tuple[str, ...]] = {"build": ("docs/cli/",), "suite": ()}
 # The test files (crates/*/tests/<name>.rs) that read what the suite key leaves out: the records or CHANGELOG.md. They run in
 # test.yml's `corpus` job for every tree, never by reuse, and the other jobs leave them out. A test that belongs here and
 # is missing turns the `offline` job red (`unread suite`). A name may be a glob: `plans_*_removed` holds that no live file, this
@@ -109,6 +111,8 @@ def corpus_tests(root: pathlib.Path) -> list[str]:
 
 
 def left_out(path: str, kind: str) -> bool:
+    if path.startswith(KEPT[kind]):
+        return False
     return any(path.startswith(entry) if entry.endswith("/") else path == entry for entry in EXCLUDED[kind])
 
 

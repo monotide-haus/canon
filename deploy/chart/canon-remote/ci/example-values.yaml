@@ -1,0 +1,21 @@
+# Every part of the chart switched on: scripts/check-chart.py renders it, and it shows what an installation sets.
+settings:
+  url: https://canon.example.com
+  owners:
+    - {name: acme, code: github-app}
+    - {name: widgets, code: mirror}
+  mirror:
+    url: https://git.example.com
+  githubApp:
+    webhookPath: /_hooks/canon
+  signOn:
+    header: X-Id-Token
+    emailHeader: X-Auth-Email
+    issuer: https://id.example.com
+    audience: canon
+secrets:
+  mirror: {name: canon-code-reader}
+  approvers: {name: canon-approvers}
+  githubApp: {name: canon-github-app}
+backup:
+  storageClassName: other-storage
