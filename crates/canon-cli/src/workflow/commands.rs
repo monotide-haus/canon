@@ -14,16 +14,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use canon_model::files::brief::TouchEntry;
-use canon_model::files::workflow::{ScaleLevel, VerifyMode};
+use canon_model::files::workflow::{EvidenceSpec, ScaleLevel, VerifyMode};
 use canon_model::{
-    ChangeId, RecordKind, SubjectStatus, VerifyVerdict, WorkflowEvent, WorkflowEventKind,
+    ChangeId, RecordKind, SubjectStatus, WorkflowEvent, WorkflowEventId, WorkflowEventKind,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::artifact::ArtifactGateError;
 use super::define::{Definitions, LockState, Problem, Step, LOCK_FILE};
-use super::progress::{StepStatus, WorkflowProgress};
+use super::progress::{Settling, StepStatus, WorkflowProgress};
 use super::record::{Context, Tag, Workflows, TAGGED_KINDS};
 use super::roles::{RoleRule, SeparateGroup};
 use crate::advisory::Tolerance;
@@ -427,11 +427,15 @@ pub struct WorkflowStatusReport {
     /// The retired versions, beside the old events and tags that still name them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub retired: Vec<RetirementView>,
+    /// What writers who did not see each other recorded, where it matters: records of one `seq` of which one replaces the
+    /// other or may rest on it, and verifications of a `done` that does not count, each with the call that settles it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub concurrent: Vec<String>,
 }
 
 impl crate::reports::Report for WorkflowStatusReport {
-    /// 1.1 (0.62): the optional `retired`.
-    const SCHEMA_VERSION: &'static str = "1.1";
+    /// 1.1 (0.62): the optional `retired`. 1.2 (0.63.1): the optional `concurrent`.
+    const SCHEMA_VERSION: &'static str = "1.2";
 }
 
 /// The tagged records of `change`: its findings and change reviews, the evidence of its tasks, and the evidence and
@@ -512,7 +516,8 @@ pub fn summary(workflows: &Workflows<'_>, change: &ChangeId) -> Option<WorkflowS
 pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusReport, CliError> {
     let events = ctx.change_events(change);
     let tags = change_tags(ctx, change);
-    let judge = super::progress::latest_judge(&events);
+    let scale = ctx.defs.scale.as_ref().and_then(|s| s.def.as_ref());
+    let judge = super::progress::latest_judge(&events, scale);
     let level = ctx.level(change)?;
     let brief_wf = brief_workflow_tag(&ctx.repo, change);
     let retirements = super::progress::retirements(&events);
@@ -584,6 +589,7 @@ pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusR
         at: j.envelope.at.to_rfc3339(),
         event: j.event_id.to_string(),
     });
+    let concurrent = super::concurrent::notes(ctx, change, &events);
     Ok(WorkflowStatusReport {
         change: change.as_str().to_string(),
         judgement,
@@ -591,6 +597,7 @@ pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusR
         events,
         tags,
         retired,
+        concurrent,
     })
 }
 
@@ -662,6 +669,9 @@ pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
                 ""
             }
         );
+    }
+    for note in &report.concurrent {
+        println!("  concurrent: {note}");
     }
     0
 }
@@ -1064,400 +1074,330 @@ fn without_evidence(
     )
 }
 
-/// Ledger integrity checks on `workflow_event` records: duplicate `(change_id, seq)`, trigger waiver integrity
-/// (`waived_trigger`), unapproved `skip` of a `skippable: false` step, self-verification (`verify` from the same
-/// actor or session as `done`), cross-role session reuse or missing session under `verify.mode: all`
-/// (`WORKFLOW_VERIFY_SESSION_COLLISION`), missing required evidence on `done`, a `retire` event that retires nothing, and
-/// artifact digest/`requiredKeys`/`schema` re-verification for active settling `done` and `verify` events, except those of
-/// a version in `released` (by change, [`released_versions`]). An event advisory mode let through is judged as a process
-/// problem, and only while it is the step's latest record.
-fn event_integrity_violations(
+/// What `gate check` says of `workflow_event` records: what is wrong with one record by itself (a trigger waiver, a
+/// `retire` event that retires nothing), and what is wrong with the events that settle a step now
+/// ([`super::progress::settling`]): a `skip` of a `skippable: false` step, self-verification (`verify` from the same actor
+/// or session as `done`), cross-role session reuse or a missing session under `verify.mode: all`
+/// (`WORKFLOW_VERIFY_SESSION_COLLISION`), missing required evidence on a `done`, and artifact
+/// digest/`requiredKeys`/`schema` re-verification. A version in `released` (by change, [`released_versions`]) has no
+/// artifact to verify. An event advisory mode let through is judged as a process problem.
+fn event_violations(
     repo: &Path,
-    defs: Option<&Definitions>,
+    defs: &Definitions,
     events: &[WorkflowEvent],
     prefix: &str,
     released: &BTreeMap<String, BTreeSet<String>>,
 ) -> Vec<canon_gate::Violation> {
-    let class = canon_gate::FailureClass::MalformedEvidence;
     let mut out = Vec::new();
-    let mut seen: BTreeMap<(String, u32), String> = BTreeMap::new();
-    for event in events {
-        let key = (event.change_id.as_str().to_string(), event.seq);
-        let id = event.event_id.to_string();
-        match seen.get(&key) {
-            Some(other) if *other != id => out.push(canon_gate::Violation::new(
-                class,
-                format!("workflow_event {}#{}", key.0, key.1),
-                format!("{prefix}two events of change `{}` carry seq {} ({other} and {id}): two checkouts wrote them; keep one and record the other again", key.0, key.1),
-            )),
-            Some(_) => {}
-            None => {
-                seen.insert(key, id);
-            }
-        }
-    }
-    let Some(defs) = defs else {
-        return out;
-    };
-    let mut by_change: BTreeMap<String, Vec<&WorkflowEvent>> = BTreeMap::new();
+    let mut by_change: BTreeMap<&str, Vec<WorkflowEvent>> = BTreeMap::new();
     for event in events {
         by_change
-            .entry(event.change_id.as_str().to_string())
+            .entry(event.change_id.as_str())
             .or_default()
-            .push(event);
+            .push(event.clone());
     }
-    for (change, mut change_events) in by_change {
-        change_events.sort_by_key(|e| e.seq);
-        let owned_events: Vec<WorkflowEvent> = change_events.iter().map(|e| (*e).clone()).collect();
+    for (change, change_events) in by_change {
         let level = defs
             .scale
             .as_ref()
             .and_then(|s| s.def.as_ref())
-            .and_then(|scale| super::progress::judged_level(&owned_events, scale));
-        let mut last_done: BTreeMap<(String, String), (String, Option<String>)> = BTreeMap::new();
-        let mut pass_verifiers: BTreeMap<(String, String), BTreeMap<String, (String, String)>> =
-            BTreeMap::new();
-        let mut active_done_events: BTreeMap<(String, String), &WorkflowEvent> = BTreeMap::new();
-        // The passing verifies that settle each step now, as `workflow::progress` counts them: the latest pass
-        // per workflow role under `verify.mode: all` (an absent role is the empty one), the latest pass otherwise.
-        let mut active_verify_events: BTreeMap<(String, String), BTreeMap<&str, &WorkflowEvent>> =
-            BTreeMap::new();
-        // A skip advisory mode let through (0.62) is judged only while it is the step's latest record.
-        let mut let_through_skips: BTreeMap<(String, String), canon_gate::Violation> =
-            BTreeMap::new();
-        for event in change_events {
-            if event.event == WorkflowEventKind::Retire
-                && !super::progress::well_formed_retirement(event)
-            {
-                out.push(canon_gate::Violation::new(
-                    class,
-                    format!("workflow {change}"),
-                    format!(
-                        "{prefix}workflow_event {} retires `{}` for `{}` without a newer version of the same workflow and a rationale; it retires nothing",
-                        event.event_id,
-                        event.workflow.as_deref().unwrap_or_default(),
-                        event.successor.as_deref().unwrap_or_default()
-                    ),
-                ));
-                continue;
-            }
-            if let Some(trigger_id) = event.waived_trigger.as_deref() {
-                if event.event != WorkflowEventKind::Skip
-                    || event.workflow.is_some()
-                    || event.step.is_some()
-                {
-                    out.push(canon_gate::Violation::new(
-                        class,
-                        format!("workflow {change}:trigger:{trigger_id}"),
-                        format!(
-                            "{prefix}workflow_event {} sets `waived_trigger` `{trigger_id}` with invalid event kind or non-empty workflow/step (WORKFLOW_TRIGGER_WAIVE_INVALID)",
-                            event.event_id
-                        ),
-                    ));
-                    continue;
-                }
-                let Some(trigger) = defs.config.triggers.iter().find(|t| t.id == trigger_id) else {
-                    out.push(canon_gate::Violation::new(
-                        class,
-                        format!("workflow {change}:trigger:{trigger_id}"),
-                        format!(
-                            "{prefix}workflow_event {} waives unknown trigger `{trigger_id}` (WORKFLOW_TRIGGER_UNKNOWN)",
-                            event.event_id
-                        ),
-                    ));
-                    continue;
-                };
-                if trigger.waive_roles.is_empty() {
-                    out.push(canon_gate::Violation::new(
-                        class,
-                        format!("workflow {change}:trigger:{trigger_id}"),
-                        format!(
-                            "{prefix}workflow_event {} waives unwaivable trigger `{trigger_id}` (`waive_roles` is empty) (WORKFLOW_TRIGGER_UNWAIVABLE)",
-                            event.event_id
-                        ),
-                    ));
-                    continue;
-                }
-                let role_ok = event
-                    .workflow_role
-                    .as_deref()
-                    .is_some_and(|r| trigger.waive_roles.iter().any(|allowed| allowed == r));
-                if !role_ok {
-                    out.push(canon_gate::Violation::new(
-                        class,
-                        format!("workflow {change}:trigger:{trigger_id}"),
-                        format!(
-                            "{prefix}workflow_event {} waives trigger `{trigger_id}` with unauthorized role `{}` (allowed: {}) (WORKFLOW_ROLE_MISMATCH)",
-                            event.event_id,
-                            event.workflow_role.as_deref().unwrap_or("<none>"),
-                            trigger.waive_roles.join(", ")
-                        ),
-                    ));
-                    continue;
-                }
-                if event
-                    .rationale
-                    .as_deref()
-                    .map(str::trim)
-                    .is_none_or(str::is_empty)
-                {
-                    out.push(canon_gate::Violation::new(
-                        class,
-                        format!("workflow {change}:trigger:{trigger_id}"),
-                        format!(
-                            "{prefix}workflow_event {} waives trigger `{trigger_id}` with a blank rationale",
-                            event.event_id
-                        ),
-                    ));
-                }
-                continue;
-            }
-            let (Some(workflow), Some(step_id)) =
-                (event.workflow.as_deref(), event.step.as_deref())
-            else {
-                continue;
-            };
-            let Some(effective) = defs.effective.get(workflow) else {
-                continue;
-            };
-            let Some(step) = effective.steps.iter().find(|s| s.id == step_id) else {
-                continue;
-            };
+            .and_then(|scale| super::progress::judged_level(&change_events, scale));
+        for event in &change_events {
+            record_violations(defs, change, event, prefix, &mut out);
+        }
+        let released = released.get(change);
+        let workflows: BTreeSet<&str> = change_events
+            .iter()
+            .filter_map(|e| e.workflow.as_deref())
+            .collect();
+        for effective in workflows
+            .into_iter()
+            .filter_map(|workflow| defs.effective.get(workflow))
+        {
             let selection = super::progress::selected(effective, level);
-            let step_key = (workflow.to_string(), step_id.to_string());
-            match event.event {
-                WorkflowEventKind::Done => {
-                    if step.evidence.required
-                        && lacks_evidence(event)
-                        && !let_through(event, NO_EVIDENCE)
-                    {
-                        out.push(canon_gate::Violation::new(
-                            class,
-                            format!("workflow {change}:{workflow}:{step_id}"),
-                            without_evidence(prefix, event, workflow, step_id, "marks", "done "),
-                        ));
-                    }
-                    let_through_skips.remove(&step_key);
-                    last_done.insert(
-                        step_key.clone(),
-                        (
-                            event.envelope.actor.agent_id.clone(),
-                            event
-                                .envelope
-                                .actor
-                                .session_id
-                                .as_ref()
-                                .map(ToString::to_string),
-                        ),
-                    );
-                    pass_verifiers.remove(&step_key);
-                    active_done_events.insert(step_key.clone(), event);
-                    active_verify_events.remove(&step_key);
-                }
-                WorkflowEventKind::Skip => {
-                    let_through_skips.remove(&step_key);
-                    if !step.skippable && selection.contains(step_id) {
-                        let violation = canon_gate::Violation::new(
-                            class,
-                            format!("workflow {change}:{workflow}:{step_id}"),
-                            format!("{prefix}workflow_event {} skips non-skippable step `{step_id}` of `{workflow}` (WORKFLOW_STEP_NOT_SKIPPABLE)", event.event_id),
-                        );
-                        if let_through(event, NOT_SKIPPABLE) {
-                            let_through_skips.insert(step_key.clone(), violation.process());
-                        } else {
-                            out.push(violation);
-                        }
-                    }
-                    last_done.remove(&step_key);
-                    pass_verifiers.remove(&step_key);
-                    active_done_events.remove(&step_key);
-                    active_verify_events.remove(&step_key);
-                }
-                WorkflowEventKind::Verify if event.verdict == Some(VerifyVerdict::Pass) => {
-                    let independent = step.verify.as_ref().is_none_or(|v| v.independent);
-                    let verify_session = event
-                        .envelope
-                        .actor
-                        .session_id
-                        .as_ref()
-                        .map(ToString::to_string);
-                    if independent {
-                        if let Some((done_actor, done_session)) = last_done.get(&step_key) {
-                            let verify_actor = &event.envelope.actor.agent_id;
-                            let same_actor = verify_actor == done_actor;
-                            let same_session =
-                                verify_session.is_some() && verify_session == *done_session;
-                            if same_actor || same_session {
-                                out.push(canon_gate::Violation::new(
-                                    class,
-                                    format!("workflow {change}:{workflow}:{step_id}"),
-                                    format!("{prefix}workflow_event {} verifies `{step_id}` of `{workflow}` from the same actor or session that marked it done (WORKFLOW_SELF_VERIFY)", event.event_id),
-                                ));
-                            }
-                        }
-                        if step.verify_mode() == VerifyMode::All {
-                            match &verify_session {
-                                None => {
-                                    out.push(canon_gate::Violation::new(
-                                        class,
-                                        format!("workflow {change}:{workflow}:{step_id}"),
-                                        format!("{prefix}workflow_event {} verifies `{step_id}` of `{workflow}` under `verify.mode: all` without an actor `session_id` (WORKFLOW_VERIFY_SESSION_COLLISION)", event.event_id),
-                                    ));
-                                }
-                                Some(sess) => {
-                                    let role = event
-                                        .workflow_role
-                                        .as_deref()
-                                        .unwrap_or_default()
-                                        .to_string();
-                                    let entry = pass_verifiers.entry(step_key.clone()).or_default();
-                                    for (other_role, (other_ev, other_sess)) in entry.iter() {
-                                        if *other_role != role && other_sess == sess {
-                                            out.push(canon_gate::Violation::new(
-                                                class,
-                                                format!("workflow {change}:{workflow}:{step_id}"),
-                                                format!("{prefix}workflow_event {} verifies `{step_id}` of `{workflow}` for role `{role}` using the same session `{sess}` as role `{other_role}` ({other_ev}) (WORKFLOW_VERIFY_SESSION_COLLISION)", event.event_id),
-                                            ));
-                                        }
-                                    }
-                                    entry.insert(role, (event.event_id.to_string(), sess.clone()));
-                                }
-                            }
-                        }
-                    }
-                    let seat = if step.verify_mode() == VerifyMode::All {
-                        event.workflow_role.as_deref().unwrap_or_default()
-                    } else {
-                        ""
-                    };
-                    active_verify_events
-                        .entry(step_key)
-                        .or_default()
-                        .insert(seat, event);
-                }
-                WorkflowEventKind::Verify => {
-                    last_done.remove(&step_key);
-                    pass_verifiers.remove(&step_key);
-                    active_done_events.remove(&step_key);
-                    active_verify_events.remove(&step_key);
-                }
-                WorkflowEventKind::Judge | WorkflowEventKind::Retire => {}
-            }
-        }
-        // A version the change released asks for nothing, and takes no record that could answer.
-        let released = released.get(&change);
-        let is_released =
-            |workflow: &str| released.is_some_and(|versions| versions.contains(workflow));
-        out.extend(
-            let_through_skips
-                .into_iter()
-                .filter(|((workflow, _), _)| !is_released(workflow))
-                .map(|(_, violation)| violation),
-        );
-        // Re-verify active settling artifact evidence on disk (0.59 F3).
-        for ((workflow, step_id), done_event) in active_done_events {
-            let Some(step) = defs.effective.get(&workflow).and_then(|e| e.step(&step_id)) else {
-                continue;
-            };
-            // As the skips above: a `done` let through without its evidence has no artifact to verify.
-            if step.evidence.required
-                && lacks_evidence(done_event)
-                && let_through(done_event, NO_EVIDENCE)
-            {
-                if !is_released(&workflow) {
-                    out.push(
-                        canon_gate::Violation::new(
-                            class,
-                            format!("workflow {change}:{workflow}:{step_id}"),
-                            without_evidence(
-                                prefix, done_event, &workflow, &step_id, "marks", "done ",
-                            ),
-                        )
-                        .process(),
-                    );
-                }
-                continue;
-            }
-            if step.evidence.kind == "artifact"
-                && (step.evidence.required || done_event.evidence.is_some())
-                && !is_released(&workflow)
-            {
-                if let Err(err) = super::artifact::verify_at_gate(
+            for settled in super::progress::settling(effective, &change_events) {
+                let standing = Standing {
                     repo,
-                    done_event.evidence.as_deref(),
-                    done_event.evidence_digest.as_deref(),
-                    &step.evidence.required_keys,
-                    defs.evidence_schema(&step.evidence),
-                ) {
-                    let (vc, msg) = match err {
-                        ArtifactGateError::Stale(m) => (canon_gate::FailureClass::StaleEvidence, m),
-                        ArtifactGateError::Malformed(m) => {
-                            (canon_gate::FailureClass::MalformedEvidence, m)
-                        }
-                    };
-                    out.push(canon_gate::Violation::new(
-                        vc,
-                        format!("workflow {change}:{workflow}:{step_id}"),
-                        format!("{prefix}workflow_event {}: {msg}", done_event.event_id),
-                    ));
-                }
-            }
-        }
-        for ((workflow, step_id), verify_events) in active_verify_events {
-            let Some(verify_ev) = defs
-                .effective
-                .get(&workflow)
-                .and_then(|e| e.step(&step_id))
-                .and_then(|s| s.verify.as_ref())
-                .and_then(|v| v.evidence.as_ref())
-            else {
-                continue;
-            };
-            if is_released(&workflow) {
-                continue;
-            }
-            for ve in verify_events.into_values() {
-                if verify_ev.required && lacks_evidence(ve) && let_through(ve, NO_EVIDENCE) {
-                    out.push(
-                        canon_gate::Violation::new(
-                            class,
-                            format!("workflow {change}:{workflow}:{step_id}"),
-                            without_evidence(prefix, ve, &workflow, &step_id, "verifies", ""),
-                        )
-                        .process(),
-                    );
-                    continue;
-                }
-                if verify_ev.kind != "artifact" {
-                    continue;
-                }
-                if verify_ev.required || ve.evidence.is_some() {
-                    if let Err(err) = super::artifact::verify_at_gate(
-                        repo,
-                        ve.evidence.as_deref(),
-                        ve.evidence_digest.as_deref(),
-                        &verify_ev.required_keys,
-                        defs.evidence_schema(verify_ev),
-                    ) {
-                        let (vc, msg) = match err {
-                            ArtifactGateError::Stale(m) => {
-                                (canon_gate::FailureClass::StaleEvidence, m)
-                            }
-                            ArtifactGateError::Malformed(m) => {
-                                (canon_gate::FailureClass::MalformedEvidence, m)
-                            }
-                        };
-                        out.push(canon_gate::Violation::new(
-                            vc,
-                            format!("workflow {change}:{workflow}:{step_id}"),
-                            format!("{prefix}workflow_event {}: {msg}", ve.event_id),
-                        ));
+                    defs,
+                    prefix,
+                    released: released
+                        .is_some_and(|versions| versions.contains(&effective.workflow)),
+                    workflow: &effective.workflow,
+                    subject: format!(
+                        "workflow {change}:{}:{}",
+                        effective.workflow, settled.step.id
+                    ),
+                };
+                if settled.event.event == WorkflowEventKind::Skip {
+                    if selection.contains(&settled.step.id) {
+                        standing.skip(&settled, &mut out);
                     }
+                } else {
+                    standing.done(&settled, &mut out);
+                    standing.independence(&settled, &mut out);
+                    standing.pass_evidence(&settled, &mut out);
                 }
             }
         }
     }
     out
+}
+
+/// What is wrong with one record whatever the other events say: a `retire` that retires nothing, a trigger waiver that
+/// waives nothing it may.
+fn record_violations(
+    defs: &Definitions,
+    change: &str,
+    event: &WorkflowEvent,
+    prefix: &str,
+    out: &mut Vec<canon_gate::Violation>,
+) {
+    let mut report = |subject: String, detail: String| {
+        out.push(canon_gate::Violation::new(
+            canon_gate::FailureClass::MalformedEvidence,
+            subject,
+            format!("{prefix}workflow_event {} {detail}", event.event_id),
+        ));
+    };
+    if event.event == WorkflowEventKind::Retire && !super::progress::well_formed_retirement(event) {
+        report(
+            format!("workflow {change}"),
+            format!(
+                "retires `{}` for `{}` without a newer version of the same workflow and a rationale; it retires nothing",
+                event.workflow.as_deref().unwrap_or_default(),
+                event.successor.as_deref().unwrap_or_default()
+            ),
+        );
+        return;
+    }
+    let Some(trigger_id) = event.waived_trigger.as_deref() else {
+        return;
+    };
+    let subject = format!("workflow {change}:trigger:{trigger_id}");
+    if event.event != WorkflowEventKind::Skip || event.workflow.is_some() || event.step.is_some() {
+        return report(
+            subject,
+            format!("sets `waived_trigger` `{trigger_id}` with invalid event kind or non-empty workflow/step (WORKFLOW_TRIGGER_WAIVE_INVALID)"),
+        );
+    }
+    let Some(trigger) = defs.config.triggers.iter().find(|t| t.id == trigger_id) else {
+        return report(
+            subject,
+            format!("waives unknown trigger `{trigger_id}` (WORKFLOW_TRIGGER_UNKNOWN)"),
+        );
+    };
+    if trigger.waive_roles.is_empty() {
+        return report(
+            subject,
+            format!("waives unwaivable trigger `{trigger_id}` (`waive_roles` is empty) (WORKFLOW_TRIGGER_UNWAIVABLE)"),
+        );
+    }
+    let role = event.workflow_role.as_deref();
+    if !role.is_some_and(|r| trigger.waive_roles.iter().any(|allowed| allowed == r)) {
+        return report(
+            subject,
+            format!(
+                "waives trigger `{trigger_id}` with unauthorized role `{}` (allowed: {}) (WORKFLOW_ROLE_MISMATCH)",
+                role.unwrap_or("<none>"),
+                trigger.waive_roles.join(", ")
+            ),
+        );
+    }
+    if event
+        .rationale
+        .as_deref()
+        .map(str::trim)
+        .is_none_or(str::is_empty)
+    {
+        report(
+            subject,
+            format!("waives trigger `{trigger_id}` with a blank rationale"),
+        );
+    }
+}
+
+/// The events that settle one step now, as the gate judges them.
+struct Standing<'a> {
+    repo: &'a Path,
+    defs: &'a Definitions,
+    prefix: &'a str,
+    /// The change released the version: it asks for nothing, and takes no record that could answer.
+    released: bool,
+    workflow: &'a str,
+    /// `workflow <change>:<workflow>:<step>`.
+    subject: String,
+}
+
+impl Standing<'_> {
+    fn violation(&self, detail: String) -> canon_gate::Violation {
+        canon_gate::Violation::new(
+            canon_gate::FailureClass::MalformedEvidence,
+            self.subject.clone(),
+            detail,
+        )
+    }
+
+    /// A process problem of a released version is not said.
+    fn process(&self, detail: String, out: &mut Vec<canon_gate::Violation>) {
+        if !self.released {
+            out.push(self.violation(detail).process());
+        }
+    }
+
+    fn skip(&self, settled: &Settling<'_>, out: &mut Vec<canon_gate::Violation>) {
+        let (step, event) = (settled.step, settled.event);
+        if step.skippable {
+            return;
+        }
+        let detail = format!("{}workflow_event {} skips non-skippable step `{}` of `{}` (WORKFLOW_STEP_NOT_SKIPPABLE)", self.prefix, event.event_id, step.id, self.workflow);
+        if let_through(event, NOT_SKIPPABLE) {
+            self.process(detail, out);
+        } else {
+            out.push(self.violation(detail));
+        }
+    }
+
+    /// The evidence of the `done`: present where required, and its artifact as it was recorded (0.59 F3).
+    fn done(&self, settled: &Settling<'_>, out: &mut Vec<canon_gate::Violation>) {
+        let (step, event) = (settled.step, settled.event);
+        let lacking = step.evidence.required && lacks_evidence(event);
+        // a `done` let through without its evidence has no artifact to verify
+        let passed = lacking && let_through(event, NO_EVIDENCE);
+        if lacking {
+            let detail = without_evidence(
+                self.prefix,
+                event,
+                self.workflow,
+                &step.id,
+                "marks",
+                "done ",
+            );
+            if passed {
+                self.process(detail, out);
+            } else {
+                out.push(self.violation(detail));
+            }
+        }
+        if !passed && (step.evidence.required || event.evidence.is_some()) {
+            self.artifact(event, &step.evidence, out);
+        }
+    }
+
+    /// Each counted pass comes from another writer than the `done` and, under `verify.mode: all`, each role's from its
+    /// own session.
+    fn independence(&self, settled: &Settling<'_>, out: &mut Vec<canon_gate::Violation>) {
+        let step = settled.step;
+        if !step.verify.as_ref().is_none_or(|v| v.independent) {
+            return;
+        }
+        let (prefix, workflow, id) = (self.prefix, self.workflow, &step.id);
+        let doer = &settled.event.envelope.actor;
+        let mut sessions: Vec<(&str, &str, WorkflowEventId)> = Vec::new();
+        for pass in &settled.passes {
+            let writer = &pass.envelope.actor;
+            let session = writer
+                .session_id
+                .as_ref()
+                .map(canon_model::SessionId::as_str);
+            if writer.agent_id == doer.agent_id
+                || (session.is_some() && writer.session_id == doer.session_id)
+            {
+                out.push(self.violation(format!("{prefix}workflow_event {} verifies `{id}` of `{workflow}` from the same actor or session that marked it done (WORKFLOW_SELF_VERIFY)", pass.event_id)));
+            }
+            if step.verify_mode() != VerifyMode::All {
+                continue;
+            }
+            let Some(session) = session else {
+                out.push(self.violation(format!("{prefix}workflow_event {} verifies `{id}` of `{workflow}` under `verify.mode: all` without an actor `session_id` (WORKFLOW_VERIFY_SESSION_COLLISION)", pass.event_id)));
+                continue;
+            };
+            let role = pass.workflow_role.as_deref().unwrap_or_default();
+            for (other_role, _, other) in
+                sessions.iter().filter(|(other_role, other_session, _)| {
+                    *other_role != role && *other_session == session
+                })
+            {
+                out.push(self.violation(format!("{prefix}workflow_event {} verifies `{id}` of `{workflow}` for role `{role}` using the same session `{session}` as role `{other_role}` ({other}) (WORKFLOW_VERIFY_SESSION_COLLISION)", pass.event_id)));
+            }
+            sessions.push((role, session, pass.event_id));
+        }
+    }
+
+    /// The evidence of the counted passes.
+    fn pass_evidence(&self, settled: &Settling<'_>, out: &mut Vec<canon_gate::Violation>) {
+        let step = settled.step;
+        let Some(spec) = step.verify.as_ref().and_then(|v| v.evidence.as_ref()) else {
+            return;
+        };
+        if self.released {
+            return;
+        }
+        for pass in &settled.passes {
+            if spec.required && lacks_evidence(pass) && let_through(pass, NO_EVIDENCE) {
+                let detail =
+                    without_evidence(self.prefix, pass, self.workflow, &step.id, "verifies", "");
+                self.process(detail, out);
+            } else if spec.required || pass.evidence.is_some() {
+                self.artifact(pass, spec, out);
+            }
+        }
+    }
+
+    fn artifact(
+        &self,
+        event: &WorkflowEvent,
+        spec: &EvidenceSpec,
+        out: &mut Vec<canon_gate::Violation>,
+    ) {
+        if spec.kind != "artifact" || self.released {
+            return;
+        }
+        let Err(err) = super::artifact::verify_at_gate(
+            self.repo,
+            event.evidence.as_deref(),
+            event.evidence_digest.as_deref(),
+            &spec.required_keys,
+            self.defs.evidence_schema(spec),
+        ) else {
+            return;
+        };
+        let (class, message) = match err {
+            ArtifactGateError::Stale(m) => (canon_gate::FailureClass::StaleEvidence, m),
+            ArtifactGateError::Malformed(m) => (canon_gate::FailureClass::MalformedEvidence, m),
+        };
+        out.push(canon_gate::Violation::new(
+            class,
+            self.subject.clone(),
+            format!(
+                "{}workflow_event {}: {message}",
+                self.prefix, event.event_id
+            ),
+        ));
+    }
+}
+
+/// What `gate check` says without failing of the records of writers who did not see each other
+/// ([`super::concurrent`]), for every change that is not closed.
+pub fn concurrent_notes(repo: &Path, gate_ctx: &canon_gate::GateContext) -> Vec<String> {
+    let records = gate_ctx.records();
+    // events that cannot be read are a violation of the gate's own, said there
+    let Ok(events) = super::record::read_events(repo, records) else {
+        return Vec::new();
+    };
+    if !super::concurrent::possible(&events) {
+        return Vec::new();
+    }
+    let Ok(defs) = Definitions::load(repo) else {
+        return Vec::new();
+    };
+    let flows = FlowChangesIndex::lazy();
+    let ctx = Context::new(repo, defs, events, records, &flows);
+    let changes: BTreeSet<&ChangeId> = ctx.events.iter().map(|e| &e.change_id).collect();
+    changes
+        .into_iter()
+        .filter(|change| !gate_ctx.set_aside.is_closed(change))
+        .flat_map(|change| super::concurrent::notes(&ctx, change, &ctx.change_events(change)))
+        .collect()
 }
 
 /// Completion checks for one active `change`: when `require_unconditional` is true (a `verifying → shipped` move),
@@ -1525,7 +1465,7 @@ fn change_completion_violations(
     if !require_unconditional && !has_activity {
         return out;
     }
-    let judge = super::progress::latest_judge(&events);
+    let judge = super::progress::latest_judge(&events, None);
     let missing_scale =
         ctx.defs.config.required && ctx.defs.config.scale.is_some() && judge.is_none();
     if missing_scale {
@@ -1743,9 +1683,9 @@ pub fn ship_violations(
         .cloned()
         .collect();
     let released = released_versions(wf_ctx, &BTreeMap::new());
-    out.extend(event_integrity_violations(
+    out.extend(event_violations(
         repo,
-        Some(&wf_ctx.defs),
+        &wf_ctx.defs,
         &judged_events,
         prefix,
         &released,
@@ -2115,21 +2055,22 @@ pub fn gate_violations_with_scope(
     let config = match super::define::config(repo) {
         Ok(config) => config,
         Err(error) => {
-            let mut out = event_integrity_violations(repo, None, &events, "", &BTreeMap::new());
-            out.push(canon_gate::Violation::new(
-                class,
-                "workflows",
-                format!(
-                    "the workflow configuration cannot be read: {}",
-                    error.message()
-                ),
-            ));
-            return (out, Vec::new());
+            return (
+                vec![canon_gate::Violation::new(
+                    class,
+                    "workflows",
+                    format!(
+                        "the workflow configuration cannot be read: {}",
+                        error.message()
+                    ),
+                )],
+                Vec::new(),
+            );
         }
     };
     if config.root.is_none() && config.triggers.is_empty() && named.is_empty() && scales.is_empty()
     {
-        let mut out = event_integrity_violations(repo, None, &events, "", &BTreeMap::new());
+        let mut out = Vec::new();
         if let Some(change) = explicit_change {
             if !change_exists_in_repo(repo, records, change) {
                 out.push(canon_gate::Violation::new(
@@ -2147,16 +2088,17 @@ pub fn gate_violations_with_scope(
     let defs = match Definitions::load(repo) {
         Ok(defs) => defs,
         Err(error) => {
-            let mut out = event_integrity_violations(repo, None, &events, "", &BTreeMap::new());
-            out.push(canon_gate::Violation::new(
-                class,
-                "workflows",
-                format!(
-                    "the workflow definitions cannot be read: {}",
-                    error.message()
-                ),
-            ));
-            return (out, Vec::new());
+            return (
+                vec![canon_gate::Violation::new(
+                    class,
+                    "workflows",
+                    format!(
+                        "the workflow definitions cannot be read: {}",
+                        error.message()
+                    ),
+                )],
+                Vec::new(),
+            );
         }
     };
     let mut out = definition_and_lock_violations(&defs, &named, &scales, "");
@@ -2227,9 +2169,9 @@ pub fn gate_violations_with_scope(
                 .or_insert_with(|| (false, BTreeSet::new()));
         }
         let released = released_versions(&wf_ctx, &demands.asked);
-        out.extend(event_integrity_violations(
+        out.extend(event_violations(
             repo,
-            Some(&wf_ctx.defs),
+            &wf_ctx.defs,
             &wf_ctx.events,
             "",
             &released,
@@ -2259,13 +2201,7 @@ pub fn gate_violations_with_scope(
             out.extend(found);
         }
     } else {
-        out.extend(event_integrity_violations(
-            repo,
-            Some(&defs),
-            &events,
-            "",
-            &BTreeMap::new(),
-        ));
+        out.extend(event_violations(repo, &defs, &events, "", &BTreeMap::new()));
     }
     (out, waived)
 }

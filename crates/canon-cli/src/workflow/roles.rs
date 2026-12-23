@@ -470,7 +470,7 @@ impl Held<'_> {
             {
                 self.place() > other.place()
             }
-            _ => self.event.seq > other.event.seq,
+            _ => super::progress::order(self.event) > super::progress::order(other.event),
         }
     }
 }
@@ -839,9 +839,15 @@ fn listing(rules: &[&RoleRule]) -> String {
         .join(" and ")
 }
 
-/// The command that records `event` as `role` from a writer that fits `rules`: the event's own call with another
-/// `--as`, `--actor` and `--session`. The canon role it declared is kept where the rules allow it.
-fn command(rules: &Rules, event: &WorkflowEvent, role: &str, from: Option<&str>) -> String {
+/// The command that records `event` again as `role` (empty where it names none) from a writer that fits `rules`: the
+/// event's own call with another `--as`, `--actor` and `--session`. The canon role it declared is kept where the rules
+/// allow it.
+pub(crate) fn command(
+    rules: &Rules,
+    event: &WorkflowEvent,
+    role: &str,
+    from: Option<&str>,
+) -> String {
     let declared = event.envelope.actor.role.as_ref().map(RoleId::as_str);
     let canon_role = match rules.canon_roles(role) {
         Some(allowed) => declared
@@ -852,10 +858,10 @@ fn command(rules: &Rules, event: &WorkflowEvent, role: &str, from: Option<&str>)
             .filter(|name| is_canon_role(name))
             .map(str::to_string),
     };
-    let verb = if event.event == WorkflowEventKind::Verify {
-        "verify"
-    } else {
-        "done"
+    let verb = match event.event {
+        WorkflowEventKind::Verify => "verify",
+        WorkflowEventKind::Skip => "skip",
+        _ => "done",
     };
     let mut call = format!(
         "canon workflows {verb} {} --workflow {} --step {}",
@@ -869,15 +875,22 @@ fn command(rules: &Rules, event: &WorkflowEvent, role: &str, from: Option<&str>)
     if let Some(evidence) = &event.evidence {
         call.push_str(&format!(" --evidence {}", quote(evidence)));
     }
+    if let Some(rationale) = &event.rationale {
+        call.push_str(&format!(" --rationale {}", quote(rationale)));
+    }
     if let Some(from) = from {
         call.push_str(&format!(" --from {from}"));
     }
-    call.push_str(&format!(" --workflow-role {}", quote(role)));
+    let mut who = String::new();
+    if !role.is_empty() {
+        call.push_str(&format!(" --workflow-role {}", quote(role)));
+        who = format!("{role} ");
+    }
     if let Some(canon_role) = canon_role {
         call.push_str(&format!(" --as {canon_role}"));
     }
     call.push_str(&format!(
-        " --actor <{role} actor id> --session <{role} session id>"
+        " --actor <{who}actor id> --session <{who}session id>"
     ));
     call
 }
@@ -885,7 +898,7 @@ fn command(rules: &Rules, event: &WorkflowEvent, role: &str, from: Option<&str>)
 /// The `done` that settles the handing step of `from` now: what a new `done` may name with `--from`. `events` are those of
 /// the change judged, which `ctx` may not hold in full yet. `None` when nothing settles it; a later `done` of the
 /// receiving step needs no `--from`.
-fn current_handing(
+pub(crate) fn current_handing(
     ctx: &Context<'_>,
     events: &[WorkflowEvent],
     from: &WorkflowEventId,
@@ -947,7 +960,7 @@ pub fn violations(
     let mut out = Vec::new();
     let none = BTreeSet::new();
     for (change, mut events) in by_change {
-        events.sort_by_key(|event| event.seq);
+        events.sort_by_key(|event| super::progress::order(event));
         let released = released.get(change.as_str()).unwrap_or(&none);
         let Some(judged) = Judged::of(&ctx.defs, &events, released) else {
             continue;

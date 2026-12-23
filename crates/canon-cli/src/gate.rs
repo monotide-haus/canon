@@ -126,7 +126,7 @@ pub struct GateViolation<'a> {
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateAdvisory {
-    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off` or `advisory_records`.
+    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records` or `concurrent_events`.
     pub kind: String,
     pub message: String,
     pub items: Vec<String>,
@@ -527,6 +527,19 @@ pub fn run_check(
         );
         crate::say_raw!(json, "\nadvisory: {message}\n");
         advisories.push(advisory("advisory_records", message, Vec::new()));
+    }
+    let concurrent = crate::workflow::commands::concurrent_notes(&repo, &gate_context);
+    if !concurrent.is_empty() {
+        let message = format!(
+            "{} record(s) written by writers who did not see each other, to read over; none fails the gate",
+            concurrent.len()
+        );
+        let lines: String = concurrent
+            .iter()
+            .map(|note| format!("  {note}\n"))
+            .collect();
+        crate::say_raw!(json, "\nadvisory: {message}\n{lines}");
+        advisories.push(advisory("concurrent_events", message, concurrent));
     }
     if let Some(count) = canon_gate::spec_coverage::coverage_off_scenarios(&gate_context) {
         crate::say_raw!(json, "{}", format_coverage_off_advisory(count));

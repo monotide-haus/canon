@@ -4,11 +4,19 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ## 0.63.1 (unreleased)
 
+A delegated approval waits for every open blocker, a context pack and a test run say what they left out, and two clones that each record a step and merge get one reading, so a merge that did no harm turns no gate red.
+
 ### Changed
 
 - A delegated approval waits for every open blocker of every plan review of the change, also of one that read an older text of the brief, and of an archived one (`canon-0-63-1-open-blockers`, #370). It counted only the reviews of the text as it is now. Fix what each names and close it (`canon findings close <id> --disposition fixed`, which the author may do for its own brief, as before), or a reviewer closes it as rejected. A person's approval is not held.
 - A context pack reads the git objects a checkout borrows in `GIT_ALTERNATE_OBJECT_DIRECTORIES`, and names in `repo.unread` (and in the text answer) each changed file git could not read, with git's message less machine paths and secrets (`canon-0-63-1-pack-says-unread`, #409). Such a tree is not recorded as clean; the pack is made and a run starts. The state digest of a tree with uncommitted changes differs once from an earlier release's. 0.62 reports a pack that carries `repo.unread` as changed.
 - `evidence add-all` lists in `unnamed` (and the ten furthest behind in the text answer) the scenarios of the project that hold evidence and that no case of its reports named, each with how many commits HEAD is past its latest evidence; retired and superseded scenarios are left out, and git is asked once (`canon-0-63-1-unnamed-scenarios`, #222). Nothing new is refused.
+- `canon gate check` no longer fails on two events of one change with one sequence number. Every clone reads them in one order: verifications and first settlements before what settles a step anew, a skip before a done, then the time written and the event id. What was recorded beside a new round of an earlier step is reopened by it.
+- Where one of two such records replaces the other (one step settled twice, or two scale judgements, of which the heavier level counts), `canon workflows status` lists both writers, which record counts and the call that records the other (`data.concurrent`, `schemaVersion` 1.2), and `canon gate check` says it in an advisory (`concurrent_events`).
+- A new `verify` names the `done` its writer read (`verifies`) and counts for that `done` alone. Earlier ones name none and count as before.
+- `canon gate check` judges evidence, independence, sessions and roles only on the events that count now, so an event reopened or replaced since no longer fails it.
+- One case that passed now fails: a step recorded `done` in one clone and, with a lower number, `done` and verified in another, where the verification has the highest number of the three. The `done` with the higher number counts and was never verified; `canon workflows status` names the call that verifies it.
+- An older canon reads the new records, ignores `verifies` and still fails equal numbers, so upgrade every checkout and CI together.
 
 ## 0.62.3 (2026-12-24)
 

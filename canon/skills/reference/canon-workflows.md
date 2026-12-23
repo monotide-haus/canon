@@ -161,10 +161,14 @@ schema --errors` lists them). All are refusals (exit 2, not retryable); `WORKFLO
 - A `done`, `skip` or `verify`, or a tag of evidence, a review or a finding, for a version the change retired:
   `WORKFLOW_RETIRED`, a reason of `WORKFLOW_RETIRE_CONFLICT`.
 
-`canon gate check` fails when a record names a version missing from the lock or from the tree, when two events of one
-change carry the same sequence number (two checkouts), and when a change it judges has a step of a followed workflow
-that is not done, skipped or not selected. When no event of that workflow touches the step and a followed workflow
-inherits it unchanged, the message ends with `; or record it under <id>@<version>` (the nearest such workflow).
+`canon gate check` fails when a record names a version missing from the lock or from the tree, and when a change it
+judges has a step of a followed workflow that is not done, skipped or not selected. When no event of that workflow
+touches the step and a followed workflow inherits it unchanged, the message ends with
+`; or record it under <id>@<version>` (the nearest such workflow).
+
+Its rules on a step's events (evidence, independence, sessions, `roles` and `separate`) read only the events that count
+now: an event that was reopened or replaced since is not judged. A rule about one record, such as a waiver or a
+retirement, applies to every such record.
 
 It also fails, like the move to `shipped`, when an event that settles a step now breaks a rule of `roles` or `separate`;
 a dropped or deferred change is not judged by them. The message names the events and the command that replaces one:
@@ -247,6 +251,16 @@ canon workflows retire add-login add-cart --workflow delivery@1.3.0 --successor 
 - Progress is computed from a change's `workflow_event` records in `seq` order. A `done` or `skip` of a step that was
   settled before reopens every step reachable from it along `next` that was settled after the step's previous
   settlement; a `fail` verification reopens the step and the steps settled after its `done` the same way.
+- `seq` is one past the highest the writer saw, so writers in two clones may take the same one, and every clone reads the
+  events in one order. Inside one `seq`: verifications and first settlements come before what settles a step anew, and a
+  `skip` before a `done`; then the time written and the event id. What was recorded beside a new round of an earlier step
+  is therefore reopened by it. Of two scale judgements of one `seq` the heavier level counts.
+- A `verify` names the `done` its writer read and counts only while that `done` is the step's current one. One written
+  before 0.63.1 names none and counts for the current `done`.
+- Where one record replaces the other (one step settled twice with one `seq`, two judgements), `canon workflows status`
+  lists both writers, which record counts and the call that records the other instead (`data.concurrent`). It lists a
+  verification that read another `done` while the step waits, and two dependent steps both settled anew with one `seq`.
+  `canon gate check` says the same in an advisory (`concurrent_events`). Neither fails.
 - A workflow that extends another covers the parent's steps it inherits unchanged (the step was last defined by the
   parent or one of its ancestors). When the parent's own events hold no `done`, `skip` or `verify` of a step, the step
   counts for the parent once a workflow with events on the change, whose `extends` chain holds that exact parent

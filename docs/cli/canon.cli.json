@@ -21617,7 +21617,7 @@
                 "type": "array"
               },
               "kind": {
-                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off` or `advisory_records`.",
+                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records` or `concurrent_events`.",
                 "type": "string"
               },
               "message": {
@@ -29484,6 +29484,9 @@
               },
               "verification": {
                 "description": "a member of the records of: evidence"
+              },
+              "verifies": {
+                "description": "a member of the records of: workflow_event"
               },
               "waived_trigger": {
                 "description": "a member of the records of: workflow_event"
@@ -48958,7 +48961,7 @@
             "type": "object"
           },
           "WorkflowEvent": {
-            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
             "properties": {
               "activity": {
                 "anyOf": [
@@ -49144,6 +49147,17 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "verifies": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read."
               },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
@@ -49942,7 +49956,7 @@
             "type": "string"
           },
           "WorkflowEvent": {
-            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
             "properties": {
               "activity": {
                 "anyOf": [
@@ -50128,6 +50142,17 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "verifies": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read."
               },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
@@ -51291,7 +51316,7 @@
             "type": "string"
           },
           "WorkflowEvent": {
-            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
             "properties": {
               "activity": {
                 "anyOf": [
@@ -51477,6 +51502,17 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "verifies": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read."
               },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
@@ -52981,7 +53017,7 @@
             "type": "string"
           },
           "WorkflowEvent": {
-            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
             "properties": {
               "activity": {
                 "anyOf": [
@@ -53167,6 +53203,17 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "verifies": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read."
               },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
@@ -53393,7 +53440,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowStatusReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           }
         ],
         "summary": "Show where a change stands in its workflows: its scale judgement, each step (done, skipped, not selected, pending, reopened) with the event that settled it, and its tagged records",
@@ -53907,7 +53954,7 @@
             "type": "string"
           },
           "WorkflowEvent": {
-            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
             "properties": {
               "activity": {
                 "anyOf": [
@@ -54094,6 +54141,17 @@
                 ],
                 "description": "`verify`: `pass` or `fail`."
               },
+              "verifies": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read."
+              },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
                 "type": [
@@ -54168,6 +54226,13 @@
             "properties": {
               "change": {
                 "type": "string"
+              },
+              "concurrent": {
+                "description": "What writers who did not see each other recorded, where it matters: records of one `seq` of which one replaces the\nother or may rest on it, and verifications of a `done` that does not count, each with the call that settles it.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "events": {
                 "description": "The change's events, in `seq` order.",
@@ -54975,7 +55040,7 @@
             "type": "string"
           },
           "WorkflowEvent": {
-            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
             "properties": {
               "activity": {
                 "anyOf": [
@@ -55161,6 +55226,17 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "verifies": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read."
               },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
@@ -56030,7 +56106,7 @@
             "type": "string"
           },
           "WorkflowEvent": {
-            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
             "properties": {
               "activity": {
                 "anyOf": [
@@ -56216,6 +56292,17 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "verifies": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read."
               },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
