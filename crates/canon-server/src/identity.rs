@@ -82,6 +82,11 @@ impl Identities {
         }
     }
 
+    /// The listed names of those who may approve, in the file's order.
+    pub fn approver_names(&self) -> impl Iterator<Item = &str> {
+        self.approvers.iter().map(|approver| approver.name.as_str())
+    }
+
     /// The person of the sign-on header. The name is the listed one of their `sub`, else the `sub`; the e-mail header
     /// plays no part.
     fn person(&self, headers: &[(String, String)], now: i64) -> Result<Caller, atip::Error> {

@@ -100,8 +100,9 @@ Feature: server web
   @server.web.10
   Scenario: A CI job reads its own repository with GitHub's identity token
     Given a CI job with GitHub's identity token for a repository the server holds
-    When it reads that repository and adds evidence for a scenario with its report
-    Then both are answered
+    When it reads that repository, adds evidence for a scenario with its report and asks the gate
+    Then each is answered
+    And the same question from a job of another repository is refused with 403
 
   # canon: {"schema":1,"at":"2026-12-23T16:41:03Z","actor":{"agent_id":"srv-web","role":"planner"}}
   @subject:remote-mode
