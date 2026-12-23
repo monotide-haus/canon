@@ -337,7 +337,7 @@ fn link(world: &World, verb: &str, change: &str, url: &str) {
 
 /// Two calls about two commits run at the same time over one folder and do not see each other's commit.
 #[test]
-fn two_commits_are_judged_apart_at_the_same_time_with_no_product_file_on_disk() {
+fn server_code_01_two_commits_are_judged_apart_at_the_same_time_with_no_product_file_on_disk() {
     let world = world();
     link(&world, "link", "add-engine", PULL_57);
     assert!(!world.server.join("core").exists());
@@ -369,7 +369,7 @@ fn two_commits_are_judged_apart_at_the_same_time_with_no_product_file_on_disk() 
 
 /// `--rev` names the commit as the environment does, and may not name another one.
 #[test]
-fn the_commit_can_be_an_argument() {
+fn server_code_02_the_commit_can_be_an_argument() {
     let world = world();
     let judged = gate(&world.server, None, &["--rev", &world.last]);
     assert_eq!(judged.data["commit"], world.last.as_str(), "{judged:?}");
@@ -393,7 +393,7 @@ fn the_commit_can_be_an_argument() {
 
 /// A commit the server does not have says nothing about the code; one that a squash merge left behind is there.
 #[test]
-fn a_missing_commit_is_unverifiable_and_a_squashed_one_is_judged() {
+fn server_code_03_a_missing_commit_is_unverifiable_and_a_squashed_one_is_judged() {
     let world = world();
     link(&world, "link", "add-engine", PULL_57);
     let missing = gate(&world.server, Some(NOT_THERE), &["--pull-request", "57"]);
@@ -414,7 +414,7 @@ fn a_missing_commit_is_unverifiable_and_a_squashed_one_is_judged() {
 /// Evidence recorded on a commit that never reached the server: a clone says it cannot check it and stays green, a
 /// server has no reason to believe it.
 #[test]
-fn evidence_on_a_commit_the_server_does_not_have_is_stale() {
+fn server_code_04_evidence_on_a_commit_the_server_does_not_have_is_stale() {
     let world = world();
     link(&world, "link", "add-engine", PULL_57);
     // The same evidence, on code only its author has.
@@ -443,7 +443,8 @@ fn evidence_on_a_commit_the_server_does_not_have_is_stale() {
 /// The settings a server keeps in the folder are no code: saving them makes no evidence stale, and a record made there
 /// carries the commit and the code tree a clone at that commit records.
 #[test]
-fn an_edited_canon_yaml_leaves_the_code_clean_and_the_tree_id_is_the_one_of_local_mode() {
+fn server_code_05_an_edited_canon_yaml_leaves_the_code_clean_and_the_tree_id_is_the_one_of_local_mode(
+) {
     let world = world();
     link(&world, "link", "add-engine", PULL_57);
     let config = std::fs::read_to_string(world.server.join("canon.yaml")).unwrap();
@@ -480,7 +481,7 @@ fn an_edited_canon_yaml_leaves_the_code_clean_and_the_tree_id_is_the_one_of_loca
 
 /// A finding that cites a line quotes it from the commit under review.
 #[test]
-fn a_cited_line_is_read_from_the_commit() {
+fn server_code_06_a_cited_line_is_read_from_the_commit() {
     let world = world();
     for (seq, commit, line) in [
         ("1", &world.first, "pub fn engine() {}"),
@@ -520,7 +521,7 @@ fn a_cited_line_is_read_from_the_commit() {
 
 /// The whole repository is red because of `half-done`; a pull request of `add-engine` is not.
 #[test]
-fn another_changes_gap_does_not_show() {
+fn server_code_07_another_changes_gap_does_not_show() {
     let world = world();
     link(&world, "link", "add-engine", PULL_57);
     link(
@@ -545,7 +546,7 @@ fn another_changes_gap_does_not_show() {
 
 /// What a linked change says could not be read, so its pull request is neither clean nor without a change.
 #[test]
-fn a_linked_change_that_cannot_be_read_is_unverifiable() {
+fn server_code_08_a_linked_change_that_cannot_be_read_is_unverifiable() {
     let broken_link = world();
     link(&broken_link, "link", "add-engine", PULL_57);
     write(
@@ -571,7 +572,7 @@ fn a_linked_change_that_cannot_be_read_is_unverifiable() {
 /// Nobody reviews a saved setting or a removed link on a server, so the answer names them; a check that has nothing left
 /// to judge because the change was unlinked says that.
 #[test]
-fn what_moved_since_the_approval_is_named_and_an_unlinked_change_too() {
+fn server_code_09_what_moved_since_the_approval_is_named_and_an_unlinked_change_too() {
     let world = world();
     let none = gate(&world.server, Some(&world.first), &["--pull-request", "57"]);
     assert_eq!(none.verdict(), (Some(0), "none"), "{none:?}");
@@ -635,7 +636,7 @@ fn what_moved_since_the_approval_is_named_and_an_unlinked_change_too() {
 
 /// Without the two variables and the new arguments the answer has none of the new members.
 #[test]
-fn local_mode_answers_as_before() {
+fn server_code_10_local_mode_answers_as_before() {
     let world = world();
     git(&world.local, &["checkout", "-q", &world.first]);
     let judged = gate(&world.local, None, &[]);
