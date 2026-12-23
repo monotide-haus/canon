@@ -1,11 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import type { HTTPRequest, Page } from "puppeteer-core";
+import type { CDPSession, HTTPRequest, Page } from "puppeteer-core";
 import { launchBrowser } from "./browser";
 
 // The server's pages against the real server with a fixture, driven by the ignored tests of
 // crates/canon-server/tests/identity.rs. Each state is opened and checked; with a folder to write to, it is also
-// pictured at each width and colour scheme (`<state>.<width>.<scheme>.png`), reading and approving on a phone is
-// recorded (`open-read-approve.390.webm`), and what the browser saw is kept in `log.txt`.
+// pictured at each width and colour scheme (`<state>.<width>.<scheme>.png`, and `.screen.png` for the phone's first
+// screen where something is held at its foot), reading and approving on a phone is recorded
+// (`open-read-approve.390.webm`), and what the browser saw is kept in `log.txt`. The phone is one with a touch screen.
+// Where the server cannot be brought to a state (no answer, a long list), the script answers that call itself.
 
 interface Scene {
   url: string;
@@ -20,11 +22,13 @@ interface Scene {
 }
 
 const scene = JSON.parse(process.env.WEB_SHOTS!) as Scene;
-const WIDTHS = [390, 1280];
+const PHONE = 390;
+const WIDTHS = [PHONE, 1280];
 const SCHEMES = ["light", "dark"] as const;
 const REPOSITORY = "acme/widget";
 const changePath = (change: string) => `/web/${REPOSITORY}/changes/${change}`;
 const BUTTON = "[data-approval] button";
+const BAR = "[data-approval-bar]";
 
 if (scene.out) mkdirSync(scene.out, { recursive: true });
 const browser = await launchBrowser();
@@ -32,6 +36,7 @@ const log: string[] = [];
 const problems: string[] = [];
 /** The pages of the state being taken. */
 let shown: Page[] = [];
+const devices = new WeakMap<Page, CDPSession>();
 
 function note(line: string): void {
   log.push(line);
@@ -60,33 +65,74 @@ const signedOn = (page: Page, token: string) =>
 
 const status = (page: Page) => page.evaluate(() => document.body.dataset.status);
 
+/** A screen `width` wide: the phone's with touch. Not `setViewport`, which loads the page again when touch changes. */
+async function size(page: Page, width: number): Promise<void> {
+  const device = devices.get(page)!;
+  const mobile = width === PHONE;
+  await device.send("Emulation.setDeviceMetricsOverride", {
+    width,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile,
+  });
+  await device.send("Emulation.setTouchEmulationEnabled", { enabled: mobile });
+}
+
+interface Visit {
+  origin?: string;
+  /** What the page holds once it has settled. */
+  settled?: string;
+  prepare?: (page: Page) => Promise<void>;
+}
+
 /** A page at `path`, once it has settled, as content or as a fault. */
-async function visit(token: string, path: string): Promise<Page> {
+async function visit(
+  token: string,
+  path: string,
+  { origin = scene.url, settled = "body[data-status]", prepare }: Visit = {},
+): Promise<Page> {
   const page = await browser.newPage();
   shown.push(page);
   listen(page, path);
-  await page.setViewport({ width: 390, height: 844 });
+  await page.setViewport(null);
+  devices.set(page, await page.createCDPSession());
+  await size(page, PHONE);
   // dates are the reader's own: a zone where the fixture's day differs from UTC's shows it
   await page.emulateTimezone("Asia/Seoul");
   await signedOn(page, token);
-  await page.goto(`${scene.url}${path}`);
-  await page.waitForSelector("body[data-status]");
+  await prepare?.(page);
+  await page.goto(`${origin}${path}`);
+  await page.waitForSelector(settled);
   return page;
 }
 
 /** A page at `path` that has its content. */
-async function open(token: string, path: string): Promise<Page> {
-  const page = await visit(token, path);
+async function open(token: string, path: string, how?: Visit): Promise<Page> {
+  const page = await visit(token, path, how);
   if ((await status(page)) !== "ready")
     throw new Error(`no content: ${await page.evaluate(() => document.body.innerText)}`);
   return page;
 }
 
+/** Answers some of the page's calls in the server's place; `handle` is false for a call to let through. */
+async function intercept(page: Page, handle: (request: HTTPRequest) => boolean): Promise<void> {
+  await page.setRequestInterception(true);
+  page.on("request", (request: HTTPRequest) => {
+    if (!handle(request)) void request.continue();
+  });
+}
+
+const answered = (data: unknown) => ({
+  status: 200,
+  contentType: "application/json",
+  body: JSON.stringify({ ok: true, data }),
+});
+
 /** The page as it stands, at each width in each scheme. `themed` is false for a page that is not the app. */
 async function shoot(page: Page, state: string, themed = true): Promise<void> {
   for (const width of WIDTHS)
     for (const scheme of SCHEMES) {
-      await page.setViewport({ width, height: 844 });
+      await size(page, width);
       await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
       if (themed)
         await page
@@ -100,17 +146,25 @@ async function shoot(page: Page, state: string, themed = true): Promise<void> {
           .catch(() =>
             problems.push(`${state}.${width}: the page does not follow the ${scheme} scheme`),
           );
+      const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+      if (coarse !== (width === PHONE))
+        problems.push(`${state}.${width}: the pointer is ${coarse ? "a finger" : "a mouse"}`);
       const sideways = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
       if (sideways > 0) problems.push(`${state}.${width}: ${sideways}px of sideways scroll`);
-      if (scene.out)
-        await page.screenshot({
-          path: `${scene.out}/${state}.${width}.${scheme}.png`,
-          fullPage: true,
-        });
+      if (!scene.out) continue;
+      const name = `${scene.out}/${state}.${width}.${scheme}`;
+      const held = width === PHONE && (await page.$(BAR)) !== null;
+      // what is held at the screen's foot is pictured on the screen; in the whole page it would cover its end
+      if (held) await page.screenshot({ path: `${name}.screen.png`, captureBeyondViewport: false });
+      const hidden = held
+        ? await page.addStyleTag({ content: `${BAR} { visibility: hidden }` })
+        : undefined;
+      await page.screenshot({ path: `${name}.png`, fullPage: true });
+      await hidden?.evaluate((style) => (style as HTMLStyleElement).remove());
     }
-  await page.setViewport({ width: 390, height: 844 });
+  await size(page, PHONE);
 }
 
 /** One state. A state that stops is pictured as it stands, with its DOM, and the others are still taken. */
@@ -134,6 +188,13 @@ async function take(state: string, run: () => Promise<void>): Promise<void> {
 
 const says = (page: Page, words: string) =>
   page.waitForFunction((words) => document.body.innerText.includes(words), {}, words);
+
+/** The press that the box answers with `words`, pictured as `state`. */
+async function pressed(page: Page, words: string, state: string): Promise<void> {
+  await page.locator(BUTTON).click();
+  await says(page, words);
+  await shoot(page, state);
+}
 
 async function editBrief(change: string): Promise<void> {
   const id = `.canon~changes~${change}~brief.md`;
@@ -163,50 +224,117 @@ async function editBrief(change: string): Promise<void> {
   if (!saved.ok) throw new Error(`the brief is not saved: ${saved.status} ${await saved.text()}`);
 }
 
+/** A list of more than one page, as the server would answer it. */
+const LONG_LIST = {
+  complete: true,
+  briefs: Array.from({ length: 45 }, (_, index) => ({
+    change: `change-${String(index + 1).padStart(2, "0")}`,
+    title: `Change number ${index + 1}`,
+    status: index < 27 ? "waiting" : "approved",
+    openFindings: index % 7 === 3 ? 2 : 0,
+    ...(index < 27 ? {} : { approver: "Ana", at: "2026-12-20T09:00:00Z" }),
+  })),
+};
+
+async function takeList(state: string, briefs: unknown, path = ""): Promise<void> {
+  await take(state, async () => {
+    const page = await open(scene.approver, `/web/${REPOSITORY}${path}`, {
+      prepare: (page) =>
+        intercept(page, (request) => {
+          if (!request.url().endsWith("/briefs")) return false;
+          void request.respond(answered(briefs));
+          return true;
+        }),
+    });
+    await shoot(page, state);
+  });
+}
+
 try {
   await take("list", async () => {
     await shoot(await open(scene.approver, `/web/${REPOSITORY}`), "list");
   });
+  await takeList("list-long", LONG_LIST);
+  await takeList("list-long-page-2", LONG_LIST, "?page=2");
+  await takeList("list-empty", { complete: true, briefs: [] });
 
   await take("may-not-approve", async () => {
     const page = await open(scene.reader, changePath("shared-calendar"));
-    await says(page, "Waiting for an approver.");
+    await says(page, "Waiting for Ana.");
     await shoot(page, "may-not-approve");
   });
 
   await take("no-such-change", async () => {
     const page = await visit(scene.approver, changePath("no-such-change"));
-    await says(page, "Reload");
-    if ((await status(page)) !== "error")
-      throw new Error("a missing change did not end as a fault");
+    await says(page, "There is no such brief");
     await shoot(page, "no-such-change");
   });
 
-  // the sign-on runs out while the page is open: the click is refused and the page is asked for again
   await take("expired-sign-on", async () => {
-    const page = await open(scene.approver, changePath("shared-calendar"));
-    await signedOn(page, scene.expired);
-    await Promise.all([page.waitForNavigation(), page.locator(BUTTON).click()]);
-    await says(page, "Sign in again");
+    const page = await visit(scene.expired, changePath("shared-calendar"), { settled: "h1" });
+    await says(page, "Sign in to read this brief in acme/widget");
     await shoot(page, "expired-sign-on", false);
   });
 
-  // a second refusal right after a reload stays on the page
+  // the sign-on runs out while the page is open
   await take("expired-sign-on-after-click", async () => {
     const page = await open(scene.approver, changePath("shared-calendar"));
-    await page.evaluate(() => sessionStorage.setItem("canon.signon-reload", String(Date.now())));
     await signedOn(page, scene.expired);
-    await page.locator(BUTTON).click();
-    await says(page, "Sign in again");
-    await shoot(page, "expired-sign-on-after-click");
+    await pressed(page, "You were signed out.", "expired-sign-on-after-click");
+  });
+
+  // the sign-on in front of the server sends the press to its own page instead of answering 401
+  await take("redirected-sign-on-after-click", async () => {
+    const front = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch(request) {
+        const { pathname, search } = new URL(request.url);
+        if (request.method === "POST") return Response.redirect("http://sign-on.invalid/", 302);
+        return fetch(`${scene.url}${pathname}${search}`, { headers: request.headers });
+      },
+    });
+    try {
+      const origin = `http://127.0.0.1:${front.port}`;
+      const page = await open(scene.approver, changePath("shared-calendar"), { origin });
+      await pressed(page, "You were signed out.", "redirected-sign-on-after-click");
+    } finally {
+      await front.stop(true);
+    }
+  });
+
+  await take("no-answer-after-click", async () => {
+    const page = await open(scene.approver, changePath("shared-calendar"));
+    await intercept(page, (request) => {
+      if (!request.url().endsWith("/approve")) return false;
+      void request.abort("connectionfailed");
+      return true;
+    });
+    await pressed(page, "It is not known whether", "no-answer-after-click");
   });
 
   await take("changed-since-opened", async () => {
     const page = await open(scene.approver, changePath("export-report"));
     await editBrief("export-report");
-    await page.locator(BUTTON).click();
-    await says(page, "changed after you opened the page");
-    await shoot(page, "changed-since-opened");
+    await pressed(page, "changed after you opened the page", "changed-since-opened");
+  });
+
+  await take("approved-but-reread-failed", async () => {
+    const page = await open(scene.approver, changePath("shared-calendar"));
+    let recorded = false;
+    await intercept(page, (request) => {
+      if (request.url().endsWith("/approve")) {
+        recorded = true;
+        void request.respond(answered({}));
+        return true;
+      }
+      if (!recorded || !request.url().endsWith("/changes/shared-calendar")) return false;
+      void request.respond({ status: 502, body: "" });
+      return true;
+    });
+    await pressed(page, "This page could not be read again.", "approved-but-reread-failed");
+    if (await page.evaluate(() => document.body.innerText.includes("Approve brief")))
+      problems.push("approved-but-reread-failed: the button is drawn again");
   });
 
   await take("approve", async () => {
@@ -215,11 +343,11 @@ try {
     // the approval is held back, so that the waiting button can be seen
     const released = Promise.withResolvers<void>();
     const asked = Promise.withResolvers<void>();
-    await page.setRequestInterception(true);
-    page.on("request", (request: HTTPRequest) => {
-      if (!request.url().endsWith("/approve")) return void request.continue();
+    await intercept(page, (request) => {
+      if (!request.url().endsWith("/approve")) return false;
       asked.resolve();
       void released.promise.then(() => request.continue());
+      return true;
     });
     const button = (await page.waitForSelector(BUTTON))!;
     await button.scrollIntoView();
@@ -273,7 +401,10 @@ try {
     await Bun.sleep(800);
     await page.locator(BUTTON).click();
     await says(page, "Approved by Ana");
-    await Bun.sleep(2_000);
+    await Bun.sleep(1_000);
+    // a last movement: the recording keeps a picture only for as long as the next one comes after it
+    await page.evaluate(() => window.scrollBy({ top: -60, behavior: "smooth" }));
+    await Bun.sleep(1_500);
     await recorder?.stop();
   });
 } finally {

@@ -6,7 +6,7 @@
 //! |---|---|
 //! | `GET /web/…` | the pages (`web.html`), which read the path |
 //! | `GET /web/assets/<name>` | a file of the pages |
-//! | `GET /web/api/me` | who is signed in, and the repositories |
+//! | `GET /web/api/me` | who is signed in, who may approve, and the repositories |
 //! | `GET /web/api/repos/{owner}/{name}/briefs` | `briefs list` |
 //! | `GET /web/api/repos/{owner}/{name}/changes/{change}` | `changes get` |
 //! | `GET /web/api/repos/{owner}/{name}/changes/{change}/files/{id}` | the bytes `files get` answers |
@@ -32,8 +32,9 @@ const CLICK_NOTE: &str = "Approved on the web";
 /// What the pages load: everything from this server, and no page of another may frame them.
 const CONTENT_POLICY: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
-/// What a browser shows for a page asked without a good sign-on. The pages' own stylesheet is behind the sign-on too,
-/// so it carries the few rules it needs: the colours, face and button of the theme, light and dark.
+/// What a browser shows for a page asked without a good sign-on, `{waiting}` saying what stands behind it. The pages'
+/// own stylesheet is behind the sign-on too, so it carries the few rules it needs: the colours, face and button of the
+/// theme, light and dark.
 const SIGNED_OUT: &str = r#"<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -51,13 +52,35 @@ body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; ali
   gap: 1.25rem; padding: 1rem; box-sizing: border-box; text-align: center; background: var(--background);
   color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo",
   "Malgun Gothic", "Noto Sans KR", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
-h1 { margin: 0; font-size: 1.125rem; line-height: 1.75rem; font-weight: 600; }
+h1 { margin: 0; font-size: 1.125rem; line-height: 1.75rem; font-weight: 600; text-wrap: balance; }
+p { margin: 0; font-size: 0.875rem; font-weight: 600; }
 a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 8rem;
   padding: 0 1rem; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: 0.875rem;
   font-weight: 500; text-decoration: none; }
 </style></head>
-<body><h1>Sign in again to go on.</h1><a href="">Sign in</a></body></html>
+<body><p>canon</p><h1>{waiting}</h1><a href="">Sign in</a></body></html>
 "#;
+
+/// [`SIGNED_OUT`] for the page at `target`.
+fn signed_out(target: &str) -> String {
+    // only a name a repository can have is written into the page
+    let named = |part: &str| {
+        part.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+    };
+    let path = target.split(['?', '#']).next().unwrap_or_default();
+    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    let waiting = match parts.as_slice() {
+        ["web", owner, name] if named(owner) && named(name) => {
+            format!("Sign in to see the briefs of {owner}/{name}")
+        }
+        ["web", owner, name, "changes", _] if named(owner) && named(name) => {
+            format!("Sign in to read this brief in {owner}/{name}")
+        }
+        _ => "Sign in to go on".to_string(),
+    };
+    SIGNED_OUT.replace("{waiting}", &waiting)
+}
 
 /// [`CONTENT_POLICY`] for a page, which may also run its own inline scripts, named by their hashes: the theme is set
 /// before the first paint.
@@ -435,12 +458,14 @@ impl Pages {
                 .filter(|repository| caller.may(repository))
                 .map(ToString::to_string)
                 .collect();
+            let approvers: Vec<&str> = self.identities.approver_names().collect();
             return Ok(json_response(
                 200,
                 &json!({"ok": true, "data": {
                     "name": caller.name,
                     "email": email,
                     "mayApprove": caller.may_approve,
+                    "approvers": approvers,
                     "repositories": repositories,
                 }}),
             ));
@@ -502,7 +527,8 @@ impl Web for Pages {
                 let wants_page =
                     header(headers, "Accept").is_some_and(|accept| accept.contains("text/html"));
                 if wants_page && failure.code() == "AUTHENTICATION_REQUIRED" {
-                    return response(401, "text/html; charset=utf-8", SIGNED_OUT.into());
+                    let page = signed_out(target).into_bytes();
+                    return response(401, "text/html; charset=utf-8", page);
                 }
                 return refused(&failure);
             }
@@ -557,6 +583,28 @@ mod tests {
             ),
             "{policy}"
         );
+    }
+
+    #[test]
+    fn the_signed_out_page_names_the_repository_of_its_address_and_writes_nothing_else_into_itself()
+    {
+        for (target, heading) in [
+            (
+                "/web/acme/widget/changes/x",
+                "Sign in to read this brief in acme/widget",
+            ),
+            (
+                "/web/acme/widget?page=2",
+                "Sign in to see the briefs of acme/widget",
+            ),
+            ("/web/acme/<b>", "Sign in to go on"),
+        ] {
+            let page = signed_out(target);
+            assert!(
+                page.contains(&format!("<h1>{heading}</h1>")),
+                "{target}: {page}"
+            );
+        }
     }
 
     #[test]

@@ -603,6 +603,7 @@ fn server_web_05_a_sign_on_token_is_taken_only_under_web_and_only_when_it_verifi
     assert_eq!(me.1["data"]["name"], "Ana");
     assert_eq!(me.1["data"]["email"], EMAIL.1);
     assert_eq!(me.1["data"]["mayApprove"], true);
+    assert_eq!(me.1["data"]["approvers"], json!(["Ana"]));
     // a person not on the list reads and may not approve; the e-mail header of an approver changes nothing
     let other = server.me(&issuer.person("sub-bo"));
     assert_eq!(other.1["data"]["mayApprove"], false, "{}", other.1);
@@ -663,7 +664,10 @@ fn server_web_05_a_sign_on_token_is_taken_only_under_web_and_only_when_it_verifi
     assert_eq!(send("GET", &page, &[], None).0, 401);
     let (status, body) = send("GET", &page, &[("Accept", "text/html")], None);
     assert!(
-        status == 401 && body.to_string().contains("Sign in again"),
+        status == 401
+            && body
+                .to_string()
+                .contains("Sign in to see the briefs of acme/widget"),
         "{status}: {body}"
     );
     let shown = send("GET", &page, &[("X-Id-Token", &token)], None);

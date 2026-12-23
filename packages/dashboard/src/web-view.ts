@@ -24,6 +24,21 @@ export function day(at: string): string {
     : date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 }
 
+/** A moment a person comes back to: the day and the minute, in the reader's own zone. */
+export function moment(at: string): string {
+  const date = new Date(at);
+  return Number.isNaN(date.getTime())
+    ? at
+    : date.toLocaleString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      });
+}
+
 /**
  * The line canon itself writes into a brief when it records an approval, `Approved: …`, as
  * `canon_ingest::contract::approval_line` finds it: the last one that ends in a digest, else one that ends the brief.
@@ -53,8 +68,8 @@ export const STATUS_WORDS: Record<BriefStatus, string> = {
 const STATUS_ORDER: BriefStatus[] = [
   "waiting",
   "edited",
-  "unreadable",
   "approved",
+  "unreadable",
   "deferred",
   "dropped",
 ];
@@ -86,23 +101,50 @@ export const SEVERITY_WORDS: Record<string, string> = {
   note: "Note",
 };
 
-/** What a review says, in words: what it was of, and its answer. */
-export function reviewText(review: ReviewRecord): { subject: string; answer: string } {
-  if (review.plan)
-    return {
-      subject: `Brief review, round ${review.plan.round}`,
-      answer: review.plan.verdict === "approve" ? "Approved" : "Changes asked",
-    };
-  const answer =
-    review.outcome === undefined || review.outcome === "signed" ? "Signed off" : "Not concluded";
-  return { subject: review.scenario_id ?? "Whole change", answer };
+/** "2 findings, 1 should fix": how many are open and how many of those are grave. */
+export function findingsText(items: RecordItem<FindingRecord>[], noun = "finding"): string {
+  const of = (severity: string) => items.filter((item) => item.record.severity === severity).length;
+  const blockers = of("blocker");
+  const fixes = of("should_fix");
+  return [
+    count(items.length, noun),
+    blockers ? count(blockers, "blocker") : "",
+    fixes ? `${fixes} should fix` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
-export function evidenceResult(evidence: EvidenceRecord): string {
+/** How an answer or a result reads: the mark beside its word, so that it is not told by colour alone. */
+export type Outcome = "good" | "bad" | "open";
+
+/** What a review says, in words: what it was of, and its answer. */
+export function reviewText(review: ReviewRecord): {
+  subject: string;
+  answer: string;
+  outcome: Outcome;
+} {
+  if (review.plan) {
+    const approves = review.plan.verdict === "approve";
+    return {
+      subject: `Brief review, round ${review.plan.round}`,
+      answer: approves ? "Approved" : "Changes asked",
+      outcome: approves ? "good" : "bad",
+    };
+  }
+  const signed = review.outcome === undefined || review.outcome === "signed";
+  return {
+    subject: review.scenario_id ?? "Whole brief",
+    answer: signed ? "Signed off" : "Not concluded",
+    outcome: signed ? "good" : "open",
+  };
+}
+
+export function evidenceResult(evidence: EvidenceRecord): { word: string; outcome: Outcome } {
   const verdict = evidence.verification ?? evidence.validation ?? evidence.verdict;
-  if (verdict === "faithful") return "Passed";
-  if (verdict === "divergent") return "Failed";
-  return "Not applicable";
+  if (verdict === "faithful") return { word: "Passed", outcome: "good" };
+  if (verdict === "divergent") return { word: "Failed", outcome: "bad" };
+  return { word: "Not applicable", outcome: "open" };
 }
 
 export const FRESHNESS_WORDS = {
@@ -111,23 +153,22 @@ export const FRESHNESS_WORDS = {
   unknown: "Not checked",
 } as const;
 
-/** "3 up to date, 1 out of date", or that there is none. */
+/** "3 results up to date, 1 result out of date". */
 export function evidenceSummary(items: RecordItem<EvidenceRecord>[]): string {
-  if (items.length === 0) return "No evidence yet";
-  const counts = (["current", "stale", "unknown"] as const)
+  return (["current", "stale", "unknown"] as const)
     .map((freshness) => {
       const n = items.filter((item) => (item.freshness ?? "unknown") === freshness).length;
-      return n === 0 ? "" : `${n} ${FRESHNESS_WORDS[freshness].toLowerCase()}`;
+      return n === 0 ? "" : `${count(n, "result")} ${FRESHNESS_WORDS[freshness].toLowerCase()}`;
     })
-    .filter(Boolean);
-  return counts.join(", ");
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** Why the brief on the page, not yet approved, cannot be approved now; empty when it can. */
 export function approvalHeld(change: ChangeView): string {
-  if (change.status === "deferred" || change.status === "dropped") return "This change is closed.";
+  if (change.status === "deferred" || change.status === "dropped") return "This brief is closed.";
   if (!change.complete || change.brief.state !== "present" || !change.brief.approvalDigest)
-    return "Part of this change cannot be read. Reload in a moment.";
+    return "Part of this brief cannot be read. Reload in a moment.";
   if (change.brief.blockers.length > 0)
     return `${count(change.brief.blockers.length, "problem")} in the brief must be fixed first.`;
   return "";

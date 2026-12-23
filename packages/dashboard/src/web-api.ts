@@ -8,6 +8,8 @@ export interface Me {
   name: string;
   email: string | null;
   mayApprove: boolean;
+  /** The listed names of those who may approve. */
+  approvers: string[];
   /** `owner/name`. */
   repositories: string[];
 }
@@ -122,9 +124,18 @@ interface Envelope<T> {
   error?: { code: string; message: string };
 }
 
-/** A call the server refused. */
-export class Refused extends Error {
+/** Why a call brought nothing to draw. */
+export type Failure =
+  /** The sign-on ran out: the server said so, or the sign-on in front of it sent the call elsewhere. */
+  | "signed-out"
+  /** No answer of the server's came back, so what the call did is not known. */
+  | "unanswered"
+  /** The server refused the call: nothing was done. */
+  | "refused";
+
+export class Failed extends Error {
   constructor(
+    readonly kind: Failure,
     readonly status: number,
     readonly code: string,
     message: string,
@@ -136,8 +147,8 @@ export class Refused extends Error {
 const RELOADED = "canon.signon-reload";
 
 /**
- * An expired sign-on answers 401: the page is loaded again, which is how the sign-on in front of the server gets a new
- * token. Once: a 401 right after that is shown.
+ * A read that finds the sign-on expired loads the page again, which is how the sign-on in front of the server gets a
+ * new token. Once: when that happens again right after, it is shown.
  */
 function reloadForSignOn(): boolean {
   const last = Number(sessionStorage.getItem(RELOADED) ?? 0);
@@ -147,24 +158,39 @@ function reloadForSignOn(): boolean {
   return true;
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    headers: { accept: "application/json", ...init?.headers },
-  });
-  if (response.status === 401) {
+/** How long a call waits for its answer. */
+const ANSWER_MS = 30_000;
+
+const NO_ANSWER = "The server did not answer.";
+
+/** `reloads`: whether an expired sign-on loads the page again by itself; never for a call a person made. */
+async function call<T>(path: string, init?: RequestInit, reloads = !init): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers: { accept: "application/json", ...init?.headers },
+      // the sign-on in front of the server may answer with a redirect to its own page: a call must not follow it
+      redirect: "manual",
+      signal: AbortSignal.timeout(ANSWER_MS),
+    });
+  } catch {
+    throw new Failed("unanswered", 0, "NO_ANSWER", NO_ANSWER);
+  }
+  if (response.type === "opaqueredirect" || response.status === 401) {
     // the page is going away: nothing more is drawn
-    if (reloadForSignOn()) return new Promise<T>(() => {});
-    throw new Refused(401, "AUTHENTICATION_REQUIRED", "Sign in again to go on.");
+    if (reloads && reloadForSignOn()) return new Promise<T>(() => {});
+    throw new Failed("signed-out", 401, "AUTHENTICATION_REQUIRED", "Sign in again to go on.");
   }
   const answer = (await response.json().catch(() => ({}))) as Envelope<T>;
-  if (!response.ok || answer.data === undefined)
-    throw new Refused(
-      response.status,
-      answer.error?.code ?? "UNKNOWN",
-      answer.error?.message ?? `The server answered ${response.status}.`,
-    );
-  return answer.data;
+  if (response.ok && answer.data !== undefined) return answer.data;
+  // a 4xx is the server's refusal; a fault or an answer that is not its own leaves the outcome unknown
+  throw new Failed(
+    response.status >= 400 && response.status < 500 ? "refused" : "unanswered",
+    response.status,
+    answer.error?.code ?? "UNKNOWN",
+    answer.error?.message ?? NO_ANSWER,
+  );
 }
 
 const repositoryPath = (repository: string) =>
@@ -178,8 +204,9 @@ export const readMe = () => call<Me>("/web/api/me");
 export const readBriefs = (repository: string) =>
   call<BriefList>(`${repositoryPath(repository)}/briefs`);
 
-export const readChange = (repository: string, change: string) =>
-  call<ChangeView>(changePath(repository, change));
+/** `reloads` as in every read; a re-read after a press does not load the page away from its answer. */
+export const readChange = (repository: string, change: string, reloads = true) =>
+  call<ChangeView>(changePath(repository, change), undefined, reloads);
 
 export const fileHref = (repository: string, change: string, id: string) =>
   `${changePath(repository, change)}/files/${encodeURIComponent(id)}`;

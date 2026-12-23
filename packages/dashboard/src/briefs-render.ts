@@ -78,6 +78,11 @@ export const EMPTY_MESSAGE = "No brief awaits approval";
 /** A run of brief text: as it is, or marked bold or code. */
 export type Inline = string | { mark: "strong" | "code"; text: string };
 
+/** The language a reader's voice should read `text` in: Korean where it holds Hangul, else English. */
+export function langOf(text: string): "ko" | "en" {
+  return /\p{Script=Hangul}/u.test(text) ? "ko" : "en";
+}
+
 /** `code`, **bold** and the ==key sentence== marks; everything else is text. */
 export function inline(text: string): Inline[] {
   const out: Inline[] = [];

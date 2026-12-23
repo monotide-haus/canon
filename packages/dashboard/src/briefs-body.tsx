@@ -1,5 +1,5 @@
 import { InlineCode, Prose } from "@rhodeve/rhei-ui";
-import { inline, leadIn, parseBody, type Inline, type Section } from "./briefs-render";
+import { inline, langOf, leadIn, parseBody, type Inline, type Section } from "./briefs-render";
 
 /** Runs of brief text as text nodes, with the bold and code marks the brief subset has. */
 function Runs({ text }: { text: Inline[] }) {
@@ -78,18 +78,25 @@ export function BriefSection({
   lang: string;
   isDocument?: boolean;
 }) {
+  const heading = section.heading ?? section.key;
   return (
     <section data-section={section.key} className="flex flex-col gap-2">
+      {/* A heading may be in another language than what stands under it. */}
       <h3
-        lang={lang}
+        lang={isDocument ? langOf(heading) : lang}
         className={isDocument ? "text-lg/7 font-semibold" : "text-sm/6 font-semibold"}
       >
-        {section.heading ?? section.key}
+        {heading}
       </h3>
       {/* A sub-heading of the brief reads under its section's heading. */}
       <Prose
         lang={lang}
-        className={isDocument ? "[&_h4]:text-base" : "[&_h4]:text-muted-foreground"}
+        className={
+          isDocument
+            ? // a step sits with its own lines, apart from the step above
+              "[&_h4]:text-base [&_h4+*]:mt-2 [&_h4:not(:first-child)]:mt-6"
+            : "[&_h4]:text-muted-foreground"
+        }
       >
         {section.key === "flow" && section.steps.length > 0 ? (
           <>
