@@ -2,7 +2,7 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## 0.62.3 (2026-12-25)
+## 0.62.3 (2026-12-24)
 
 canon uses less memory and fewer processes, and a pull request is asked for a workflow once.
 
