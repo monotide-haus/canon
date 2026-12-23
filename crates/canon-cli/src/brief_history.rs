@@ -161,40 +161,37 @@ impl Index {
             Some(kept) => kept.moved_to(repo, &tips),
             None => None,
         };
-        let index = match index {
-            Some(index) => index,
-            None => {
-                let mut whole = Index {
-                    shallow: place.shallow.clone(),
-                    ..Index::default()
-                };
-                whole.search(repo, &tips)?;
-                whole.tips = tips;
-                whole
-            }
-        };
+        let index = index.or_else(|| Index::whole(repo, tips, place))?;
         // A copy that cannot be written costs the next command its search.
         let _ = index.save(&place.file);
         Some(index)
     }
 
+    /// The index of a repository nothing is kept of. `None` when git cannot say.
+    fn whole(repo: &Path, tips: BTreeSet<String>, place: &Place) -> Option<Index> {
+        let mut index = Index {
+            shallow: place.shallow.clone(),
+            ..Index::default()
+        };
+        index.search(repo, &tips)?;
+        index.tips = tips;
+        Some(index)
+    }
+
     /// The kept index brought to `tips`. `None` when git cannot say.
     fn moved_to(mut self, repo: &Path, tips: &BTreeSet<String>) -> Option<Index> {
-        if !self.tips.is_subset(tips) {
-            // A ref moved or went, and commits may have gone with it. A walk without paths reads no tree, so it costs a
+        let gone: BTreeSet<String> = self.tips.difference(tips).cloned().collect();
+        if !gone.is_empty() {
+            // Nothing is lost with a ref that moved forward. These walks have no paths and read no tree, so they cost a
             // fraction of a search.
-            let held = GitCall::new(repo)
-                .args(["rev-list", "--stdin"])
-                .stdin(range(tips, &BTreeSet::new()).as_bytes())
-                .tree_listing()
-                .run()
-                .ok()?;
-            let held = String::from_utf8_lossy(&held.stdout);
-            let held: HashSet<&str> = held.lines().collect();
-            self.commits
-                .retain(|commit| held.contains(commit.id.as_str()));
-            // git may have pruned a tip no ref holds, and refuses a range that names it.
-            self.tips.retain(|tip| held.contains(tip.as_str()));
+            if let Some(lost) = reached(repo, &gone, tips) {
+                self.commits.retain(|commit| !lost.contains(&commit.id));
+            } else {
+                // git refuses a range that names a commit it has pruned.
+                let held = reached(repo, tips, &BTreeSet::new())?;
+                self.commits.retain(|commit| held.contains(&commit.id));
+                self.tips.retain(|tip| held.contains(tip));
+            }
         }
         let new: BTreeSet<String> = tips.difference(&self.tips).cloned().collect();
         self.search(repo, &new)?;
@@ -320,7 +317,27 @@ impl Index {
     }
 }
 
-/// The commits of `from` that none of `not` reaches, as `--stdin` takes them.
+/// The commits `from` reaches and `not` does not. `None` when git cannot say.
+fn reached(
+    repo: &Path,
+    from: &BTreeSet<String>,
+    not: &BTreeSet<String>,
+) -> Option<HashSet<String>> {
+    let listed = GitCall::new(repo)
+        .args(["rev-list", "--stdin"])
+        .stdin(range(from, not).as_bytes())
+        .tree_listing()
+        .run()
+        .ok()?;
+    Some(
+        String::from_utf8_lossy(&listed.stdout)
+            .lines()
+            .map(str::to_string)
+            .collect(),
+    )
+}
+
+/// The commits `from` reaches and `not` does not, as `--stdin` takes them.
 fn range(from: &BTreeSet<String>, not: &BTreeSet<String>) -> String {
     let mut range = String::new();
     for commit in from {

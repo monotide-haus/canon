@@ -989,7 +989,7 @@ impl Watch {
             .unwrap();
         // A search is a `log` limited to briefs. Its range comes on stdin, which goes on to git unchanged.
         let script = format!(
-            "#!/bin/sh\nnotes='{}'\ncase \" $* \" in\n  *' log '*brief.md*) echo >> \"$notes/searches\" ;;\n  *' rev-list --stdin '*) echo >> \"$notes/walks\" ;;\nesac\ncase \" $* \" in\n  *' log '*' --stdin '*brief.md*) cat > \"$notes/range\"; exec '{real}' \"$@\" < \"$notes/range\" ;;\nesac\nexec '{real}' \"$@\"\n",
+            "#!/bin/sh\nnotes='{}'\ncase \" $* \" in\n  *' log '*brief.md*) echo >> \"$notes/searches\" ;;\n  *' rev-list --stdin '*) echo >> \"$notes/walks\" ;;\nesac\ncase \" $* \" in\n  *' log --stdin '*brief.md*) cat > \"$notes/range\"; exec '{real}' \"$@\" < \"$notes/range\" ;;\nesac\nexec '{real}' \"$@\"\n",
             dir.path().display(),
             real = real.display()
         );
@@ -1235,6 +1235,7 @@ fn a_deleted_branch_takes_the_text_of_a_061_approval_with_it_and_brings_it_back(
     git(repo, &["commit", "-q", "--allow-empty", "-m", "next"]);
     let (pruned, searches) = watch.brief(repo);
     assert_eq!((pruned, searches), (gone, 1));
+    assert_eq!(watch.noted("walks"), 2, "git refuses the range first");
     assert_eq!(watch.commits_searched(repo), 1);
 }
 
