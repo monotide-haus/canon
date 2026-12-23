@@ -484,6 +484,7 @@ pub(crate) fn collect_violations(
     if let Some(scope) = scope {
         found.retain(|violation| scope.judges(violation));
     }
+    crate::served::violations(&mut found);
     (found, waived)
 }
 

@@ -108,7 +108,13 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
     if let Some(record) = &unreadable {
         first.push((
             "canon gate check".to_string(),
-            format!("fix or restore the review record {record}: without it canon cannot tell which brief review is the latest"),
+            format!(
+                "{} {record}: without it canon cannot tell which brief review is the latest",
+                crate::served::or(
+                    "fix or restore the review record",
+                    "whoever runs the server restores the review record"
+                )
+            ),
         ));
     }
     if let (None, Ok((body, judge))) = (&corrupt, &brief) {

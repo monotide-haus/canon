@@ -445,7 +445,9 @@ fn check_freshness(
         code: "ROADMAP_STATUS_STALE".to_string(),
         path: status_rel.to_string(),
         message: format!(
-            "status snapshot commit `{status_commit}` is stale relative to HEAD `{head_sha}` (non-status commits landed or HEAD did not update `{status_rel}` within {}h)",
+            "status snapshot commit `{status_commit}` is stale relative to {} `{head_sha}` (non-status commits landed or {} did not update `{status_rel}` within {}h)",
+            crate::served::or("HEAD", "the commit judged"),
+            crate::served::or("HEAD", "that commit"),
             cfg.max_status_age_hours
         ),
         kind: ViolationKind::Stale,

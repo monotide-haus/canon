@@ -196,8 +196,9 @@ pub(crate) fn run_query(args: QueryArgs) -> ExitCode {
 pub(crate) fn with_provenance_fix(base: &str, missing_provenance: bool) -> String {
     if missing_provenance {
         format!(
-            "{base}; for missing-provenance, {}",
-            canon_fmt::PROVENANCE_FIX
+            "{base}; for missing-provenance, {}{}",
+            crate::served::gate_said(canon_fmt::PROVENANCE_FIX.to_string()),
+            crate::served::within(".canon/specs")
         )
     } else {
         base.to_string()

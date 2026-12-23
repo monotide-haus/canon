@@ -1763,7 +1763,10 @@ impl UnrefreshableRoot {
     /// ship guard).
     pub fn violation(&self, prefix: &str) -> canon_gate::Violation {
         let detail = match &self.pre_0_17 {
-            Some(detail) => format!("{prefix}{detail}; until then its scenarios are not graded"),
+            Some(detail) => format!(
+                "{prefix}{}; until then its scenarios are not graded",
+                crate::served::or(detail, "a spec root is on a layout canon no longer reads (whoever runs the server upgrades the repository)")
+            ),
             None => format!(
                 "{prefix}the scenario index for spec root `{}` is stale and could not be refreshed ({} format violation(s), {} sync error(s)), so its changed .feature files are not graded; `canon inventory sync` lists the problems to fix",
                 self.id.as_str(),

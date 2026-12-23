@@ -62,16 +62,21 @@ pub(crate) fn unresolvable(cells: &Unresolvable) -> String {
     )
 }
 
-/// A line of the gate's own crate, which words it for a folder, in a server's words: a server runs no `canon migrate`,
-/// judges a commit it was named and keeps no working tree of its caller's.
+/// A sentence of canon's gate, fixes and crates in a server's words. They are written for a folder: where one sends its
+/// reader to git, a checkout, `canon migrate` or a record file, a server's caller is told what to do, or who can.
 pub(crate) fn gate_said(line: String) -> String {
     if !served() {
         return line;
     }
+    // No replacement holds what it replaces, so a sentence reads the same said twice.
     [
         (
             "`canon migrate` rewrites it only if it can show the review is still current; otherwise review",
             "review",
+        ),
+        (
+            ": `canon migrate` rewrites it only if it can show the review is still current",
+            "",
         ),
         (" commits behind HEAD", " commits behind the commit judged"),
         ("the .feature file's", "the feature text's"),
@@ -79,9 +84,64 @@ pub(crate) fn gate_said(line: String) -> String {
             "is verified against the working tree only",
             "is not in the artifact store",
         ),
+        (
+            "git did not give the code tree now",
+            "the server could not read the code of the commit",
+        ),
+        (
+            "run canon inside the git work tree and check `git status` works there",
+            "whoever runs the server checks its repository",
+        ),
+        (
+            "says its work tree differed from HEAD",
+            "says its files differed from its commit",
+        ),
+        ("from a clean checkout", "from a CI job with nothing uncommitted"),
+        (
+            "git gave no answer about commit",
+            "the server could not read commit",
+        ),
+        (
+            "resolve the fork in `.canon/ledger/kind=scenario_state/`",
+            "whoever runs the server resolves the fork",
+        ),
+        (
+            "remove the cyclic record in `.canon/ledger/kind=scenario_state/`",
+            "whoever runs the server removes the cyclic record",
+        ),
+        ("so fix or restore it", "so whoever runs the server restores it"),
+        (
+            "fix or remove the record",
+            "whoever runs the server repairs the record",
+        ),
+        (
+            "and remove its colliding record file",
+            "and have whoever runs the server remove its colliding record",
+        ),
+        (
+            "fix it or remove it —",
+            "fix it or remove it in the policy (`canon texts put .canon~policy.yaml`) —",
+        ),
+        (
+            "fix the tag (",
+            "fix the tag in its feature text (`canon texts put`) (",
+        ),
+        (
+            "copy the one from git history, or from a sibling scenario in the same file",
+            "copy the one of a sibling scenario in the same text",
+        ),
     ]
     .iter()
     .fold(line, |line, (here, there)| line.replace(here, there))
+}
+
+/// The violations of a gate in a server's words ([`gate_said`]).
+pub(crate) fn violations(found: &mut [canon_gate::Violation]) {
+    if served() {
+        for violation in found {
+            violation.detail = gate_said(std::mem::take(&mut violation.detail));
+        }
+    }
 }
 
 /// What a risk advisory says of `subject`: a server's caller has no `brief.md` and repairs no operation.
