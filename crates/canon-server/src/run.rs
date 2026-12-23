@@ -16,6 +16,7 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{mpsc, Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use canon_model::paths;
 use canon_model::server::Run;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -28,6 +29,9 @@ pub const RECORDS_REF: &str = "refs/canon/records";
 
 /// The time one run of canon gets before it is stopped.
 pub const RUN_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// The records canon moved out of the ledger, a sibling of [`paths::LEDGER_DIR`].
+const ARCHIVE_DIR: &str = ".canon/archive";
 
 /// The arguments whose value names a file canon reads the bytes of: a client uploads it.
 const UPLOAD_ARGUMENTS: [&str; 6] = [
@@ -438,6 +442,81 @@ fn given<'v>(input: &'v Map<String, Value>, name: &str) -> Option<&'v Value> {
 
 fn text<'v>(input: &'v Map<String, Value>, name: &str) -> Option<&'v str> {
     input.get(name).and_then(Value::as_str)
+}
+
+/// The call that finishes a brief review refused because the server has no commit of the default branch.
+fn finished_brief_review(input: &Map<String, Value>) -> String {
+    let given = |name: &str| match input.get(name) {
+        Some(Value::String(value)) => value.clone(),
+        Some(value) => value.to_string(),
+        None => format!("<{name}>"),
+    };
+    format!(
+        "canon reviews brief {} --round {} --verdict {} --actor {} --rev <commit>",
+        given("change"),
+        given("round"),
+        given("verdict"),
+        given("actor"),
+    )
+}
+
+/// Whether a record below `folder` is the brief review of the id `review`: one whose body names a `plan`.
+fn holds_brief_review(folder: &Path, review: &str) -> bool {
+    std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|entry| {
+            let path = entry.path();
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                return holds_brief_review(&path, review);
+            }
+            std::fs::read(path)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+                .is_some_and(|record| {
+                    record["review_id"]
+                        .as_str()
+                        .is_some_and(|id| id.eq_ignore_ascii_case(review))
+                        && !record["plan"].is_null()
+                })
+        })
+}
+
+/// Whether a write that [`Operations::commit`] let through was left to the default branch's tip: a brief review, or a
+/// finding of one, that names no commit.
+fn left_to_the_tip(call: &Invocation<'_>) -> bool {
+    matches!(call.operation, "reviews.brief" | "findings.create")
+        && call.commit.is_none()
+        && text(&call.input, "rev").is_none()
+}
+
+/// Says in canon's answer that the record took `commit`, the default branch's tip, the call naming no commit.
+fn name_the_tip(run: &mut Run, commit: &str, output: Output) {
+    let short = commit.get(..8).unwrap_or(commit);
+    let note = format!("no --rev was given: took {short}, the tip of the default branch");
+    match output {
+        Output::Text => {
+            run.stdout.push_str(&note);
+            run.stdout.push('\n');
+        }
+        Output::Json => {
+            if let Ok(Value::Object(mut answer)) = serde_json::from_str(&run.stdout) {
+                let meta = answer
+                    .entry("meta")
+                    .or_insert_with(|| Value::Object(Map::new()));
+                if let Value::Object(meta) = meta {
+                    let server = meta
+                        .entry("x-canon")
+                        .or_insert_with(|| Value::Object(Map::new()));
+                    if let Value::Object(server) = server {
+                        server.insert("note".to_string(), Value::from(note));
+                    }
+                }
+                run.stdout = format!("{}\n", Value::Object(answer));
+            }
+        }
+    }
 }
 
 /// Whether the call may be made by this caller at all, before anything is read.
@@ -901,27 +980,39 @@ impl Operations {
             .map_err(|problem| store_refusal(&problem))
     }
 
-    /// A brief review is often made of the brief alone, so its refusal finishes the call and says which commit to name
-    /// then: the default branch's tip, by its hash.
-    fn finished_brief_review(&self, call: &Invocation<'_>) -> String {
-        let given = |name: &str| match call.input.get(name) {
-            Some(Value::String(value)) => value.clone(),
-            Some(value) => value.to_string(),
-            None => format!("<{name}>"),
+    /// Whether the call judges a brief the server holds and no code: a brief review, or a finding that names one. It may
+    /// leave the commit to the default branch's tip, if the server has one.
+    fn may_take_the_tip(&self, call: &Invocation<'_>) -> Result<bool, atip::Error> {
+        let review = match call.operation {
+            "reviews.brief" => None,
+            // a resolution commit is about code, so such a finding names both
+            "findings.create" if text(&call.input, "resolutionRev").is_none() => {
+                match text(&call.input, "review") {
+                    Some(review) => Some(review),
+                    None => return Ok(false),
+                }
+            }
+            _ => return Ok(false),
         };
-        let mut hint = format!(
-            "canon reviews brief {} --round {} --verdict {} --actor {} --rev <commit>",
-            given("change"),
-            given("round"),
-            given("verdict"),
-            given("actor"),
-        );
-        // without a tip the call above still says what is missing
-        if let Ok(Some(tip)) = self.code.tip(call.repository) {
-            hint.push_str("; when only the brief was read, take the default branch's tip: --rev ");
-            hint.push_str(&tip);
-        }
-        hint
+        let Some(tip) = self
+            .code
+            .tip(call.repository)
+            .map_err(|problem| store_refusal(&problem))?
+        else {
+            return Ok(false);
+        };
+        let Some(review) = review else {
+            return Ok(true);
+        };
+        let mut held = false;
+        self.records
+            .read(call.repository, &tip, &mut |folder| {
+                held = [paths::LEDGER_DIR, ARCHIVE_DIR].iter().any(|records| {
+                    holds_brief_review(&folder.path.join(records).join("kind=review"), review)
+                });
+            })
+            .map_err(|problem| store_refusal(&problem))?;
+        Ok(held)
     }
 
     /// The commit the call is judged at, with every commit it names in the clone.
@@ -931,11 +1022,11 @@ impl Operations {
         let collection = call.operation.split_once('.').map(|(name, _)| name);
         if facts.writes {
             let bound = collection.is_some_and(|name| COMMIT_BOUND.contains(&name));
-            if bound && facts.takes_rev && rev.is_none() {
+            if bound && facts.takes_rev && rev.is_none() && !self.may_take_the_tip(call)? {
                 let refused =
                     error("COMMIT_REQUIRED", "name the commit this was made on").field("/rev");
                 return Err(if call.operation == "reviews.brief" {
-                    refused.hint(atip::Hint::text(self.finished_brief_review(call)))
+                    refused.hint(atip::Hint::text(finished_brief_review(&call.input)))
                 } else {
                     refused
                 });
@@ -1134,6 +1225,13 @@ impl Operations {
                 }
                 let mut answered = check_unread(folder.path, &call.input, &call.files)
                     .and_then(|()| self.spawn(folder, call));
+                if left_to_the_tip(call) {
+                    if let Ok(run) = &mut answered {
+                        if run.exit == 0 {
+                            name_the_tip(run, folder.commit, call.output);
+                        }
+                    }
+                }
                 let mut commit = keep && answered.as_ref().is_ok_and(|run| run.exit == 0);
                 if let (true, Some((key, fingerprint)), Ok(run)) = (commit, &receipt, &answered) {
                     let held = Receipt {

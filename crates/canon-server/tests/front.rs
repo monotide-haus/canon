@@ -1164,6 +1164,94 @@ fn server_front_20_a_record_about_code_names_a_commit_the_host_has() {
 }
 
 #[test]
+fn server_front_25_a_review_of_a_brief_that_names_no_commit_takes_the_default_branch_s_tip() {
+    let moved = moved();
+    let server = serving(&moved);
+    let main = moved.main.as_str();
+    let note = format!(
+        "no --rev was given: took {}, the tip of the default branch",
+        &main[..8]
+    );
+    let change = format!("changes/{SECOND}");
+    let shown = server.read(&format!("briefs/{SECOND}"), &json!({}), REVIEWER);
+    let digest = shown.json()["data"]["digest"].clone();
+    let digest = format!("{SECOND}={}", digest.as_str().expect("a digest"));
+    let review = |round: u32, verdict: &str| {
+        json!({
+            "change": SECOND, "round": round, "verdict": verdict, "actor": "rev", "session": "rev-1",
+            "digest": digest.as_str(),
+        })
+    };
+
+    let first = server.write("reviews/brief", &review(1, "revise"), REVIEWER);
+    let first = first.json();
+    assert_eq!(first["ok"], true, "{first}");
+    assert_eq!(first["meta"]["x-canon"]["note"], note.as_str(), "{first}");
+    let held = server.read(&change, &json!({}), REVIEWER).json();
+    let reviews = &held["data"]["reviews"]["items"];
+    assert_eq!(reviews[0]["commit"], main, "{held}");
+
+    let finding = json!({
+        "change": SECOND, "round": 1, "seq": 1, "severity": "note", "actor": "rev",
+        "summary": "A step is unclear", "introducedUnknown": true,
+        "review": reviews[0]["record"]["review_id"],
+    });
+    let found = server.write("findings", &finding, REVIEWER).json();
+    assert_eq!(found["ok"], true, "{found}");
+    assert_eq!(found["meta"]["x-canon"]["note"], note.as_str(), "{found}");
+    let held = server.read(&change, &json!({}), REVIEWER).json();
+    assert_eq!(
+        held["data"]["findings"]["items"][0]["commit"], main,
+        "{held}"
+    );
+
+    let reviewed = moved.fixture.reviewed.as_str();
+    let named = with(review(2, "approve"), "rev", json!(reviewed));
+    let named = server.write("reviews/brief", &named, REVIEWER).json();
+    assert_eq!(named["ok"], true, "{named}");
+    assert!(named["meta"]["x-canon"]["note"].is_null(), "{named}");
+    let held = server.read(&change, &json!({}), REVIEWER).json();
+    let items = held["data"]["reviews"]["items"].as_array();
+    assert!(
+        items.is_some_and(|items| items.iter().any(|item| item["commit"] == reviewed)),
+        "{held}"
+    );
+
+    // what judges code is never guessed: a scenario review, and a finding of one
+    let kept = moved.state();
+    let of_code = kept
+        .0
+        .values()
+        .filter_map(|bytes| serde_json::from_slice::<Value>(bytes).ok())
+        .find(|record| record["review_id"].is_string() && record["plan"].is_null())
+        .expect("the fixture reviews its scenarios");
+    let scenario_review = json!({
+        "scenarios": ["auth.sign-in.01"], "reviewOutcome": "signed", "originalSpecRef": "brief",
+        "actor": "rev-two",
+    });
+    let finding = with(finding, "review", of_code["review_id"].clone());
+    let finding = with(finding, "seq", json!(2));
+    for (route, input, caller) in [
+        (
+            "reviews/scenario",
+            scenario_review,
+            As::agent("reviewer", "rev-two"),
+        ),
+        ("findings", finding, REVIEWER),
+    ] {
+        let answered = server.write(route, &input, caller);
+        assert_eq!(
+            answered.code(),
+            (400, "COMMIT_REQUIRED".to_string()),
+            "{route}"
+        );
+        let said = answered.json().to_string();
+        assert!(!said.contains(&main[..8]), "{route}: {said}");
+        assert_eq!(moved.state(), kept, "{route} wrote something");
+    }
+}
+
+#[test]
 fn server_front_21_a_gate_is_asked_about_the_route_s_repository_only() {
     let moved = moved();
     let seen = moved.fixture.scratch("asked").join("input");
