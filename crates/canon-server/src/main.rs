@@ -66,7 +66,10 @@ impl Args {
     }
 
     fn get(&self, name: &str) -> Option<&str> {
-        self.all(name).next()
+        self.options
+            .iter()
+            .find(|(held, _)| held == name)
+            .map(|(_, value)| value.as_str())
     }
 
     fn all<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a str> {
