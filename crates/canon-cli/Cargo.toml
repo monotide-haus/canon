@@ -29,7 +29,7 @@ path = "src/main.rs"
 
 [dependencies]
 # canon validates every JSON document a debug build prints against the contract's schemas (`json_out::validate`), and its
-# tests do the same: both need the validators of `atip`. canon links `jsonschema` anyway, through `canon-fmt`.
+# tests do the same: both need the validators of `atip`, which links its own `jsonschema`.
 atip = { workspace = true, features = ["validate"] }
 canon-fmt.workspace = true
 canon-gate.workspace = true

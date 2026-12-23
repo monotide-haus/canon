@@ -774,10 +774,9 @@ fn validate<R: Report>(command: &str, text: &str) {
     use std::collections::HashMap;
     use std::sync::{LazyLock, Mutex};
 
-    use jsonschema::Validator;
-
-    type ReportValidators =
-        Mutex<HashMap<(String, &'static str), Option<std::sync::Arc<Validator>>>>;
+    // How a `data` breaks its report's schema. The validator is `atip`'s own, of the `jsonschema` it links.
+    type Problems = std::sync::Arc<dyn Fn(&Value) -> Vec<String> + Send + Sync>;
+    type ReportValidators = Mutex<HashMap<(String, &'static str), Option<Problems>>>;
     static REPORTS: LazyLock<ReportValidators> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
     let document: Value = serde_json::from_str(text).expect("a document is JSON");
@@ -846,25 +845,19 @@ fn validate<R: Report>(command: &str, text: &str) {
                 schema = with_state_properties(schema);
             }
             (schema != Value::Bool(true)).then(|| {
-                std::sync::Arc::new(
-                    jsonschema::options()
-                        .with_registry(&atip::schema::contract_registry())
-                        .build(&schema)
-                        .unwrap_or_else(|e| {
-                            panic!(
-                                "the schema of {} does not compile: {e}",
-                                std::any::type_name::<R>()
-                            )
-                        }),
-                )
+                let validator = atip::schema::compile(&schema).unwrap_or_else(|e| {
+                    panic!(
+                        "the schema of {} does not compile: {e}",
+                        std::any::type_name::<R>()
+                    )
+                });
+                std::sync::Arc::new(move |data: &Value| atip::schema::problems_of(&validator, data))
+                    as Problems
             })
         })
         .clone();
-    if let Some(validator) = validator {
-        let problems: Vec<String> = validator
-            .iter_errors(data)
-            .map(|e| format!("{} at {}", e, e.instance_path()))
-            .collect();
+    if let Some(problems_of) = validator {
+        let problems = problems_of(data);
         assert!(
             problems.is_empty(),
             "`data` breaks the schema of {}: {problems:?}\n{text}",

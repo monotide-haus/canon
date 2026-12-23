@@ -486,9 +486,9 @@ fn atip_claim20_19_the_declaration_fixture_and_ci_agree() {
         .split("[[package]]")
         .find(|package| package.contains("\nname = \"atip\"\n"))
         .unwrap();
-    assert!(atip.contains("\nversion = \"0.8.0\"\n"));
+    assert!(atip.contains("\nversion = \"0.13.0\"\n"));
     // Every place that names a version names the same two: the manifest, both lockfiles, the CI comment and the README.
-    assert!(include_str!("../../../Cargo.toml").contains("\natip = \"0.8.0\"\n"));
+    assert!(include_str!("../../../Cargo.toml").contains("\natip = \"0.13.0\"\n"));
     let bun_lock = include_str!("../../../tools/atip-check/bun.lock");
     assert!(
         bun_lock.contains("\"@monotide/atip-check\": \"0.10.1\"")
@@ -498,7 +498,7 @@ fn atip_claim20_19_the_declaration_fixture_and_ci_agree() {
     assert!(CI.contains("@monotide/atip-check 0.10.1") && CI.contains("linked with atip 0.8.0"));
     let readme = include_str!("../../../README.md");
     assert!(
-        readme.contains("`atip` crate at 0.8.0")
+        readme.contains("`atip` crate at 0.13.0")
             && readme.contains("`@monotide/atip-check` 0.10.1")
     );
     assert!(atip.contains("\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n"));

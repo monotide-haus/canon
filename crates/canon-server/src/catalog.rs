@@ -57,6 +57,7 @@ fn operation(shape: Shape<'_>, items: Vec<ArgumentItem>, arguments: Vec<Argument
         on: shape.on,
         idempotency: shape.idempotency,
         effect_note: None,
+        plan_memory: None,
         monitor: None,
         arguments: items,
         constraints: Vec::new(),
