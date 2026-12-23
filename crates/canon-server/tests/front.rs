@@ -1329,16 +1329,28 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
             }),
         ),
     ];
-    // calls canon or the schema of the operation refuses by itself: whatever the answer, nothing is recorded
-    let unnamed: Vec<(String, Value)> = vec![
+    // calls canon or the schema of the operation refuses by itself, each for its own reason; none records anything
+    let unnamed: Vec<(String, Value, u16, &str)> = vec![
         (
             "divergences/accept".into(),
             with(accept.clone(), "approver", json!("sam")),
+            422,
+            "INPUT_INVALID",
         ),
-        ("briefs/approve".into(), json!({"changes": [SECOND]})),
-        ("policy/approve".into(), json!({})),
-        ("divergences/accept".into(), accept),
-        (format!("strategies/{strategy}/promote"), json!({})),
+        (
+            "briefs/approve".into(),
+            json!({"changes": [SECOND]}),
+            422,
+            "INPUT_INVALID",
+        ),
+        ("policy/approve".into(), json!({}), 422, "INPUT_INVALID"),
+        ("divergences/accept".into(), accept, 403, "ACTOR_DENIED"),
+        (
+            format!("strategies/{strategy}/promote"),
+            json!({}),
+            500,
+            "STRATEGY_PROMOTION_FAILED",
+        ),
     ];
     let kept = moved.state();
     for (route, input) in &answers {
@@ -1350,12 +1362,12 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
         );
         assert_eq!(moved.state(), kept, "{route} {input} wrote something");
     }
-    for (route, input) in &unnamed {
+    for (route, input, status, code) in &unnamed {
         let answered = server.write(route, input, LEAD);
-        assert!(
-            answered.status < 500,
-            "{route} {input}: {}",
-            answered.json()
+        assert_eq!(
+            answered.code(),
+            (*status, (*code).to_string()),
+            "{route} {input}"
         );
         assert_eq!(moved.state(), kept, "{route} {input} wrote something");
     }
