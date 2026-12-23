@@ -1,9 +1,12 @@
+{"id": "abort", "concept": "mode: roll back an unfinished migrate"}
 {"id": "actor", "valueName": "ACTOR_ID", "concept": "the actor a record is attributed to"}
+{"id": "adopt", "valueName": "REV", "concept": "last commit of a branch open at the move to remote mode, whose .canon/ becomes the records branch"}
 {"id": "after", "valueName": "TIMESTAMP", "concept": "lower time bound, inclusive"}
 {"id": "all", "concept": "mode: every record from the cursor on, or every item"}
-{"id": "all-scenarios", "concept": "mode: every scenario that has evidence"}
+{"id": "answer", "valueName": "TEXT", "concept": "answer to one criterion of the workflow scale, as <criterion>=<value>"}
 {"id": "approval", "valueName": "FILE", "concept": "approval document with the detached signature"}
 {"id": "approval-at", "valueName": "TIMESTAMP", "concept": "when the approval was given"}
+{"id": "approval-meaning", "valueName": "MEANING", "concept": "signing meaning verified inside an evidence approval's DSSE statement"}
 {"id": "approval-role", "valueName": "ROLE", "concept": "role the approval was given in"}
 {"id": "approver", "valueName": "NAME", "concept": "the human who approved"}
 {"id": "area", "valueName": "NAME", "concept": "spec area segment"}
@@ -14,11 +17,13 @@
 {"id": "backup", "valueName": "DIR", "concept": "with migrate-revert: the backup directory to restore"}
 {"id": "before", "valueName": "TIMESTAMP", "concept": "upper time bound, exclusive"}
 {"id": "body", "concept": "mode: print the brief file as it is, then its digest"}
+{"id": "branch", "valueName": "REF", "concept": "branch a remote-mode command reads, writes or merges"}
+{"id": "by", "valueName": "SCENARIO_ID", "concept": "replacement scenario that supersedes another"}
 {"id": "case", "valueName": "NAME", "concept": "case tag of a scenario"}
 {"id": "change", "valueName": "CHANGE_ID", "concept": "change"}
 {"id": "change-kind", "valueName": "CHANGE_KIND", "concept": "kind of a change"}
-{"id": "check", "concept": "mode: verify only and write nothing"}
 {"id": "class", "valueName": "CLASS", "concept": "evidence class"}
+{"id": "collection", "valueName": "COLLECTION", "concept": "collection of canon operations"}
 {"id": "command", "valueName": "TEXT", "concept": "command line a hook runs"}
 {"id": "command-result", "valueName": "TEXT", "concept": "captured output backing a summary"}
 {"id": "commit", "concept": "mode: act on the previewed plan"}
@@ -27,67 +32,90 @@
 {"id": "delegated", "concept": "mode: approve under the policy's delegation, not a human's answer"}
 {"id": "detail", "valueName": "TEXT", "concept": "free-text detail of a record"}
 {"id": "dialect", "valueName": "NAME", "concept": "plan dialect"}
+{"id": "diff", "valueName": "REF", "concept": "git revision range whose changed paths activate workflow triggers"}
 {"id": "digest", "valueName": "DIGEST", "concept": "the digest of a brief the human was shown or a reviewer read, as <change>=<sha256:digest>"}
 {"id": "disposition", "valueName": "DISPOSITION", "concept": "what became of a finding"}
 {"id": "domain", "valueName": "NAME", "concept": "subject domain"}
 {"id": "dry-run", "concept": "mode: validate fully and write nothing"}
+{"id": "effective", "concept": "mode: print the workflow steps after composition"}
+{"id": "environment", "valueName": "TEXT", "concept": "host or device and build a live-proof run was on"}
 {"id": "error", "valueName": "CODE", "concept": "error code to explain"}
 {"id": "errors", "concept": "mode: list every error code"}
+{"id": "escalation", "valueName": "REF", "concept": "human decision that lets a review round pass the policy's cap"}
 {"id": "evaluation", "valueName": "FILE", "concept": "evaluation bundle"}
 {"id": "evaluator", "valueName": "EVALUATOR_ID", "concept": "external evaluator"}
 {"id": "evaluator-digest", "valueName": "DIGEST", "concept": "digest of the external evaluator"}
 {"id": "evaluator-version", "valueName": "TEXT", "concept": "version of the external evaluator"}
 {"id": "event", "valueName": "NAME", "concept": "hook event"}
+{"id": "evidence", "valueName": "TEXT", "concept": "evidence of a workflow step or of its verification"}
+{"id": "evidence-role", "valueName": "ROLE", "concept": "evidence role whose divergent judgment is accepted"}
 {"id": "expand", "valueName": "N", "concept": "hops from a hit out to the neighbors listed with it"}
 {"id": "expiry", "valueName": "TIMESTAMP", "concept": "when a deferral or acceptance lapses"}
 {"id": "feature", "valueName": "FILE", "concept": "feature file"}
 {"id": "fields", "valueName": "FIELDS", "concept": "comma list of top-level report fields"}
 {"id": "file-ref", "valueName": "TEXT", "concept": "place in the tree a finding points at"}
+{"id": "fingerprint", "valueName": "SHA256", "concept": "fingerprint of a signer's Ed25519 key"}
 {"id": "flow", "valueName": "FLOW_ID", "concept": "flow of the original spec"}
 {"id": "for-role", "valueName": "ROLE", "concept": "role the retrieved guidance is for"}
+{"id": "from", "valueName": "EVENT_ID", "concept": "done event of the step that hands off"}
 {"id": "from-ci", "concept": "mode: record the batch as a CI run, from the CI environment"}
 {"id": "full", "concept": "mode: re-hash every blob"}
 {"id": "harness", "valueName": "NAME", "concept": "a harness the canon skill is installed for (repeatable, one per name: init and skills)"}
 {"id": "hash", "valueName": "HASH", "concept": "regime hash segment"}
 {"id": "history", "concept": "mode: every version of a record"}
+{"id": "hook-timeout", "valueName": "N", "concept": "gate hook timeout in seconds"}
+{"id": "id", "valueName": "ID", "concept": "id of the unit being created"}
+{"id": "idempotency-key", "valueName": "KEY", "concept": "idempotency key of the preservation event a call records"}
 {"id": "include-sensitive", "concept": "mode: include sensitive records"}
 {"id": "input", "valueName": "JSON|FILE|-", "concept": "the leaf's arguments as one JSON document"}
 {"id": "interval-secs", "valueName": "N", "concept": "seconds between polls"}
 {"id": "introduced-rev", "valueName": "REV", "concept": "commit that introduced a defect"}
 {"id": "introduced-unknown", "concept": "mode: the introducing commit is not known"}
 {"id": "json", "concept": "mode: print the enveloped document"}
+{"id": "judgment", "valueName": "KIND", "concept": "judgment kind of a divergence: verification or validation"}
 {"id": "keep-days", "valueName": "N", "concept": "keep the blobs the records of the last N days bind"}
 {"id": "kind", "valueName": "KIND", "concept": "record kind"}
 {"id": "lane", "valueName": "NAME", "concept": "lane tag of a scenario"}
 {"id": "language", "valueName": "TAG", "concept": "language of generated prose"}
-{"id": "limit", "valueName": "N", "concept": "page size or result cap"}
+{"id": "level", "valueName": "LEVEL_ID", "concept": "level of the workflow scale"}
+{"id": "limit", "valueName": "LIMIT", "concept": "page size or result cap"}
 {"id": "manifest", "valueName": "FILE", "concept": "input manifest"}
 {"id": "matcher", "valueName": "TEXT", "concept": "hook matcher"}
 {"id": "max-artifact-mib", "valueName": "N", "concept": "size cap of one bound artifact in MiB"}
+{"id": "meaning", "valueName": "MEANING", "concept": "signing meaning of an approval's DSSE statement"}
 {"id": "model", "valueName": "NAME", "concept": "declared model"}
 {"id": "no-agents-md", "concept": "mode: leave AGENTS.md alone"}
 {"id": "no-harness", "concept": "mode: choose no harness for the canon skill"}
 {"id": "no-policy", "concept": "mode: write no starter policy"}
 {"id": "no-promote", "concept": "mode: keep a staged record staged"}
+{"id": "node-kind", "valueName": "KIND", "concept": "kind of node a search hit may be"}
 {"id": "note", "valueName": "TEXT", "concept": "free-text note on a record"}
 {"id": "open", "concept": "mode: only open findings"}
 {"id": "original-spec-ref", "valueName": "TEXT", "concept": "reference to the original spec"}
 {"id": "output", "valueName": "FILE", "concept": "file to write instead of stdout"}
 {"id": "override-reason", "valueName": "TEXT", "concept": "reason for proceeding although refused"}
 {"id": "owner-role", "valueName": "ROLE", "concept": "role that owns a strategy"}
+{"id": "parent", "valueName": "ID", "concept": "change whose plan holds a task"}
 {"id": "parent-run", "valueName": "RUN_ID", "concept": "run a run descends from"}
 {"id": "plan-digest", "valueName": "PLAN_DIGEST", "concept": "digest of the previewed plan"}
 {"id": "plan-source", "valueName": "DIR", "concept": "plan source root"}
 {"id": "plugin", "valueName": "PLUGIN_ID", "concept": "plugin"}
+{"id": "pointer", "valueName": "POINTER", "concept": "JSON Pointer into a committed record that a finding points at"}
 {"id": "policy", "valueName": "LEVEL", "concept": "policy level"}
 {"id": "port", "valueName": "N", "concept": "local port"}
+{"id": "product", "valueName": "NAME", "concept": "product repository, as github.com/<owner>/<name>"}
+{"id": "product-rev", "valueName": "REV", "concept": "product commit to land"}
 {"id": "project", "valueName": "PROJECT_ID", "concept": "spec root a record belongs to"}
 {"id": "promote", "concept": "mode: promote the record staged in this run"}
 {"id": "prompt-bundle", "valueName": "NAME@VERSION", "concept": "prompt bundle version"}
+{"id": "proof", "valueName": "LEVEL", "concept": "where the code under test runs or must be proven: package, stack or live"}
 {"id": "provider", "valueName": "NAME", "concept": "declared provider"}
+{"id": "prune-backup", "concept": "mode: remove the retained pre-migration backup"}
+{"id": "rationale", "valueName": "TEXT", "concept": "why a workflow step is skipped or a trigger waived"}
 {"id": "reason", "valueName": "TEXT", "concept": "why a record or refusal waiver exists"}
 {"id": "ref", "valueName": "TEXT", "concept": "what the evidence refers to"}
 {"id": "regime", "valueName": "KEY", "concept": "full regime key"}
+{"id": "relay-ref", "valueName": "REF", "concept": "where the human gave the answer an agent records"}
 {"id": "relayed-via", "valueName": "NAME", "concept": "the question tool an agent asked the human with, when it records their answer"}
 {"id": "release", "concept": "mode: release-scoped trust check"}
 {"id": "repo", "valueName": "DIR", "concept": "repository to act on"}
@@ -96,8 +124,9 @@
 {"id": "report-case", "valueName": "NAME", "concept": "case of a test report"}
 {"id": "resolution-rev", "valueName": "REV", "concept": "commit that resolved a finding"}
 {"id": "response", "valueName": "FILE", "concept": "adapter response document"}
+{"id": "restore-progress", "concept": "mode: restore the pre-migration progress rows"}
+{"id": "result", "valueName": "STATE", "concept": "verdict of a workflow step's verification: pass or fail"}
 {"id": "rev", "valueName": "REV", "concept": "commit a record is about"}
-{"id": "revert", "concept": "mode: undo the last committed migrate (preview, then --commit --plan-digest)"}
 {"id": "review", "valueName": "REVIEW_ID", "concept": "the review a finding came out of"}
 {"id": "review-outcome", "valueName": "REVIEW_OUTCOME", "concept": "outcome of a review"}
 {"id": "reviewer-harness", "valueName": "NAME", "concept": "reviewer's harness"}
@@ -105,11 +134,13 @@
 {"id": "reviewer-provider", "valueName": "NAME", "concept": "reviewer's provider"}
 {"id": "role", "valueName": "ROLE", "concept": "role a record is attributed to (open slug; an unknown role warns with the closest known one)"}
 {"id": "role-segment", "valueName": "NAME", "concept": "role segment of a regime key"}
+{"id": "rollback", "concept": "mode: print the strategy rollback payload instead of the promotion payload"}
 {"id": "round", "valueName": "N", "concept": "review round"}
 {"id": "run", "valueName": "RUN_ID", "concept": "dispatch run"}
 {"id": "run-outcome", "valueName": "RUN_OUTCOME", "concept": "how a dispatch run ended"}
 {"id": "scenario", "valueName": "SCENARIO_ID", "concept": "scenario"}
 {"id": "schemas", "concept": "mode: print the JSON Schemas a command's refs reach"}
+{"id": "search", "valueName": "TASK", "concept": "task the operations are ranked for"}
 {"id": "seq", "valueName": "N", "concept": "sequence number within a round"}
 {"id": "session", "valueName": "SESSION_ID", "concept": "agent session"}
 {"id": "severity", "valueName": "SEVERITY", "concept": "severity of a finding"}
@@ -122,17 +153,27 @@
 {"id": "spec-root", "valueName": "DIR", "concept": "spec root directory"}
 {"id": "state", "valueName": "STATE", "concept": "state of a divergence"}
 {"id": "status", "valueName": "STATUS", "concept": "status field of a record"}
+{"id": "step", "valueName": "STEP_ID", "concept": "workflow step"}
+{"id": "strict", "concept": "mode: fail on missing files and non-blocking drift"}
 {"id": "subject", "valueName": "SUBJECT_ID", "concept": "subject"}
 {"id": "suite", "valueName": "NAME", "concept": "selftest suite"}
 {"id": "summary", "valueName": "TEXT", "concept": "one-line summary of a record"}
 {"id": "surface-ref", "valueName": "PATH_OR_EFFECT", "concept": "risk surface a scenario binds"}
 {"id": "task", "valueName": "TASK_ID", "concept": "task"}
-{"id": "timeout", "valueName": "N", "concept": "hook timeout in seconds"}
+{"id": "test-file", "valueName": "FILE", "concept": "source test file behind a report that names none"}
 {"id": "title", "valueName": "TEXT", "concept": "title of an authored unit"}
 {"id": "to", "valueName": "STATE", "concept": "state a subject moves to"}
+{"id": "token-stdin", "concept": "mode: read the token from stdin"}
+{"id": "top", "valueName": "N", "concept": "cap on results, best first"}
 {"id": "tracking", "valueName": "TEXT", "concept": "where an accepted gap is tracked"}
+{"id": "trigger", "valueName": "ID", "concept": "workflow trigger"}
 {"id": "upstream-ref", "valueName": "TEXT", "concept": "upstream provenance reference"}
+{"id": "url", "valueName": "URL", "concept": "canon server"}
+{"id": "validation", "valueName": "VERDICT", "concept": "judgment of whether the work serves its real user on a real device"}
 {"id": "verdict", "valueName": "VERDICT", "concept": "verdict of a piece of evidence"}
+{"id": "verification", "valueName": "VERDICT", "concept": "verification judgment of a piece of evidence"}
 {"id": "warning", "valueName": "CODE", "concept": "warning code to explain"}
 {"id": "warnings", "concept": "mode: list every warning code"}
 {"id": "watch", "concept": "mode: keep polling"}
+{"id": "workflow", "valueName": "NAME@VERSION", "concept": "locked workflow version"}
+{"id": "workflow-role", "valueName": "NAME", "concept": "workflow role the invoker acts as"}
