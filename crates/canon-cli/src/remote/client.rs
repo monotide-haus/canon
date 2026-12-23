@@ -441,7 +441,11 @@ fn name_there(path: &str, sha256: &str) -> String {
             .collect()
     });
     match kept.as_deref() {
-        Some([first, ..]) if !matches!(*first, ".canon" | ".git" | "canon.yaml") => {
+        Some([first, ..])
+            if ![".canon", ".git", "canon.yaml"]
+                .iter()
+                .any(|held| first.eq_ignore_ascii_case(held)) =>
+        {
             kept.unwrap_or_default().join("/")
         }
         _ => {
@@ -491,6 +495,7 @@ mod tests {
             ("a/../../junit.xml", "uploads/01234567/junit.xml"),
             ("/var/tmp/shot.png", "uploads/01234567/shot.png"),
             (".canon/changes/x/brief.md", "uploads/01234567/brief.md"),
+            (".Canon/brief.md", "uploads/01234567/brief.md"),
             ("canon.yaml", "uploads/01234567/canon.yaml"),
         ] {
             assert_eq!(name_there(path, sha), there, "{path}");

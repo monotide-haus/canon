@@ -161,6 +161,9 @@ impl Front {
         if id == "migrate" {
             return problem(404, "OPERATION_NOT_FOUND");
         }
+        if id == "purge" {
+            return problem(422, "ROLE_INVALID");
+        }
         let input = document(body, &route, catalog.is_item_operation(operation), query);
 
         let mut placed = Vec::new();
@@ -537,6 +540,19 @@ fn what_keeps_a_command_from_its_server_has_a_code_of_its_own() {
     assert_eq!(
         code(&server.canon(dir.path(), &["migrate", "--json"])),
         (Some(2), "REMOTE_OPERATION_UNSUPPORTED".into())
+    );
+    let purge = [
+        "purge",
+        "--kind",
+        "run",
+        "--before",
+        "2020-01-01T00:00:00Z",
+        "--json",
+    ];
+    assert_eq!(
+        code(&server.canon(dir.path(), &purge)),
+        (Some(2), "ROLE_INVALID".into()),
+        "a refusal of the server's own keeps its code"
     );
     server.script.lock().unwrap().surface = Some("v9");
     assert_eq!(

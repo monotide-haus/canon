@@ -228,14 +228,17 @@ fn unsupported(surface: Option<&str>, version: Option<&str>) -> CliError {
 
 /// The codes with which a canon server refuses a request before its canon runs. What that canon answers comes as it printed it.
 pub const SERVER_CODES: &[&str] = &[
+    "ACTOR_DENIED",
     "AUTHENTICATION_REQUIRED",
     "COMMIT_NOT_FOUND",
+    "COMMIT_REQUIRED",
     "IDEMPOTENCY_KEY_CONFLICT",
     "INPUT_INVALID",
     "INPUT_TOO_LARGE",
     "INTERNAL",
     "OWNER_DENIED",
     "REPOSITORY_NOT_FOUND",
+    "ROLE_INVALID",
     "UPSTREAM_UNAVAILABLE",
 ];
 
