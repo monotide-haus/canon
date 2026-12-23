@@ -176,12 +176,10 @@ impl Written for Checks {
         }
         let mut tasks = vec![Task::Written(repository.clone())];
         if matches!(operation, "changes.link" | "changes.unlink") {
-            // one that was not linked before, or that no webhook spoke of, is not among the linked ones known here
-            let number = input
-                .get("url")
-                .and_then(Value::as_str)
-                .and_then(|url| pull_number(url, repository));
-            tasks.extend(number.map(|number| Task::Pull(repository.clone(), number)));
+            // One that was not linked before, or that no webhook spoke of, is not among the linked ones known here. A
+            // link to another repository counts too: the check names it as one that was not counted.
+            let named = input.get("url").and_then(Value::as_str).and_then(pull_of);
+            tasks.extend(named.map(|(_, number)| Task::Pull(repository.clone(), number)));
         }
         self.add(tasks, SETTLE, false);
     }
@@ -321,16 +319,16 @@ fn log(repository: &Repository, what: &Value) {
     );
 }
 
-/// The number of the pull request `url` names in `repository`.
-fn pull_number(url: &str, repository: &Repository) -> Option<u64> {
+/// The repository and the number of the pull request `url` names.
+fn pull_of(url: &str) -> Option<(Repository, u64)> {
     let (_, rest) = url.split_once("://")?;
     let mut parts = rest.split('/').skip(1);
-    let (owner, name) = (parts.next()?, parts.next()?);
-    let ours = owner.eq_ignore_ascii_case(repository.owner())
-        && name.eq_ignore_ascii_case(repository.name());
-    let is_pull = ours && parts.next()? == "pull";
-    let digits = parts.next()?.split(['?', '#']).next()?;
-    digits.parse().ok().filter(|_| is_pull)
+    let repository = format!("{}/{}", parts.next()?, parts.next()?);
+    if parts.next()? != "pull" {
+        return None;
+    }
+    let number = parts.next()?.split(['?', '#']).next()?.parse().ok()?;
+    Some((Repository::parse(&repository).ok()?, number))
 }
 
 /// An open pull request as last seen.
@@ -542,7 +540,9 @@ impl Worker<'_> {
             self.parted(repository, number, &before.head);
         }
         // the gate fetches the commit, and calls one it cannot get unverifiable
-        let answer = self.gate.judge(repository, question(number, &head));
+        let answer = self
+            .gate
+            .judge(repository, question(repository, number, &head));
         let judged = Judged::read(answer.as_ref().ok(), &head);
         let is_open = judged.verdict == Verdict::Unverifiable;
         let known = self.known.entry(repository.clone()).or_default();
@@ -630,10 +630,13 @@ impl Worker<'_> {
     }
 }
 
-/// The input of `gate.check` for the pull request `number` at `head`.
-fn question(number: u64, head: &str) -> Map<String, Value> {
+/// The input of `gate.check` for the pull request `number` of `repository` at `head`.
+fn question(repository: &Repository, number: u64, head: &str) -> Map<String, Value> {
     Map::from_iter([
-        ("pullRequest".to_string(), json!(number)),
+        (
+            "pullRequest".to_string(),
+            json!(format!("{repository}#{number}")),
+        ),
         ("rev".to_string(), json!(head)),
     ])
 }
@@ -655,6 +658,9 @@ struct Judged {
     /// The scenarios something is held against.
     scenarios: BTreeSet<String>,
     problems: usize,
+    /// The links of this number to another repository, `<change>: <owner>/<name>#<number>`: the repository may have been
+    /// renamed, and its old links would then be missing without a word.
+    not_counted: BTreeSet<String>,
 }
 
 impl Judged {
@@ -666,6 +672,7 @@ impl Judged {
             changes: BTreeSet::new(),
             scenarios: BTreeSet::new(),
             problems: 0,
+            not_counted: BTreeSet::new(),
         };
         let Some(data) = answer.and_then(|answer| answer.get("data")) else {
             return judged;
@@ -678,6 +685,16 @@ impl Judged {
             // nothing but a name gets out
             .filter(|name| ChangeId::parse(*name).is_ok())
             .map(str::to_string)
+            .collect();
+        judged.not_counted = data["pullRequest"]["notCounted"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|link| {
+                let change = ChangeId::parse(link["change"].as_str()?).ok()?;
+                let (elsewhere, number) = pull_of(link["url"].as_str()?)?;
+                Some(format!("{}: {elsewhere}#{number}", change.as_str()))
+            })
             .collect();
         let violations = data["violations"].as_array().map_or(&[][..], Vec::as_slice);
         judged.problems = violations.len();
@@ -733,7 +750,17 @@ fn check_run(url: &str, repository: &Repository, head: &str, judged: &[(u64, &Ju
             "action_required",
             "Unverifiable: the commit or the records could not be read".to_string(),
         ),
-        Verdict::None => ("success", "Nothing judged: no change is linked".to_string()),
+        Verdict::None => (
+            "success",
+            if judged
+                .iter()
+                .all(|(_, judged)| judged.not_counted.is_empty())
+            {
+                "Nothing judged: no change is linked".to_string()
+            } else {
+                "Nothing judged: the links are of another repository".to_string()
+            },
+        ),
     };
     let page = format!("{url}/web/{repository}");
     let change_page = |change: &str| format!("{page}/changes/{change}");
@@ -742,7 +769,9 @@ fn check_run(url: &str, repository: &Repository, head: &str, judged: &[(u64, &Ju
         summary.push_str(&section(*number, judged, &change_page));
     }
     if summary.len() > SUMMARY {
-        let end = summary[..SUMMARY].rfind('\n').unwrap_or_default();
+        let end = summary[..summary.floor_char_boundary(SUMMARY)]
+            .rfind('\n')
+            .unwrap_or_default();
         summary.truncate(end);
     }
     let details = match changes.iter().next() {
@@ -791,6 +820,12 @@ fn section(number: u64, judged: &Judged, page: &dyn Fn(&str) -> String) -> Strin
         &judged.scenarios,
         |scenario| format!("`{scenario}`"),
     );
+    list(
+        &mut text,
+        "Links not counted, because they are of another repository (after a rename, link the change again)",
+        &judged.not_counted,
+        |link| format!("`{link}`"),
+    );
     text.push('\n');
     text
 }
@@ -830,7 +865,10 @@ mod tests {
 
     fn answer(verdict: &str, commit: &str) -> Value {
         json!({"ok": verdict == "pass", "data": {"verdict": verdict, "commit": commit,
-        "pullRequest": {"number": 7, "changes": ["add-cart"]},
+        "pullRequest": {"number": 7, "changes": ["add-cart"], "notCounted": [
+            {"change": "old-cart", "url": "https://github.com/acme/former/pull/7"},
+            {"change": "old-cart", "url": "https://github.com/private words/x/pull/7"},
+        ]},
         "violations": [
             {"class": "stale", "subject": "cart.add.01", "message": "private words", "line": "private words"},
             {"class": "open-blocker", "subject": "private subject", "message": "private words", "line": "x"},
@@ -880,7 +918,9 @@ mod tests {
         let text = run.to_string();
         assert!(!text.contains("private"), "{text}");
         assert!(
-            text.contains("add-cart") && text.contains("cart.add.01"),
+            text.contains("add-cart")
+                && text.contains("cart.add.01")
+                && text.contains("`old-cart: acme/former#7`"),
             "{text}"
         );
         assert_eq!(run["output"]["title"], "Fail: 2 problems in 1 change");
@@ -915,14 +955,15 @@ mod tests {
     }
 
     #[test]
-    fn a_link_names_a_pull_request_of_this_repository_only() {
-        let number = |url: &str| pull_number(url, &repository());
-        assert_eq!(number("https://github.com/Acme/widget/pull/57"), Some(57));
-        assert_eq!(
-            number("https://github.com/acme/widget/pull/57/files"),
-            Some(57)
-        );
-        assert_eq!(number("https://github.com/acme/other/pull/57"), None);
-        assert_eq!(number("https://github.com/acme/widget/issues/57"), None);
+    fn a_link_names_a_repository_and_a_pull_request() {
+        let widget = Some((repository(), 57));
+        for url in [
+            "https://github.com/Acme/widget/pull/57",
+            "https://github.com/acme/widget/pull/57/files",
+            "https://github.com/acme/widget/pull/57#discussion",
+        ] {
+            assert_eq!(pull_of(url), widget, "{url}");
+        }
+        assert_eq!(pull_of("https://github.com/acme/widget/issues/57"), None);
     }
 }
