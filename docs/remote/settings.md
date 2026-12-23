@@ -44,6 +44,7 @@ The proxy in front must remove the sign-on headers from requests that come from 
 | `export --repository <owner/name> --out <dir>` | writes the records as a folder for local mode |
 | `backup --out <dir>`, `restore --repository <owner/name> --from <dir>` | [backup and restore](backup.md) |
 | `tokens create`, `tokens list`, `tokens revoke` | [agent tokens](clients.md) |
+| `check` | compares the server's operations with those of the canon binary beside it; needs no settings. `serve` does the same before it starts, and refuses a pair of different releases |
 | `--version` | prints the version; needs no settings |
 
 Each prints one line of JSON. It exits with 2 when it could not do its work, and the line says why. They can run beside the live server.
