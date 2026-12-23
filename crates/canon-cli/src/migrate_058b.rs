@@ -1975,7 +1975,7 @@ fn run_with_058b(
                 return refused(
                     "PLAN_STALE",
                     format!(
-                        "plan digest mismatch: the plan digest is `{}`, not the plan digest `{plan_digest}`; re-run `canon migrate` to refresh",
+                        "plan digest mismatch: this repository has plan digest `{}`, not the plan digest `{plan_digest}`; re-run `canon migrate` to refresh",
                         plan.plan_digest
                     ),
                 )
