@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "signer0620b",
+    "role": "reviewer",
+    "session_id": "01a2a186-3b03-72dc-b8c8-8834a79cd635"
+  },
+  "at": "2026-12-23T07:30:15.918254523Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "19c9e8f4b2be5e0d5ca09d466951dff3f73a0d3d",
+  "digest": "sha256:b961201109a00cbc5e9c3e68e55f0e56b61a9adb944004f7bbf5c4aed9c04f6b",
+  "kind": "review",
+  "pin": "7c79e0848ffb900ae0455c79995c1cc0d19870e6",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:workflow_retire_12_a_level_that_names_the_old_version_brings_its_steps_back"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "a034b47a8aee1735040235b3e69e2cbffad3933b0d26af5e7eb7c3512c5cc0e2",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-62-workflow-retire/brief.md"
+  },
+  "review_id": "01MAGWXMQK6XJRB5GT4K5RV4CW",
+  "reviewer": "signer0620b",
+  "scenario_id": "workflow.retire.12",
+  "schema": 3,
+  "worktree_dirty": false
+}

@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "signer0620a",
+    "role": "reviewer",
+    "session_id": "01a2a186-3aa3-778d-808f-72bdde8306a4"
+  },
+  "at": "2026-12-23T07:32:17.729198246Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "19c9e8f4b2be5e0d5ca09d466951dff3f73a0d3d",
+  "digest": "sha256:ad1bc23ed755a7d6f83cf751c3d25710ebf971d08be782347341719b8a8c76c8",
+  "kind": "review",
+  "pin": "7c79e0848ffb900ae0455c79995c1cc0d19870e6",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:remote_ci_jwt_10_every_unacceptable_token_answers_its_code_and_makes_nothing"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "be8e10654bc331e914ccd67fb962c3809e447913a68d7d0b9462a11f4298bccb",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-62-ci-peltide-exchange/brief.md"
+  },
+  "review_id": "01MAGX1BPBXNSNDYENZTYE0Z97",
+  "reviewer": "signer0620a",
+  "scenario_id": "remote.ci-jwt.10",
+  "schema": 3,
+  "worktree_dirty": false
+}

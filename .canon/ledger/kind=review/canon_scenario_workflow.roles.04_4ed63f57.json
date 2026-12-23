@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "signer0620a",
+    "role": "reviewer",
+    "session_id": "01a2a186-3aa3-778d-808f-72bdde8306a4"
+  },
+  "at": "2026-12-23T07:29:08.499373713Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "19c9e8f4b2be5e0d5ca09d466951dff3f73a0d3d",
+  "digest": "sha256:04dc7acbbaba84400cf1e9566cb1f9a3f7cdc6e4a1fdc3bbff0355d780e9d17c",
+  "kind": "review",
+  "pin": "7c79e0848ffb900ae0455c79995c1cc0d19870e6",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:workflow_roles_04_a_step_dropped_and_added_again_keeps_the_parents_rule"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "cd67a8d2fd6008cbdd67ac5261d3717bcd7e9a31d48328569cbbe1438983abfd",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-62-role-binding/brief.md"
+  },
+  "review_id": "01MAGWVJWNNGX3PZQ5BBA8G1JR",
+  "reviewer": "signer0620a",
+  "scenario_id": "workflow.roles.04",
+  "schema": 3,
+  "worktree_dirty": false
+}
