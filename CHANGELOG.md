@@ -8,6 +8,8 @@ canon can work as a server, and a client needs nothing local (`canon-0-63-server
 
 This is remote mode made new. The remote mode of 0.51 to 0.62, with a records repository on a git host, branches and landing, is removed.
 
+`0.63.0-rc.1` is a release candidate, and you get it only by its name: `npm install -g @monotide/canon@0.63.0-rc.1`, and `0.63.0-rc.1` as the version of the image and the chart. `latest` stays on the stable release.
+
 ### Before you upgrade
 
 - **You do not use remote mode:** nothing changes.
@@ -20,6 +22,7 @@ This is remote mode made new. The remote mode of 0.51 to 0.62, with a records re
 - Any command works on a server with `--server` and `--repository`, with `CANON_SERVER` and `CANON_REPOSITORY`, or with a `remote:` pointer in `canon.yaml`. `canon login` and `canon logout` keep the token.
 - `canon changes get` and `canon changes list` answer everything about a change at once: brief, approval, reviews, findings, evidence, files and links. A part that cannot be read says so and is never reported as missing.
 - `canon changes link` and `unlink` put a pull request, branch or commit on a change. `canon gate check --pull-request <n> --rev <commit>` judges the changes linked to it, at that commit.
+- On a server, a review of a brief, and a finding of one, may leave out the commit: the server takes the tip of the default branch. The answer says which commit it took, and the record says that the server filled it in (`commit_defaulted`). Whatever judges code still has to name its commit.
 - `canon texts` reads and saves briefs, feature files, workflow definitions and settings whole. A save names the text that was read, and is refused when somebody changed it since.
 - `canon files` keeps files with a change, such as design receipts and images.
 - People read and approve briefs on the server's web pages, behind your single sign-on. The approval is in the name of who signed in, and is refused when the brief changed after the page was opened.
