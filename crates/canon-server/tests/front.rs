@@ -2226,6 +2226,21 @@ impl Example {
     }
 }
 
+/// [`said`], as two runs of `operation` in one folder agree on it: `search` says whether that call built the index, which is
+/// who searched first and not what was found.
+fn compared(operation: &str, envelope: &Value) -> Value {
+    let mut compared = said(envelope);
+    if operation == "search" {
+        if let Some(index) = compared
+            .pointer_mut("/data/index")
+            .and_then(Value::as_object_mut)
+        {
+            index.remove("rebuilt");
+        }
+    }
+    compared
+}
+
 /// One call of `operation` with its schema example, over HTTP and as the same call in `folder`: the server's answer, and
 /// how the two differ. `query` and `options` carry the same control arguments to each side.
 fn example_call(
@@ -2283,20 +2298,7 @@ fn example_call(
         example.input.insert("idempotencyKey".into(), key.into());
     }
     let (_, local) = example.in_folder(folder, operation, options, &moved.main);
-    // `search` says whether that call built the index: who searched first in the shared folder, not what was found
-    let compared = |envelope: &Value| {
-        let mut compared = said(envelope);
-        if operation == "search" {
-            if let Some(index) = compared
-                .pointer_mut("/data/index")
-                .and_then(Value::as_object_mut)
-            {
-                index.remove("rebuilt");
-            }
-        }
-        compared
-    };
-    let problem = (compared(&answered) != compared(&local)).then(|| {
+    let problem = (compared(operation, &answered) != compared(operation, &local)).then(|| {
         format!("{operation}{query}: over HTTP {status} {answered}\n  in the folder {local}")
     });
     (answered, problem)
@@ -2605,14 +2607,30 @@ fn name_the_caller(input: &mut Map<String, Value>, document: &Value, caller: As)
     }
 }
 
-#[test]
-fn server_client_15_every_operation_works_from_an_empty_folder() {
-    let served = Served::new(canon_server::VERSION);
-    let fixture = Fixture::with(story);
+/// `operation` with `input` through the client in `dir`: the exit code, the answer, and what it asks that needs a folder.
+fn client_call(
+    moved: &Moved,
+    server: &Server,
+    dir: &Path,
+    caller: As,
+    operation: &str,
+    input: &Map<String, Value>,
+) -> (i32, Value, Vec<String>) {
+    let input = Value::Object(input.clone()).to_string();
+    let options: &[&str] = &["--input", "-", "--json"];
+    let (code, stdout, stderr) = client(moved, server, dir, caller, (operation, options), &input);
+    let answer: Value = serde_json::from_str(&stdout)
+        .unwrap_or_else(|e| panic!("{operation}: {e}: {stdout}{stderr}"));
+    let asked = asks_for_a_folder(&answer, &stderr);
+    (code, answer, asked)
+}
+
+/// A server that holds the repository with `records`, and a client that keeps a token for it.
+fn logged_in(records: fn(&Path, &str)) -> (Moved, Server) {
+    let fixture = Fixture::with(records);
     let main = fixture.main.clone();
     let moved = imported(fixture, main);
     let server = serving(&moved);
-    let folder = moved.folder();
     let login = client(
         &moved,
         &server,
@@ -2622,6 +2640,49 @@ fn server_client_15_every_operation_works_from_an_empty_folder() {
         LEAD.token,
     );
     assert_eq!(login.0, 0, "{login:?}");
+    (moved, server)
+}
+
+/// The story with a gate violation of several kinds: a building subject's scenario without evidence or a failure case and
+/// with an unknown `@proof` tag, a key the policy does not have, and a roadmap outside the repository.
+fn violations(work: &Path, reviewed: &str) {
+    story(work, reviewed);
+    let edit = |path: &str, from: &str, to: &str| {
+        let path = work.join(path);
+        let text = fs::read_to_string(&path).expect("read the file");
+        assert!(text.contains(from), "{text}");
+        fs::write(&path, text.replacen(from, to, 1)).expect("write the file");
+    };
+    edit(
+        ".canon/specs/kind=feature/area=auth/login.feature",
+        "  @auth.login.01\n",
+        "  @subject:demo\n  @proof:bogus\n  @auth.login.01\n",
+    );
+    for (operation, input) in [
+        ("inventory.sync", json!({})),
+        ("subjects.move", json!({"id": "demo", "to": "specced"})),
+        ("subjects.move", json!({"id": "demo", "to": "building"})),
+    ] {
+        let (code, answer) = canon(work, &[], operation, "orchestrator", "lead", &input);
+        assert_eq!(code, 0, "canon {operation} {input}: {answer}");
+    }
+    edit(
+        ".canon/policy.yaml",
+        "spec_coverage:\n",
+        "bogus: true\nspec_coverage:\n  require_proof: {scope: [building]}\n",
+    );
+    edit(
+        "canon.yaml",
+        "storage:\n",
+        "roadmap: {path: ../roadmap.json}\nstorage:\n",
+    );
+}
+
+#[test]
+fn server_client_15_every_operation_works_from_an_empty_folder() {
+    let served = Served::new(canon_server::VERSION);
+    let (moved, server) = logged_in(story);
+    let folder = moved.folder();
 
     let problems = in_story(&served, |operation| {
         let facts = served.operation(operation).expect("a served operation");
@@ -2639,15 +2700,7 @@ fn server_client_15_every_operation_works_from_an_empty_folder() {
         example.place_files(&local);
 
         let ask = |input: &Map<String, Value>| {
-            let input = Value::Object(input.clone()).to_string();
-            let options: &[&str] = &["--input", "-", "--json"];
-            let call = (operation, options);
-            let (code, stdout, stderr) =
-                client(&moved, &server, &here, example.caller, call, &input);
-            let answer: Value = serde_json::from_str(&stdout)
-                .unwrap_or_else(|e| panic!("{operation}: {e}: {stdout}{stderr}"));
-            let asked = asks_for_a_folder(&answer, &stderr);
-            (code, answer, asked)
+            client_call(&moved, &server, &here, example.caller, operation, input)
         };
 
         let commit = example.input.remove("rev");
@@ -2685,7 +2738,7 @@ fn server_client_15_every_operation_works_from_an_empty_folder() {
                 name_the_caller(&mut example.input, document, example.caller);
             }
             let (status, there) = example.in_folder(&local, operation, &[], &moved.main);
-            if (code, said(&answer)) != (status, said(&there)) {
+            if (code, compared(operation, &answer)) != (status, compared(operation, &there)) {
                 problems.push(format!(
                     "the client said {code} {answer}\n  the server's folder {status} {there}"
                 ));
@@ -2697,4 +2750,40 @@ fn server_client_15_every_operation_works_from_an_empty_folder() {
             .collect()
     });
     assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn server_client_15_gate_violations_ask_for_nothing_an_empty_folder_lacks() {
+    let served = Served::new(canon_server::VERSION);
+    let (moved, server) = logged_in(violations);
+    let here = moved.fixture.scratch("empty/violations");
+    let folder = moved.folder();
+    for (operation, exit) in [("gate.check", 1), ("status", 0)] {
+        let example = Example::of(&served, operation, &moved.main);
+        let (code, answer, asked) = client_call(
+            &moved,
+            &server,
+            &here,
+            example.caller,
+            operation,
+            &example.input,
+        );
+        assert_eq!(code, exit, "{answer}");
+        assert_eq!(asked, Vec::<String>::new(), "{operation}");
+        if operation == "gate.check" {
+            let found = answer["data"]["violations"].to_string();
+            for kind in [
+                "no evidence record",
+                "@case:failure",
+                "proof_tag_invalid",
+                "`bogus` is not a known",
+                "`roadmap:` configuration is invalid",
+            ] {
+                assert!(found.contains(kind), "no `{kind}` in {found}");
+            }
+        }
+        let (status, there) = example.in_folder(&folder, operation, &[], &moved.main);
+        assert_eq!((code, said(&answer)), (status, said(&there)), "{operation}");
+    }
+    assert!(fs::read_dir(&here).expect("list it").next().is_none());
 }

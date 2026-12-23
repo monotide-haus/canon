@@ -185,5 +185,6 @@ Feature: server client
     When every operation the server runs is called there with its schema example
     Then each answer and exit status is the one the same command gives in the server's folder, and the folder stays as it was
     And no refusal, warning or next step asks for git, a file of a folder or a command the server does not run
+    And neither do the violations of a repository whose policy, settings, tags and evidence the gate refuses
     And only a record about one commit asks for that commit's name
     And an operation that is neither run by the server nor listed with the reason fails the check
