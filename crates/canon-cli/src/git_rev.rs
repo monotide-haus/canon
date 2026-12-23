@@ -191,7 +191,11 @@ pub fn bind(repo: &Path, rev: &str) -> Result<Bound, CliError> {
             "`{rev}` resolves to `{sha}`, which is not a 40-digit sha: {e}"
         ))
     })?;
-    let CodeTree { tree, dirty } = code_tree(repo, (rev != DEFAULT_REV).then_some(rev))?;
+    let CodeTree { tree, dirty } = if rev == DEFAULT_REV {
+        worktree_code_tree(repo, Some(sha.as_str().to_string()))?
+    } else {
+        code_tree(repo, Some(rev))?
+    };
     Ok(Bound {
         sha,
         code_tree: tree,
@@ -546,8 +550,7 @@ fn converted(listing: &[u8]) -> HashSet<&[u8]> {
 ///
 /// An `Err` says the index gives no stat: there is none, it does not read, or git lists it in another form than the one
 /// read here (that of `--debug` is not a stable one). The caller reads the commit without it.
-fn seed_index(scratch: &Scratch, sha: &str) -> Result<(), String> {
-    use std::io::Read as _;
+fn seed_index(scratch: &Scratch, sha: &str) -> Result<Seed, String> {
     let (repo, index) = (scratch.repo.as_path(), &scratch.index);
     let own = PathBuf::from(text(git(
         repo,
@@ -555,26 +558,8 @@ fn seed_index(scratch: &Scratch, sha: &str) -> Result<(), String> {
         &["rev-parse", "--path-format=absolute", "--git-path", "index"],
         None,
     )?));
-    let copy = || -> std::io::Result<()> {
-        let mut source = std::fs::File::open(&own)?;
-        let written = source.metadata()?.modified()?;
-        let mut bytes = Vec::new();
-        source.read_to_end(&mut bytes)?;
-        std::fs::write(index.index_file(), bytes)?;
-        let target = std::fs::File::options()
-            .write(true)
-            .open(index.index_file())?;
-        target.set_modified(written)?;
-        if target.metadata()?.modified()? > written {
-            return Err(std::io::Error::other(
-                "the copy of the index reads as younger than the index",
-            ));
-        }
-        Ok(())
-    };
-    copy().map_err(|e| e.to_string())?;
+    copy_index(&own, index.index_file()).map_err(|e| e.to_string())?;
     on_index(repo, index, &["read-tree", "--reset", sha], None)?;
-
     let listing = on_index(repo, index, &["ls-files", "-s", "-z", "--debug"], None)?;
     let all = entries(&listing).ok_or("the index listing does not read")?;
     // An entry the listing leaves out would keep a stat, and a flag, that nothing here looked at.
@@ -593,10 +578,24 @@ fn seed_index(scratch: &Scratch, sha: &str) -> Result<(), String> {
             all.len()
         ));
     }
+    let mut code = Vec::new();
+    let mut rules = Vec::new();
+    for entry in &all {
+        if scratch.is_code(entry.path) {
+            code.extend_from_slice(entry.head.as_bytes());
+            code.push(b'\t');
+            code.extend_from_slice(&scratch.prefix);
+            code.extend_from_slice(entry.path);
+            code.push(0);
+        }
+        if file_name(entry.path) == ATTRIBUTES {
+            rules.push(entry.path.to_vec());
+        }
+    }
     // What is not code is asked nothing about. A file git reads its own rules from stays as any other entry, excluded or
     // not: git reads one that is marked skip-worktree and is not on disk from the index, and its rules reach code. With
     // an attributes file gone, every entry stays: which files `git add` reads then matters.
-    let whole = all.iter().any(|entry| gone_attributes(repo, entry.path));
+    let whole = rules.iter().any(|path| gone_attributes(repo, path));
     let (entries, others): (Vec<Entry>, Vec<Entry>) = all
         .into_iter()
         .partition(|entry| whole || scratch.is_code(entry.path) || holds_git_rules(entry.path));
@@ -654,6 +653,45 @@ fn seed_index(scratch: &Scratch, sha: &str) -> Result<(), String> {
             Some(&skipped),
         )?;
     }
+    drop(converted);
+    Ok(Seed {
+        code,
+        asked: paths,
+        attributes,
+        rules,
+        gone: whole,
+    })
+}
+
+/// What a seeded index was read from besides its commit.
+#[derive(Debug)]
+struct Seed {
+    /// The code entries of the commit, as [`Scratch::filtered`] lists the entries it keeps.
+    code: Vec<u8>,
+    /// The paths git was asked the attributes of, each with its NUL, and what it answered.
+    asked: Vec<u8>,
+    attributes: Vec<u8>,
+    /// The committed attributes files, and whether one of them was gone ([`gone_attributes`]).
+    rules: Vec<Vec<u8>>,
+    gone: bool,
+}
+
+/// Copy the index at `from` to `to` with the time it was written, by which git tells the files it must compare byte by
+/// byte; an error where the copy reads as younger than what it was copied from.
+fn copy_index(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::io::Read as _;
+    let mut source = std::fs::File::open(from)?;
+    let written = source.metadata()?.modified()?;
+    let mut bytes = Vec::new();
+    source.read_to_end(&mut bytes)?;
+    std::fs::write(to, bytes)?;
+    let target = std::fs::File::options().write(true).open(to)?;
+    target.set_modified(written)?;
+    if target.metadata()?.modified()? > written {
+        return Err(std::io::Error::other(
+            "the copy of the index reads as younger than the index",
+        ));
+    }
     Ok(())
 }
 
@@ -665,7 +703,7 @@ struct Scratch {
     roots: Vec<String>,
     /// `repo` as git names it from the top of the work tree: empty, or a directory with its `/`.
     prefix: Vec<u8>,
-    _tmp: TempIndex,
+    tmp: TempIndex,
     index: ScratchIndex,
 }
 
@@ -691,7 +729,7 @@ impl Scratch {
             exclude,
             roots,
             prefix,
-            _tmp: tmp,
+            tmp,
             index,
         })
     }
@@ -746,15 +784,15 @@ impl Scratch {
             .collect())
     }
 
-    /// Write the tree of what is code in the temporary index. Returns the tree id and whether any code file is left. The
-    /// entries that stay are written into a new index: git moves every later entry for each one it removes, which costs
-    /// more than all the rest where most of a repository is records.
-    fn filtered(&self) -> Result<(String, bool), String> {
+    /// Write the tree of what is code in the temporary index. The entries that stay are written into a new index: git
+    /// moves every later entry for each one it removes, which costs more than all the rest where most of a repository is
+    /// records. With the entries of `last` it writes nothing: they make the tree it has.
+    fn filtered(&self, last: Option<Filtered>) -> Result<Filtered, String> {
         let (repo, index) = (self.repo.as_path(), Some(&self.index));
         let whole_tree = ["ls-files", "-s", "-z", "--full-name", "--", ":/"];
         let listing = git(repo, index, &whole_tree, None)?.stdout;
         let mut keep = Vec::with_capacity(listing.len());
-        let (mut kept, mut dropped) = (false, false);
+        let (mut any, mut dropped) = (false, false);
         for record in listing.split_inclusive(|&b| b == 0) {
             let path = record
                 .iter()
@@ -771,12 +809,20 @@ impl Scratch {
                     dropped = true;
                     continue;
                 }
-                kept = true;
+                any = true;
             }
             keep.extend_from_slice(record);
         }
+        if let Some(last) = last.filter(|last| last.kept == keep) {
+            return Ok(last);
+        }
         if !dropped {
-            return Ok((text(git(repo, index, &["write-tree"], None)?), kept));
+            let tree = text(git(repo, index, &["write-tree"], None)?);
+            return Ok(Filtered {
+                tree,
+                any,
+                kept: keep,
+            });
         }
         std::fs::remove_file(self.index.index_file()).map_err(|e| e.to_string())?;
         git(
@@ -787,8 +833,12 @@ impl Scratch {
         )?;
         // Every entry comes from a commit or from `git add`. The new index has no trees that vouch for the objects, and
         // git would look for each: one that a partial clone lacks is not needed for the id.
-        let tree = git(repo, index, &["write-tree", "--missing-ok"], None)?;
-        Ok((text(tree), kept))
+        let tree = text(git(repo, index, &["write-tree", "--missing-ok"], None)?);
+        Ok(Filtered {
+            tree,
+            any,
+            kept: keep,
+        })
     }
 
     fn read_commit(&self, sha: &str) -> Result<(), String> {
@@ -797,26 +847,60 @@ impl Scratch {
     }
 
     /// The code tree of commit `sha`.
-    fn commit(&self, sha: &str) -> Result<(String, bool), String> {
+    fn commit(&self, sha: &str) -> Result<String, String> {
         self.read_commit(sha)?;
-        self.filtered()
+        Ok(self.filtered(None)?.tree)
     }
 
-    /// The code tree of the working tree over commit `head`: the one place that reads the working tree into an index.
-    fn worktree(&self, head: Option<&str>) -> Result<(String, bool), String> {
+    /// Read commit `head` into the temporary index: with the stat of the repository's own index, or, when that gives
+    /// none, without it.
+    fn seed(&self, head: Option<&str>) -> Result<Option<Seed>, String> {
         let _ = std::fs::remove_file(self.index.index_file());
-        if let Some(sha) = head {
-            if seed_index(self, sha).is_err() {
-                self.read_commit(sha)?;
-            }
+        let Some(sha) = head else { return Ok(None) };
+        if let Ok(seed) = seed_index(self, sha) {
+            return Ok(Some(seed));
         }
+        self.read_commit(sha)?;
+        Ok(None)
+    }
+
+    /// The code tree of the working tree, over the commit the temporary index holds.
+    fn added(&self, last: Option<Filtered>) -> Result<Filtered, String> {
         git(
             &self.repo,
             Some(&self.index),
             &["add", "-A", "--", "."],
             None,
         )?;
-        self.filtered()
+        self.filtered(last)
+    }
+}
+
+/// The code entries of a temporary index and the tree they make.
+#[derive(Debug)]
+struct Filtered {
+    tree: String,
+    /// Whether any code file is there.
+    any: bool,
+    /// The entries of the tree, as `git ls-files -s -z --full-name` lists them.
+    kept: Vec<u8>,
+}
+
+impl Filtered {
+    /// Whether the code of this working tree differs from that of the commit `seed` was read from: the two trees differ
+    /// exactly when the code entries do. What lies outside the repository's directory is the commit's in both.
+    fn differs_from(&self, seed: &Seed, prefix: &[u8]) -> bool {
+        let mut committed = Some(seed.code.as_slice());
+        for record in self.kept.split_inclusive(|&b| b == 0) {
+            let own = record
+                .iter()
+                .position(|&b| b == b'\t')
+                .is_some_and(|tab| record[tab + 1..].starts_with(prefix));
+            if own {
+                committed = committed.and_then(|rest| rest.strip_prefix(record));
+            }
+        }
+        committed.is_none_or(|rest| !rest.is_empty())
     }
 }
 
@@ -825,16 +909,24 @@ impl Scratch {
 struct Reading {
     /// The repository, its path resolved, and the commit the working tree was read over.
     of: (PathBuf, Option<String>),
-    scratch: Scratch,
+    scratch: Rc<Scratch>,
     tree: String,
     /// Whether any code file is there.
     any: bool,
+    /// Whether the code differs from the commit's; `None` when the commit was not read in a way that tells.
+    dirty: Option<bool>,
 }
 
 thread_local! {
     /// The readings the command on this thread holds; `None` while no command holds any.
     static HELD: RefCell<Option<Vec<Rc<Reading>>>> = const { RefCell::new(None) };
+    /// The seeded index a batch keeps between its items; `None` outside a batch.
+    static KEPT: RefCell<Option<Batch>> = const { RefCell::new(None) };
 }
+
+/// What a batch keeps between its items: nothing before the first of them that reads a working tree.
+#[derive(Debug)]
+struct Batch(Option<Kept>);
 
 /// While it lives, what this thread reads of a working tree is read once and answered from then on
 /// ([`hold_one_reading`]). Dropping it forgets every reading.
@@ -857,6 +949,128 @@ pub fn hold_one_reading() -> OneReading {
     OneReading(PhantomData)
 }
 
+/// While it lives, the index this thread seeds from a commit is kept for the next command that reads a working tree
+/// ([`keep_code_index`]). Dropping it removes the index.
+#[derive(Debug)]
+#[must_use]
+pub struct KeptIndex(PhantomData<Rc<()>>);
+
+impl Drop for KeptIndex {
+    fn drop(&mut self) {
+        KEPT.set(None);
+    }
+}
+
+/// Keep the seeded index from one command of this thread to the next, until the guard is dropped: the items of a batch
+/// read the working tree as it is at each of them, and seed the index once. It is seeded again when `HEAD`, the settings
+/// that say what code is, or the attributes of its code files are no longer what it was read from. What git's
+/// configuration says reaches no file whose stat the seeding proved: its bytes are its blob's.
+pub fn keep_code_index() -> KeptIndex {
+    KEPT.set(Some(Batch(None)));
+    KeptIndex(PhantomData)
+}
+
+/// A seeded index kept between commands: a copy of it as it was seeded, beside the one `git add` writes.
+#[derive(Debug)]
+struct Kept {
+    /// The repository, its path resolved, and the commit.
+    of: (PathBuf, String),
+    /// `code.exclude` and the spec roots.
+    settings: (Vec<String>, Vec<String>),
+    scratch: Rc<Scratch>,
+    seed: Seed,
+    /// The last reading of the working tree over it.
+    last: Filtered,
+}
+
+impl Scratch {
+    /// The copy of the temporary index as it was seeded.
+    fn seeded(&self) -> PathBuf {
+        self.tmp.0.join("seeded")
+    }
+}
+
+impl Kept {
+    /// Put the index back as it was seeded, unless what its seeding read is no longer so.
+    fn restored(&self) -> bool {
+        let (repo, index) = (self.scratch.repo.as_path(), &self.scratch.index);
+        copy_index(&self.scratch.seeded(), index.index_file()).is_ok()
+            && on_index(
+                repo,
+                index,
+                &["check-attr", "-z", "--stdin", "-a"],
+                Some(&self.seed.asked),
+            )
+            .is_ok_and(|attributes| attributes == self.seed.attributes)
+            && self.seed.gone
+                == self
+                    .seed
+                    .rules
+                    .iter()
+                    .any(|path| gone_attributes(repo, path))
+    }
+}
+
+/// Read the working tree of the repository `of` names, over its commit, into an index of its own.
+fn read_fresh(repo: &Path, of: (PathBuf, Option<String>)) -> Result<Reading, CliError> {
+    let scratch = Scratch::open(repo)?;
+    let seed = scratch.seed(of.1.as_deref()).map_err(uncomputed)?;
+    let read = scratch.added(None).map_err(uncomputed)?;
+    let dirty = seed.map(|seed| read.differs_from(&seed, &scratch.prefix));
+    Ok(Reading {
+        of,
+        scratch: Rc::new(scratch),
+        tree: read.tree,
+        any: read.any,
+        dirty,
+    })
+}
+
+/// [`read_fresh`] over commit `sha`, with the index `kept` holds when that still stands, and keeping the one seeded
+/// here otherwise.
+fn read_kept(
+    repo: &Path,
+    of: (PathBuf, Option<String>),
+    sha: &str,
+    kept: &mut Option<Kept>,
+) -> Result<Reading, CliError> {
+    let key = (of.0.clone(), sha.to_string());
+    let settings = (code_exclude(repo)?, spec_root_prefixes(repo)?);
+    let stands = kept
+        .take()
+        .filter(|held| held.of == key && held.settings == settings && held.restored());
+    let (scratch, seed, read) = if let Some(held) = stands {
+        let read = held.scratch.added(Some(held.last)).map_err(uncomputed)?;
+        (held.scratch, Some(held.seed), read)
+    } else {
+        let scratch = Rc::new(Scratch::open(repo)?);
+        let seed = scratch.seed(Some(sha)).map_err(uncomputed)?;
+        // Without the copy nothing is kept, and the next command seeds again.
+        let seed =
+            seed.filter(|_| copy_index(scratch.index.index_file(), &scratch.seeded()).is_ok());
+        let read = scratch.added(None).map_err(uncomputed)?;
+        (scratch, seed, read)
+    };
+    let dirty = seed
+        .as_ref()
+        .map(|seed| read.differs_from(seed, &scratch.prefix));
+    let reading = Reading {
+        of,
+        scratch: Rc::clone(&scratch),
+        tree: read.tree.clone(),
+        any: read.any,
+        dirty,
+    };
+    *kept = seed.map(|seed| Kept {
+        of: key,
+        settings,
+        scratch,
+        seed,
+        last: read,
+    });
+    Ok(reading)
+}
+
 /// The code of the working tree of `repo` over `head`: the one the command holds, else one read now.
 fn read_worktree(repo: &Path, head: Option<String>) -> Result<Rc<Reading>, CliError> {
     let of = (
@@ -867,14 +1081,10 @@ fn read_worktree(repo: &Path, head: Option<String>) -> Result<Rc<Reading>, CliEr
     if let Some(reading) = held {
         return Ok(reading);
     }
-    let scratch = Scratch::open(repo)?;
-    let (tree, any) = scratch.worktree(of.1.as_deref()).map_err(uncomputed)?;
-    let reading = Rc::new(Reading {
-        of,
-        scratch,
-        tree,
-        any,
-    });
+    let reading = Rc::new(KEPT.with_borrow_mut(|batch| match (batch, of.1.clone()) {
+        (Some(Batch(kept)), Some(sha)) => read_kept(repo, of, &sha, kept),
+        _ => read_fresh(repo, of),
+    })?);
     HELD.with_borrow_mut(|held| {
         if let Some(held) = held {
             held.push(Rc::clone(&reading));
@@ -894,19 +1104,24 @@ fn read_worktree(repo: &Path, head: Option<String>) -> Result<Rc<Reading>, CliEr
 /// code tree differs from `HEAD`'s (true when there is no commit yet and the
 /// working tree holds code); it is false for a named rev. A directory that is
 /// not a git work tree is `COMMIT_REQUIRED`. A caller that does not read
-/// `dirty` takes [`TreeDiffer::tree`], which computes one tree, not two.
+/// `dirty` takes [`TreeDiffer::tree`].
 pub fn code_tree(repo: &Path, rev: Option<&str>) -> Result<CodeTree, CliError> {
     if let Some(rev) = rev {
         let scratch = Scratch::open(repo)?;
         let sha = resolve_rev(repo, rev)?;
-        let (tree, _) = scratch.commit(&sha).map_err(uncomputed)?;
+        let tree = scratch.commit(&sha).map_err(uncomputed)?;
         return Ok(CodeTree { tree, dirty: false });
     }
-    let head = resolve_rev(repo, DEFAULT_REV).ok();
-    let reading = read_worktree(repo, head.clone())?;
-    let dirty = match &head {
-        Some(sha) => reading.scratch.commit(sha).map_err(uncomputed)?.0 != reading.tree,
-        None => reading.any,
+    worktree_code_tree(repo, resolve_rev(repo, DEFAULT_REV).ok())
+}
+
+/// [`code_tree`] of the working tree over `head`.
+fn worktree_code_tree(repo: &Path, head: Option<String>) -> Result<CodeTree, CliError> {
+    let reading = read_worktree(repo, head)?;
+    let dirty = match (&reading.of.1, reading.dirty) {
+        (_, Some(dirty)) => dirty,
+        (Some(sha), None) => reading.scratch.commit(sha).map_err(uncomputed)? != reading.tree,
+        (None, None) => reading.any,
     };
     Ok(CodeTree {
         tree: reading.tree.clone(),
@@ -962,7 +1177,7 @@ impl TreeDiffer {
     /// commit is gone, or its code tree is not `recorded` (the record was made over uncommitted code, or
     /// `code.exclude` changed since).
     pub fn changed_since(&self, sha: &str, recorded: &str) -> Option<Vec<String>> {
-        let (old, _) = self.now.scratch.commit(sha).ok()?;
+        let old = self.now.scratch.commit(sha).ok()?;
         if old != recorded {
             return None;
         }

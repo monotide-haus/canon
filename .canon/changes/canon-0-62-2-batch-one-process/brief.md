@@ -26,6 +26,8 @@ infra
   - the records branch it visited in remote mode, and any refusal canon remembered.
 - Each item passes every check of a single call, in the same order, reads no standard input and works out no next steps.
 - Each item takes the write lock and gives it back, so another command can write between two items.
+- A call asks git for one code tree. The code it records, and whether it differs from the last commit, are as before.
+- A batch copies the last commit once. Each item reads the working files as they are then, and a new commit or changed settings copy it again.
 - An item that hits a bug in canon is reported as failed with the same error, the later ones as skipped, and the earlier ones stay done.
 - When the process running the items is killed or crashes, the batch command still answers, in the same way as for a bug.
 - When the batch command itself is killed, no item starts after the one in progress.

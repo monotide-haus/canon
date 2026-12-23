@@ -356,7 +356,14 @@ fn a_killed_batch_command_starts_no_further_item() {
         ],
     );
     assert_eq!(run.status.code(), None, "the batch command was killed");
-    let pid = std::fs::read_to_string(&worker).unwrap();
+    wait_for_end(&worker);
+    assert_eq!(files(r, "finding").len(), 1);
+}
+
+/// Wait for the process whose id `file` holds: the items' process outlives the batch command this test reaps.
+#[cfg(target_os = "linux")]
+fn wait_for_end(file: &Path) {
+    let pid = std::fs::read_to_string(file).unwrap();
     let process = Path::new("/proc").join(pid.trim()).join("stat");
     // gone, or dead and not yet reaped
     let ended = || {
@@ -371,5 +378,157 @@ fn a_killed_batch_command_starts_no_further_item() {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     assert!(ended(), "the process of the items is still running");
-    assert_eq!(files(r, "finding").len(), 1);
+}
+
+/// The temporary index a batch keeps is removed however the batch ends: done, at an item that fails, and with the batch
+/// command killed between two items.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_index_of_a_batch_is_removed_however_it_ends() {
+    let dir = repo();
+    let r = dir.path();
+    let (tmp, out) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let env = ("TMPDIR", tmp.path().to_str().unwrap());
+    let indexes = |listing: &str| listing.matches("canon-index-").count();
+    let left = || {
+        std::fs::read_dir(tmp.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| indexes(name) > 0)
+            .collect::<Vec<_>>()
+    };
+    // done; then an item that fails, its key held with other words by the one before
+    for (items, exit) in [
+        (json!([finding(1, "a"), finding(2, "b")]), Some(0)),
+        (json!([finding(3, "c"), finding(3, "other")]), Some(1)),
+    ] {
+        let (code, body) = create(r, &items, &[env]);
+        assert_eq!(code, exit, "{body}");
+        assert_eq!(left(), Vec::<String>::new(), "{body}");
+    }
+
+    // the batch command is killed, and gone before the items' process says anything more
+    let mark = out.path().join("mark");
+    let worker = out.path().join("worker");
+    let held = out.path().join("held");
+    let run = canon(
+        r,
+        &[
+            "findings",
+            "create",
+            "--input",
+            &json!([finding(4, "d"), finding(5, "e")]).to_string(),
+        ],
+        &[
+            env,
+            (
+                "CANON_TEST_BATCH_ITEM",
+                r#"if [ -e "$MARK" ]; then echo $PPID > "$WORKER"; ls "$TMPDIR" > "$HELD"; batch="$(cut -d' ' -f4 /proc/$PPID/stat)"; kill -9 "$batch"; while [ -e /proc/$batch/stat ] && ! grep -q ') Z ' /proc/$batch/stat; do :; done; else : > "$MARK"; fi"#,
+            ),
+            ("MARK", mark.to_str().unwrap()),
+            ("WORKER", worker.to_str().unwrap()),
+            ("HELD", held.to_str().unwrap()),
+        ],
+    );
+    assert_eq!(run.status.code(), None, "the batch command was killed");
+    wait_for_end(&worker);
+    assert_eq!(
+        indexes(&std::fs::read_to_string(&held).unwrap()),
+        1,
+        "the batch held its index when it was killed"
+    );
+    assert_eq!(left(), Vec::<String>::new());
+}
+
+/// What git is asked: a call seeds an index once and computes one code tree, and each further item of a batch asks for
+/// `HEAD`, the attributes, and what `git add` then finds (#374).
+#[cfg(unix)]
+#[test]
+fn a_batch_seeds_one_index_and_asks_git_little_for_each_further_item() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = repo();
+    let r = dir.path();
+    write_settled(r);
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "code"]);
+
+    let out = TempDir::new().unwrap();
+    let log = out.path().join("asked");
+    let path = std::env::var_os("PATH").unwrap();
+    let real = std::env::split_paths(&path)
+        .map(|dir| dir.join("git"))
+        .find(|git| git.is_file())
+        .unwrap();
+    let shim = out.path().join("git");
+    let script = format!(
+        "#!/bin/sh\n( while :; do case \"$1\" in -c) shift 2;; -*) shift;; *) break;; esac; done; echo \"$1\" >> '{}' )\nexec '{}' \"$@\"\n",
+        log.display(),
+        real.display()
+    );
+    std::fs::write(&shim, script).unwrap();
+    std::fs::set_permissions(&shim, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let dirs = std::iter::once(out.path().to_path_buf()).chain(std::env::split_paths(&path));
+    let path = std::env::join_paths(dirs).unwrap();
+    let env = ("PATH", path.to_str().unwrap());
+    let asked = |input: &Value| {
+        std::fs::write(&log, "").unwrap();
+        let (code, body) = create(r, input, &[env]);
+        assert_eq!(code, Some(0), "{body}");
+        std::fs::read_to_string(&log)
+            .unwrap()
+            .lines()
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    };
+
+    let one = [
+        "rev-parse",    // HEAD
+        "rev-parse",    // where in the work tree
+        "rev-parse",    // the object directory
+        "rev-parse",    // the index
+        "read-tree",    // the commit, over the index's stat
+        "ls-files",     // the stat
+        "ls-tree",      // every entry is there
+        "check-attr",   // what converts
+        "cat-file",     // the sizes
+        "update-index", // what is not code is skipped
+        "add",          // the working tree
+        "ls-files",     // its entries
+        "update-index", // those that are code
+        "write-tree",
+    ];
+    assert_eq!(asked(&finding(1, "a")), one);
+    let items: Vec<Value> = (2..7).map(|seq| finding(seq, "more")).collect();
+    let further = ["rev-parse", "check-attr", "add", "ls-files"];
+    let five: Vec<&str> = one
+        .into_iter()
+        .chain(std::iter::repeat_n(further, 4).flatten())
+        .collect();
+    assert_eq!(asked(&json!(items)), five);
+}
+
+/// A code file, and every file of the repository as old as one in use: git trusts its stat.
+#[cfg(unix)]
+fn write_settled(repo: &Path) {
+    std::fs::create_dir_all(repo.join("src")).unwrap();
+    std::fs::write(repo.join("src/a.rs"), "// a\n").unwrap();
+    let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
+    let mut dirs = vec![repo.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_type().unwrap().is_dir() {
+                if entry.file_name() != ".git" {
+                    dirs.push(entry.path());
+                }
+            } else {
+                std::fs::File::options()
+                    .write(true)
+                    .open(entry.path())
+                    .unwrap()
+                    .set_modified(written)
+                    .unwrap();
+            }
+        }
+    }
 }

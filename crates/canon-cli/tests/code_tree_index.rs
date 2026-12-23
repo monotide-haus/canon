@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
-use canon_cli::git_rev::{code_tree, TreeDiffer};
+use canon_cli::git_rev::{code_tree, keep_code_index, TreeDiffer};
 use tempfile::TempDir;
 
 /// The name of a state and the step that makes it.
@@ -179,26 +179,102 @@ fn git_state(repo: &Path) -> (Vec<(PathBuf, Vec<u8>)>, Option<SystemTime>) {
     (files, written)
 }
 
-/// Both ways canon computes the working tree's code give plain git's answer, a refusal included, and leave `.git` alone.
-/// Returns the id, or `None` for a refusal.
+/// Both ways canon computes the working tree's code give plain git's answer, a refusal included, and leave `.git` alone:
+/// as a call of its own, and as an item of a batch, whose index this thread keeps from one call to the next
+/// ([`keep_code_index`]). `worktreeDirty` says whether the tree is another one than `HEAD`'s. Returns the id, or `None`
+/// for a refusal.
 fn same(repo: &Path) -> Option<String> {
+    thread_local!(static BATCH: () = std::mem::forget(keep_code_index()));
     let want = plain_git(repo);
     let before = git_state(repo);
-    let tree = code_tree(repo, None).map(|code| code.tree);
-    let differ = TreeDiffer::new(repo).map(|code| code.tree().to_string());
+    let alone =
+        std::thread::scope(|scope| scope.spawn(|| code_tree(repo, None).ok()).join().unwrap());
+    BATCH.with(|()| {});
+    let item = code_tree(repo, None).ok();
+    let differ = TreeDiffer::new(repo)
+        .map(|code| code.tree().to_string())
+        .ok();
+    let head = code_tree(repo, Some("HEAD")).ok().map(|code| code.tree);
     assert!(git_state(repo) == before, "computing the tree changed .git");
+    assert_eq!(item, alone, "as an item of a batch");
     match want {
         Ok(want) => {
-            assert_eq!(tree.unwrap(), want, "code_tree");
-            assert_eq!(differ.unwrap(), want, "TreeDiffer");
+            let code = alone.expect("a code tree");
+            assert_eq!(code.tree, want, "code_tree");
+            assert_eq!(differ.expect("a TreeDiffer"), want, "TreeDiffer");
+            if let Some(head) = head {
+                assert_eq!(code.dirty, head != want, "worktreeDirty");
+            }
             Some(want)
         }
         Err(why) => {
-            assert!(tree.is_err(), "plain git refuses: {why}");
-            assert!(differ.is_err(), "plain git refuses: {why}");
+            assert!(
+                alone.is_none() && differ.is_none(),
+                "plain git refuses: {why}"
+            );
             None
         }
     }
+}
+
+/// Between two items of a batch anything may change: each item reads what a call of its own reads, its settings and `HEAD`
+/// included.
+#[cfg(unix)]
+#[test]
+fn what_changes_between_two_items_of_a_batch() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = repo();
+    let r = dir.path();
+    write(r, "in/dos.rs", "one\r\n");
+    commit_all(r, "crlf");
+    settle(r);
+    as_committed(r);
+    // a file the item before saw untracked is ignored now
+    write(r, "in/new.rs", "new\n");
+    differs(r);
+    write(r, ".gitignore", "target/\n*.local\nin/new.rs\n");
+    differs(r);
+    write(r, ".gitignore", "target/\n*.local\n");
+    std::fs::remove_file(r.join("in/new.rs")).unwrap();
+    as_committed(r);
+    std::fs::set_permissions(r.join("out/x.rs"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    differs(r);
+    std::os::unix::fs::symlink("a.rs", r.join("in/link.rs")).unwrap();
+    differs(r);
+    write(r, "in/a.rs", "staged\n");
+    git(r, &["add", "in/a.rs"]);
+    differs(r);
+    // an attribute now rewrites a file whose stat the index was seeded with
+    write(r, ".gitattributes", "in/dos.rs text eol=lf\n");
+    differs(r);
+    // another process commits
+    // the file whose stat stood still is committed as the attribute writes it
+    git(r, &["add", "--renormalize", "."]);
+    commit_all(r, "by another");
+    as_committed(r);
+    settle(r);
+    as_committed(r);
+    std::fs::remove_file(r.join(".gitattributes")).unwrap();
+    differs(r);
+
+    // the settings that say what code is
+    let item = |not_code: fn(&str) -> bool| {
+        let now = code_tree(r, None).unwrap().tree;
+        assert_eq!(now, plain_without(r, not_code).unwrap());
+    };
+    write(r, "canon.yaml", excluding("\"out/**\""));
+    item(|path| path.starts_with("out/") || path.starts_with(".canon/"));
+    write(
+        r,
+        "canon.yaml",
+        "specs:\n  roots:\n    - id: x\n      root: in\n",
+    );
+    item(|path| {
+        path.starts_with("in/")
+            || path.starts_with(".canon/")
+            || path.starts_with("docs/")
+            || path.ends_with(".md")
+    });
 }
 
 /// [`same`], and the tree is another one than `HEAD`'s: the case is not vacuous.
@@ -784,7 +860,8 @@ fn an_index_listing_in_another_shape() {
     const REPO: &str = "CODE_TREE_INDEX_REPO";
     // The child of this test: git is found on `PATH`, which only a process of its own can change.
     if let Some(repo) = std::env::var_os(REPO) {
-        println!("tree={}", code_tree(Path::new(&repo), None).unwrap().tree);
+        let code = code_tree(Path::new(&repo), None).unwrap();
+        println!("tree={} dirty={}", code.tree, code.dirty);
         return;
     }
     let dir = repo();
@@ -834,7 +911,7 @@ fn an_index_listing_in_another_shape() {
             "{shape}: the listing was not asked for: {said}"
         );
         assert!(
-            said.contains(&format!("tree={want}")),
+            said.contains(&format!("tree={want} dirty=true")),
             "{shape}: not {want}: {said}"
         );
     }
