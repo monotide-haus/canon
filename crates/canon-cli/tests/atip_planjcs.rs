@@ -1532,16 +1532,31 @@ fn atip_planjcs_17_the_commit_call_of_a_preview_carries_a_document_as_argv_optio
     }
 }
 
-/// atip.planjcs.18: `--commit` without `--plan-digest` where nothing was previewed (0.62.2: a preview's digest stands for it) and `--plan-digest` without
-/// `--commit` are refused on each of the destructive commands, naming the option that is missing, and write nothing; both with the digest of the plan commits,
-/// and neither previews.
+/// atip.planjcs.18: `--commit` without `--plan-digest` and `--plan-digest` without `--commit` are refused on each of the destructive commands, naming the option that
+/// is missing, and write nothing; both with the digest of the plan commits, and neither previews.
 #[test]
 fn atip_planjcs_18_a_commit_without_a_digest_and_a_digest_without_a_commit_are_refused_naming_the_missing_option(
 ) {
     for case in cases() {
+        let digest = case.preview()["data"]["planDigest"]
+            .as_str()
+            .unwrap()
+            .to_string();
         let before = tree(&case.root);
-        let refused = |what: &str, word: &str, missing: &str| {
-            let out = case.run(&[word]);
+        for (what, extra, missing) in [
+            (
+                "--commit alone",
+                vec!["--commit".to_string()],
+                "/planDigest",
+            ),
+            (
+                "--plan-digest alone",
+                vec![format!("--plan-digest={digest}")],
+                "/commit",
+            ),
+        ] {
+            let words: Vec<&str> = extra.iter().map(String::as_str).collect();
+            let out = case.run(&words);
             assert_eq!(
                 out.status.code(),
                 Some(2),
@@ -1570,17 +1585,7 @@ fn atip_planjcs_18_a_commit_without_a_digest_and_a_digest_without_a_commit_are_r
                 "{} {what}: nothing was written",
                 case.leaf
             );
-        };
-        refused("--commit alone", "--commit", "/planDigest");
-        let digest = case.preview()["data"]["planDigest"]
-            .as_str()
-            .unwrap()
-            .to_string();
-        refused(
-            "--plan-digest alone",
-            &format!("--plan-digest={digest}"),
-            "/commit",
-        );
+        }
         // Neither is a preview, and the digest of the plan with the commit is the only way through.
         assert_eq!(
             case.preview()["data"]["committed"],

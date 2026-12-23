@@ -439,7 +439,8 @@ fn subject_lifecycle_53_a_relayed_approval_with_a_wrong_or_missing_digest_writes
     let missing = call(&["b"], &[&a]);
     assert_eq!(missing.status.code(), Some(2), "{}", text(&missing));
     assert_eq!(code(&missing), "INPUT_INVALID");
-    let none = call(&["a"], &[]);
+    // `b` was never shown: with no digest of it there is none to take (0.62.3).
+    let none = call(&["b"], &[]);
     assert_eq!(
         (none.status.code(), code(&none).as_str()),
         (Some(2), "INPUT_INVALID")
@@ -651,7 +652,7 @@ fn subject_lifecycle_55_an_agent_role_without_the_relay_option_is_human_only_and
                 assert!(
                     hint.contains("canon briefs get")
                         && hint.contains("--body")
-                        && hint.contains("--digest a="),
+                        && !hint.contains("--digest"),
                     "{hint}"
                 );
             }

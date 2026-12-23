@@ -28,14 +28,12 @@
 //! work, and finishes with [`Plan::committed`] in the report.
 
 use std::collections::BTreeSet;
-use std::ffi::OsString;
 use std::fs;
 use std::io::Read as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use atip::plan::{self as contract, PlanDigest, DIGEST_PREFIX};
 use atip::Step;
-use clap::{ArgMatches, Command};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
@@ -308,75 +306,6 @@ fn arguments_of(operation: &str, arguments: &Map<String, Value>) -> Map<String, 
         .collect()
 }
 
-/// Where the digest of a plan's preview is noted (0.62.2): the repository the request works in, and the arguments that
-/// make the plan as its key.
-fn note_of(operation: &str, arguments: &Map<String, Value>) -> Option<(PathBuf, String)> {
-    let repo = match arguments.get("repo").and_then(Value::as_str) {
-        None => crate::context::discover_repo_root(),
-        Some(".") => std::env::current_dir().ok()?,
-        Some(dir) => PathBuf::from(dir),
-    };
-    let plan = serde_json::json!([operation, arguments_of(operation, arguments)]);
-    Some((repo, atip::jcs::to_string(&plan).ok()?))
-}
-
-/// Notes `digest` as the preview of the request `arguments` of `operation`.
-pub(crate) fn remember_preview(operation: &str, arguments: &Map<String, Value>, digest: &str) {
-    if let Some((repo, key)) = note_of(operation, arguments) {
-        let session = arguments.get("session").and_then(Value::as_str);
-        crate::shown::record_plan(&repo, &key, session, digest);
-    }
-}
-
-/// `--commit` with no `--plan-digest` carries out the preview of the same request the caller's session made (0.62.2):
-/// the command line `args`, parsed as `first` against the relaxed tree `relaxed`, gets that preview's digest. Where
-/// there is none it is left as typed, and the contract refuses it (`commit needs planDigest`), as before. A digest
-/// given, and a document given with `--input`, stand as they are.
-pub fn with_previewed_digest(
-    relaxed: &Command,
-    args: Vec<OsString>,
-    first: ArgMatches,
-) -> (Vec<OsString>, ArgMatches) {
-    with_digest(relaxed, &args).unwrap_or((args, first))
-}
-
-fn with_digest(relaxed: &Command, args: &[OsString]) -> Option<(Vec<OsString>, ArgMatches)> {
-    let commit = args
-        .iter()
-        .take_while(|arg| *arg != "--")
-        .position(|arg| arg == "--commit")?;
-    let given = |name: &str| {
-        args.iter().filter_map(|arg| arg.to_str()).any(|arg| {
-            arg.strip_prefix(name)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('='))
-        })
-    };
-    if given("--plan-digest") || given("--input") {
-        return None;
-    }
-    // The contract reads a commit only with a digest: a word stands for it until the arguments that find the preview are read.
-    let mut named = args.to_vec();
-    named.insert(commit + 1, OsString::from("--plan-digest=noted"));
-    let parse = |args: &[OsString]| relaxed.clone().try_get_matches_from(args).ok();
-    let matches = parse(&named)?;
-    let leaf = atip::help::leaf(relaxed, &matches);
-    let operation =
-        atip::help::require_operation(crate::spec::structure().for_crate(), &leaf.words).ok()?;
-    let spec = crate::spec::input_spec(&operation)?;
-    let Ok(atip::Received::One(request)) =
-        atip::input::read(&spec, leaf.command, leaf.matches, &atip::Process)
-    else {
-        return None;
-    };
-    let carried = request.carried();
-    let (repo, key) = note_of(&operation, &carried)?;
-    let session = carried.get("session").and_then(Value::as_str);
-    let digest = crate::shown::plan(&repo, &key, session)?;
-    named[commit + 1] = OsString::from(format!("--plan-digest={digest}"));
-    let matches = parse(&named)?;
-    Some((named, matches))
-}
-
 /// The arguments the steps of this plan carry (ATIP-0021 1.1: what the request gave, the environment's values included). A
 /// `migrate` that relays no answer carries none of the relay arguments: `CANON_ACTOR` fills `actor` from the environment, and
 /// `actor` without `relayedVia` is a request the operation's constraint refuses.
@@ -456,13 +385,6 @@ impl Plan {
         }
     }
 
-    /// Notes this preview, for a `--commit` that names no digest. A plan computed outside a request is nobody's preview.
-    fn remember(&self) {
-        if crate::call::of(&self.operation).is_some() {
-            remember_preview(&self.operation, &self.arguments, self.digest());
-        }
-    }
-
     /// Whether the run acts: `Ok(false)` for a preview, `Ok(true)` when `mode` commits this very plan, `PLAN_STALE` (exit 2,
     /// nothing written) when it commits another, with the preview step leading `meta.next` and as the hint.
     ///
@@ -470,9 +392,6 @@ impl Plan {
     /// nothing changes the plan between this check and the effects. A debug build pauses here for the milliseconds of
     /// `CANON_TEST_PAUSE_AFTER_GATE_MS`: the tests' way to keep a commit inside that window while another writer tries to enter it.
     pub fn gate(&self, mode: &Mode) -> Result<bool, CliError> {
-        if *mode == Mode::Preview {
-            self.remember();
-        }
         let commit = contract::gate(mode, self.digest(), &self.operation, &self.arguments).map_err(|stale| {
             for step in &stale.next {
                 crate::json_out::prepend_next(Self::next_of(step, "the plan changed or the digest is not this command's; plan it again, review it, then commit the digest it prints"));
@@ -548,7 +467,6 @@ impl Plan {
         json: bool,
         report: &R,
     ) {
-        self.remember();
         let step = format!(
             "{} {words} \"<why>\" --approver \"<their name>\"",
             self.commit_command()

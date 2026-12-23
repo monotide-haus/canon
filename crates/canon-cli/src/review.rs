@@ -855,7 +855,7 @@ pub struct PlanArgs {
     pub actor_id: String,
     pub round: u32,
     pub verdict: canon_model::PlanVerdict,
-    /// `--digest`, as given: `<change>=sha256:<hex>`; absent, the noted text stands (0.62.2).
+    /// `--digest`, as given: `<change>=sha256:<hex>`; absent, the noted text stands (0.62.3).
     pub digest: Option<String>,
     /// `--escalation` (0.61): the human's decision an over-cap round rests on, stored only when it lifts the round.
     pub escalation: Option<String>,
@@ -883,13 +883,13 @@ pub struct ReviewBriefReport {
     pub verdict: &'static str,
     /// The brief digest the review binds (`sha256:<hex>`).
     pub digest: String,
-    /// The brief's title (its `# ` heading), named beside that digest (0.62.2).
+    /// The brief's title (its `# ` heading), named beside that digest (0.62.3).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
 }
 
 impl crate::reports::Report for ReviewBriefReport {
-    /// 1.1: `title` (0.62.2).
+    /// 1.1: `title` (0.62.3).
     const SCHEMA_VERSION: &'static str = "1.1";
 }
 
@@ -913,10 +913,10 @@ pub(crate) fn plan_digest_of(change: &ChangeId, given: &str) -> Result<String, C
     })
 }
 
-/// The digest a plan review that names none binds (0.62.2): the text `briefs get --body` showed the reviewing session.
+/// The digest a plan review that names none binds (0.62.3): the text `briefs get --body` showed the reviewing session.
 /// What another session was shown is not the reviewer's reading, so without one the call asks for `--digest`, as it
 /// always did.
-pub(crate) fn noted_digest(
+fn noted_digest(
     repo: &Path,
     change: &ChangeId,
     session: Option<&SessionId>,

@@ -2943,7 +2943,7 @@
               "changes"
             ],
             "code": "INPUT_INVALID",
-            "description": "A relayed approval has, for every change it approves, the digest the human was shown, and names no digest of a change it does not approve. It is `--digest <change>=sha256:<digest>`, once per change; where none is given, the text `briefs get --body` showed this session stands (0.62.2), else the only text of the brief this work tree was shown, and where neither is noted the call is refused. With no change operand the repo's only live change is read, and its digest is checked then."
+            "description": "A relayed approval has, for every change it approves, the digest the human was shown, and names no digest of a change it does not approve. It is `--digest <change>=sha256:<digest>`, once per change; where none is given, the text `briefs get --body` showed this session stands (0.62.3), else the only text of the brief this work tree was shown, and where neither is noted the call is refused. With no change operand the repo's only live change is read, and its digest is checked then."
           },
           {
             "arguments": [
@@ -3437,7 +3437,7 @@
                 "description": "Set when an agent recorded the approval for the human (0.32)."
               },
               "title": {
-                "description": "The brief's title (its `# ` heading), named beside the digest the approval recorded (0.62.2).",
+                "description": "The brief's title (its `# ` heading), named beside the digest the approval recorded (0.62.3).",
                 "type": [
                   "string",
                   "null"
@@ -3628,7 +3628,7 @@
                 "description": "Set when an agent recorded the approval for the human (0.32)."
               },
               "title": {
-                "description": "The brief's title (its `# ` heading), named beside the digest the approval recorded (0.62.2).",
+                "description": "The brief's title (its `# ` heading), named beside the digest the approval recorded (0.62.3).",
                 "type": [
                   "string",
                   "null"
@@ -4659,6 +4659,7 @@
           "as"
         ],
         "effect": "read",
+        "effectNote": "`--body` notes the digest of the text it showed under `canon/shown/` in the git directory, for the command that names it next; nothing in the work tree changes, and a refused call writes nothing",
         "errors": [
           "BRIEF_DENIED",
           "BRIEF_INVALID",
@@ -32882,7 +32883,7 @@
                 "type": "integer"
               },
               "title": {
-                "description": "The brief's title (its `# ` heading), named beside that digest (0.62.2).",
+                "description": "The brief's title (its `# ` heading), named beside that digest (0.62.3).",
                 "type": [
                   "string",
                   "null"
@@ -32898,7 +32899,8 @@
               "reviews",
               "blobsStored",
               "round",
-              "verdict"
+              "verdict",
+              "digest"
             ],
             "type": "object"
           },
@@ -33063,7 +33065,7 @@
                 "type": "integer"
               },
               "title": {
-                "description": "The brief's title (its `# ` heading), named beside that digest (0.62.2).",
+                "description": "The brief's title (its `# ` heading), named beside that digest (0.62.3).",
                 "type": [
                   "string",
                   "null"
@@ -33091,7 +33093,8 @@
               "reviews",
               "blobsStored",
               "round",
-              "verdict"
+              "verdict",
+              "digest"
             ],
             "title": "ReviewBriefReport",
             "type": "object"
@@ -57551,7 +57554,7 @@
                 "reason": "SELF_APPROVAL"
               },
               {
-                "fix": "An independent reviewer, whose actor and session wrote no version of the brief, records a new plan review (`canon reviews brief <change> --actor <reviewer id> --session <its session> --round <n> --verdict approve --digest <change>=<digest>`).",
+                "fix": "An independent reviewer, whose actor and session wrote no version of the brief, records a new plan review (`canon reviews brief <change> --actor <reviewer id> --session <its session> --round <n> --verdict approve`).",
                 "meaning": "the latest plan review the approval rests on is by an author of the brief: its reviewer actor or its session matches an author record of the change (`authors.jsonl`); the message names the review and the record. `canon briefs get` and `canon status` show it too, since it does not depend on the caller",
                 "reason": "SELF_REVIEW"
               },

@@ -128,7 +128,7 @@ fn tree_part(tree: Option<&str>) -> String {
 pub struct Approved {
     pub change: String,
     pub brief: String,
-    /// The brief's title (its `# ` heading), named beside the digest the approval recorded (0.62.2).
+    /// The brief's title (its `# ` heading), named beside the digest the approval recorded (0.62.3).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     pub digest: String,
@@ -168,7 +168,7 @@ impl RelayAnswer {
 }
 
 impl Report for Approved {
-    /// 1.1: `title` (0.62.2).
+    /// 1.1: `title` (0.62.3).
     const SCHEMA_VERSION: &'static str = "1.1";
 }
 
@@ -249,7 +249,7 @@ pub struct ApprovedMany {
 }
 
 impl Report for ApprovedMany {
-    /// 1.1: `title` of each approval (0.62.2).
+    /// 1.1: `title` of each approval (0.62.3).
     const SCHEMA_VERSION: &'static str = "1.1";
 }
 
@@ -701,7 +701,7 @@ fn verify_shown(
     shown: &BTreeMap<String, String>,
     delegated: bool,
 ) -> Result<(), CliError> {
-    // A relayed approval that names no digest takes the text `briefs get --body` showed (0.62.2).
+    // A relayed approval that names no digest takes the text `briefs get --body` showed (0.62.3).
     let noted = match shown.get(change.as_str()) {
         None if !delegated => crate::shown::relayed_brief(repo, change.as_str()),
         _ => None,
@@ -740,7 +740,7 @@ fn verify_shown(
 const RELAYED_NEEDS_DIGEST: &str = "a relayed approval needs, for each change it approves, the text the human was shown, and canon noted none for this session: show it with `canon briefs get <change> --body` in this session, or pass --digest <change>=<the digest it printed>";
 const DELEGATED_NEEDS_DIGEST: &str = "a delegated approval that gives --digest needs, for each change it approves, the digest the approver read: pass --digest <change>=<the digest `canon briefs get <change> --body` printed> for every change, or none";
 
-/// Whether `given` names the digest `now`: all of it, or `sha256:` and its first eight or more hex digits (0.62.2).
+/// Whether `given` names the digest `now`: all of it, or `sha256:` and its first eight or more hex digits (0.62.3).
 pub(crate) fn names(given: &str, now: &str) -> bool {
     given.len() >= "sha256:".len() + 8
         && now
@@ -1429,7 +1429,7 @@ pub(crate) fn check_approve(
 }
 
 /// Every id of the call has a digest, and no other change is named: what a relayed approval (the human's) and a delegated one that gives
-/// `--digest` (the approver's) both owe. A relayed approval's digest may be the noted one (0.62.2). With no change operand the repo's only
+/// `--digest` (the approver's) both owe. A relayed approval's digest may be the noted one (0.62.3). With no change operand the repo's only
 /// live change is read later, and its digest checked then.
 fn check_digests_cover(
     args: &crate::cli::brief::BriefApproveArgs,

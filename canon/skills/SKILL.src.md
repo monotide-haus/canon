@@ -198,7 +198,7 @@ blob per run). A blob stays while the latest evidence or a current review binds
 it (what the gate and `artifacts verify` read), while a record not promoted yet
 binds it, and, with `--keep-days N`, while any evidence or review of the last
 `N` days binds it; the bare run previews the blobs it deletes and why the rest
-stay, and `--commit` deletes. A deleted blob stays in git
+stay, and `--commit --plan-digest` deletes. A deleted blob stays in git
 history (shrinking that history is the repo owner's call, not the command's). The preview and the
 commit also cover the stale temp files a killed blob write leaves in
 `.canon/artifacts/sha256` (`.tmp-<sha256>-<pid>-<nanos>`, a regular file
@@ -373,12 +373,10 @@ leaves below take one object only.
 
 The four commands that delete or rewrite existing data (`canon purge`,
 `canon ledger compact`, `canon artifacts prune`, `canon migrate`) act in
-two steps. The bare run previews: it changes nothing,
+two steps. The bare run previews: it writes nothing,
 exits 0 and prints the effects and a `planDigest`. Read the effects, then act
-with the same arguments and `--commit`: canon takes the digest of the preview
-your session made. `--plan-digest <planDigest>` names one made elsewhere. It
-refuses (`PLAN_STALE`) when the plan differs from the one previewed, so run the
-preview again. Appends
+with `--commit --plan-digest <planDigest>`. It refuses (`PLAN_STALE`) when
+the plan differs from the one you previewed, so run the preview again. Appends
 and state transitions (`gate promote`, `subjects move`) run directly. Where a
 preview helps elsewhere (`init`, `skills-install`, `export`, `inventory sync`,
 `subjects adopt`, …) `--dry-run` validates fully and writes nothing.

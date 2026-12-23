@@ -953,7 +953,7 @@ fn tier_storage_17_purge_refuses_a_stale_digest_a_kind_outside_its_two_and_a_mis
         "--kind",
         "run",
         "--before",
-        "2026-07-01",
+        "2026-06-01",
         "--commit",
     ]);
     assert_eq!(no_digest.status.code(), Some(2), "{}", out_text(&no_digest));

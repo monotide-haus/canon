@@ -4017,7 +4017,7 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         Ok((digest, _)) => digest,
         Err(e) => return fail("canon briefs get", json, &e),
     };
-    // What `briefs approve` and `reviews brief` take when they name no digest (0.62.2).
+    // What `briefs approve` and `reviews brief` take when they name no digest (0.62.3).
     crate::shown::record_brief(&repo, change.as_str(), &digest);
     if json {
         let brief = rel(&repo, &path);

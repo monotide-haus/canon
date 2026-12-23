@@ -1,11 +1,11 @@
-//! What this work tree was shown (0.62.2): the digest `briefs get --body` printed and the digest of each `--commit`
-//! preview, so that the command that needs one next does not ask the caller to copy it. The notes live in the git
-//! directory, one set per work tree and never tracked. A note is a help, not a record: outside git, or where it cannot
-//! be written, there is none, and canon asks for the digest as before.
+//! What this work tree was shown (0.62.3): the digest `briefs get --body` printed, so that the command that needs it
+//! next does not ask the caller to copy it. The notes live in the git directory, one set per work tree and never tracked.
+//! A note is a help, not a record: outside git, or where it cannot be written, there is none, and canon asks for the
+//! digest as before.
 //!
 //! One file per value, so that sessions running at once do not overwrite each other:
-//! `brief/<change>/by-<session>` (the text last shown to it), `brief/<change>/<hex>` (one empty file per text the work
-//! tree was shown), `plan/<key>/by-<session>` and `plan/<key>/no-session`.
+//! `brief/<change>/by-<session>` (the text last shown to it) and `brief/<change>/<hex>` (one empty file per text the work
+//! tree was shown).
 
 use std::path::{Path, PathBuf};
 
@@ -96,25 +96,4 @@ pub(crate) fn relayed_brief(repo: &Path, change: &str) -> Option<String> {
         (Some(hex), None) => Some(format!("{PREFIX}{hex}")),
         _ => None,
     }
-}
-
-/// Notes the digest of a preview of the plan `key` names (the operation and the arguments that make the plan).
-pub(crate) fn record_plan(repo: &Path, key: &str, explicit: Option<&str>, digest: &str) {
-    if let Some(dir) = plan_dir(repo, key) {
-        keep(&dir, &previewer(explicit), digest);
-    }
-}
-
-/// The digest of the last preview of `key` this session made; a caller with no session id takes the last one made
-/// without one. No other session's preview counts, so no session commits a plan it was not shown.
-pub(crate) fn plan(repo: &Path, key: &str, explicit: Option<&str>) -> Option<String> {
-    noted(&plan_dir(repo, key)?.join(previewer(explicit)))
-}
-
-fn plan_dir(repo: &Path, key: &str) -> Option<PathBuf> {
-    Some(dir(repo)?.join("plan").join(sha256_hex(key.as_bytes())))
-}
-
-fn previewer(explicit: Option<&str>) -> String {
-    session(explicit).map_or_else(|| "no-session".to_string(), |session| by(&session))
 }

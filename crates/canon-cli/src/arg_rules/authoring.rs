@@ -149,7 +149,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Validator {
                     arguments: &["relayed-via", "digest", "changes"],
                     code: "INPUT_INVALID",
-                    description: "A relayed approval has, for every change it approves, the digest the human was shown, and names no digest of a change it does not approve. It is `--digest <change>=sha256:<digest>`, once per change; where none is given, the text `briefs get --body` showed this session stands (0.62.2), else the only text of the brief this work tree was shown, and where neither is noted the call is refused. With no change operand the repo's only live change is read, and its digest is checked then.",
+                    description: "A relayed approval has, for every change it approves, the digest the human was shown, and names no digest of a change it does not approve. It is `--digest <change>=sha256:<digest>`, once per change; where none is given, the text `briefs get --body` showed this session stands (0.62.3), else the only text of the brief this work tree was shown, and where neither is noted the call is refused. With no change operand the repo's only live change is read, and its digest is checked then.",
                     rejects: &[
                         "canon briefs approve add-login --approver alice --note ok --relayed-via ask --relay-ref issue:1 --as implementer --actor impl",
                         "canon briefs approve add-login --approver alice --note ok --relayed-via ask --relay-ref issue:1 --as implementer --actor impl --digest add-login=sha256:0123456789abcdef --digest other=sha256:0123456789abcdef",

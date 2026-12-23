@@ -1,7 +1,7 @@
-//! canon carries the digest from one command to the next (0.62.2 `canon-0-62-2-machine-digests`, scenarios
-//! `subject.machine-digest.01-05`, one per flow step) against the built `canon` binary: `briefs get --body` notes what it
-//! showed, `briefs approve --relayed-via` and `reviews brief` take it when they name no digest, and `--commit` takes the
-//! digest of the session's preview. The tests read machine fields only, never the wording of a message or a hint.
+//! canon carries a brief's digest from one command to the next (0.62.3 `canon-0-62-2-machine-digests`, scenarios
+//! `subject.machine-digest.01-03` and `05`, one per flow step) against the built `canon` binary: `briefs get --body` notes
+//! what it showed, and `briefs approve --relayed-via` and `reviews brief` take it when they name no digest. The tests read
+//! machine fields only, never the wording of a message or a hint.
 //!
 //! Tests are named by scenario id (`subject_machine_digest_01_…` proves `subject.machine-digest.01`).
 
@@ -11,7 +11,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use serde_json::Value;
-use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
 
 fn git(repo: &Path, args: &[&str]) -> String {
@@ -235,7 +234,7 @@ fn subject_machine_digest_01_a_shown_brief_is_noted_outside_the_work_tree() {
     refused(
         &approve(r, Some("s1"), "a", None),
         "INPUT_INVALID",
-        Some("/digest"),
+        Some("/relayedVia"),
     );
     assert!(!approved(r, "a"));
 }
@@ -250,7 +249,7 @@ fn subject_machine_digest_02_approval_and_review_take_the_shown_text() {
     refused(
         &approve(r, Some("s1"), "a", None),
         "INPUT_INVALID",
-        Some("/digest"),
+        Some("/relayedVia"),
     );
     assert!(!approved(r, "a"));
 
@@ -294,7 +293,7 @@ fn subject_machine_digest_03_a_brief_changed_after_it_was_shown_is_refused() {
     refused(
         &approve(r, Some("s3"), "a", None),
         "INPUT_INVALID",
-        Some("/digest"),
+        Some("/relayedVia"),
     );
     assert!(!approved(r, "a"));
 
@@ -302,50 +301,6 @@ fn subject_machine_digest_03_a_brief_changed_after_it_was_shown_is_refused() {
     let recorded = done(&approve(r, Some("s1"), "a", None));
     assert_eq!(recorded["digest"], second.as_str());
     assert!(approved(r, "a"));
-}
-
-fn blob(repo: &Path, bytes: &[u8]) -> PathBuf {
-    let store = repo.join(".canon/artifacts/sha256");
-    std::fs::create_dir_all(&store).unwrap();
-    let path = store.join(format!("{:x}", Sha256::digest(bytes)));
-    std::fs::write(&path, bytes).unwrap();
-    path
-}
-
-/// subject.machine-digest.04 (F4): `--commit` alone carries out the preview of the same arguments the session made, and
-/// a caller with no session id the last one made without one. Failure path: without its own preview, with other
-/// arguments, or after a change, nothing is deleted.
-#[test]
-fn subject_machine_digest_04_commit_takes_the_digest_of_the_sessions_preview() {
-    let dir = repo();
-    let r = dir.path();
-    let first = blob(r, b"one");
-    let prune = |session: Option<&str>, more: &[&str]| {
-        let mut args = vec!["artifacts", "prune", "--json"];
-        args.extend(more);
-        canon(r, session, &args)
-    };
-    let unpreviewed = |o: &Output| refused(o, "INPUT_INVALID", Some("/planDigest"));
-
-    unpreviewed(&prune(Some("s1"), &["--commit"]));
-    done(&prune(Some("s1"), &[]));
-    unpreviewed(&prune(Some("s2"), &["--commit"]));
-    unpreviewed(&prune(None, &["--commit"]));
-    unpreviewed(&prune(Some("s1"), &["--commit", "--keep-days", "30"]));
-    assert!(first.is_file());
-
-    let second = blob(r, b"two");
-    refused(&prune(Some("s1"), &["--commit"]), "PLAN_STALE", None);
-    assert!(first.is_file() && second.is_file());
-
-    done(&prune(Some("s1"), &[]));
-    done(&prune(Some("s1"), &["--commit"]));
-    assert!(!first.exists() && !second.exists());
-
-    let third = blob(r, b"three");
-    done(&prune(None, &[]));
-    done(&prune(None, &["--commit"]));
-    assert!(!third.exists());
 }
 
 /// subject.machine-digest.05 (F5): a given digest is taken by its first eight or more hex digits and wins over the note.

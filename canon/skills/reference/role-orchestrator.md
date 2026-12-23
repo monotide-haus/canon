@@ -679,12 +679,12 @@ show it to them, and record only an explicit answer with `--approver`, `--relaye
 
 - **Findings whose change or review is gone** (`canon status` counts them under `danglingReferences`): run
   `canon findings settle`, read every finding and missing source (a source on another branch is listed too: leave it), then
-  `canon findings settle --commit --reason "<why the source is gone>" --delegated --as orchestrator
+  `canon findings settle --commit --plan-digest <digest> --reason "<why the source is gone>" --delegated --as orchestrator
   --actor <your actor id> --session <your session id>`. An open blocker still blocks. You cannot settle a finding you or
   your session wrote.
 - **A workflow version a change moved off**: run `canon workflows retire <change> --workflow <id>@<old> --successor
-  <id>@<new>`, read the open steps each change stops being asked for, then the same call with `--commit
-  --rationale "<why>" --delegated --as orchestrator --actor <your actor id> --session <your session id>`. You cannot
+  <id>@<new>`, read the open steps each change stops being asked for, then the same call with `--commit --plan-digest
+  <digest> --rationale "<why>" --delegated --as orchestrator --actor <your actor id> --session <your session id>`. You cannot
   retire a version you recorded steps or tagged records of. `WORKFLOW_RETIRE_STILL_REQUIRED` is not yours to work around:
   do the steps, or take the changed brief to the human.
 
@@ -775,7 +775,7 @@ its preview, never from an old digest.
 | "The reviewer can be me under another label." | The reviewer is a separate process with its own real session id (#39). |
 | "Approve the brief; the human said they are busy." | An answer they did not give is not recorded. If `delegation:` of the approved policy holds an entry for your role, `canon briefs approve --delegated` is the call; otherwise show the brief, ask, and record only an explicit approval with `--relayed-via`. |
 | "Override the refusal to ship." | Fix the gap the refusal names; `--override-reason` waives only the `require_review` gaps and the brief gap, is recorded on the subject, and is for the human's call, not a shortcut. |
-| "Run the commit now, the preview looked fine earlier." | A bare run previews; `--commit` acts only on the plan you just previewed (`PLAN_STALE` otherwise). Preview again, then act. |
+| "Run the commit now, the preview looked fine earlier." | A bare run previews; `--commit --plan-digest` acts only on the plan you just previewed (`PLAN_STALE` otherwise). Preview again, then act. |
 | "I have corrected this agent before." | A correction repeated across runs belongs in a scenario, the policy or a gate, not more prose. Tell the human. |
 
 ## Move the subject
@@ -818,9 +818,8 @@ read the refusal in `error` of `canon subjects move demo --to shipped --json`.
 `canon purge`, `canon ledger compact`, `canon artifacts prune` and
 `canon migrate` delete or rewrite existing data. A bare run only
 previews: exit 0, nothing written, a report with `planDigest` and
-`effects[]`. Read the effects, then act with the same arguments and `--commit`
-(canon takes the digest of the preview your session made; `--plan-digest
-<planDigest>` names one made elsewhere); it refuses (`PLAN_STALE`, exit 2) when the plan recomputed
+`effects[]`. Read the effects, then act with `--commit --plan-digest
+<planDigest>`; it refuses (`PLAN_STALE`, exit 2) when the plan recomputed
 now differs from the one you previewed. The digest is `sha256:` and 64 hex
 digits, over the effects and what the plan read, so a file or record the plan
 read that changed since is `PLAN_STALE` too, and `meta.next[0]` is the preview

@@ -1275,10 +1275,9 @@ fn artifacts_prune_22_a_temp_file_that_changed_since_the_preview_makes_the_plan_
     assert_eq!(repo.files(), before);
     assert!(first.exists() && third.exists());
 
-    // A commit with no digest takes the digest of the last preview, which the new temp file made stale.
     let none = repo.canon(&["artifacts", "prune", "--commit", "--json"]);
     assert_eq!(none.status.code(), Some(2), "{}", text(&none));
-    assert_eq!(json(&none)["error"]["code"], "PLAN_STALE");
+    assert_eq!(json(&none)["error"]["code"], "INPUT_INVALID");
     assert_eq!(repo.files(), before);
 
     let fresh = repo.preview(&[]);
