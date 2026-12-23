@@ -1879,7 +1879,8 @@ def test_split_errors(text: str, workflow: str) -> list[str]:
     - `suite` waits for every one of them, checks every result and uploads `suite-pass-<key>`; `corpus` uploads `corpus-pass-<tree>`. The two job
       names are the ones scripts/check-test-gate.py looks for.
     - `scope` runs on every pull request `plan` does not take, and the fast jobs wait for it and run only on `pull_request`; `atip-pr` runs ATIP L2 `--static` with `--spec` and `--fixture` (never `--deep`).
-    - `atip-l2-issue` runs on a `main` push when `atip` fails, with `issues: write` restricted to that job alone.
+    - `atip-l2-issue` runs on a `main` push when `atip` fails, but not when its ATIP check passed and a later step failed; `issues: write` is
+      restricted to that job alone.
     """
     errors: list[str] = []
     jobs = {name: _job_block(text, name) for name in _job_names(text)}
@@ -1968,6 +1969,17 @@ def test_split_errors(text: str, workflow: str) -> list[str]:
         errors.append(f"{workflow}: `{ATIP_ISSUE_JOB}` must grant only `contents: read` and `issues: write`, found {perms}")
     if "gh issue create" not in issue_job:
         errors.append(f"{workflow}: `{ATIP_ISSUE_JOB}` must create a GitHub issue on main L2 failure")
+    if not re.search(r"(?m)^      check: \$\{\{ steps\.check\.outcome \}\}$", jobs["atip"]):
+        errors.append(f"{workflow}: `atip` must hand over the outcome of its step `check`, which `{ATIP_ISSUE_JOB}` reads")
+    # `failure()` is a function of GitHub that `_Cond` does not know: it stands first, and the rest is read without it.
+    condition = _field(issue_job, "if") or ""
+    if not condition.startswith("failure() && "):
+        errors.append(f"{workflow}: `{ATIP_ISSUE_JOB}` must run on `failure()`")
+    else:
+        for label, check, want in (("a failed ATIP check", "failure", True), ("a job that ended before its ATIP check", None, True), ("a failure after a passed ATIP check", "success", False)):
+            context = {"needs.atip.outputs.check": check, "github.event_name": "push", "github.ref": "refs/heads/main"}
+            if _reads(condition.removeprefix("failure() && "), context) != want:
+                errors.append(f"{workflow}: `{ATIP_ISSUE_JOB}` must {'run' if want else 'be skipped'} for {label}")
     for name, job in jobs.items():
         if name != ATIP_ISSUE_JOB and _permissions(job).get("issues") == "write":
             errors.append(f"{workflow}: job `{name}` grants `issues: write`; only `{ATIP_ISSUE_JOB}` may")

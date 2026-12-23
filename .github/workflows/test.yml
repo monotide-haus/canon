@@ -864,6 +864,9 @@ jobs:
     timeout-minutes: 25
     needs: plan
     if: needs.plan.outputs.suite == 'run'
+    outputs:
+      # `success` when canon passed the check, whatever a later step says
+      check: ${{ steps.check.outcome }}
     concurrency:
       group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-atip
       cancel-in-progress: true
@@ -947,10 +950,11 @@ jobs:
   # If `atip check --deep L2` fails on `main`, file (or update) a GitHub issue
   # mentioning the commit author so the regression is fixed promptly without
   # blocking unrelated pull requests. Releases remain blocked by `publish.yml`.
+  # Not when the check passed and only the web pages after it failed: that is no ATIP failure.
   atip-l2-issue:
     name: File issue on main ATIP L2 failure
     needs: atip
-    if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: failure() && needs.atip.outputs.check != 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:

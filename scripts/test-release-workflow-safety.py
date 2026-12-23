@@ -1641,6 +1641,10 @@ class TestSplitTests(unittest.TestCase):
     def test_rejects_a_missing_issue_job(self) -> None:
         self.assertTrue(self.check(workflow(self.NAME).replace(CHECKER._job_block(workflow(self.NAME), "atip-l2-issue"), "", 1)))
 
+    def test_rejects_an_atip_issue_for_a_failure_after_the_check(self) -> None:
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "needs.atip.outputs.check != 'success' && ", "")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "      check: ${{ steps.check.outcome }}\n", "")))
+
     def test_rejects_issues_write_outside_atip_l2_issue(self) -> None:
         text = mutate(workflow(self.NAME), "  clippy:\n    name: clippy without unwrap, visibility rule and git boundary\n", "  clippy:\n    name: clippy without unwrap, visibility rule and git boundary\n    permissions:\n      issues: write\n")
         self.assertTrue(self.check(text))
