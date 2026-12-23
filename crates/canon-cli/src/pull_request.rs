@@ -23,6 +23,7 @@ use serde::Serialize;
 
 use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::CliError;
+use crate::links::{NotCounted, PullRequestRef};
 use crate::write_log::{Kind, Write};
 
 /// What the check of a pull request or of a named commit came to.
@@ -82,20 +83,27 @@ impl Moved {
 /// A pull request as the links of the changes know it.
 #[derive(Debug)]
 pub struct PullRequest {
-    pub number: u64,
+    pub asked: PullRequestRef,
     /// The changes linked to it now.
     pub changes: Vec<ChangeId>,
     /// The changes that were linked to it once.
     pub unlinked: Vec<ChangeId>,
+    /// The links with its number in another repository, which are not judged: a repository that was renamed or moved keeps
+    /// its old URLs, so the answer names them.
+    pub not_counted: Vec<NotCounted>,
     pub moved: Vec<Moved>,
 }
 
 impl PullRequest {
     /// # Errors
-    /// What the links or the log of writes refuse with when one is there and cannot be read.
-    pub fn read(repo: &Path, number: u64) -> Result<Self, CliError> {
-        let changes = crate::links::for_pull_request(repo, number)?;
-        let unlinked = crate::links::unlinked_from(repo, number)?;
+    /// `INPUT_INVALID` when `asked` is a bare number that links of several repositories carry; else what the links or the
+    /// log of writes refuse with when one is there and cannot be read.
+    pub fn read(repo: &Path, asked: &PullRequestRef) -> Result<Self, CliError> {
+        let crate::links::Linked {
+            changes,
+            not_counted,
+        } = crate::links::for_pull_request(repo, asked)?;
+        let unlinked = crate::links::unlinked_from(repo, asked)?;
         let mut moved = Vec::new();
         for (change, linked) in changes
             .iter()
@@ -114,19 +122,21 @@ impl PullRequest {
             );
         }
         Ok(Self {
-            number,
+            asked: asked.clone(),
             changes,
             unlinked,
+            not_counted,
             moved,
         })
     }
 
     /// The pull request when its links cannot be read.
-    pub fn unread(number: u64) -> Self {
+    pub fn unread(asked: &PullRequestRef) -> Self {
         Self {
-            number,
+            asked: asked.clone(),
             changes: Vec::new(),
             unlinked: Vec::new(),
+            not_counted: Vec::new(),
             moved: Vec::new(),
         }
     }
@@ -146,7 +156,7 @@ impl PullRequest {
     /// What the text answer says before the verdict: the changes judged, the ones that were taken off, and what moved
     /// since the approvals.
     pub fn text(&self) -> String {
-        let mut out = format!("pull request {}: ", self.number);
+        let mut out = format!("pull request {}: ", self.asked);
         if self.changes.is_empty() {
             out.push_str("no change is linked to it, so nothing was judged\n");
         } else {
@@ -160,6 +170,12 @@ impl PullRequest {
             out.push_str(&format!(
                 "  linked before and not any more: {}\n",
                 named(&self.unlinked)
+            ));
+        }
+        for link in &self.not_counted {
+            out.push_str(&format!(
+                "  not counted, of another repository: `{}` links {}\n",
+                link.change, link.url
             ));
         }
         if !self.moved.is_empty() {

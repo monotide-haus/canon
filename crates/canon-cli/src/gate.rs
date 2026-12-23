@@ -212,10 +212,15 @@ pub struct GateAsked {
 #[serde(rename_all = "camelCase")]
 pub struct GatePullRequest {
     pub number: u64,
+    /// `<owner>/<name>`; absent when the check was asked about a bare number.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
     /// The changes linked to it, which are the ones judged.
     pub changes: Vec<String>,
     /// The changes that were linked to it and are not any more.
     pub unlinked: Vec<String>,
+    /// The links with this number in another repository; their changes are not judged.
+    pub not_counted: Vec<crate::links::NotCounted>,
     /// The settings, texts and links written after the approval of these changes, and of the unlinked ones their
     /// unlinking.
     pub moved_since_approval: Vec<crate::pull_request::Moved>,
@@ -241,9 +246,11 @@ impl GateAsked {
                         .collect()
                 };
                 GatePullRequest {
-                    number: asked.number,
+                    number: asked.asked.number,
+                    repository: asked.asked.repository.clone(),
                     changes: names(&asked.changes),
                     unlinked: names(&asked.unlinked),
+                    not_counted: asked.not_counted.clone(),
                     moved_since_approval: asked.moved.clone(),
                 }
             }),
@@ -526,7 +533,7 @@ fn advisory_records(gate_context: &GateContext) -> usize {
 pub fn run_check(
     repo: &Path,
     release: bool,
-    pull_request: Option<u64>,
+    pull_request: Option<&crate::links::PullRequestRef>,
     rev: Option<&str>,
     diff: Option<&str>,
     change: Option<&ChangeId>,
@@ -537,19 +544,22 @@ pub fn run_check(
         return refusal.emit("canon gate check", json);
     }
     crate::legacy::announce(&repo);
-    let asked_for = match pull_request
-        .map(|number| PullRequest::read(&repo, number))
-        .transpose()
-    {
-        Ok(asked) => asked,
-        Err(error) => {
-            let why = format!(
-                "the links of the changes cannot be read: {}",
-                error.message()
-            );
-            let asked = PullRequest::unread(pull_request.unwrap_or_default());
-            return unverifiable_check(Some(&asked), vec![why], json);
-        }
+    let asked_for = match pull_request {
+        None => None,
+        Some(asked) => match PullRequest::read(&repo, asked) {
+            Ok(read) => Some(read),
+            // The number names no one pull request: the caller's to say which.
+            Err(error) if error.code() == "INPUT_INVALID" => {
+                return error.emit("canon gate check", json);
+            }
+            Err(error) => {
+                let why = format!(
+                    "the links of the changes cannot be read: {}",
+                    error.message()
+                );
+                return unverifiable_check(Some(&PullRequest::unread(asked)), vec![why], json);
+            }
+        },
     };
     if let Some(asked) = &asked_for {
         crate::say_raw!(json, "canon gate check: {}", asked.text());

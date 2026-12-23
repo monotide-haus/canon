@@ -18,7 +18,7 @@ pub fn run(cmd: GateCommand) -> ExitCode {
         }) => ExitCode::from(crate::gate::run_check(
             &repo,
             release,
-            pull_request,
+            pull_request.as_ref(),
             rev.as_deref(),
             diff.as_deref(),
             change.as_ref(),

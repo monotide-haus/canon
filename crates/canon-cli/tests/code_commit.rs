@@ -634,6 +634,62 @@ fn server_code_09_what_moved_since_the_approval_is_named_and_an_unlinked_change_
     );
 }
 
+/// Pull request numbers repeat between repositories. A link that is not counted is said, because a repository that was
+/// renamed keeps its old URLs and its pull requests would else have nothing judged without a word.
+#[test]
+fn server_code_11_a_link_to_another_repositorys_pull_request_is_named_and_not_judged() {
+    let world = world();
+    let elsewhere = "https://github.com/acme/other/pull/57";
+    link(&world, "link", "half-done", elsewhere);
+    let not_counted = serde_json::json!([{ "change": "half-done", "url": elsewhere }]);
+    let args = ["--pull-request", "Acme/App#57"];
+    let none = gate(&world.server, Some(&world.first), &args);
+    assert_eq!(none.verdict(), (Some(0), "none"), "{none:?}");
+    assert_eq!(none.data["pullRequest"]["notCounted"], not_counted);
+
+    link(&world, "link", "add-engine", PULL_57);
+    for asked in ["Acme/App#57", PULL_57] {
+        let judged = gate(
+            &world.server,
+            Some(&world.first),
+            &["--pull-request", asked],
+        );
+        assert_eq!(judged.verdict(), (Some(0), "pass"), "{judged:?}");
+        assert_eq!(
+            judged.data["pullRequest"]["changes"],
+            serde_json::json!(["add-engine"])
+        );
+        assert_eq!(judged.data["pullRequest"]["notCounted"], not_counted);
+    }
+}
+
+#[test]
+fn server_code_12_a_bare_number_that_two_repositories_carry_is_refused() {
+    let world = world();
+    link(&world, "link", "add-engine", PULL_57);
+    link(
+        &world,
+        "link",
+        "half-done",
+        "https://github.com/acme/other/pull/57",
+    );
+    let refused = command(
+        &world.server,
+        Some(&world.first),
+        &["gate", "check", "--pull-request", "57", "--json"],
+    )
+    .output()
+    .unwrap();
+    assert_eq!(refused.status.code(), Some(2));
+    let body: Value = serde_json::from_slice(&refused.stdout).unwrap();
+    assert_eq!(body["error"]["code"], "INPUT_INVALID", "{body}");
+    let message = body["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("acme/app") && message.contains("acme/other"),
+        "{message}"
+    );
+}
+
 /// Without the two variables and the new arguments the answer has none of the new members.
 #[test]
 fn server_code_10_local_mode_answers_as_before() {
