@@ -15,7 +15,7 @@ Source: `monotide-haus/canon#409`.
 
 ## Intent
 
-User names: `context-packs create`, `context-packs get`, `dispatch begin`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`.
+User names: `context-packs create`, `context-packs get`, `runs create`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`.
 
 A context pack records what a run worked from, including a digest of the uncommitted changes. When git cannot produce those changes, canon hashes only the names of the changed files, or records a clean tree, and says nothing. A CI checkout that borrows old objects through `GIT_ALTERNATE_OBJECT_DIRECTORIES` is such a case: canon reads them everywhere but here. A missing object, a file that cannot be opened and a required content filter that cannot run are others.
 
@@ -28,7 +28,7 @@ A context pack records what a run worked from, including a digest of the uncommi
 ## User flow
 
 1. F1 A CI job creates a pack in a checkout whose old objects are lent → canon reads them → ==**the digest is that of a full clone.**==
-2. F2 A user creates a pack, or starts a run with `dispatch begin`, where git cannot read a changed file → the answer names the file and git's message → `context-packs get` shows the same later.
+2. F2 A user creates a pack, or starts a run with `runs create`, where git cannot read a changed file → the answer names the file and git's message → `context-packs get` shows the same later.
 3. F3 A pack before the first commit, or outside git → made as before, with no note.
 
 ## Step detail
@@ -56,7 +56,7 @@ A context pack records what a run worked from, including a digest of the uncommi
 - F2:
   - An old object is gone: record and answer name the file and give git's message. An edit of another, readable file still changes the digest.
   - A required filter cannot run: the pack does not say the tree is clean. Today it does.
-  - `dispatch begin` in the same state starts the run, and its pack carries the note.
+  - `runs create` in the same state starts the run, and its pack carries the note.
   - Failure path: when git reads everything, there is no note and the record has no new field.
 - F3:
   - No commit, and no git: the digest is as before and there is no note.
