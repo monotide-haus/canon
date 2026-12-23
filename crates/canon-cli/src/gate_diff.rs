@@ -106,7 +106,7 @@ enum Begins {
     Unknown(&'static str),
 }
 
-const NO_DEFAULT_BRANCH: &str = "this clone records no default branch of `origin` (`git remote set-head origin --auto` records it)";
+const NO_DEFAULT_BRANCH: &str = "this clone records no default branch of `origin` (`git remote set-head origin --auto` records it; where the remote cannot be asked, `git remote set-head origin <default-branch>`)";
 const NO_COMMON_COMMIT: &str = "git finds no commit that the range and the default branch of `origin` share (fetch the full history)";
 
 fn begins(repo: &Path, range: &str) -> Begins {

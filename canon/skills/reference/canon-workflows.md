@@ -196,7 +196,9 @@ change.
 - A check names each waiver among the answers it accepted, with its rationale (`data.waivedRequirements`).
 - A pull request begins where its branch left `refs/remotes/origin/HEAD`, so a later merge of the default branch adds
   nothing. In a clone with an `origin` that records no default branch, every change answers for itself:
-  `git remote set-head origin --auto` records it. A pull request into another branch starts its range at the merge base.
+  `git remote set-head origin --auto` records it, and `git remote set-head origin <default-branch>` does so without
+  asking the remote (a CI checkout that keeps no credentials). A pull request into another branch starts its range at the
+  merge base.
 - A change finished before the pull request, which records nothing on it, is not asked again.
 - A change of a shipped subject counts only in the pull request that adds it. Record on a new change under the subject,
   or reopen it (`canon subjects move <id> --to verifying --reason <why>`). `waive` and `judge` warn there
