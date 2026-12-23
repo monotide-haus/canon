@@ -498,6 +498,133 @@ fn server_client_02_a_command_prints_what_it_prints_in_local_mode() {
     }
 }
 
+/// The actor and the session of each record of `kind` in the served folder, by the record's file.
+fn writers(folder: &Path, kind: &str) -> BTreeMap<String, (String, String)> {
+    let ledger = folder.join(".canon/ledger").join(format!("kind={kind}"));
+    std::fs::read_dir(ledger)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|end| end == "json"))
+        .map(|path| {
+            let record: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+            let who = |name: &str| {
+                record["actor"][name]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string()
+            };
+            (
+                path.file_name().unwrap().to_string_lossy().into_owned(),
+                (who("agent_id"), who("session_id")),
+            )
+        })
+        .collect()
+}
+
+/// One operation of each kind: with a required actor, with a session of its own variable, with a default for the actor.
+/// None of them reads `CANON_ACTOR` in local mode.
+#[test]
+fn server_client_14_who_the_environment_names_is_who_writes() {
+    let server = Double::start();
+    server.login();
+    let dir = TempDir::new().unwrap();
+    let brief = server.local(&["briefs", "get", "add-login", "--body", "--json"]);
+    let digest = harness::document(&brief)["data"]["digest"]
+        .as_str()
+        .map(|digest| format!("add-login={digest}"))
+        .expect("the brief has a digest");
+    let finding = |seq: u8| json!({"change": "add-login", "round": 4, "seq": seq, "severity": "note", "summary": "who"});
+    let (one, two) = (finding(1).to_string(), finding(2).to_string());
+    let batch = json!([finding(3), finding(4)]).to_string();
+    let alice = ("alice".to_string(), "alice-session".to_string());
+    let bob = ("bob".to_string(), "alice-session".to_string());
+    for (kind, args, who) in [
+        (
+            "review",
+            &[
+                "reviews",
+                "brief",
+                "add-login",
+                "--round",
+                "1",
+                "--verdict",
+                "revise",
+                "--digest",
+                &digest,
+            ][..],
+            vec![&alice],
+        ),
+        (
+            "finding",
+            &["findings", "create", "--input", &one][..],
+            vec![&alice],
+        ),
+        (
+            "evidence",
+            &[
+                "evidence",
+                "add",
+                "--scenario",
+                "auth.login.01",
+                "--class",
+                "test-run",
+                "--ref",
+                "ci:14",
+                "--role",
+                "implementer",
+            ][..],
+            vec![&alice],
+        ),
+        (
+            "subject",
+            &[
+                "subjects", "create", "--id", "other", "--domain", "auth", "--title", "Other",
+            ][..],
+            vec![&alice],
+        ),
+        (
+            "finding",
+            &["findings", "create", "--input", &batch][..],
+            vec![&alice, &alice],
+        ),
+        (
+            "finding",
+            &["findings", "create", "--input", &two, "--actor", "bob"][..],
+            vec![&bob],
+        ),
+    ] {
+        let before = writers(&server.folder, kind);
+        let out = server.canon(dir.path(), args);
+        assert!(out.status.success(), "{args:?}: {}", said(&out));
+        let after = writers(&server.folder, kind);
+        let new: Vec<_> = after
+            .iter()
+            .filter(|(file, _)| !before.contains_key(*file))
+            .map(|(_, who)| who)
+            .collect();
+        assert_eq!(new, who, "{args:?}");
+    }
+
+    // nobody is named: refused before anything is sent, with the variable to set
+    let ran = server.script.lock().unwrap().ran.len();
+    let out = client(
+        dir.path(),
+        server.home.path(),
+        &["findings", "create", "--input", &two, "--json"],
+        &[
+            ("CANON_SERVER", &server.url),
+            ("CANON_REPOSITORY", REPOSITORY),
+            ("CANON_ACTOR", ""),
+        ],
+    );
+    let refusal = harness::document(&out);
+    assert_eq!(refusal["error"]["field"], "/actor", "{refusal}");
+    assert_eq!(refusal["error"]["reason"], "MISSING_ARGUMENT", "{refusal}");
+    let hint = refusal["error"]["hint"]["text"].as_str().unwrap();
+    assert!(hint.contains("CANON_ACTOR"), "{hint}");
+    assert_eq!(server.script.lock().unwrap().ran.len(), ran);
+}
+
 const FINDING: &[&str] = &[
     "findings",
     "create",
