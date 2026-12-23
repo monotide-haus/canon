@@ -235,6 +235,14 @@ pub struct Active {
 
 static ACTIVE: Mutex<Option<Active>> = Mutex::new(None);
 
+/// Forgets the projection of an element of a batch: the next one has its own `--fields` or none (`export` is a write).
+pub(crate) fn forget() {
+    ACTIVE
+        .lock()
+        .expect("the projection slot is not poisoned")
+        .take();
+}
+
 /// The projection this run applies to the `data` of its envelope, if `--fields` was given.
 pub fn active() -> Option<Active> {
     ACTIVE

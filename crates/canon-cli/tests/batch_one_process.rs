@@ -8,13 +8,7 @@ mod hermetic;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use canon_model::{
-    Actor, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId, RecordActivity, RecordKind,
-    RoleId, ScenarioId,
-};
-use canon_store::git_tier::{FileStamp, GitTier};
-use canon_store::tier::Tier as _;
-use chrono::Utc;
+use canon_store::git_tier::FileStamp;
 use serde_json::{json, Value};
 use tempfile::TempDir;
 
@@ -51,8 +45,7 @@ fn git(repo: &Path, args: &[&str]) {
     assert!(out.status.success(), "git {args:?}");
 }
 
-/// One subject, one change and the evidence of three scenarios, each file as old as one of a repository in use: a file
-/// written in the last seconds ([`FileStamp::SETTLE`]) is read again each time.
+/// One subject and one change.
 fn repo() -> TempDir {
     let dir = TempDir::new().unwrap();
     let r = dir.path();
@@ -80,32 +73,6 @@ fn repo() -> TempDir {
             "Save a cart",
         ],
     );
-    let ledger = GitTier::new(r.join(".canon/ledger"));
-    for scenario in ["cart.save.01", "cart.save.02", "cart.save.03"] {
-        let record = EvidenceRecord::new(
-            Envelope::current(
-                RecordKind::Evidence,
-                Utc::now(),
-                Actor::new("impl-1", RoleId::parse("implementer").unwrap()),
-            )
-            .with_activity(RecordActivity::Verification),
-            None,
-            Some(ScenarioId::parse(scenario).unwrap()),
-            None,
-            EvidenceVerdict::Faithful,
-        )
-        .with_project_id(ProjectId::parse("demo").unwrap());
-        ledger.write(&record).unwrap();
-    }
-    let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
-    for file in files(r, "evidence") {
-        std::fs::File::options()
-            .write(true)
-            .open(file)
-            .unwrap()
-            .set_modified(written)
-            .unwrap();
-    }
     dir
 }
 
@@ -212,20 +179,35 @@ fn writers(repo: &Path) -> Vec<(u64, Value)> {
 fn a_batch_starts_one_process_and_reads_each_record_once() {
     let dir = repo();
     let r = dir.path();
+    let items = [finding(1, "a"), finding(2, "b"), finding(3, "c")];
+    for item in &items {
+        let (code, body) = create(r, item, &[]);
+        assert_eq!(code, Some(0), "{body}");
+    }
+    // as old as the records of a repository in use: a file written in the last seconds is read again each time
+    let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
+    for file in files(r, "finding") {
+        std::fs::File::options()
+            .write(true)
+            .open(file)
+            .unwrap()
+            .set_modified(written)
+            .unwrap();
+    }
     let out = TempDir::new().unwrap();
     let counts = out.path().join("reads");
-    let under = r.join(".canon/ledger/kind=evidence");
-    let items = json!([finding(1, "a"), finding(2, "b"), finding(3, "c")]);
+    let under = r.join(".canon/ledger/kind=finding");
+    // each repeats a finding of the ledger, so nothing is written and every read is of a record the items share
     let (code, body) = create(
         r,
-        &items,
+        &json!(items),
         &[
             ("CANON_TEST_READS_UNDER", under.to_str().unwrap()),
             ("CANON_TEST_READS_TO", counts.to_str().unwrap()),
         ],
     );
     assert_eq!(code, Some(0), "{body}");
-    assert_eq!(statuses(&body), ["written", "written", "written"], "{body}");
+    assert_eq!(statuses(&body), ["unchanged"; 3], "{body}");
     let reads: Vec<usize> = std::fs::read_to_string(&counts)
         .unwrap()
         .lines()
@@ -238,7 +220,7 @@ fn a_batch_starts_one_process_and_reads_each_record_once() {
     );
     assert_eq!(
         reads.iter().sum::<usize>(),
-        files(r, "evidence").len(),
+        files(r, "finding").len(),
         "each record once, however many items: {reads:?}"
     );
 }
