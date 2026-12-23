@@ -60105,6 +60105,11 @@
             "meaning": "a brief was approved under a delegation that takes the approver's own reading (`requires: approver-reading`) while the latest plan review of the brief says revise or a blocker finding of one is open; the approval stands and the finding stays open"
           },
           {
+            "code": "BRIEF_CITATION_REVIEWED",
+            "fix": "Nothing to do: the brief is approved as it was reviewed. At the next edit of its contract, take the names out or list them on the `User names:` line.",
+            "meaning": "a brief that names code was approved because its standing approving plan review read this text: the `prose.code-citation` findings and the waiver of that rule are said as warnings and block no approval"
+          },
+          {
             "code": "BRIEF_DESIGN_PATH_UNMATCHED",
             "fix": "Fix the path in canon.yaml (braces are not expanded: write each alternative as its own path), or add the file it names to git.",
             "meaning": "a brief was approved, or checked for an approval, while a design path of `briefs.require_refs` matches no tracked file, so no link can name a design file through it"

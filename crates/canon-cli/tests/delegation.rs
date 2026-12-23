@@ -2546,3 +2546,232 @@ fn gate_advisory_06_a_delegated_approval_never_switches_the_mode_on() {
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(policy_approval(r), approved);
 }
+
+/// A brief that names a setting in its step detail, which a draft may not.
+fn citing() -> String {
+    brief().replace(
+        "The server issues the session.",
+        "The server issues the session and reads LOG_LEVEL.",
+    )
+}
+
+/// [`citing`] with the waiver canon 0.61 took for it.
+fn waived_citing() -> String {
+    format!("---\nwaive:\n  - rule: prose.code-citation\n    section: detail\n    reason: a setting the user types\n---\n\n{}", citing())
+}
+
+/// A person approves `change`.
+fn approve_as_person(r: &Path, change: &str) -> Output {
+    run(
+        r,
+        &[
+            "briefs",
+            "approve",
+            change,
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+            "--json",
+        ],
+    )
+}
+
+/// The approval of `change` is refused over its own findings; the refusal's message, which names them.
+fn blocked(r: &Path, change: &str) -> String {
+    let before = state(r);
+    let out = approve_as_person(r, change);
+    assert_eq!(
+        (out.status.code(), code(&out), reason(&out)),
+        (Some(2), "BRIEF_INVALID".to_string(), "BLOCKERS".to_string()),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(state(r), before, "a refused call writes nothing");
+    json(&out)["error"]["message"].as_str().unwrap().to_string()
+}
+
+/// brief.contract.64 (F1, failure path): a draft that names code and waives the rule blocks `briefs check` as before.
+#[test]
+fn brief_contract_64_a_draft_that_names_code_blocks_the_check() {
+    let dir = repo_with(None);
+    let r = dir.path();
+    put(r, "a", &waived_citing());
+    let out = run(r, &["briefs", "check", "a"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let said = text(&out);
+    assert!(
+        said.contains("prose.code-citation") && said.contains("brief.waiver-invalid"),
+        "{said}"
+    );
+}
+
+/// brief.contract.58 (F2): an approving plan review of a draft that names code, or waives the rule, is refused and writes
+/// nothing; a review that asks for changes is recorded.
+#[test]
+fn brief_contract_58_no_approving_review_is_recorded_over_a_code_name() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    put(r, "a", &citing());
+    put(
+        r,
+        "b",
+        &declaring("waive:\n  - rule: prose.code-citation\n    section: intent\n    reason: quoted from the ticket"),
+    );
+    for change in ["a", "b"] {
+        let before = state(r);
+        let refused = plan_review(r, change, "rev-1", "1", "approve");
+        assert_eq!(
+            (refused.status.code(), code(&refused), reason(&refused)),
+            (Some(2), "BRIEF_INVALID".to_string(), "BLOCKERS".to_string()),
+            "{}",
+            text(&refused)
+        );
+        assert_eq!(state(r), before, "a refused review writes nothing");
+        review_id(&plan_review(r, change, "rev-1", "1", "revise"));
+    }
+}
+
+/// brief.contract.59 (F3): a brief reviewed before canon refused to record such a review is approved under a delegation, by
+/// a person and by a relayed answer, each with a warning that names the lines, and its text is not changed.
+#[test]
+fn brief_contract_59_a_reviewed_brief_that_names_code_is_approved_with_a_warning() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    for change in ["a", "b", "c"] {
+        put(r, change, &waived_citing());
+        seed_0_61_review(r, change, &waived_citing());
+    }
+    let shown = format!("c={}", shown_digest(r, "c"));
+    let outs = [
+        ("a", approve_delegated(r, &["a"], "orchestrator", "orch-1")),
+        ("b", approve_as_person(r, "b")),
+        (
+            "c",
+            run(
+                r,
+                &[
+                    "briefs",
+                    "approve",
+                    "c",
+                    "--approver",
+                    "Ana",
+                    "--note",
+                    "Go.",
+                    "--relayed-via",
+                    "chat",
+                    "--relay-ref",
+                    "issue:1",
+                    "--actor",
+                    "orch-1",
+                    "--digest",
+                    &shown,
+                    "--json",
+                ],
+            ),
+        ),
+    ];
+    for (change, out) in outs {
+        assert!(out.status.success(), "{change}: {}", text(&out));
+        let said = json(&out)["meta"]["warnings"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|warning| warning["code"] == "BRIEF_CITATION_REVIEWED")
+            .and_then(|warning| warning["message"].as_str().map(str::to_string))
+            .unwrap_or_else(|| panic!("{change}: no warning: {}", text(&out)));
+        assert!(
+            said.contains("prose.code-citation line ")
+                && said.contains("brief.waiver-invalid line "),
+            "{said}"
+        );
+        assert!(read(r, change).starts_with(waived_citing().trim_end()));
+    }
+}
+
+/// brief.contract.60 (F3, failure path): without a standing approving review the names block as before (none at all, one a
+/// newer revise follows, one of a contract that has changed since), and a review lets no other blocker by.
+#[test]
+fn brief_contract_60_without_a_standing_approving_review_code_names_block() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    put(r, "a", &citing());
+    assert!(blocked(r, "a").contains("prose.code-citation"));
+    seed_0_61_review(r, "a", &citing());
+    review_id(&plan_review(r, "a", "rev-2", "2", "revise"));
+    assert!(blocked(r, "a").contains("prose.code-citation"));
+
+    put(r, "b", &citing());
+    seed_0_61_review(r, "b", &citing());
+    put(
+        r,
+        "b",
+        &citing().replace("Social sign-in.", "Social sign-in and SSO."),
+    );
+    assert!(blocked(r, "b").contains("prose.code-citation"));
+
+    let stray = citing().replacen("# Change\n\n", "# Change\n\n## Extra\n\nNotes.\n\n", 1);
+    put(r, "c", &stray);
+    seed_0_61_review(r, "c", &stray);
+    let said = blocked(r, "c");
+    assert!(
+        said.contains("brief.stray-heading") && !said.contains("prose.code-citation line"),
+        "{said}"
+    );
+}
+
+/// brief.contract.61 (F3, failure path): a review of 0.61 whose text no committed version holds, edited since outside its
+/// contract, cannot be told to stand, so the names block.
+#[test]
+fn brief_contract_61_a_reviewed_text_that_cannot_be_recovered_blocks() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    put(r, "a", &citing());
+    seed_0_61_review(r, "a", &citing());
+    std::fs::write(brief_path(r, "a"), with_materials(&citing())).unwrap();
+    assert!(blocked(r, "a").contains("prose.code-citation"));
+}
+
+/// brief.contract.62 (F3, failure path): a review by a reviewer who wrote a version of the brief lets nothing by.
+#[test]
+fn brief_contract_62_a_review_by_an_author_lets_nothing_by() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    put(r, "a", &citing());
+    seed_0_61_review(r, "a", &citing());
+    ok(
+        r,
+        &[
+            "briefs",
+            "attribute",
+            "a",
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev-1",
+        ],
+    );
+    assert!(blocked(r, "a").contains("prose.code-citation"));
+}
+
+/// brief.contract.63 (F3, failure path): a section canon.yaml requires only since the review was not read as contract, so a
+/// code name in it blocks.
+#[test]
+fn brief_contract_63_a_name_in_a_section_required_since_the_review_blocks() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    let text = format!(
+        "{}\n## Materials\n\n- The kickoff notes.\n\n## Rollback\n\nThe server reads LOG_LEVEL.\n",
+        brief()
+    );
+    put(r, "a", &text);
+    clean(r, "a");
+    let path = r.join("canon.yaml");
+    let yaml = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(
+        &path,
+        format!("{yaml}\nbriefs:\n  require_refs:\n    conditional:\n      - id: extra\n        when_touches: [\"infra/**\"]\n        required_sections: [Rollback]\n"),
+    )
+    .unwrap();
+    assert!(blocked(r, "a").contains("prose.code-citation"));
+}
