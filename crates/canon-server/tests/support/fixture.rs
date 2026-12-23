@@ -4,10 +4,6 @@
 //! holds `canon.yaml` and `.canon/`. The records name [`Fixture::reviewed`], a commit that is only on pull request 1,
 //! because `main` got a squash of it: the usual state of a repository that moves to a server.
 
-#![expect(
-    clippy::allow_attributes,
-    reason = "which items a test binary leaves unused differs, so `expect` would fail in some"
-)]
 #![allow(dead_code, reason = "each test binary uses a part of this module")]
 
 use std::collections::BTreeMap;
