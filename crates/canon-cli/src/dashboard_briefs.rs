@@ -156,6 +156,7 @@ pub fn list(repo: &Path) -> Reply {
         let line = match &approval {
             crate::brief::Approval::Bound { line }
             | crate::brief::Approval::Unbound { line }
+            | crate::brief::Approval::Carried { line, .. }
             | crate::brief::Approval::Changed { line, .. }
             | crate::brief::Approval::Reopened { line, .. } => Some(line.as_str()),
             crate::brief::Approval::Missing => None,
@@ -169,6 +170,7 @@ pub fn list(repo: &Path) -> Reply {
             Some(h) => crate::brief::delegation_from_record(h, line),
             None => line.and_then(crate::delegation::parse_marker),
         };
+        // An approval that holds past an edit waits for nobody, so the page does not ask about it.
         if approval.approved() {
             let brief_path = path
                 .strip_prefix(repo)

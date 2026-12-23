@@ -204,7 +204,8 @@ key the entry has.
   must hold none of them. A brief with no `touches` key is outside the entry (`SCOPE_UNDECLARED`): add the key. It is outside the
   brief's contract, so a plan review stands, but one that read no `touches` does not accept the declaration: an independent
   reviewer records a new plan review, or, once the brief has been approved, a human approves it. A `touches` that holds a listed
-  value is `SCOPE_UNTOUCHED`: a human approves that brief. Approving reviews and approvals record the `touches` they read, and
+  value is `SCOPE_UNTOUCHED`: a human approves that brief. So is a brief whose User flow, Out of scope or kind changed after a
+  person approved it, under any entry: a delegated approval never replaces a person's answer. Approving reviews and approvals record the `touches` they read, and
   dropping a value later does not release it (nor a workflow trigger that reads a path): once a person or delegate approved,
   only a new approval accepts a changed list; before that, a new approving plan review does.
 - `when`: a mapping with the one key `cel`, an expression of canon's one CEL dialect over the brief's latest `Change` record. Read

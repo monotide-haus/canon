@@ -332,6 +332,8 @@ struct Checked {
     note: String,
     /// The delegation of a delegated approval (0.46).
     delegation: Option<ApprovalDelegation>,
+    /// The risks the entry of a delegated approval keeps for a person (0.62.2).
+    untouched: Option<Vec<canon_model::files::brief::Touch>>,
     /// What a plan review still holds against a brief approved on the approver's own reading, said as warnings (0.61.3).
     concerns: Vec<String>,
     /// The digest the approval binds: the brief's contract digest, or the one the standing approval already holds.
@@ -600,7 +602,10 @@ fn check_one(
             .map_err(|e| crate::write_mode::unwritable(target, &e))?;
     }
     let (by, note, delegation) = (by.to_string(), note.to_string(), delegation.cloned());
-    let concerns = granted.map_or_default(|granted| granted.concerns);
+    let (concerns, untouched) = granted.map_or_else(
+        || (Vec::new(), None),
+        |granted| (granted.concerns, Some(granted.untouched)),
+    );
     Ok(Checked {
         change: checked.change,
         brief: checked.brief,
@@ -611,6 +616,7 @@ fn check_one(
         by,
         note,
         delegation,
+        untouched,
         concerns,
         digest,
         waivers,
@@ -839,6 +845,7 @@ fn write_one(
         .and_then(|d| d.review_id.as_deref())
         .and_then(|id| canon_model::ReviewId::parse(id).ok());
     cs.reference_waivers.clone_from(&checked.waivers);
+    cs.untouched.clone_from(&checked.untouched);
     cs.relay = relay.cloned();
     if relay.is_some() {
         cs.on_behalf_of = Some(checked.by.clone());

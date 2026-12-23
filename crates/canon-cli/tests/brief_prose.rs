@@ -1838,6 +1838,8 @@ fn brief_codecite_07_a_shipped_brief_skips_the_draft_blockers() {
         DETAIL_END,
         &format!("{DETAIL_END}\n- The preview is drawn by `BusyGrid.paint()`."),
     );
+    // A person approved it: only a changed scope voids that.
+    let edited = swap(&edited, "Recurring meetings.", "Recurring meetings, rooms.");
     write_brief(repo, &edited);
     let (_, report) = check(repo);
     assert_eq!(cites(&report), [("detail", "BusyGrid.paint()")], "{report}");
