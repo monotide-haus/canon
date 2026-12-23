@@ -321,13 +321,13 @@ impl Setup {
             .expect("write the brief");
             run("briefs.attribute", "planner", "plan", json!({"id": change}));
             for (seq, (severity, summary)) in (1..).zip(waiting.findings) {
-                run(
-                    "findings.create",
-                    "reviewer",
-                    "rev",
-                    json!({"change": change, "round": 1, "seq": seq, "severity": severity, "summary": summary,
-                        "rev": fixture.main, "actor": "rev", "session": "rev-1"}),
-                );
+                let mut finding = json!({"change": change, "round": 1, "seq": seq, "severity": severity,
+                    "summary": summary, "rev": fixture.main, "actor": "rev", "session": "rev-1"});
+                // canon asks of a finding above a note which commit brought it in, or that it is not known
+                if *severity != "note" {
+                    finding["introducedUnknown"] = json!(true);
+                }
+                run("findings.create", "reviewer", "rev", finding);
             }
         }
         git(&work, &["add", "-A"]);

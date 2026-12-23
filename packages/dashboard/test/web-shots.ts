@@ -95,6 +95,8 @@ async function editBrief(change: string): Promise<void> {
         "A picture of it is wanted too.\n\n## Desired outcome",
       ),
       expected: data.sha256,
+      actor: "plan",
+      session: "plan-2",
     }),
   });
   if (!saved.ok) throw new Error(`the brief is not saved: ${saved.status} ${await saved.text()}`);
