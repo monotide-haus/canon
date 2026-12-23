@@ -19025,7 +19025,7 @@
             "domain": {
               "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$"
             },
-            "help": "The review this finding came out of: the review id `canon reviews scenario` or `canon reviews change` printed. Refused when no review in the ledger or the archive carries it; a close copies it",
+            "help": "The review this finding came out of: the review id `canon reviews scenario` or `canon reviews change` printed, or 8 or more digits of its short number. Refused when no review in the ledger or the archive carries it; a close copies it",
             "name": "review",
             "x-canon": {
               "option": "--review"
@@ -19638,7 +19638,7 @@
                 "type": "string"
               },
               "review": {
-                "description": "The review this finding came out of: the review id `canon reviews scenario` or `canon reviews change` printed. Refused when no review in the ledger or the archive carries it; a close copies it",
+                "description": "The review this finding came out of: the review id `canon reviews scenario` or `canon reviews change` printed, or 8 or more digits of its short number. Refused when no review in the ledger or the archive carries it; a close copies it",
                 "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
@@ -47392,7 +47392,7 @@
             "domain": {
               "pattern": "^\\p{White_Space}*([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9A-Fa-f]{7,40}|[^\u0000]+_[0-9]+_[0-9]+|[a-z0-9-]+\\.[a-z0-9-]+\\.[0-9]{2,})\\p{White_Space}*$"
             },
-            "help": "A review id (26 characters), a commit sha (7 to 40 hex digits, the first characters are enough) or a finding key (`<change>_<round>_<seq>`, as `canon query --kind finding` shows it)",
+            "help": "A review id (26 characters, or 8 or more digits of its short number), a commit sha (7 to 40 hex digits, the first characters are enough) or a finding key (`<change>_<round>_<seq>`, as `canon query --kind finding` shows it)",
             "name": "trace",
             "required": true
           },
@@ -47515,7 +47515,7 @@
                 "type": "string"
               },
               "trace": {
-                "description": "A review id (26 characters), a commit sha (7 to 40 hex digits, the first characters are enough) or a finding key (`<change>_<round>_<seq>`, as `canon query --kind finding` shows it)",
+                "description": "A review id (26 characters, or 8 or more digits of its short number), a commit sha (7 to 40 hex digits, the first characters are enough) or a finding key (`<change>_<round>_<seq>`, as `canon query --kind finding` shows it)",
                 "pattern": "^\\p{White_Space}*([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9A-Fa-f]{7,40}|[^\u0000]+_[0-9]+_[0-9]+|[a-z0-9-]+\\.[a-z0-9-]+\\.[0-9]{2,})\\p{White_Space}*$",
                 "type": "string"
               }
@@ -47928,7 +47928,7 @@
             "cli": {
               "valueName": "TEXT"
             },
-            "help": "The step's evidence, of its evidence kind: a relative path (path), a command line (command), a review id (review), a scenario, finding or workflow event id (record), or a value of the pattern canon.yaml declares for the kind; required when the step's evidence is required",
+            "help": "The step's evidence, of its evidence kind: a relative path (path), a command line (command), a review id (review), a scenario, finding or workflow event id (record), a review or event id also as 8 or more digits of its short number, or a value of the pattern canon.yaml declares for the kind; required when the step's evidence is required",
             "name": "evidence",
             "x-canon": {
               "option": "--evidence"
@@ -47948,7 +47948,7 @@
             "cli": {
               "valueName": "EVENT_ID"
             },
-            "help": "The handing step's `done` event, for the first `done` of a step that receives a handoff (`handsTo`)",
+            "help": "The handing step's `done` event, for the first `done` of a step that receives a handoff (`handsTo`); its id, or 8 or more digits of its short number",
             "name": "from",
             "x-canon": {
               "option": "--from"
@@ -48320,11 +48320,11 @@
                 "type": "boolean"
               },
               "evidence": {
-                "description": "The step's evidence, of its evidence kind: a relative path (path), a command line (command), a review id (review), a scenario, finding or workflow event id (record), or a value of the pattern canon.yaml declares for the kind; required when the step's evidence is required",
+                "description": "The step's evidence, of its evidence kind: a relative path (path), a command line (command), a review id (review), a scenario, finding or workflow event id (record), a review or event id also as 8 or more digits of its short number, or a value of the pattern canon.yaml declares for the kind; required when the step's evidence is required",
                 "type": "string"
               },
               "from": {
-                "description": "The handing step's `done` event, for the first `done` of a step that receives a handoff (`handsTo`)",
+                "description": "The handing step's `done` event, for the first `done` of a step that receives a handoff (`handsTo`); its id, or 8 or more digits of its short number",
                 "type": "string"
               },
               "repo": {

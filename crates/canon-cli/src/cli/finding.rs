@@ -79,7 +79,7 @@ pub struct FindingAddArgs {
     /// Say the introducing commit is not known, instead of --introduced-rev. A new blocker or should-fix needs one of the two; a note needs neither. Stored in its own field, never in the commit slot
     #[arg(long)]
     pub introduced_unknown: bool,
-    /// The review this finding came out of: the review id `canon reviews scenario` or `canon reviews change` printed. Refused when no review in the ledger or the archive carries it; a close copies it
+    /// The review this finding came out of: the review id `canon reviews scenario` or `canon reviews change` printed, or 8 or more digits of its short number. Refused when no review in the ledger or the archive carries it; a close copies it
     #[arg(long = "review", value_name = "REVIEW_ID", value_parser = crate::finding::parse_review_id)]
     pub review_id: Option<ReviewId>,
     /// The human's decision that lets a round past the policy's review round cap (`reviews.max_rounds`) be written: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL. Stored with the actor as `escalation`, and a close keeps it; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded in the finding's stage is refused with or without it

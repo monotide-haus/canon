@@ -228,10 +228,6 @@ struct Candidate {
     note: String,
 }
 
-fn short(commit: &str) -> &str {
-    &commit[..commit.len().min(12)]
-}
-
 /// The candidates as every message lists them.
 fn listing(candidates: &[Candidate]) -> String {
     let listed: Vec<String> = candidates
@@ -241,7 +237,7 @@ fn listing(candidates: &[Candidate]) -> String {
             let at = candidate
                 .tip
                 .as_deref()
-                .map_or_default(|tip| format!(" at {}", short(tip)));
+                .map_or_default(|tip| format!(" at {tip}"));
             format!("`{}`{at} ({})", candidate.branch, candidate.note)
         })
         .collect();
@@ -448,9 +444,9 @@ impl<'a> Facts<'a> {
             || "HEAD is on no branch that takes records, and no other branch fits".to_string(),
             |(commit, carrying)| {
                 if carrying.contains(self.default) {
-                    format!("the judged commit {} is merged into `{}` already, so no branch fits; nothing was recorded", short(commit), self.default)
+                    format!("the judged commit {commit} is merged into `{}` already, so no branch fits; nothing was recorded", self.default)
                 } else {
-                    format!("no branch this clone knows has the judged commit {}; nothing was recorded", short(commit))
+                    format!("no branch this clone knows has the judged commit {commit}; nothing was recorded")
                 }
             },
         )
@@ -617,7 +613,7 @@ fn for_records(facts: &Facts<'_>, copy: &Copy) -> Result<String, CliError> {
             if !facts.known().contains(branch) {
                 notes.push("this clone does not know it: `git fetch origin`".to_string());
             } else if let Some(commit) = facts.code_missing(branch) {
-                notes.push(format!("lacks the judged commit {}", short(commit)));
+                notes.push(format!("lacks the judged commit {commit}"));
             }
             facts.candidate(branch, notes.join("; "))
         })
@@ -695,7 +691,7 @@ fn for_reading(facts: &Facts<'_>, need: Need, copy: &Copy) -> Result<Option<Stri
         _ if need != Need::Gate => Ok(None),
         [] => Err(unsettled(
             "NO_BRANCH_FITS",
-            &format!("no branch this clone knows has the checked-out commit {}, and unmerged code is never judged against the records of `{}`", short(&head), facts.default),
+            &format!("no branch this clone knows has the checked-out commit {head}, and unmerged code is never judged against the records of `{}`", facts.default),
             &[],
         )),
         several => {

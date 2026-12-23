@@ -597,7 +597,7 @@ fn url(path: &Path) -> String {
 }
 
 fn short(dir: &Path, rev: &str) -> String {
-    git(dir, &["rev-parse", "--short=7", rev])
+    git(dir, &["rev-parse", "--short=8", rev])
 }
 
 fn identify(dir: &Path) {

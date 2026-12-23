@@ -277,7 +277,7 @@ impl<'a> PinJudge<'a> {
         if !matches!(self.held(tip, pin)?, Held::Yes) {
             return Ok(String::new());
         }
-        let Some(short) = self.git(&["rev-parse", "--short=7", tip])? else {
+        let Some(short) = self.git(&["rev-parse", "--short=8", tip])? else {
             return Ok(String::new());
         };
         let (target, fragment) = match pin.written.find('#') {

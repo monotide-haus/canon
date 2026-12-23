@@ -210,7 +210,8 @@ fn pick(
         (Some(only), true) => Ok(only),
         (first, _) => {
             let several: Vec<String> = first.into_iter().chain(known).collect();
-            Err(refuse(format!("`{given}` names {} texts of this brief ({}): give more digits, or the whole digest", several.len(), several.join(", "))))
+            let message = format!("`{given}` names {} texts of this brief ({}): give more digits, or the whole digest", several.len(), several.join(", "));
+            Err(refuse(message).expected(several.iter().map(String::as_str)))
         }
     }
 }

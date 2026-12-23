@@ -574,7 +574,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         if let Some((workflow, step)) = &tag {
             review = review.with_workflow_tag(workflow, step);
         }
-        let pinned = format!("{cmd}: pinned change {} at brief digest {}; the review counts only while the brief's contract is unchanged", change.as_str(), &digest.as_str()[..12]);
+        let pinned = format!("{cmd}: pinned change {} at brief digest {}; the review counts only while the brief's contract is unchanged", change.as_str(), digest.as_str());
         review.pins = Some(ReviewPins {
             scenario_digest: digest,
             scenario_digest_scope: PinnedSpec::Brief,
@@ -614,7 +614,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
                 PinnedSpec::File => "source digest",
                 PinnedSpec::Brief => "brief digest",
             },
-            &pins.scenario_digest.as_str()[..12],
+            pins.scenario_digest.as_str(),
             pins.checks.as_ref().map_or(0, Vec::len)
         );
         review.pins = Some(pins);
