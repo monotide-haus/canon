@@ -37,3 +37,5 @@ infra
 - The memory a command needs to read the current ledger (#374).
 - What an approval covers.
 - The git settings and the history of the repositories that use canon.
+
+Approved: journey 2026-12-23T11:38:20Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAHAVGS5W7XS86GN30F55GPR)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHAVGS5W7XS86GN30F55GPR) (code tree c6bf859dd39f131b9e8b4e9f863358adc1039eac) (brief sha256:5c6c56089cef11769463b7b5413a6cf250aa863e068a76e227aaf082630ae113)
