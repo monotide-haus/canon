@@ -1294,6 +1294,33 @@ mod tests {
         assert_eq!(tier.delete_rows_of_kinds(&["change"]).unwrap(), 1);
     }
 
+    /// #257: a preview that arrives while the connection of the step before is not back yet waits for it. A second connection could
+    /// close at the same moment as the first, and then neither removes `-wal` and `-shm`.
+    #[test]
+    fn a_purge_preview_opens_no_second_connection_while_the_first_is_away() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("progress.db");
+        let tier = SqliteTier::connect(&db).unwrap();
+        let away = tier.rt.block_on(tier.pool.acquire()).unwrap();
+        tier.rt.spawn(async move {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            drop(away);
+        });
+
+        tier.purge_before(RecordKind::Run, Utc::now(), true)
+            .unwrap();
+
+        assert_eq!(
+            tier.pool.size(),
+            1,
+            "the preview opened a second connection"
+        );
+        drop(tier);
+        for suffix in ["-wal", "-shm"] {
+            assert!(!dir.path().join(format!("progress.db{suffix}")).exists());
+        }
+    }
+
     /// A read-only open reads the rows and leaves the tree as it found it:
     /// no sidecar files, db bytes unchanged.
     #[test]
