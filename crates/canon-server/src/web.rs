@@ -110,10 +110,13 @@ fn refusal(status: u16, code: &str, message: &str) -> WebResponse {
 }
 
 fn refused(failure: &atip::Error) -> WebResponse {
-    refusal(
+    json_response(
         atip::outcome::failure_status(failure),
-        failure.code(),
-        failure.message(),
+        &json!({"ok": false, "error": {
+            "code": failure.code(),
+            "reason": failure.reason_name(),
+            "message": failure.message(),
+        }}),
     )
 }
 

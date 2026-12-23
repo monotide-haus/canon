@@ -13,7 +13,7 @@
 //!   appIdFile: /etc/canon/github/app-id
 //!   privateKeyFile: /etc/canon/github/private-key.pem
 //!   webhookSecretFile: /etc/canon/github/webhook-secret
-//!   webhookPath: /webhooks/github
+//!   webhookPath: /webhooks/github   # the default
 //! mirror:                          # with an owner on `mirror`
 //!   url: https://git.example.com
 //!   usernameFile: /etc/canon/mirror/username
@@ -32,7 +32,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::oidc;
+use crate::{identity, oidc};
 
 /// Why the settings file cannot be used.
 #[derive(Debug, thiserror::Error)]
@@ -78,7 +78,12 @@ pub struct GithubApp {
     pub app_id_file: PathBuf,
     pub private_key_file: PathBuf,
     pub webhook_secret_file: PathBuf,
+    #[serde(default = "webhook_path")]
     pub webhook_path: String,
+}
+
+fn webhook_path() -> String {
+    "/webhooks/github".to_string()
 }
 
 /// The git mirror code is fetched from.
@@ -300,10 +305,11 @@ impl Config {
         if owners.is_empty() {
             return Err(invalid("owners", "names no owner"));
         }
-        for index in 0..owners.len() {
+        for owner in &mut owners {
+            owner.name.make_ascii_lowercase();
+        }
+        for (index, owner) in owners.iter().enumerate() {
             let field = format!("owners[{index}]");
-            owners[index].name.make_ascii_lowercase();
-            let owner = &owners[index];
             if !is_name(&owner.name) {
                 return Err(invalid(&field, "has a name that is not an owner's name"));
             }
@@ -327,8 +333,18 @@ impl Config {
             }
         }
         if let Some(app) = &file.github_app {
-            if !app.webhook_path.starts_with('/') {
-                return Err(invalid("githubApp.webhookPath", "does not start with `/`"));
+            let path = app.webhook_path.as_str();
+            // the front would hand the pages, the operations or the health answer to the webhook
+            if !path.starts_with('/')
+                || identity::is_web(path)
+                || path == "/repos"
+                || path.starts_with("/repos/")
+                || path == "/healthz"
+            {
+                return Err(invalid(
+                    "githubApp.webhookPath",
+                    "is not a path of its own, apart from `/web`, `/repos/` and `/healthz`",
+                ));
             }
         }
         if let Some(mirror) = &file.mirror {
