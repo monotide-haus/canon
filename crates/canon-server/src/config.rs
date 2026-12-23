@@ -125,7 +125,7 @@ struct Backup {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct File {
+struct Written {
     url: String,
     data: PathBuf,
     #[serde(default)]
@@ -286,7 +286,7 @@ impl Config {
     /// # Errors
     /// The text, or the approvers file it names, cannot be read or is wrong.
     pub fn parse(text: &str, path: &str) -> Result<Config, ConfigError> {
-        let file: File = serde_yaml::from_str(text).map_err(|source| ConfigError::Parse {
+        let file: Written = serde_yaml::from_str(text).map_err(|source| ConfigError::Parse {
             path: path.to_string(),
             source,
         })?;

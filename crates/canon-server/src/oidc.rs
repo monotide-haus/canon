@@ -163,22 +163,21 @@ fn fetch(url: &str, redirects: u32) -> Result<Value, String> {
 fn read_keys(expected: &Expected<'_>) -> Result<Vec<Value>, String> {
     let at =
         |url: &str, redirects: u32| fetch(url, redirects).map_err(|why| format!("{url}: {why}"));
-    let mut jwks = match expected.jwks_url {
-        // a redirect is not followed: the operator named this address
-        Some(url) => at(url, 0)?,
-        None => {
-            let discovery = at(
-                &format!(
-                    "{}/.well-known/openid-configuration",
-                    expected.issuer.trim_end_matches('/')
-                ),
-                10,
-            )?;
-            let url = discovery["jwks_uri"]
-                .as_str()
-                .ok_or("the issuer names no jwks_uri")?;
-            at(url, 10)?
-        }
+    // a redirect of the address the operator named is not followed
+    let mut jwks = if let Some(url) = expected.jwks_url {
+        at(url, 0)?
+    } else {
+        let discovery = at(
+            &format!(
+                "{}/.well-known/openid-configuration",
+                expected.issuer.trim_end_matches('/')
+            ),
+            10,
+        )?;
+        let url = discovery["jwks_uri"]
+            .as_str()
+            .ok_or("the issuer names no jwks_uri")?;
+        at(url, 10)?
     };
     match jwks.get_mut("keys").map(Value::take) {
         Some(Value::Array(keys)) => Ok(keys),
