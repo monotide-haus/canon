@@ -10,7 +10,7 @@ use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, Barrier};
+use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -359,7 +359,7 @@ fn a_write_is_one_commit_that_names_its_writer_and_leaves_no_file_out_in_silence
         (
             "reviews.scenario",
             "reviewer",
-            json!({"scenarios": [scenario], "rev": commit, "reviewOutcome": "signed", "originalSpecRef": "brief", "actor": "rev", "session": "rev-1", "idempotencyKey": null}),
+            json!({"scenarios": [scenario], "rev": commit, "reviewOutcome": "signed", "originalSpecRef": "brief", "actor": "rev", "session": "rev-1"}),
         ),
         ("findings.create", "reviewer", finding(2, 1, &commit)),
         (
@@ -370,11 +370,10 @@ fn a_write_is_one_commit_that_names_its_writer_and_leaves_no_file_out_in_silence
         (
             "changes.create",
             "planner",
-            json!({"id": "next-page", "subject": "sign-in", "title": "The next page", "actor": "plan"}),
+            json!({"id": "next-page", "subject": "sign-in", "title": "The next page", "actor": "impl"}),
         ),
     ];
-    for (at, (operation, role, mut input)) in steps.into_iter().enumerate() {
-        input.as_object_mut().unwrap().retain(|_, v| !v.is_null());
+    for (at, (operation, role, input)) in steps.into_iter().enumerate() {
         let placed = [Placed {
             path: "out/junit.xml".into(),
             source: upload.clone(),
@@ -519,32 +518,31 @@ fn two_repositories_do_not_wait_for_each_other() {
         ],
     );
     import(&moved.store, &moved.code, &other, &Request::default()).unwrap();
-    let both = Barrier::new(2);
-    let (send, receive) = mpsc::channel();
+    // each write waits until the other one runs too
+    let (one, from_one) = mpsc::channel();
+    let (two, from_two) = mpsc::channel();
     std::thread::scope(|scope| {
-        for repository in [widget(), other] {
-            let (send, both, moved) = (send.clone(), &both, &moved);
+        for (repository, here, there) in [(widget(), one, from_two), (other, two, from_one)] {
+            let moved = &moved;
             scope.spawn(move || {
-                // each write ends only once the other one runs too
-                let done = moved.store.write(
-                    &repository,
-                    &moved.fixture.main,
-                    &WRITER,
-                    "test",
-                    &[],
-                    &mut |_| {
-                        both.wait();
-                        false
-                    },
-                );
-                send.send(done.is_ok()).unwrap();
+                let mut met = false;
+                moved
+                    .store
+                    .write(
+                        &repository,
+                        &moved.fixture.main,
+                        &WRITER,
+                        "test",
+                        &[],
+                        &mut |_| {
+                            here.send(()).unwrap();
+                            met = there.recv_timeout(Duration::from_secs(20)).is_ok();
+                            false
+                        },
+                    )
+                    .unwrap();
+                assert!(met, "{repository} waited for the other repository");
             });
-        }
-        for _ in 0..2 {
-            assert!(
-                receive.recv_timeout(Duration::from_secs(30)).unwrap(),
-                "both writes run at once"
-            );
         }
     });
 }
@@ -873,11 +871,9 @@ fn import_export_and_restore_give_the_same_bytes_and_a_second_import_is_refused(
 
     // a write later: the backup has it, its history and the progress database, and needs no code host
     moved.note(2, 1);
-    let progress = moved.folder().join(".canon/progress.db");
-    if !progress.exists() {
-        fs::write(&progress, "a database").unwrap();
-    }
     let (now, gate) = (moved.records(), moved.gate());
+    let progress = |moved: &Moved| moved.folder().join(".canon/progress.db");
+    fs::write(progress(&moved), "a database").unwrap();
     assert_ne!(now, records);
     let backups = fixture.scratch("backups");
     backup::backup(&moved.store, &backups).unwrap();
@@ -891,11 +887,9 @@ fn import_export_and_restore_give_the_same_bytes_and_a_second_import_is_refused(
         report,
     };
     assert_eq!(restored.records(), now);
+    assert_eq!(fs::read(progress(&restored)).unwrap(), b"a database");
+    fs::remove_file(progress(&restored)).unwrap();
     assert_eq!(restored.gate(), gate);
-    assert_eq!(
-        fs::read(restored.folder().join(".canon/progress.db")).unwrap(),
-        fs::read(&progress).unwrap()
-    );
     assert_eq!(
         restored
             .code
@@ -929,11 +923,10 @@ fn a_backup_never_replaces_one_whose_records_the_repository_does_not_have() {
         names.sort();
         names
     };
-    let first = backup::backup(&moved.store, &backups).unwrap();
+    backup::backup(&moved.store, &backups).unwrap();
     moved.note(2, 2);
     backup::backup(&moved.store, &backups).unwrap();
     assert_eq!(names(), ["widget"], "a later state takes the place");
-    drop(first);
 
     // the data is lost and the repository imported anew: what was written since the first import is in the old backup only
     let fresh = Arc::new(Store::open(&moved.fixture.scratch("fresh")).unwrap());
@@ -1031,7 +1024,7 @@ fn an_import_from_the_old_git_host_names_the_branches_it_would_leave_behind() {
         "{refused}"
     );
     assert!(take(&["latr".into()]).is_err(), "a misspelt branch");
-    assert_eq!(store.repositories().unwrap(), []);
+    assert!(store.repositories().unwrap().is_empty());
 
     let report = take(&["later".into()]).unwrap();
     assert_eq!(
