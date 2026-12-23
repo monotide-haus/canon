@@ -25,9 +25,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::approval::{DsseEnvelope, RetiredApproval};
-use crate::envelope::{Actor, CanonRecord, Envelope, RecordActivity, RecordKind};
+use crate::envelope::{Actor, CanonRecord, Envelope, PassedRefusal, RecordActivity, RecordKind};
 use crate::evidence::{EvidenceViolation, FailureClass};
-use crate::files::brief::BriefRead;
+use crate::files::brief::{BriefRead, Touch};
 use crate::ids::{
     is_kebab_slug, ChangeId, PrNumber, ProjectId, RegimeKey, ReviewId, RoleId, RunId, ScenarioId,
     SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder, WorkflowEventId,
@@ -257,6 +257,10 @@ pub struct Subject {
         deserialize_with = "present_value"
     )]
     pub status_reason: Option<StatusReason>,
+    /// The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.
+    /// Every `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub approval_carried: Vec<PassedRefusal>,
 }
 
 /// A recorded transition note (see [`Subject::status_reason`]).
@@ -347,6 +351,7 @@ impl Subject {
             status_override: None,
             reopen: None,
             status_reason: None,
+            approval_carried: Vec::new(),
         }
     }
 
@@ -2186,6 +2191,10 @@ pub struct EvidenceRecord {
     /// The step of `workflow` (0.58, `--step`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step: Option<String>,
+    /// The briefs edited after their approval while this was recorded (0.62.2): the code, the change and what changed.
+    /// Skipped when empty, and an older canon ignores it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub approval_carried: Vec<PassedRefusal>,
 }
 
 impl EvidenceRecord {
@@ -2234,6 +2243,7 @@ impl EvidenceRecord {
             environment: None,
             workflow: None,
             step: None,
+            approval_carried: Vec::new(),
         }
     }
 
@@ -2272,6 +2282,7 @@ impl EvidenceRecord {
             environment: None,
             workflow: None,
             step: None,
+            approval_carried: Vec::new(),
         }
     }
 
@@ -3416,6 +3427,10 @@ pub struct ChangeState {
     /// The design reference waivers in force at the approval of a brief a `pin` was on for (0.62).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reference_waivers: Vec<ReferenceWaiver>,
+    /// The risks the delegation of a delegated approval kept for a person when it was given (0.62.2): one marked in the
+    /// brief later is asked about, whatever the policy says by then. Absent on any other approval and before 0.62.2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub untouched: Option<Vec<Touch>>,
 }
 
 impl ChangeState {
@@ -3459,6 +3474,7 @@ impl ChangeState {
             operation_id: None,
             brief_read: None,
             reference_waivers: Vec::new(),
+            untouched: None,
         }
     }
 }

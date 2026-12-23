@@ -40,5 +40,5 @@ pub fn outranks(error: &CliError) -> Option<CliError> {
         error.code(),
         "STORAGE_MIGRATION_REQUIRED" | "STORAGE_FILE_CONFLICT"
     ))
-    .then(|| refusal(found))
+    .then(|| refusal(&found))
 }

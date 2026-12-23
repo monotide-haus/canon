@@ -13,11 +13,13 @@ mod hermetic;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Output};
 
+use canon_gate::{check_set, FailureClass, GateContext, GateCtx, Violation};
 use canon_model::{
     Actor, ChangeId, Envelope, EvidenceRecord, EvidenceVerdict, Finding, FindingSeverity,
     PlanReview, PlanVerdict, ProjectId, ProvenanceRef, RecordActivity, RecordKind, Review,
     ReviewId, RoleId, ScenarioId, SessionId,
 };
+use canon_policy::SchemaRegistry;
 use canon_store::git_tier::{reads_under, scans_on_this_thread, FileStamp, GitTier};
 use canon_store::tier::Tier as _;
 use chrono::{Duration, Utc};
@@ -147,12 +149,16 @@ fn archive_a_review(repo: &Path) {
     assert_eq!(archived.count(), 1, "the older review is archived");
 }
 
-/// Give every archived record the age it has in a repository in use: a file written in the last seconds
-/// ([`FileStamp::SETTLE`]) is read again each time, whoever asks.
+/// Give every archived record and migration record the age it has in a repository in use: a file written in the last
+/// seconds ([`FileStamp::SETTLE`]) is read again each time, whoever asks.
 fn settle(repo: &Path) {
     let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
-    for kind in std::fs::read_dir(repo.join(".canon/archive")).unwrap() {
-        for record in std::fs::read_dir(kind.unwrap().path()).unwrap() {
+    let kinds = std::fs::read_dir(repo.join(".canon/archive"))
+        .unwrap()
+        .map(|kind| kind.unwrap().path());
+    let migrations = repo.join(MIGRATIONS);
+    for kind in kinds.chain(migrations.is_dir().then_some(migrations)) {
+        for record in std::fs::read_dir(kind).unwrap() {
             std::fs::File::options()
                 .write(true)
                 .open(record.unwrap().path())
@@ -577,6 +583,85 @@ fn ledger_unread_05_a_damaged_archive_fails_gate_and_prune_and_status_says_nothi
     let status = canon(r, &["status"]);
     let text = String::from_utf8_lossy(&status.stdout);
     assert!(text.contains("LEDGER_RECORDS_UNREADABLE"), "{text}");
+}
+
+/// The context a gate check judges and what its rules found in it, in this process.
+fn judge(repo: &Path) -> (GateContext, Vec<Violation>) {
+    let context = GateContext::load_to_judge(
+        GateCtx::from_repo(repo),
+        &SchemaRegistry::load(),
+        Utc::now(),
+    )
+    .unwrap();
+    let found = check_set(false)
+        .iter()
+        .flat_map(|check| check.run(&context))
+        .collect();
+    (context, found)
+}
+
+/// The record files under `dir` of `repo` that `read` opens: what a context does not hold it opens again.
+fn opened(repo: &Path, dir: &str, read: impl FnOnce()) -> usize {
+    let dir = repo.join(dir);
+    let before = reads_under(&dir).files;
+    read();
+    reads_under(&dir).files - before
+}
+
+/// Neither the archived test results nor the migration records are held as read: asking for them opens each file again.
+fn assert_not_held(repo: &Path, context: &GateContext) {
+    let again = opened(repo, ".canon/archive/kind=evidence", || {
+        context.records().archive(RecordKind::Evidence).unwrap();
+    });
+    assert_eq!(
+        again,
+        archived(repo).len(),
+        "the archived test results are held in their typed form alone"
+    );
+    let again = opened(repo, MIGRATIONS, || {
+        context
+            .records()
+            .ledger(RecordKind::PreservationEvent)
+            .unwrap();
+    });
+    assert_eq!(again, migrations(repo).len(), "no migration record is held");
+}
+
+#[test]
+fn ledger_unread_07_after_the_rules_ran_no_archived_result_or_migration_record_is_held_as_read() {
+    let dir = repo();
+    let r = dir.path();
+    approve_policy(r, &[]);
+    settle(r);
+    let (context, _) = judge(r);
+    assert_not_held(r, &context);
+}
+
+#[test]
+fn ledger_unread_08_damage_in_a_record_that_is_not_held_fails_the_check_naming_its_file_once() {
+    let dir = repo();
+    let r = dir.path();
+    approve_policy(r, &[]);
+    damage(r);
+    let migration = migrations(r).remove(0);
+    let text = std::fs::read_to_string(&migration).unwrap();
+    let changed = text.replace("alice", "mallory");
+    assert_ne!(text, changed);
+    std::fs::write(&migration, changed).unwrap();
+    settle(r);
+    let (context, found) = judge(r);
+    for file in [&archived(r)[0], &migration] {
+        let name = file.file_name().unwrap().to_str().unwrap();
+        let named = found
+            .iter()
+            .filter(|violation| {
+                violation.class == FailureClass::RecordDigestMismatch
+                    && violation.subject.ends_with(name)
+            })
+            .count();
+        assert_eq!(named, 1, "{name}: {found:?}");
+    }
+    assert_not_held(r, &context);
 }
 
 /// Two scenarios of one surface whose ids begin alike, and one of another surface.

@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="nextest-run" tests="3" skipped="0" failures="0" errors="0" uuid="38431335-aac4-482e-bb32-e576d37ccfdd" timestamp="2026-12-23T15:37:50.153+00:00" time="0.561">
+    <testsuite name="canon-cli::dashboard" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="dashboard_serves_the_built_app_at_root_and_the_live_snapshot_route" classname="canon-cli::dashboard" timestamp="2026-12-23T15:37:50.154+00:00" time="0.099" />
+    </testsuite>
+    <testsuite name="canon-cli::docs_generated" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="website_generated_01_every_generated_block_is_what_the_spec_renders" classname="canon-cli::docs_generated" timestamp="2026-12-23T15:37:50.154+00:00" time="0.288" />
+    </testsuite>
+    <testsuite name="canon-cli::dashboard_briefs" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="report_dashboard_04_a_repo_whose_snapshot_cannot_be_generated_is_still_served" classname="canon-cli::dashboard_briefs" timestamp="2026-12-23T15:37:50.153+00:00" time="0.561" />
+    </testsuite>
+</testsuites>

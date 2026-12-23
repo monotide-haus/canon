@@ -44,14 +44,15 @@ Feature: brief contract
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:30Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
-  @case:failure
+  @case:edge
   @flow:canon-0-62-brief-contract-digest.F2
+  @flow:canon-0-62-2-approval-carries.F1
   @brief.contract.05
-  Scenario: A changed number voids the approval and names the section
-    Given an approved brief
+  Scenario: A changed number keeps the approval and names the section
+    Given a brief approved by a person
     When a number in Step detail is changed
-    Then evidence add exits 2 with BRIEF_APPROVAL_STALE naming Step detail
-    And canon status names Step detail in both its text and JSON forms
+    Then evidence add records the evidence, warns with BRIEF_APPROVAL_STALE naming Step detail, and the record names the code, the change and the section
+    And canon status shows the brief as approved and names Step detail in both its text and JSON forms
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:32Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
@@ -77,11 +78,12 @@ Feature: brief contract
   @subject:gate-trust-spine
   @case:failure
   @flow:canon-0-62-brief-contract-digest.F2
+  @flow:canon-0-62-2-approval-carries.F2
   @brief.contract.08
-  Scenario: Ship is refused over a changed contract, naming the section
-    Given a verifying subject whose brief is approved
-    When a number in Step detail is changed and the subject is moved to shipped
-    Then the move exits 2 with BRIEF_APPROVAL_STALE naming Step detail
+  Scenario: Ship is refused over a changed scope, naming the section
+    Given a verifying subject whose brief a person approved
+    When Out of scope is changed and the subject is moved to shipped
+    Then the move exits 2 with BRIEF_APPROVAL_STALE naming Out of scope
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:38Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
@@ -108,31 +110,34 @@ Feature: brief contract
   @subject:gate-trust-spine
   @case:edge
   @flow:canon-0-62-brief-contract-digest.F2
+  @flow:canon-0-62-2-approval-carries.F2
   @brief.contract.11
-  Scenario: Restoring the approved text restores the approval
-    Given an approved brief whose Step detail was changed, so evidence add is refused
+  Scenario: Restoring the approved text leaves no warning
+    Given a brief a person approved, whose Step detail or Out of scope was changed
     When the approved text is put back
-    Then canon status reports no stale approval and evidence add records the evidence
+    Then canon status reports no stale approval and evidence add records the evidence without a warning
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:42Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
-  @case:failure
+  @case:edge
   @flow:canon-0-62-brief-contract-digest.F2
+  @flow:canon-0-62-2-approval-carries.F1
   @brief.contract.12
-  Scenario: A Source line added under Acceptance voids the approval
-    Given a verifying subject whose brief is approved
-    When a line starting Source: is added under Acceptance and the subject is moved to shipped
-    Then the move exits 2 with BRIEF_APPROVAL_STALE naming Acceptance, and canon status names the same section
+  Scenario: A Source line added under Acceptance is contract text
+    Given a brief approved by a person
+    When a line starting Source: is added under Acceptance
+    Then canon status shows the brief as approved with BRIEF_APPROVAL_STALE naming Acceptance
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:43Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
-  @case:failure
+  @case:edge
   @flow:canon-0-62-brief-contract-digest.F2
+  @flow:canon-0-62-2-approval-carries.F1
   @brief.contract.13
   Scenario: An Approved line typed inside a section is contract text
-    Given an approved brief
+    Given a brief approved by a person
     When a line starting Approved: is typed under Acceptance
-    Then evidence add and canon status report BRIEF_APPROVAL_STALE naming Acceptance
+    Then evidence add records the evidence and warns with BRIEF_APPROVAL_STALE naming Acceptance, and canon status names it too
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:45Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
@@ -147,13 +152,14 @@ Feature: brief contract
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:46Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
-  @case:failure
+  @case:edge
   @flow:canon-0-62-brief-contract-digest.F2
+  @flow:canon-0-62-2-approval-carries.F1
   @brief.contract.15
   Scenario: A section the repository requires is part of the contract and is named
     Given a repository that requires a Rollback section, and an approved brief holding one
     When the text of Rollback is changed
-    Then evidence add and canon status report BRIEF_APPROVAL_STALE naming Rollback
+    Then evidence add records the evidence and warns with BRIEF_APPROVAL_STALE naming Rollback, and canon status names it too
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:48Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
@@ -188,24 +194,26 @@ Feature: brief contract
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:52Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
-  @case:failure
+  @case:edge
   @flow:canon-0-62-brief-contract-digest.F4
+  @flow:canon-0-62-2-approval-carries.F1
   @brief.contract.19
-  Scenario: A contract edit voids a 0.61 approval, naming the section
+  Scenario: A 0.61 approval holds past a contract edit, naming the section
     Given a committed brief with an approval recorded by canon 0.61
     When a number in Step detail is changed
-    Then evidence add and canon status report BRIEF_APPROVAL_STALE naming Step detail
+    Then evidence add records the evidence and warns with BRIEF_APPROVAL_STALE naming Step detail, and canon status names it too
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:53Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
   @case:failure
   @flow:canon-0-62-brief-contract-digest.F4
+  @flow:canon-0-62-2-approval-carries.F1
   @brief.contract.20
-  Scenario: A 0.61 approval of an uncommitted text is reported as unrecoverable
+  Scenario: A 0.61 approval of an uncommitted text holds, and the warning says what changed cannot be told
     Given an approval recorded by canon 0.61 of a brief that was never committed
     When Materials is edited and evidence add and canon status run
-    Then evidence add exits 2 saying the reviewed text cannot be recovered
-    And canon status lists the brief as changed with no changed section, telling the user to fetch the history
+    Then evidence add records the evidence and warns that the reviewed text cannot be recovered
+    And canon status lists the brief as approved with no changed section, telling the user to fetch the history
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:55Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
@@ -242,12 +250,13 @@ Feature: brief contract
   @subject:gate-trust-spine
   @case:failure
   @flow:canon-0-62-brief-contract-digest.F2
+  @flow:canon-0-62-2-approval-carries.F2
   @brief.contract.24
-  Scenario: An approved brief returns to the briefs page only after a contract edit
-    Given an approved brief and the dashboard briefs page
-    When its title is renamed
+  Scenario: An approved brief returns to the briefs page only when an edit is asked again
+    Given a brief a person approved and the dashboard briefs page
+    When its title is renamed, and then a number in Step detail is changed
     Then the page does not list it
-    And after a number in the brief is changed the page lists it as changed since approval
+    And after Out of scope is changed the page lists it as changed since approval
 
   # canon: {"schema":1,"at":"2026-12-23T04:25:01Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
@@ -445,3 +454,188 @@ Feature: brief contract
     Given a reviewed brief and its digest
     When Materials is added and canon briefs approve --delegated --digest is given that digest
     Then the brief is approved
+
+  # canon: {"schema":1,"at":"2026-12-23T15:55:00Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-62-2-approval-carries.F2
+  @brief.contract.47
+  Scenario: An approval is asked again when git cannot read the history that holds the approved text
+    Given a committed brief with an approval recorded by canon 0.61, and a git whose search of the history fails
+    When Step detail is changed and evidence add runs
+    Then it exits 2 with BRIEF_APPROVAL_STALE
+
+  # canon: {"schema":1,"at":"2026-12-23T15:55:01Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:gate-trust-spine
+  @case:happy
+  @flow:canon-0-62-2-approval-carries.F1
+  @brief.contract.48
+  Scenario: A new approval covers the edited text
+    Given an approved brief whose Step detail was changed
+    When canon briefs approve runs again with the same answer
+    Then a new approval is recorded, and evidence add and canon status say nothing about a change
+
+  # canon: {"schema":1,"at":"2026-12-23T15:55:02Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-62-2-approval-carries.F2
+  @brief.contract.49
+  Scenario: An answer an agent recorded for a person is that person's own
+    Given a brief approved with a relayed answer
+    When User flow is changed and evidence add runs
+    Then it exits 2 with BRIEF_APPROVAL_STALE naming User flow
+
+  # canon: {"schema":1,"at":"2026-12-23T15:55:03Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:gate-trust-spine
+  @case:happy
+  @flow:canon-0-62-2-approval-carries.F1
+  @brief.contract.50
+  Scenario: A corrected step stops nothing, from the evidence to the ship and the reopen
+    Given a verifying subject whose brief a person approved, with Step detail changed since
+    When evidence is added for its scenarios, canon gate check and canon status run, and the subject is shipped and reopened
+    Then each command succeeds and warns with BRIEF_APPROVAL_STALE naming Step detail, and canon status has no step for a person
+    And the records of the ship and the reopen name the code, the change and the section
+    And with the approved text put back the next ship warns and records nothing
+
+  # canon: {"schema":1,"at":"2026-12-23T15:55:04Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:gate-trust-spine
+  @case:happy
+  @flow:canon-0-62-2-approval-carries.F1
+  @brief.contract.51
+  Scenario: A delegated approval holds past an edited flow
+    Given a brief approved under a delegation
+    When User flow is changed and evidence add and canon briefs get run
+    Then the evidence is recorded with BRIEF_APPROVAL_STALE naming User flow
+    And canon briefs get reads approved, names User flow and has no approve step
+
+  # canon: {"schema":1,"at":"2026-12-23T15:55:05Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-62-2-approval-carries.F2
+  @brief.contract.52
+  Scenario: A risk marked after a delegated approval that kept it for a person is a person's to answer
+    Given a brief approved under a delegation that keeps deletions for a person
+    When touches is changed to list deletion, and the policy is then changed so that its delegation takes deletions
+    Then evidence add exits 2 with BRIEF_APPROVAL_STALE naming the deletion before and after the policy change, and a second delegated approval is refused with SCOPE_UNTOUCHED
+    And taking the mark back lets the evidence through, marking it again refuses it again, and a person's approval lets it through
+
+  # canon: {"schema":1,"at":"2026-12-23T15:55:06Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-62-2-approval-carries.F2
+  @brief.contract.53
+  Scenario: A delegated approval does not replace the scope a person agreed to
+    Given a brief a person approved, then corrected in Step detail and approved again under a delegation
+    When Step detail is changed, or Out of scope is
+    Then the brief reads approved after the first and changed since its approval after the second
+
+  # canon: {"schema":1,"at":"2026-12-23T16:27:00Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-62-2-approval-carries.F2
+  @brief.contract.55
+  Scenario: A delegated approval is refused once the scope a person agreed to has changed
+    Given a brief a person approved, its User flow edited since, and a clean plan review of the edited text
+    When canon briefs approve --delegated runs
+    Then it exits 2 with DELEGATION_REQUIRED and SCOPE_UNTOUCHED naming User flow, nothing is written and the brief still reads as changed since its approval
+    And the person's own approval of the edited text is taken
+
+  # canon: {"schema":1,"at":"2026-12-23T15:55:07Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:gate-trust-spine
+  @case:edge
+  @flow:canon-0-62-2-approval-carries.F1
+  @brief.contract.54
+  Scenario: A brief its delegation no longer takes keeps the approval, and the warning says so
+    Given a brief approved under a delegation for features only
+    When the brief is changed to a chore and evidence add runs
+    Then the evidence is recorded and the warning says the brief is now outside its delegation
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:22Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:gate-trust-spine
+  @case:happy
+  @flow:canon-0-62-2-review-leftovers.F5
+  @brief.contract.56
+  Scenario: A replace ref or a graft added or removed searches the history again
+    Given a clone that keeps the list of old brief texts
+    When a replace ref or a graft is added or removed and canon status runs
+    Then the history is searched again and the answer is the one of a fresh search
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:22Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-62-2-review-leftovers.F5
+  @brief.contract.57
+  Scenario: With replace refs and grafts unchanged no search runs
+    Given a clone that keeps the list of old brief texts and whose replace refs and grafts did not change
+    When canon status runs again
+    Then no search of the history runs and the refs are read once
+
+  # canon: {"schema":1,"at":"2026-12-23T17:12:42Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-62-3-reviewed-briefs.F2
+  @brief.contract.58
+  Scenario: No approving review is recorded over a code name
+    Given an unapproved draft that names code, and one that waives the code-citation rule
+    When a reviewer records an approving plan review of each
+    Then both are refused and nothing is written, and a review that asks for changes is recorded
+
+  # canon: {"schema":1,"at":"2026-12-23T17:12:49Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-62-3-reviewed-briefs.F3
+  @brief.contract.59
+  Scenario: A reviewed brief that names code is approved with a warning
+    Given a brief that names code and has a standing approving review by a reviewer who wrote no version of it
+    When a person, a relayed answer and a delegation each approve it
+    Then each approval is recorded with a warning that names the lines, and the brief's text is not changed
+
+  # canon: {"schema":1,"at":"2026-12-23T17:12:55Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-62-3-reviewed-briefs.F3
+  @brief.contract.60
+  Scenario: Without a standing approving review the names block
+    Given briefs that name code with no plan review, with a newer review that asks for changes, with a contract edit since the review, and with another blocker
+    When a person approves each
+    Then each is refused and nothing is written, and the other blocker alone is named where the review stands
+
+  # canon: {"schema":1,"at":"2026-12-23T17:13:00Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-62-3-reviewed-briefs.F3
+  @brief.contract.61
+  Scenario: A reviewed text that cannot be recovered blocks
+    Given a brief that names code, reviewed by canon 0.61 and never committed, then edited outside its contract
+    When a person approves it
+    Then it is refused over the code name
+
+  # canon: {"schema":1,"at":"2026-12-23T17:13:05Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-62-3-reviewed-briefs.F3
+  @brief.contract.62
+  Scenario: A review by an author of the brief lets nothing by
+    Given a brief that names code whose approving review is by a reviewer recorded as one of its authors
+    When a person approves it
+    Then it is refused over the code name
+
+  # canon: {"schema":1,"at":"2026-12-23T17:13:10Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-62-3-reviewed-briefs.F3
+  @brief.contract.63
+  Scenario: A name in a section required only since the review blocks
+    Given a reviewed brief with a code name under a heading canon.yaml did not require at the review
+    When canon.yaml requires that section and a person approves the brief
+    Then it is refused over the code name
+
+  # canon: {"schema":1,"at":"2026-12-23T17:13:15Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-62-3-reviewed-briefs.F1
+  @brief.contract.64
+  Scenario: A draft that names code or waives the rule blocks as before
+    Given an unapproved draft that names code and waives the code-citation rule
+    When canon briefs check runs
+    Then it exits 1 with the code citation and the invalid waiver as blockers

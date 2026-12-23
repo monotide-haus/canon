@@ -565,16 +565,24 @@ fn gate_approver_reading_07_the_approval_shows_the_words_and_what_it_rests_on() 
 }
 
 #[test]
-fn gate_approver_reading_08_an_edit_after_the_approval_asks_for_a_new_one() {
+fn gate_approver_reading_08_an_edit_after_the_approval_keeps_it_and_a_new_one_covers_the_text() {
     let dir = reading();
     let r = dir.path();
     assert_ok(&approve(r));
     let edited = read(r, "a").replace("Social sign-in.", "Social sign-in and SSO.");
     std::fs::write(brief_path(r, "a"), edited).unwrap();
-    assert_ne!(brief_state(r)["state"], "approved");
+    let shown = brief_state(r);
+    assert_eq!(shown["state"], "approved", "{shown}");
+    assert_eq!(
+        shown["changedContract"]["sections"],
+        serde_json::json!(["Out of scope"]),
+        "{shown}"
+    );
 
     // The planner records the edit, and the approver reads the new text.
     attribute(r, "a", "a1", "s1");
     assert_ok(&approve(r));
-    assert_eq!(brief_state(r)["state"], "approved");
+    let shown = brief_state(r);
+    assert_eq!(shown["state"], "approved", "{shown}");
+    assert!(shown.get("changedContract").is_none(), "{shown}");
 }

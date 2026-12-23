@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "reviewer-0621",
+    "role": "reviewer",
+    "session_id": "01a2a2da-d5de-76f6-98f4-2e6ceb1087af"
+  },
+  "at": "2026-12-23T14:44:20.363495114Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "0bb992ff405fb1bc38f68f543238ebe219ed3c57",
+  "digest": "sha256:20b89bd858610a622520bdd944a0bff2f882fc06f89587b1cd1afd2e33749240",
+  "kind": "review",
+  "pin": "d749d47c0a7273977f5c7f9b337dedc427bdc242",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:scaffold::tests::feature_new_refuses_an_unknown_project_id_with_zero_bytes_written",
+          "junit:scaffold::tests::resolve_spec_root_refuses_a_project_id_no_configured_root_carries_and_lists_the_ones_that_exist"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "161131a00d57ba57031d05b3ae9e88f8adef6a9445e3ec90d30b8193e30a0d99",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/specs/kind=feature/area=authoring/scaffold.feature"
+  },
+  "review_id": "01MAHNRERCJCP51GV371QK43TZ",
+  "reviewer": "reviewer-0621",
+  "reviewer_harness": "omp",
+  "scenario_id": "authoring.scaffold.06",
+  "schema": 3,
+  "worktree_dirty": false
+}

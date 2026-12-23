@@ -63,15 +63,21 @@ pub struct ProgressDbRefusal {
 }
 
 /// Set at run time by the first refusal; the input (the work tree) is not known before.
-static REFUSED: std::sync::OnceLock<ProgressDbRefusal> = std::sync::OnceLock::new();
+static REFUSED: std::sync::Mutex<Option<ProgressDbRefusal>> = std::sync::Mutex::new(None);
+
+fn refused() -> std::sync::MutexGuard<'static, Option<ProgressDbRefusal>> {
+    REFUSED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 /// `Err` when the work tree at `repo` holds the old name of the progress database; the first refusal is kept for
 /// [`refused_progress_db`], so the command's error names it whatever error the caller builds from it.
 pub fn require_current_progress_db(repo: &std::path::Path) -> Result<(), ProgressDbRefusal> {
     match progress_db_state(repo) {
         ProgressDbState::Current => Ok(()),
-        state => Err(REFUSED
-            .get_or_init(|| ProgressDbRefusal {
+        state => Err(refused()
+            .get_or_insert_with(|| ProgressDbRefusal {
                 repo: repo.to_path_buf(),
                 state,
             })
@@ -80,8 +86,13 @@ pub fn require_current_progress_db(repo: &std::path::Path) -> Result<(), Progres
 }
 
 /// The refusal [`require_current_progress_db`] met first in this process, if it met one.
-pub fn refused_progress_db() -> Option<&'static ProgressDbRefusal> {
-    REFUSED.get()
+pub fn refused_progress_db() -> Option<ProgressDbRefusal> {
+    refused().clone()
+}
+
+/// Forgets it: the process of a batch answers one element after another, and a refusal belongs to the element that met it.
+pub fn forget_refused_progress_db() {
+    *refused() = None;
 }
 
 /// The keys of the placement settings canon no longer reads, in the order a refusal names the first of.

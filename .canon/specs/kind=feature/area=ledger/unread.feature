@@ -55,3 +55,36 @@ Feature: ledger unread
     Given a damaged archived record
     When canon status, gate check and artifacts prune run
     Then status prints no warning about it, the gate check fails with its message and prune deletes nothing
+
+  # canon: {"schema":1,"at":"2026-12-23T15:40:00Z","actor":{"agent_id":"impl-fewer-reads","role":"implementer"}}
+  @subject:evidence-attestation
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-62-2-fewer-reads.F3
+  @ledger.unread.06
+  Scenario: The gate check opens each archived record once, whichever rule asks for it
+    Given a fixed brief blocker that asks for a brief review, an archived review and no review round cap
+    When the gate check and the release check run
+    Then each opens every archived record exactly once
+
+  # canon: {"schema":1,"at":"2026-12-23T15:40:05Z","actor":{"agent_id":"impl-fewer-reads","role":"implementer"}}
+  @subject:evidence-attestation
+  @lane:behavior
+  @case:edge
+  @flow:canon-0-62-2-fewer-reads.F3
+  @ledger.unread.07
+  Scenario: After the rules ran, no archived test result and no migration record is held as read
+    Given a ledger with archived test results and a migration record
+    When the rules of the gate check have run
+    Then the archived results are held in one form and no migration record is held
+
+  # canon: {"schema":1,"at":"2026-12-23T15:40:10Z","actor":{"agent_id":"impl-fewer-reads","role":"implementer"}}
+  @subject:evidence-attestation
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-62-2-fewer-reads.F3
+  @ledger.unread.08
+  Scenario: Damage in a record the check does not hold fails it, naming the file once
+    Given a changed archived test result and a changed migration record
+    When the rules of the gate check run
+    Then each file is named once with a digest mismatch, and neither record stays held

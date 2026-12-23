@@ -1,0 +1,82 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner-per-soo",
+    "role": "implementer",
+    "session_id": "01a2a37f-e7a6-76dd-b40f-5dbaf8815e25"
+  },
+  "at": "2026-12-23T15:43:35.275357203Z",
+  "attachments": [
+    {
+      "case": "report.dashboard.17 the stylesheet's list of rhei-ui files is current",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "packages/dashboard/junit-ui396.xml",
+      "sha256": "2f87b7070f1b35e3e2ea580656117a7cbc17f334e6f99ae768f133d82e712fc9",
+      "test_file": "packages/dashboard/test/design.test.ts",
+      "test_symbol": "report.dashboard.17 the stylesheet's list of rhei-ui files is current"
+    },
+    {
+      "case": "report.dashboard.17 six panels show rows and notes from the snapshot, light and dark",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "packages/dashboard/junit-ui396.xml",
+      "sha256": "2f87b7070f1b35e3e2ea580656117a7cbc17f334e6f99ae768f133d82e712fc9",
+      "test_file": "packages/dashboard/test/smoke.test.ts",
+      "test_symbol": "report.dashboard.17 six panels show rows and notes from the snapshot, light and dark"
+    },
+    {
+      "case": "report.dashboard.17 from 768 px up a wide table scrolls in its own frame and the note stays put",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "packages/dashboard/junit-ui396.xml",
+      "sha256": "2f87b7070f1b35e3e2ea580656117a7cbc17f334e6f99ae768f133d82e712fc9",
+      "test_file": "packages/dashboard/test/smoke.test.ts",
+      "test_symbol": "report.dashboard.17 from 768 px up a wide table scrolls in its own frame and the note stays put"
+    },
+    {
+      "case": "report.dashboard.17 on a phone each row's values fold under its name, with no sideways scroll",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "packages/dashboard/junit-ui396.xml",
+      "sha256": "2f87b7070f1b35e3e2ea580656117a7cbc17f334e6f99ae768f133d82e712fc9",
+      "test_file": "packages/dashboard/test/smoke.test.ts",
+      "test_symbol": "report.dashboard.17 on a phone each row's values fold under its name, with no sideways scroll"
+    },
+    {
+      "case": "report.dashboard.17 a page of rows walked by keyboard keeps the focused cell in sight",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "packages/dashboard/junit-ui396.xml",
+      "sha256": "2f87b7070f1b35e3e2ea580656117a7cbc17f334e6f99ae768f133d82e712fc9",
+      "test_file": "packages/dashboard/test/smoke.test.ts",
+      "test_symbol": "report.dashboard.17 a page of rows walked by keyboard keeps the focused cell in sight"
+    },
+    {
+      "case": "report.dashboard.17 a panel with no row keeps its column heads and says so",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "packages/dashboard/junit-ui396.xml",
+      "sha256": "2f87b7070f1b35e3e2ea580656117a7cbc17f334e6f99ae768f133d82e712fc9",
+      "test_file": "packages/dashboard/test/smoke.test.ts",
+      "test_symbol": "report.dashboard.17 a panel with no row keeps its column heads and says so"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "389bb34af43a121694555517989709c27b4484fd",
+  "digest": "sha256:94b4cc3d039e23a24674bdd66a614efc306b62d4034ae1d68f342b4140164c45",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "bun test and cargo nextest of the tests of these scenarios on eea57fe45: https://github.com/monotide-haus/canon/actions/runs/51370107967 (hostname attributes removed from the reports)"
+  },
+  "evidence_sha": "eea57fe45c81ba5c33ad0fdd7d45dc1707b4c1ec",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 983,
+  "scenario_id": "report.dashboard.17",
+  "schema": 3,
+  "staging_id": "9f5705c7",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

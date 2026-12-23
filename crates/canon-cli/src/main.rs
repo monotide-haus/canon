@@ -22,9 +22,25 @@ static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 fn main() -> ExitCode {
     set_sigpipe(true);
     install_panic_hook();
+    let args: Vec<OsString> = std::env::args_os().collect();
+    let code = if args
+        .get(1)
+        .is_some_and(|word| word == canon_cli::input::BATCH_WORKER)
+    {
+        canon_cli::input::serve_batch(answer)
+    } else {
+        answer(args)
+    };
+    #[cfg(debug_assertions)]
+    count_reads_for_test();
+    code
+}
+
+/// One call, from its command line (program first) to its exit status.
+fn answer(args: Vec<OsString>) -> ExitCode {
     // A bug must not end the process with Rust's exit 101 and a backtrace on stderr: it is the `INTERNAL`
     // error (exit 1), in the JSON envelope when `--json` is in argv.
-    if let Ok(code) = std::panic::catch_unwind(run) {
+    if let Ok(code) = std::panic::catch_unwind(move || run(args)) {
         code
     } else {
         let message = PANIC
@@ -39,6 +55,27 @@ fn main() -> ExitCode {
             )));
         ExitCode::from(error.emit("canon", atip::argv_wants_json()))
     }
+}
+
+/// The tests' count of what each process of a call read: a debug build appends its process id and the number of record
+/// files it read under `CANON_TEST_READS_UNDER` to the file `CANON_TEST_READS_TO` names, as it ends.
+#[cfg(debug_assertions)]
+fn count_reads_for_test() {
+    use std::io::Write as _;
+    let (Some(under), Some(to)) = (
+        std::env::var_os("CANON_TEST_READS_UNDER"),
+        std::env::var_os("CANON_TEST_READS_TO"),
+    ) else {
+        return;
+    };
+    let files = canon_store::git_tier::reads_under(std::path::Path::new(&under)).files;
+    let line = format!("{} {files}\n", std::process::id());
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(to)
+        .and_then(|mut file| file.write_all(line.as_bytes()))
+        .expect("the count of reads is written");
 }
 
 /// What the panic hook saw, for the `INTERNAL` error `main` prints.
@@ -100,18 +137,16 @@ fn relocate_json(args: Vec<OsString>) -> Vec<OsString> {
     moved
 }
 
-fn run() -> ExitCode {
+fn run(args: Vec<OsString>) -> ExitCode {
     #[cfg(debug_assertions)]
     assert!(
-        std::env::var_os("CANON_TEST_PANIC").is_none(),
+        std::env::var_os("CANON_TEST_PANIC").is_none()
+            && std::env::var_os("CANON_TEST_PANIC_ARG").is_none_or(|word| !args.contains(&word)),
         "CANON_TEST_PANIC asked for a panic"
     );
     let mut command = cli::command();
     command.build();
-    let args = canon_cli::run::entry::hoist_tool_wide_options(
-        &command,
-        relocate_json(std::env::args_os().collect()),
-    );
+    let args = canon_cli::run::entry::hoist_tool_wide_options(&command, relocate_json(args));
     // ATIP-0034 3.2: the command line parses, then `atip::input::read` merges it with `--input`, fills the environment and the
     // defaults, and validates the document (required, types, domains, constraints).
     let (relaxed, first) = match canon_cli::validators::parse(args.clone()) {

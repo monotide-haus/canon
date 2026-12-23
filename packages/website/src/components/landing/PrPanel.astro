@@ -1,7 +1,6 @@
 ---
 // The hero's pull request: four checks, the canon gate red with its log open,
-// merge blocked. Only the gate row expands; the others carry the comp's
-// chevron as a marker.
+// merge blocked. Only the gate row expands, so only it has a chevron.
 import type { Strings } from "./strings";
 
 interface Props {
@@ -48,9 +47,6 @@ const { pr } = t;
               <span class="check-name">{c.name}</span>
               <span class="check-sep" aria-hidden="true">—</span>
               <span class="check-sum">{c.summary}</span>
-              <svg class="check-chev" viewBox="0 0 20 12" width="20" height="12" aria-hidden="true">
-                <path d="M1.25 1.5 10 10.25l8.75-8.75" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
             </div>
           </li>
         ),

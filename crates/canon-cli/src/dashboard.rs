@@ -1,7 +1,7 @@
 //! `canon dashboard [--repo <dir>] [--snapshot <dir>] [--port <n>]` (S9
 //! part3, `s9-unified-surface` tasks.md 6.1; 0.25 D2/D3): serves the
 //! dashboard app locally, in any repo, pointed at a real snapshot via the
-//! app's own `?snapshot=` override (`packages/dashboard/src/main.ts`), and
+//! app's own `?snapshot=` override (`packages/dashboard/src/boot.ts`), and
 //! serves the briefs page's two endpoints ([`crate::dashboard_briefs`]).
 //! This module never re-implements snapshot/report generation (design D1) —
 //! it calls straight into [`canon_report::snapshot`], the exact library

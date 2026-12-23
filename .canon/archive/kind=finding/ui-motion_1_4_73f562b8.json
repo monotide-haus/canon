@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-1",
+    "role": "reviewer",
+    "session_id": "01a2a1d8-abe9-7043-b4e9-779fc6ecd222"
+  },
+  "at": "2026-12-23T07:44:42.922643393Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "ui-motion",
+  "code_tree": "f31d2ffc7c67988eeb0cb540403fc9f1d6f2d3aa",
+  "digest": "sha256:ec9c2c6a0e4d499376bd8e5f2d410f90522ca323c624e6ebd31eb7410c4fda02",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAGXPAHVK4W6EKCFMS6D2T92",
+  "reviewed_sha": "aa23eefd0c157d8506a3c98e6227f293e2a25bcd",
+  "reviewer": "brief-reviewer-1",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2, F3 Step 2 and 4: the list at the top is half described. It leaves whole when one brief is still waiting (returns null under 2), which no step or acceptance line says; and on a refusal its line loses its check mark and gains a Refused badge in one frame, while Step 4 names only the badge beside the card name. Code: packages/dashboard/src/briefs-list.tsx:13,51-82",
+  "worktree_dirty": false
+}

@@ -1173,6 +1173,52 @@ fn remote_release051_11_a_write_is_one_commit_with_one_fetch_and_one_push_and_co
     );
 }
 
+/// A batch whose work moved on the server meanwhile runs again as a whole, in a new process for its items.
+#[test]
+#[ignore = "runs a local Forgejo 17; CI's remote step runs it with --ignored"]
+fn a_remote_batch_runs_again_when_the_server_moved() {
+    let (product, _) = Product::in_remote_mode();
+    product.git(&product.work, &["checkout", "-q", "-b", "feature"]);
+    let written = product.evidence(&product.work, "cart.add.02", "first");
+    assert!(written.status.success(), "{}", text(&written));
+    product.git(&product.work, &["push", "-q", "origin", "feature"]);
+    product.git(
+        product.home.path(),
+        &["clone", "-q", "--branch", "feature", PRODUCT, "widget-2"],
+    );
+    let other = product.home.path().join("widget-2");
+    let once = product.home.path().join("once");
+    let before = product.records_files("feature", "cart.add.01").len();
+    // another writer lands between the batch's items and its push
+    let script = format!(
+        "if [ ! -e '{once}' ]; then : > '{once}'; cd '{other}' && '{canon}' evidence add --scenario cart.add.01 --project root --class test-run --ref theirs --role implementer --json; fi",
+        once = once.display(),
+        other = other.display(),
+        canon = Path::new(hermetic::canon().get_program()).display(),
+    );
+    let batch = json!([
+        {"scenario": "cart.add.01", "project": "root", "class": "test-run", "ref": "batch one", "role": "implementer"},
+        {"scenario": "cart.add.02", "project": "root", "class": "test-run", "ref": "batch two", "role": "implementer"},
+    ]);
+    let batched = product.canon_in(
+        &product.work,
+        &["evidence", "add", "--input", "-", "--json"],
+        &[("CANON_TEST_REMOTE_BEFORE_PUSH".to_string(), script)],
+        Some(&batch.to_string()),
+    );
+    assert!(batched.status.success(), "{}", text(&batched));
+    assert!(once.exists(), "the other writer ran");
+    let answer = envelope(&batched);
+    for item in answer["data"]["items"].as_array().expect("items") {
+        assert_eq!(item["status"], "written", "{answer}");
+    }
+    assert_eq!(
+        product.records_files("feature", "cart.add.01").len(),
+        before + 2,
+        "both writers' records are on the branch"
+    );
+}
+
 /// F3 refusals: the default branch before any request; the records host down (the copy unchanged, the gate refused, the
 /// pre-commit hook advisory only by choice); the operations remote mode does not do; a detached HEAD; a fetch refused
 /// (`REMOTE_DENIED`), a push refused (`REMOTE_PUSH_FAILED`/`DENIED`), and no credential.

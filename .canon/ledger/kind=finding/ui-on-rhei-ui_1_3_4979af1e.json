@@ -1,0 +1,33 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "reviewer-ui-396",
+    "role": "reviewer",
+    "session_id": "01a2a395-79d1-75a0-838d-e5f3840a6323"
+  },
+  "at": "2026-12-23T15:52:29.160608542Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "ui-on-rhei-ui",
+  "code_tree": "389bb34af43a121694555517989709c27b4484fd",
+  "digest": "sha256:240236760d330809abef77a8460439ac093713afdd42fe08a0e0ccb150c5e923",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "    await follow(\"Briefs\");\n    expect(new URL(page.url()).pathname).toBe(\"/briefs.html\");\n    expect(dashboard.requested.filter((path) => /duckdb|parquet|\\.wasm/.test(path))).toEqual([]);",
+    "prefix": "n window)).toBe(false);\n    };\n\n",
+    "suffix": "\n\n    await follow(\"Panels\");\n  "
+  },
+  "file_ref": "packages/dashboard/test/smoke.test.ts:839-841",
+  "kind": "finding",
+  "reviewed_sha": "62060384c5d1ea85d24ccbe4360ebdfd5c857b2f",
+  "reviewer": "reviewer-ui-396",
+  "round": 1,
+  "scenario_ids": [
+    "report.dashboard.19"
+  ],
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "stage": "code",
+  "summary": "The browser test's server has no /api/briefs, so 'the briefs page requests no DuckDB file' is asserted on the load-failure page only; the tests that draw briefs (briefs-page.test.ts) record only off-host requests. Blast radius: no browser run drives the real canon dashboard; .19's Rust case fetches /, two /live-snapshot/ files and two paths that must 404.",
+  "worktree_dirty": false
+}

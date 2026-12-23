@@ -134,3 +134,23 @@ Feature: gate approval-tree
     Then the approval records the new tree and the chore asks for no evidence, but the earlier review saw other code and no longer counts
     And the move to shipped is refused with exit 2 carrying the `canon reviews change <chore> …` command and no evidence command, `gate check` lists one unreviewed-promotion violation for the subject and no evidence violation, and `canon status` leads with `canon reviews change <chore> …`
     And once a reviewer signs the chore over the new code the move succeeds, and `status` no longer asks for the review
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:21Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:gate-trust-spine
+  @case:happy
+  @flow:canon-0-62-2-review-leftovers.F2
+  @gate.approval-tree.15
+  Scenario: A checkout with every tracked file excluded has an empty code tree
+    Given a repository whose code.exclude covers every tracked file, canon.yaml included
+    When the code tree of the work tree is computed
+    Then it is computed, not dirty, and is the tree of the commit
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:21Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-62-2-review-leftovers.F2
+  @gate.approval-tree.16
+  Scenario: Outside a git work tree there is still no code tree
+    Given a directory outside git, or a repository with no commit
+    When a command that needs the code tree runs
+    Then it is refused with COMMIT_REQUIRED and writes nothing

@@ -1,17 +1,26 @@
 ---
 import { getCollection } from "astro:content";
+import theme from "@rhodeve/rhei-ui/themes/tide.css?raw";
+import "@rhodeve/rhei-ui/themes/tide.css";
 import "../../styles/tokens.css";
 import "../../styles/landing.css";
+import "../../styles/motion.css";
+import FontPreload from "../FontPreload.astro";
 import PrPanel from "./PrPanel.astro";
 import FlowTimeline from "./FlowTimeline.astro";
 import CompareTable from "./CompareTable.astro";
 import { strings, type Lang } from "./strings";
+import pressThrough from "../press-through.js?raw";
 
 interface Props {
   lang: Lang;
 }
 const { lang } = Astro.props;
 const t = strings[lang];
+
+// The browser's chrome takes the page's own ground: the theme's dark `--background`.
+const ground = theme.match(/^\.dark\s*\{[^}]*?--background:\s*([^;]+);/m)?.[1];
+if (!ground) throw new Error("rhei-ui's tide.css has no `.dark` --background");
 
 // Docs entry points, in sidebar order, with each page's own title and description.
 const order = [
@@ -41,7 +50,7 @@ const shell = (line: string) => {
 ---
 
 <!doctype html>
-<html lang={t.htmlLang}>
+<html lang={t.htmlLang} class="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -52,8 +61,17 @@ const shell = (line: string) => {
     <link rel="alternate" hreflang="ko" href="/ko/" />
     <meta property="og:title" content={t.title} />
     <meta property="og:description" content={t.description} />
-    <meta name="theme-color" content="#0d1117" />
+    <meta name="theme-color" content={ground} />
     <meta name="color-scheme" content="dark" />
+    <!-- Asks for a cross-fade to the next page (styles/motion.css), drawn once `main` is read. -->
+    <style is:inline>
+      @view-transition {
+        navigation: auto;
+      }
+    </style>
+    <link rel="expect" href="#main" blocking="render" />
+    <FontPreload text={[t.nav.docs.text, t.nav.concepts.text, ...t.headline, t.copy, t.copied].join("")} />
+    <script is:inline set:html={pressThrough} />
   </head>
   <body class="lp">
     <header class="site-head">
@@ -85,7 +103,8 @@ const shell = (line: string) => {
                 <path d="M7.5 20.5h-3a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3H16a3 3 0 0 1 3 3v3" />
                 <rect x="7.5" y="7" width="18" height="20.5" rx="3" />
               </svg>
-              <span data-copy-text>{t.copy}</span>
+              {/* Both words are always there; the class shows one (landing.css). */}
+              <span class="cmd-label" data-copy-text><span>{t.copy}</span><span>{t.copied}</span></span>
             </button>
           </div>
           <span class="sr" role="status" data-copy-status></span>
@@ -187,9 +206,7 @@ const shell = (line: string) => {
 
     <script>
       for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
-        const label = btn.querySelector<HTMLElement>("[data-copy-text]");
         const status = btn.closest("[data-copy-root]")?.nextElementSibling as HTMLElement | null;
-        const original = label?.textContent ?? "";
         let timer = 0;
         btn.addEventListener("click", async () => {
           try {
@@ -197,12 +214,10 @@ const shell = (line: string) => {
           } catch {
             return;
           }
-          if (label) label.textContent = btn.dataset.copied ?? original;
           if (status) status.textContent = btn.dataset.copied ?? "";
           btn.classList.add("is-copied");
           clearTimeout(timer);
           timer = window.setTimeout(() => {
-            if (label) label.textContent = original;
             if (status) status.textContent = "";
             btn.classList.remove("is-copied");
           }, 1600);

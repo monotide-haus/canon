@@ -69,7 +69,7 @@ on:
       - "docs/cli/canon.cli.json"
       - "canon/skills/**"
       - "CHANGELOG.md"
-      - "packages/website/src/content/docs/**"
+      - "packages/website/**"
       - "schemas/**"
       - "packages/cli/**"
       - "packages/dashboard/**"
@@ -91,6 +91,7 @@ on:
       - "scripts/ci-strip-workspace-build.sh"
       - "scripts/ci-scope.py"
       - "scripts/test-ci-scope.py"
+      - "scripts/design-lint.mjs"
       - "scripts/ci_reuse.py"
       - "scripts/test-ci-reuse.py"
       - "scripts/ci-no-network.sh"
@@ -111,7 +112,7 @@ on:
       - "docs/cli/canon.cli.json"
       - "canon/skills/**"
       - "CHANGELOG.md"
-      - "packages/website/src/content/docs/**"
+      - "packages/website/**"
       - "schemas/**"
       - "packages/cli/**"
       - "packages/dashboard/**"
@@ -133,6 +134,7 @@ on:
       - "scripts/ci-strip-workspace-build.sh"
       - "scripts/ci-scope.py"
       - "scripts/test-ci-scope.py"
+      - "scripts/design-lint.mjs"
       - "scripts/ci_reuse.py"
       - "scripts/test-ci-reuse.py"
       - "scripts/ci-no-network.sh"
@@ -294,6 +296,7 @@ jobs:
       atip_changed: ${{ steps.scope.outputs.atip_changed }}
       launcher_changed: ${{ steps.scope.outputs.launcher_changed }}
       dashboard_changed: ${{ steps.scope.outputs.dashboard_changed }}
+      website_changed: ${{ steps.scope.outputs.website_changed }}
       platformer_changed: ${{ steps.scope.outputs.platformer_changed }}
       audit_changed: ${{ steps.scope.outputs.audit_changed }}
     steps:
@@ -861,8 +864,8 @@ jobs:
       - name: every git call goes through canon_store::git
         run: python3 scripts/check_git_boundary.py
 
-  # Canon declares ATIP 2.0 CLI L2. This job runs the pre-built @monotide/atip-check 0.10.1
-  # (pinned in tools/atip-check/bun.lock) against the binary linked with atip 0.8.0 from crates.io.
+  # Canon declares ATIP 2.0 CLI L2. This job runs the pre-built @monotide/atip-check 0.18.0
+  # (pinned in tools/atip-check/bun.lock) against the binary linked with atip 0.13.0 from crates.io.
   # --deep checks the declared interface and observed behavior through L2 in the full suite.
   atip:
     name: atip check --deep L2 (canon)
@@ -1134,6 +1137,19 @@ jobs:
       - name: bun test (dashboard)
         if: needs.plan.outputs.suite == 'run' || needs.scope.outputs.dashboard_changed == 'true'
         working-directory: packages/dashboard
+        run: bun test
+
+      - name: rhei lint, the colour rules (when website changed)
+        if: needs.plan.outputs.suite == 'run' || needs.scope.outputs.website_changed == 'true'
+        run: bun run --cwd packages/website check
+
+      - name: Build website (when website changed)
+        if: needs.plan.outputs.suite == 'run' || needs.scope.outputs.website_changed == 'true'
+        run: bun run --cwd packages/website build
+
+      - name: bun test (website)
+        if: needs.plan.outputs.suite == 'run' || needs.scope.outputs.website_changed == 'true'
+        working-directory: packages/website
         run: bun test
 
   platformer:

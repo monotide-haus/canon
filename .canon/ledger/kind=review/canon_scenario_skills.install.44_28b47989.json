@@ -1,0 +1,44 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "reviewer-0622",
+    "role": "reviewer",
+    "session_id": "01a2a3b2-1e13-73f1-baa7-c70cf0575c9a"
+  },
+  "artifacts": [
+    {
+      "path": "target/review-0622-scenarios.md",
+      "sha256": "b10ac65760c24cbc31a89228ab5108beabe7c83c213725d50295e7c4911a6b07"
+    }
+  ],
+  "at": "2026-12-23T17:00:30.409306991Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "9ca021838e4f96e7d79d90f3cd7b71b204776e17",
+  "digest": "sha256:adee43196b4bfeb69e9a83d3da6c195012bf0e47bc9556bd2a0237e40b29813f",
+  "kind": "review",
+  "pin": "328ebe105e892ac47703d37f9083d1f4b6ed2ba5",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:evidence_add_101_an_unapproved_only_change_and_an_edited_approval_still_refuse",
+          "junit:evidence_add_68_an_unapproved_brief_refuses_the_attestation_and_stages_nothing"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "89605923f4cd7771a57699d8289c9b1933441ded1426f4efdcd8517fc72bad27",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/specs/kind=feature/area=skills/install.feature"
+  },
+  "review_id": "01MAHXHSA9R34G5RH5EHFCX3YB",
+  "reviewer": "reviewer-0622",
+  "reviewer_harness": "omp",
+  "scenario_id": "skills.install.44",
+  "schema": 3,
+  "worktree_dirty": false
+}

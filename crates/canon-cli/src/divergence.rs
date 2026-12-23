@@ -248,7 +248,7 @@ pub fn run_stage(
     if let Some(existing) = crate::retry::repeats_latest(
         &gate_ctx.ledger_root,
         Some(&crate::gate::evidence_staging_dir(&gate_ctx.ledger_root)),
-        RecordKind::Divergence.as_str(),
+        RecordKind::Divergence,
         &body,
         same_scenario,
         None,

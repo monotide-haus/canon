@@ -1,0 +1,70 @@
+import { InlineCode, Prose } from "@rhodeve/rhei-ui";
+import { inline, parseBody, type Inline, type Section } from "./briefs-render";
+
+/** Runs of brief text as text nodes, with the bold and code marks the brief subset has. */
+function Runs({ text }: { text: Inline[] }) {
+  return text.map((run, index) => {
+    if (typeof run === "string") return run;
+    if (run.mark === "strong") return <strong key={index}>{run.text}</strong>;
+    return <InlineCode key={index}>{run.text}</InlineCode>;
+  });
+}
+
+function Body({ lines }: { lines: string[] }) {
+  return parseBody(lines).map((block, index) => {
+    if (block.kind === "paragraph")
+      return (
+        <p key={index}>
+          <Runs text={block.text} />
+        </p>
+      );
+    if (block.kind === "heading")
+      return (
+        <h4 key={index}>
+          <Runs text={block.text} />
+        </h4>
+      );
+    const List = block.ordered ? "ol" : "ul";
+    return (
+      <List key={index}>
+        {block.items.map((item, at) => (
+          <li key={at}>
+            <Runs text={item} />
+          </li>
+        ))}
+      </List>
+    );
+  });
+}
+
+/** One section of a brief under its own heading; the flow section lists its steps by id. */
+export function BriefSection({ section, lang }: { section: Section; lang: string }) {
+  return (
+    <section data-section={section.key} className="flex flex-col gap-2">
+      <h3 lang={lang} className="text-sm/6 font-semibold">
+        {section.heading ?? section.key}
+      </h3>
+      {/* A sub-heading of the brief reads under its section's heading. */}
+      <Prose lang={lang} className="[&_h4]:text-muted-foreground">
+        {section.key === "flow" && section.steps.length > 0 ? (
+          <ol>
+            {section.steps.map((step, index) => (
+              <li key={index} data-step={step.id}>
+                <strong>{step.id}</strong>{" "}
+                <Runs
+                  text={inline(
+                    step.text.startsWith(step.id)
+                      ? step.text.slice(step.id.length).trimStart()
+                      : step.text,
+                  )}
+                />
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <Body lines={section.body} />
+        )}
+      </Prose>
+    </section>
+  );
+}

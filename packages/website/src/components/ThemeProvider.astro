@@ -1,0 +1,26 @@
+---
+// rhei-ui's dark values sit on `.dark`; Starlight names its scheme in
+// `data-theme`. scheme-class.js keeps the class in step with it: at once, after
+// Starlight's own script and before the first paint, and on every later change
+// (the reader's switch, or the system's).
+import FontPreload from "./FontPreload.astro";
+import Default from "@astrojs/starlight/components/ThemeProvider.astro";
+import schemeClass from "./scheme-class.js?raw";
+import pressThrough from "./press-through.js?raw";
+
+const { entry, sidebar, siteTitle } = Astro.locals.starlightRoute;
+type Entries = typeof sidebar;
+const labels = (entries: Entries): string[] =>
+  entries.flatMap((one) => [one.label, ...(one.type === "group" ? labels(one.entries) : [])]);
+// What stands still from page to page, and the title.
+const text = [siteTitle, entry.data.title, Astro.locals.t("search.label"), ...labels(sidebar)].join("");
+---
+
+<FontPreload text={text} />
+<Default />
+<script is:inline set:html={schemeClass} />
+<script is:inline set:html={pressThrough} />
+{/* The search results' motion (docs-motion.js). Here, in an override every docs page already renders. */}
+<script>
+  import "./docs-motion.js";
+</script>

@@ -98,3 +98,45 @@ Feature: authoring brief-refs
     When canon briefs check runs on it unedited
     Then it has no blocker and no brief.module-place finding
     And once the brief is edited the approval is void and brief.module-place, brief.design-ref and brief.imports are blockers
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:22Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-62-2-design-glob.F1
+  @authoring.brief-refs.10
+  Scenario: A design path that matches no tracked file is named and blocks nothing
+    Given briefs.require_refs with a design path that matches no tracked file
+    When canon briefs check and canon briefs approve run on a brief
+    Then check lists the advisory brief.design-path naming the path, approve warns BRIEF_DESIGN_PATH_UNMATCHED
+    And the brief has no blocker and a waiver clears the advisory
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:22Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-62-2-design-glob.F1
+  @authoring.brief-refs.11
+  Scenario: A path that matches a tracked file is not named, and each other path is said once a call
+    Given two design paths of which one matches a tracked file, and three briefs
+    When one canon briefs approve call names the three briefs
+    Then only the unmatched path is named, once
+    And the tracked files are listed once
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:22Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-62-2-design-glob.F2
+  @authoring.brief-refs.12
+  Scenario: The refusal of a braced design path says braces are not expanded
+    Given a design path with braces and a brief that links a file the author meant by it
+    When canon briefs check runs
+    Then the blocker brief.design-ref says canon does not expand braces
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:22Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-62-2-design-glob.F2
+  @authoring.brief-refs.13
+  Scenario: Without braces the refusal does not speak of them
+    Given a design path without braces that matches no file the brief links
+    When canon briefs check runs
+    Then the blocker brief.design-ref does not mention braces
