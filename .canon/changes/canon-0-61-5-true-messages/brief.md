@@ -42,3 +42,5 @@ Step 1 (failure): For a scenario with no review, or with one that is no longer c
 ## Out of scope
 
 - Other messages that print a value the caller sent.
+
+Approved: journey 2026-12-23T00:37:56Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAG4TH7EG89D14AGQM029HRX)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAG4TH7EG89D14AGQM029HRX) (code tree 3ef71eb23ff40bccaeb730ee5843546ff367bc3e) (brief sha256:134a84ae4383381a5148a53d17d9f3520de545b2f1d43fc7cc62115d93e6cc03)
