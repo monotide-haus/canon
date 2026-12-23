@@ -16,6 +16,8 @@ interface Api {
   me: Me;
   change: ChangeView;
   approve: (body: unknown) => Response;
+  /** The status the change's call is refused with, when it is. */
+  refused?: number;
   /** How many calls of `/web/api/me` answer 401 before one answers. */
   expired: number;
 }
@@ -99,7 +101,13 @@ beforeAll(async () => {
         }
         return Response.json({ ok: true, data: api.me });
       }
-      if (pathname === CALLS) return Response.json({ ok: true, data: api.change });
+      if (pathname === CALLS)
+        return api.refused
+          ? Response.json(
+              { ok: false, error: { code: "INPUT_INVALID", message: "the input is not taken" } },
+              { status: api.refused },
+            )
+          : Response.json({ ok: true, data: api.change });
       if (pathname === `${CALLS}/approve` && request.method === "POST")
         return api.approve(await request.json());
       if (pathname.startsWith("/web/api/")) return new Response(null, { status: 404 });
@@ -205,5 +213,15 @@ test("server.web.06 on a phone the brief reads whole, what it says before its fi
   await says(page, "5d0c19ab");
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(375);
+  await page.close();
+}, 30_000);
+
+test("a page the server refuses says so, offers a reload and does not stay loading", async () => {
+  api.refused = 422;
+  const page = await browser.newPage();
+  await page.goto(`http://127.0.0.1:${server.port}${PAGE}`);
+  await page.waitForSelector('body[data-status="error"]');
+  await says(page, "Reload");
+  expect(await page.evaluate(() => document.body.innerText.includes("Loading"))).toBe(false);
   await page.close();
 }, 30_000);

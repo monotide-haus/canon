@@ -1,11 +1,12 @@
 import "./style.css";
-import { I18nProvider, InlineAlert } from "@rhodeve/rhei-ui";
+import { ErrorState, I18nProvider, InlineAlert, type ErrorStateKind } from "@rhodeve/rhei-ui";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { mountPage } from "./page";
 import {
   readBriefs,
   readChange,
   readMe,
+  Refused,
   type BriefList,
   type ChangeView,
   type Me,
@@ -86,19 +87,38 @@ function Frame({
   );
 }
 
+const FAILURE_KINDS: Record<number, ErrorStateKind> = { 403: "forbidden", 404: "unknown-id" };
+
+/** A page whose content the server did not give: what happened, and the way on. */
+function Unreadable({ status, message }: { status: number; message: string }) {
+  return (
+    <ErrorState
+      size="page"
+      kind={FAILURE_KINDS[status] ?? "failed"}
+      title={status === 401 ? message : undefined}
+      details={status === 401 ? undefined : { message }}
+      onRetry={() => window.location.reload()}
+      retryLabel="Reload"
+    />
+  );
+}
+
 function Web({ route }: { route: Route }) {
   const [me, setMe] = useState<Me>();
   const [content, setContent] = useState<Content>();
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<{ status: number; message: string }>();
 
   const load = useCallback(async () => {
     try {
       const [who, page] = await Promise.all([readMe(), read(route)]);
       setMe(who);
       setContent(page);
-      setFailure("");
+      setFailure(undefined);
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : String(error));
+      setFailure({
+        status: error instanceof Refused ? error.status : 0,
+        message: error instanceof Error ? error.message : String(error),
+      });
     }
   }, [route]);
 
@@ -136,8 +156,10 @@ function Web({ route }: { route: Route }) {
       me={me}
       repository={route.page === "home" || route.page === "none" ? undefined : route.repository}
     >
-      {failure ? <InlineAlert tone="error" message={failure} className="wrap-anywhere" /> : null}
-      {failure && !content ? null : page}
+      {failure && content ? (
+        <InlineAlert tone="error" message={failure.message} className="wrap-anywhere" />
+      ) : null}
+      {failure && !content ? <Unreadable {...failure} /> : page}
     </Frame>
   );
 }

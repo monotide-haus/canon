@@ -1,14 +1,16 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import type { HTTPRequest, Page } from "puppeteer-core";
 import { launchChrome } from "./chrome";
 
-// Pictures of the server's pages for a person to look at: the real server with a fixture, started by the ignored test
-// `web_shots` of crates/canon-server/tests/identity.rs. One file per state, width and colour scheme
-// (`<state>.<width>.<scheme>.png`), and a recording of open, read and approve on a phone (`open-read-approve.390.webm`).
+// The server's pages against the real server with a fixture, driven by the ignored tests of
+// crates/canon-server/tests/identity.rs. Each state is opened and checked; with a folder to write to, it is also
+// pictured at each width and colour scheme (`<state>.<width>.<scheme>.png`), reading and approving on a phone is
+// recorded (`open-read-approve.390.webm`), and what the browser saw is kept in `log.txt`.
 
 interface Scene {
   url: string;
-  out: string;
+  /** Where the pictures go; `null` to check the pages only. */
+  out: string | null;
   /** Sign-on tokens: of a listed approver, of another person, and one past its expiry. */
   approver: string;
   reader: string;
@@ -24,19 +26,57 @@ const REPOSITORY = "acme/widget";
 const changePath = (change: string) => `/web/${REPOSITORY}/changes/${change}`;
 const BUTTON = "[data-approval] button";
 
-mkdirSync(scene.out, { recursive: true });
+if (scene.out) mkdirSync(scene.out, { recursive: true });
 const browser = await launchChrome();
+const log: string[] = [];
 const problems: string[] = [];
+/** The pages of the state being taken. */
+let shown: Page[] = [];
+
+function note(line: string): void {
+  log.push(line);
+  console.log(line);
+}
+
+/** Everything the browser says about `page`: its console, its faults and every answer that is not a success. */
+function listen(page: Page, at: string): void {
+  page.on("console", (message) => note(`${at} console.${message.type()}: ${message.text()}`));
+  page.on("pageerror", (error) => note(`${at} page error: ${String(error)}`));
+  page.on("requestfailed", (request) =>
+    note(`${at} failed: ${request.method()} ${request.url()} ${request.failure()?.errorText}`),
+  );
+  page.on("response", async (response) => {
+    if (response.request().resourceType() === "document")
+      note(`${at} ${response.status()} ${response.url()} ${JSON.stringify(response.headers())}`);
+    if (response.status() >= 400)
+      note(
+        `${at} ${response.status()} ${response.request().method()} ${response.url()} ${await response.text().catch(() => "")}`,
+      );
+  });
+}
 
 const signedOn = (page: Page, token: string) =>
   page.setExtraHTTPHeaders({ "x-id-token": token, "x-auth-email": "ana@example.com" });
 
-async function open(token: string, path: string, width = 390): Promise<Page> {
+const status = (page: Page) => page.evaluate(() => document.body.dataset.status);
+
+/** A page at `path`, once it has settled, as content or as a fault. */
+async function visit(token: string, path: string): Promise<Page> {
   const page = await browser.newPage();
-  await page.setViewport({ width, height: 844 });
+  shown.push(page);
+  listen(page, path);
+  await page.setViewport({ width: 390, height: 844 });
   await signedOn(page, token);
   await page.goto(`${scene.url}${path}`);
-  await page.waitForSelector('body[data-status="ready"]');
+  await page.waitForSelector("body[data-status]");
+  return page;
+}
+
+/** A page at `path` that has its content. */
+async function open(token: string, path: string): Promise<Page> {
+  const page = await visit(token, path);
+  if ((await status(page)) !== "ready")
+    throw new Error(`no content: ${await page.evaluate(() => document.body.innerText)}`);
   return page;
 }
 
@@ -62,18 +102,36 @@ async function shoot(page: Page, state: string, themed = true): Promise<void> {
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
       if (sideways > 0) problems.push(`${state}.${width}: ${sideways}px of sideways scroll`);
-      await page.screenshot({
-        path: `${scene.out}/${state}.${width}.${scheme}.png`,
-        fullPage: true,
-      });
+      if (scene.out)
+        await page.screenshot({
+          path: `${scene.out}/${state}.${width}.${scheme}.png`,
+          fullPage: true,
+        });
     }
   await page.setViewport({ width: 390, height: 844 });
 }
 
+/** One state. A state that stops is pictured as it stands, with its DOM, and the others are still taken. */
+async function take(state: string, run: () => Promise<void>): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    note(`${state}: ${error instanceof Error ? error.message : String(error)}`);
+    problems.push(`${state} stopped`);
+    if (scene.out)
+      for (const [at, page] of shown.entries()) {
+        const name = `${scene.out}/failed.${state}.${at}` as const;
+        await page.screenshot({ path: `${name}.png`, fullPage: true }).catch(() => {});
+        writeFileSync(`${name}.html`, await page.content().catch(() => ""));
+      }
+  } finally {
+    for (const page of shown) await page.close().catch(() => {});
+    shown = [];
+  }
+}
+
 const says = (page: Page, words: string) =>
   page.waitForFunction((words) => document.body.innerText.includes(words), {}, words);
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function editBrief(change: string): Promise<void> {
   const id = `.canon~changes~${change}~brief.md`;
@@ -85,6 +143,7 @@ async function editBrief(change: string): Promise<void> {
   };
   const base = `${scene.url}/repos/${REPOSITORY}/v2/texts/${id}`;
   const read = await fetch(base, { headers });
+  if (!read.ok) throw new Error(`the brief is not read: ${read.status} ${await read.text()}`);
   const { data } = (await read.json()) as { data: { body: string; sha256: string } };
   const saved = await fetch(`${base}/put`, {
     method: "POST",
@@ -103,91 +162,109 @@ async function editBrief(change: string): Promise<void> {
 }
 
 try {
-  const list = await open(scene.approver, `/web/${REPOSITORY}`);
-  await shoot(list, "list");
-  await list.close();
+  await take("list", async () => {
+    await shoot(await open(scene.approver, `/web/${REPOSITORY}`), "list");
+  });
 
-  const reader = await open(scene.reader, changePath("shared-calendar"));
-  await shoot(reader, "may-not-approve");
-  await reader.close();
+  await take("may-not-approve", async () => {
+    const page = await open(scene.reader, changePath("shared-calendar"));
+    await says(page, "Waiting for an approver.");
+    await shoot(page, "may-not-approve");
+  });
+
+  await take("no-such-change", async () => {
+    const page = await visit(scene.approver, changePath("no-such-change"));
+    await says(page, "Reload");
+    if ((await status(page)) !== "error")
+      throw new Error("a missing change did not end as a fault");
+    await shoot(page, "no-such-change");
+  });
 
   // the sign-on runs out while the page is open: the click is refused and the page is asked for again
-  const lapsed = await open(scene.approver, changePath("shared-calendar"));
-  await signedOn(lapsed, scene.expired);
-  await Promise.all([lapsed.waitForNavigation(), lapsed.locator(BUTTON).click()]);
-  await says(lapsed, "Sign in again");
-  await shoot(lapsed, "expired-sign-on", false);
-  await lapsed.close();
+  await take("expired-sign-on", async () => {
+    const page = await open(scene.approver, changePath("shared-calendar"));
+    await signedOn(page, scene.expired);
+    await Promise.all([page.waitForNavigation(), page.locator(BUTTON).click()]);
+    await says(page, "Sign in again");
+    await shoot(page, "expired-sign-on", false);
+  });
 
   // a second refusal right after a reload stays on the page
-  const held = await open(scene.approver, changePath("shared-calendar"));
-  await held.evaluate(() => sessionStorage.setItem("canon.signon-reload", String(Date.now())));
-  await signedOn(held, scene.expired);
-  await held.locator(BUTTON).click();
-  await says(held, "Sign in again");
-  await shoot(held, "expired-sign-on-after-click");
-  await held.close();
-
-  const stale = await open(scene.approver, changePath("export-report"));
-  await editBrief("export-report");
-  await stale.locator(BUTTON).click();
-  await says(stale, "changed after you opened the page");
-  await shoot(stale, "changed-since-opened");
-  await stale.close();
-
-  const approving = await open(scene.approver, changePath("shared-calendar"));
-  await shoot(approving, "waiting");
-  // the approval is held back, so that the waiting button can be seen
-  let release: () => void;
-  const released = new Promise<void>((resolve) => (release = resolve));
-  let arrived: () => void;
-  const asked = new Promise<void>((resolve) => (arrived = resolve));
-  await approving.setRequestInterception(true);
-  approving.on("request", (request: HTTPRequest) => {
-    if (!request.url().endsWith("/approve")) return void request.continue();
-    arrived();
-    void released.then(() => request.continue());
+  await take("expired-sign-on-after-click", async () => {
+    const page = await open(scene.approver, changePath("shared-calendar"));
+    await page.evaluate(() => sessionStorage.setItem("canon.signon-reload", String(Date.now())));
+    await signedOn(page, scene.expired);
+    await page.locator(BUTTON).click();
+    await says(page, "Sign in again");
+    await shoot(page, "expired-sign-on-after-click");
   });
-  const button = (await approving.waitForSelector(BUTTON))!;
-  await button.scrollIntoView();
-  const before = JSON.stringify(await button.boundingBox());
-  await button.click();
-  await asked;
-  await pause(300);
-  const during = JSON.stringify(await (await approving.$(BUTTON))?.boundingBox());
-  if (during !== before)
-    problems.push(`after-click: the button moved or changed size, ${before} -> ${during}`);
-  await shoot(approving, "after-click");
-  release!();
-  await says(approving, "Approved by Ana");
-  await shoot(approving, "approved");
-  await approving.close();
 
-  const phone = await open(scene.approver, `/web/${REPOSITORY}`);
-  const recorder = await phone.screencast({ path: `${scene.out}/open-read-approve.390.webm` });
-  await pause(1_000);
-  await Promise.all([
-    phone.waitForNavigation(),
-    phone.locator(`a[href$="/changes/sign-out"]`).click(),
-  ]);
-  await phone.waitForSelector('body[data-status="ready"]');
-  await pause(1_500);
-  const height = await phone.evaluate(() => document.documentElement.scrollHeight);
-  for (let at = 0; at < height - 844; at += 200) {
-    await phone.evaluate((top) => window.scrollTo({ top, behavior: "smooth" }), at + 200);
-    await pause(600);
-    if (await phone.$eval(BUTTON, (one) => one.getBoundingClientRect().bottom < window.innerHeight))
-      break;
-  }
-  await pause(800);
-  await phone.locator(BUTTON).click();
-  await says(phone, "Approved by Ana");
-  await pause(2_000);
-  await recorder.stop();
-  await phone.close();
+  await take("changed-since-opened", async () => {
+    const page = await open(scene.approver, changePath("export-report"));
+    await editBrief("export-report");
+    await page.locator(BUTTON).click();
+    await says(page, "changed after you opened the page");
+    await shoot(page, "changed-since-opened");
+  });
+
+  await take("approve", async () => {
+    const page = await open(scene.approver, changePath("shared-calendar"));
+    await shoot(page, "waiting");
+    // the approval is held back, so that the waiting button can be seen
+    const released = Promise.withResolvers<void>();
+    const asked = Promise.withResolvers<void>();
+    await page.setRequestInterception(true);
+    page.on("request", (request: HTTPRequest) => {
+      if (!request.url().endsWith("/approve")) return void request.continue();
+      asked.resolve();
+      void released.promise.then(() => request.continue());
+    });
+    const button = (await page.waitForSelector(BUTTON))!;
+    await button.scrollIntoView();
+    const before = JSON.stringify(await button.boundingBox());
+    await button.click();
+    await asked.promise;
+    await Bun.sleep(300);
+    const during = JSON.stringify(await (await page.$(BUTTON))?.boundingBox());
+    if (during !== before)
+      problems.push(`after-click: the button moved or changed size, ${before} -> ${during}`);
+    await shoot(page, "after-click");
+    released.resolve();
+    await says(page, "Approved by Ana");
+    await shoot(page, "approved");
+  });
+
+  await take("open-read-approve", async () => {
+    const page = await open(scene.approver, `/web/${REPOSITORY}`);
+    const recorder = scene.out
+      ? await page.screencast({ path: `${scene.out}/open-read-approve.390.webm` })
+      : undefined;
+    await Bun.sleep(1_000);
+    await Promise.all([
+      page.waitForNavigation(),
+      page.locator(`a[href$="/changes/sign-out"]`).click(),
+    ]);
+    await page.waitForSelector('body[data-status="ready"]');
+    await Bun.sleep(1_500);
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let at = 0; at < height - 844; at += 200) {
+      await page.evaluate((top) => window.scrollTo({ top, behavior: "smooth" }), at + 200);
+      await Bun.sleep(600);
+      if (
+        await page.$eval(BUTTON, (one) => one.getBoundingClientRect().bottom < window.innerHeight)
+      )
+        break;
+    }
+    await Bun.sleep(800);
+    await page.locator(BUTTON).click();
+    await says(page, "Approved by Ana");
+    await Bun.sleep(2_000);
+    await recorder?.stop();
+  });
 } finally {
+  note(problems.length ? problems.join("\n") : "no problem seen");
+  if (scene.out) writeFileSync(`${scene.out}/log.txt`, `${log.join("\n")}\n`);
   await browser.close();
 }
 
-console.log(problems.length ? problems.join("\n") : "no problem seen");
 process.exit(problems.length ? 1 : 0);

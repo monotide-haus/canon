@@ -7,6 +7,7 @@
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/DescriptionList.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/DisclosureChevron.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/EmptyState.tsx";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/components/ErrorState.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/InlineAlert.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/InlineCode.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/Inputs.tsx";
@@ -88,6 +89,7 @@
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/common_loading.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/common_no.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/common_novalue1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/common_retry.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/common_search.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/common_yes.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/copy_copied.js";
@@ -107,7 +109,20 @@
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/prose_copysource1.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/prose_showall1.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/prose_showless1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_copyerrordetails2.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_emptytitle1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_errorcode1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_errordetails1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_errorkinds_failed_detail1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_errorkinds_failed_title1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_errorkinds_forbidden_detail1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_errorkinds_forbidden_title1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_errorkinds_not_found_detail1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_errorkinds_not_found_title1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_errorkinds_unknown_id_detail1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_errorkinds_unknown_id_title1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_errormessage1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_errortitle1.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/table_detail.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/table_empty.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/table_groupcount1.js";

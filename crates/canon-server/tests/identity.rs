@@ -1088,13 +1088,10 @@ A reader takes the report away as a file.
 Sending the file by mail.
 ";
 
-/// Pictures and a recording of the pages in a real browser, for a person to look at. It needs the built pages
-/// (`bun run build` in packages/dashboard), Chrome, ffmpeg, and `WEB_SHOTS_DIR`, the folder they are written to.
-#[test]
-#[ignore = "writes pictures of the pages for a person to look at"]
-fn web_shots() {
-    let out =
-        std::env::var("WEB_SHOTS_DIR").expect("WEB_SHOTS_DIR names the folder of the pictures");
+/// The built pages of the real server in a real browser (packages/dashboard/test/web-shots.ts): every state the pages
+/// show. With a folder `out`, each is pictured into it. It needs the built pages (`bun run build` in
+/// packages/dashboard), bun and Chrome.
+fn built_pages(out: Option<&str>) {
     let dashboard = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/dashboard");
     // the pages' own address is their `Origin`, so it is known before the server starts
     let listen = {
@@ -1141,4 +1138,19 @@ fn web_shots() {
         .status()
         .expect("run bun");
     assert!(status.success(), "{status}");
+}
+
+#[test]
+#[ignore = "needs the built pages and a browser; CI's `web pages` job runs it"]
+fn server_web_06_the_built_pages_of_the_real_server_reach_ready() {
+    built_pages(None);
+}
+
+/// The same with pictures and a recording, for a person to look at; it needs ffmpeg too.
+#[test]
+#[ignore = "writes pictures of the pages for a person to look at"]
+fn web_shots() {
+    let out =
+        std::env::var("WEB_SHOTS_DIR").expect("WEB_SHOTS_DIR names the folder of the pictures");
+    built_pages(Some(&out));
 }

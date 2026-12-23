@@ -935,6 +935,15 @@ jobs:
         id: check
         run: tools/atip-check/node_modules/.bin/atip check --bin target/debug/canon --level L2 --jobs 4 --deep --fixture crates/canon-cli/tests/atip/canon.fixture.json
 
+      # The server's pages against the real server: this runner has a browser, and the canon binary is built.
+      - name: Build the web pages
+        run: |
+          bun install --frozen-lockfile
+          bun run --cwd packages/dashboard build
+
+      - name: The web pages of the real server reach ready
+        run: cargo test --locked --offline -p canon-server --test identity -- --ignored server_web_06
+
   # If `atip check --deep L2` fails on `main`, file (or update) a GitHub issue
   # mentioning the commit author so the regression is fixed promptly without
   # blocking unrelated pull requests. Releases remain blocked by `publish.yml`.
