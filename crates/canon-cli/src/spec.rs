@@ -241,7 +241,7 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "subjects move",
     "subjects unadopt",
     "tasks done",
-    "workflows show",
+    "workflows get",
 ];
 
 /// The required arguments of each operation, by their catalog names (ATIP-0019 1.1). clap requires no argument (a
@@ -292,7 +292,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
         &["change", "round", "seq", "severity", "actor", "summary"],
     ),
     ("findings list", &["change"]),
-    ("workflows show", &["id"]),
+    ("workflows get", &["id"]),
     ("workflows status", &["change"]),
     ("workflows done", &["change", "workflow", "step", "actor"]),
     (

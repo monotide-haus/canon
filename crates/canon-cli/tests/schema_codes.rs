@@ -612,7 +612,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     (
         "workflow/commands.rs",
-        &["workflows check", "workflows show", "workflows status"],
+        &["workflows check", "workflows get", "workflows status"],
     ),
     ("workflow/retire.rs", &["workflows retire"]),
     ("workflow/roles.rs", &["workflows done", "workflows verify"]),

@@ -8,7 +8,7 @@ Feature: workflow roles
   @workflow.roles.01
   Scenario: show --effective prints every role rule with the version it comes from
     Given a workflow version with roles and separate, and a child that narrows one rule and adds a group
-    When the versions are locked and checked and canon workflows show <child> --effective runs
+    When the versions are locked and checked and canon workflows get <child> --effective runs
     Then the JSON lists every rule and group with the version that defines it, and the text form names that version beside the rules
 
   # canon: {"schema":1,"at":"2026-12-23T04:25:27Z","actor":{"agent_id":"canon-owner","role":"planner"}}

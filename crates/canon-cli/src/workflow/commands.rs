@@ -181,9 +181,9 @@ pub fn run_check(repo: &Path, json: bool) -> u8 {
     0
 }
 
-// ------------------------------------------------------------------------------------------------ show
+// ------------------------------------------------------------------------------------------------ get
 
-/// `canon workflows show`: a version as written, or its effective steps.
+/// `canon workflows get`: a version as written, or its effective steps.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkflowShowReport {
@@ -217,9 +217,9 @@ impl crate::reports::Report for WorkflowShowReport {
     const SCHEMA_VERSION: &'static str = "1.1";
 }
 
-/// `canon workflows show <ID> [--effective]`.
-pub fn run_show(repo: &Path, workflow: &str, effective: bool, json: bool) -> u8 {
-    const CMD: &str = "canon workflows show";
+/// `canon workflows get <ID> [--effective]`.
+pub fn run_get(repo: &Path, workflow: &str, effective: bool, json: bool) -> u8 {
+    const CMD: &str = "canon workflows get";
     let repo = resolve_repo_root(repo);
     let defs = match Definitions::load(&repo) {
         Ok(defs) => defs,
@@ -260,7 +260,7 @@ pub fn run_show(repo: &Path, workflow: &str, effective: bool, json: bool) -> u8 
         entries,
     };
     if json {
-        crate::json_out::data("workflows show", &report);
+        crate::json_out::data("workflows get", &report);
         return 0;
     }
     println!(
@@ -2425,7 +2425,7 @@ pub fn check_brief_tag(
             renewed = renewed.reason(reason);
         }
         renewed.hint(atip::Hint::text(format!(
-            "set `workflow: <id>@<version>` and `step: <step-id>` in the frontmatter of the brief of `{}` to a defined workflow and step (`canon workflows show <id>@<version>` lists its steps), then run the command again",
+            "set `workflow: <id>@<version>` and `step: <step-id>` in the frontmatter of the brief of `{}` to a defined workflow and step (`canon workflows get <id>@<version>` lists its steps), then run the command again",
             change.as_str()
         )))
     };

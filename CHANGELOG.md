@@ -2,6 +2,23 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.63.0 (unreleased)
+
+Every command that reads one item is called `get`, and no option has a one-letter form (`canon-0-63-cli-grammar`, #385). Both changes break scripts.
+
+### Removed spellings (0.63)
+
+<!-- canon:generated removed-063 begin -->
+| 0.62.2 spelling | 0.63.0 spelling | What changed |
+|---|---|---|
+| `canon workflows show` | `canon workflows get` | the same operand, options and answer |
+| `-o` on `canon export` | `--output` | no option of canon has a short form |
+<!-- canon:generated removed-063 end -->
+
+### Upgrading
+
+Write `canon workflows get` where a script runs `canon workflows show`, and `--output` where it runs `canon export -o`. `canon migrate` rewrites the command in the scripts it already rewrites, and lists a line that types `export -o`.
+
 ## 0.62.2 (2026-12-25)
 
 canon uses less memory and fewer processes, and a pull request is asked for a workflow once.
@@ -2545,7 +2562,7 @@ One grammar for the whole CLI, generated from one command spec. Old spellings fa
 | `--reviewed-sha` on `canon findings create` | `--rev` | default HEAD |
 | `--resolution-sha` on `canon findings create`, `canon findings close` | `--resolution-rev` | default HEAD when fixed |
 | `--introduced-by` on `canon findings create` | `--introduced-rev` | no default |
-| `--out` on `canon export` | `--output` | `-o` is the short form |
+| `--out` on `canon export` | `--output` |  |
 | `-k` on `canon retrieve` | `--top` |  |
 | `--k` on `canon retrieve` | `--top` |  |
 | `--role` on `canon retrieve` | `--for-role` | `--role` means only attribution |

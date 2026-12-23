@@ -96,7 +96,7 @@ pub fn path(cmd: &Command) -> &'static str {
         Command::Workflow { action } => match action {
             WorkflowCommand::Check(_) => "workflows check",
             WorkflowCommand::Lock(_) => "workflows lock",
-            WorkflowCommand::Show(_) => "workflows show",
+            WorkflowCommand::Get(_) => "workflows get",
             WorkflowCommand::Status(_) => "workflows status",
             WorkflowCommand::Done(_) => "workflows done",
             WorkflowCommand::Skip(_) => "workflows skip",

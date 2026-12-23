@@ -10,7 +10,7 @@ pub enum WorkflowCommand {
     /// Lock every well-formed workflow and scale version not yet locked: append its digest to .canon/workflows.lock, never rewriting a line
     Lock(WorkflowLockArgs),
     /// Show one workflow version as written, or with --effective its steps after composition (extends)
-    Show(WorkflowShowArgs),
+    Get(WorkflowGetArgs),
     /// Show where a change stands in its workflows: its scale judgement, each step (done, skipped, not selected, pending, reopened) with the event that settled it, and its tagged records
     Status(WorkflowStatusArgs),
     /// Record a step of a change done (a workflow_event); refused when a step it requires is pending, or its evidence does not fit the step's kind
@@ -70,9 +70,9 @@ pub struct WorkflowLockArgs {
     pub json: bool,
 }
 
-/// The flags of `workflows show`.
+/// The flags of `workflows get`.
 #[derive(Debug, Args)]
-pub struct WorkflowShowArgs {
+pub struct WorkflowGetArgs {
     /// The workflow version, `<id>@<version>`
     #[arg(id = "id", value_name = "ID")]
     pub workflow: String,

@@ -53,8 +53,8 @@ const ALL_ROLES: [&str; 27] = [
     "trace",
     "workflows check",
     "workflows done",
+    "workflows get",
     "workflows retire",
-    "workflows show",
     "workflows skip",
     "workflows status",
 ];

@@ -265,6 +265,21 @@ fn the_spec_carries_the_whole_table() {
 fn an_operand_hint_names_the_current_operation_with_the_typed_values() {
     let cases = [
         (
+            "workflows show delivery@1.0.0 --effective",
+            "workflows.get",
+            serde_json::json!({"id":"delivery@1.0.0","effective":true}),
+        ),
+        (
+            "export --kind evidence -o out.json",
+            "export",
+            serde_json::json!({"kind":"evidence","output":"out.json"}),
+        ),
+        (
+            "export --kind evidence -oout.json",
+            "export",
+            serde_json::json!({"kind":"evidence","output":"out.json"}),
+        ),
+        (
             "brief show --change-id pause-menu",
             "briefs.get",
             serde_json::json!({"id":"pause-menu"}),
@@ -488,5 +503,24 @@ fn the_hint_of_a_line_with_several_removed_spellings_parses() {
                 .all(|name| input.arguments.iter().any(|arg| &arg.name == name)),
             "{body}"
         );
+    }
+}
+
+/// #385: no error or warning canon can say names the removed `workflows show`.
+#[test]
+fn no_printed_error_or_warning_says_workflows_show() {
+    for selector in ["--errors", "--warnings"] {
+        let out = hermetic::canon()
+            .args(["schema", selector, "--json"])
+            .output()
+            .expect("spawn canon");
+        let said = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success(), "{said}");
+        assert_eq!(
+            said.contains("workflows get"),
+            selector == "--errors",
+            "{selector}: {said}"
+        );
+        assert!(!said.contains("workflows show"), "{selector}: {said}");
     }
 }

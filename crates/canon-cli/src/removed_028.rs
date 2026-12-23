@@ -65,6 +65,11 @@ pub const V51: &str = "0.51.0";
 pub const V54: &str = "0.54.0";
 /// The plan dialect 0.54 removed: the `old` of its [`Kind::Value`] row, refused in `canon.yaml` and in `canon ingest-plans --dialect`.
 pub const PLAN_DIALECT: &str = "openspec";
+/// The release that made the CLI's grammar uniform (`canon-0-63-cli-grammar`, #385).
+pub const V63: &str = "0.63.0";
+/// The decision of the 0.63 rows.
+const GRAMMAR: &str =
+    "one verb for one read and one spelling for one option (canon-0-63-cli-grammar)";
 /// The decision of the 0.49 rows.
 const ATIP2: &str = "an operation of atip/2 (canon-0-49-atip-2)";
 
@@ -100,6 +105,8 @@ pub const fn releases(since: &str) -> (&'static str, &'static str) {
         ("0.48.1", "0.49.0")
     } else if is(since, V51) {
         ("0.50.0", "0.51.0")
+    } else if is(since, V63) {
+        ("0.62.2", "0.63.0")
     } else {
         ("0.53.0", "0.54.0")
     }
@@ -305,7 +312,7 @@ pub const ROWS: &[Row] = &[
     option("--resolution-sha", &["findings create", "findings close"], "--resolution-rev", "default HEAD when fixed", "D7b"),
     option("--introduced-by", &["findings create"], "--introduced-rev", "no default", "D7b"),
     // ── Value-named and shared options ──
-    option("--out", &["export"], "--output", "`-o` is the short form", "D1 Renames"),
+    option("--out", &["export"], "--output", "", "D1 Renames"),
     option("-k", &["retrieve"], "--top", "", "D1 Renames"),
     option("--k", &["retrieve"], "--top", "", "D1 Renames"),
     option("--role", &["retrieve"], "--for-role", "`--role` means only attribution", "D12"),
@@ -405,6 +412,27 @@ pub const ROWS: &[Row] = &[
     option49("--timeout", &["gate install-hooks"], "--hook-timeout", ""),
     option49("--round", &["findings close"], "findings close", "the finding is one operand, `<change>_<round>_<seq>`"),
     option49("--seq", &["findings close"], "findings close", "the finding is one operand, `<change>_<round>_<seq>`"),
+    // ── 0.63: one verb and one spelling ──
+    Row {
+        kind: Kind::Command,
+        old: "workflows show",
+        scope: &[],
+        new: "workflows get",
+        note: "the same operand, options and answer",
+        rule: GRAMMAR,
+        since: V63,
+        operand: false,
+    },
+    Row {
+        kind: Kind::Option,
+        old: "-o",
+        scope: &["export"],
+        new: "--output",
+        note: "no option of canon has a short form",
+        rule: GRAMMAR,
+        since: V63,
+        operand: false,
+    },
     // ── 0.54: a plan dialect ──
     Row {
         kind: Kind::Value,

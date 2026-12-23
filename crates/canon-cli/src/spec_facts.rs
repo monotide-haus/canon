@@ -160,7 +160,7 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("findings settle").idem(ReplaySafe).out(&[report("FindingSettleReport")]),
     leaf("workflows check").out(&[report("WorkflowCheckReport")]),
     leaf("workflows lock").idem(ReplaySafe).out(&[report("WorkflowLockReport")]),
-    leaf("workflows show").out(&[report("WorkflowShowReport")]),
+    leaf("workflows get").out(&[report("WorkflowShowReport")]),
     leaf("workflows status").out(&[report("WorkflowStatusReport")]),
     leaf("workflows done").idem(Appends).out(&[report("WorkflowDoneReport")]),
     leaf("workflows skip").idem(Appends).out(&[report("WorkflowSkipReport")]),
