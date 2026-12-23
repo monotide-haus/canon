@@ -45,7 +45,7 @@ pub const CODES: &[CodeInfo] = &[
     CodeInfo::of("ROLE_INVALID", Condition::Invalid, "the call names no role the server knows; canon takes a call without a role for a person's own, so nothing was run", "Set `CANON_ROLE` to planner, implementer, reviewer or orchestrator.", &[]),
     CodeInfo::of("UPLOAD_NOT_FOUND", Condition::NotFound, "a file the request names was not uploaded, or its upload expired; nothing was run", "Upload the file again, then repeat the request.", &[]),
     CodeInfo::of("UPSTREAM_UNAVAILABLE", Condition::Unavailable, "the server could not reach its code host, its records or the identity issuer; nothing was made", "Wait for the service to come back, then try again.", &[]),
-    CodeInfo::of("WRITE_ROLLED_BACK", Condition::Unavailable, "the write stopped part-way and nothing of it was kept", "Repeat the request.", &[]),
+    CodeInfo::of("WRITE_UNAVAILABLE", Condition::Unavailable, "the write stopped part-way and nothing of it was kept", "Repeat the request.", &[]),
 ];
 
 /// The row of `code`.

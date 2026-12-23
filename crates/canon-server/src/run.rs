@@ -899,7 +899,7 @@ impl Operations {
         if writes && run.exit != 0 {
             if let Some(code) = incomplete_code(&run) {
                 return Err(error(
-                    "WRITE_ROLLED_BACK",
+                    "WRITE_UNAVAILABLE",
                     format!("canon stopped part-way ({code}); the server kept nothing of it"),
                 ));
             }
