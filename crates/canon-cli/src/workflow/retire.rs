@@ -20,7 +20,7 @@ use serde_json::json;
 use super::progress;
 use super::record::Context;
 use crate::brief_check::FlowChangesIndex;
-use crate::cli_error::CliError;
+use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::decision::{self, Asked, Decision, Delegate};
 use crate::delegation::{self, Act};
@@ -349,9 +349,9 @@ fn retire(repo: &Path, call: &RetireCall<'_>, json: bool) -> Result<(), CliError
             event.successor = Some(new.to_string());
             event.rationale = Some(rationale.to_string());
             event.approver = Some(decision.approver.clone());
-            event.relay = decision.relay.clone();
-            event.quoted_from = decision.quoted_from.clone();
-            event.delegation = decision.delegation.clone();
+            event.relay.clone_from(&decision.relay);
+            event.quoted_from.clone_from(&decision.quoted_from);
+            event.delegation.clone_from(&decision.delegation);
             event
         })
         .collect();

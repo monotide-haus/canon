@@ -22,7 +22,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::json;
 
-use crate::cli_error::CliError;
+use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::decision::{self, Asked, Decision, Delegate};
 use crate::delegation::{self, Act};
@@ -268,7 +268,7 @@ fn list(
                     id,
                     severity: crate::finding::severity_slug(finding.severity),
                     disposition: finding.disposition().as_str(),
-                    summary: finding.summary.clone(),
+                    summary: finding.summary,
                     missing,
                 },
             ));

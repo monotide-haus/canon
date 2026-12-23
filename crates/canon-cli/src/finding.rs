@@ -1664,8 +1664,7 @@ pub fn run_list(repo: &Path, args: &FindingListArgs) -> u8 {
         .map(|finding| {
             sources.as_ref().map_or_else(Vec::new, |sources| {
                 serde_json::to_value(finding)
-                    .map(|body| sources.settled(RecordKind::Finding, &body))
-                    .unwrap_or_default()
+                    .map_or_default(|body| sources.settled(RecordKind::Finding, &body))
             })
         })
         .collect();

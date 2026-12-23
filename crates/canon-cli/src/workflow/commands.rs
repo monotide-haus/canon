@@ -1675,15 +1675,7 @@ pub fn gate_violations_with_scope(
         }
     };
     let mut out = definition_and_lock_violations(&defs, &named, &scales, "");
-    if !defs.configured {
-        out.extend(event_integrity_violations(
-            repo,
-            Some(&defs),
-            &events,
-            "",
-            &BTreeSet::new(),
-        ));
-    } else {
+    if defs.configured {
         let flows = FlowChangesIndex::lazy();
         let wf_ctx = Context::new(repo, defs, events, records, &flows);
         // Collect per-change requirements: (require_unconditional, forced_all_workflows). What the diff forces is known
@@ -1809,6 +1801,14 @@ pub fn gate_violations_with_scope(
                 &forced_all,
             ));
         }
+    } else {
+        out.extend(event_integrity_violations(
+            repo,
+            Some(&defs),
+            &events,
+            "",
+            &BTreeSet::new(),
+        ));
     }
     out
 }

@@ -624,7 +624,7 @@ impl Definitions {
     }
 
     /// The refusal of a version that is not locked or whose bytes changed, `None` when it is locked as it stands.
-    fn lock_refusal(&self, key: &str, standing: Standing<'_>) -> Option<CliError> {
+    fn lock_refusal(key: &str, standing: Standing<'_>) -> Option<CliError> {
         let Standing {
             state,
             file,
@@ -671,7 +671,7 @@ impl Definitions {
                 .and_then(|parent| self.versions.get(parent));
         }
         for v in chain {
-            if let Some(refusal) = self.lock_refusal(&v.key, self.standing(v)) {
+            if let Some(refusal) = Self::lock_refusal(&v.key, self.standing(v)) {
                 return Err(refusal);
             }
         }
@@ -779,7 +779,7 @@ impl Definitions {
             digest: &scale.digest,
             schema: false,
         };
-        if let Some(refusal) = self.lock_refusal(key, standing) {
+        if let Some(refusal) = Self::lock_refusal(key, standing) {
             return Err(refusal);
         }
         if self.problems.iter().any(|p| p.file == scale.file) {
