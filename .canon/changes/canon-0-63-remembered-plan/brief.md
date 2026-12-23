@@ -80,3 +80,5 @@ User names: `CANON_SESSION`, `/planDigest`, `/commit`.
 ## Materials
 
 - [Subsystem boundaries](ARCHITECTURE.md#subsystem-boundaries): the command line is the surface agents read.
+
+Approved: journey 2026-12-23T17:41:39Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAHZGXRVN2SCBQTYSPPNG852)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHZGXRVN2SCBQTYSPPNG852) (code tree 9c81e4e56367e2c777c8c43aa1ab1afde0a6029f) (brief sha256:68b692688c4e695dc0e8ac9a4dcce32f50bd80cc82a58addc23df84e8fe2552f)
