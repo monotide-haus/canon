@@ -1124,7 +1124,7 @@ fn many_edited_briefs_of_061_take_one_search_and_a_later_command_of_any_worktree
     let watch = Watch::new();
     assert_eq!(watch.briefs(repo).len(), changes.len());
     assert_eq!(watch.noted("searches"), 0, "no brief was edited");
-    assert_eq!(kept_histories(repo), [std::path::PathBuf::new(); 0]);
+    assert!(kept_histories(repo).is_empty());
 
     for change in changes {
         let brief = repo.join(format!(".canon/changes/{change}/brief.md"));
