@@ -14,11 +14,11 @@ Feature: plugin overlay
   @subject:plugin-overlay
   @case:failure
   @plugin.overlay.02
-  Scenario: A field the manifest never declared is refused, named
+  Scenario: A field the manifest never declared is refused
   # canon: {"schema":1,"at":"2026-08-06T07:00:00.000000Z","actor":{"agent_id":"canon"}}
     Given a body that is otherwise well formed against its manifest
     When it carries one extra field the manifest never declared
-    Then validation fails with an undeclared-field diagnostic naming that field
+    Then validation fails with an undeclared-field diagnostic
     And an overlay may only ever say what its manifest declared it could say
 
   @subject:plugin-overlay

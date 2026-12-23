@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-063",
+    "role": "implementer",
+    "session_id": "01a2a3b6-d066-70ad-89ff-cbb584d286eb"
+  },
+  "at": "2026-12-23T22:24:06.084824394Z",
+  "attachments": [
+    {
+      "case": "format_journal_02_external_mutation_and_invalid_recovery_refuse_with_journal_mismatch",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "e573fa4992f8a0ad4b555c4362983738e326f7bb99c738a474255439e7f6352a"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "c3349fa7a80a57a7009e499781fe019654cab442",
+  "digest": "sha256:5d906ac9569e37a66e3c905192588e0e0bb82a4c6fad22be11877f5b61229177",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked -E 'test(format_journal_02) | test(format_stages_01) | test(skills_install_21)' on 57e620f96: 3 tests run: 3 passed, 4800 skipped"
+  },
+  "evidence_sha": "57e620f96d537150cf276f4e9e8af25afd71bc61",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 11,
+  "scenario_id": "format.journal.02",
+  "schema": 3,
+  "staging_id": "8bb005bf",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="nextest-run" tests="4" skipped="0" failures="0" errors="0" uuid="3aa98045-7464-446e-bcfd-f9e03996a2d0" timestamp="2026-12-23T18:06:53.887+00:00" time="79.108">
+    <testsuite name="canon-cli::guide" tests="4" skipped="0" errors="0" failures="0">
+        <testcase name="skills_show_full_appends_every_reference_and_is_a_no_op_elsewhere" classname="canon-cli::guide" timestamp="2026-12-23T18:07:08.663+00:00" time="0.162" />
+        <testcase name="skills_show_prints_the_embedded_guide_bytes_without_a_repo" classname="canon-cli::guide" timestamp="2026-12-23T18:07:08.943+00:00" time="0.163" />
+        <testcase name="skills_show_ignores_the_declared_role" classname="canon-cli::guide" timestamp="2026-12-23T18:07:08.826+00:00" time="0.385" />
+        <testcase name="skills_show_json_carries_name_text_guides_and_the_version_under_x_canon" classname="canon-cli::guide" timestamp="2026-12-23T18:07:08.882+00:00" time="0.349" />
+    </testsuite>
+    </testsuites>

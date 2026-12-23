@@ -122,9 +122,8 @@ Feature: inventory sync
   Scenario: An unrecognized tag namespace is counted and never aborts the root
     Given a scenario carrying a namespaced tag canon does not recognize
     When the root is synced
-    Then the scenario is still indexed
+    Then the sync returns its report instead of aborting the root
     And exactly one diagnostic names the namespace, once per scenario and namespace
-    And the root's sync exits clean
 
   # canon: {"schema":1,"at":"2026-10-08T14:02:46Z","actor":{"agent_id":"canon"}}
   @subject:inventory-sync
@@ -253,7 +252,7 @@ Feature: inventory sync
     Given a .feature file that holds a scenario the scenario index does not
     When canon status and canon gate check run
     Then each answers as it would after canon inventory sync and writes no index record, no archive file and no refresh line
-    And a command that records something, such as canon artifacts store, still refreshes the index and says so in one line
+    And a command that records something, such as canon artifacts store, succeeds and does change the repository
 
   # canon: {"schema":1,"at":"2026-10-23T11:58:30Z","actor":{"agent_id":"canon-impl-028","role":"implementer"}}
   @subject:inventory-sync

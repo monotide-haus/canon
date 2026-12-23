@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-063",
+    "role": "implementer",
+    "session_id": "01a2a3b6-d066-70ad-89ff-cbb584d286eb"
+  },
+  "at": "2026-12-23T22:24:56.313336193Z",
+  "attachments": [
+    {
+      "case": "skills_install_21_only_the_seven_human_acts_name_no_agent_role",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/nextest/default/junit.xml",
+      "sha256": "e573fa4992f8a0ad4b555c4362983738e326f7bb99c738a474255439e7f6352a"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "c3349fa7a80a57a7009e499781fe019654cab442",
+  "digest": "sha256:67f7d3ce8014b94a78a2492c4f713b7efc9d5d5ca4708dbfef67df56d1deeed0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked -E 'test(format_journal_02) | test(format_stages_01) | test(skills_install_21)' on 57e620f96: 3 tests run: 3 passed, 4800 skipped"
+  },
+  "evidence_sha": "57e620f96d537150cf276f4e9e8af25afd71bc61",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 2067,
+  "scenario_id": "skills.install.21",
+  "schema": 3,
+  "staging_id": "4152133e",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

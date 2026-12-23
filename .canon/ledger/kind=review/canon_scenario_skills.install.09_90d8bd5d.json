@@ -1,0 +1,40 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "reviewer-0623-3",
+    "role": "reviewer",
+    "session_id": "01a2a339-b9e2-72e6-a6c7-19084af570ce"
+  },
+  "at": "2026-12-23T18:33:24.930037467Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "05669522f712d8252a7b23b4250ee75ef1ceb6b7",
+  "digest": "sha256:bff5379b6a33f86f2358676f731a92a7274b345bbeebfe4b5128f65c159f9aec",
+  "kind": "review",
+  "pin": "0662a9b875d542eff16cf0d0b2b4fc80bc85a7e3",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:canonical_legacy_codex_migration_keeps_files_the_lock_does_not_prove",
+          "junit:canonical_legacy_codex_migration_keeps_user_files_and_is_idempotent",
+          "junit:canonical_legacy_codex_migration_never_deletes_through_a_symlinked_legacy_dir",
+          "junit:canonical_legacy_codex_migration_removes_emptied_skills_dir_but_keeps_codex_root"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "82a463d9a30cb7bd61fbc7acd0385527449b230c5191d5d886f3f6b61ef02883",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/specs/kind=feature/area=skills/install.feature"
+  },
+  "review_id": "01MAJ2VX62404MBD2SP9REDMW6",
+  "reviewer": "reviewer-0623-3",
+  "reviewer_harness": "omp",
+  "scenario_id": "skills.install.09",
+  "schema": 3,
+  "worktree_dirty": false
+}
