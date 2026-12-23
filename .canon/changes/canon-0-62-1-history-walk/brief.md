@@ -29,7 +29,7 @@ infra
 - A count of git calls shows that a command searches the history at most once, however many briefs need it. It searches nothing when no answer needs it, or when an earlier command in any worktree of the clone already did. The count fails on the code of 0.62.0.
 - The answers of 0.62.0 and of this change are compared on a repository with edited, archived, renamed and unrecoverable briefs, and are the same.
 - ==**In a full clone of pelago, from the second command on, no command below is slower or uses more peak memory than with 0.61.5. If one is worse, 0.62.1 is not released.**== The commands are `canon status`, `canon briefs approve` and `canon evidence add`.
-- The first command in a clone may search once. It costs no more than one search of today, 15 seconds of processor time in pelago. Its time, and the time of the first command after a fetch, are written to #401 beside the other numbers.
+- The first command in a clone may search once, for all briefs together. In pelago it takes no more than 15 seconds of processor time. It can cost more than one search of today, which looks for a single brief. Its time, the time of 0.62.0 for the same command and the time of the first command after a fetch are written to #401 beside the other numbers.
 - Formatting, lints, the git boundary check and the whole test suite pass.
 
 ## Out of scope
