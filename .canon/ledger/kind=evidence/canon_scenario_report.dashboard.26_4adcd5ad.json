@@ -1,0 +1,40 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner-per-soo",
+    "role": "implementer",
+    "session_id": "01a2a37f-e7a6-76dd-b40f-5dbaf8815e25"
+  },
+  "at": "2026-12-23T15:43:54.752328563Z",
+  "attachments": [
+    {
+      "case": "report.dashboard.26 report.dashboard.27 a table of more than 200 rows is read a page at a time and finds a row in any page",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "packages/dashboard/junit-ui396.xml",
+      "sha256": "2f87b7070f1b35e3e2ea580656117a7cbc17f334e6f99ae768f133d82e712fc9",
+      "test_file": "packages/dashboard/test/smoke.test.ts",
+      "test_symbol": "report.dashboard.26 report.dashboard.27 a table of more than 200 rows is read a page at a time and finds a row in any page"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "389bb34af43a121694555517989709c27b4484fd",
+  "digest": "sha256:84a93a4e088cbf24bef4bb4a2d9bac8339266609941f36abbcab9158dab168b6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "bun test and cargo nextest of the tests of these scenarios on eea57fe45: https://github.com/monotide-haus/canon/actions/runs/51370107967 (hostname attributes removed from the reports)"
+  },
+  "evidence_note": {
+    "summary": "Pages 1, 2, 3 and the last are checked by their first and last task and their row count, not every row; values beside a name are read on the first found row."
+  },
+  "evidence_sha": "eea57fe45c81ba5c33ad0fdd7d45dc1707b4c1ec",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 992,
+  "scenario_id": "report.dashboard.26",
+  "schema": 3,
+  "staging_id": "4fb1638c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

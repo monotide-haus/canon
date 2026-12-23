@@ -1,48 +1,32 @@
 ---
 name: canon
-description: Checks Panel — the canon landing page and Starlight docs drawn in the native grammar of pull-request checks on a GitHub-dark ground.
+description: Checks Panel — the canon landing page and Starlight docs drawn in the native grammar of pull-request checks, coloured by the Tide theme of rhei-ui.
 colors:
-  ground: "#0d1117"
-  inset: "#0e1218"
-  panel: "#11161b"
-  raise: "#1d242d"
-  raise-hover: "#262e38"
-  canon-row: "#1b222c"
-  docs-panel: "#151b23"
-  docs-inset: "#0a0d12"
-  docs-current: "#262c36"
-  shade: "#010409"
-  border: "#30363d"
-  border-soft: "#232a32"
-  pr-border: "#272d35"
-  pr-border-soft: "#1e242c"
-  text: "#e6edf3"
-  text-bright: "#f0f6fc"
-  text-soft: "#d1d9e0"
-  log-text: "#d1dbe5"
-  text-2: "#9198a1"
-  text-3: "#6e7681"
-  link-line: "#59636e"
-  pass: "#4ac26b"
-  fail: "#f0514a"
-  fail-fill: "#a8282b"
-  pending: "#d29922"
-  wait: "#6e7681"
-  fail-low: "#2a1416"
-  pending-low: "#2b2111"
-  light-ground: "#ffffff"
-  light-panel: "#f6f8fa"
-  light-inline-code: "#eff2f5"
-  light-border: "#d1d9e0"
-  light-border-soft: "#e4e8ec"
-  light-text: "#1f2328"
-  light-text-2: "#59636e"
-  light-text-3: "#818b98"
-  light-pass: "#1a7f37"
-  light-fail: "#cf222e"
-  light-pending: "#9a6700"
-  light-fail-low: "#ffebe9"
-  light-pending-low: "#fff8c5"
+  background: "var(--background)"
+  foreground: "var(--foreground)"
+  card: "var(--card)"
+  muted: "var(--muted)"
+  muted-foreground: "var(--muted-foreground)"
+  secondary: "var(--secondary)"
+  accent: "var(--accent)"
+  border: "var(--border)"
+  input: "var(--input)"
+  ring: "var(--ring)"
+  primary: "var(--primary)"
+  primary-foreground: "var(--primary-foreground)"
+  sidebar: "var(--sidebar)"
+  sidebar-primary: "var(--sidebar-primary)"
+  success: "var(--success)"
+  success-soft: "var(--success-soft)"
+  success-ink: "var(--success-ink)"
+  warning: "var(--warning)"
+  warning-soft: "var(--warning-soft)"
+  warning-ink: "var(--warning-ink)"
+  destructive: "var(--destructive)"
+  destructive-foreground: "var(--destructive-foreground)"
+  destructive-soft: "var(--destructive-soft)"
+  destructive-ink: "var(--destructive-ink)"
+  stage: "var(--stage)"
 typography:
   display:
     fontFamily: "Mona Sans Variable, Noto Sans KR Variable, Apple SD Gothic Neo, Malgun Gothic, system-ui, sans-serif"
@@ -169,84 +153,85 @@ spacing:
   row-block-tight: "14px"
 components:
   command-field:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.log-text}"
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.foreground}"
     typography: "{typography.command}"
     rounded: "{rounded.hero-field}"
     height: "calc(97 * var(--u))"
   copy-button:
-    backgroundColor: "#1a2027"
-    textColor: "{colors.text}"
+    backgroundColor: "{colors.secondary}"
+    textColor: "{colors.foreground}"
     rounded: "{rounded.hero-field}"
     padding: "0 calc(17 * var(--u))"
     height: "calc(57 * var(--u))"
   copy-button-hover:
-    backgroundColor: "{colors.raise-hover}"
+    backgroundColor: "color-mix(in oklab, {colors.secondary}, {colors.foreground} 8%)"
   copy-button-copied:
-    textColor: "{colors.pass}"
+    textColor: "{colors.success}"
   pr-panel:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.text}"
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.foreground}"
     rounded: "{rounded.hero-panel}"
   merge-badge:
-    backgroundColor: "{colors.fail-fill}"
-    textColor: "#ffffff"
+    backgroundColor: "{colors.destructive-soft}"
+    textColor: "{colors.destructive-ink}"
     rounded: "{rounded.hero-field}"
     padding: "0 calc(16 * var(--u))"
     height: "calc(52 * var(--u))"
   check-row:
-    textColor: "{colors.text}"
+    textColor: "{colors.foreground}"
     padding: "0 calc(34 * var(--u)) 0 calc(32 * var(--u))"
     height: "calc(88 * var(--u))"
   check-log:
-    backgroundColor: "{colors.inset}"
-    textColor: "{colors.log-text}"
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.foreground}"
     typography: "{typography.log}"
     rounded: "{rounded.hero-log}"
   timeline-badge:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.text-2}"
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.muted-foreground}"
     rounded: "{rounded.round}"
     size: "40px"
   timeline-badge-gate:
-    textColor: "{colors.fail}"
+    backgroundColor: "{colors.destructive-soft}"
+    textColor: "{colors.destructive}"
   matrix-panel:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.text-2}"
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.muted-foreground}"
     typography: "{typography.label}"
     rounded: "{rounded.md}"
   matrix-row-canon:
-    backgroundColor: "{colors.canon-row}"
+    backgroundColor: "color-mix(in oklab, {colors.foreground} 6%, {colors.card})"
   terminal:
-    backgroundColor: "{colors.inset}"
-    textColor: "{colors.log-text}"
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.foreground}"
     typography: "{typography.code}"
     rounded: "{rounded.md}"
     padding: "20px 22px"
   summary-panel:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.text}"
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.foreground}"
     rounded: "{rounded.md}"
     padding: "14px 22px"
   docs-list-row:
-    textColor: "{colors.text}"
+    textColor: "{colors.foreground}"
     padding: "16px 22px"
   docs-list-row-hover:
-    backgroundColor: "{colors.raise}"
+    backgroundColor: "color-mix(in oklab, {colors.foreground} 7%, transparent)"
   nav-link:
-    textColor: "{colors.text-soft}"
+    textColor: "{colors.muted-foreground}"
   nav-link-hover:
-    textColor: "{colors.text}"
+    textColor: "{colors.foreground}"
   docs-aside:
-    backgroundColor: "{colors.docs-panel}"
-    textColor: "{colors.text-soft}"
+    backgroundColor: "{colors.muted}"
+    textColor: "{colors.foreground}"
     rounded: "{rounded.md}"
   docs-table-head:
-    backgroundColor: "{colors.docs-panel}"
-    textColor: "{colors.text-bright}"
+    backgroundColor: "{colors.muted}"
+    textColor: "{colors.foreground}"
     padding: "0.6rem 0.85rem"
   docs-code-frame:
-    backgroundColor: "{colors.docs-inset}"
+    backgroundColor: "{colors.card}"
     typography: "{typography.code}"
     rounded: "{rounded.md}"
 ---
@@ -257,14 +242,14 @@ components:
 
 **Creative North Star: "The Checks Panel"**
 
-canon is drawn as the screen its audience already trusts: a pull request whose checks block the merge. The landing page and the docs share one GitHub-dark ground, panels with 1px edges, rows divided by horizontal rules, and state colours that always arrive with a word. Nothing is decorated; every surface is a panel, a row, a log, or a table, and the composition borrows its authority from the tooling engineers already read every day.
+canon is drawn as the screen its audience already trusts: a pull request whose checks block the merge. The landing page and the docs share one set of rhei-ui colour roles, panels with 1px edges, rows divided by horizontal rules, and state colours that always arrive with a word. Nothing is decorated; every surface is a panel, a row, a log, or a table, and the composition borrows its authority from the tooling engineers already read every day.
 
 Density is that of a code-review screen, not a marketing page. The first viewport is a fixed composition (a three-line statement and an install command on the left, the pull-request panel on the right) scaled as one frame; everything after it is fluid sections of panels and tables at a comfortable reading measure. Emphasis comes from weight and from the single red verdict, never from a brand colour: the system has no accent hue of its own, only the colours of check states.
 
-The docs (Starlight) are the same world in reading mode: the same ground, panel, rule, and text values mapped onto Starlight's custom properties, code frames styled as the inset log field, and a readable GitHub-light theme kept available. The rejected Grid Manual world (warm paper, orange signal, twelve vertical column hairlines) does not survive anywhere.
+The docs (Starlight) are the same world in reading mode: Starlight's custom properties set to the same roles, code frames coloured by them, and light or dark as the reader's Starlight switch says. The landing page is dark only. The rejected Grid Manual world (warm paper, orange signal, twelve vertical column hairlines) does not survive anywhere.
 
 **Key Characteristics:**
-- GitHub-dark ground with tonal panels a few steps lighter; depth by tone and 1px edges, not shadow.
+- Tide's neutrals: a cool slate page, cards and muted panels a step off it; depth by tone and 1px edges, not shadow.
 - Horizontal row dividers and panel edges only; no vertical grid hairlines.
 - Check-state colours (pass, fail, pending, waiting) are the only hues, and each is paired with a word or an icon.
 - Mona Sans bold for statements and UI; Geist Mono for commands, logs, and code.
@@ -273,37 +258,45 @@ The docs (Starlight) are the same world in reading mode: the same ground, panel,
 
 ## Colors
 
-A cool, near-black GitHub-dark neutral ramp carrying a small set of check-state colours that mean exactly what they mean on a pull request.
+canon has no colour of its own. Every colour on the site is a role of the Tide theme of `@rhodeve/rhei-ui` (`themes/tide.css`), or a `color-mix` of roles. The theme holds the values: light on `:root`, dark on `.dark`. Only the theme's colours are imported, not `rhei.css`, so the site keeps its own fonts, radii and type.
+
+### Where the colours are set
+- `themes/tide.css`: the values. Nothing in the site restates one.
+- `src/styles/starlight.css`: Starlight's `--sl-*` names, each set to a role, and nothing else. It is the one file waived from `global-component-token`, because those names are Starlight's interface (`design-waivers.json`, dated).
+- `src/styles/theme.css` and `landing.css`: element rules that read roles, or `--sl-*` names in the docs.
+
+### Scheme
+- **Landing:** dark only; `<html class="dark">`, and the browser's theme colour is read from the theme's dark `background`.
+- **Docs:** Starlight's switch (light, dark, auto) decides. `ThemeProvider.astro` inlines `scheme-class.js` after Starlight's own head script, which sets the `dark` class from `data-theme` before the first paint and follows every later change. Expressive Code's two themes follow the same class (github-light-default, github-dark-default).
 
 ### Primary
-- **Gate Red** (fail): the failing check's dot, the gate event's badge in the timeline, the red ring in the badge pulse, and danger asides in the docs. It is the one verdict on the first viewport.
-- **Blocked Fill** (fail-fill): the solid fill of the Merge blocked badge, a deeper red so white text on it holds contrast.
-- **Passed Green** (pass): passed check dots, "Yes" capability cells, the check marks in what canon proves, tip asides, and the Copy button's copied state.
-- **Pending Amber** (pending): "Partial" capability cells, caution asides, and the ring a check dot resolves from.
-- **Waiting Grey** (wait): the dot of a check that has not run (deploy).
-- **Red Wash / Amber Wash** (fail-low, pending-low): the tinted grounds of danger and caution asides in the docs.
+- **Gate Red** (destructive): the failing check's dot (`destructive`); the edge of its log (`destructive` mixed 45% with Border); the Merge blocked badge (`destructive-ink` text on `destructive-soft`); the gate event's badge (`destructive` icon on `destructive-soft`); the ring in the badge pulse; and danger asides (`destructive-soft` ground, `destructive-ink` title). It is the one verdict on the first viewport.
+- **Passed Green** (success): passed check dots, "Yes" capability cells, the check marks in what canon proves, the Copy button's copied state, and tip aside titles (`success-ink`).
+- **Pending Amber** (warning): "Partial" capability cells, the ring a check dot resolves from, and caution asides (`warning-soft` ground, `warning-ink` title). Its hue stands well apart from Gate Red.
+- **Waiting Grey** (`muted-foreground` at 60%): the dot of a check that has not run (deploy).
 
 ### Neutral
-- **Ground** (ground): page background on both landing and docs; also the browser theme colour.
-- **Log Inset** (inset): the sunken field of the expanded check log and the terminal blocks, one step from the ground.
-- **Panel** (panel): every landing panel surface: command field, PR panel, comparison scroll region, proves/doesn't panels, docs file list.
-- **Raise** and **Raise Hover** (raise, raise-hover): hover fills for docs-list rows and the Copy button.
-- **Canon Row Tint** (canon-row): the background of the canon row in the comparison table (also Starlight's low blue/purple).
-- **Docs Panel** (docs-panel) and **Docs Inset** (docs-inset): the docs' table header, aside, card, and search ground; the code-block and terminal background in Expressive Code (also its tab bar and title bar use docs-panel).
-- **Current Page** (docs-current): the fill behind the current sidebar link.
-- **Shade** (shade): the near-black base of every shadow and overlay (sticky column edge, Starlight modal backdrop).
-- **Border** (border) and **Soft Border** (border-soft): panel edges and header rules, and the row dividers inside panels. Inside the PR panel these are re-scoped to **PR Border** and **PR Soft Border** (pr-border, pr-border-soft) to match the approved comp.
-- **Text** (text): primary landing text. **Bright Text** (text-bright): docs headings, title, and emphasis. **Soft Text** (text-soft): docs body copy and the landing nav links. **Log Text** (log-text): text inside the check log and terminal blocks.
-- **Secondary Text** (text-2): leads, descriptions, notes, column heads, "No" and "Not documented" cells. **Tertiary Text** (text-3): the dimmest legible grey.
-- **Link Underline** (link-line): the 1px underline colour under docs links before hover.
-
-### Docs Light Theme
-The landing is dark only; the docs keep GitHub's light palette selectable and readable. **Light Ground** (light-ground), **Light Panel** (light-panel, also the code background), **Light Inline Code** (light-inline-code), **Light Border** and **Light Soft Border** (light-border, light-border-soft), **Light Text** (light-text) with **Light Secondary** and **Light Tertiary** text (light-text-2, light-text-3), and the light check states **Light Pass**, **Light Fail**, **Light Pending** (light-pass, light-fail, light-pending) with their aside washes (light-fail-low, light-pending-low). Expressive Code switches to github-light-default in this theme.
+- **Ground** (background): page background on landing and docs, the expanded check log, the terminal blocks.
+- **Card** (card): every landing panel surface (command field, PR panel, comparison scroll region, proves/doesn't panels, docs file list) and the docs' code frames.
+- **Muted** (muted): the docs' table header, aside, card and search ground; inline code.
+- **Sidebar** (sidebar): the docs sidebar; `sidebar-accent` fills the current page.
+- **Secondary** (secondary): the Copy button's fill.
+- **Hover wash** (`foreground` at 7%): docs-list rows and the gate row.
+- **Canon Row Tint** (foreground mixed 6% into card): the canon row in the comparison table.
+- **Border** (border): panel edges, header rules and row dividers. There is one line tone.
+- **Control Edge** (input): the edge of something to press or type in, the theme's control edge (Starlight's `--sl-color-gray-4`); `muted-foreground` on hover.
+- **Text** (foreground): primary text, headings, emphasis, log and terminal text.
+- **Secondary Text** (muted-foreground): leads, descriptions, notes, column heads, landing nav links, "No" and "Not documented" cells.
+- **Focus** (ring): the focus outline, the theme's teal.
+- **Primary** (primary): only Starlight's accent fill (`--sl-color-bg-accent`, its announcement banner, which the site does not show today). The theme may make it an accent hue, so nothing that is not a main action reads it.
+- **Stage** (stage): the black that shadows and the modal veil are mixed from, in both schemes.
 
 ### Named Rules
+**The Role Only Rule.** No colour literal and no colour name of canon's own, in any style or script. A new need is met by a role or a `color-mix` of roles; `rhei lint` (`bun run check`) fails on `color-oklch` and `global-roles-only`.
+
 **The Word Beside the Colour Rule.** A state colour never stands alone. Every dot, ring, or tint sits beside its word ("passed", "waiting", "Merge blocked", "Yes", "Partial", "No", "Not documented") or a distinct icon shape, so the panel reads the same in greyscale.
 
-**The No Brand Accent Rule.** There is no accent hue. Links, focus, and the current page use the text and grey steps; red, green, and amber appear only where they report a check state.
+**The No Brand Accent Rule.** canon adds no accent hue. Links and the current page use the text and grey roles; red, green, and amber appear only where they report a check state; the theme's teal marks focus.
 
 **The Tint Not Stripe Rule.** A highlighted row (the canon row in the comparison) is a full-row background tint. Never a coloured side stripe or a thick left border.
 
@@ -345,12 +338,12 @@ After the first viewport, sections are fluid: a 1774px maximum width with the pa
 
 ## Elevation & Depth
 
-The system is flat. Depth is tonal (ground, then inset or panel, then raise) and every panel is bounded by a 1px edge. Shadows appear only where an edge needs to read over moving content or as a state answer.
+The system is flat. Depth is tonal (ground, then card or muted) and every panel is bounded by a 1px edge. Shadows appear only where an edge needs to read over moving content or as a state answer.
 
 ### Shadow Vocabulary
-- **Sticky column edge** (`box-shadow: 10px 0 14px -10px rgba(1, 4, 9, 0.9)`): the comparison's sticky first column when stacked, so scrolled cells pass beneath it.
-- **Badge pulse** (`box-shadow: 0 0 0 0 → 0 0 0 calc(12 * var(--u))` in Gate Red fading from 0.55 to 0 alpha): the Merge blocked badge's single answer during the opening motion.
-- **Docs overlays** (`--sl-shadow-sm/md/lg`: `0 1px 2px`, `0 8px 24px`, `0 16px 40px` on the Shade base at 0.4–0.6 alpha): Starlight's search dialog and menus only. Docs cards, pagination links, and code frames carry no shadow.
+- **Sticky column edge** (`box-shadow: 10px 0 14px -10px` in Stage at 90%): the comparison's sticky first column when stacked, so scrolled cells pass beneath it.
+- **Badge pulse** (`box-shadow: 0 0 0 0 → 0 0 0 calc(12 * var(--u))` in Gate Red at 55% fading to none): the Merge blocked badge's single answer during the opening motion.
+- **Docs overlays** (`--sl-shadow-sm/md/lg`: `0 1px 2px`, `0 8px 24px`, `0 16px 40px` in Stage, 8–16% in light and 40–60% in dark): Starlight's search dialog and menus only. Docs cards, pagination links, and code frames carry no shadow.
 
 ### Named Rules
 **The Edge Before Shadow Rule.** A surface separates from the ground with a tone step and a 1px border. A shadow is never the primary separator.
@@ -366,55 +359,55 @@ Panels clip their contents (`overflow: hidden`) so row hovers and the first head
 ### Command Field and Copy Button
 The primary action: the install command printed as a terminal line inside a panel field.
 - **Shape:** the hero-field radius on the field and the button; the field is a two-column grid (command, then Copy) with a 1px vertical divider owned by the field.
-- **Field:** Panel ground, a 1px border a step lighter than the panel edge, Log Text in Geist Mono with a `$ ` prompt that is hidden from assistive tech. The command scrolls horizontally rather than wrapping.
-- **Copy button:** Mona Sans 500 with a stroked copy icon, a near-raise fill with its own 1px border and a 1px outer ring; hover moves to Raise Hover with a lighter border (160ms ease-out). On copy the label reads the localized "Copied", the text and border turn Passed Green, and a live region announces it; it resets after 1.6s.
+- **Field:** Card ground, a 1px Border edge, Text in Geist Mono with a `$ ` prompt that is hidden from assistive tech. The command scrolls horizontally rather than wrapping.
+- **Copy button:** Mona Sans 500 with a stroked copy icon on a Secondary fill with a Control Edge and a 1px outer ring of Ground; hover lightens the fill and edge (160ms ease-out). On copy the label reads the localized "Copied", the text and border turn Passed Green, and a live region announces it; it resets after 1.6s.
 - **Stacked:** 60px tall field, 40px button; at 560px and below the label is visually hidden and the icon remains.
 
 ### PR Panel
 The hero's signature: a pull request `agent/feat-cart → main` with four checks, merge blocked.
-- **Container:** Panel ground, 1px edge, hero-panel radius, clipped; PR Border and PR Soft Border re-scope the dividers inside.
+- **Container:** Card ground, 1px Border edge, hero-panel radius, clipped.
 - **Branch line:** Mona Sans 650 with a stroked arrow icon between head and base, a 1px rule below.
-- **Merge blocked badge:** Blocked Fill with white 600 text, hero-field radius; the word is the state.
-- **Check rows:** a status dot (Passed Green, Gate Red, or Waiting Grey), the check name in 600, an em dash, and the summary in secondary grey; a chevron at the end. Rows are separated by a 1px rule. Only the canon gate row is a real `<details>` that toggles; its hover is a 3% text-tone wash and its chevron rotates 180° when open. The other chevrons are markers only.
-- **Expanded log:** an inset well inside the row (Log Inset ground, soft 1px border, hero-log radius), Geist Mono log lines with hanging indent, ending in `exit 1`.
+- **Merge blocked badge:** `destructive-ink` 600 text on a `destructive-soft` ground, no border, hero-field radius; the word is the state. It is a status and never looks like a button.
+- **Check rows:** a status dot (Passed Green, Gate Red, or Waiting Grey), the check name in 600, an em dash, and the summary in secondary text. Rows are separated by a 1px rule. Only the canon gate row is a real `<details>` that toggles; its hover is the Hover wash, and it alone has a chevron, which rotates 180° when open.
+- **Expanded log:** an inset well inside the row (Ground, a 1px edge of `destructive` mixed 45% with Border, hero-log radius), Geist Mono log lines with hanging indent, ending in `exit 1`.
 
 ### Timeline Item
 The loop rendered as a pull-request timeline of six events.
-- **Badge:** a 40px circle on Panel with a 1px border and a 16px stroked icon (1.4 stroke) in secondary grey. The gate event's badge turns Gate Red with a red-tinted edge and ground.
-- **Thread:** a 2px Soft Border line joining one badge to the next, rounded 1px, beside the text.
-- **Body:** Title-role name linking its doc (underline on hover), then secondary-grey lines at 62ch.
+- **Badge:** a 40px circle on Card with a 1px border and a 16px stroked icon (1.4 stroke) in secondary text. The gate event's badge has a `destructive` icon on `destructive-soft`, with a `destructive` border at 55%.
+- **Thread:** a 2px Border line joining one badge to the next, rounded 1px, beside the text.
+- **Body:** Title-role name linking its doc (underline on hover), then secondary-text lines at 62ch.
 
 ### Capability-Matrix Cell
 One tool × capability judgement in the comparison table.
-- **Container:** the table sits in a Panel scroll region with a 1px edge and the md radius; rows divide with Soft Border; the header row uses the Border tone below it.
-- **Cell:** a 16px circle icon plus the state word in Label type: check and Passed Green for "Yes", half-filled circle and Pending Amber for "Partial", cross and secondary grey for "No", dashed circle and secondary grey for "Not documented". Under it a note linked to the primary source, with a dotted underline that turns solid on hover; the source name is also given to screen readers.
+- **Container:** the table sits in a Card scroll region with a 1px edge and the md radius; rows divide with Border.
+- **Cell:** a 16px circle icon plus the state word in Label type: check and Passed Green for "Yes", half-filled circle and Pending Amber for "Partial", cross and secondary text for "No", dashed circle and secondary text for "Not documented". Under it a note linked to the primary source, with a dotted underline that turns solid on hover; the source name is also given to screen readers.
 - **canon row:** tinted with the Canon Row Tint across every cell including the sticky header cell.
 
 ### Terminal Panel
 The 60-second demo and the any-repo commands as run logs.
-- **Style:** Log Inset ground, 1px Border, md radius, 20px × 22px padding, Geist Mono 14px at 1.7 in Log Text; lines never wrap and the panel scrolls horizontally. Shell comments are secondary grey.
+- **Style:** Ground fill, 1px Border, md radius, 20px × 22px padding, Geist Mono 14px at 1.7 in Text; lines never wrap and the panel scrolls horizontally. Shell comments are secondary text.
 
 ### Check-Summary Panel
 Two panels side by side: what canon proves and what it does not.
-- **Style:** Panel ground, 1px Border, md radius, clipped; a lead line in 650 under a 1px rule, then rows separated by Soft Border at 14px × 22px.
-- **Icons:** a stroked check in Passed Green for proven items; a slashed circle in secondary grey for what is not proven (with item text one step dimmer). Stacks to one column below 1100px.
+- **Style:** Card ground, 1px Border, md radius, clipped; a lead line in 650 under a 1px rule, then rows separated by Border at 14px × 22px.
+- **Icons:** a stroked check in Passed Green for proven items; a slashed circle in secondary text for what is not proven (its item text is secondary too). Stacks to one column below 1100px.
 
 ### Docs File List
 The docs index as a repository file list.
-- **Style:** Panel ground, 1px Border, md radius; each row is a link with the title (650, 17px), the description (Row Detail, secondary grey), and a chevron icon, at 16px × 22px. Rows divide with Soft Border.
-- **Hover:** the row fills with Raise (140ms ease-out) and the title underlines.
+- **Style:** Card ground, 1px Border, md radius; each row is a link with the title (650, 17px), the description (Row Detail, secondary text), and a chevron icon, at 16px × 22px. Rows divide with Border.
+- **Hover:** the row fills with Accent (140ms ease-out) and the title underlines.
 - **Stacked:** the description drops under the title; the chevron spans both lines.
 
 ### Navigation
-- **Landing header:** wordmark at top left, nav (Docs, CLI, Concepts, GitHub) at top right in Soft Text, no underline at rest; hover turns Text with a 1px underline. Sizes scale with the frame, then 16px stacked and 15px at 560px.
-- **Docs header:** a 1px Border rule below; the wordmark site title at 700; the search field on Docs Panel with a 1px edge and sm radius, hover lifting the edge and text.
-- **Docs sidebar:** links with the sm radius; the current page on Current Page fill in Bright Text at 600; group labels at 650. No vertical rule between the sidebar or table of contents and the content.
+- **Landing header:** wordmark at top left, nav (Docs, CLI, Concepts, GitHub) at top right in secondary text, no underline at rest; hover turns Text with a 1px underline. Sizes scale with the frame, then 16px stacked and 15px at 560px.
+- **Docs header:** a 1px Border rule below; the wordmark site title at 700; from 50rem up the search field on Muted with a Control Edge and sm radius, hover lifting the edge and text. Below 50rem search and menu are two plain icon buttons.
+- **Docs sidebar:** on Sidebar, links with the sm radius; the current page on `sidebar-accent` in Text at 600; group labels at 650. No vertical rule between the sidebar or table of contents and the content.
 
 ### Docs Aside, Table, and Code Frames
-- **Aside:** a bordered panel (Docs Panel ground, 1px Border, md radius); the state lives in the title colour and word (note in Bright Text, tip in Passed Green). Caution and danger add their wash ground and a border mixed 45% toward their state colour.
-- **Table:** separated borders with zero spacing, a 1px Border edge, md radius; the header row on Docs Panel at 650; rows divide with Soft Border only; no zebra striping; first-column inline code never wraps.
-- **Headings:** h2 opens a section under a Soft Border rule, as a README does.
-- **Code frames:** Expressive Code with github-dark-default and github-light-default, the md radius, a 1px Border edge, Docs Inset ground, Geist Mono at 0.875rem on 1.7, no frame shadow, no tab indicator, no title-bar dots; untitled terminal frames drop their header entirely.
+- **Aside:** a bordered panel (Muted ground, 1px Border, md radius); the state lives in the title colour and word (note in Text, tip in `success-ink`). Caution and danger add their soft ground, mixed half into the page, and a border mixed 45% toward their state colour.
+- **Table:** separated borders with zero spacing, a 1px Border edge, md radius; the header row on Muted at 650; rows divide with Border only; no zebra striping; first-column inline code never wraps.
+- **Headings:** h2 opens a section under a Border rule, as a README does.
+- **Code frames:** Expressive Code with github-light-default and github-dark-default for syntax, the md radius, a 1px Border edge, Card ground, Geist Mono at 0.875rem on 1.7, no frame shadow, no tab indicator, no title-bar dots; untitled terminal frames drop their header entirely.
 
 ## Do's and Don'ts
 
@@ -424,7 +417,7 @@ The docs index as a repository file list.
 - **Do** keep the comparison a real `<table>` in a labelled scroll region with a sticky first column at every width.
 - **Do** express first-viewport sizes in `--u` units so the composition scales as one frame down to 1100px, and stack at 1099px and below.
 - **Do** keep motion to the one orchestrated sequence (checks resolve on 300ms steps with a 520ms ease-out-expo pop, the gate log arrives, the badge pulses once) and only under `prefers-reduced-motion: no-preference`; every word is visible from the first frame.
-- **Do** mirror landing tokens into Starlight through its custom properties, and keep the docs light theme on GitHub's light palette.
+- **Do** colour with rhei-ui roles, and map any new Starlight name in `starlight.css`; `bun run check` fails on a colour literal.
 
 ### Don't:
 - **Don't** draw vertical grid hairlines or column rules; the rejected Grid Manual world is gone (The Rows Not Columns Rule).
@@ -433,3 +426,4 @@ The docs index as a repository file list.
 - **Don't** reflow the comparison into cards on small screens.
 - **Don't** use Geist Mono for headings or decorative labels.
 - **Don't** separate surfaces with drop shadows; use a tone step and a 1px edge.
+- **Don't** write a hex, `rgb()`, `hsl()` or `oklch()` value, or name a colour variable of canon's own.
