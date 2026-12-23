@@ -49,9 +49,12 @@ name: Test
 # Caches: every cache job restores on every run by
 # `canon-test-<job>-deps-<toolchain>-<hash of the external dependencies>` (`ci_reuse.py deps-key`:
 # without the workspace's own version, which every release changes),
-# else the newest `canon-test-<job>-deps-<same toolchain>-` key. Only a push
-# to main saves a cache, after `scripts/ci-strip-workspace-build.sh` strips the
-# workspace crates' own build output. Runners are pinned to `ubuntu-26.04`.
+# else the newest `canon-test-<job>-deps-<same toolchain>-` key. `deps-cache` alone
+# saves them, on every push to main and manual run of main that finds today's key
+# missing: the suite's own jobs do not run on main when the release branch's result is
+# reused, and a pull request can restore main's caches only.
+# `scripts/ci-strip-workspace-build.sh` strips the workspace crates' own build output
+# first. Runners are pinned to `ubuntu-26.04`.
 
 on:
   push:
@@ -201,6 +204,80 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           overwrite: true
+
+  # The dependencies' build the jobs below restore, one row per cache, built with the command of the job that restores it. No `plan` above it: a reused
+  # suite must not leave main without a cache, for then every pull request that touches Rust compiles the dependencies within its 5 minutes and is cut off.
+  deps-cache:
+    name: Save the dependencies' build (${{ matrix.cache }})
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    # A second push waits and then finds the key: cancelling would leave none under a row of pushes.
+    concurrency:
+      group: ${{ github.workflow }}-deps-cache-${{ matrix.cache }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cache: offline
+            build: cargo test --workspace --locked --offline --no-run
+            profile: ""
+          - cache: clippy
+            build: cargo clippy --workspace --lib --bins --locked --offline
+            profile: ""
+          - cache: atip
+            build: cargo build --locked --offline -p canon-cli --features remote-fake
+            profile: ""
+          - cache: bench-shape
+            build: cargo build --release --locked --offline -p canon-cli --bin canon
+            profile: --release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: ./.github/actions/setup-rust
+
+      - name: Key the dependencies' build
+        id: deps
+        run: python3 scripts/ci_reuse.py deps-key >> "$GITHUB_OUTPUT"
+
+      - name: Look for today's key
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: canon-test-${{ matrix.cache }}-deps-${{ steps.deps.outputs.key }}
+          lookup-only: true
+
+      - name: cargo fetch --locked
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo fetch --locked
+
+      - name: Build as the job that restores it
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: ${{ matrix.build }}
+
+      - name: Keep only the dependency build
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          CACHE_KEY: canon-test-${{ matrix.cache }}-deps-${{ steps.deps.outputs.key }}
+        run: scripts/ci-strip-workspace-build.sh ${{ matrix.profile }}
+
+      - name: Save cargo cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: canon-test-${{ matrix.cache }}-deps-${{ steps.deps.outputs.key }}
 
   # Determine affected crates and fast PR checks from the PR diff and `cargo metadata`.
   scope:
@@ -487,7 +564,6 @@ jobs:
         run: cargo fetch --locked
 
       - name: cargo test --workspace --no-run (build the tests)
-        id: build
         run: cargo test --workspace --locked --offline --no-run
 
       - name: Install valgrind
@@ -575,23 +651,6 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           overwrite: true
-
-      - name: Keep only the dependency build
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' && matrix.partition == 1 }}
-        env:
-          CACHE_KEY: canon-test-offline-deps-${{ steps.deps.outputs.key }}
-        run: scripts/ci-strip-workspace-build.sh
-
-      - name: Save cargo cache
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' && matrix.partition == 1 }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: canon-test-offline-deps-${{ steps.deps.outputs.key }}
 
   # The part no result is reused for unless the whole tree is the same, and never on main (its history is another): canon's gate on its own records, and the tests that read
   # them or CHANGELOG.md (`CORPUS_TESTS` in scripts/ci_reuse.py), in the same network namespace as `offline`. A push of records
@@ -797,7 +856,6 @@ jobs:
         run: cargo fetch --locked
 
       - name: clippy, libraries and binaries without unwrap
-        id: build
         run: cargo clippy --workspace --lib --bins --locked -- -D warnings -D clippy::unwrap_used
 
       - name: no pub(super) or pub(in ..) in crate sources
@@ -805,23 +863,6 @@ jobs:
 
       - name: every git call goes through canon_store::git
         run: python3 scripts/check_git_boundary.py
-
-      - name: Keep only the dependency build
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
-        env:
-          CACHE_KEY: canon-test-clippy-deps-${{ steps.deps.outputs.key }}
-        run: scripts/ci-strip-workspace-build.sh
-
-      - name: Save cargo cache
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: canon-test-clippy-deps-${{ steps.deps.outputs.key }}
 
   # Canon declares ATIP 2.0 CLI L2. This job runs the pre-built @monotide/atip-check 0.10.1
   # (pinned in tools/atip-check/bun.lock) against the binary linked with atip 0.8.0 from crates.io.
@@ -894,7 +935,6 @@ jobs:
         run: cargo fetch --locked
 
       - name: build the canon binary
-        id: build
         run: cargo build --locked --offline -p canon-cli --features remote-fake
 
       - name: Install the pinned DuckDB CLI
@@ -903,23 +943,6 @@ jobs:
       - name: atip check, canon at L2
         id: check
         run: tools/atip-check/node_modules/.bin/atip check --bin target/debug/canon --level L2 --jobs 4 --deep --fixture crates/canon-cli/tests/atip/canon.fixture.json
-
-      - name: Keep only the dependency build
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
-        env:
-          CACHE_KEY: canon-test-atip-deps-${{ steps.deps.outputs.key }}
-        run: scripts/ci-strip-workspace-build.sh
-
-      - name: Save cargo cache
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: canon-test-atip-deps-${{ steps.deps.outputs.key }}
 
   # If `atip check --deep L2` fails on `main`, file (or update) a GitHub issue
   # mentioning the commit author so the regression is fixed promptly without
@@ -1014,7 +1037,6 @@ jobs:
         run: cargo fetch --locked
 
       - name: cargo build --release -p canon-cli --bin canon
-        id: build
         run: cargo build --release --locked --offline -p canon-cli --bin canon
 
       - name: measure the small grid
@@ -1042,23 +1064,6 @@ jobs:
           path: ${{ runner.temp }}/bench.tsv
           if-no-files-found: ignore
           retention-days: 14
-
-      - name: Keep only the dependency build
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
-        env:
-          CACHE_KEY: canon-test-bench-shape-deps-${{ steps.deps.outputs.key }}
-        run: scripts/ci-strip-workspace-build.sh --release
-
-      - name: Save cargo cache
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: canon-test-bench-shape-deps-${{ steps.deps.outputs.key }}
 
   audit:
     name: bun audit (root workspace, examples/platformer, tools/atip-check)
