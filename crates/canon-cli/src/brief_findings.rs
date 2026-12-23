@@ -130,6 +130,12 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
     let mut text = String::new();
     if let Some((why, cure)) = &unproven {
         let cure = match cure {
+            // A git command: a server's caller has no repository to run it in.
+            Some(command) if command.starts_with("git ") => crate::served::or(
+                &format!("`{command}` gives canon what it lacks"),
+                "whoever runs the server restores the history",
+            )
+            .to_string(),
             Some(command) => format!("`{command}` gives canon what it lacks"),
             None => "no command can prove it from this history".to_string(),
         };

@@ -231,7 +231,7 @@ pub fn refuse_write(command_tree: &clap::Command, parsed: &clap::ArgMatches) -> 
         .flatten()
         .copied()
         .unwrap_or(false);
-    let error = crate::cli_error::refused("LAYOUT_MIGRATION_REQUIRED", found.message()).hint(atip::Hint::text("run `canon migrate --json` to preview the move, then `canon migrate --commit --plan-digest <digest>`; nothing was written"));
+    let error = crate::cli_error::refused("LAYOUT_MIGRATION_REQUIRED", found.message()).hint(atip::Hint::text(crate::served::or("run `canon migrate --json` to preview the move, then `canon migrate --commit --plan-digest <digest>`; nothing was written", "whoever runs the server upgrades the repository; nothing was written")));
     Some(ExitCode::from(
         error.emit(&format!("canon {command}"), json),
     ))
