@@ -507,10 +507,10 @@ mod tests {
     #[test]
     fn a_refused_or_failed_store_scan_is_a_repository_read_error() {
         #[cfg(unix)]
-        {
-            assert_eq!(code_of(scan(13)), "REPO_DENIED");
-            assert_eq!(code_of(scan(5)), "REPO_UNAVAILABLE");
-        }
+        assert_eq!(
+            [code_of(scan(13)), code_of(scan(5))],
+            ["REPO_DENIED", "REPO_UNAVAILABLE"]
+        );
         assert_eq!(
             code_of(StoreError::Policy(
                 "`.canon/ledger/kind=review/x.json` is a symlink; the store does not follow links"

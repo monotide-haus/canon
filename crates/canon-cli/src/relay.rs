@@ -351,10 +351,12 @@ mod tests {
                 "changes drop",
                 "changes reopen",
                 "divergences accept",
+                "findings settle",
                 "migrate",
                 "policy approve",
                 "scenarios retire",
                 "scenarios supersede",
+                "workflows retire",
             ]
             .map(|command| (command.to_string(), "GT-1263".to_string()))
         );

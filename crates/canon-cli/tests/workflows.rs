@@ -2262,17 +2262,18 @@ fn workflow_unjudged_01_the_guide_names_the_judged_changes() {
 }
 
 /// workflow.unjudged.02 (0.61.6 F7): a plain gate check names an open change with an unsettled step in one advisory line,
-/// in the text and in JSON, and stays clean.
+/// in the text and in JSON, and the line changes neither the violations nor the exit status.
 #[test]
 fn workflow_unjudged_02_a_plain_gate_check_names_the_open_change_it_did_not_judge() {
     let dir = verify_repo();
     let r = dir.path();
+    let before = gate_unjudged(r, &[]);
+    assert_eq!(before.0, None, "no step is recorded yet");
     assert_ok(&do_write(r, Some("writer")));
     let (advisory, status, violations) = gate_unjudged(r, &[]);
     let advisory = advisory.expect("the advisory");
     assert_eq!(advisory["items"], serde_json::json!(["a"]), "{advisory}");
-    assert_eq!(status, Some(0));
-    assert_eq!(violations, serde_json::json!([]));
+    assert_eq!((status, violations), (before.1, before.2));
     let printed = run(r, &["gate", "check"]);
     assert!(
         text(&printed).contains("were not judged (a)"),

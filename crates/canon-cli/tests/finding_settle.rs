@@ -750,7 +750,7 @@ fn finding_settle_11_a_scoped_entry_gives_the_act_no_authority() {
     for entry in [
         format!("{ENTRY}    kinds: [chore]\n"),
         format!("{ENTRY}    untouched: [money]\n"),
-        format!("{ENTRY}    when: \"true\"\n"),
+        format!("{ENTRY}    when: {{cel: \"true\"}}\n"),
         ENTRY.replace("approver-reading", "clean-plan-review"),
     ] {
         write_policy(r, &entry);
