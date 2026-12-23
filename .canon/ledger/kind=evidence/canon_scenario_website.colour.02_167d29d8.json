@@ -1,0 +1,58 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner-per-soo",
+    "role": "implementer",
+    "session_id": "01a2a37f-e7a6-76dd-b40f-5dbaf8815e25"
+  },
+  "at": "2026-12-23T15:44:05.542421132Z",
+  "attachments": [
+    {
+      "case": "website.colour.02: a new colour literal fails the check",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "packages/website/junit-ui396.xml",
+      "sha256": "6d5136a4bc855505266fb7feeddd0bf7fb4fd926d4f17124ced37ff759210a52",
+      "test_file": "packages/website/test/colour-lint.test.ts",
+      "test_symbol": "website.colour.02: a new colour literal fails the check"
+    },
+    {
+      "case": "website.colour.02: a dash only warns",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "packages/website/junit-ui396.xml",
+      "sha256": "6d5136a4bc855505266fb7feeddd0bf7fb4fd926d4f17124ced37ff759210a52",
+      "test_file": "packages/website/test/colour-lint.test.ts",
+      "test_symbol": "website.colour.02: a dash only warns"
+    },
+    {
+      "case": "website.colour.02: an expired waiver only warns",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "packages/website/junit-ui396.xml",
+      "sha256": "6d5136a4bc855505266fb7feeddd0bf7fb4fd926d4f17124ced37ff759210a52",
+      "test_file": "packages/website/test/colour-lint.test.ts",
+      "test_symbol": "website.colour.02: an expired waiver only warns"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "389bb34af43a121694555517989709c27b4484fd",
+  "digest": "sha256:bf2fec0a863d94b768279ffcf68e90502dad5aeffa0eb162211bddeeb37e4392",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "bun test and cargo nextest of the tests of these scenarios on eea57fe45: https://github.com/monotide-haus/canon/actions/runs/51370107967 (hostname attributes removed from the reports)"
+  },
+  "evidence_note": {
+    "summary": "The failing line is matched as any line number."
+  },
+  "evidence_sha": "eea57fe45c81ba5c33ad0fdd7d45dc1707b4c1ec",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 2,
+  "scenario_id": "website.colour.02",
+  "schema": 3,
+  "staging_id": "b2d4cadb",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

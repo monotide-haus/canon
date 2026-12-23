@@ -1,8 +1,7 @@
-import { h, withOn, type Child, type VNode } from "./vnode";
-
 // The briefs page's view of `GET /api/briefs` (crates/canon-cli/src/
 // dashboard_briefs.rs): the server parses each brief with `canon brief
-// check`'s own parser, so this file only lays the result out.
+// check`'s own parser, so this file only reads the result into what the page
+// (briefs-page.tsx and its parts) draws.
 
 export interface Finding {
   /** `blocker` or `advisory`; any other string a later canon names is read as the cautious one, a finding that is not an advisory (atip/1 15.6). */
@@ -36,6 +35,7 @@ export interface Brief {
   subjects: string[];
   brief: string;
   text: string;
+  /** The hex of the contract digest of `text`, which the approval sends back. */
   sha256: string;
   language: string;
   languageSource?: string;
@@ -75,16 +75,19 @@ export interface DelegatedBrief {
 
 export const EMPTY_MESSAGE = "No brief awaits approval";
 
+/** A run of brief text: as it is, or marked bold or code. */
+export type Inline = string | { mark: "strong" | "code"; text: string };
+
 /** `code`, **bold** and the ==key sentence== marks; everything else is text. */
-export function inline(text: string): Child[] {
-  const out: Child[] = [];
+export function inline(text: string): Inline[] {
+  const out: Inline[] = [];
   const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|==)/);
   for (const part of parts) {
     if (part === "" || part === "==") continue;
     if (part.length > 4 && part.startsWith("**") && part.endsWith("**"))
-      out.push(h("strong", {}, part.slice(2, -2)));
+      out.push({ mark: "strong", text: part.slice(2, -2) });
     else if (part.length > 2 && part.startsWith("`") && part.endsWith("`"))
-      out.push(h("code", {}, part.slice(1, -1)));
+      out.push({ mark: "code", text: part.slice(1, -1) });
     else out.push(part);
   }
   return out;
@@ -92,18 +95,24 @@ export function inline(text: string): Child[] {
 
 const LIST_ITEM = /^\s*(?:([-*])|(\d+)[.)])\s+(.*)$/;
 
+/** One block of a brief section's body. */
+export type Block =
+  | { kind: "paragraph"; text: Inline[] }
+  | { kind: "heading"; text: Inline[] }
+  | { kind: "list"; ordered: boolean; items: Inline[][] };
+
 /** Paragraphs, bulleted and numbered lists, and `###` sub-headings: the
  * subset of markdown a brief uses. Anything else is a paragraph of text. */
-export function renderBody(lines: string[]): VNode[] {
-  const out: VNode[] = [];
+export function parseBody(lines: string[]): Block[] {
+  const out: Block[] = [];
   let paragraph: string[] = [];
-  let list: { ordered: boolean; items: VNode[] } | null = null;
+  let list: Extract<Block, { kind: "list" }> | null = null;
   const flushParagraph = () => {
-    if (paragraph.length) out.push(h("p", {}, inline(paragraph.join(" "))));
+    if (paragraph.length) out.push({ kind: "paragraph", text: inline(paragraph.join(" ")) });
     paragraph = [];
   };
   const flushList = () => {
-    if (list) out.push(h(list.ordered ? "ol" : "ul", {}, list.items));
+    if (list) out.push(list);
     list = null;
   };
   for (const line of lines) {
@@ -116,7 +125,7 @@ export function renderBody(lines: string[]): VNode[] {
     if (heading) {
       flushParagraph();
       flushList();
-      out.push(h("h4", {}, inline(heading[1])));
+      out.push({ kind: "heading", text: inline(heading[1]!) });
       continue;
     }
     const item = LIST_ITEM.exec(line);
@@ -124,14 +133,13 @@ export function renderBody(lines: string[]): VNode[] {
       flushParagraph();
       const ordered = item[2] !== undefined;
       if (list && list.ordered !== ordered) flushList();
-      list ??= { ordered, items: [] };
-      list.items.push(h("li", {}, inline(item[3])));
+      list ??= { kind: "list", ordered, items: [] };
+      list.items.push(inline(item[3]!));
       continue;
     }
     if (list && /^\s+\S/.test(line)) {
       // A wrapped list item continues the last one.
-      const last = list.items[list.items.length - 1];
-      last.children.push(" ", ...inline(line.trim()));
+      list.items[list.items.length - 1]!.push(" ", ...inline(line.trim()));
       continue;
     }
     flushList();
@@ -140,51 +148,6 @@ export function renderBody(lines: string[]): VNode[] {
   flushParagraph();
   flushList();
   return out;
-}
-
-export function renderSection(section: Section): VNode {
-  const title = section.heading ?? section.key;
-  const body =
-    section.key === "flow" && section.steps.length > 0
-      ? h(
-          "ol",
-          { class: "flow-steps" },
-          section.steps.map((step) =>
-            h(
-              "li",
-              { "data-step": step.id },
-              h("strong", {}, step.id),
-              " ",
-              inline(
-                step.text.startsWith(step.id)
-                  ? step.text.slice(step.id.length).trimStart()
-                  : step.text,
-              ),
-            ),
-          ),
-        )
-      : renderBody(section.body);
-  return h(
-    "section",
-    { class: "brief-section", "data-section": section.key },
-    h("h3", {}, title),
-    body,
-  );
-}
-
-export function renderFinding(finding: Finding): VNode {
-  const gates = finding.severity === "blocker" && !finding.blocksApproval;
-  const label = gates ? "blocker, gates shipping" : finding.severity;
-  const cls = finding.blocksApproval ? "finding finding-blocker" : "finding finding-advisory";
-  return h(
-    "li",
-    { class: cls, "data-rule": finding.rule },
-    h("span", { class: "finding-label" }, label),
-    " ",
-    h("code", {}, finding.rule),
-    ` line ${finding.line}: ${finding.message}`,
-    finding.hint ? h("div", { class: "finding-hint" }, finding.hint) : null,
-  );
 }
 
 export interface RuleGroup {
@@ -208,32 +171,6 @@ export function groupAdvisories(findings: Finding[]): RuleGroup[] {
     );
 }
 
-export function renderRuleGroup(group: RuleGroup): VNode {
-  return h(
-    "section",
-    { class: "rule-group", "data-rule-group": group.rule },
-    h(
-      "h4",
-      {},
-      h("code", {}, group.rule),
-      " ",
-      h("span", { class: "badge badge-advisory rule-count" }, String(group.findings.length)),
-    ),
-    h(
-      "ul",
-      { class: "findings" },
-      group.findings.map((f) =>
-        h(
-          "li",
-          { class: "finding finding-advisory", "data-rule": f.rule },
-          `line ${f.line}: ${f.message}`,
-          f.hint ? h("div", { class: "finding-hint" }, f.hint) : null,
-        ),
-      ),
-    ),
-  );
-}
-
 /** The one Approve button is off until a brief is selected, while a request
  * is in flight, and until both the name and the note hold something. */
 export function approveDisabled(
@@ -245,13 +182,34 @@ export function approveDisabled(
   return selected === 0 || busy || by.trim() === "" || note.trim() === "";
 }
 
+/** What Approve still waits for, as the line beside it says it; empty when it waits for nothing. */
+export function stillNeededText(selected: number, by: string, note: string): string {
+  const missing =
+    selected === 0
+      ? ["a brief"]
+      : [by.trim() === "" && "your name", note.trim() === "" && "your answer"].filter(Boolean);
+  return missing.length ? `Still needed: ${missing.join(", ")}` : "";
+}
+
+/** Why a brief cannot be approved, in the words its card and the list at the top both use; empty when nothing blocks it. */
+export function blockedText(brief: Pick<Brief, "findings">): string {
+  const blocking = brief.findings.filter((f) => f.blocksApproval).length;
+  if (blocking === 0) return "";
+  return `Not approvable yet: ${blocking} blocker${blocking === 1 ? "" : "s"} to clear in the brief.`;
+}
+
+/** The line over the list of waiting briefs. */
+export function approvableText(ready: number, waiting: number): string {
+  return `${ready} of ${waiting} briefs can be approved`;
+}
+
 /** "None selected" / "1 selected" / "3 selected". */
 export function selectionText(count: number): string {
   return count === 0 ? "None selected" : `${count} selected`;
 }
 
 /** The `POST /api/briefs/approve` body: one name and answer, and for each
- * selected brief its change id and the sha256 of the file this page read. */
+ * selected brief its change id and the `sha256` the list gave for it. */
 export function approvalRequest(
   selected: Pick<Brief, "changeId" | "sha256">[],
   by: string,
@@ -260,75 +218,74 @@ export function approvalRequest(
   return { by, note, briefs: selected.map((b) => ({ changeId: b.changeId, sha256: b.sha256 })) };
 }
 
-export interface BriefHandlers {
-  /** A selection box or a field changed: the page re-reads them and sets the count and the button. */
-  onChange: () => void;
-  /** The one form was submitted. */
-  onApprove: () => void;
-}
-
 export interface Refusal {
   changeId: string;
   code: string;
   message: string;
 }
 
+/** The `error` member of an atip/1 envelope, as far as the page reads it. `hint` is an object (ATIP-0021 2.1): its
+ * `text` is the prose for a reader, and a hint without one is a step for a program. */
+export interface ServerError {
+  code: string;
+  message: string;
+  hint?: { text?: string } | null;
+  /** Only when two or more errors are listed. */
+  details?: { code: string; message: string }[];
+}
+
 export interface ApproveFailure {
   code: string;
   message: string;
-  /** Absent when the server had no hint (atip/1 omits the member; `null` is tolerated). */
-  hint?: string | null;
-  /** The briefs a multi-brief call refused, each with its own code. */
+  /** Absent when the server had none for a reader. */
+  hint?: string;
+  /** The briefs the call refused, each with its own code: none when the refusal is not about a brief. */
   refused: Refusal[];
 }
 
-/** The failure an approve answer carries: `error` of the atip/1 envelope (`hint` absent when there is none). A call
- * that named several briefs and had several refused answers with the first refused brief's own code and one
- * `error.details` entry per refused brief, whose message starts with the change id in backquotes. */
-export function approveFailure(
-  json: {
-    error?: {
-      code: string;
-      message: string;
-      hint?: string | null;
-      details?: { code: string; message: string }[];
-    };
-  },
-  status: number,
-): ApproveFailure {
-  const error = json.error ?? { code: "UNKNOWN", message: `the server answered ${status}` };
-  const refused: Refusal[] = [];
-  for (const detail of "details" in error ? (error.details ?? []) : []) {
-    const named = /^`([^`]+)`: ([\s\S]*)$/.exec(detail.message);
-    if (named) refused.push({ changeId: named[1]!, code: detail.code, message: named[2]! });
-  }
-  return { code: error.code, message: error.message, hint: error.hint ?? undefined, refused };
+/** The codes that refuse a brief for what the brief or its change is. */
+const BRIEF_REFUSALS = ["BRIEF_PAGE_STALE", "BRIEF_INVALID", "BRIEF_NOT_FOUND", "CHANGE_CONFLICT"];
+
+/** "`add-login`: the message": how a call that named several briefs says which one a message is about. */
+const NAMED = /^`([^`]+)`: ([\s\S]*)$/;
+
+/** The briefs of `sent` that `error` refuses. Two or more have one `error.details` entry each. One has none and is
+ * the error itself: its message names the brief when the call sent several, and not when the call sent only that one. */
+function refusalsOf(error: ServerError, sent: string[]): Refusal[] {
+  const { code, message, details = [] } = error;
+  if (details.length > 0)
+    return details.flatMap((detail) => {
+      const named = NAMED.exec(detail.message);
+      // A policy approval that does not read refuses every brief, and says nothing about any of them.
+      return named && !detail.code.startsWith("POLICY_")
+        ? [{ changeId: named[1]!, code: detail.code, message: named[2]! }]
+        : [];
+    });
+  if (!BRIEF_REFUSALS.includes(code)) return [];
+  const about = sent.length === 1 ? sent : sent.filter((id) => message.includes(`\`${id}\``));
+  return about.map((changeId) => ({
+    changeId,
+    code,
+    message: NAMED.exec(message)?.[2] ?? message,
+  }));
 }
 
-/** What a refused approval shows: the server's message and hint, and each
- * refused brief by name, with how to read it again. */
-export function renderApproveError(failure: ApproveFailure, reload: VNode | null): VNode {
-  return h(
-    "div",
-    { class: "approve-error", role: "alert" },
-    h("p", {}, failure.message),
-    failure.refused.length > 0
-      ? h(
-          "ul",
-          { class: "refused-briefs" },
-          failure.refused.map((r) =>
-            h(
-              "li",
-              { "data-change": r.changeId },
-              h("strong", {}, r.changeId),
-              ` ${r.code}: ${r.message}`,
-            ),
-          ),
-        )
-      : null,
-    failure.hint ? h("p", { class: "finding-hint" }, failure.hint) : null,
-    reload,
-  );
+/** The failure an approve answer carries, for the briefs the page `sent`. */
+export function approveFailure(
+  json: { error?: ServerError },
+  status: number,
+  sent: string[],
+): ApproveFailure {
+  const error = json.error ?? { code: "UNKNOWN", message: `the server answered ${status}` };
+  const refused = refusalsOf(error, sent);
+  let message = NAMED.exec(error.message)?.[2] ?? error.message;
+  // The list below it holds the server's words for each refused brief.
+  if (refused.length > 0)
+    message =
+      sent.length === 1
+        ? "The brief was refused, so it was not approved"
+        : `${refused.length} of ${sent.length} briefs refused, so none was approved`;
+  return { code: error.code, message, hint: error.hint?.text, refused };
 }
 
 /** The changes an approval answer recorded: an entry whose `outcome` is `written` or `unchanged`. An entry
@@ -345,136 +302,6 @@ export function approvedChanges(data: {
 /** The change ids a refusal names, for marking their cards. */
 export function refusedIds(failure: Pick<ApproveFailure, "refused">): string[] {
   return failure.refused.map((r) => r.changeId);
-}
-
-export function renderApproveBar(handlers: BriefHandlers): VNode {
-  const form = h(
-    "form",
-    { class: "approve-form approve-bar", autocomplete: "off" },
-    h("p", { class: "selected-count", role: "status" }, selectionText(0)),
-    h(
-      "label",
-      {},
-      "Your name",
-      h("input", { type: "text", class: "approve-by", autocomplete: "off", maxlength: "200" }),
-    ),
-    h(
-      "label",
-      {},
-      "Your answer",
-      h("input", { type: "text", class: "approve-note", autocomplete: "off", maxlength: "2000" }),
-    ),
-    h(
-      "button",
-      { type: "submit", class: "approve-button", disabled: approveDisabled(0, "", "", false) },
-      "Approve selected",
-    ),
-    h("div", { class: "approve-message", role: "status" }),
-  );
-  return withOn(form, {
-    input: () => handlers.onChange(),
-    submit: (event) => {
-      event.preventDefault();
-      handlers.onApprove();
-    },
-  });
-}
-
-export function renderBrief(brief: Brief, handlers: BriefHandlers): VNode {
-  const blockers = brief.findings.filter((f) => f.blocksApproval).length;
-  const others = brief.findings.filter((f) => f.severity !== "advisory");
-  const groups = groupAdvisories(brief.findings);
-  const select = h("input", {
-    type: "checkbox",
-    class: "brief-select",
-    "data-change": brief.changeId,
-    disabled: !brief.approvable,
-    "aria-label": `Select ${brief.changeId}`,
-  });
-  withOn(select, { change: () => handlers.onChange() });
-  const card = h(
-    "article",
-    {
-      class: "panel brief",
-      "data-change": brief.changeId,
-      "data-sha256": brief.sha256,
-      "data-approvable": brief.approvable ? "true" : "false",
-    },
-    h(
-      "header",
-      {},
-      h("label", { class: "brief-select-label" }, select, " ", h("h2", {}, brief.changeId)),
-      h(
-        "p",
-        { class: "panel-source" },
-        brief.brief,
-        brief.subjects.length
-          ? ` · subjects: ${brief.subjects.join(", ")}`
-          : " · no subject adopts it",
-      ),
-      brief.counts.blockers > 0 || brief.counts.advisories > 0
-        ? h(
-            "p",
-            { class: "brief-counts" },
-            brief.counts.blockers > 0
-              ? h(
-                  "span",
-                  { class: "badge badge-blocker" },
-                  `${brief.counts.blockers} blocker${brief.counts.blockers === 1 ? "" : "s"}`,
-                )
-              : null,
-            brief.counts.blockers > 0 && brief.counts.advisories > 0 ? " " : null,
-            brief.counts.advisories > 0
-              ? h("span", { class: "badge badge-advisory" }, advisoryText(brief.counts.advisories))
-              : null,
-          )
-        : null,
-      h("p", { class: "brief-language" }, languageText(brief)),
-      brief.changedSinceApproval
-        ? h(
-            "p",
-            { class: "brief-changed" },
-            "Edited since it was approved: the approval no longer covers it.",
-            brief.previousRelay ? ` (that approval was ${relayText(brief.previousRelay)})` : "",
-          )
-        : null,
-      blockers > 0
-        ? h(
-            "p",
-            { class: "approve-blocked" },
-            `Not approvable yet: ${blockers} blocker${blockers === 1 ? "" : "s"} to clear in the brief.`,
-          )
-        : null,
-    ),
-    brief.sections.length > 0
-      ? brief.sections.map(renderSection)
-      : h("pre", { class: "brief-raw" }, brief.text),
-    h(
-      "section",
-      { class: "brief-section brief-check" },
-      h("h3", {}, "Checks"),
-      brief.findings.length === 0 ? h("p", { class: "empty" }, "No findings.") : null,
-      others.length > 0
-        ? h(
-            "ul",
-            { class: "findings" },
-            [...others]
-              .sort((a, b) => Number(b.blocksApproval) - Number(a.blocksApproval))
-              .map(renderFinding),
-          )
-        : null,
-      groups.map(renderRuleGroup),
-    ),
-    brief.sections.length > 0
-      ? h(
-          "details",
-          { class: "brief-raw-details" },
-          h("summary", {}, "Raw brief"),
-          h("pre", { class: "brief-raw" }, brief.text),
-        )
-      : null,
-  );
-  return card;
 }
 
 /** "language: ko (detected)" / "language: en (configured; the text reads as ko)". */
@@ -498,42 +325,9 @@ export function advisoryTotal(briefs: Pick<Brief, "counts">[]): string {
   return `${advisoryText(total)} in ${holding} of ${briefs.length} brief${briefs.length === 1 ? "" : "s"}.`;
 }
 
-export function renderBriefs(briefs: Brief[], handlers: BriefHandlers): VNode {
-  if (briefs.length === 0) return h("p", { class: "empty briefs-empty" }, EMPTY_MESSAGE);
-  return h(
-    "div",
-    { class: "briefs-list" },
-    h("p", { class: "briefs-total" }, advisoryTotal(briefs)),
-    renderApproveBar(handlers),
-    briefs.map((brief) => renderBrief(brief, handlers)),
-  );
-}
-
 /** "relayed by planner `impl-1` via ask": how an agent recorded the human's answer. */
 export function relayText(relay: { role: string; actor: string; tool: string }): string {
   return `relayed by ${relay.role} \`${relay.actor}\` via ${relay.tool}`;
-}
-
-/** The approved briefs an agent recorded the approval of, so the human can tell them from their own answers. */
-export function renderRelayed(relayed: RelayedBrief[]): VNode | null {
-  if (relayed.length === 0) return null;
-  return h(
-    "section",
-    { class: "panel briefs-relayed" },
-    h("h2", {}, "Approved through an agent"),
-    h(
-      "ul",
-      { class: "relayed-list" },
-      relayed.map((one) =>
-        h(
-          "li",
-          { "data-change": one.changeId },
-          h("strong", {}, one.changeId),
-          ` · ${one.brief} · ${relayText(one.relay)}`,
-        ),
-      ),
-    ),
-  );
 }
 
 /** "delegated by Journey to orchestrator `impl-1` after plan review 01J…": who delegated, who approved, and what it rests on. */
@@ -542,42 +336,4 @@ export function delegationText(delegation: DelegatedBrief["delegation"]): string
     ? `plan review ${delegation.reviewId}`
     : "its own reading of the brief";
   return `delegated by ${delegation.approver} to ${delegation.role} \`${delegation.actor}\` after ${after}`;
-}
-
-/** The approved briefs whose approval was given under a delegation, in a panel of their own, apart from the ones an agent relayed. */
-export function renderDelegated(delegated: DelegatedBrief[]): VNode | null {
-  if (delegated.length === 0) return null;
-  return h(
-    "section",
-    { class: "panel briefs-delegated" },
-    h("h2", {}, "Approved under a delegation"),
-    h(
-      "ul",
-      { class: "delegated-list" },
-      delegated.map((one) =>
-        h(
-          "li",
-          { "data-change": one.changeId },
-          h("strong", {}, one.changeId),
-          ` · ${one.brief} · ${delegationText(one.delegation)}`,
-        ),
-      ),
-    ),
-  );
-}
-
-/** The whole page body: the waiting briefs (or the empty message), then the relayed approvals, then the delegated ones. Both panels stay when the last waiting brief is approved. */
-export function renderBriefsPage(
-  briefs: Brief[],
-  relayed: RelayedBrief[],
-  handlers: BriefHandlers,
-  delegated: DelegatedBrief[] = [],
-): VNode[] {
-  const panel = renderRelayed(relayed);
-  const delegatedPanel = renderDelegated(delegated);
-  return [
-    renderBriefs(briefs, handlers),
-    ...(panel ? [panel] : []),
-    ...(delegatedPanel ? [delegatedPanel] : []),
-  ];
 }

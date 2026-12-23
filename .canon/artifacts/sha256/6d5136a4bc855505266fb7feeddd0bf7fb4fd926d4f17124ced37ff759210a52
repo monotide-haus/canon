@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="bun test" tests="7" assertions="479" failures="0" skipped="0" time="0.717595982">
+  <testsuite name="test/scheme.test.ts" file="test/scheme.test.ts" tests="3" assertions="8" failures="0" skipped="0" time="0.003371029" timestamp="2026-12-23T15:35:16.206Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51370107967" />
+      <property name="commit" value="0b1955181582efc0099eadd976f295b004845f38" />
+    </properties>
+    <testcase name="website.scheme.01: the theme's values follow Starlight's scheme from the first run" classname="" time="0.000185" file="test/scheme.test.ts" line="36" assertions="2" />
+    <testcase name="website.scheme.01: a later switch moves the theme's values with it" classname="" time="0.000046" file="test/scheme.test.ts" line="41" assertions="2" />
+    <testcase name="website.scheme.01: a built docs page sets the class in its head, after Starlight has named the scheme" classname="" time="0.000641" file="test/scheme.test.ts" line="50" assertions="4" />
+  </testsuite>
+  <testsuite name="test/colour-lint.test.ts" file="test/colour-lint.test.ts" tests="4" assertions="471" failures="0" skipped="0" time="0.712034247" timestamp="2026-12-23T15:35:16.209Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51370107967" />
+      <property name="commit" value="0b1955181582efc0099eadd976f295b004845f38" />
+    </properties>
+    <testcase name="website.colour.01: the website's sources have no colour of their own" classname="" time="0.174456" file="test/colour-lint.test.ts" line="35" assertions="464" />
+    <testcase name="website.colour.02: a new colour literal fails the check" classname="" time="0.174786" file="test/colour-lint.test.ts" line="49" assertions="2" />
+    <testcase name="website.colour.02: a dash only warns" classname="" time="0.17927" file="test/colour-lint.test.ts" line="60" assertions="2" />
+    <testcase name="website.colour.02: an expired waiver only warns" classname="" time="0.181073" file="test/colour-lint.test.ts" line="71" assertions="3" />
+  </testsuite>
+</testsuites>

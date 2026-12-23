@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "reviewer-ui-396",
+    "role": "reviewer",
+    "session_id": "01a2a395-79d1-75a0-838d-e5f3840a6323"
+  },
+  "at": "2026-12-23T15:51:16.488362790Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "ui-on-rhei-ui",
+  "code_tree": "389bb34af43a121694555517989709c27b4484fd",
+  "digest": "sha256:3b9b29e8304394aaf6b6127e35b8f514d78831b2b8fa06b49305eaa01e000657",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "        {section.key === \"flow\" && section.steps.length > 0 ? (",
+    "prefix": "\"[&_h4]:text-muted-foreground\">\n",
+    "suffix": "\n          <ol>\n            {sec"
+  },
+  "file_ref": "packages/dashboard/src/briefs-body.tsx:49",
+  "introduced_by": "1fbff8d02d1bcce96c09055f8569da3a3f0f3494",
+  "kind": "finding",
+  "reviewed_sha": "62060384c5d1ea85d24ccbe4360ebdfd5c857b2f",
+  "reviewer": "reviewer-ui-396",
+  "round": 1,
+  "schema": 3,
+  "seq": 7,
+  "severity": "note",
+  "stage": "code",
+  "summary": "Pre-existing on origin/main, not from this change: a flow section with steps draws only the steps, so text before the first step (this change's brief: 'Every flow keeps today's behaviour ... The exceptions are ...') is not in the card an approver reads; it shows only under the closed 'Raw brief'.",
+  "worktree_dirty": false
+}

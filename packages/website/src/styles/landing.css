@@ -1,4 +1,5 @@
-/* canon landing — Checks Panel.
+/* canon landing — Checks Panel. Dark only: the page carries `.dark`, so every
+   colour is a rhei-ui role (themes/tide.css) at its dark value.
    The first viewport is laid out in one unit (--u, a 1774px-wide frame scaled to
    the viewport) so the pull-request composition keeps its proportions from 1100px
    up; below that it stacks. Everything after the first viewport is fluid. */
@@ -11,18 +12,18 @@
 
 html {
   color-scheme: dark;
-  background: var(--c-ground);
+  background: var(--background);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  scrollbar-color: var(--c-border) var(--c-ground);
+  scrollbar-color: var(--border) var(--background);
 }
 
 body.lp {
   --u: min(1px, calc(100vw / 1774));
   --gutter: calc(83 * var(--u));
   margin: 0;
-  background: var(--c-ground);
-  color: var(--c-text);
+  background: var(--background);
+  color: var(--foreground);
   font-family: var(--f-sans);
   font-size: 17px;
   line-height: 1.6;
@@ -32,8 +33,8 @@ body.lp {
 }
 
 .lp ::selection {
-  background: rgba(230, 237, 243, 0.24);
-  color: var(--c-text);
+  background: color-mix(in oklab, var(--foreground) 24%, transparent);
+  color: var(--foreground);
 }
 
 .lp a {
@@ -41,7 +42,7 @@ body.lp {
 }
 
 .lp :focus-visible {
-  outline: 2px solid var(--c-text);
+  outline: 2px solid var(--ring);
   outline-offset: 3px;
   border-radius: 4px;
 }
@@ -97,12 +98,12 @@ body.lp {
 
 .site-nav a {
   text-decoration: none;
-  color: #d1d9e0;
+  color: var(--muted-foreground);
   text-underline-offset: 0.3em;
 }
 
 .site-nav a:hover {
-  color: var(--c-text);
+  color: var(--foreground);
   text-decoration: underline;
   text-decoration-thickness: 1px;
 }
@@ -129,7 +130,6 @@ body.lp {
   font-size: calc(88 * var(--u));
   line-height: calc(92 * var(--u));
   letter-spacing: -0.03em;
-  color: #edf2f7;
 }
 
 .hero-h span {
@@ -142,8 +142,8 @@ body.lp {
   align-items: stretch;
   margin-top: calc(51 * var(--u));
   height: calc(97 * var(--u));
-  background: var(--c-panel);
-  border: 1px solid #353d47;
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: calc(9 * var(--u));
 }
 
@@ -154,14 +154,14 @@ body.lp {
   padding-inline: calc(30 * var(--u));
   font-family: var(--f-mono);
   font-size: calc(26 * var(--u));
-  color: #c6d8ec;
+  color: var(--foreground);
   white-space: pre;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
 .cmd-prompt {
-  color: #c6d8ec;
+  color: var(--foreground);
 }
 
 .cmd-copy {
@@ -175,11 +175,11 @@ body.lp {
   font: inherit;
   font-size: calc(22 * var(--u));
   font-weight: 500;
-  color: #e6edf3;
-  background: #1a2027;
-  border: 1px solid #2c333b;
+  color: var(--foreground);
+  background: var(--secondary);
+  border: 1px solid var(--input);
   border-radius: calc(9 * var(--u));
-  box-shadow: 0 0 0 1px #0e1318;
+  box-shadow: 0 0 0 1px var(--background);
   cursor: pointer;
   transition: background-color 160ms ease-out, border-color 160ms ease-out;
   position: relative;
@@ -193,7 +193,7 @@ body.lp {
   top: calc(-21 * var(--u));
   bottom: calc(-21 * var(--u));
   width: 1px;
-  background: #20272f;
+  background: var(--border);
 }
 
 .cmd-copy svg {
@@ -205,23 +205,21 @@ body.lp {
 }
 
 .cmd-copy:hover {
-  background: var(--c-raise-hover);
-  border-color: #3d444d;
+  background: color-mix(in oklab, var(--secondary), var(--foreground) 8%);
+  border-color: var(--muted-foreground);
 }
 
 .cmd-copy.is-copied {
-  color: var(--c-pass);
-  border-color: var(--c-pass);
+  color: var(--success);
+  border-color: var(--success);
 }
 
 /* ── PR panel ───────────────────────────────────────────── */
 
 .pr {
-  --c-border: #272d35;
-  --c-border-soft: #1e242c;
   margin-top: calc(63 * var(--u));
-  background: var(--c-panel);
-  border: 1px solid #313943;
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: calc(12 * var(--u));
   overflow: hidden;
 }
@@ -233,7 +231,7 @@ body.lp {
   gap: calc(20 * var(--u));
   height: calc(98 * var(--u));
   padding: 0 calc(27 * var(--u)) 0 calc(28 * var(--u));
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: 1px solid var(--border);
 }
 
 .pr-branch {
@@ -250,10 +248,12 @@ body.lp {
 .pr-arrow {
   width: calc(22 * var(--u));
   height: calc(22 * var(--u));
-  color: #c9d1d9;
+  color: var(--muted-foreground);
 }
 
+/* A status, not a control: a red tint under red text, with no edge. */
 .pr-badge {
+  background: var(--destructive-soft);
   display: inline-flex;
   align-items: center;
   height: calc(52 * var(--u));
@@ -261,8 +261,7 @@ body.lp {
   font-weight: 600;
   font-size: calc(25 * var(--u));
   line-height: 1;
-  color: #fff;
-  background: var(--c-fail-fill);
+  color: var(--destructive-ink);
   border-radius: calc(9 * var(--u));
   white-space: nowrap;
   position: relative;
@@ -270,7 +269,7 @@ body.lp {
 }
 
 .check + .check {
-  border-top: 1px solid var(--c-border);
+  border-top: 1px solid var(--border);
 }
 
 .check-row {
@@ -292,15 +291,15 @@ body.lp {
   height: calc(25 * var(--u));
   margin-right: calc(23 * var(--u));
   border-radius: 50%;
-  background: var(--c-wait);
+  background: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
 }
 
 .is-pass .check-dot {
-  background: var(--c-pass);
+  background: var(--success);
 }
 
 .is-fail .check-dot {
-  background: var(--c-fail);
+  background: var(--destructive);
 }
 
 .check-name {
@@ -310,11 +309,11 @@ body.lp {
 
 .check-sep {
   margin-inline: calc(20 * var(--u));
-  color: var(--c-text-2);
+  color: var(--muted-foreground);
 }
 
 .check-sum {
-  color: #a9b4c0;
+  color: var(--muted-foreground);
   min-width: 0;
 }
 
@@ -323,7 +322,7 @@ body.lp {
   width: calc(20 * var(--u));
   height: calc(12 * var(--u));
   margin-left: auto;
-  color: #c8d8ec;
+  color: var(--muted-foreground);
 }
 
 .check-d > summary {
@@ -336,12 +335,12 @@ body.lp {
 }
 
 .check-d > summary:hover {
-  background: rgba(230, 237, 243, 0.03);
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
 }
 
 .check-d[open] .check-chev {
   transform: rotate(180deg);
-  color: #f2f6fa;
+  color: var(--foreground);
 }
 
 .check-d[open] > summary {
@@ -351,25 +350,25 @@ body.lp {
 .check-log {
   margin: 0 calc(22 * var(--u)) calc(25 * var(--u)) calc(26 * var(--u));
   padding: calc(24 * var(--u)) calc(23 * var(--u)) calc(25 * var(--u));
-  background: var(--c-inset);
-  border: 1px solid var(--c-border-soft);
+  background: var(--background);
+  border: 1px solid var(--border);
   border-radius: calc(7 * var(--u));
   font-family: var(--f-mono);
   font-size: calc(18.5 * var(--u));
   line-height: calc(29 * var(--u));
-  color: #d1dbe5;
+  color: var(--foreground);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.is-fail .check-log {
+  border-color: color-mix(in oklab, var(--destructive) 45%, var(--border));
 }
 
 .log-ln {
   display: block;
   padding-left: 2ch;
   text-indent: -2ch;
-}
-
-.log-exit {
-  color: #d1dbe5;
 }
 
 /* One authored moment: the checks resolve in order, the gate turns red, the
@@ -397,27 +396,27 @@ body.lp {
 @keyframes check-resolve {
   from {
     background: transparent;
-    box-shadow: inset 0 0 0 calc(3 * var(--u)) var(--c-pending);
+    box-shadow: inset 0 0 0 calc(3 * var(--u)) var(--warning);
     transform: scale(0.82);
   }
 }
 
 @keyframes log-arrive {
   from {
-    border-color: rgba(240, 81, 74, 0.7);
-    background: #1a1013;
+    border-color: color-mix(in oklab, var(--destructive) 70%, transparent);
+    background: var(--destructive-soft);
   }
 }
 
 @keyframes badge-answer {
   from {
-    box-shadow: 0 0 0 0 rgba(240, 81, 74, 0.55);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--destructive) 55%, transparent);
   }
   60% {
-    box-shadow: 0 0 0 calc(12 * var(--u)) rgba(240, 81, 74, 0);
+    box-shadow: 0 0 0 calc(12 * var(--u)) transparent;
   }
   to {
-    box-shadow: 0 0 0 0 rgba(240, 81, 74, 0);
+    box-shadow: 0 0 0 0 transparent;
   }
 }
 
@@ -446,7 +445,7 @@ body.lp {
   max-width: 62ch;
   font-size: 18px;
   line-height: 1.6;
-  color: var(--c-text-2);
+  color: var(--muted-foreground);
 }
 
 .sub-h {
@@ -475,7 +474,7 @@ body.lp {
   font-family: var(--f-mono);
   font-size: 15px;
   line-height: 1.6;
-  color: var(--c-text-2);
+  color: var(--muted-foreground);
 }
 
 .tl-item {
@@ -495,7 +494,7 @@ body.lp {
   bottom: 4px;
   width: 2px;
   border-radius: 1px;
-  background: var(--c-border-soft);
+  background: var(--border);
 }
 
 .tl-badge {
@@ -504,9 +503,9 @@ body.lp {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--c-panel);
-  border: 1px solid var(--c-border);
-  color: var(--c-text-2);
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
 }
 
 .tl-badge svg {
@@ -515,9 +514,9 @@ body.lp {
 }
 
 .is-gate .tl-badge {
-  color: var(--c-fail);
-  border-color: rgba(240, 81, 74, 0.55);
-  background: #1c1215;
+  color: var(--destructive);
+  border-color: color-mix(in oklab, var(--destructive) 55%, transparent);
+  background: var(--destructive-soft);
 }
 
 .tl-body {
@@ -544,7 +543,7 @@ body.lp {
 
 .tl-body p {
   max-width: 62ch;
-  color: var(--c-text-2);
+  color: var(--muted-foreground);
 }
 
 .tl-body p + p {
@@ -556,8 +555,8 @@ body.lp {
 .cmp-scroll {
   margin-top: 44px;
   overflow-x: auto;
-  background: var(--c-panel);
-  border: 1px solid var(--c-border);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   overscroll-behavior-x: contain;
 }
@@ -577,7 +576,7 @@ body.lp {
   padding: 16px 14px 18px;
   text-align: left;
   vertical-align: top;
-  border-bottom: 1px solid var(--c-border-soft);
+  border-bottom: 1px solid var(--border);
 }
 
 .cmp-table tbody tr:last-child > * {
@@ -589,9 +588,9 @@ body.lp {
   font-weight: 600;
   font-size: 13.5px;
   line-height: 1.35;
-  color: var(--c-text-2);
+  color: var(--muted-foreground);
   vertical-align: bottom;
-  border-bottom-color: var(--c-border);
+  border-bottom-color: var(--border);
 }
 
 .cmp-table th[scope="row"],
@@ -601,7 +600,7 @@ body.lp {
   z-index: 1;
   width: 168px;
   padding-left: 22px;
-  background: var(--c-panel);
+  background: var(--card);
 }
 
 .cmp-table th[scope="row"] {
@@ -620,7 +619,7 @@ body.lp {
 }
 
 .cmp-table tr.is-canon > * {
-  background: #1b222c;
+  background: color-mix(in oklab, var(--foreground) 6%, var(--card));
 }
 
 .cmp-state {
@@ -644,11 +643,11 @@ body.lp {
 }
 
 .st-yes .cmp-state {
-  color: var(--c-pass);
+  color: var(--success);
 }
 
 .st-partial .cmp-state {
-  color: var(--c-pending);
+  color: var(--warning);
 }
 
 .st-partial .cmp-state path {
@@ -657,11 +656,11 @@ body.lp {
 }
 
 .st-no .cmp-state {
-  color: var(--c-text-2);
+  color: var(--muted-foreground);
 }
 
 .st-nd .cmp-state {
-  color: var(--c-text-2);
+  color: var(--muted-foreground);
 }
 
 .st-nd .cmp-state circle {
@@ -671,15 +670,15 @@ body.lp {
 .cmp-note {
   position: relative;
   display: block;
-  color: var(--c-text-2);
+  color: var(--muted-foreground);
   overflow-wrap: anywhere;
   text-decoration: underline dotted;
-  text-decoration-color: #4a535e;
+  text-decoration-color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
   text-underline-offset: 3px;
 }
 
 .cmp-note:hover {
-  color: var(--c-text);
+  color: var(--foreground);
   text-decoration-style: solid;
   text-decoration-color: currentColor;
 }
@@ -689,7 +688,7 @@ body.lp {
   max-width: 90ch;
   font-size: 14px;
   line-height: 1.55;
-  color: var(--c-text-2);
+  color: var(--muted-foreground);
 }
 
 .cmp-foot p + p {
@@ -697,7 +696,7 @@ body.lp {
 }
 
 .cmp-foot strong {
-  color: var(--c-text);
+  color: var(--foreground);
   font-weight: 650;
 }
 
@@ -713,13 +712,13 @@ body.lp {
 
 .term {
   padding: 20px 22px;
-  background: var(--c-inset);
-  border: 1px solid var(--c-border);
+  background: var(--background);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   font-family: var(--f-mono);
   font-size: 14px;
   line-height: 1.7;
-  color: #d1dbe5;
+  color: var(--foreground);
   overflow-x: auto;
 }
 
@@ -729,7 +728,7 @@ body.lp {
 }
 
 .term .cm {
-  color: var(--c-text-2);
+  color: var(--muted-foreground);
 }
 
 .quick-after {
@@ -760,8 +759,8 @@ body.lp {
 }
 
 .limits-col {
-  background: var(--c-panel);
-  border: 1px solid var(--c-border);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   overflow: hidden;
 }
@@ -770,7 +769,7 @@ body.lp {
   padding: 18px 22px;
   font-weight: 650;
   font-size: 17px;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: 1px solid var(--border);
 }
 
 .limits-list li {
@@ -782,7 +781,7 @@ body.lp {
 }
 
 .limits-list li + li {
-  border-top: 1px solid var(--c-border-soft);
+  border-top: 1px solid var(--border);
 }
 
 .limits-list svg {
@@ -795,15 +794,15 @@ body.lp {
 }
 
 .is-yes .limits-list svg {
-  color: var(--c-pass);
+  color: var(--success);
 }
 
 .is-not .limits-list svg {
-  color: var(--c-text-2);
+  color: var(--muted-foreground);
 }
 
 .is-not .limits-list li {
-  color: #c4ccd5;
+  color: var(--muted-foreground);
 }
 
 .limits-statement {
@@ -817,14 +816,14 @@ body.lp {
 
 .docs-list {
   margin-top: 40px;
-  background: var(--c-panel);
-  border: 1px solid var(--c-border);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   overflow: hidden;
 }
 
 .docs-list li + li {
-  border-top: 1px solid var(--c-border-soft);
+  border-top: 1px solid var(--border);
 }
 
 .docs-list a {
@@ -838,7 +837,7 @@ body.lp {
 }
 
 .docs-list a:hover {
-  background: var(--c-raise);
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
 }
 
 .docs-list a:hover .docs-title {
@@ -855,13 +854,13 @@ body.lp {
 .docs-desc {
   font-size: 15.5px;
   line-height: 1.5;
-  color: var(--c-text-2);
+  color: var(--muted-foreground);
 }
 
 .docs-list svg {
   align-self: center;
   fill: none;
-  stroke: var(--c-text-2);
+  stroke: var(--muted-foreground);
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -877,14 +876,14 @@ body.lp {
   max-width: 1774px;
   margin: clamp(96px, 10vw, 160px) auto 0;
   padding: 32px var(--gutter) 40px;
-  border-top: 1px solid var(--c-border);
+  border-top: 1px solid var(--border);
   font-size: 15px;
-  color: var(--c-text-2);
+  color: var(--muted-foreground);
 }
 
 .site-foot .wordmark {
   font-size: 24px;
-  color: var(--c-text);
+  color: var(--foreground);
 }
 
 .foot-status {
@@ -902,7 +901,7 @@ body.lp {
 }
 
 .site-foot a[aria-current="page"] {
-  color: var(--c-text);
+  color: var(--foreground);
   text-decoration: none;
   font-weight: 600;
 }
@@ -1057,7 +1056,7 @@ body.lp {
     width: 128px;
     min-width: 128px;
     padding-left: 16px;
-    box-shadow: 10px 0 14px -10px rgba(1, 4, 9, 0.9);
+    box-shadow: 10px 0 14px -10px color-mix(in oklab, var(--stage) 90%, transparent);
   }
 
   .cmp-table th[scope="row"] {

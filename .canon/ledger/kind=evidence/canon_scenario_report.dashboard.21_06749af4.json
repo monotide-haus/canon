@@ -1,0 +1,49 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner-per-soo",
+    "role": "implementer",
+    "session_id": "01a2a37f-e7a6-76dd-b40f-5dbaf8815e25"
+  },
+  "at": "2026-12-23T15:43:44.284858692Z",
+  "attachments": [
+    {
+      "case": "report.dashboard.21: markup in a brief is text, Approve waits, and a refusal names the brief and changes nothing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "packages/dashboard/junit-ui396.xml",
+      "sha256": "2f87b7070f1b35e3e2ea580656117a7cbc17f334e6f99ae768f133d82e712fc9",
+      "test_file": "packages/dashboard/test/briefs-page.test.ts",
+      "test_symbol": "report.dashboard.21: markup in a brief is text, Approve waits, and a refusal names the brief and changes nothing"
+    },
+    {
+      "case": "report.dashboard.14: a refused multi-brief approval names each refused brief and says to read it again",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "packages/dashboard/junit-ui396.xml",
+      "sha256": "2f87b7070f1b35e3e2ea580656117a7cbc17f334e6f99ae768f133d82e712fc9",
+      "test_file": "packages/dashboard/test/briefs-render.test.ts",
+      "test_symbol": "report.dashboard.14: a refused multi-brief approval names each refused brief and says to read it again"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "389bb34af43a121694555517989709c27b4484fd",
+  "digest": "sha256:787417d5918a1cfb5202d643bcb6586a8e2e524a093f3cce1be4d7c3817b1de6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "bun test and cargo nextest of the tests of these scenarios on eea57fe45: https://github.com/monotide-haus/canon/actions/runs/51370107967 (hostname attributes removed from the reports)"
+  },
+  "evidence_note": {
+    "summary": "A refusal that leaves the list as it was is run in the browser with one refused brief; naming several refused briefs is run on the component."
+  },
+  "evidence_sha": "eea57fe45c81ba5c33ad0fdd7d45dc1707b4c1ec",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 987,
+  "scenario_id": "report.dashboard.21",
+  "schema": 3,
+  "staging_id": "415779c2",
+  "verification": "faithful",
+  "worktree_dirty": false
+}
