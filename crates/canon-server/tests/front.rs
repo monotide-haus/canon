@@ -1281,13 +1281,17 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
     let accept = json!({
         "scenarios": [scenario], "reason": "a gap", "tracking": "issue:1", "actor": "lead",
     });
-    // complete calls, refused as `ACTOR_DENIED`: by the server before canon runs when they carry a person's name,
-    // signature or approval, else by canon at its identity check
+    // complete calls, refused as `ACTOR_DENIED`: by the server before canon runs when they carry a person's name that
+    // nobody relayed, a signature or an approval, else by canon at its identity check
     let answers: Vec<(String, Value)> = vec![
         (settle_route.clone(), settle.clone()),
         (retire_route.clone(), retire.clone()),
         (settle_route, with(settle, "approver", json!("sam"))),
         (retire_route, with(retire, "approver", json!("sam"))),
+        (
+            "divergences/accept".into(),
+            with(accept.clone(), "approver", json!("sam")),
+        ),
         (
             "briefs/approve".into(),
             json!({"changes": [SECOND], "approver": "sam", "note": "yes", "digest": [digest]}),
@@ -1335,12 +1339,6 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
     // calls canon or the schema of the operation refuses by itself, each for its own reason; none records anything
     let unnamed: Vec<(String, Value, u16, &str)> = vec![
         (
-            "divergences/accept".into(),
-            with(accept.clone(), "approver", json!("sam")),
-            422,
-            "INPUT_INVALID",
-        ),
-        (
             "briefs/approve".into(),
             json!({"changes": [SECOND]}),
             422,
@@ -1363,6 +1361,9 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
             (403, "ACTOR_DENIED".to_string()),
             "{route} {input}"
         );
+        // the refusal says what to do instead
+        let hint = answered.json()["error"]["hint"].to_string();
+        assert!(hint.contains("--relayed-via"), "{route} {input}: {hint}");
         assert_eq!(moved.state(), kept, "{route} {input} wrote something");
     }
     for (route, input, status, code) in &unnamed {
@@ -1824,7 +1825,6 @@ const NOT_ON_A_SERVER: &[(&str, &str)] = &[
     ("migrate-revert", "changes the layout of a folder"),
     ("prompts.", "bundles files of the caller's machine"),
     ("regime-show", "describes the caller's harness"),
-    ("remote.", "belongs to the removed remote mode"),
     ("report.", "writes a report file into a checkout"),
     ("runs.", "records the runs of the caller's harness"),
     ("schema", "describes the binary of the caller's machine"),
@@ -1849,7 +1849,7 @@ const NOT_ON_A_SERVER: &[(&str, &str)] = &[
 const REFUSED_IN_THIS_STORY: &[(&str, &str)] = &[
     (
         "briefs.approve",
-        "a brief of `add-search`, which the example names before it exists; .01 approves one",
+        "the digest of the brief the person was shown, which its example of a relayed approval does not name; .01 approves",
     ),
     (
         "briefs.check",
@@ -1896,6 +1896,7 @@ const REFUSED_IN_THIS_STORY: &[(&str, &str)] = &[
 /// Every operation that writes, in an order in which each example finds the state it needs.
 const WRITES: &[&str] = &[
     "files.put",
+    "inventory.sync",
     "briefs.approve",
     "changes.create",
     "briefs.attribute",
@@ -1934,7 +1935,6 @@ const WRITES: &[&str] = &[
     "artifacts.store",
     "artifacts.prune",
     "gate.promote",
-    "inventory.sync",
     "ledger.compact",
     "purge",
     "scenarios.supersede",
@@ -2198,8 +2198,10 @@ fn server_front_24_every_operation_answers_its_schema_example_as_the_folder_does
         );
         problems.extend(differs);
     };
-    // the file the reads of `files` speak of
-    write(WRITES[0], &mut problems);
+    // the file the reads of `files` speak of, and the index of the scenarios, which a repository does not carry
+    for operation in &WRITES[..2] {
+        write(operation, &mut problems);
+    }
 
     let folder = moved.folder();
     let found: Vec<String> = std::thread::scope(|scope| {
@@ -2236,7 +2238,7 @@ fn server_front_24_every_operation_answers_its_schema_example_as_the_folder_does
     });
     problems.extend(found);
 
-    for operation in &WRITES[1..] {
+    for operation in &WRITES[2..] {
         write(operation, &mut problems);
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
