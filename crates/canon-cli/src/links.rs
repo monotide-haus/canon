@@ -341,12 +341,10 @@ fn save(repo: &Path, change: &str, links: Vec<Link>) -> Result<(), CliError> {
     canon_store::atomic::write_atomic(&file, text.as_bytes()).map_err(|e| write_failed(FILE, &e))
 }
 
-fn link(repo: &Path, args: &ChangeLinkArgs) -> Result<(LinkReport, bool), CliError> {
-    let change = &args.change_id;
-    change_dir(repo, change)?;
-    let url = args.url.trim().trim_end_matches('/');
-    let Some((kind, _)) = classify(url) else {
-        return Err(crate::cli_error::refused(
+/// What `url` names, `INPUT_INVALID` for a URL that is none of a pull request, a branch or a commit.
+fn named(url: &str) -> Result<(LinkKind, Option<u64>), CliError> {
+    classify(url).ok_or_else(|| {
+        crate::cli_error::refused(
             "INPUT_INVALID",
             format!("`{url}` is not the URL of a pull request, a branch or a commit"),
         )
@@ -354,8 +352,23 @@ fn link(repo: &Path, args: &ChangeLinkArgs) -> Result<(LinkReport, bool), CliErr
         .field("/url")
         .hint(atip::Hint::text(
             "give a URL such as https://github.com/acme/widget/pull/57, …/commit/<sha> or …/tree/<branch>",
-        )));
-    };
+        ))
+    })
+}
+
+/// The check of `changes link --url` before anything is read.
+///
+/// # Errors
+/// As [`named`].
+pub fn check_url(url: &str) -> Result<(), CliError> {
+    named(url.trim().trim_end_matches('/')).map(|_kind| ())
+}
+
+fn link(repo: &Path, args: &ChangeLinkArgs) -> Result<(LinkReport, bool), CliError> {
+    let change = &args.change_id;
+    change_dir(repo, change)?;
+    let url = args.url.trim().trim_end_matches('/');
+    let (kind, _) = named(url)?;
     let actor = args.author.actor.as_deref().unwrap_or_default().trim();
     let mut links = load(repo, change.as_str())
         .map_err(corrupt)?

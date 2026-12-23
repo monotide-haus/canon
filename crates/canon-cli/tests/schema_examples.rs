@@ -28,6 +28,7 @@ const NEEDS_STATE: &[(&str, &str)] = &[
     ("divergences.accept", "a scenario whose latest evidence is divergent, attested by another actor and session"),
     ("runs.end", "a run opened by `dispatch begin`, whose run id this one closes"),
     ("gate.check", "a repo that passes the gate: the scratch repo has unattested scenarios, which exit 1 by contract"),
+    ("texts.put", "the sha256 `texts get` answers for the text as it is now: the example's `none` is for a text that does not exist (TEXT_CONFLICT)"),
     ("tasks.done", "a plan corpus with the task row"),
     ("strategies.approval-payload", "a strategy and its evaluation file"),
     ("strategies.promote", "a strategy in the strategy store"),

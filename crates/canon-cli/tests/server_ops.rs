@@ -160,9 +160,9 @@ fn view(repo: &Path) -> Value {
 fn save<'a>(id: &'a str, body: &'a str, expected: &'a str, actor: &'a str) -> [&'a str; 11] {
     [
         "texts",
-        "update",
+        "put",
         id,
-        "--body",
+        "--content",
         body,
         "--expected",
         expected,

@@ -82,7 +82,7 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("briefs attribute", Holds::Always, "appends to the `authors.jsonl` beside a brief, a file `migrate` moves with the change"),
     ("changes link", Holds::Always, "writes the links.json beside a brief and the write record"),
     ("changes unlink", Holds::Always, "writes the links.json beside a brief and the write record"),
-    ("texts update", Holds::Always, "writes a brief, feature file, workflow definition or settings file and the write record"),
+    ("texts put", Holds::Always, "writes a brief, feature file, workflow definition or settings file and the write record"),
     ("files put", Holds::Always, "writes a file beside a brief, a directory `migrate` moves"),
     ("changes create", Holds::Always, "writes a Change record and its brief: a record `migrate` renames and a file it moves"),
     ("changes defer", Holds::Always, RECORD_WRITER),

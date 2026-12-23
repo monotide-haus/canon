@@ -94,13 +94,30 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     for id in ["login", "logout"] {
         assert!(operations.insert(id), "duplicate {id}");
     }
+    // 0.63 added what a server's callers read and write: whole changes, links, texts and files.
+    for id in [
+        "briefs.list",
+        "changes.get",
+        "changes.link",
+        "changes.list",
+        "changes.unlink",
+        "files.get",
+        "files.list",
+        "files.put",
+        "texts.get",
+        "texts.list",
+        "texts.put",
+    ] {
+        assert!(operations.insert(id), "duplicate {id}");
+    }
+    collections.extend(["files", "texts"]);
     // 0.62 added `findings settle` (`canon-0-62-dangling-findings`) and `workflows retire` (`canon-0-62-workflow-retire`).
     for id in ["findings.settle", "workflows.retire"] {
         assert!(operations.insert(id), "duplicate {id}");
     }
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (110, 19, 6)
+        (112, 21, 5)
     );
     assert_eq!(
         tree["data"]["operations"]

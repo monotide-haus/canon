@@ -109,10 +109,10 @@ Feature: skills install
   @subject:skills-install
   @case:failure
   @skills.install.21
-  Scenario: Only eight acts stop for a human and every other leaf stays open to the roles that call it
+  Scenario: Only seven acts stop for a human and every other leaf stays open to the roles that call it
     Given canon's command listing
     When the leaves that name no agent role are collected
-    Then they are exactly policy approve, divergence accept, change drop, change defer, change reopen and the three moves of remote mode: remote enable, remote disable and remote archive
+    Then they are exactly policy approve, divergence accept, change drop, change defer, change reopen, scenario retire and scenario supersede
     And every other leaf names at least one agent role, but schema, skills get and skills list, which carry no role list at all, so no second human stop exists
 
   # canon: {"schema":1,"at":"2026-10-11T14:43:36Z","actor":{"agent_id":"canon"}}

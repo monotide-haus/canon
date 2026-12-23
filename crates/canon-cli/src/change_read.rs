@@ -54,7 +54,7 @@ pub struct BriefPart {
     pub state: PartState,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bytes: Option<u64>,
-    /// The sha256 of the file's bytes: what `texts update --expected` takes.
+    /// The sha256 of the file's bytes: what `texts put --expected` takes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sha256: Option<String>,
     /// What an approval binds (`sha256:<hex>`): what `briefs approve --digest` takes.
@@ -109,7 +109,7 @@ pub struct RecordItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub freshness: Option<Freshness>,
     /// The record as the ledger holds it.
-    pub record: Value,
+    pub record: crate::json_out::LedgerRecord,
 }
 
 /// A whole change.
@@ -290,7 +290,7 @@ impl<T> Stored<T> {
             sha256: self.sha256.clone(),
             commit: commit.map(str::to_string),
             freshness,
-            record: self.body.clone(),
+            record: crate::json_out::LedgerRecord(self.body.clone()),
         }
     }
 }
