@@ -3323,9 +3323,9 @@ pub fn check_for(
     let (change, path) = resolve_change(repo, requested)?;
     let text = canon_store::eio::read_to_string(&path).map_err(|e| {
         crate::read_cause::brief_read_error(&e, format!("cannot read `{}`: {e}", rel(repo, &path)))
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that brief.md is a readable UTF-8 file, then run the command again",
-            ))
+            )))
     })?;
     judge_text(repo, change, &path, &text, None, tolerance, true)
 }
@@ -4030,9 +4030,9 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
                     &e,
                     format!("cannot read `{}`: {e}", rel(&repo, &path)),
                 )
-                .hint(atip::Hint::text(
+                .hint(atip::Hint::text(crate::served::operators(
                     "check that brief.md is a readable UTF-8 file, then run the command again",
-                )),
+                ))),
             )
         }
     };
@@ -4045,9 +4045,9 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
                 format!("cannot read `{}`: it is not UTF-8", rel(&repo, &path)),
             )
             .reason("UNREADABLE")
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that brief.md is a readable UTF-8 file, then run the command again",
-            )),
+            ))),
         );
     };
     let digest = match crate::brief_bind::bind(&repo, &text) {
