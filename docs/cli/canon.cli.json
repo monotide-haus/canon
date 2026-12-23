@@ -2691,7 +2691,7 @@
             "domain": {
               "pattern": "^[^=]+=sha256:[^\u0000]*$"
             },
-            "help": "The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it",
+            "help": "The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it",
             "name": "digest",
             "repeatable": true,
             "x-canon": {
@@ -3697,7 +3697,7 @@
                 "type": "boolean"
               },
               "digest": {
-                "description": "The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it",
+                "description": "The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it",
                 "items": {
                   "pattern": "^[^=]+=sha256:[^\u0000]*$",
                   "type": "string"
@@ -32559,7 +32559,7 @@
             "domain": {
               "pattern": "^[^=]+=sha256:[^\u0000]*$"
             },
-            "help": "The digest of the brief the reviewer read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits; needed only for a text shown elsewhere. Without it the review binds to the text `canon briefs get <change> --body` showed the reviewing session. A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused",
+            "help": "The digest of the brief the reviewer read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits where it is a text shown here or committed; needed only for a text shown elsewhere. Without it the review binds to the text `canon briefs get <change> --body` showed the reviewing session. A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused",
             "name": "digest",
             "x-canon": {
               "option": "--digest"
@@ -32932,7 +32932,7 @@
                 "type": "string"
               },
               "digest": {
-                "description": "The digest of the brief the reviewer read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits; needed only for a text shown elsewhere. Without it the review binds to the text `canon briefs get <change> --body` showed the reviewing session. A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused",
+                "description": "The digest of the brief the reviewer read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits where it is a text shown here or committed; needed only for a text shown elsewhere. Without it the review binds to the text `canon briefs get <change> --body` showed the reviewing session. A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused",
                 "pattern": "^[^=]+=sha256:[^\u0000]*$",
                 "type": "string"
               },

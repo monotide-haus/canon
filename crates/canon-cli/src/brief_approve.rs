@@ -724,7 +724,7 @@ fn verify_shown(
         ))
     })?;
     let now = crate::brief_bind::bind(repo, &text)?.0;
-    if names(digest, &now) {
+    if crate::shown::named(repo, change.as_str(), path, digest, &now)? == now {
         return Ok(());
     }
     let message = if delegated {
@@ -739,14 +739,6 @@ fn verify_shown(
 
 const RELAYED_NEEDS_DIGEST: &str = "a relayed approval needs, for each change it approves, the text the human was shown, and canon noted none for this session: show it with `canon briefs get <change> --body` in this session, or pass --digest <change>=<the digest it printed>";
 const DELEGATED_NEEDS_DIGEST: &str = "a delegated approval that gives --digest needs, for each change it approves, the digest the approver read: pass --digest <change>=<the digest `canon briefs get <change> --body` printed> for every change, or none";
-
-/// Whether `given` names the digest `now`: all of it, or `sha256:` and its first eight or more hex digits (0.62.3).
-pub(crate) fn names(given: &str, now: &str) -> bool {
-    given.len() >= "sha256:".len() + 8
-        && now
-            .get(..given.len())
-            .is_some_and(|head| head.eq_ignore_ascii_case(given))
-}
 
 /// What recovers from a `--digest` that does not match: the human is asked again for a relayed approval; a delegated approver just reads the brief again.
 fn stale_hint(delegated: bool) -> &'static str {
