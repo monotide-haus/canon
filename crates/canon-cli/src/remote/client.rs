@@ -179,7 +179,7 @@ impl Caller {
 }
 
 /// What to do about a write whose actor nobody named.
-pub(super) const NAME_THE_ACTOR: &str = "set CANON_ACTOR to who writes, one word, for every command; `--actor` names another one for a single command that takes it";
+pub(crate) const NAME_THE_ACTOR: &str = "set CANON_ACTOR to who writes, one word, for every command; `--actor` names another one for a single command that takes it";
 
 /// The process around a request, with the actor and the session as the headers of the request have them.
 struct Environment;
