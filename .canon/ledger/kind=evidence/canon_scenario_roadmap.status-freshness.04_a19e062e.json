@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a2a01e-55c0-705b-8bec-d301b9af2f6d"
+  },
+  "at": "2026-12-23T00:07:25.241859107Z",
+  "attachments": [
+    {
+      "case": "roadmap_status_freshness_04_no_status_path_still_fails_a_broken_roadmap",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-0614-evidence.xml",
+      "sha256": "9345792905671c73d0d4fca15b40793bba33b15cf4e1f53be1ad08b4d6483c4f"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "e9fddce00d1615c9f562443cfd3e4a11392866ea",
+  "digest": "sha256:8912ac7dd4a2ce8946a4427b3cc825e5831a3020f085eafbc18b89a07c7aa5a9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast -E <the tests of these scenarios> on 569c396c2: 165 tests run: 165 passed, 4089 skipped"
+  },
+  "evidence_sha": "569c396c2c3f19598edfbb4ece115b126b44e4cd",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 12,
+  "scenario_id": "roadmap.status-freshness.04",
+  "schema": 3,
+  "staging_id": "aa588dbe",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

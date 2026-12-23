@@ -173,6 +173,59 @@ fn editing_a_scenarios_steps_stales_only_that_scenario() {
     assert!(!out.contains("cart.add.01"), "{out}");
 }
 
+/// review.add.106: a scenario without a review, or with one that is no longer current, is cleared by a review of that scenario
+/// alone, so the gate names no review of a whole change.
+#[test]
+fn review_add_106_the_gate_names_only_the_review_that_clears_a_scenario() {
+    let dir = reviewed_repo();
+    let repo = dir.path();
+    let changed = BASE.replace(
+        "Then the cart holds two of that item",
+        "Then the cart holds one of that item with quantity two",
+    );
+    write_feature(
+        repo,
+        &format!("{changed}\n  # canon: {{\"schema\":1,\"at\":\"2026-10-11T00:00:00Z\",\"actor\":{{\"agent_id\":\"canon\"}}}}\n  @cart.add.03\n  Scenario: Removing an item empties the cart\n    When the shopper removes the item\n    Then the cart is empty\n"),
+    );
+    let out = gate(repo, 1);
+    for (id, said) in [
+        ("cart.add.02", "stale review by"),
+        ("cart.add.03", "no review record for this scenario"),
+    ] {
+        let line = out
+            .lines()
+            .find(|line| line.contains(&stale_line(id)))
+            .unwrap_or_else(|| panic!("{id} is reported: {out}"));
+        assert!(line.contains(said), "{line}");
+        assert!(line.contains("`canon reviews scenario`"), "{line}");
+        assert!(!line.contains("canon reviews change"), "{line}");
+    }
+
+    ok(
+        repo,
+        &[
+            "reviews",
+            "scenario",
+            "cart.add.02",
+            "--project",
+            "root",
+            "--original-spec-ref",
+            FEATURE,
+            "--actor",
+            "reviewer-3",
+            "--role",
+            "reviewer",
+            "--session",
+            "sess-review-3",
+        ],
+    );
+    let out = gate(repo, 1);
+    assert!(
+        !out.contains(&stale_line("cart.add.02")),
+        "the review it named clears the line: {out}"
+    );
+}
+
 #[test]
 fn editing_the_background_stales_every_scenario_that_inherits_it() {
     let dir = reviewed_repo();

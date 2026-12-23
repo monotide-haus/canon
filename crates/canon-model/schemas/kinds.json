@@ -93,7 +93,7 @@
         "path": "crates/canon-model/schemas/review.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:ce906072e9e612b716361d44e54cdbb86d62b4f1071d847b1feb39963b571484",
+      "schema_digest": "sha256:a7da221e6d677e9fc09a8045e10b12690b4becf39ca70fab978797f1e60dc217",
       "decision": "pr:262"
     },
     {
@@ -107,7 +107,7 @@
         "path": "crates/canon-model/schemas/divergence.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:4a7d698ac70ff1a810fb952d4df9dfb630f6454d0c702a92b0238e1fbd39a9df",
+      "schema_digest": "sha256:90e5a197f08790ff6c18844d522ca9b6919b9ec9bfee6a997a67ddeb7bd93ff0",
       "decision": "pr:262"
     },
     {
@@ -177,7 +177,7 @@
         "path": "crates/canon-model/schemas/finding.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:64eabdb533eac61159baebd5868b34a58da2ecc7f96196a83aa8caa124985b05",
+      "schema_digest": "sha256:3212307fda7c4676bfe9319ed07ea338602bc657db7ce2b38925de46fe5e7b44",
       "decision": "pr:262"
     },
     {
@@ -191,7 +191,7 @@
         "path": "crates/canon-model/schemas/change_state.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:f1830743a35028a465587a87a4d29c8d9c98bf0bd4097011716fd6fb38e81e20",
+      "schema_digest": "sha256:d2c01222b5c6d2fe8b71af3ceec6f290d7a15a0497a749492e16e749f507efaa",
       "decision": "pr:301"
     },
     {
@@ -219,7 +219,7 @@
         "path": "crates/canon-model/schemas/preservation_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:05d14f0965c3d5f630171aa90f49c6f84a7e9a01a100e122049782e2f9703ea8",
+      "schema_digest": "sha256:b7644de10b518256ec33a022b660f40abb86330d1389b15763e4c0cee2435b1f",
       "decision": "pr:301"
     },
     {
@@ -233,7 +233,7 @@
         "path": "crates/canon-model/schemas/scenario_state.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:f58f09f7c91a405b1632ec0583258708bcd389eb14f0f5663063d2b017896d24",
+      "schema_digest": "sha256:6e19bfd95ff865f3d77c49fcfb88b95f6643b0ff7248e60d684d21880221e680",
       "decision": "pr:307"
     },
     {
