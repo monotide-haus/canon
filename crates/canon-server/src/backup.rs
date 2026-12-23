@@ -1,62 +1,217 @@
-//! `backup`: one `git bundle` of every records repository of every served owner, written to a directory as
-//! `<owner>/<name>.bundle`; a repository with no commit is left out.
+//! Backup and restore. A backup of one repository is the folder `<out>/<owner>/<name>/`:
+//!
+//! | file | holds |
+//! | --- | --- |
+//! | `repository.bundle` | every ref of its git folder: the records with their history, the product's commits, the pins |
+//! | `progress.db` (and its `-wal`) | canon's progress database, when there is one |
+//! | `backup.json` | when it was made, the revision, the default branch, the address of the code |
+//!
+//! It is written beside the last one and then takes its place. The last one is kept as `<name>@<commit>` when the
+//! repository's history does not contain it, for example after the repository was imported anew.
 
+use std::fs::{self, File};
 use std::path::Path;
+use std::time::Duration;
 
+use canon_model::paths;
 use serde_json::{json, Value};
 
-use crate::git;
-use crate::service::Service;
+use crate::code;
+use crate::git::Git;
+use crate::import::{copy_progress, unchanged};
+use crate::run::{Repository, StoreError, RECORDS_REF};
+use crate::store::{at, entries, init, records_tip, revision, settle, unavailable, Store};
 
-/// Bundle every records repository into `out`: the report of the bundles written.
+const BUNDLE: &str = "repository.bundle";
+const FACTS: &str = "backup.json";
+/// How long git may take to write or read one bundle.
+const BUNDLING: Duration = Duration::from_secs(1800);
+const HOUR: Duration = Duration::from_secs(3600);
+
+/// Back every repository up into `out`: what was written.
 ///
 /// # Errors
-/// A Forgejo call or a git run that failed.
-pub fn backup(service: &Service, out: &Path) -> Result<Value, String> {
-    let token = service.config.admin_token()?;
-    // git runs in each mirror, so a relative `--out` is made absolute first
-    let out =
-        std::path::absolute(out).map_err(|e| format!("cannot resolve {}: {e}", out.display()))?;
-    let mut written = Vec::new();
-    for owner in &service.config.owners {
-        let dir = out.join(owner);
-        std::fs::create_dir_all(&dir).map_err(|e| format!("cannot make {}: {e}", dir.display()))?;
-        for name in service
-            .forgejo
-            .org_repos(owner)
-            .map_err(|e| e.to_string())?
-        {
-            let mirror = dir.join(format!("{name}.git"));
-            let _ = std::fs::remove_dir_all(&mirror);
-            let url = format!("{}/{owner}/{name}.git", service.config.forgejo_url);
-            git::ok(
-                &dir,
-                Some(&token),
-                &["clone", "-q", "--mirror", &url, &format!("{name}.git")],
-            )?;
-            let bundle = dir.join(format!("{name}.bundle"));
-            // a repository with no commit has nothing to bundle (git refuses an empty bundle)
-            if git::ok(&mirror, None, &["for-each-ref", "--count=1", "--format=x"])?.is_empty() {
-                std::fs::remove_dir_all(&mirror)
-                    .map_err(|e| format!("cannot remove {}: {e}", mirror.display()))?;
-                continue;
-            }
-            let made = git::ok(
-                &mirror,
-                None,
-                &[
-                    "bundle",
-                    "create",
-                    "-q",
-                    &bundle.display().to_string(),
-                    "--all",
-                ],
-            );
-            std::fs::remove_dir_all(&mirror)
-                .map_err(|e| format!("cannot remove {}: {e}", mirror.display()))?;
-            made?;
-            written.push(json!({"repository": format!("{owner}/{name}"), "bundle": bundle.display().to_string()}));
+/// When `out` cannot be used or a repository failed; the others are written all the same.
+pub fn backup(store: &Store, out: &Path) -> Result<Value, StoreError> {
+    let out = at("resolve", out, std::path::absolute(out))?;
+    let (mut written, mut failed) = (Vec::new(), Vec::new());
+    for repository in store.repositories()? {
+        match one(store, &repository, &out) {
+            Ok(facts) => written.push(facts),
+            Err(cause) => failed.push(format!("{repository}: {cause}")),
         }
     }
-    Ok(json!({"bundles": written}))
+    if failed.is_empty() {
+        Ok(json!({"backups": written}))
+    } else {
+        Err(unavailable(format!(
+            "{} of {} backups failed: {}",
+            failed.len(),
+            failed.len() + written.len(),
+            failed.join("; ")
+        )))
+    }
+}
+
+fn one(store: &Store, repository: &Repository, out: &Path) -> Result<Value, StoreError> {
+    let folder = store.folder(repository)?;
+    let owner = out.join(repository.owner());
+    let place = owner.join(repository.name());
+    // `@` is in no repository's name
+    let beside = |what: &str| owner.join(format!("{}@{what}", repository.name()));
+    let new = beside("new");
+    if new.exists() {
+        at("remove", &new, fs::remove_dir_all(&new))?;
+    }
+    at("make", &new, fs::create_dir_all(&new))?;
+    // the database first: the records may then be newer than it, never older
+    let progress = store.exclusive(repository, |folder| {
+        copy_progress(&folder.join(paths::CANON_DIR), &new)
+    })?;
+    let bundle = new.join(BUNDLE);
+    let path = bundle.display().to_string();
+    Git::new(&folder, ["bundle", "create", "-q", &path, "--all"])
+        .limit(BUNDLING)
+        .run()?;
+    let heads = Git::new(&folder, ["bundle", "list-heads", &path, RECORDS_REF]).text()?;
+    let records = heads.split(' ').next().unwrap_or_default();
+    let default = Git::new(
+        &folder,
+        ["symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"],
+    )
+    .answer()?
+    .and_then(|name| name.strip_prefix("origin/").map(str::to_string));
+    let facts = json!({
+        "repository": repository.to_string(),
+        "madeAt": chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        "records": records,
+        "revision": revision(&folder)?,
+        "defaultBranch": default,
+        "origin": Git::new(&folder, ["config", "remote.origin.url"]).answer()?,
+        "progress": progress,
+    });
+    let path = new.join(FACTS);
+    at("write", &path, fs::write(&path, format!("{facts:#}\n")))?;
+    for file in [&bundle, &path] {
+        at(
+            "save",
+            file,
+            File::open(file).and_then(|file| file.sync_all()),
+        )?;
+    }
+
+    let old = beside("old");
+    if old.exists() {
+        at("remove", &old, fs::remove_dir_all(&old))?;
+    }
+    if place.exists() {
+        let last = place.join(BUNDLE).display().to_string();
+        let held = Git::new(&folder, ["bundle", "list-heads", &last, RECORDS_REF]).answer()?;
+        let held = held
+            .as_deref()
+            .and_then(|heads| heads.split(' ').next())
+            .filter(|sha| !sha.is_empty());
+        let aside = match held {
+            Some(sha) if !contains(&folder, sha)? => beside(&sha[..8.min(sha.len())]),
+            _ => old.clone(),
+        };
+        at("move", &place, fs::rename(&place, &aside))?;
+    }
+    at("move", &new, fs::rename(&new, &place))?;
+    if old.exists() {
+        at("remove", &old, fs::remove_dir_all(&old))?;
+    }
+    Ok(facts)
+}
+
+/// Whether the history of the records has the commit `sha`.
+fn contains(folder: &Path, sha: &str) -> Result<bool, StoreError> {
+    let args = ["merge-base", "--is-ancestor", sha, RECORDS_REF];
+    Ok(Git::new(folder, args).answer()?.is_some())
+}
+
+/// [`backup`] now and every hour after it, for a thread of the serving process, and pack the loose objects the writes left.
+/// It does not return.
+pub fn hourly(store: &Store, out: &Path) {
+    loop {
+        let line = match backup(store, out) {
+            Ok(report) => {
+                json!({"event": "backup", "repositories": report["backups"].as_array().map(Vec::len)})
+            }
+            Err(failure) => json!({"event": "backup", "error": failure.to_string()}),
+        };
+        eprintln!("{line}");
+        for repository in store.repositories().unwrap_or_default() {
+            let packed = store.folder(&repository).and_then(|folder| {
+                Git::new(&folder, ["gc", "--auto", "--quiet"])
+                    .config("gc.auto", "2000")
+                    .config("gc.autoDetach", "false")
+                    .limit(BUNDLING)
+                    .run()?;
+                Ok(())
+            });
+            if let Err(failure) = packed {
+                eprintln!(
+                    "{}",
+                    json!({"event": "pack", "repository": repository.to_string(), "error": failure.to_string()})
+                );
+            }
+        }
+        std::thread::sleep(HOUR);
+    }
+}
+
+/// Bring `repository` back from the backups in `from`, the folder [`backup`] wrote to: what was restored.
+///
+/// # Errors
+/// [`StoreError::Exists`] when the store has the repository; [`StoreError::Invalid`] when there is no backup of it;
+/// [`StoreError::Unavailable`] when it cannot be read or a file does not have its hash. The store then has nothing of it.
+pub fn restore(store: &Store, repository: &Repository, from: &Path) -> Result<Value, StoreError> {
+    let from = at("resolve", from, std::path::absolute(from))?
+        .join(repository.owner())
+        .join(repository.name());
+    let facts = from.join(FACTS);
+    let missing = || StoreError::Invalid {
+        what: from.display().to_string(),
+        problem: "holds no backup of the repository".to_string(),
+    };
+    if !at("read", &facts, facts.try_exists())? {
+        return Err(missing());
+    }
+    let facts: Value = serde_json::from_slice(&at("read", &facts, fs::read(&facts))?)
+        .map_err(|cause| unavailable(format!("{} is damaged: {cause}", facts.display())))?;
+    store.create(repository, |folder| {
+        init(folder, facts["origin"].as_str().unwrap_or_default())?;
+        let bundle = from.join(BUNDLE).display().to_string();
+        Git::new(
+            folder,
+            [
+                "fetch",
+                "-q",
+                "--no-write-fetch-head",
+                &bundle,
+                "+refs/*:refs/*",
+            ],
+        )
+        .limit(BUNDLING)
+        .run()?;
+        if let Some(branch) = facts["defaultBranch"].as_str() {
+            code::set_default_branch(folder, branch)?;
+        }
+        if let Some(tip) = code::tip(folder)? {
+            Git::new(folder, ["update-ref", "--no-deref", "HEAD", &tip]).run()?;
+        }
+        settle(folder)?;
+        let files = entries(folder, RECORDS_REF, &[])?;
+        unchanged(folder, folder, &files)?;
+        let progress = copy_progress(&from, &folder.join(paths::CANON_DIR))?;
+        Ok(json!({
+            "repository": repository.to_string(),
+            "madeAt": facts["madeAt"],
+            "records": records_tip(folder)?,
+            "revision": revision(folder)?,
+            "files": files.len(),
+            "progress": progress,
+        }))
+    })
 }

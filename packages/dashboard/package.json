@@ -12,15 +12,15 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "bun check --no-script && vite build",
+    "build": "bun check --no-script && vite build && vite build --config vite.web.config.ts",
     "preview": "vite preview --port 4173",
     "test": "bun test",
     "fixture:build": "bun scripts/build-fixture-snapshot.ts",
     "typecheck": "bun check --no-script",
     "lint": "oxlint --deny-warnings .",
-    "check": "node ../../scripts/design-lint.mjs . src index.html briefs.html",
-    "sources": "rhei sources src/main.tsx src/briefs.tsx --out src/rhei-sources.css",
-    "fmt:check": "oxfmt --check src test scripts vite.config.ts"
+    "check": "node ../../scripts/design-lint.mjs . src index.html briefs.html web.html",
+    "sources": "rhei sources src/main.tsx src/briefs.tsx src/web.tsx --out src/rhei-sources.css",
+    "fmt:check": "oxfmt --check src test scripts vite.config.ts vite.web.config.ts"
   },
   "dependencies": {
     "@date-fns/tz": "^1.3.0",
