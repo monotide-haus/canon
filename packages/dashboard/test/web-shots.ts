@@ -128,24 +128,62 @@ const answered = (data: unknown) => ({
   body: JSON.stringify({ ok: true, data }),
 });
 
-/** The page as it stands, at each width in each scheme. `themed` is false for a page that is not the app. */
-async function shoot(page: Page, state: string, themed = true): Promise<void> {
+/** Gives the page the `scheme` and waits for the app to follow it; `themed` is false for a page that is not the app. */
+async function colour(
+  page: Page,
+  scheme: (typeof SCHEMES)[number],
+  at: string,
+  themed: boolean,
+): Promise<void> {
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
+  if (themed)
+    await page
+      .waitForFunction(
+        (dark) =>
+          document.documentElement.classList.contains("dark") === dark &&
+          !("themeSwitching" in document.documentElement.dataset),
+        { timeout: 5_000 },
+        scheme === "dark",
+      )
+      .catch(() => problems.push(`${at}: the page does not follow the ${scheme} scheme`));
+}
+
+/** What the phone shows now, after a press: taken before anything changes the window's size, which moves the page. */
+async function onPhone(page: Page, state: string): Promise<void> {
+  if (!scene.out) return;
+  for (const scheme of SCHEMES) {
+    await colour(page, scheme, `${state}.${PHONE}`, true);
+    await page.screenshot({
+      path: `${scene.out}/${state}.${PHONE}.${scheme}.screen.png`,
+      captureBeyondViewport: false,
+    });
+  }
+}
+
+/** Adds to what is wrong when the answer to the press is not whole on the phone's screen. */
+async function inView(page: Page, state: string): Promise<void> {
+  const out = await page.$eval("#approval > div", (answer) => {
+    const box = answer.getBoundingClientRect();
+    return box.top < 0 || box.bottom > window.innerHeight
+      ? `${Math.round(box.top)}..${Math.round(box.bottom)} of ${window.innerHeight}`
+      : "";
+  });
+  if (out) problems.push(`${state}: the answer is not on the phone's screen, ${out}`);
+}
+
+/**
+ * The page as it stands, at each width in each scheme. `themed` is false for a page that is not the app; `pressed` is
+ * true where [`onPhone`] has already pictured the phone's screen.
+ */
+async function shoot(
+  page: Page,
+  state: string,
+  { themed = true, pressed = false } = {},
+): Promise<void> {
   for (const width of WIDTHS)
     for (const scheme of SCHEMES) {
       await size(page, width);
-      await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
-      if (themed)
-        await page
-          .waitForFunction(
-            (dark) =>
-              document.documentElement.classList.contains("dark") === dark &&
-              !("themeSwitching" in document.documentElement.dataset),
-            { timeout: 5_000 },
-            scheme === "dark",
-          )
-          .catch(() =>
-            problems.push(`${state}.${width}: the page does not follow the ${scheme} scheme`),
-          );
+      await colour(page, scheme, `${state}.${width}`, themed);
       const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
       if (coarse !== (width === PHONE))
         problems.push(`${state}.${width}: the pointer is ${coarse ? "a finger" : "a mouse"}`);
@@ -157,7 +195,8 @@ async function shoot(page: Page, state: string, themed = true): Promise<void> {
       const name = `${scene.out}/${state}.${width}.${scheme}`;
       const held = width === PHONE && (await page.$(BAR)) !== null;
       // what is held at the screen's foot is pictured on the screen; in the whole page it would cover its end
-      if (held) await page.screenshot({ path: `${name}.screen.png`, captureBeyondViewport: false });
+      if (held && !pressed)
+        await page.screenshot({ path: `${name}.screen.png`, captureBeyondViewport: false });
       const hidden = held
         ? await page.addStyleTag({ content: `${BAR} { visibility: hidden }` })
         : undefined;
@@ -216,8 +255,10 @@ async function pressed(page: Page, words: string, state: string): Promise<void> 
   const before = await places(page);
   await page.locator(BUTTON).click();
   await says(page, words);
+  await inView(page, state);
+  await onPhone(page, state);
   await unmoved(page, before, state);
-  await shoot(page, state);
+  await shoot(page, state, { pressed: true });
 }
 
 /** A change page behind an address of its own before the server, `posted` answering what is pressed there. */
@@ -324,7 +365,7 @@ try {
   await take("expired-sign-on", async () => {
     const page = await visit(scene.expired, changePath("shared-calendar"), { settled: "h1" });
     await says(page, "Sign in to read this brief in acme/widget");
-    await shoot(page, "expired-sign-on", false);
+    await shoot(page, "expired-sign-on", { themed: false });
   });
 
   // the sign-on runs out while the page is open
@@ -356,7 +397,8 @@ try {
         await page.locator('[data-approval] button[aria-expanded="false"]').click();
         await says(page, `set up for ${scene.url}`);
         await Bun.sleep(300);
-        await shoot(page, "wrong-address-details");
+        await onPhone(page, "wrong-address-details");
+        await shoot(page, "wrong-address-details", { pressed: true });
       },
     ),
   );
@@ -416,15 +458,22 @@ try {
     const during = JSON.stringify(await (await page.$(BUTTON))?.boundingBox());
     if (during !== before)
       problems.push(`after-click: the button moved or changed size, ${before} -> ${during}`);
-    await shoot(page, "after-click");
+    await inView(page, "after-click");
+    await onPhone(page, "after-click");
+    // where the page stood at the press: the pictures at other sizes move it, and a phone does not change its size
+    const pressedAt = await page.evaluate(() => window.scrollY);
+    await shoot(page, "after-click", { pressed: true });
     // above the approval nothing may move, and the box keeps its height
     const waiting = await places(page);
+    await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), pressedAt);
     released.resolve();
     await says(page, "Approved by Ana");
+    await inView(page, "approved");
+    await onPhone(page, "approved");
     await unmoved(page, waiting, "approved");
     if (await page.evaluate(() => document.body.innerText.includes("(brief sha256:")))
       problems.push("approved: canon's approval line stands in the brief");
-    await shoot(page, "approved");
+    await shoot(page, "approved", { pressed: true });
     const raw = '[data-part="Brief"]';
     await page.locator(`${raw} button`).click();
     await page.waitForSelector(`${raw} button[aria-expanded="true"]`, { timeout: 5_000 });
